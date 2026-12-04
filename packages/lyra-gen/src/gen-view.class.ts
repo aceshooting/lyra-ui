@@ -32,6 +32,14 @@ export interface LyraGenReady {
    */
   readonly changes?: LyraGenViewChanges;
 }
+/** How a revision ended: `ready` rendered, `error` was rejected or failed to load, `interrupted` by a disconnect, `superseded` by another document. */
+export type LyraGenSettledOutcome = 'ready' | 'error' | 'interrupted' | 'superseded';
+/** `lr-gen-settled` detail, and what `whenSettled()` resolves: the final outcome of one document revision. */
+export interface LyraGenSettled {
+  readonly surfaceId: string;
+  readonly revision: number;
+  readonly outcome: LyraGenSettledOutcome;
+}
 export type LyraGenConfirmation = (action: LyraGenAction, signal: AbortSignal) => boolean | Promise<boolean>;
 /** One host data query run; resolve with bounded JSON data. Respect `signal`: superseded runs are aborted. */
 export interface LyraGenQueryRequest {
@@ -53,6 +61,7 @@ export interface LyraGenStateChange {
 export interface LyraGenViewEventMap {
   'lr-gen-action': CustomEvent<LyraGenAction>;
   'lr-gen-ready': CustomEvent<LyraGenReady>;
+  'lr-gen-settled': CustomEvent<LyraGenSettled>;
   'lr-gen-state-change': CustomEvent<LyraGenStateChange>;
   'lr-gen-error': CustomEvent<LyraGenErrorDetail>;
 }
@@ -240,6 +249,7 @@ const RENDER_SLICE_MS = 4;
  * have settled; it does not certify remote data or media loaded independently by a child.
  * Readiness never moves focus or announces completion automatically.
  *
+ * @event {CustomEvent<LyraGenSettled>} lr-gen-settled - Once per committed document revision when it ends, with `outcome` `ready` (after `lr-gen-ready`), `error` (rejected or a load failed), `interrupted` (the element was disconnected) or `superseded` (another document replaced it first). `whenSettled()` resolves with the same detail.
  * @event {CustomEvent<LyraGenReady>} lr-gen-ready - Once per successfully rendered surface revision, after child updates settle; `changes` lists the node ids added, changed or removed since the previous ready revision of the same surface.
  * @event {CustomEvent<LyraGenAction>} lr-gen-action - A validated host action request; no work is executed.
  * @event {CustomEvent<LyraGenStateChange>} lr-gen-state-change - User edit or reset proposal, including complete bound values.
@@ -341,6 +351,34 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return this.readinessStatus;
   }
 
+  /**
+   * Resolves with how a committed document revision ended; never rejects. Without `revision` it waits
+   * for the current document's revision (or the next one when there is no document yet); a revision
+   * that already ended resolves at once, and a lower one that never rendered resolves `superseded`.
+   */
+  whenSettled(revision?: number): Promise<LyraGenSettled> {
+    const target = revision ?? this.pendingSettle?.revision ?? (this.document && !this.previewing ? this.document.revision : undefined);
+    const last = this.lastSettled;
+    if (last && (target === undefined ? !this.pendingSettle && this.document?.revision === last.revision : last.revision === target)) return Promise.resolve(last);
+    return new Promise(resolve => { this.settleWaiters.push({ revision: target, resolve }); });
+  }
+  private pendingSettle?: { readonly surfaceId: string; readonly revision: number };
+  private lastSettled?: LyraGenSettled;
+  private readonly settleWaiters: { readonly revision: number | undefined; readonly resolve: (detail: LyraGenSettled) => void }[] = [];
+  private settle(outcome: LyraGenSettledOutcome): void {
+    const pending = this.pendingSettle;
+    if (!pending) return;
+    this.pendingSettle = undefined;
+    const detail: LyraGenSettled = { surfaceId: pending.surfaceId, revision: pending.revision, outcome };
+    this.lastSettled = detail;
+    for (const waiter of this.settleWaiters.splice(0)) {
+      if (waiter.revision === undefined || waiter.revision === detail.revision) waiter.resolve(detail);
+      else if (waiter.revision < detail.revision) waiter.resolve({ surfaceId: detail.surfaceId, revision: waiter.revision, outcome: 'superseded' });
+      else this.settleWaiters.push(waiter);
+    }
+    this.emit('lr-gen-settled', detail);
+  }
+
   /** The streaming preview while it is ahead of the committed document, otherwise the document. */
   private get previewing(): boolean {
     const partial = this.partial, document = this.document;
@@ -428,6 +466,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.syncViewStyles(this.viewStyles);
     this.announcement = acquireAnnouncementSink('polite', { document: this.ownerDocument, source: this });
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
+    const document = this.document;
+    if (document && !this.previewing && !this.pendingSettle && !(this.lastSettled?.outcome === 'ready' && this.lastSettled.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision)) this.pendingSettle = { surfaceId: document.surfaceId, revision: document.revision };
     this.requestUpdate();
   }
 
@@ -440,6 +480,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.readinessTask?.abort();
     this.readinessTask = undefined;
     this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
+    this.settle('interrupted');
     this.cancelConfirmations();
     for (const run of this.queryRuns.values()) run.controller.abort();
     this.queryRuns.clear();
@@ -488,6 +529,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.processedLimits = this.limits;
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
     if (changed.has('document') || changed.has('partial') || changed.has('catalog') || changed.has('limits') || changed.has('recovery')) {
+      if (changed.has('document') || changed.has('partial')) {
+        const document = this.document;
+        const pending = this.pendingSettle;
+        if (pending && !(document && !this.previewing && document.surfaceId === pending.surfaceId && document.revision === pending.revision)) this.settle('superseded');
+        if (document && !this.previewing && !this.pendingSettle && changed.has('document') && !(this.lastSettled?.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision && this.lastSettled.outcome === 'ready')) this.pendingSettle = { surfaceId: document.surfaceId, revision: document.revision };
+      }
       this.generation++;
       this.cancelConfirmations();
       for (const state of this.loads.values()) if (state.status === 'error' && state.data) { state.status = 'ready'; state.data = false; }
@@ -841,6 +888,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (!this.accepted || this.invalid || !this.isConnected) return;
     if (this.readinessErrorGeneration === this.generation || [...this.loads.values()].some(state => state.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
       this.setReadiness('error');
+      this.settle('error');
       return;
     }
     if ([...this.nodes.values()].some(record => !record.ready && !this.failedNodes.has(record.node.id))) {
@@ -871,7 +919,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (!current()) return;
       if (this.acceptedPreview) return;
       this.setReadiness('ready');
-      if (this.emittedReady?.surfaceId === accepted.surfaceId && this.emittedReady.revision === accepted.revision) return;
+      if (this.emittedReady?.surfaceId === accepted.surfaceId && this.emittedReady.revision === accepted.revision) { this.settle('ready'); return; }
       const previous = this.readyView?.surfaceId === accepted.surfaceId ? this.readyView : undefined;
       const changes = previous ? diffViews(previous, accepted) : undefined;
       const marked = new Set([...(changes?.added ?? []), ...(changes?.changed ?? [])]);
@@ -880,10 +928,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.emittedReady = detail;
       this.readyView = accepted;
       this.emit('lr-gen-ready', detail);
+      this.settle('ready');
     }).catch(() => {
       if (!current()) return;
       this.readinessErrorGeneration = generation;
       this.setReadiness('error');
+      this.settle('error');
       this.report('genViewLoadFailed', 'component.update');
       this.requestUpdate();
     }).finally(() => {
@@ -934,6 +984,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.invalid = true;
     this.setReadiness('error');
     this.emitError(diagnostics);
+    this.settle('error');
     if (this.mounted) this.announcement?.announce(this.message('genViewInvalid'));
   }
 

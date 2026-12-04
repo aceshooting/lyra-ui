@@ -37,6 +37,8 @@ update behavior. It does not wait for arbitrary child asynchronous work. Use `st
 `lr-gen-ready` for readiness: ready requires encountered component loaders and generated child
 updates to settle after commit. Child-owned remote data and media loading are outside this
 boundary. A failed loader or child update produces error state, never a ready event.
+To await or time a revision whatever its outcome, listen for `lr-gen-settled` or call
+`whenSettled(revision?)`; they report `ready`, `error`, `interrupted` or `superseded`.
 
 `preloadCatalog(catalog, roles?)` from `catalog.js` warms the trusted component modules a catalog
 declares through each role's `load()`, for every role or only the named ones, before any view

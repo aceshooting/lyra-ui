@@ -72,6 +72,35 @@ describe('lr-gen-view surfaceState', () => {
     expect(element.surfaceState!.dirty).to.deep.equal([]);
   });
 
+  it('stays correct after a lang change, which re-renders text without touching state', async () => {
+    const element = await mounted(form(field('name', 'Default'), field('city', 'Paris')));
+    await edit(element, 'name', 'Ada');
+    element.lang = 'en-GB';
+    await element.updateComplete;
+    expect(element.surfaceState!.revision).to.equal(0);
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Paris' });
+    expect(element.surfaceState!.dirty).to.deep.equal(['/name']);
+    expect(element.acceptedView).to.not.equal(undefined);
+    expect((await edit(element, 'city', 'Nice')).values).to.deep.equal({ name: 'Ada', city: 'Nice' });
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Nice' });
+    element.lang = 'en-AU';
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Nice' });
+    expect(element.surfaceState!.dirty).to.deep.equal(['/name', '/city']);
+  });
+
+  it('carries edited state over for preserved node ids across a revision and resets the rest', async () => {
+    const element = await mounted(form(field('name', 'Default'), field('city', 'Paris'), field('zip', '75')));
+    await edit(element, 'name', 'Ada');
+    await edit(element, 'zip', '69');
+    element.document = view(form(field('name', 'Model'), field('zip', '00'), field('country', 'FR')), 1);
+    await element.updateComplete;
+    expect(element.surfaceState!.revision).to.equal(1);
+    expect(values(element)).to.deep.equal({ name: 'Ada', zip: '69', country: 'FR' });
+    expect(element.surfaceState!.dirty).to.deep.equal(['/name', '/zip']);
+    expect(deeplyFrozen(element.surfaceState)).to.equal(true);
+  });
+
   it('is already current inside lr-gen-state-change and lr-gen-ready handlers', async () => {
     const element = await mounted(form(field('name', 'Default')));
     const seen: (JsonValue | undefined)[] = [];

@@ -190,7 +190,10 @@ fail ordinary validation. The input stays intact. Strict placement is the defaul
 `buildCatalogPrompt()` omits renderer-only metadata and implicit defaults; `{ profile: 'signature' }`
 (opt-in) describes each role on one typed line, and `{ format: 'markup' }` asks for Lyra Markup.
 `exportCatalogJsonSchema()` hoists repeated sub-schemas into `$defs` (`{ inline: true }` for the
-expanded form). `buildRefinementPrompt()` requests a patch scoped to one node, and
+expanded form). `{ functions: registry }` on `buildCatalogPrompt()` also lists the registered `computes` functions
+(`name(arguments) => result -- description`, from the new optional `LyraGenFunction.description`), and on
+`exportCatalogJsonSchema()` restricts `computes.fn` to their names; the schema's accessible-name alternatives now
+include `a11y.label`, as the validator accepts. `buildRefinementPrompt()` requests a patch scoped to one node, and
 `@aceshooting/lyra-gen/provider-tools.js` wraps prompt and schema as Anthropic, OpenAI and AI
 SDK-style tool definitions. See [catalog presets](docs/catalog-presets.md#prompt-profiles-and-size)
 and [structured input](docs/structured-input.md#prompts-refinement-and-provider-tools).
@@ -294,6 +297,10 @@ state belongs to the same logical controls.
 Read-only `.status` is `empty`, `loading`, `ready`, `error` or `interrupted`; `.busy` is true during
 loading and is reflected through host `aria-busy`. `lr-gen-ready` carries `{ surfaceId, revision, changes? }`
 once after that accepted revision's encountered modules and generated child updates settle.
+`lr-gen-settled` carries `{ surfaceId, revision, outcome }` once per committed document revision when it
+ends: `ready` (after `lr-gen-ready`), `error` (rejected or a load failed), `interrupted` (the element was
+disconnected) or `superseded` (another document replaced it first); `await view.whenSettled(revision?)`
+resolves with the same detail instead of polling `status`.
 `changes` (absent for a surface's first ready revision) lists the node ids `added`, `changed` and
 `removed` since the previous ready revision, as `diffViews(previous, next)` computes; the added
 and changed components also carry the unstyled `changed` part until the next ready revision, so a
