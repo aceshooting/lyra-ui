@@ -5176,6 +5176,24 @@ it('omits empty metadata and leading content while keeping populated adornments 
   expect(rows.get('Tagged thread')!.querySelector('[slot="meta"] strong')?.textContent).to.equal('Research');
 });
 
+it('renders non-template renderer results from JavaScript callers as row start and meta content', async () => {
+  const badge = () => Object.assign(document.createElement('b'), { textContent: 'Node badge' });
+  const list = await fixture<LyraThreadList>(html`
+    <lr-thread-list grouping="none"
+      .threads=${[{ id: 'node', title: 'Node meta' }, { id: 'zero', title: 'Zero meta' }]}
+      .renderStart=${(() => badge()) as unknown as LyraThreadList['renderStart']}
+      .renderMeta=${(({ id }: { id: string }) => (id === 'zero' ? 0 : badge())) as unknown as LyraThreadList['renderMeta']}
+    ></lr-thread-list>
+  `);
+  await waitUntil(() => dataRows(list).length === 2);
+  const rows = new Map(dataRows(list).map((row) => [row.label, row]));
+  await rows.get('Zero meta')!.updateComplete;
+  expect(rows.get('Node meta')!.querySelector('[slot="start"] b')?.textContent).to.equal('Node badge');
+  expect(rows.get('Node meta')!.querySelector('[slot="meta"] b')?.textContent).to.equal('Node badge');
+  // A falsy but renderable value is content, not an empty result.
+  expect(rows.get('Zero meta')!.querySelector('[slot="meta"]')?.textContent).to.equal('0');
+});
+
 it('collapses the metadata line after a renderer changes or is removed from an existing row', async () => {
   const list = await fixture<LyraThreadList>(html`<lr-thread-list
     .threads=${[{ id: 'one', title: 'Planning' }]}></lr-thread-list>`);

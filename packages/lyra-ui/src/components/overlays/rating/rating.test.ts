@@ -2106,3 +2106,42 @@ it('wraps a 100-symbol rating in either direction and keeps the final symbol sel
     }
   }
 });
+
+it("coerces JavaScript string and nullish writes through the public value, default and validity APIs", async () => {
+  const form = (await fixture(
+    html`<form><lr-rating name="score" default-value="3"></lr-rating></form>`
+  )) as HTMLFormElement;
+  const el = form.querySelector<LyraRating>("lr-rating")!;
+  expect(el.defaultValue).to.equal(3);
+
+  (el as unknown as { value: unknown }).value = "4";
+  await el.updateComplete;
+  expect(el.value).to.equal(4);
+  expect(el.getAttribute("aria-valuenow")).to.equal("4");
+  expect(new FormData(form).get("score")).to.equal("4");
+
+  // Removing the compatibility attribute clears the reset default rather than keeping a stale one.
+  el.removeAttribute("default-value");
+  await el.updateComplete;
+  expect(el.defaultValue).to.equal(0);
+  form.reset();
+  await el.updateComplete;
+  expect(el.value).to.equal(0);
+
+  el.setCustomValidity("Disputed");
+  expect(el.validity.customError).to.equal(true);
+  el.setCustomValidity(undefined as unknown as string);
+  expect(el.validity.customError).to.equal(false);
+  expect(el.validationMessage).to.equal("");
+});
+
+it("queues a focus() requested before the first render and exposes no symbol row until then", async () => {
+  const container = (await fixture(html`<div></div>`)) as HTMLDivElement;
+  const el = document.createElement("lr-rating") as LyraRating;
+  container.append(el);
+  expect(el.rating === null).to.equal(true);
+  el.focus();
+  await el.updateComplete;
+  await waitUntil(() => document.activeElement === el, "the queued focus reaches the rendered host");
+  expect(el.rating?.getAttribute("part")).to.contain("rating");
+});

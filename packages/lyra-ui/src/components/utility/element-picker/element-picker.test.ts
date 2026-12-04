@@ -168,6 +168,53 @@ describe('<lr-element-picker>', () => {
     expect(picker.active).to.equal(true);
   });
 
+  it('leaves secondary-button and non-primary presses to the page without arming a pick', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    let picks = 0;
+    picker.addEventListener('lr-element-pick', () => { picks += 1; });
+    const [x, y] = center(para);
+    for (const init of [{ isPrimary: true, button: 2 }, { isPrimary: false, button: 0 }]) {
+      const press = new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y, ...init });
+      para.dispatchEvent(press);
+      expect(press.defaultPrevented, JSON.stringify(init)).to.equal(false);
+      const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y });
+      para.dispatchEvent(click);
+      expect(click.defaultPrevented, JSON.stringify(init)).to.equal(false);
+    }
+    await picker.updateComplete;
+    expect(picks).to.equal(0);
+    expect(picker.active).to.equal(true);
+  });
+
+  it('picks the pressed highlight when the release lands outside every element', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    const [x, y] = center(para);
+    para.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, isPrimary: true, button: 0, clientX: x, clientY: y }));
+    expect(highlightedId(picker)).to.equal('para');
+    const picked = oneEvent(picker, 'lr-element-pick');
+    para.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: -50, clientY: -50 }));
+    const event = (await picked) as CustomEvent<LyraElementPickDetail>;
+    expect(event.detail.element.id).to.equal('para');
+    expect(picker.active).to.equal(false);
+  });
+
+  it('ignores viewport scroll and resize while nothing is highlighted', async () => {
+    const { picker } = await stage();
+    await activate(picker);
+    let hovers = 0;
+    picker.addEventListener('lr-element-hover', () => { hovers += 1; });
+    window.dispatchEvent(new Event('resize'));
+    document.dispatchEvent(new Event('scroll'));
+    await picker.updateComplete;
+    expect(hovers).to.equal(0);
+    expect(highlightedId(picker)).to.equal('');
+    expect(outline(picker) === null).to.equal(true);
+  });
+
   it('cancels with Escape through the overlay stack', async () => {
     const { picker } = await stage();
     await activate(picker);

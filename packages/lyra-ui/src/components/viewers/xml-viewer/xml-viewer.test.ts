@@ -153,6 +153,13 @@ describe('parsing and tree rendering', () => {
     expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
   });
 
+  it('resolves revealSourceKey() false for parsed XML without a hierarchy source', async () => {
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${SIMPLE_XML}></lr-xml-viewer>`);
+    await el.updateComplete;
+    expect(await el.revealSourceKey('k1')).to.equal(false);
+    expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.be.greaterThan(0);
+  });
+
   it('renders one node row per element and text leaf', async () => {
     const el = (await fixture(html`<lr-xml-viewer .xml=${SIMPLE_XML}></lr-xml-viewer>`)) as LyraXmlViewer;
     await el.updateComplete;

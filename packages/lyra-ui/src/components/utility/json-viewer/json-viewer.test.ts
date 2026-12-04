@@ -2197,3 +2197,14 @@ it('indents nested rows without inline style attribute writes (style-src CSP)', 
   expect(indents).to.include('calc(0 * var(--lr-space-l))');
   expect(indents).to.include('calc(1 * var(--lr-space-l))');
 });
+
+it("bounds nested arrays at the depth limit and resolves revealSourceKey() false without a source", async () => {
+  let data: unknown = ["leaf"];
+  for (let depth = 0; depth < 150; depth += 1) data = [data];
+  const el = (await fixture(html`<lr-json-viewer .data=${data}></lr-json-viewer>`)) as LyraJsonViewer;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')).to.not.equal(null);
+  expect(el.shadowRoot!.textContent).to.not.contain("leaf");
+  // Key reveal is a source-mode operation; plain data has no provider to resolve a key.
+  expect(await el.revealSourceKey("[0]")).to.equal(false);
+});

@@ -106,6 +106,16 @@ describe('lr-tooltip returnFocusTo', () => {
     expect(activeId(), 'a hidden target falls back to the trigger').to.equal('trigger');
   });
 
+  it('falls back to the trigger when the focus-return target was removed before closing', async () => {
+    const s = await scene();
+    let resolutions = 0;
+    await s.tooltip.show({ returnFocusTo: () => { resolutions++; return s.target; } });
+    s.target.remove();
+    await escapeFromContent(s);
+    expect(resolutions).to.be.greaterThan(0);
+    expect(activeId(), 'a disconnected target falls back to the trigger').to.equal('trigger');
+  });
+
   it('uses the live focus-return property when a manual tooltip closes from its content', async () => {
     const s = await scene();
     await s.tooltip.show();

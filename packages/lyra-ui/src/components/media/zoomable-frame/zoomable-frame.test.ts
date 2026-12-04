@@ -1284,6 +1284,28 @@ describe('allow, name and label', () => {
     expect(frameOf(el).hasAttribute('name')).to.be.false;
   });
 
+  it('drops non-string allow and name writes from JavaScript callers instead of forwarding them', async () => {
+    const el = await fixture<LyraZoomableFrame>(html`
+      <lr-zoomable-frame src="about:blank" name="preview" allow="picture-in-picture"></lr-zoomable-frame>
+    `);
+    expect(frameOf(el).getAttribute('allow')).to.equal('picture-in-picture');
+    (el as unknown as { allow: unknown }).allow = null;
+    (el as unknown as { name: unknown }).name = 42;
+    await el.updateComplete;
+    expect(frameOf(el).hasAttribute('allow')).to.be.false;
+    expect(frameOf(el).hasAttribute('name')).to.be.false;
+  });
+
+  it('queues a focus() requested before the first render onto the internal frame', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-zoomable-frame') as LyraZoomableFrame;
+    el.srcdoc = '<p>Queued focus</p>';
+    host.append(el);
+    el.focus();
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement === frameOf(el), 'the queued focus reaches the frame');
+  });
+
   it('uses label as the iframe title, with host aria-label winning', async () => {
     const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame src="about:blank" label="Invoice preview"></lr-zoomable-frame>`);
     expect(frameOf(el).title).to.equal('Invoice preview');

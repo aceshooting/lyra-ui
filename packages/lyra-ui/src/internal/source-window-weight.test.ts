@@ -330,4 +330,27 @@ describe('SourceWindowController optional payload accounting', () => {
     for (let index = 0; index < 6; index++) expect(test.control.source.itemAt(index).state).to.equal('ready');
     expect(reads).to.deep.equal([0, 2, 4]);
   });
+
+  it('evicts the oldest undemanded cached range page to admit a demanded page within the weight budget', async () => {
+    const reads: number[] = [];
+    // Three 2-row pages of weight 6 fit the page and row caps but not the 12-unit weight budget.
+    const test = setup({ maxPages: 3, maxRows: 6, maxWeight: 12 });
+    test.bind(ranged(reads));
+    for (const start of [0, 2]) {
+      test.control.requestRange(start, start + 2);
+      expect(await test.control.ensure(start)).to.equal(true);
+    }
+    expect(test.control.source.indexOfKey!('key-0')).to.equal(0);
+    expect(test.control.source.indexOfKey!('key-2')).to.equal(2);
+
+    test.control.requestRange(4, 6);
+    expect(await test.control.ensure(4)).to.equal(true);
+    expect(test.control.source.itemAt(5).state).to.equal('ready');
+    // Only the first undemanded page is released; the newer one still fits beside the new page.
+    expect(test.control.source.indexOfKey!('key-0')).to.equal(-1);
+    expect(test.control.source.indexOfKey!('key-1')).to.equal(-1);
+    expect(test.control.source.indexOfKey!('key-2')).to.equal(2);
+    expect(test.control.source.indexOfKey!('key-4')).to.equal(4);
+    expect(reads).to.deep.equal([0, 2, 4]);
+  });
 });

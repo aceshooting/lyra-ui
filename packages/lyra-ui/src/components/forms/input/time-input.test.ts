@@ -2426,3 +2426,16 @@ it('paints the selected column option with the system selection pair under force
     await setForcedColors('none');
   }
 });
+
+it('queues a focus() requested before the first render onto the active segment', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-time-input') as LyraTimeInput;
+  el.label = 'Queued';
+  host.append(el);
+  el.focus();
+  await el.updateComplete;
+  await waitUntil(
+    () => el.shadowRoot!.activeElement?.hasAttribute('data-segment') === true,
+    'the queued focus reaches a segment',
+  );
+});

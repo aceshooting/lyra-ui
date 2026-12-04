@@ -54,6 +54,34 @@ describe('defineElement registration diagnostics', () => {
     }
   });
 
+  it('still registers and de-duplicates conflicts when the shared diagnostics slot cannot be claimed', () => {
+    // The shared slot is non-configurable once claimed. A copy that does not recognise its schema
+    // cannot replace it, so it must fall back to module-local diagnostics instead of throwing.
+    const slot = (globalThis as unknown as Record<symbol, { schemaVersion: number }>)[
+      Symbol.for('@aceshooting/lyra-ui.registration-diagnostics.v1')
+    ]!;
+    const name = uniqueName('unclaimable');
+    class ExistingConstructor extends HTMLElement {}
+    class IncomingConstructor extends HTMLElement {}
+    const originalWarn = console.warn;
+    const calls: unknown[][] = [];
+    console.warn = (...args: unknown[]) => calls.push(args);
+    slot.schemaVersion = 2;
+    try {
+      expect(() => defineElementForPackageVersion(name, ExistingConstructor, '7.9.0')).not.to.throw();
+      expect(customElements.get(tag(name))).to.equal(ExistingConstructor);
+      defineElementForPackageVersion(name, ExistingConstructor, '7.9.0');
+      defineElementForPackageVersion(name, IncomingConstructor, '8.0.0');
+      defineElementForPackageVersion(name, IncomingConstructor, '8.0.0');
+      expect(calls).to.have.lengthOf(1);
+      expect(String(calls[0]?.[0])).to.include('7.9.0');
+      expect(customElements.get(tag(name))).to.equal(ExistingConstructor);
+    } finally {
+      slot.schemaVersion = 1;
+      console.warn = originalWarn;
+    }
+  });
+
   it('labels an existing constructor with no Lyra provenance as unknown', () => {
     const name = uniqueName('legacy');
     class LegacyConstructor extends HTMLElement {}

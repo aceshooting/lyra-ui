@@ -55,6 +55,11 @@ it('exposes the live toast item surface across state updates and reconnects', as
   expect(el.toastItemElement === surface).to.equal(true);
 });
 
+it('reports no toast item surface before the first render', () => {
+  const el = document.createElement('lr-toast-item') as LyraToastItem;
+  expect(el.toastItemElement === null).to.equal(true);
+});
+
 it('uses the polite sink for neutral/brand/success', async () => {
   const before = announcementTexts('polite');
   const el = (await fixture(

@@ -2087,3 +2087,47 @@ describe("readonly", () => {
     expect(el.value).to.deep.equal(["b"]);
   });
 });
+
+describe("JavaScript form API edges", () => {
+  it("keeps every default value of a multiple combobox for form reset and clears a nullish custom error", async () => {
+    const form = (await fixture(html`
+      <form>
+        <lr-combobox name="tags" multiple>
+          <lr-option value="a">Alpha</lr-option>
+          <lr-option value="b">Beta</lr-option>
+          <lr-option value="c">Gamma</lr-option>
+        </lr-combobox>
+      </form>
+    `)) as HTMLFormElement;
+    const el = form.querySelector("lr-combobox") as LyraCombobox;
+    (el as unknown as { defaultValue: string[] }).defaultValue = ["a", "c"];
+    await el.updateComplete;
+    expect(el.defaultValue).to.deep.equal(["a", "c"]);
+    expect(new FormData(form).getAll("tags")).to.deep.equal(["a", "c"]);
+
+    (el as unknown as { value: string[] }).value = ["b"];
+    await el.updateComplete;
+    form.reset();
+    await el.updateComplete;
+    expect(new FormData(form).getAll("tags")).to.deep.equal(["a", "c"]);
+
+    el.setCustomValidity("Pick fewer");
+    expect(el.validity.customError).to.equal(true);
+    el.setCustomValidity(null as unknown as string);
+    expect(el.validity.customError).to.equal(false);
+    expect(el.validationMessage).to.equal("");
+  });
+
+  it("queues a focus() requested before the first render onto the input", async () => {
+    const host = (await fixture(html`<div></div>`)) as HTMLDivElement;
+    const el = document.createElement("lr-combobox") as LyraCombobox;
+    el.label = "Queued";
+    host.append(el);
+    el.focus();
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.activeElement?.localName === "input",
+      "the queued focus reaches the combobox input",
+    );
+  });
+});

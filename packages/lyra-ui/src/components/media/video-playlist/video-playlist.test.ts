@@ -1580,6 +1580,27 @@ describe('lr-video-playlist inert handling', () => {
     expect(items(el)[0]!.tabIndex).to.equal(0);
     expect(childVideos(el)[0]!.hidden).to.be.false;
   });
+
+  it('leaves host focus() and click() inert when every row is disabled', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist>
+        <lr-video title="One" inert></lr-video><lr-video title="Two" inert></lr-video>
+      </lr-video-playlist>
+    `);
+    await settle(el);
+    expect(items(el).map((button) => button.disabled)).to.deep.equal([true, true]);
+    let changes = 0;
+    el.addEventListener('lr-video-change', () => { changes += 1; });
+
+    el.focus();
+    el.click();
+    el.blur();
+    await settle(el);
+
+    expect(el.shadowRoot!.activeElement === null).to.be.true;
+    expect(changes).to.equal(0);
+    expect(childVideos(el).map((video) => video.hidden)).to.deep.equal([true, true]);
+  });
 });
 
 it('forwards host focus()/blur()/click() to the arrow-navigation playlist row and re-dispatches its focus/blur with no prefixed alias', async () => {
