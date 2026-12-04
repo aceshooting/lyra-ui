@@ -77,6 +77,21 @@ function admitDefaults(role: string, component: LyraGenComponent): void {
   for (const key of owned) if (typeof key !== 'string' || !Object.hasOwn(defaults, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key)) throw new TypeError(`Host-owned property ${role}.${String(key)} needs a default and must not be required or bound`);
 }
 
+/** Child-count bounds are non-negative safe integers with `min <= max`, need `children` and name allowed child roles. */
+function admitChildBounds(role: string, component: LyraGenComponent): void {
+  const { minChildren, maxChildren, childLimits } = component;
+  if (minChildren === undefined && maxChildren === undefined && childLimits === undefined) return;
+  const count = (value: unknown): boolean => value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+  const reject = (): never => { throw new TypeError(`Invalid child bounds for ${role}`); };
+  if (!component.children || !count(minChildren) || !count(maxChildren) || (minChildren ?? 0) > (maxChildren ?? Infinity)) reject();
+  if (childLimits !== undefined) {
+    if (typeof childLimits !== 'object' || childLimits === null || Array.isArray(childLimits)) reject();
+    for (const [child, limit] of Object.entries(childLimits)) {
+      if ((Array.isArray(component.children) && !component.children.includes(child)) || !limit || typeof limit !== 'object' || !count(limit.min) || !count(limit.max) || (limit.min ?? 0) > (limit.max ?? Infinity) || (limit.min === undefined && limit.max === undefined)) reject();
+    }
+  }
+}
+
 /** Create a trusted host catalog. Generated content must never construct this definition. */
 export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
   if (!definition.id.trim() || !definition.version.trim()) throw new TypeError('Catalog id and version are required.');

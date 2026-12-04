@@ -623,6 +623,50 @@
       ],
       "code": "a11y.interactive",
       "note": ""
+    },
+    {
+      "name": "children-min",
+      "file": "children-min.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "children.min",
+      "note": ""
+    },
+    {
+      "name": "children-max",
+      "file": "children-max.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "children.max",
+      "note": ""
+    },
+    {
+      "name": "children-role-min",
+      "file": "children-role-min.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "children.role-min",
+      "note": ""
+    },
+    {
+      "name": "children-role-max",
+      "file": "children-role-max.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "children.role-max",
+      "note": ""
     }
   ]
 }

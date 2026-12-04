@@ -40,7 +40,11 @@ export function subsetCatalog(catalog: LyraGenCatalog, roles: readonly string[],
     const selected = definition.children.filter(child => Object.hasOwn(components, child));
     for (const child of definition.children) if (!Object.hasOwn(components, child) && !optional.has(child)) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} requires selected child role ${child}.`, severity: 'error' });
     // An unselected optional child becomes unavailable, so generated content cannot place it here.
-    if (selected.length !== definition.children.length) components[role] = { ...definition, children: selected, optionalChildren: selected.filter(child => optional.has(child)) };
+    if (selected.length !== definition.children.length) {
+      const limits = definition.childLimits ? Object.fromEntries(Object.entries(definition.childLimits).filter(([child]) => selected.includes(child))) : undefined;
+      const { childLimits: _all, ...rest } = definition;
+      components[role] = { ...rest, children: selected, optionalChildren: selected.filter(child => optional.has(child)), ...(limits && Object.keys(limits).length ? { childLimits: limits } : {}) };
+    }
   }
   const actions = Object.fromEntries(actionNames.filter(name => {
     if (catalog.actions && Object.hasOwn(catalog.actions, name)) return true;

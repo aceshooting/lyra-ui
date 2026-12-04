@@ -301,6 +301,14 @@ export interface LyraGenComponent {
    * and fails `subsetCatalog()` with `catalog.dependency` when unselected.
    */
   readonly optionalChildren?: readonly string[];
+  /** Fewest and most children a node may have (non-negative integers, `min <= max`); needs `children`. Violations are `children.min` / `children.max` errors, shown in prompts and the JSON Schema. */
+  readonly minChildren?: number;
+  readonly maxChildren?: number;
+  /**
+   * Bounds on how many children of one role a node may have; each key is a role in `children`.
+   * Violations are `children.role-min` / `children.role-max` errors.
+   */
+  readonly childLimits?: Readonly<Record<string, LyraGenChildLimit>>;
   readonly text?: boolean;
   readonly interactive?: boolean;
   /** Trusted intent for any role that accepts user input, even without state bindings. */
@@ -373,6 +381,7 @@ export interface LyraGenPropertyProblem {
   /** A short repair instruction for a model, shown by `formatRepairMessage()`. */
   readonly hint?: string;
 }
+export interface LyraGenChildLimit { readonly min?: number; readonly max?: number }
 export interface LyraGenActionDefinition {
   readonly payload: LyraGenSchema;
   /** Host-owned policy; generated documents cannot override it. */

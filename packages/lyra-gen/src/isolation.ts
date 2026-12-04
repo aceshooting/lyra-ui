@@ -25,7 +25,7 @@ export const LYRA_GEN_ISOLATED_TYPE = 'lyra-gen:isolated';
 export const ISOLATABLE_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
   'catalog.component', 'props.invalid', 'props.unknown', 'props.required',
   'node.text', 'node.slot', 'node.member',
-  'children.type', 'children.forbidden', 'a11y.name', 'block.invalid',
+  'children.type', 'children.forbidden', 'children.min', 'children.max', 'children.role-min', 'children.role-max', 'a11y.name', 'block.invalid',
   'read.invalid', 'read.unknown', 'read.pointer', 'read.unowned', 'read.conflict',
   'live.invalid', 'live.unknown', 'live.pointer', 'live.conflict',
   'query.invalid', 'query.unknown', 'query.param', 'query.pointer', 'query.unowned',
@@ -579,6 +579,20 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       else {
         if (Array.isArray(value['children']) && value['children'].length) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', 'Remove children; this block takes its content from its properties.');
         if (errorCount === startErrors) return expand(value, component.expand, path, depth, parent, inForm);
+      }
+    }
+    // A repeat's single child is a template, not a counted child.
+    if ((component.minChildren !== undefined || component.maxChildren !== undefined || component.childLimits) && value['repeat'] === undefined) {
+      const kids = Array.isArray(value['children']) ? value['children'] : value['children'] === undefined ? [] : undefined;
+      if (kids) {
+        const childPath = `${path}/children`;
+        if (component.minChildren !== undefined && kids.length < component.minChildren) issue('children.min', childPath, `This component needs at least ${component.minChildren} ${component.minChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Add children up to the minimum of ${component.minChildren}.`);
+        if (component.maxChildren !== undefined && kids.length > component.maxChildren) issue('children.max', childPath, `This component accepts at most ${component.maxChildren} ${component.maxChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Remove children down to the maximum of ${component.maxChildren}, or split the content across another container.`);
+        for (const [role, limit] of Object.entries(component.childLimits ?? {})) {
+          const have = kids.filter(child => object(child) && child['type'] === role).length;
+          if (limit.min !== undefined && have < limit.min) issue('children.role-min', childPath, `This component needs at least ${limit.min} ${role} ${limit.min === 1 ? 'child' : 'children'}; it has ${have}.`, `Add ${role} children up to the minimum of ${limit.min}.`);
+          if (limit.max !== undefined && have > limit.max) issue('children.role-max', childPath, `This component accepts at most ${limit.max} ${role} ${limit.max === 1 ? 'child' : 'children'}; it has ${have}.`, `Remove ${role} children down to the maximum of ${limit.max}.`);
+        }
       }
     }
     if (value['children'] !== undefined) {

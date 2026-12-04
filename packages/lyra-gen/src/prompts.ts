@@ -95,6 +95,9 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([name, value]) => [name, schema(value)])),
     required: component.required ?? [],
     children: component.children ?? false,
+    minChildren: component.minChildren,
+    maxChildren: component.maxChildren,
+    childLimits: component.childLimits,
     slots: component.slots ?? [],
     text: component.text ?? false,
     accessibleName: component.accessibleName,
@@ -186,7 +189,8 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
     if (component.children) {
       const children = Array.isArray(component.children) ? component.children.map(child => ({ $ref: `#/$defs/${child}` })) : [{ $ref: '#/$defs/__lyra_gen_node' }];
-      properties['children'] = { type: 'array', maxItems: DEFAULT_LIMITS.maxArrayLength, items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
+      const counted = Object.entries(component.childLimits ?? {}).flatMap(([role, limit]): JsonObject[] => [{ contains: { $ref: `#/$defs/${role}` }, ...(limit.min === undefined ? {} : { minContains: limit.min }), ...(limit.max === undefined ? {} : { maxContains: limit.max }) }]);
+      properties['children'] = { type: 'array', ...(component.minChildren ? { minItems: component.minChildren } : {}), maxItems: Math.min(DEFAULT_LIMITS.maxArrayLength, component.maxChildren ?? DEFAULT_LIMITS.maxArrayLength), ...(counted.length ? { allOf: counted } : {}), items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
     }
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
     const bindings = Object.keys(component.bindings ?? {});
@@ -395,7 +399,8 @@ function signatureLines(artifact: JsonObject): string[] {
     const children = component['children'];
     const flags = [
       component['text'] === true ? (accessible['required'] === true && accessible['text'] === true ? 'text@' : 'text') : '',
-      children === true ? 'children:any' : Array.isArray(children) && children.length ? `children:${children.join('|')}` : '',
+      children === true ? 'children:any' : Array.isArray(children) && children.length ? `children:${children.map(child => { const limit = ((component['childLimits'] ?? {}) as JsonObject)[String(child)] as JsonObject | undefined; return limit ? `${String(child)}[${bound(limit['min'])}..${bound(limit['max'])}]` : String(child); }).join('|')}` : '',
+      component['minChildren'] !== undefined || component['maxChildren'] !== undefined ? `count:${bound(component['minChildren'])}..${bound(component['maxChildren'])}` : '',
       Array.isArray(component['slots']) && component['slots'].length ? `slots:${enumText(component['slots'])}` : '',
       Array.isArray(component['events']) && component['events'].length ? `events:${component['events'].join('|')}` : '',
       typeof component['fieldPurpose'] === 'string' ? `purpose:${component['fieldPurpose']}` : '',
