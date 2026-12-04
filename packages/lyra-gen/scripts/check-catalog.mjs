@@ -225,7 +225,8 @@ for (const [role, component, catalog] of proven) {
     }
     if (adapterInputs.has(`${role}.${key}`)) { typeProofs.push(adapterInputs.get(`${role}.${key}`)(component)); properties++; continue; }
     const member = fields.get(key);
-    assert.ok(member, `${role}.${key}: not a public component property`);
+    // ariaLabel is the standard Element ARIA reflection of the host aria-label attribute; the type proof below resolves it on the element type.
+    assert.ok(member || (key === 'ariaLabel' && schema.type === 'string'), `${role}.${key}: not a public component property`);
     properties++;
     const propertySymbol = checker.getPropertyOfType(classType, key);
     assert.ok(propertySymbol, `${role}.${key}: component property type must resolve`);
