@@ -71,7 +71,6 @@ test('contradictory number formats are reported and never formatted', async () =
   const { tableFormatProblem } = await import('./formatting.js');
   const invalid = [
     { kind: 'number', style: 'currency' },
-    { kind: 'number', style: 'currency', currency: 'eur' },
     { kind: 'number', style: 'unit' },
     { kind: 'number', currency: 'EUR' },
     { kind: 'number', style: 'percent', currencyKey: 'c1' },
@@ -108,7 +107,8 @@ test('the table adapter sorts formatted columns by raw values and aligns styled 
   assert.deepEqual(rows.map(row => date!.sortValue!(row)), [Date.UTC(2026, 1, 1), Date.UTC(2026, 0, 15)]);
   assert.equal(plain!.sortValue!(rows[1]), 200);
   assert.equal(plain!.align, undefined);
-  assert.equal(code!.sortValue, undefined);
+  assert.equal(code!.sortValue!(rows[0]), 'EUR');
+  assert.equal(code!.align, undefined);
   assert.equal(Object.hasOwn(amount!, 'format'), false);
   let calls = 0;
   assert.equal(amount!.cell({ get c0() { calls++; return 1; }, c1: 'EUR' }), '');

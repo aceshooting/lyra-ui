@@ -36,7 +36,7 @@ describe('generated view recovery and preparation caching', () => {
     const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
     const errors: { code: string; path: string }[][] = [];
     const element = document.createElement('lr-gen-view') as LyraGenViewElement;
-    element.addEventListener('lr-gen-error', event => errors.push((event as CustomEvent<{ diagnostics: { code: string; path: string }[] }>).detail.diagnostics.map(({ code, path }) => ({ code, path }))));
+    element.addEventListener('lr-gen-error', event => errors.push((event as unknown as CustomEvent<{ diagnostics: { code: string; path: string }[] }>).detail.diagnostics.map(({ code, path }) => ({ code, path }))));
     element.catalog = catalog;
     element.document = view(catalog, 0, [item('a', 'good'), item('b', 'bad'), item('c', 'good')]);
     await fixture(html`<div>${element}</div>`);
