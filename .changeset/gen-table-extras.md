@@ -2,8 +2,8 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-The `table` and `data-grid` roles gain the bounded members a generated panel needs
-(fr_CbYGsyebzNMCf8zyRcOpUg). `table` columns take `align` (`start` or `end`) and `priority` (`medium`
+The `table` and `data-grid` roles gain the bounded members a generated panel needs.
+`table` columns take `align` (`start` or `end`) and `priority` (`medium`
 or `low`); the table takes `sortKey` (a column key) and `sortDir` (`asc` or `desc`) as an initial
 sort, `emptyHeading` and `emptyDescription` for the no-rows state, and `errorHeading` and
 `errorDescription` for the failed-load state (labels up to 256 and descriptions up to 512 characters).

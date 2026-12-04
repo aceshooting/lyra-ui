@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-fr_VMj-PFBBcMTeZrWZydTw1A: `stat`, `kpi-row` items and `metric-row` stats accept `value` as a number
+`stat`, `kpi-row` items and `metric-row` stats accept `value` as a number
 plus the shared `format` object, formatted in the view's locale (digit grouping, numerals, currency,
 percent, compact, time, duration). A numeric value without a format shows as a localized decimal
 (up to three fraction digits, so 0.1 + 0.2 reads 0.3 instead of 0.30000000000000004). When rounding

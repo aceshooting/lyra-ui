@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-A chart role that plots several datasets always keeps its legend (fr_roEnixc_C0LtndnT6vaYrQ). A role
+A chart role that plots several datasets always keeps its legend. A role
 declares the rule with the new `LyraGenComponent.seriesKey` (`{ property, keep, collection }`, validated
 by `createCatalog()`), and the `series-chart`, `chart`, `donut-chart`, `radar-chart`, `horizontal-bar`
 and `bubble-chart` roles do: with more than one dataset, `withoutLegend: true` (or a missing or false

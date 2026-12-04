@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-One colour vocabulary across roles (fr_MBz56_wy8WbTSkixeEgfbQ). `tracker` categories take `variant`
+One colour vocabulary across roles. `tracker` categories take `variant`
 (`neutral`, `brand`, `success`, `warning` or `danger`), which the host maps to the matching theme
 colour token; the raw `color` token strings stay accepted as a deprecated alias (`variant` wins when both
 are set, and a category with neither is neutral), so `color` is no longer required. Datasets of

@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-Fix fr_InLXSaA5iREhIpHt0gCeOQ (security): `parseModelContext()` (`model-context.js`) validates a model
+Security fix: `parseModelContext()` (`model-context.js`) validates a model
 context received from an untrusted client before `toPromptText()`: bounded plain JSON, known members
 only, well-formed ids and JSON Pointers, agreement with the server's view (surface, revision, node ids,
 types and children), and removal of private and sensitive-field state; failures are `model-context.*`

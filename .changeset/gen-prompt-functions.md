@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-fr_0Ltm8MYQ0U1zyN7JJ3pwJw: `LyraGenFunction` takes an optional `description` (the built-ins have one) and the registry
+`LyraGenFunction` takes an optional `description` (the built-ins have one) and the registry
 exposes `describe()`. `buildCatalogPrompt(catalog, { functions })` appends `Functions (computes fn):` and one compact
 `name(arguments) => result -- description` line per function in name order, for both profiles; without the option the
 prompt is unchanged. `exportCatalogJsonSchema(catalog, { functions })` restricts `computes.fn` to the registry names

@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-fr_P1iAs_3N7s-t8u5HoOxt9g: the shared number format adds `style: 'time'` and `style: 'duration'`.
+the shared number format adds `style: 'time'` and `style: 'duration'`.
 `time` shows a fractional `unit` (`hour` by default, or `minute` or `second`) as a locale clock
 time of day through `Intl.DateTimeFormat` (8.5 hours reads `8:30 AM` in English and `08:30` in
 German; `hourCycle` `h12` or `h23` overrides the locale; values wrap every 24 hours). `duration` shows

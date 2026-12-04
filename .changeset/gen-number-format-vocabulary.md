@@ -2,7 +2,7 @@
 '@aceshooting/lyra-gen': minor
 ---
 
-fr_A0M6E-k95rRGfl9Lj0iOSA: one number-format vocabulary reaches every numeric role. `series-chart`,
+one number-format vocabulary reaches every numeric role. `series-chart`,
 `chart`, `donut-chart`, `radial-chart`, `radar-chart`, `horizontal-bar`, `sankey`, `chord`,
 `funnel`, `tile-map`, `heatmap`, `radial-bar`, `category-bar`, `budget-meter`, `number-ticker`,
 `time-range` and `gauge` gain the `format` object that `slider`, `bar-list` and `treemap` already
