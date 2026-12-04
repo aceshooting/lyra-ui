@@ -33,6 +33,20 @@ test('formatRepairMessage orders diagnostics by node in document order and names
   ].join('\n'));
 });
 
+test('formatRepairMessage uses a tool-input preamble when every diagnostic is a tool-input one', () => {
+  const message = formatRepairMessage([
+    error('tool-input.invalid', '', 'The argument is a string that is not a JSON object.'),
+    error('tool-input.too-large', '/view', 'The JSON string is longer than 10 characters.')
+  ]);
+  assert.equal(message, [
+    'The tool input could not be read as the expected JSON object. Send the object itself, not a JSON string.',
+    '- tool-input.invalid: The argument is a string that is not a JSON object.',
+    '- tool-input.too-large at /view: The JSON string is longer than 10 characters.'
+  ].join('\n'));
+  const mixed = formatRepairMessage([error('tool-input.invalid', '', 'x'), error('schema.type', '/root/props/label', 'Expected a string.')]);
+  assert.ok(mixed.startsWith('Fix these validation errors.'));
+});
+
 test('formatRepairMessage is deterministic, deduplicated, single-line per entry and bounded', () => {
   const diagnostics = [error('a11y.name', '/root', 'Needs\na name.\u0007'), error('a11y.name', '/root', 'Needs\na name.\u0007'), error('view.catalog', '', 'Catalog mismatch.')];
   const message = formatRepairMessage(diagnostics);

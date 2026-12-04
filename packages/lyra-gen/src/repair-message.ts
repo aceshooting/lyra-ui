@@ -8,6 +8,7 @@ export interface LyraGenRepairMessageOptions {
 }
 
 const HEADER = 'Fix these validation errors. Return a replacement for each listed node with the same id; keep every other node unchanged.';
+const TOOL_INPUT_HEADER = 'The tool input could not be read as the expected JSON object. Send the object itself, not a JSON string.';
 const MAX_ENTRIES = 1000;
 const MAX_LINE = 480;
 const MAX_FIELD = 320;
@@ -51,12 +52,14 @@ export function formatRepairMessage(diagnostics: readonly LyraGenDiagnostic[], o
   const maxCharacters = typeof requested === 'number' && Number.isFinite(requested) ? Math.min(32_000, Math.max(200, Math.floor(requested))) : 4000;
   if (!Array.isArray(diagnostics)) return '';
   const groups = new Map<string, { readonly label: string; readonly lines: Set<string> }>();
+  let toolInputOnly = true;
   for (let index = 0; index < Math.min(diagnostics.length, MAX_ENTRIES); index++) {
     const item: unknown = diagnostics[index];
     if (item === null || typeof item !== 'object') continue;
     const code = field(item, 'code');
     const message = field(item, 'message');
     if (code === undefined || message === undefined) continue;
+    if (!code.startsWith('tool-input.')) toolInputOnly = false;
     const path = field(item, 'path') ?? '';
     const hint = field(item, 'hint');
     const nodePath = nodePattern.exec(path)?.[0];
@@ -75,13 +78,14 @@ export function formatRepairMessage(diagnostics: readonly LyraGenDiagnostic[], o
   const keys = [...groups.keys()].sort((a, b) => a === '' ? -1 : b === '' ? 1 : compareNodes(a, b));
   const entries: Entry[] = keys.flatMap(key => [...groups.get(key)!.lines].sort(compareText).map(line => ({ group: groups.get(key)!.label, line })));
   if (!entries.length) return '';
-  let text = HEADER;
+  // Tool-input diagnostics describe the call argument, not a node, so the node-replacement preamble and group labels do not apply.
+  let text = toolInputOnly ? TOOL_INPUT_HEADER : HEADER;
   let current = '';
   let written = 0;
   for (const entry of entries) {
     const remaining = entries.length - written - 1;
     const note = remaining ? `\n${remaining} more errors omitted.` : '';
-    const addition = `${entry.group === current ? '' : `\n${entry.group}`}\n${entry.line}`;
+    const addition = `${toolInputOnly || entry.group === current ? '' : `\n${entry.group}`}\n${entry.line}`;
     if (text.length + addition.length + note.length > maxCharacters) {
       if (written === 0) {
         const room = maxCharacters - text.length - note.length - (addition.length - entry.line.length) - 1;

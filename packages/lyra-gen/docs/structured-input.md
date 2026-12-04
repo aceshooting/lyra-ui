@@ -143,7 +143,10 @@ candidate as a whole.
 deterministic repair instruction: grouped by node in document order (view-level failures first),
 one line per distinct diagnostic with its code, the path inside the node, the message and the hint,
 node ids named when `view` is given, and at most `maxCharacters` UTF-16 code units (default 4000,
-clamped to 200 to 32000), ending with a count of omitted errors when the bound is reached.
+clamped to 200 to 32000), ending with a count of omitted errors when the bound is reached. When every
+diagnostic is a `tool-input.*` one (there is no node to replace), the preamble instead says the tool
+input could not be read as the expected JSON object and asks for the object itself, not a JSON
+string, and the lines carry no node group.
 
 ```ts
 import { formatRepairMessage, isRepairableDiagnostic } from '@aceshooting/lyra-gen/repair.js';
