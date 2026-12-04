@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- Updates the `@maplibre/maplibre-gl-style-spec` dependency to 27.1.0.
 - 7772f97: Preserve coordinates and timestamps in geolocation and out-of-bounds events, and include the browser's error code and message when geolocation fails.
 
 ## 2.1.0
