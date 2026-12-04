@@ -292,3 +292,30 @@ test('every exportable role round-trips through toCsv with formula neutralizatio
     assert.doesNotMatch(csv, /(^|,|\r\n)"?=/u, role);
   }
 });
+
+test('an unlabelled table is titled by the nearest labelled ancestor, else its id; untitled: empty leaves it blank', () => {
+  const rows = [{ c0: 'a' }];
+  const columns = [{ key: 'c0', label: 'A' }];
+  // A model-authored board can omit the caption; export reads props and does not validate.
+  const board = { ...view(), root: { id: 'root', type: 'stack', children: [
+    { id: 'p', type: 'panel', props: { label: 'Rain' }, children: [{ id: 'rain-heat', type: 'table', props: { columns, rows } }, { id: 'own', type: 'table', props: { caption: 'Own', columns, rows } }] },
+    { id: 'bare', type: 'table', props: { columns, rows } },
+  ] } } as LyraGenView;
+  assert.deepEqual(ok(exportViewData(board)).map(table => table.title), ['Rain', 'Own', 'bare']);
+  assert.deepEqual(ok(exportViewData(board, undefined, { untitled: 'empty' })).map(table => table.title), ['Rain', 'Own', '']);
+  assert.deepEqual(exportableNodes(board, undefined, { untitled: 'empty' }).map(node => node.suggestedFilename), ['rain.csv', 'own.csv', 'table.csv']);
+});
+
+test('roles and excludeRoles filter the exported tables without hiding nested ones', () => {
+  const board = view(
+    { id: 's', type: 'stat', props: { label: 'Open', value: '12' } },
+    { id: 'g', type: 'gauge', props: { label: 'Load', value: 3 } },
+    { id: 'p', type: 'panel', props: { label: 'P' }, children: [{ id: 't', type: 'table', props: { caption: 'T', columns: [{ key: 'c0', label: 'A' }], rows: [{ c0: 'a' }] } }] },
+  );
+  const ids = (options: object) => ok(exportViewData(board, undefined, options)).map(table => table.nodeId);
+  assert.deepEqual(ids({}), ['s', 'g', 't']);
+  assert.deepEqual(ids({ excludeRoles: ['stat', 'gauge'] }), ['t']);
+  assert.deepEqual(ids({ roles: ['gauge', 'table'] }), ['g', 't']);
+  assert.deepEqual(ids({ roles: ['gauge'], excludeRoles: ['gauge'] }), []);
+  assert.deepEqual(exportableNodes(board, undefined, { excludeRoles: ['stat', 'gauge'] }).map(node => node.nodeId), ['t']);
+});

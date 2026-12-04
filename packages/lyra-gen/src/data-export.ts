@@ -10,6 +10,7 @@ export interface DataExportTable {
   readonly nodeId: string;
   /** The node role, e.g. `table` or `series-chart`. */
   readonly role: string;
+  /** The node's label, caption or summary; else the nearest labelled ancestor's label or heading; else the node id (empty under `untitled: 'empty'`). */
   readonly title: string;
   readonly columns: readonly string[];
   readonly rows: readonly (readonly DataExportCell[])[];
@@ -57,6 +58,15 @@ export interface DataExportOptions {
   readonly maxTables?: number;
   /** Upper bound on exported cells over all tables. Default 200000. */
   readonly maxCells?: number;
+  /** Export only nodes of these roles (e.g. `['table', 'series-chart']`). Default: every exportable role. */
+  readonly roles?: readonly string[];
+  /** Skip nodes of these roles (e.g. the single-value `['stat', 'gauge']`); wins over `roles`. Their children are still visited. */
+  readonly excludeRoles?: readonly string[];
+  /**
+   * What titles a table with no label, caption or summary and no labelled ancestor: its node `id`
+   * (default) or an empty string so the host can supply a localized name.
+   */
+  readonly untitled?: 'id' | 'empty';
 }
 export interface CsvOptions {
   /** Use this locale's decimal comma when it has one (no digit grouping); digits and sign are always ASCII, so spreadsheets read numbers as numbers. Default: plain `String(n)`. */
@@ -288,19 +298,22 @@ function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined,
   const tables: DataExportTable[] = [];
   let cells = 0;
   let visited = 0;
-  const pending: { readonly node: LyraGenNode; readonly depth: number }[] = [{ node: view.root, depth: 0 }];
+  const only = options.roles ? new Set(options.roles) : undefined;
+  const skip = new Set(options.excludeRoles);
+  const pending: { readonly node: LyraGenNode; readonly depth: number; readonly heading: string }[] = [{ node: view.root, depth: 0, heading: '' }];
   while (pending.length) {
-    const { node, depth } = pending.pop()!;
+    const { node, depth, heading } = pending.pop()!;
     if (++visited > MAX_NODES || depth > MAX_DEPTH) return failure('export.limit', 'The view exceeds the exportable node or depth bounds.', `/nodes/${node.id}`);
     const props = resolved(node, state);
-    const built = build(node, props, headings);
+    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings) : undefined;
     if (built) {
       cells += built.rows.length * built.columns.length;
       if (tables.length >= maxTables || cells > maxCells) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${node.id}`);
-      tables.push({ nodeId: node.id, role: node.type, title: text(props['label']) || text(props['caption']) || text(props['summary']) || node.id, columns: built.columns, rows: built.rows });
+      tables.push({ nodeId: node.id, role: node.type, title: text(props['label']) || text(props['caption']) || text(props['summary']) || heading || (options.untitled === 'empty' ? '' : node.id), columns: built.columns, rows: built.rows });
     }
     const children = node.children ?? [];
-    for (let index = children.length - 1; index >= 0; index--) pending.push({ node: children[index]!, depth: depth + 1 });
+    const nested = text(props['label']) || text(props['heading']) || heading;
+    for (let index = children.length - 1; index >= 0; index--) pending.push({ node: children[index]!, depth: depth + 1, heading: nested });
   }
   return { ok: true, value: tables, diagnostics: [] };
 }
@@ -309,7 +322,7 @@ function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined,
 export interface ExportableNode {
   readonly nodeId: string;
   readonly role: string;
-  /** The table title: the node label, caption or summary, else its id. */
+  /** The table title: the node label, caption or summary, else the nearest labelled ancestor's label, else its id. */
   readonly label: string;
   /** A filesystem-safe `.csv` name, unique within the list. */
   readonly suggestedFilename: string;
