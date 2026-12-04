@@ -116,4 +116,25 @@ describe('generated view recovery and preparation caching', () => {
     await settled(element, 'ready');
     expect(prepared).to.be.greaterThan(initial);
   });
+
+  it('normalizes stored nodes with the legacy option, like validateView', async () => {
+    const stored = createCatalog({ id: 'legacy-browser', version: '1', components: {
+      group: { tag: 'div', properties: {}, children: true },
+      note: { tag: 'p', properties: { title: { type: 'string' } }, legacy: node => { const { retired, ...rest } = (node['props'] ?? {}) as Record<string, JsonValue>; return retired === undefined ? undefined : { ...node, props: rest } as never; } },
+    } });
+    const document_: LyraGenView = { version: '1', surfaceId: 'legacy', revision: 0, catalog: { id: stored.id, version: stored.version }, root: { id: 'root', type: 'group', children: [{ id: 'n', type: 'note', props: { title: 'Kept', retired: true } }] } };
+    const without = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${stored} .document=${document_} recovery="isolate"></lr-gen-view>`);
+    await settled(without, 'ready');
+    expect(without.legacy).to.equal(false);
+    expect(without.shadowRoot!.querySelector('[data-gen-id="n"]')?.getAttribute('part')).to.equal('isolated');
+    const strict = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${stored} .document=${document_}></lr-gen-view>`);
+    await settled(strict, 'error');
+    const normalized = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${stored} .document=${document_} legacy></lr-gen-view>`);
+    await settled(normalized, 'ready');
+    expect(normalized.legacy).to.equal(true);
+    expect(normalized.hasAttribute('legacy')).to.equal(true);
+    const note = normalized.shadowRoot!.querySelector('[data-gen-id="n"]')!;
+    expect(note.getAttribute('part')).not.to.equal('isolated');
+    expect(note.getAttribute('data-gen-type')).to.equal('note');
+  });
 });

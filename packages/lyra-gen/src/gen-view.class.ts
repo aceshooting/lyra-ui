@@ -4,7 +4,7 @@ import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
-import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, setSurfaceState, restoreSnapshot as validateSnapshot, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
+import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, setSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
 import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -308,6 +308,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * @attr recovery
    */
   @property({ reflect: true }) recovery: LyraGenRecoveryMode = 'strict';
+  /**
+   * Normalize stored nodes before validation like `validateView(view, catalog, { legacy: true })`: each
+   * role's trusted `legacy` normalizer rewrites retired props, so an older stored document renders
+   * instead of having those nodes rejected or isolated. Off by default.
+   * @attr legacy
+   */
+  @property({ type: Boolean, reflect: true }) legacy = false;
   /** Complete view; publish a higher revision to patch the same surface. */
   @property({ attribute: false }) document?: LyraGenView;
   /** Trusted catalog; only its declared tags, properties, and loaders are used. */
@@ -528,7 +535,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.processedBindingState = this.bindingState;
     this.processedLimits = this.limits;
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
-    if (changed.has('document') || changed.has('partial') || changed.has('catalog') || changed.has('limits') || changed.has('recovery')) {
+    if (changed.has('document') || changed.has('partial') || changed.has('catalog') || changed.has('limits') || changed.has('recovery') || changed.has('legacy')) {
       if (changed.has('document') || changed.has('partial')) {
         const document = this.document;
         const pending = this.pendingSettle;
@@ -543,7 +550,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (changed.has('document')) for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.invalid = false; return; }
-      const result = validateCanonicalView(this.viewSource, this.catalog, { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' : 'strict' });
+      const validation = { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
+      const result = this.legacy ? validateView(this.viewSource, this.catalog, { ...validation, legacy: true }) : validateCanonicalView(this.viewSource, this.catalog, validation);
       if (!result.ok) { this.rejectView(result.diagnostics); return; }
       if (result.isolated?.length && result.diagnostics.length) this.emitError(result.diagnostics, Object.freeze(result.isolated.map(isolation => isolation.nodeId)));
       const previous = this.accepted;
