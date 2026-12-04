@@ -1157,7 +1157,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const isolate = this.recovery === 'isolate';
     if (!isolate) this.setReadiness('error');
     const diagnostics = diagnose(this.nodePath(node.id));
-    this.emitError(isolate ? diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })) : diagnostics);
+    this.emitError(isolate ? diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })) : diagnostics, isolate ? Object.freeze([node.id]) : undefined);
     if (this.mounted) this.announcement?.announce(this.message(key));
     return this.prepareNode(node);
   }

@@ -32,6 +32,22 @@ describe('generated view recovery and preparation caching', () => {
     }
   });
 
+  it('reports a render-time preparation failure under isolate as contained, not rejected', async () => {
+    const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
+    const details: { rejected: boolean; isolated: readonly string[] }[] = [];
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    element.addEventListener('lr-gen-error', event => details.push((event as unknown as CustomEvent<{ rejected: boolean; isolated: readonly string[] }>).detail));
+    element.catalog = catalog;
+    element.recovery = 'isolate';
+    element.document = view(catalog, 0, [item('a', 'good'), item('b', 'bad')]);
+    document.body.append(element);
+    try {
+      await settled(element, 'ready');
+      expect(details.length).to.be.greaterThan(0);
+      for (const detail of details) { expect(detail.rejected).to.equal(false); expect([...detail.isolated]).to.deep.equal(['b']); }
+    } finally { element.remove(); }
+  });
+
   it('contains a property preparation failure to its own node and names the node path', async () => {
     const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
     const errors: { code: string; path: string }[][] = [];
