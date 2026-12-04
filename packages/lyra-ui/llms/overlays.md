@@ -3259,8 +3259,9 @@ once. Toast-owned work instead settles and is discarded when its region disconne
 **Slots:** default message content; `icon` for an optional decorative leading icon whose flattened
 subtree remains visible but is inert and aria-hidden; `actions` for Retry/Clear-style `<lr-button>`s,
 laid out at the inline end of the message and wrapping below it when narrow (intrinsic flex-wrap, no
-container query; `--lr-alert-actions-gap`, `--lr-alert-actions-message-min-size` default `14rem`). They
-sit inside the host's `role="alert"`, so keep their labels short.
+container query; `--lr-alert-actions-gap`, `--lr-alert-actions-message-min-size` default `14rem`). A
+one-line message and the icon centre on the actions, closable or not; a wrapped message stays
+top-aligned. They sit inside the host's `role="alert"`, so keep their labels short.
 
 **CSS parts:** `base`, `body`, `actions` (hidden while the slot is empty), `icon`, `message`, and `close-button` / `close-button__base` on the same
 native close button. The pinned surface exposes no custom states, form association, native-event
@@ -3352,7 +3353,8 @@ to the nearest available composed action. Vetoed close and newer external focus 
 **Slots:** default message, `heading` (rendered alongside the `heading` property inside the
 configured semantic heading wrapper), `icon`, `actions` (Retry/Clear-style `<lr-button>`s at the inline
 end of the message, wrapping below it when narrow; intrinsic flex-wrap, no container query;
-`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`).
+`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`; a one-line
+message and the icon centre on the actions, closable or not, while a wrapped message stays top-aligned).
 
 **CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `body` (flex-wrap row of
 content and actions), `actions` (hidden while the slot is empty), `icon`

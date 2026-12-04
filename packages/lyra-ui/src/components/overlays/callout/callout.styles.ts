@@ -46,6 +46,8 @@ export const styles = css`
     /* Separates three adjacent boxes rather than setting the panel's density, so it deliberately
        does not vary by tier -- shrinking it at 2xs only crowds the close control. */
     --_lr-callout-gap: var(--lr-space-s);
+    /* The block size of the default-tier actions an icon centres beside: lr-button's m height. */
+    --_lr-callout-actions-band: var(--lr-theme-form-control-height-m, var(--lr-size-2-25rem));
 
     padding: var(--lr-callout-padding, var(--_lr-callout-padding));
     border: var(--lr-border-width-thin) solid var(--lr-callout-border-color, var(--_lr-callout-border));
@@ -117,12 +119,16 @@ export const styles = css`
   [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, var(--lr-size-14rem)); min-inline-size: 0; overflow-wrap: break-word; }
   [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; }
   [part='actions'][hidden] { display: none; }
-  /* Beside a close control the row is at least that control tall. The content stretches to the row
-     and centres its column, so a one-line message sits on the close control's centre line while a
-     wrapped message, the tallest item, fills the row from its top. The icon centres in a band of
-     the close control's height at the row start, so it stays on the first line either way. */
-  :host([closable]) [part='content'] { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
+  /* Beside a close control or actions the row is at least that control tall. The content stretches
+     to its line and centres its column, so a one-line message sits on the centre line of the close
+     control and of actions beside it, while a wrapped message, the tallest item, fills the row from
+     its top, and actions wrapped below leave the message line alone. The icon centres in a band of
+     the tallest control's height at the row start (actions are taken at the default control
+     height), so it stays on the first line either way. */
+  [part='content'] { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
   :host([closable]) [part='icon'] { align-items: center; min-block-size: var(--lr-icon-button-size); }
+  [part='base']:has([part='actions']:not([hidden])) [part='icon'] { align-items: center; min-block-size: var(--_lr-callout-actions-band); }
+  :host([closable]) [part='base']:has([part='actions']:not([hidden])) [part='icon'] { min-block-size: max(var(--lr-icon-button-size), var(--_lr-callout-actions-band)); }
   [part='message'] { min-inline-size: 0; overflow-wrap: break-word; }
   /* The hit target meets --lr-icon-button-size in both the default panel and the compact [inline]
      variant below; only the visible glyph shrinks for [inline], on the separate

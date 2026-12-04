@@ -101,6 +101,7 @@ interface AlertAutoHideTimer {
  * @slot actions - Optional actions (for example a Retry or Clear `<lr-button>`), laid out at the
  *   inline end of the message when the alert is wide and wrapping below it when narrow, with no
  *   container query: the message keeps `--lr-alert-actions-message-min-size` before they wrap.
+ *   A one-line message and the icon centre on the actions, with or without a close control.
  *   They sit inside the host's `role="alert"`, so keep their labels short.
  * @event lr-show - The alert is about to open. Cancelable — `preventDefault()` leaves it
  *   closed and the reflected attribute untouched.

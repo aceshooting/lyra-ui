@@ -117,6 +117,7 @@ const calloutAppearanceConverter = {
  * @slot actions - Optional actions (for example a Retry or Clear `<lr-button>`), laid out at the
  *   inline end of the message when the callout is wide and wrapping below it when narrow, with no
  *   container query: the message keeps `--lr-callout-actions-message-min-size` before they wrap.
+ *   A one-line message and the icon centre on the actions, with or without a close control.
  * @event lr-close-request - Cancelable proposal before hiding; detail is `{ reason: 'close-button' }`.
  * @event lr-close - Non-cancelable notification after hiding; detail is `{ reason: 'close-button' }`.
  *   The name is not dialog-scoped: a callout nested inside `<lr-dialog>` has its `lr-close`

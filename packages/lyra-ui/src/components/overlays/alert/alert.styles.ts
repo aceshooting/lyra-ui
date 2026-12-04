@@ -174,12 +174,14 @@ export const styles = css`
     unicode-bidi: plaintext;
   }
 
-  /* Beside a close control the row is at least that control's laid-out height (its hit area less
-     the pull-out on both block edges). The message stretches to the row and centres its single
-     block, so a one-line message sits on the close control's centre line while a wrapped message,
-     the tallest item, fills the row from its top. The icon centres in a band of the same height at
-     the row start, so it stays on the first line either way. */
-  :host([closable]) [part='message'] {
+  /* Beside a close control (its hit area less the pull-out on both block edges) or actions the row
+     is at least that control tall. The message stretches to its line and centres its single block,
+     so a one-line message sits on the centre line of the close control and of actions beside it,
+     while a wrapped message, the tallest item, fills the row from its top, and actions wrapped below
+     leave the message line alone. The icon centres in a band of the tallest control's height at the
+     row start (actions are taken at the default control height), so it stays on the first line
+     either way. */
+  [part='message'] {
     display: flex;
     align-items: center;
     align-self: stretch;
@@ -187,7 +189,7 @@ export const styles = css`
   /* The slot is the message part's single flex item: as one block box it keeps slotted text and
      inline elements in one inline formatting context rather than separate flex items. The bidi rule
      is repeated because unicode-bidi does not inherit and this block now owns the paragraph. */
-  :host([closable]) [part='message'] > slot {
+  [part='message'] > slot {
     display: block;
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -196,6 +198,17 @@ export const styles = css`
   :host([closable]) [part='icon'] {
     align-items: center;
     min-block-size: calc(var(--lr-icon-button-size) - 2 * var(--_lr-alert-close-pull));
+  }
+  [part='base']:has([part='actions']:not([hidden])) [part='icon'] {
+    align-items: center;
+    /* The block size of default-tier actions: lr-button's m height. */
+    min-block-size: var(--lr-theme-form-control-height-m, var(--lr-size-2-25rem));
+  }
+  :host([closable]) [part='base']:has([part='actions']:not([hidden])) [part='icon'] {
+    min-block-size: max(
+      calc(var(--lr-icon-button-size) - 2 * var(--_lr-alert-close-pull)),
+      var(--lr-theme-form-control-height-m, var(--lr-size-2-25rem))
+    );
   }
 
   [part~='close-button'] {
