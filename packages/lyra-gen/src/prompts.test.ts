@@ -235,3 +235,14 @@ test('the JSON Schema accepts a11y.label as the accessible name and can restrict
   const open = exportCatalogJsonSchema(catalog, { inline: true }) as unknown as typeof schema;
   assert.deepEqual(open.$defs['pick']!.properties['computes']!.properties['n']!.properties.fn, { type: 'string', maxLength: 64 });
 });
+
+test('the prompt warns against hiding a control that writes its own state only when a role is bindable', () => {
+  const rule = 'Never let a visible condition hide the control that writes its state.';
+  const bindable = Object.entries(initialCatalog.components).find(([, component]) => Object.keys(component.bindings ?? {}).length > 0)![0];
+  const input = subsetCatalog(initialCatalog, [bindable]);
+  assert.ok(input.ok);
+  assert.ok(buildCatalogPrompt(input.value).includes(rule));
+  const display = subsetCatalog(initialCatalog, ['heading']);
+  assert.ok(display.ok);
+  assert.ok(!buildCatalogPrompt(display.value).includes(rule));
+});
