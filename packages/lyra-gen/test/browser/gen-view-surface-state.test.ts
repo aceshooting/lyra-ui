@@ -1,0 +1,119 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { initialCatalog } from '../../src/catalog.js';
+import { exportViewData } from '../../src/data-export.js';
+import { createModelContext } from '../../src/model-context.js';
+import { LyraGenViewElement } from '../../src/gen-view.js';
+import type { LyraGenStateChange } from '../../src/gen-view.class.js';
+import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
+
+interface Control extends HTMLElement { value: string; updateComplete: Promise<boolean> }
+const field = (id: string, value = ''): LyraGenNode => ({ id, type: 'input', props: { label: id, value, name: id }, bindings: { value: `/${id}` } });
+const form = (...children: LyraGenNode[]): LyraGenNode => ({ id: 'form', type: 'form', props: { ariaLabel: 'Entry' }, children });
+const view = (root: LyraGenNode, revision = 0, surfaceId = 'state'): LyraGenView => ({ version: '1', surfaceId, revision, catalog: { id: initialCatalog.id, version: initialCatalog.version }, root });
+const control = (element: LyraGenViewElement, id: string): Control => element.shadowRoot!.querySelector<Control>(`[data-gen-id="${id}"]`)!;
+
+async function mounted(root: LyraGenNode): Promise<LyraGenViewElement> {
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${view(root)}></lr-gen-view>`);
+  await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="loading"]').length === 0 && control(element, 'name') !== null, 'Generated modules loaded', { timeout: 5000 });
+  await element.updateComplete;
+  return element;
+}
+async function edit(element: LyraGenViewElement, id: string, value: string): Promise<LyraGenStateChange> {
+  const target = control(element, id);
+  target.value = value;
+  await target.updateComplete;
+  const event = oneEvent(element, 'lr-gen-state-change');
+  target.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value } }));
+  const changed = await event as CustomEvent<LyraGenStateChange>;
+  await element.updateComplete;
+  return changed.detail;
+}
+const deeplyFrozen = (value: unknown): boolean => value === null || typeof value !== 'object' || (Object.isFrozen(value) && Object.values(value).every(deeplyFrozen));
+const values = (element: LyraGenViewElement): JsonValue | undefined => element.surfaceState?.values;
+
+describe('lr-gen-view surfaceState', () => {
+  it('is undefined before a view is accepted and the helpers fail closed with a structured diagnostic', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view></lr-gen-view>`);
+    expect(element.surfaceState).to.equal(undefined);
+    expect(element.acceptedView).to.equal(undefined);
+    const exported = exportViewData(element);
+    expect(exported.ok).to.equal(false);
+    expect(exported.diagnostics[0]!.code).to.equal('export.state');
+    expect(createModelContext(element).diagnostics[0]!.code).to.equal('model-context.state');
+  });
+
+  it('follows uncontrolled edits, revisions and resets as a frozen snapshot', async () => {
+    const element = await mounted(form(field('name', 'Default'), field('city', 'Paris')));
+    const initial = element.surfaceState!;
+    expect(initial.surfaceId).to.equal('state');
+    expect(initial.revision).to.equal(0);
+    expect(initial.values).to.deep.equal({ name: 'Default', city: 'Paris' });
+    expect(initial.dirty).to.deep.equal([]);
+    expect(deeplyFrozen(initial)).to.equal(true);
+    expect(element.acceptedView!.revision).to.equal(0);
+
+    const detail = await edit(element, 'name', 'Ada');
+    expect(values(element)).to.deep.equal(detail.values);
+    expect(element.surfaceState!.dirty).to.deep.equal(['/name']);
+    expect(deeplyFrozen(element.surfaceState)).to.equal(true);
+    expect(initial.values).to.deep.equal({ name: 'Default', city: 'Paris' });
+
+    element.document = view(form(field('name', 'Model'), field('city', 'Lyon')), 1);
+    await element.updateComplete;
+    expect(element.surfaceState!.revision).to.equal(1);
+    expect(element.acceptedView!.revision).to.equal(1);
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Lyon' });
+
+    const reset = oneEvent(element, 'lr-gen-state-change');
+    element.reset();
+    await reset;
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Model', city: 'Lyon' });
+    expect(element.surfaceState!.dirty).to.deep.equal([]);
+  });
+
+  it('reports the authoritative host values in controlled mode, never an unaccepted proposal', async () => {
+    const element = await mounted(form(field('name', 'Default')));
+    element.controlled = true;
+    element.bindingState = { name: 'Host' };
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Host' });
+    expect((await edit(element, 'name', 'Proposal')).values).to.deep.equal({ name: 'Proposal' });
+    expect(values(element)).to.deep.equal({ name: 'Host' });
+    element.bindingState = { name: 'Proposal' };
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Proposal' });
+    element.document = view(form(field('name', 'Default')), 2);
+    await element.updateComplete;
+    expect(element.surfaceState!.revision).to.equal(2);
+    expect(values(element)).to.deep.equal({ name: 'Proposal' });
+  });
+
+  it('switches with the surface and clears when the view or its state is rejected', async () => {
+    const element = await mounted(form(field('name', 'Default')));
+    element.document = view(form(field('name', 'Other')), 0, 'other');
+    await element.updateComplete;
+    expect(element.surfaceState!.surfaceId).to.equal('other');
+    expect(values(element)).to.deep.equal({ name: 'Other' });
+    element.bindingState = { name: { html: '<b>no</b>' } };
+    await element.updateComplete;
+    expect(element.surfaceState).to.equal(undefined);
+    expect(element.acceptedView).to.equal(undefined);
+    element.bindingState = {};
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Other' });
+    element.document = undefined;
+    await element.updateComplete;
+    expect(element.surfaceState).to.equal(undefined);
+  });
+
+  it('feeds exportViewData and createModelContext directly from the element', async () => {
+    const element = await mounted(form(field('name', 'Default')));
+    await edit(element, 'name', 'Ada');
+    expect(JSON.stringify(exportViewData(element))).to.equal(JSON.stringify(exportViewData(element.acceptedView!, element.surfaceState)));
+    const direct = createModelContext(element);
+    expect(direct.ok).to.equal(true);
+    expect(JSON.stringify(direct)).to.equal(JSON.stringify(createModelContext(element.acceptedView!, element.surfaceState!, { catalog: element.catalog })));
+    if (direct.ok) expect(direct.value.values).to.deep.equal({ name: 'Ada' });
+  });
+});

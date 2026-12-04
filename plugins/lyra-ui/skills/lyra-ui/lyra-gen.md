@@ -65,7 +65,9 @@ view, and isolate again on load.
 ## Preserve state and host authority
 
 Bind `.document`, `.catalog` and JSON-valued `.bindingState` as properties. For `.controlled`
-edits, handle `lr-gen-state-change` and supply the accepted values. Keep a generated element stable
+edits, handle `lr-gen-state-change` and supply the accepted values. Read the current state from
+the frozen `.surfaceState` (with `.acceptedView`) instead of rebuilding it from events, and pass the
+element itself to `exportViewData(view)` or `createModelContext(view, options)`. Keep a generated element stable
 across sibling prose updates; refinements retain logical ids and advance the same surface's
 revision. `applyViewPatch()` checks the expected revision; its operations are `replace`, `remove`
 and `insert` (`{ op: 'insert', parentId, node, before? | after? }`, appended when no anchor), so

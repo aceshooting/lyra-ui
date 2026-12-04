@@ -108,3 +108,13 @@ test('printable HTML renders a snapshot through the host renderer and rejects ba
   assert.equal((await exportPrintableHtml('<p>x</p>', { locale: 'not a locale!' })).ok, false);
   assert.equal((await exportPrintableHtml('<p>x</p>', { maxBytes: 10 })).ok, false);
 });
+
+test('a view state source exports its accepted view with its current state, and an empty source fails', () => {
+  const grid = view({ id: 'q', type: 'input', props: { label: 'Query', value: 'a' }, bindings: { value: '/q' } }, { id: 'g', type: 'data-grid', props: { label: 'Grid', columns: [{ field: 'c0', label: 'A' }], data: [{ c0: 'x' }] }, reads: { searchTerm: '/q' } });
+  const state = createSurfaceState(grid, { q: 'edited' });
+  assert.deepEqual(exportViewData({ acceptedView: grid, surfaceState: state }), exportViewData(grid, state));
+  assert.deepEqual(exportViewData({ acceptedView: grid, surfaceState: state }, { maxTables: 0 }), exportViewData(grid, state, { maxTables: 0 }));
+  const empty = exportViewData({ acceptedView: undefined, surfaceState: undefined });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.diagnostics[0]!.code, 'export.state');
+});

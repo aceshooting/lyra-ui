@@ -258,7 +258,11 @@ gauge or stat live without a new revision; a read value applies only while it sa
 property schema, otherwise the node's own `props` value stays. A node's `liveReads` maps a property to a
 pointer into the host-published `.liveData`; reassigning `.liveData` updates those properties with
 no new revision or state change, so streamed metrics and freshness indicators stay current. `.controlled` selects host-controlled state; listen for
-`lr-gen-state-change` and supply the accepted state. `.enabledActions` can restrict available
+`lr-gen-state-change` and supply the accepted state. The read-only `.surfaceState` is the frozen
+current state of the accepted `.acceptedView` (surface id, revision, values, dirty pointers): it follows
+edits, resets and revision reconciliation, and in controlled mode reflects `.bindingState`, not
+unaccepted proposals. Both are `undefined` while the view is empty, rejected or only a streaming
+preview. `.enabledActions` can restrict available
 catalog actions further. `.confirmAction(action, signal)` supplies host approval for catalog
 actions marked `confirm`. The [approval example](docs/approval.md) connects that callback to a
 real `lr-confirm-bar`. Set `.limits` to lower admission ceilings; overrides cannot exceed the
@@ -333,7 +337,10 @@ and from revision patches; `@aceshooting/lyra-gen/adapters/ag-ui.js` reduces AG-
 deltas into validated views; `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
 `createModelContext(view, state, { catalog, private })` (`model-context.js`) returns a bounded,
 deterministic summary of what the user sees and edited for the next model turn, never emitting private
-or sensitive-field values. `exportViewData()`, `toCsv()` and `exportPrintableHtml()` (`data-export.js`)
+or sensitive-field values. Both it and `exportViewData()` also take an `lr-gen-view` element alone
+(`createModelContext(element, options)`, `exportViewData(element, options)`), reading its
+`acceptedView`, `surfaceState` and catalog, and fail with `model-context.state` or `export.state` while
+nothing is accepted. `exportViewData()`, `toCsv()` and `exportPrintableHtml()` (`data-export.js`)
 export panel data and a script-free printable document; `copyDashboardPanel()` (`dashboard-copy.js`)
 copies a panel between views as a validated insertion. `planDashboard()` and `dryRunDashboard(view, catalog, { queryProvider })` (`dashboard-plan.js`) describe each panel's data sources and controls and run every bound query once, without actions or state changes, so a host can see which panels are ok, empty, failed or oversized before publishing. Like diagnostics, their `message` text is an English developer explanation; a publishing UI shows localized text keyed by each panel's `status` and each warning's `code`. `import '@aceshooting/lyra-gen/devtools.js'`
 registers `<lr-gen-devtools>`, a read-only development inspector (`inspector.target = view`) that

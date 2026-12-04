@@ -318,6 +318,26 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   /** Whether current document admission, module loading, or child rendering is pending. */
   get busy(): boolean { return this.status === 'loading'; }
 
+  /**
+   * The accepted, normalized view of the current surface and revision, paired with `surfaceState`.
+   * `undefined` while the view is empty, rejected, or only a streaming `partial` preview. It changes in
+   * the update that admits a new document, so read it after `updateComplete`.
+   */
+  get acceptedView(): LyraGenView | undefined {
+    return this.accepted && this.localState && !this.invalid && !this.acceptedPreview ? this.accepted : undefined;
+  }
+
+  /**
+   * The current binding state of `acceptedView`: a frozen snapshot of its surface id, revision, bound
+   * values, dirty pointers and owners. Uncontrolled, it follows accepted edits, resets and revision
+   * reconciliation; controlled, it reflects the host's `bindingState`, never an unaccepted proposal.
+   * Pass it, or this element, to `exportViewData()` and `createModelContext()`. `undefined` whenever
+   * `acceptedView` is.
+   */
+  get surfaceState(): LyraGenSurfaceState | undefined {
+    return this.acceptedView ? this.localState : undefined;
+  }
+
   private snapshotRestore?: { readonly snapshot: LyraGenSnapshot; readonly catalog: LyraGenCatalog };
   private processedLimits?: Partial<LyraGenLimits>;
   private limitsCache?: { readonly input?: Partial<LyraGenLimits>; readonly value: Readonly<LyraGenLimits> };

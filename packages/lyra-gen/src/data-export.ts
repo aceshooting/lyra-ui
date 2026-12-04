@@ -1,5 +1,5 @@
 import { readPointer } from './references.js';
-import type { LyraGenSurfaceState } from './runtime.js';
+import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
 import type { JsonValue, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import type { GenRenderedSnapshot } from './ssr.js';
 
@@ -137,7 +137,22 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
  * Local-state bindings and reads resolve against `state` when given; live data and host
  * formatters are never consulted. Needs no DOM.
  */
-export function exportViewData(view: LyraGenView, state?: LyraGenSurfaceState, options: DataExportOptions = {}): LyraGenResult<readonly DataExportTable[]> {
+export function exportViewData(view: LyraGenView, state?: LyraGenSurfaceState, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
+/**
+ * Export the accepted view of a source, such as an `lr-gen-view` element, with its current state.
+ * Fails with `export.state` while the source has no accepted view.
+ */
+export function exportViewData(source: LyraGenViewStateSource, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
+export function exportViewData(input: LyraGenView | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): LyraGenResult<readonly DataExportTable[]> {
+  if ('acceptedView' in input) {
+    const view = input.acceptedView, state = input.surfaceState;
+    if (!view || !state) return failure('export.state', 'The source has no accepted view and state.');
+    return exportTables(view, state, (second as DataExportOptions | undefined) ?? {});
+  }
+  return exportTables(input, second as LyraGenSurfaceState | undefined, third);
+}
+
+function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions): LyraGenResult<readonly DataExportTable[]> {
   const headings = { ...DEFAULT_HEADINGS, ...options.headings };
   const maxTables = options.maxTables ?? DEFAULT_MAX_TABLES;
   const maxCells = options.maxCells ?? DEFAULT_MAX_CELLS;

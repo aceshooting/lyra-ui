@@ -1,7 +1,7 @@
 import { failure } from './json-bytes.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';
-import type { LyraGenSurfaceState } from './runtime.js';
+import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
 import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 
 /** Marker that replaces a value the model must not see but whose existence is useful context. */
@@ -150,7 +150,23 @@ function outline(view: LyraGenView, catalog: LyraGenCatalog | undefined, sensiti
  * Private pointers and state owned by password, one-time-code, payment-card and secret fields never appear; the result is
  * frozen, validated by `snapshotJson()` and at most `maxBytes` UTF-8 bytes (parts are dropped, least relevant first, with `truncated: true`).
  */
-export function createModelContext(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGenModelContextOptions = {}): LyraGenResult<LyraGenModelContext> {
+export function createModelContext(view: LyraGenView, state: LyraGenSurfaceState, options?: LyraGenModelContextOptions): LyraGenResult<LyraGenModelContext>;
+/**
+ * Describe the accepted view of a source, such as an `lr-gen-view` element, with its current state;
+ * `options.catalog` defaults to the source's catalog. Fails with `model-context.state` while the
+ * source has no accepted view.
+ */
+export function createModelContext(source: LyraGenViewStateSource, options?: LyraGenModelContextOptions): LyraGenResult<LyraGenModelContext>;
+export function createModelContext(input: LyraGenView | LyraGenViewStateSource, second?: LyraGenSurfaceState | LyraGenModelContextOptions, third: LyraGenModelContextOptions = {}): LyraGenResult<LyraGenModelContext> {
+  if (!('acceptedView' in input)) return describe(input, second as LyraGenSurfaceState, third);
+  const view = input.acceptedView, state = input.surfaceState;
+  if (!view || !state) return failure('model-context.state', 'The source has no accepted view and state.');
+  const options = (second as LyraGenModelContextOptions | undefined) ?? {};
+  const catalog = options.catalog ?? input.catalog;
+  return describe(view, state, catalog === undefined ? options : { ...options, catalog });
+}
+
+function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGenModelContextOptions): LyraGenResult<LyraGenModelContext> {
   const maxBytes = Math.max(MIN_MAX_BYTES, Number.isFinite(options.maxBytes) ? Math.floor(options.maxBytes!) : DEFAULT_MAX_BYTES);
   const maxNodes = Math.max(1, Number.isFinite(options.maxNodes) ? Math.floor(options.maxNodes!) : DEFAULT_MAX_NODES);
   const cap = Math.max(8, Number.isFinite(options.maxStringLength) ? Math.floor(options.maxStringLength!) : DEFAULT_MAX_STRING);

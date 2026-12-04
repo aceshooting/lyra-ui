@@ -293,6 +293,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -1156,6 +1157,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -1597,6 +1599,7 @@
         "LyraGenSurfaceState": "runtime.d.ts#LyraGenSurfaceState",
         "LyraGenValidationOptions": "runtime.d.ts#LyraGenValidationOptions",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "reconcileSurfaceState": "runtime.d.ts#reconcileSurfaceState",
         "REPAIRABLE_DIAGNOSTIC_CODES": "runtime.d.ts#REPAIRABLE_DIAGNOSTIC_CODES",
         "restoreSnapshot": "runtime.d.ts#restoreSnapshot",
@@ -2562,7 +2565,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#exportViewData": {
-      "hash": "cacae51221979c2046b89d6d75ea963363261e4d2ff8cc11b4fa28360aecfe17",
+      "hash": "06a2dec5c04aa6fd7eccbc7af57adf08770b307a326098ad7520a7f94ecbb9f2",
       "profile": "supported"
     },
     "data-export.d.ts#global": {
@@ -2850,7 +2853,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "9ed0c85dbb92dbe59a9fc94cdcb5eb3796b8ff503db6c41cf1f9bd02c761f27f",
+      "hash": "ef1444dc90b4fc1982b1c9cca4c958f85230612605201c896400a4bd7d2f66d7",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -3094,7 +3097,7 @@
       "profile": "supported"
     },
     "model-context.d.ts#createModelContext": {
-      "hash": "68db7ebdd16d4c30d0f49441a91660e2e2ec5d45bdcf2ad80b7a77cac58db8c2",
+      "hash": "5d805ca7e89b7fba20219ff4e4b8e0959c19e21569514df5702db2096ad487b1",
       "profile": "supported"
     },
     "model-context.d.ts#global": {
@@ -3663,6 +3666,10 @@
     },
     "runtime.d.ts#LyraGenViewChanges": {
       "hash": "71f442bb0f7ef94e3336ac0d07faf46b6d7f13378b2b575aca45225d5ad84297",
+      "profile": "supported"
+    },
+    "runtime.d.ts#LyraGenViewStateSource": {
+      "hash": "a2165b3d8c822b9a015e6801be52c8d66f12dbf155377ce0a19cf0843213cde7",
       "profile": "supported"
     },
     "runtime.d.ts#reconcileSurfaceState": {

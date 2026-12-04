@@ -266,6 +266,18 @@ export interface LyraGenSurfaceState {
   readonly dirty: readonly string[];
   readonly owners: Readonly<Record<string, LyraGenStateOwner>>;
 }
+/**
+ * One accepted view paired with its current state, such as an `lr-gen-view` element. Helpers that
+ * take a view and its state (`exportViewData`, `createModelContext`) also accept a source directly.
+ */
+export interface LyraGenViewStateSource {
+  /** The accepted view of the current surface and revision; `undefined` while none is accepted. */
+  readonly acceptedView: LyraGenView | undefined;
+  /** The current state of `acceptedView`; `undefined` while no view is accepted. */
+  readonly surfaceState: LyraGenSurfaceState | undefined;
+  /** The catalog that admitted the view. */
+  readonly catalog?: LyraGenCatalog;
+}
 const indexView = (view: LyraGenView): { readonly owners: Readonly<Record<string, LyraGenStateOwner>>; readonly nodes: ReadonlyMap<string, LyraGenNode> } => {
   const owners: Record<string, LyraGenStateOwner> = {};
   const nodes = new Map<string, LyraGenNode>();

@@ -99,3 +99,16 @@ test('props that hint at sensitive input redact without a catalog declaration', 
   const result = createModelContext(plain, state, { catalog });
   assert.equal(result.ok && JSON.stringify(result.value).includes('ZZ-123'), false);
 });
+
+test('a view state source supplies its accepted view, current state and catalog', () => {
+  const state = makeState();
+  const source = { acceptedView: view, surfaceState: state, catalog };
+  assert.equal(JSON.stringify(createModelContext(source)), JSON.stringify(createModelContext(view, state, { catalog })));
+  assert.equal(JSON.stringify(createModelContext(source, { maxNodes: 1 })), JSON.stringify(createModelContext(view, state, { catalog, maxNodes: 1 })));
+  // The source's catalog redacts sensitive fields without repeating it in the options.
+  const result = createModelContext({ acceptedView: view, surfaceState: state, catalog });
+  assert.equal(result.ok && JSON.stringify(result.value).includes('hunter2-token'), false);
+  const empty = createModelContext({ acceptedView: undefined, surfaceState: undefined });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.diagnostics[0]!.code, 'model-context.state');
+});
