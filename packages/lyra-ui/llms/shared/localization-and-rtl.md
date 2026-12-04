@@ -159,6 +159,15 @@ If a native import remains failed after connectivity returns, a user-initiated r
 preserve unsaved work first. A custom `localeLoader` can use an application-owned recoverable
 transport. The helper neither reloads the page nor changes module URLs to bypass browser caching.
 
+**Locale display names.** `localeNativeName(tag)`, `localeEnglishName(tag)` and `localeDefaultRegion(tag)` from
+`@aceshooting/lyra-ui/locale-names.js` answer from a small fixed table built from the same pinned ICU as the
+catalog inventory, so they do not vary with the running browser's `Intl.DisplayNames`. They cover the shipped
+locales and read aliases and case as the shipped tag (`tl` as `fil`, `pnb` as `lah`); any other tag answers
+`undefined`. The names are the CLDR/ICU display names (for example `British English` for `en-GB`,
+`français canadien` for `fr-CA`, `español latinoamericano` for `es-419`, `Indonesia` for `id`, `Jawa` for `jv`),
+the picker's fallback uses the same table, and `lah` has an authored native name because ICU lacks one. The module
+loads no catalog and changes no locale.
+
 For a fixed set of offered languages, import `createLocaleLoader` from
 `@aceshooting/lyra-ui/localization.js` and supply only those catalogs. This entry has no
 built-in catalog inventory. Keep each `import()` specifier literal so a bundler can emit separate

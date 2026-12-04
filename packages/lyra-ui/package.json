@@ -2018,6 +2018,10 @@
       "types": "./dist/locale-loader.d.ts",
       "default": "./dist/locale-loader.js"
     },
+    "./locale-names.js": {
+      "types": "./dist/locale-names.d.ts",
+      "default": "./dist/locale-names.js"
+    },
     "./countries.js": {
       "types": "./dist/countries.d.ts",
       "default": "./dist/countries.js"
