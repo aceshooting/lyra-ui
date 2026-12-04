@@ -22,6 +22,7 @@
         "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
+        "canExportNode": "data-export.d.ts#canExportNode",
         "catalogPresetNames": "catalogs/presets.d.ts#catalogPresetNames",
         "catalogPresetRoles": "catalogs/presets.d.ts#catalogPresetRoles",
         "catalogPresets": "catalog.d.ts#catalogPresets",
@@ -137,6 +138,7 @@
         "EvaluationUsage": "evaluation.d.ts#EvaluationUsage",
         "exampleLibrary": "examples.d.ts#exampleLibrary",
         "expandTemplate": "templates.d.ts#expandTemplate",
+        "exportableRoles": "data-export.d.ts#exportableRoles",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
@@ -718,11 +720,13 @@
       "default": "./dist/data-export.js",
       "profile": "supported",
       "exports": {
+        "canExportNode": "data-export.d.ts#canExportNode",
         "CsvOptions": "data-export.d.ts#CsvOptions",
         "DataExportCell": "data-export.d.ts#DataExportCell",
         "DataExportHeadings": "data-export.d.ts#DataExportHeadings",
         "DataExportOptions": "data-export.d.ts#DataExportOptions",
         "DataExportTable": "data-export.d.ts#DataExportTable",
+        "exportableRoles": "data-export.d.ts#exportableRoles",
         "exportPrintableHtml": "data-export.d.ts#exportPrintableHtml",
         "exportViewData": "data-export.d.ts#exportViewData",
         "neutralizeCsvFormula": "data-export.d.ts#neutralizeCsvFormula",
@@ -891,6 +895,7 @@
         "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
+        "canExportNode": "data-export.d.ts#canExportNode",
         "catalogPresetNames": "catalogs/presets.d.ts#catalogPresetNames",
         "catalogPresetRoles": "catalogs/presets.d.ts#catalogPresetRoles",
         "catalogPresets": "catalog.d.ts#catalogPresets",
@@ -1006,6 +1011,7 @@
         "EvaluationUsage": "evaluation.d.ts#EvaluationUsage",
         "exampleLibrary": "examples.d.ts#exampleLibrary",
         "expandTemplate": "templates.d.ts#expandTemplate",
+        "exportableRoles": "data-export.d.ts#exportableRoles",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
@@ -2551,6 +2557,10 @@
       "hash": "e9f76fd98668058d4360839518c972a8c95f5e68e3ea625feaf0757ab0fa99fc",
       "profile": "supported"
     },
+    "data-export.d.ts#canExportNode": {
+      "hash": "a86bcb0d637a2c62581ec902d011280f7ecddc5ea491d180134f379cbcc5e0f5",
+      "profile": "supported"
+    },
     "data-export.d.ts#CsvOptions": {
       "hash": "81f310b7074606e6f99e84f0e94ea452388d1a6a419b9710a971ce141f2759d3",
       "profile": "supported"
@@ -2560,7 +2570,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#DataExportHeadings": {
-      "hash": "2dcaaefa7505838302c200c0ea4d683fbd984a7b17d629160cf1c91bafe39223",
+      "hash": "92b52002b2379a8a8a7795c9e01d1c41f81817706ba7cc9a222f0594a326c355",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportOptions": {
@@ -2569,6 +2579,10 @@
     },
     "data-export.d.ts#DataExportTable": {
       "hash": "61770f4924e58074851a60732dd7dfe56d70096265766100c08074721e36e15b",
+      "profile": "supported"
+    },
+    "data-export.d.ts#exportableRoles": {
+      "hash": "998506bac16156ee3956bebb407de5b458c7e049630075f6f375698726b2e094",
       "profile": "supported"
     },
     "data-export.d.ts#exportPrintableHtml": {
@@ -2884,7 +2898,7 @@
       "profile": "supported"
     },
     "index.d.ts#global": {
-      "hash": "421364be0a060d9c6d5c2b9615b665e03dd0599bedb4934bfc785908bfaaf710",
+      "hash": "1d6e84c9568c6b999e187af76840e061184b3b971d86e1bb69e990e343a9936a",
       "profile": "supported"
     },
     "islands.d.ts#createIslandParser": {

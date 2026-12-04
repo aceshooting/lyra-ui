@@ -35,6 +35,21 @@ export interface DataExportHeadings {
   readonly text: string;
   readonly weight: string;
   readonly group: string;
+  readonly q1: string;
+  readonly median: string;
+  readonly q3: string;
+  readonly x: string;
+  readonly y: string;
+  readonly radius: string;
+  readonly status: string;
+  readonly kind: string;
+  readonly start: string;
+  readonly end: string;
+  readonly duration: string;
+  readonly time: string;
+  readonly location: string;
+  readonly longitude: string;
+  readonly latitude: string;
 }
 export interface DataExportOptions {
   readonly headings?: Partial<DataExportHeadings>;
@@ -57,6 +72,8 @@ export interface CsvOptions {
 const DEFAULT_HEADINGS: DataExportHeadings = Object.freeze({
   label: 'Label', value: 'Value', index: 'Index', stage: 'Stage', comparison: 'Comparison', unit: 'Unit', caption: 'Caption', delta: 'Change (%)',
   min: 'Minimum', max: 'Maximum', used: 'Used', limit: 'Limit', id: 'Id', parent: 'Parent', source: 'Source', target: 'Target', text: 'Text', weight: 'Weight', group: 'Group',
+  q1: 'First quartile', median: 'Median', q3: 'Third quartile', x: 'X', y: 'Y', radius: 'Radius', status: 'Status', kind: 'Kind', start: 'Start', end: 'End',
+  duration: 'Duration (ms)', time: 'Time', location: 'Location', longitude: 'Longitude', latitude: 'Latitude',
 });
 const DEFAULT_MAX_TABLES = 256;
 const DEFAULT_MAX_CELLS = 200_000;
@@ -82,6 +99,22 @@ function resolved(node: LyraGenNode, state?: LyraGenSurfaceState): Bag {
   return values;
 }
 
+/**
+ * Roles whose props carry tabular data and export through {@link exportViewData}. A role not listed
+ * here (layout, form controls, prose, media, navigation) never produces a table.
+ */
+export const exportableRoles: ReadonlySet<string> = Object.freeze(new Set([
+  'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comparison', 'context-meter', 'data-grid', 'donut-chart',
+  'funnel', 'gauge', 'graph', 'heatmap', 'histogram', 'horizontal-bar', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'radar-chart', 'radial-bar', 'radial-chart',
+  'sankey', 'scatter-chart', 'series-chart', 'span-waterfall', 'sparkline', 'stat', 'table', 'test-results', 'tile-map', 'timeline', 'trace-tree', 'tracker', 'tree',
+  'treemap', 'word-cloud',
+])) as ReadonlySet<string>;
+
+function outline(items: readonly JsonValue[], parent: string | null, depth: number, rows: DataExportCell[][], row: (item: Bag, parent: string | null) => DataExportCell[]): void {
+  if (depth > 4) return;
+  for (const item of items) if (isBag(item)) { rows.push(row(item, parent)); outline(list(item['children']), text(item['id']), depth + 1, rows, row); }
+}
+
 function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
   switch (node.type) {
     case 'table': case 'data-grid': {
@@ -90,7 +123,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
       const rows = list(props[grid ? 'data' : 'rows']).filter(isBag);
       return { columns: columns.map(column => text(column['label'])), rows: rows.map(row => columns.map(column => cell(own(row, text(column[grid ? 'field' : 'key']))))) };
     }
-    case 'chart': case 'series-chart': {
+    case 'chart': case 'series-chart': case 'donut-chart': case 'radial-chart': case 'radar-chart': case 'horizontal-bar': {
       const labels = list(props['labels']);
       const datasets = list(props['datasets']).filter(isBag);
       return { columns: [h.label, ...datasets.map(dataset => text(dataset['label']))], rows: labels.map((label, index) => [cell(label), ...datasets.map(dataset => cell(list(dataset['data'])[index]))]) };
@@ -115,11 +148,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
     case 'sparkline': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
     case 'treemap': {
       const rows: DataExportCell[][] = [];
-      const visit = (items: readonly JsonValue[], parent: string | null, depth: number): void => {
-        if (depth > 4) return;
-        for (const item of items) if (isBag(item)) { rows.push([cell(item['id']), cell(item['label']), cell(item['value']), parent]); visit(list(item['children']), text(item['id']), depth + 1); }
-      };
-      visit(list(props['nodes']), null, 0);
+      outline(list(props['nodes']), null, 0, rows, (item, parent) => [cell(item['id']), cell(item['label']), cell(item['value']), parent]);
       return { columns: [h.id, h.label, h.value, h.parent], rows };
     }
     case 'sankey': {
@@ -127,9 +156,83 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
       const name = (id: unknown): string => names.get(text(id)) ?? text(id);
       return { columns: [h.source, h.target, h.value], rows: list(props['links']).filter(isBag).map(link => [name(link['source']), name(link['target']), cell(link['value'])]) };
     }
+    case 'kpi-row': return { columns: [h.label, h.value, h.caption, h.delta], rows: list(props['items']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['caption']), cell(item['deltaPercent'])]) };
+    case 'comparison': {
+      const columns = list(props['columns']);
+      return { columns: [h.label, ...columns.map(text)], rows: list(props['rows']).filter(isBag).map(row => [cell(row['label']), ...columns.map((_, index) => cell(list(row['values'])[index]))]) };
+    }
+    case 'bar-list': return { columns: [h.label, h.value], rows: list(props['items']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
+    case 'radial-bar': return { columns: [h.label, h.value, h.max], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['max'])]) };
+    case 'context-meter': return { columns: [h.label, h.value], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
+    case 'tile-map': return { columns: [h.id, h.label, text(props['valueLabel']) || h.value], rows: list(props['regions']).filter(isBag).map(item => [cell(item['code']), cell(item['label']), cell(item['value'])]) };
+    case 'histogram': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+    case 'category-bar': {
+      const variants = list(props['variants']);
+      return variants.length ? { columns: [h.index, h.value, h.group], rows: list(props['values']).map((value, index) => [index, cell(value), cell(variants[index])]) } : { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+    }
+    case 'box-plot': {
+      const labels = list(props['labels']);
+      const rows: DataExportCell[][] = [];
+      for (const dataset of list(props['datasets']).filter(isBag)) labels.forEach((label, index) => {
+        const box = list(dataset['data'])[index];
+        if (isBag(box)) rows.push([cell(label), cell(dataset['label']), cell(box['min']), cell(box['q1']), cell(box['median']), cell(box['q3']), cell(box['max'])]);
+      });
+      return { columns: [h.label, h.group, h.min, h.q1, h.median, h.q3, h.max], rows };
+    }
+    case 'scatter-chart': case 'bubble-chart': {
+      const bubbles = node.type === 'bubble-chart';
+      const rows: DataExportCell[][] = [];
+      for (const dataset of list(props['datasets']).filter(isBag)) for (const point of list(dataset['points']).filter(isBag)) rows.push(bubbles ? [cell(dataset['label']), cell(point['label']), cell(point['x']), cell(point['y']), cell(point['r'])] : [cell(dataset['label']), cell(point['x']), cell(point['y'])]);
+      return { columns: bubbles ? [h.group, h.label, h.x, h.y, h.radius] : [h.group, h.x, h.y], rows };
+    }
+    case 'tracker': {
+      const names = new Map(list(props['categories']).filter(isBag).map(item => [text(item['id']), text(item['label']) || text(item['id'])] as const));
+      return { columns: [h.id, h.label, h.group], rows: list(props['items']).filter(isBag).map(item => [cell(item['id']), cell(item['label']), names.get(text(item['categoryId'])) ?? cell(item['categoryId'])]) };
+    }
+    case 'chord': {
+      const entities = list(props['entities']).filter(isBag);
+      const matrix = list(props['matrix']);
+      return { columns: ['', ...entities.map(entity => text(entity['label']))], rows: entities.map((entity, row) => [cell(entity['label']), ...entities.map((_, column) => cell(list(matrix[row])[column]))]) };
+    }
+    case 'graph': {
+      const names = new Map(list(props['nodes']).filter(isBag).map(item => [text(item['id']), text(item['label'])] as const));
+      const name = (id: unknown): string => names.get(text(id)) ?? text(id);
+      return { columns: [h.source, h.target, h.label], rows: list(props['edges']).filter(isBag).map(edge => [name(edge['source']), name(edge['target']), cell(edge['label'])]) };
+    }
+    case 'tree': case 'mind-map': {
+      const rows: DataExportCell[][] = [];
+      outline(list(props[node.type === 'tree' ? 'data' : 'topics']), null, 0, rows, (item, parent) => [cell(item['id']), cell(item['label']), parent]);
+      return { columns: [h.id, h.label, h.parent], rows };
+    }
+    case 'test-results': {
+      const rows: DataExportCell[][] = [];
+      for (const suite of list(props['suites']).filter(isBag)) for (const entry of list(suite['tests']).filter(isBag)) rows.push([cell(suite['name']), cell(entry['name']), cell(entry['status']), cell(entry['durationMs']), cell(entry['message'])]);
+      return { columns: [h.group, h.label, h.status, h.duration, h.text], rows };
+    }
+    case 'trace-tree': case 'span-waterfall': return { columns: [h.id, h.label, h.parent, h.kind, h.start, h.end, h.status, h.text], rows: list(props['spans']).filter(isBag).map(span => [cell(span['id']), cell(span['name']), cell(span['parentId']), cell(span['kind']), cell(span['startMs']), cell(span['endMs']), cell(span['status']), cell(span['detail'])]) };
+    case 'calendar': return { columns: [h.id, h.label, h.start, h.end, h.location, h.text], rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['start']), cell(event['end']), cell(event['location']), cell(event['description'])]) };
+    case 'timeline': return { columns: [h.time, h.text, h.group], rows: (node.children ?? []).filter(child => child.type === 'timeline-item').map(child => [cell(child.props?.['timestamp']), cell(child.text), cell(child.props?.['variant'])]) };
+    case 'map': {
+      const rows: DataExportCell[][] = [];
+      for (const marker of list(props['markers']).filter(isBag)) { const at = list(marker['lngLat']); rows.push([cell(marker['id']), cell(marker['label']), cell(at[0]), cell(at[1]), null]); }
+      const choropleth = props['choropleth'];
+      if (isBag(choropleth) && isBag(choropleth['values'])) for (const [code, value] of Object.entries(choropleth['values'])) rows.push([code, null, null, null, cell(value)]);
+      return { columns: [h.id, h.label, h.longitude, h.latitude, h.value], rows };
+    }
     case 'word-cloud': return { columns: [h.text, h.weight, h.group], rows: list(props['words']).filter(isBag).map(word => [cell(word['text']), cell(word['weight']), cell(word['group'])]) };
     default: return undefined;
   }
+}
+
+/**
+ * Whether a node would export a non-empty table (its role is in {@link exportableRoles} and its
+ * props, bindings and reads against `state` yield at least one row), so a host can hide empty
+ * export menu entries without building the tables.
+ */
+export function canExportNode(node: LyraGenNode, state?: LyraGenSurfaceState): boolean {
+  if (!exportableRoles.has(node.type)) return false;
+  const built = build(node, resolved(node, state), DEFAULT_HEADINGS);
+  return built !== undefined && built.rows.length > 0;
 }
 
 /**

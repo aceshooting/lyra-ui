@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dashboardCatalog } from './catalog.js';
-import { exportPrintableHtml, exportViewData, toCsv } from './data-export.js';
+import { answerBlocksCatalog, catalogPresets, dashboardCatalog, initialCatalog, mapCatalog } from './catalog.js';
+import { canExportNode, exportPrintableHtml, exportableRoles, exportViewData, toCsv } from './data-export.js';
 import { createSurfaceState, validateView } from './runtime.js';
-import type { LyraGenNode, LyraGenView } from './types.js';
+import type { LyraGenComponent, LyraGenNode, LyraGenView } from './types.js';
 
 const catalog = dashboardCatalog();
 const view = (...children: LyraGenNode[]): LyraGenView => {
@@ -122,4 +122,74 @@ test('a view state source exports its accepted view with its current state, and 
 test('formatted data-grid columns export their raw numbers', () => {
   const tables = ok(exportViewData(view({ id: 'g', type: 'data-grid', props: { label: 'Prices', columns: [{ field: 'c0', label: 'Country', width: 200 }, { field: 'c1', label: 'Price', format: { kind: 'number', style: 'currency', currency: 'EUR' } }], data: [{ c0: 'France', c1: 1234.5 }] } })));
   assert.deepEqual(tables[0]!.rows, [['France', 1234.5]]);
+});
+
+const sample = (type: string, props: Record<string, unknown>, children?: LyraGenNode[]): LyraGenNode => ({ id: `n-${type}`, type, props, ...(children ? { children } : {}) } as LyraGenNode);
+const exportOne = (node: LyraGenNode, headings = {}): { columns: readonly string[]; rows: readonly (readonly unknown[])[] } => {
+  const result = exportViewData({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: node } as LyraGenView, undefined, { headings });
+  const tables = ok(result);
+  assert.equal(tables.length, 1, node.type);
+  return { columns: tables[0]!.columns, rows: tables[0]!.rows };
+};
+
+test('ranking, distribution and relationship roles export raw numbers with the shared headings', () => {
+  assert.deepEqual(exportOne(sample('bar-list', { items: [{ label: 'A', value: 12.5 }, { label: 'B', value: 3 }] })), { columns: ['Label', 'Value'], rows: [['A', 12.5], ['B', 3]] });
+  assert.deepEqual(exportOne(sample('scatter-chart', { datasets: [{ label: 'S', points: [{ x: 1, y: 2 }] }] })).rows, [['S', 1, 2]]);
+  assert.deepEqual(exportOne(sample('bubble-chart', { datasets: [{ label: 'S', points: [{ x: 1, y: 2, r: 3, label: 'P' }] }] })).columns, ['Group', 'Label', 'X', 'Y', 'Radius']);
+  assert.deepEqual(exportOne(sample('radar-chart', { labels: ['a'], datasets: [{ label: 'D', data: [4] }] })), { columns: ['Label', 'D'], rows: [['a', 4]] });
+  assert.deepEqual(exportOne(sample('box-plot', { labels: ['a'], datasets: [{ label: 'D', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }] })).rows, [['a', 'D', 1, 2, 3, 4, 5]]);
+  assert.deepEqual(exportOne(sample('histogram', { values: [5, 6] })).rows, [[0, 5], [1, 6]]);
+  assert.deepEqual(exportOne(sample('category-bar', { values: [1, 2], variants: ['brand', 'danger'] })).rows, [[0, 1, 'brand'], [1, 2, 'danger']]);
+  assert.deepEqual(exportOne(sample('radial-bar', { segments: [{ label: 'L', value: 3, max: 10 }] })).rows, [['L', 3, 10]]);
+  assert.deepEqual(exportOne(sample('chord', { entities: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], matrix: [[0, 1], [2, 0]] })), { columns: ['', 'A', 'B'], rows: [['A', 0, 1], ['B', 2, 0]] });
+  assert.deepEqual(exportOne(sample('tracker', { categories: [{ id: 'ok', color: 'var(--lr-color-success)', label: 'Up' }], items: [{ id: 'i1', categoryId: 'ok', label: 'Mon' }] })).rows, [['i1', 'Mon', 'Up']]);
+  assert.deepEqual(exportOne(sample('comparison', { columns: ['X', 'Y'], rows: [{ label: 'r', values: [1, 'two'] }] })), { columns: ['Label', 'X', 'Y'], rows: [['r', 1, 'two']] });
+  assert.deepEqual(exportOne(sample('kpi-row', { items: [{ label: 'K', value: 5, deltaPercent: 2 }] })).rows, [['K', 5, null, 2]]);
+  assert.deepEqual(exportOne(sample('tile-map', { valueLabel: 'Cases', regions: [{ code: 'FR', value: 9, label: 'France' }] })), { columns: ['Id', 'Label', 'Cases'], rows: [['FR', 'France', 9]] });
+  assert.deepEqual(exportOne(sample('graph', { nodes: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }], edges: [{ source: 'a', target: 'b', label: 'knows' }] })).rows, [['Alpha', 'Beta', 'knows']]);
+  assert.deepEqual(exportOne(sample('mind-map', { topics: [{ id: 'r', label: 'Root', children: [{ id: 'c', label: 'Child' }] }] })).rows, [['r', 'Root', null], ['c', 'Child', 'r']]);
+  assert.deepEqual(exportOne(sample('test-results', { suites: [{ id: 's', name: 'Suite', tests: [{ id: 't', name: 'works', status: 'passed', durationMs: 4 }] }] })).rows, [['Suite', 'works', 'passed', 4, null]]);
+  assert.deepEqual(exportOne(sample('span-waterfall', { spans: [{ id: 'a', name: 'GET', startMs: 0, endMs: 5 }] })).rows, [['a', 'GET', null, null, 0, 5, null, null]]);
+  assert.deepEqual(exportOne(sample('timeline', { label: 'T' }, [{ id: 'e', type: 'timeline-item', props: { timestamp: '2026-01-01T00:00:00Z', variant: 'danger' }, text: 'Down' } as LyraGenNode])).rows, [['2026-01-01T00:00:00Z', 'Down', 'danger']]);
+  assert.deepEqual(exportOne(sample('map', { label: 'M', markers: [{ id: 'm', label: 'Pin', lngLat: [2, 48] }], choropleth: { values: { FR: 7 } } })).rows, [['m', 'Pin', 2, 48, null], ['FR', null, null, null, 7]]);
+  assert.equal(exportOne(sample('calendar', { events: [{ id: 'e', title: 'Meet', start: '2026-01-01', end: '2026-01-02' }] })).rows[0]![1], 'Meet');
+  assert.equal(exportOne(sample('bar-list', { items: [{ label: 'A', value: 1 }] }), { label: 'Nom', value: 'Valeur' }).columns[0], 'Nom');
+});
+
+test('canExportNode reports whether a node yields at least one row', () => {
+  assert.equal(canExportNode(sample('bar-list', { items: [{ label: 'A', value: 1 }] })), true);
+  assert.equal(canExportNode(sample('bar-list', { items: [] })), false);
+  assert.equal(canExportNode(sample('text', { text: 'x' })), false);
+  assert.equal(exportableRoles.has('bar-list'), true);
+  assert.equal(exportableRoles.has('text'), false);
+});
+
+// A catalog role whose props hold collections must either export or be listed here with its reason,
+// so a new tabular role cannot be forgotten.
+const notTabular: Readonly<Record<string, string>> = {
+  stepper: 'workflow navigation state', steps: 'procedural prose', 'filter-bar': 'filter controls', segmented: 'control options', 'toggle-group': 'control value',
+  'checkbox-group': 'control value', geojson: 'geometry, not rows', 'entity-card': 'single entity description', 'source-list': 'children carry citations',
+  'avatar-group': 'presentation grouping', slider: 'scale marks, not data', 'json-viewer': 'arbitrary document, not rows',
+};
+const hasCollection = (schema: unknown): boolean => {
+  if (!schema || typeof schema !== 'object') return false;
+  const s = schema as { type?: string; anyOf?: unknown[] };
+  return s.type === 'array' || s.type === 'object' || (s.anyOf ?? []).some(hasCollection);
+};
+
+test('every catalog role with collection props exports or is explicitly not tabular', () => {
+  const catalogs = [initialCatalog, answerBlocksCatalog(), dashboardCatalog(answerBlocksCatalog()), mapCatalog(dashboardCatalog(answerBlocksCatalog()), { mapStyle: 'https://example.test/style.json' }), ...Object.values(catalogPresets)];
+  const roles = new Map<string, LyraGenComponent>();
+  for (const base of catalogs) for (const [name, component] of Object.entries(base.components)) roles.set(name, component);
+  const missing = [...roles].filter(([name, component]) => Object.values(component.properties ?? {}).some(hasCollection) && !exportableRoles.has(name) && !(name in notTabular)).map(([name]) => name);
+  assert.deepEqual(missing, []);
+  for (const name of Object.keys(notTabular)) assert.equal(exportableRoles.has(name), false, name);
+  for (const name of exportableRoles) assert.ok(roles.has(name), `${name} is not a catalog role`);
+});
+
+test('every exportable role has a builder', () => {
+  for (const role of exportableRoles) {
+    const result = exportViewData({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'n', type: role, props: role === 'heatmap' ? { data: {} } : {} } } as LyraGenView);
+    assert.equal(ok(result).length, 1, role);
+  }
 });

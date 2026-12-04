@@ -20,7 +20,7 @@ export * from './dashboard.js';
 export * from './live-data.js';
 export { createModelContext, toPromptText, MODEL_CONTEXT_REDACTED } from './model-context.js';
 export type { LyraGenModelContext, LyraGenModelContextNode, LyraGenModelContextOptions } from './model-context.js';
-export { exportViewData, toCsv, neutralizeCsvFormula, exportPrintableHtml } from './data-export.js';
+export { exportViewData, canExportNode, exportableRoles, toCsv, neutralizeCsvFormula, exportPrintableHtml } from './data-export.js';
 export type { DataExportCell, DataExportTable, DataExportHeadings, DataExportOptions, CsvOptions, PrintableHtmlOptions } from './data-export.js';
 export { copyDashboardPanel } from './dashboard-copy.js';
 export type { DashboardCopyOptions } from './dashboard-copy.js';
