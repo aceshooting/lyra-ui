@@ -383,7 +383,9 @@ const bundleEntries = {
     // The layer pickers, immutable layer-change events, custom icons and anchor styling bring
     // the same 35-file graph to 2,835,345 raw bytes. The next 64-byte boundary is 2,835,392.
     // The MapLibre 6.20 renderer update brings the same 35-file graph to 2,835,820 raw bytes.
-    maxRawBytes: 2_835_840,
+    // Basemap-swap error recovery, anchored marker popups and the shared tooltip and popover
+    // changes bring the same 35-file graph to 2,837,298 raw bytes.
+    maxRawBytes: 2_837_312,
   },
   graph: {
     fixture: 'optional',
@@ -400,7 +402,9 @@ const bundleEntries = {
     // advances to the next 64-byte boundary.
     // Pagination loads its localized number input on demand. The full graph, including this
     // control and its form and accessibility helpers, measures 575,470 bytes across 15 files.
-    maxRawBytes: 575_488,
+    // The shared overlay, tooltip and form-control changes bring the same 15 files to 578,334 raw
+    // bytes; the ceiling is the next 64-byte boundary.
+    maxRawBytes: 578_368,
   },
 };
 
