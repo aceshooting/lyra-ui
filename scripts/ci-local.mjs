@@ -19,6 +19,7 @@
 //
 // Usage: node scripts/ci-local.mjs [--list] [--only <regex>] [--fail-fast] [--keep-worktrees]
 // Environment: CI_LOCAL_CORES (core budget; default: cgroup quota or every core but two),
+// CI_LOCAL_OVERCOMMIT (weighted cores the pool may commit while measured use is low; default 1.5),
 // CI_LOCAL_DIR (logs + snapshots; default ../<checkout>_worktrees/ci-local-<stamp>),
 // CI_LOCAL_COVERAGE_PAGES, CI_LOCAL_FIREFOX_SHARDS, CI_LOCAL_IDLE_SECONDS, CI_LOCAL_SKIP_FONT_CHECK.
 import { spawn, spawnSync } from 'node:child_process';
@@ -77,6 +78,28 @@ export function criticalPathRanks(jobs) {
   };
   for (const job of jobs) visit(job.id);
   return ranks;
+}
+
+/**
+ * Weighted cores the pool may hand out. Declared weights are ceilings (two cores per page), and
+ * suites spend much of their time waiting on pages, so while the pool's measured CPU use stays
+ * under `threshold` of the budget it may commit up to `overcommit` times the budget.
+ */
+export function capacityFor({ budget, overcommit, utilization, threshold = 0.8 }) {
+  return utilization !== undefined && utilization < threshold ? Math.floor(budget * overcommit) : budget;
+}
+
+/** This process's cgroup CPU usage in microseconds (cgroup v2), or undefined. */
+function cgroupUsageMicros() {
+  try {
+    const path = readFileSync('/proc/self/cgroup', 'utf8').match(/^0::(.*)$/mu)?.[1];
+    if (path === undefined) return undefined;
+    const stat = readFileSync(join('/sys/fs/cgroup', path, 'cpu.stat'), 'utf8');
+    const usage = stat.match(/^usage_usec (\d+)$/mu)?.[1];
+    return usage === undefined ? undefined : Number(usage);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Validates ids, dependencies and mutexes; returns the jobs unchanged. */
@@ -322,7 +345,7 @@ export async function ciJobs({
   // companion coverage (one package tree each: coverage/ and test-results/ are per package)
   for (const name of ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations']) {
     add({ id: `companion-coverage:${name}`, cost: name === 'lyra-3d' ? 220 : name === 'lyra-map' ? 100 : 40,
-      cores: ['lyra-3d', 'lyra-map'].includes(name) ? 4 : 2, needs: built, mutex: [`pkg:${name}`],
+      cores: ['lyra-3d', 'lyra-map'].includes(name) ? 4 : 2, needs: built,
       env: { LYRA_MAP_COVERAGE_BROWSER: '1', LYRA_3D_COVERAGE_BROWSER: '1' },
       command: `pnpm --filter @aceshooting/${name} test:coverage && node scripts/prepare-codecov-lcov.mjs ${name}` });
   }
@@ -348,14 +371,19 @@ export async function ciJobs({
           : run });
     }
     for (const name of ['lyra-map', 'lyra-3d']) {
-      add({ id: `companion:${name}:${leg.install}`, cost: name === 'lyra-3d' ? 90 : 60, cores: 2, needs: built,
-        mutex: [`pkg:${name}`], env: { WTR_BROWSER: leg.install }, command: `pnpm --filter @aceshooting/${name} test:browser` });
+      // Each channel writes test-results/<channel>*.json from its own scratch directory, and
+      // coverage stays in coverage/, so the channels and the coverage run proceed together.
+      add({ id: `companion:${name}:${leg.install}`, cost: name === 'lyra-3d' ? 120 : 60, cores: 2, needs: built,
+        env: { WTR_BROWSER: leg.install }, command: `pnpm --filter @aceshooting/${name} test:browser` });
     }
     if (leg.docx) {
-      // Coverage keeps the package's default output paths; the other engines write to their own
-      // run directories outside the checkout (DOCX_BROWSER_RUN_DIR), so all three run at once.
-      add({ id: `docx:${leg.docx}`, cost: leg.docx === 'chromium' ? 300 : 250, cores: 2, needs: built,
-        env: leg.docx === 'chromium'
+      // The coverage run rebuilds lyra-docs, so it runs in the companion snapshot, whose build no
+      // main-tree reader depends on. The other engines bundle into their own run directories
+      // outside the checkout (DOCX_BROWSER_RUN_DIR) from the main build, so all three run at once.
+      const coverage = leg.docx === 'chromium';
+      add({ id: `docx:${leg.docx}`, workspace: coverage ? 'companions' : 'main', cost: coverage ? 300 : 250, cores: 2,
+        needs: coverage ? ['pack:companions'] : built,
+        env: coverage
           ? { DOCX_BROWSERS: leg.docx }
           : { DOCX_BROWSERS: leg.docx, DOCX_BROWSER_RUN_DIR: `${RUN_DIRECTORY}/docx-${leg.docx}` },
         command: leg.docx === 'chromium'
@@ -562,7 +590,10 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   let pending = [...jobs];
   const running = new Map();
   const failures = [];
-  let freeCores = budget;
+  let usedCores = 0;
+  const overcommit = Number(environment.CI_LOCAL_OVERCOMMIT) || 1.5;
+  let utilization;
+  let lastUsage = { at: performance.now(), micros: cgroupUsageMicros() };
   let nextPort = 21000;
   const started = performance.now();
   const elapsed = () => (performance.now() - started) / 1000;
@@ -572,7 +603,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   const finish = (job, status, reason) => {
     const entry = running.get(job.id);
     running.delete(job.id);
-    freeCores += entry.cores;
+    usedCores -= entry.cores;
     const seconds = Math.round((performance.now() - entry.started) / 100) / 10;
     state.set(job.id, status === 0 ? 'passed' : 'failed');
     appendFileSync(timings, `${JSON.stringify({ job: job.id, seconds, status, reason })}\n`);
@@ -589,7 +620,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
 
   const start = (job) => {
     const cores = Math.min(job.cores, budget);
-    freeCores -= cores;
+    usedCores += cores;
     const log = join(logDirectory, `${job.id.replace(/[^A-Za-z0-9._-]+/gu, '_')}.log`);
     let command = job.command;
     let cwd = workspaces[job.workspace];
@@ -648,6 +679,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
     pending = pending.filter((job) => state.get(job.id) === 'pending');
     if (!stopping) {
       const heldMutexes = [...running.values()].flatMap((entry) => entry.job.mutex);
+      const freeCores = capacityFor({ budget, overcommit, utilization }) - usedCores;
       for (const job of pickReady({ pending, state, ranks, freeCores, budget, heldMutexes, running: running.size })) {
         state.set(job.id, 'running');
         pending = pending.filter((candidate) => candidate !== job);
@@ -690,10 +722,19 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
       }
     }
   }, SAMPLE_SECONDS * 1000);
+  // Samples the pool's own CPU use and re-plans, so idle cores are offered to queued jobs.
+  const sampler = setInterval(() => {
+    const now = { at: performance.now(), micros: cgroupUsageMicros() };
+    if (now.micros !== undefined && lastUsage.micros !== undefined && now.at > lastUsage.at) {
+      utilization = (now.micros - lastUsage.micros) / ((now.at - lastUsage.at) * 1000) / (budget + 2);
+    }
+    lastUsage = now;
+    schedule();
+  }, 5_000);
   const heartbeat = setInterval(() => {
     const names = [...running.values()].sort((left, right) => left.started - right.started).map((entry) => entry.job.id);
     const finished = [...state.values()].filter((value) => value === 'passed' || value === 'failed').length;
-    console.log(`[${formatClock(elapsed())}] ${finished}/${jobs.length} done, ${failures.length} failed, ${running.size} running on ${budget - freeCores}/${budget} cores, ${pending.length} queued; oldest: ${names.slice(0, 6).join(', ')}`);
+    console.log(`[${formatClock(elapsed())}] ${finished}/${jobs.length} done, ${failures.length} failed, ${running.size} running on ${usedCores}/${budget} weighted cores${utilization === undefined ? '' : ` (${Math.round(utilization * 100)}% CPU)`}, ${pending.length} queued; oldest: ${names.slice(0, 6).join(', ')}`);
   }, 30_000);
 
   const interrupt = () => {
@@ -706,6 +747,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   schedule();
   await done;
   clearInterval(watchdog);
+  clearInterval(sampler);
   clearInterval(heartbeat);
   process.removeListener('SIGINT', interrupt);
   process.removeListener('SIGTERM', interrupt);

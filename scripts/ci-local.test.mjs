@@ -85,3 +85,10 @@ test('idle detection counts per-process progress, so a reaped subtree never read
   assert.equal(cpuProgress(before, table, [1, 3]), 10);
   assert.equal(cpuProgress(new Map([[1, 103]]), new Map([[1, { ticks: 103 }]]), [1]), 0);
 });
+
+test('the pool overcommits declared weights only while measured CPU use is low', async () => {
+  const { capacityFor } = await import('./ci-local.mjs');
+  assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: undefined }), 62);
+  assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: 0.5 }), 93);
+  assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: 0.95 }), 62);
+});
