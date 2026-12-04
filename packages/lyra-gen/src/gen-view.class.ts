@@ -309,9 +309,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    */
   @property({ reflect: true }) recovery: LyraGenRecoveryMode = 'strict';
   /**
-   * Normalize stored nodes before validation like `validateView(view, catalog, { legacy: true })`: each
-   * role's trusted `legacy` normalizer rewrites retired props, so an older stored document renders
-   * instead of having those nodes rejected or isolated. Off by default.
+   * Bring a stored document up to today's contract before validation, like `validateView(view, catalog,
+   * { legacy: true, normalize: true })`: each role's trusted `legacy` normalizer rewrites retired props
+   * and the `normalize` repairs apply (for example a hidden legend on a multi-dataset chart is kept),
+   * so an older stored document renders instead of having those nodes rejected or isolated. Off by default.
    * @attr legacy
    */
   @property({ type: Boolean, reflect: true }) legacy = false;
@@ -551,7 +552,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.invalid = false; return; }
       const validation = { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
-      const result = this.legacy ? validateView(this.viewSource, this.catalog, { ...validation, legacy: true }) : validateCanonicalView(this.viewSource, this.catalog, validation);
+      const result = this.legacy ? validateView(this.viewSource, this.catalog, { ...validation, legacy: true, normalize: true }) : validateCanonicalView(this.viewSource, this.catalog, validation);
       if (!result.ok) { this.rejectView(result.diagnostics); return; }
       if (result.isolated?.length && result.diagnostics.length) this.emitError(result.diagnostics, Object.freeze(result.isolated.map(isolation => isolation.nodeId)));
       const previous = this.accepted;

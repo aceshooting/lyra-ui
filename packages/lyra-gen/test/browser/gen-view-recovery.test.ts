@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { createCatalog } from '../../src/catalog.js';
+import { createCatalog, dashboardCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
 
@@ -136,5 +136,17 @@ describe('generated view recovery and preparation caching', () => {
     const note = normalized.shadowRoot!.querySelector('[data-gen-id="n"]')!;
     expect(note.getAttribute('part')).not.to.equal('isolated');
     expect(note.getAttribute('data-gen-type')).to.equal('note');
+  });
+
+  it('applies the normalize repairs under legacy: a stored multi-dataset chart keeps its legend', async () => {
+    const dashboard = dashboardCatalog();
+    const datasets = [{ label: 'Paris', data: [1, 2] }, { label: 'Rome', data: [2, 3] }];
+    const stored: LyraGenView = { version: '1', surfaceId: 'legacy-legend', revision: 0, catalog: { id: dashboard.id, version: dashboard.version }, root: { id: 'page', type: 'stack', children: [{ id: 'series', type: 'series-chart', props: { label: 'Temperature', labels: ['Jan', 'Feb'], datasets, withoutLegend: true } }] } };
+    for (const legacy of [false, true]) {
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${dashboard} .document=${stored} .legacy=${legacy}></lr-gen-view>`);
+      await settled(element, 'ready');
+      const chart = element.elementForNode('series') as HTMLElement & { withoutLegend: boolean };
+      expect(chart.withoutLegend).to.equal(false);
+    }
   });
 });
