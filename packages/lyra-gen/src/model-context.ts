@@ -233,13 +233,136 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
   return { ok: true, value: snap.value as unknown as LyraGenModelContext, diagnostics: [] };
 }
 
-/** Compact, deterministic text block for a prompt; each line is plain data, never instructions. */
+const SAFE_TOKEN = /^[A-Za-z0-9_.:/~-]{1,256}$/u;
+/** JSON text that cannot carry markup or line separators into a prompt. */
+const json = (value: unknown): string => (JSON.stringify(value) ?? 'null').replace(/[<>&\u2028\u2029]/gu, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+/** An identifier or path as plain text when it is plain, otherwise as an escaped JSON string, so it can never open a new line. */
+const token = (value: unknown): string => typeof value === 'string' && SAFE_TOKEN.test(value) ? value : json(typeof value === 'string' ? value : String(value));
+
+/**
+ * Compact, deterministic text block for a prompt; each line is plain data, never instructions.
+ * Ids, types, the surface id and edited paths are written bare only when they are made of letters,
+ * digits and `_ . : / ~ -`; anything else (spaces, newlines, quotes, markup) is written as an escaped
+ * JSON string, and `<`, `>` and `&` never appear raw in any line.
+ */
 export function toPromptText(context: LyraGenModelContext): string {
-  const lines = [`surface ${context.surfaceId} revision ${context.revision}${context.truncated ? ' (truncated)' : ''}`];
-  for (const node of context.nodes ?? []) lines.push(`node ${node.id} ${node.type}${node.label === undefined ? '' : ` ${JSON.stringify(node.label)}`}${node.children ? ` > ${node.children.join(',')}` : ''}`);
-  if (context.values !== undefined) lines.push(`values ${JSON.stringify(context.values)}`);
-  if (context.dirty?.length) lines.push(`edited ${context.dirty.join(' ')}`);
-  if (context.selection !== undefined) lines.push(`selection ${JSON.stringify(context.selection)}`);
-  if (context.liveData !== undefined) lines.push(`live ${JSON.stringify(context.liveData)}`);
+  const lines = [`surface ${token(context.surfaceId)} revision ${Number.isFinite(context.revision) ? context.revision : 0}${context.truncated ? ' (truncated)' : ''}`];
+  for (const node of context.nodes ?? []) lines.push(`node ${token(node.id)} ${token(node.type)}${node.label === undefined ? '' : ` ${json(node.label)}`}${node.children ? ` > ${node.children.map(token).join(',')}` : ''}`);
+  if (context.values !== undefined) lines.push(`values ${json(context.values)}`);
+  if (context.dirty?.length) lines.push(`edited ${context.dirty.map(token).join(' ')}`);
+  if (context.selection !== undefined) lines.push(`selection ${json(context.selection)}`);
+  if (context.liveData !== undefined) lines.push(`live ${json(context.liveData)}`);
   return lines.join('\n');
+}
+
+export interface LyraGenParseModelContextOptions {
+  /** The server's trusted view: the context must name its surface and revision, and every node must exist with the same type and children. */
+  readonly view?: LyraGenView;
+  /** With `view`, `fieldPurpose` declarations redact `values` owned by password, one-time-code, payment-card and secret fields. */
+  readonly catalog?: LyraGenCatalog;
+  /** JSON Pointers whose values are removed from `values`, `selection` and `liveData`, and which are dropped from `dirty`. */
+  readonly private?: readonly string[];
+  /** UTF-8 byte ceiling of the serialized input; default 16384, minimum 512. */
+  readonly maxBytes?: number;
+  readonly maxNodes?: number;
+}
+const CONTEXT_KEYS: readonly string[] = ['surfaceId', 'revision', 'nodes', 'values', 'dirty', 'selection', 'liveData', 'truncated'];
+const NODE_KEYS: readonly string[] = ['id', 'type', 'label', 'children'];
+const ID_TEXT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
+
+/**
+ * Validate a model context that arrived from an untrusted client (for example a browser's
+ * `createModelContext()` result) before it reaches `toPromptText()`. The input must be bounded plain
+ * JSON of at most `maxBytes`, carry only known members of the right shape, use well-formed ids and
+ * JSON Pointers, and, with `view`, agree with that view. A violation fails with `model-context.*`
+ * diagnostics; on success the returned context is a rebuilt, frozen copy (`private` and sensitive
+ * state removed), never the caller's object.
+ */
+export function parseModelContext(input: unknown, options: LyraGenParseModelContextOptions = {}): LyraGenResult<LyraGenModelContext> {
+  const maxBytes = Math.max(MIN_MAX_BYTES, Number.isFinite(options.maxBytes) ? Math.floor(options.maxBytes!) : DEFAULT_MAX_BYTES);
+  const maxNodes = Math.max(1, Number.isFinite(options.maxNodes) ? Math.floor(options.maxNodes!) : DEFAULT_MAX_NODES);
+  const snap = snapshotJson(input, { maxBytes: Math.min(maxBytes, 1_048_576), maxDepth: 16 });
+  if (!snap.ok) return snap;
+  if (byteLength(snap.value) > maxBytes) return failure('model-context.size', `The model context is larger than ${maxBytes} bytes.`);
+  const raw = snap.value;
+  if (!isRecord(raw)) return failure('model-context.shape', 'The model context must be an object.');
+  const unknownKey = Object.keys(raw).find(key => !CONTEXT_KEYS.includes(key));
+  if (unknownKey !== undefined) return failure('model-context.shape', `Unknown model context member ${JSON.stringify(clip(unknownKey, 32))}.`);
+  const { surfaceId, revision } = raw;
+  if (typeof surfaceId !== 'string' || !ID_TEXT.test(surfaceId)) return failure('model-context.surface', 'surfaceId must be a well-formed identifier.');
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) return failure('model-context.revision', 'revision must be a non-negative integer.');
+  const view = options.view;
+  if (view && (view.surfaceId !== surfaceId || view.revision !== revision)) return failure('model-context.surface', 'The context belongs to a different surface or revision than the view.');
+
+  const rules = newTrie();
+  for (const pointer of options.private ?? []) {
+    const parsed = typeof pointer === 'string' ? parsePointer(pointer) : undefined;
+    if (!parsed?.ok) return failure('model-context.private', 'Private paths must be valid JSON Pointers.');
+    addPath(rules, parsed.value, 'private');
+  }
+  const known = new Map<string, LyraGenModelContextNode>();
+  if (view) {
+    const sensitiveIds = new Set<string>();
+    const queue: LyraGenNode[] = [view.root];
+    for (let at = 0; at < queue.length; at++) {
+      const node = queue[at]!;
+      if (sensitiveNode(node, options.catalog)) sensitiveIds.add(node.id);
+      known.set(node.id, { id: node.id, type: node.type, ...(node.children?.length ? { children: node.children.map(child => child.id) } : {}) });
+      queue.push(...(node.children ?? []));
+    }
+    for (const node of queue) {
+      if (!sensitiveIds.has(node.id)) continue;
+      for (const pointer of Object.values(node.bindings ?? {})) {
+        const parsed = typeof pointer === 'string' ? parsePointer(pointer) : undefined;
+        if (parsed?.ok) addPath(rules, parsed.value, 'sensitive');
+      }
+    }
+  }
+
+  const out: Record<string, JsonValue> = { surfaceId, revision };
+  if (raw['nodes'] !== undefined) {
+    const nodes = raw['nodes'];
+    if (!Array.isArray(nodes) || nodes.length > maxNodes) return failure('model-context.nodes', `nodes must be an array of at most ${maxNodes} entries.`);
+    const seen = new Set<string>();
+    const parsed: JsonValue[] = [];
+    for (const [index, node] of nodes.entries()) {
+      const at = `nodes[${index}]`;
+      if (!isRecord(node) || Object.keys(node).some(key => !NODE_KEYS.includes(key))) return failure('model-context.nodes', `${at} must be an object with id, type, label and children only.`);
+      const { id, type, label, children } = node;
+      if (typeof id !== 'string' || !ID_TEXT.test(id) || seen.has(id)) return failure('model-context.nodes', `${at}.id must be a unique well-formed identifier.`);
+      if (typeof type !== 'string' || !/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/u.test(type)) return failure('model-context.nodes', `${at}.type must be a well-formed role name.`);
+      if (label !== undefined && (typeof label !== 'string' || label.length > 1000)) return failure('model-context.nodes', `${at}.label must be a string of at most 1000 characters.`);
+      if (children !== undefined && (!Array.isArray(children) || children.length > 256 || children.some(child => typeof child !== 'string' || !ID_TEXT.test(child)))) return failure('model-context.nodes', `${at}.children must be an array of well-formed identifiers.`);
+      const trusted = known.get(id);
+      if (view && (!trusted || trusted.type !== type || (children ?? []).some(child => !(trusted.children ?? []).includes(child as string)))) return failure('model-context.nodes', `${at} does not match a node of the view.`);
+      seen.add(id);
+      parsed.push({ id, type, ...(label === undefined ? {} : { label }), ...(children === undefined ? {} : { children }) });
+    }
+    out['nodes'] = parsed;
+  }
+  for (const key of ['values', 'selection', 'liveData'] as const) {
+    if (raw[key] === undefined) continue;
+    const value = raw[key]!;
+    if (key === 'values' && !isRecord(value)) return failure('model-context.values', 'values must be an object.');
+    const redacted = redact(value, rules);
+    if (redacted !== undefined) out[key] = redacted;
+  }
+  if (raw['dirty'] !== undefined) {
+    const dirty = raw['dirty'];
+    if (!Array.isArray(dirty) || dirty.length > 1000) return failure('model-context.dirty', 'dirty must be an array of at most 1000 JSON Pointers.');
+    const kept: string[] = [];
+    for (const pointer of dirty) {
+      const parsed = typeof pointer === 'string' && pointer.length <= 256 ? parsePointer(pointer) : undefined;
+      if (!parsed?.ok) return failure('model-context.dirty', 'dirty entries must be JSON Pointers of at most 256 characters.');
+      if (!covered(rules, parsed.value)) kept.push(pointer as string);
+    }
+    out['dirty'] = kept;
+  }
+  if (raw['truncated'] !== undefined) {
+    if (raw['truncated'] !== true) return failure('model-context.shape', 'truncated, when present, must be true.');
+    out['truncated'] = true;
+  }
+  const frozen = snapshotJson(out, { maxBytes: 1_048_576, maxDepth: 16 });
+  if (!frozen.ok) return frozen;
+  return { ok: true, value: frozen.value as unknown as LyraGenModelContext, diagnostics: [] };
 }

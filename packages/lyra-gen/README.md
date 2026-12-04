@@ -347,7 +347,7 @@ and from revision patches; `@aceshooting/lyra-gen/adapters/ag-ui.js` reduces AG-
 deltas into validated views; `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
 `createModelContext(view, state, { catalog, private })` (`model-context.js`) returns a bounded,
 deterministic summary of what the user sees and edited for the next model turn, never emitting private
-or sensitive-field values. Both it and `exportViewData()` also take an `lr-gen-view` element alone
+or sensitive-field values. `parseModelContext(input, { view, catalog, private, maxBytes })` validates that object on the server when it arrives from an untrusted client (bounded plain JSON, known members, well-formed ids and pointers, the view's surface, revision and nodes, private and sensitive state removed) and returns a rebuilt copy or `model-context.*` diagnostics; `toPromptText()` writes ids, types and edited paths bare only when plain and otherwise as escaped JSON strings, and never emits `<`, `>` or `&` raw inside a value. Both `createModelContext()` and `exportViewData()` also take an `lr-gen-view` element alone
 (`createModelContext(element, options)`, `exportViewData(element, options)`; export reads the
 displayed snapshot, the model context its `acceptedView`, `surfaceState` and catalog), and fail with `model-context.state` or `export.state` while
 nothing is accepted. `exportViewData()`, `toCsv()` and `exportPrintableHtml()` (`data-export.js`)
