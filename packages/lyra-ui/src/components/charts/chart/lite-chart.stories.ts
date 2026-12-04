@@ -718,3 +718,15 @@ export const DragToZoom: Story = {
       .labels=${labels} .datasets=${[{ label: 'Intake', data: intake }, { label: 'Resolved', data: resolved }]}></lr-lite-chart>`;
   },
 };
+
+/** A live range control: the overview strip's sliders, Shift+drag or the edge arrows move the
+ *  window, Escape or the reset control return to the newest 24 hours, and `follow-latest` keeps a
+ *  window at the newest hour sliding as data streams in. */
+export const OverviewRangeControl: Story = {
+  render: () => {
+    const labels = Array.from({ length: 96 }, (_, hour) => `Day ${Math.floor(hour / 24) + 1} ${String(hour % 24).padStart(2, '0')}:00`);
+    const load = labels.map((_, hour) => Math.round(40 + 25 * Math.sin(hour / 5) + (hour % 7)));
+    return html`<lr-lite-chart zoomable with-overview follow-latest type="line" label="Grid load" height="16rem"
+      .defaultWindow=${{ last: 24 }} .labels=${labels} .datasets=${[{ label: 'Load', data: load }]}></lr-lite-chart>`;
+  },
+};

@@ -95,15 +95,15 @@ import type {
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const markKeys = ['xRange', 'timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
-const syncKeys = ['xRange', 'withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
+const markKeys = ['xRange', 'defaultWindow', 'timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
+const syncKeys = ['xRange', 'defaultWindow', 'withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
 const nonGeometryKeys = new Set<PropertyKey>(['pendingZoom', 'selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecords', 'stacked']);
-const liteTableKeys = new Set<PropertyKey>(['xRange', 'missingCategories', 'categoryBands', 'hiddenDatasets',
+const liteTableKeys = new Set<PropertyKey>(['xRange', 'defaultWindow', 'missingCategories', 'categoryBands', 'hiddenDatasets',
       'preparedData', 'preparedView', 'labels', 'datasets', 'type', 'stacked', 'tableTotals', 'formatter', 'tableCellFormatter',
       'pointText', 'skipZero', 'nullStyle', 'maxRecords', 'plotWidth', 'layout', 'locale', 'lang', 'dir', 'strings',
       'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
@@ -119,8 +119,21 @@ export interface LyraLiteChartZoomDetail {
   readonly range?: LyraChartCategoryRange;
 }
 
+/** A resting x window of the newest `last` categories; it slides as categories are appended. */
+export interface LyraLiteChartLastWindow {
+  readonly last: number;
+}
+
+/** `defaultWindow`: the newest `{ last }` categories, or a fixed inclusive category range. */
+export type LyraLiteChartDefaultWindow = LyraLiteChartLastWindow | LyraChartCategoryRange;
+
 /** Horizontal pointer travel, in CSS pixels, before a press on the plot becomes a zoom selection. */
 const ZOOM_DRAG_THRESHOLD = 4;
+/** Sparkline buckets drawn in the overview strip; longer series keep each bucket's extremes. */
+const OVERVIEW_BUCKETS = 256;
+
+type ZoomSpan = { start: number; end: number };
+type OverviewControl = 'start' | 'end' | 'window';
 
 /** `[seriesId, color]` pairs for prepared series. */
 export type LyraLiteChartSeriesColors = readonly (readonly [seriesId: string, color: string])[];
@@ -540,6 +553,12 @@ export interface LyraLiteChartEventMap {
  * original category indexes; assign it to set or restore the window programmatically (silently).
  * The marks, x labels, value axis, bands and the generated data table or list all follow the
  * window, and `zoom-range` states it. Pie, doughnut and prepared ordered series ignore zoom.
+ * While zoomed, Shift+drag on the plot pans the window; at the first or last rendered mark,
+ * ArrowLeft/ArrowRight pan it one category and Home/End pan it to the data's ends; `-` widens and
+ * `+` narrows it by a factor of two. `defaultWindow` sets the resting window (`{ last: n }` or a
+ * range) that `xRange = null`, reset, double-click and Escape show; `follow-latest` slides a window
+ * ending on the newest category along with appended data. `with-overview` adds a strip under the
+ * plot with a whole-range sparkline and start, window and end sliders.
  *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category. Detail carries
@@ -557,13 +576,25 @@ export interface LyraLiteChartEventMap {
  *   Enter/Space while focused). `detail: { datasetIndex: number, index:
  *   number, label: string | undefined, value: number | null }` — same shape
  *   as `lr-chart`'s `lr-point-activate`.
- * @event lr-zoom - A user zoom or reset proposes a new x window. `detail: { zoomed, range? }`, with
+ * @event lr-zoom - A user zoom, pan, step, overview change or reset proposes a new x window. `detail: { zoomed, range? }`, with
  *   `range: { startIndex, endIndex }` in inclusive original category indexes while zoomed (the
  *   same shape as `lr-chart`'s category zoom). Cancelable: `preventDefault()` keeps `xRange`
  *   unchanged so a controlling host can apply the window itself.
  * @csspart reset-zoom-button - The control that restores the full x range, shown while zoomed.
  * @csspart zoom-selection - The decorative band over the category range being selected.
  * @csspart zoom-range - The sentence stating the zoomed window, in the data alternative.
+ * @csspart overview - The `with-overview` strip under the plot.
+ * @csspart overview-track - The decorative whole-range sparkline inside the overview.
+ * @csspart overview-line - One series' sparkline path.
+ * @csspart overview-window - The shown x window; a slider that pans it.
+ * @csspart overview-handle - Either window-edge slider; also `overview-handle-start` or `overview-handle-end`.
+ * @csspart overview-handle-start - The slider for the window's first category.
+ * @csspart overview-handle-end - The slider for the window's last category.
+ * @cssprop [--lr-lite-chart-overview-window-fill=color-mix(in srgb, var(--lr-color-brand) 18%, transparent)] -
+ *   Fill of the overview window.
+ * @cssprop [--lr-lite-chart-overview-window-border-color=var(--lr-color-brand)] - Edge of the overview
+ *   window and its handle grips.
+ * @cssprop [--lr-lite-chart-overview-line-color=var(--lr-color-text-quiet)] - Overview sparkline stroke.
  * @cssprop [--lr-chart-reset-zoom-button-hover-bg=var(--lr-color-brand-quiet)] - Hover background
  *   of the reset-zoom button; shared with `lr-chart`.
  * @cssprop --lr-chart-reset-zoom-button-active-bg - Pressed background of the reset-zoom button;
@@ -703,6 +734,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     liteChartBarLabel: LYRA_DEFAULT_liteChartBarLabel,
     liteChartCustomMarkSummary: LYRA_DEFAULT_liteChartCustomMarkSummary,
     liteChartMarkSummary: LYRA_DEFAULT_liteChartMarkSummary,
+    liteChartOverviewEnd: LYRA_DEFAULT_liteChartOverviewEnd,
+    liteChartOverviewStart: LYRA_DEFAULT_liteChartOverviewStart,
+    liteChartOverviewWindow: LYRA_DEFAULT_liteChartOverviewWindow,
     liteChartZoomRange: LYRA_DEFAULT_liteChartZoomRange,
     liteChartZoomReset: LYRA_DEFAULT_liteChartZoomReset,
     liteChartZoomSelection: LYRA_DEFAULT_liteChartZoomSelection,
@@ -1331,38 +1365,91 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  Same name as `lr-chart`'s `zoomable`; this chart needs no peer dependency for it. */
   @property({ type: Boolean }) zoomable = false;
 
-  /** The zoomed x window in inclusive original category indexes, or `null` for the full range. A
-   *  user zoom or reset updates it unless the cancelable `lr-zoom` is prevented, so a host can treat
-   *  it as controlled or uncontrolled. Programmatic writes are silent; endpoints clamp to the data,
-   *  and a window covering every category is the unzoomed view. Pie, doughnut and prepared ordered
-   *  series ignore it. */
+  /** The zoomed x window in inclusive original category indexes, or `null` for the resting view
+   *  (`defaultWindow`, else the full range). A user zoom, pan or reset updates it unless the
+   *  cancelable `lr-zoom` is prevented, so a host can treat it as controlled or uncontrolled.
+   *  Programmatic writes are silent; endpoints clamp to the data, and a window covering every
+   *  category shows the full range. Pie, doughnut and prepared ordered series ignore it. */
   @property({ attribute: false }) xRange: LyraChartCategoryRange | null = null;
+
+  /** The resting x window shown while `xRange` is `null`, and the one `resetZoom()`, double-click
+   *  and Escape return to: `{ last: n }` keeps the newest `n` categories in view (it slides as data
+   *  is appended), a `{ startIndex, endIndex }` range stays on fixed indexes. `null` rests on the
+   *  full range, as does a count or range covering every category or an invalid value. */
+  @property({ attribute: false }) defaultWindow: LyraLiteChartDefaultWindow | null = null;
+
+  /** Slides an applied `xRange` that ends on the newest category along with appended data
+   *  (`appendData()` or longer `labels`/`datasets`), keeping its width, so a live chart keeps
+   *  showing the latest stretch. The move is silent, like a programmatic write. Without it a
+   *  window stays on its categories. */
+  @property({ type: Boolean, attribute: 'follow-latest' }) followLatest = false;
+
+  /** Shows an overview strip under bar and line category plots: a sparkline of the whole range with
+   *  the current x window and two keyboard-operable handles (`role="slider"`) for its ends, plus a
+   *  slider that pans the window. Works with or without `zoomable`, which gates the plot gestures. */
+  @property({ type: Boolean, attribute: 'with-overview' }) withOverview = false;
 
   /** Anchor and moving end of a zoom selection in progress, as original category indexes. */
   @state() private pendingZoom: { anchor: number; focus: number } | null = null;
-  private zoomDrag?: { pointerId: number; clientX: number; anchor: number; active: boolean };
+  private zoomDrag?: {
+    pointerId: number; clientX: number; anchor: number; active: boolean;
+    /** Set for a Shift+drag pan: the window it started from and the client pixels per category. */
+    pan?: { start: number; end: number; pitch: number; moved: boolean };
+  };
   /** Rendered category centres, in source order, for mapping a pointer to a category. */
   private zoomHitRows: readonly (readonly [index: number, x: number])[] = [];
   private zoomPlot = { x: 0, y: 0, width: 0, height: 0 };
   private suppressZoomClick = false;
   private refocusAfterZoomReset = false;
+  /** The category a keyboard pan revealed, focused once the panned window renders. */
+  private zoomFocusTarget?: { datasetIndex: number; index: number };
+  /** The record count the window last saw, so appended categories can slide a following window. */
+  private zoomRecordCount = -1;
+  private overviewDrag?: { pointerId: number; control: OverviewControl; clientX: number; start: number; end: number; rect: DOMRect };
 
   /** Whether the current chart shape can zoom its x axis at all. */
   private get zoomSupported(): boolean {
     return !this.polar && this.preparedModel?.kind !== 'series' && this.recordCount() > 1;
   }
 
-  /** The applied window, clamped to the data; `null` when unzoomed or unsupported. */
-  private zoomWindow(): { start: number; end: number } | null {
-    const range = this.xRange;
-    if (!range || typeof range !== 'object' || this.polar || this.preparedModel?.kind === 'series') return null;
+  /** A category range clamped to `count` categories, or `null` for a missing or malformed one. */
+  private clampZoomRange(range: unknown, count: number): ZoomSpan | null {
+    if (!range || typeof range !== 'object' || count < 1) return null;
+    const { startIndex, endIndex } = range as Partial<LyraChartCategoryRange>;
+    const a = Math.trunc(finiteRange(Number(startIndex), 0, 0, count - 1));
+    const b = Math.trunc(finiteRange(Number(endIndex), count - 1, 0, count - 1));
+    return { start: Math.min(a, b), end: Math.max(a, b) };
+  }
+
+  /** The resolved `defaultWindow`; `null` when it is unset, invalid or covers every category. */
+  private defaultZoomWindow(count = this.recordCount()): ZoomSpan | null {
+    const value: unknown = this.defaultWindow;
+    if (!value || typeof value !== 'object' || count < 2 || this.polar || this.preparedModel?.kind === 'series') return null;
+    let span: ZoomSpan | null;
+    if ('last' in value) {
+      const last = Math.trunc(finiteRange(Number((value as LyraLiteChartLastWindow).last), 0, 0, Number.MAX_SAFE_INTEGER));
+      span = last > 0 ? { start: Math.max(0, count - last), end: count - 1 } : null;
+    } else {
+      span = this.clampZoomRange(value, count);
+    }
+    return span && !(span.start === 0 && span.end === count - 1) ? span : null;
+  }
+
+  /** The applied window, clamped to the data; `null` when it shows every category or is unsupported. */
+  private zoomWindow(): ZoomSpan | null {
+    if (this.polar || this.preparedModel?.kind === 'series') return null;
     const count = this.recordCount();
     if (count < 2) return null;
-    const a = Math.trunc(finiteRange(Number(range.startIndex), 0, 0, count - 1));
-    const b = Math.trunc(finiteRange(Number(range.endIndex), count - 1, 0, count - 1));
-    const start = Math.min(a, b);
-    const end = Math.max(a, b);
-    return start === 0 && end === count - 1 ? null : { start, end };
+    const span = this.xRange && typeof this.xRange === 'object' ? this.clampZoomRange(this.xRange, count) : this.defaultZoomWindow(count);
+    return !span || (span.start === 0 && span.end === count - 1) ? null : span;
+  }
+
+  /** Whether the shown window departs from the resting one, so a reset has somewhere to go. */
+  private get zoomResettable(): boolean {
+    if (!this.xRange || typeof this.xRange !== 'object') return false;
+    const current = this.zoomWindow();
+    const resting = this.defaultZoomWindow();
+    return current?.start !== resting?.start || current?.end !== resting?.end;
   }
 
   private zoomLabel(index: number): string {
@@ -1374,18 +1461,35 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.localize('liteChartZoomRange', undefined, { start: this.zoomLabel(start), end: this.zoomLabel(end) });
   }
 
-  /** Proposes a window through the cancelable `lr-zoom`, then applies it unless vetoed. */
-  private requestZoom(range: LyraChartCategoryRange | null): void {
+  /** Proposes a window through the cancelable `lr-zoom`, then applies it unless vetoed. A `null`
+   *  range, or one covering every category, is the full range; `reset` returns to the resting view. */
+  private requestZoom(range: LyraChartCategoryRange | null, options: { reset?: boolean; announce?: boolean } = {}): boolean {
     this.pendingZoom = null;
-    const detail: LyraLiteChartZoomDetail = range
-      ? { zoomed: true, range: { startIndex: range.startIndex, endIndex: range.endIndex } }
-      : { zoomed: false };
+    const count = this.recordCount();
+    const full = !range || (range.startIndex <= 0 && range.endIndex >= count - 1);
+    const detail: LyraLiteChartZoomDetail = full
+      ? { zoomed: false }
+      : { zoomed: true, range: { startIndex: range.startIndex, endIndex: range.endIndex } };
     const event = this.emit('lr-zoom', detail, { cancelable: true });
-    if (event.defaultPrevented) return;
-    this.xRange = range ? Object.freeze({ startIndex: range.startIndex, endIndex: range.endIndex }) : null;
-    this.announcements.announcePolite(range
-      ? this.zoomRangeText(range.startIndex, range.endIndex)
-      : this.localize('liteChartZoomReset'));
+    if (event.defaultPrevented) return false;
+    // With a narrower resting window, the full range has to be stated explicitly.
+    this.xRange = options.reset ? null
+      : full ? (this.defaultZoomWindow(count) ? Object.freeze({ startIndex: 0, endIndex: count - 1 }) : null)
+      : Object.freeze({ startIndex: range.startIndex, endIndex: range.endIndex });
+    if (options.announce !== false) {
+      this.announcements.announcePolite(full
+        ? this.localize('liteChartZoomReset')
+        : this.zoomRangeText(range.startIndex, range.endIndex));
+    }
+    return true;
+  }
+
+  /** Proposes the window `[start, end]` unless it is the one already shown. */
+  private proposeZoomWindow(start: number, end: number, announce: boolean): boolean {
+    const count = this.recordCount();
+    const current = this.zoomWindow() ?? { start: 0, end: count - 1 };
+    if (current.start === start && current.end === end) return false;
+    return this.requestZoom({ startIndex: start, endIndex: end }, { announce });
   }
 
   private applyPendingZoom(): void {
@@ -1399,13 +1503,44 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.requestZoom({ startIndex: start, endIndex: end });
   }
 
-  /** Restores the full x range. Emits `lr-zoom` with `{ zoomed: false }` when a window was applied. */
+  /** Returns to the resting x window: `defaultWindow`, else the full range. Emits `lr-zoom` (with
+   *  the resting window's range, or `{ zoomed: false }`) when the shown window differs from it. */
   resetZoom(): void {
     this.pendingZoom = null;
-    if (!this.zoomWindow()) return;
+    if (!this.zoomResettable) return;
     // The reset control unmounts once the window clears; keep focus inside the chart instead of body.
     this.refocusAfterZoomReset = (this.renderRoot as ShadowRoot | undefined)?.activeElement?.getAttribute('part') === 'reset-zoom-button';
-    this.requestZoom(null);
+    const resting = this.defaultZoomWindow();
+    this.requestZoom(resting ? { startIndex: resting.start, endIndex: resting.end } : null, { reset: true });
+  }
+
+  /** Widens (`-1`) or narrows (`1`) the window by a factor of two around `centre`. */
+  private stepZoom(direction: 1 | -1, centre?: number): void {
+    const count = this.recordCount();
+    const current = this.zoomWindow() ?? { start: 0, end: count - 1 };
+    const width = current.end - current.start + 1;
+    const next = direction < 0 ? Math.min(count, width * 2) : Math.max(2, Math.ceil(width / 2));
+    if (next === width) return;
+    const middle = centre ?? (current.start + current.end) / 2;
+    const start = Math.min(count - next, Math.max(0, Math.round(middle - (next - 1) / 2)));
+    this.proposeZoomWindow(start, start + next - 1, true);
+  }
+
+  /** Follows appended categories: a following window that ended on the newest category keeps its
+   *  width at the new end, and a window losing `dropped` leading categories moves with them. */
+  private followZoomData(priorCount: number, count: number, dropped: number): void {
+    const shown = this.xRange && typeof this.xRange === 'object' ? this.clampZoomRange(this.xRange, priorCount) : null;
+    if (!shown || count < 1) return;
+    let next: ZoomSpan | null;
+    if (this.followLatest && shown.end === priorCount - 1 && count !== priorCount) {
+      const width = shown.end - shown.start;
+      next = shown.start === 0 ? { start: 0, end: count - 1 } : { start: Math.max(0, count - 1 - width), end: count - 1 };
+    } else if (dropped > 0 && !(this.followLatest && shown.end === priorCount - 1)) {
+      next = shown.end < dropped ? null : { start: Math.max(0, shown.start - dropped), end: shown.end - dropped };
+    } else {
+      return;
+    }
+    this.xRange = next ? Object.freeze({ startIndex: next.start, endIndex: next.end }) : null;
   }
 
   private setPendingZoom(anchor: number, focus: number): void {
@@ -1428,11 +1563,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return best[0];
   }
 
+  /** Client pixels between adjacent categories of the rendered window, or 0 when unknown. */
+  private zoomCategoryPitch(): number {
+    const rows = this.zoomHitRows;
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    const scale = this.svgEl?.getScreenCTM()?.a ?? 0;
+    if (!first || !last || last[0] === first[0]) return 0;
+    return Math.abs((last[1] - first[1]) / (last[0] - first[0]) * scale);
+  }
+
   private onZoomPointerDown(event: PointerEvent): void {
     if (!this.zoomable || !this.zoomSupported || event.button !== 0 || !event.isPrimary) return;
     const anchor = this.zoomIndexAt(event, true);
     if (anchor === undefined) return;
-    this.zoomDrag = { pointerId: event.pointerId, clientX: event.clientX, anchor, active: false };
+    const shown = event.shiftKey ? this.zoomWindow() : null;
+    const pitch = shown ? this.zoomCategoryPitch() : 0;
+    this.zoomDrag = { pointerId: event.pointerId, clientX: event.clientX, anchor, active: false,
+      ...(shown && pitch > 0 ? { pan: { start: shown.start, end: shown.end, pitch, moved: false } } : {}) };
   }
 
   private onZoomPointerMove(event: PointerEvent): void {
@@ -1444,6 +1592,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       try { this.svgEl?.setPointerCapture(event.pointerId); } catch { /* the pointer already ended */ }
     }
     event.preventDefault();
+    const pan = drag.pan;
+    if (pan) {
+      // Dragging the content right reveals earlier categories, as a scrolled sheet would.
+      const width = pan.end - pan.start;
+      const shift = Math.round((drag.clientX - event.clientX) / pan.pitch);
+      const start = Math.min(this.recordCount() - 1 - width, Math.max(0, pan.start + shift));
+      if (this.proposeZoomWindow(start, start + width, false)) pan.moved = true;
+      return;
+    }
     const focus = this.zoomIndexAt(event, false);
     if (focus !== undefined) this.setPendingZoom(drag.anchor, focus);
   }
@@ -1456,6 +1613,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // The release over a mark would otherwise activate it as a click.
     this.suppressZoomClick = true;
     this.ownerDocument.defaultView?.setTimeout(() => { this.suppressZoomClick = false; }, 0);
+    if (drag.pan) {
+      const shown = this.zoomWindow();
+      if (drag.pan.moved && shown) this.announcements.announcePolite(this.zoomRangeText(shown.start, shown.end));
+      return;
+    }
     this.applyPendingZoom();
   }
 
@@ -1473,21 +1635,29 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private onZoomDoubleClick(event: MouseEvent): void {
-    if (!this.zoomable || !this.zoomWindow()) return;
+    if (!this.zoomable || !this.zoomResettable) return;
     event.preventDefault();
     this.resetZoom();
   }
 
   private onZoomKeyDown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented || !this.zoomable) return;
-    if (this.pendingZoom) {
-      event.preventDefault();
-      this.pendingZoom = null;
-    } else if (this.zoomWindow()) {
-      event.preventDefault();
-      this.refocusMarkAfterUpdate = shadowFocusTarget(this)?.hasAttribute('data-mark-index') ?? false;
-      this.resetZoom();
+    if (event.defaultPrevented || !(this.zoomable || this.withOverview)) return;
+    if (event.key === 'Escape') {
+      if (this.pendingZoom) {
+        event.preventDefault();
+        this.pendingZoom = null;
+      } else if (this.zoomResettable) {
+        event.preventDefault();
+        this.refocusMarkAfterUpdate = shadowFocusTarget(this)?.hasAttribute('data-mark-index') ?? false;
+        this.resetZoom();
+      }
+      return;
     }
+    if (event.altKey || event.ctrlKey || event.metaKey || !this.zoomSupported) return;
+    if (event.key !== '-' && event.key !== '+' && event.key !== '=') return;
+    event.preventDefault();
+    const focused = Number(shadowFocusTarget(this)?.getAttribute('data-index') ?? Number.NaN);
+    this.stepZoom(event.key === '-' ? -1 : 1, event.key !== '-' && Number.isInteger(focused) ? focused : undefined);
   }
 
   /** Shift+arrows extend a selection from the focused category; Enter applies it. */
@@ -1521,6 +1691,187 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.announcements.announcePolite(this.localize('liteChartZoomSelection', undefined,
       { start: this.zoomLabel(start), end: this.zoomLabel(end) }));
     return true;
+  }
+
+  /** At the first or last rendered mark, ArrowLeft/ArrowRight pan the zoomed window one category and
+   *  Home/End pan it to the start or end of the data; the revealed category takes focus. */
+  private zoomPanKeyboard(event: KeyboardEvent, mark: InteractiveMark | undefined): boolean {
+    if (!this.zoomable || !mark || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return false;
+    const shown = this.zoomWindow();
+    if (!shown) return false;
+    const count = this.recordCount();
+    const width = shown.end - shown.start;
+    const forward = event.key === 'ArrowRight' || event.key === 'End';
+    const wanted = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 - width : shown.start + (forward ? 1 : -1);
+    const start = Math.min(count - 1 - width, Math.max(0, wanted));
+    if (start === shown.start) return false;
+    event.preventDefault();
+    if (this.proposeZoomWindow(start, start + width, true)) {
+      this.zoomFocusTarget = { datasetIndex: mark.datasetIndex, index: forward ? start + width : start };
+    }
+    return true;
+  }
+
+  private overviewKeyDown(event: KeyboardEvent, control: OverviewControl): void {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const count = this.recordCount();
+    const shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
+    const width = shown.end - shown.start;
+    const page = Math.max(1, Math.round(count / 10));
+    // The strip paints left-to-right like the category plot above it, so the arrows stay visual.
+    const steps: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: page, PageDown: -page };
+    const step = steps[event.key];
+    let { start, end } = shown;
+    if (control === 'start') {
+      start = event.key === 'Home' ? 0 : event.key === 'End' ? end - 1 : step === undefined ? Number.NaN : start + step;
+      start = Math.min(end - 1, Math.max(0, start));
+    } else if (control === 'end') {
+      end = event.key === 'Home' ? start + 1 : event.key === 'End' ? count - 1 : step === undefined ? Number.NaN : end + step;
+      end = Math.min(count - 1, Math.max(start + 1, end));
+    } else {
+      start = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 - width : step === undefined ? Number.NaN : start + step;
+      start = Math.min(count - 1 - width, Math.max(0, start));
+      end = start + width;
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+    event.preventDefault();
+    this.proposeZoomWindow(start, end, false);
+  }
+
+  private onOverviewPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const strip = event.currentTarget as HTMLElement;
+    const rect = strip.getBoundingClientRect();
+    const count = this.recordCount();
+    if (!rect.width || count < 2) return;
+    const part = (event.target as Element | null)?.closest?.('[part]')?.getAttribute('part') ?? '';
+    let control: OverviewControl = part.includes('overview-handle-start') ? 'start'
+      : part.includes('overview-handle-end') ? 'end' : 'window';
+    let shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
+    if (!part.includes('overview-window') && control === 'window') {
+      // A press on the track outside the window centres the window there, then drags it.
+      const width = shown.end - shown.start;
+      const index = Math.floor((event.clientX - rect.left) / rect.width * count);
+      const start = Math.min(count - 1 - width, Math.max(0, index - Math.floor(width / 2)));
+      this.proposeZoomWindow(start, start + width, false);
+      shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
+      control = 'window';
+    }
+    event.preventDefault();
+    try { strip.setPointerCapture(event.pointerId); } catch { /* the pointer already ended */ }
+    this.overviewDrag = { pointerId: event.pointerId, control, clientX: event.clientX, start: shown.start, end: shown.end, rect };
+  }
+
+  private onOverviewPointerMove(event: PointerEvent): void {
+    const drag = this.overviewDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const count = this.recordCount();
+    const at = Math.round((event.clientX - drag.rect.left) / drag.rect.width * count);
+    if (drag.control === 'start') {
+      this.proposeZoomWindow(Math.min(drag.end - 1, Math.max(0, at)), drag.end, false);
+    } else if (drag.control === 'end') {
+      this.proposeZoomWindow(drag.start, Math.min(count - 1, Math.max(drag.start + 1, at - 1)), false);
+    } else {
+      const width = drag.end - drag.start;
+      const shift = Math.round((event.clientX - drag.clientX) / drag.rect.width * count);
+      const start = Math.min(count - 1 - width, Math.max(0, drag.start + shift));
+      this.proposeZoomWindow(start, start + width, false);
+    }
+  }
+
+  private onOverviewPointerEnd(event: PointerEvent): void {
+    if (this.overviewDrag?.pointerId === event.pointerId) this.overviewDrag = undefined;
+  }
+
+  /** The overview strip: a whole-range sparkline, the shown window and its three sliders. */
+  private renderOverview(count: number, plotX: number, plotW: number): TemplateResult | typeof nothing {
+    if (!this.withOverview || !this.zoomSupported) return nothing;
+    const shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
+    const width = shown.end - shown.start;
+    const percent = (value: number) => `${(value / count) * 100}%`;
+    const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
+    const series = this.recordSample().seriesIndexes.map(index => this.displayDatasets[index]?.data ?? []);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const data of series) {
+      for (const value of data) {
+        if (typeof value === 'number' && Number.isFinite(value)) { lo = Math.min(lo, value); hi = Math.max(hi, value); }
+      }
+    }
+    // A 10% inset keeps the extremes' strokes inside the strip.
+    const y = (value: number) => hi > lo ? Number((90 - ((value - lo) / (hi - lo)) * 80).toFixed(2)) : 50;
+    const paths = Number.isFinite(lo) ? series.map(data => {
+      let d = '';
+      let pen = false;
+      for (let first = 0; first < count; first += bucket) {
+        let min: number | undefined;
+        let max: number | undefined;
+        for (let i = first; i < Math.min(count, first + bucket); i++) {
+          const value = data[i];
+          if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+          min = min === undefined ? value : Math.min(min, value);
+          max = max === undefined ? value : Math.max(max, value);
+        }
+        if (min === undefined || max === undefined) { pen = false; continue; }
+        const x = first + Math.min(bucket, count - first) / 2;
+        d += `${pen ? 'L' : 'M'}${x} ${y(min)}`;
+        if (max !== min) d += `L${x} ${y(max)}`;
+        pen = true;
+      }
+      return d;
+    }).filter(Boolean) : [];
+    return html`<div
+      part="overview"
+      ?data-forced-colors=${this.forcedColors()}
+      style=${styleMap({ 'margin-left': `${plotX}px`, 'inline-size': `${Math.max(0, plotW)}px` })}
+      @pointerdown=${this.onOverviewPointerDown}
+      @pointermove=${this.onOverviewPointerMove}
+      @pointerup=${this.onOverviewPointerEnd}
+      @pointercancel=${this.onOverviewPointerEnd}
+    >
+      <svg part="overview-track" aria-hidden="true" viewBox="0 0 ${count} 100" preserveAspectRatio="none">
+        ${paths.map(d => svg`<path part="overview-line" d=${d}></path>`)}
+      </svg>
+      <div
+        part="overview-handle overview-handle-start"
+        role="slider"
+        tabindex="0"
+        aria-label=${this.localize('liteChartOverviewStart')}
+        aria-valuemin="0"
+        aria-valuemax=${shown.end - 1}
+        aria-valuenow=${shown.start}
+        aria-valuetext=${this.zoomLabel(shown.start)}
+        style=${styleMap({ left: percent(shown.start) })}
+        @keydown=${(event: KeyboardEvent) => this.overviewKeyDown(event, 'start')}
+      ></div>
+      <!-- hit-area-exempt: the window's painted width is the data window it represents; the two
+        handles beside it keep the --lr-icon-button-size floor and drive the same range. -->
+      <div
+        part="overview-window"
+        role="slider"
+        tabindex="0"
+        aria-label=${this.localize('liteChartOverviewWindow')}
+        aria-valuemin="0"
+        aria-valuemax=${count - 1 - width}
+        aria-valuenow=${shown.start}
+        aria-valuetext=${this.zoomRangeText(shown.start, shown.end)}
+        style=${styleMap({ left: percent(shown.start), width: percent(width + 1) })}
+        @keydown=${(event: KeyboardEvent) => this.overviewKeyDown(event, 'window')}
+      ></div>
+      <div
+        part="overview-handle overview-handle-end"
+        role="slider"
+        tabindex="0"
+        aria-label=${this.localize('liteChartOverviewEnd')}
+        aria-valuemin=${shown.start + 1}
+        aria-valuemax=${count - 1}
+        aria-valuenow=${shown.end}
+        aria-valuetext=${this.zoomLabel(shown.end)}
+        style=${styleMap({ left: percent(shown.end + 1) })}
+        @keydown=${(event: KeyboardEvent) => this.overviewKeyDown(event, 'end')}
+      ></div>
+    </div>`;
   }
 
   /** Instance-unique prefix for the forced-colors `<pattern>` ids this chart's marks reference. */
@@ -1584,6 +1935,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.preparedData !== null) return;
     this.deferStreamedTable();
     this.streamingTableUpdate = true;
+    const priorCount = this.recordCount();
     try {
       // The snapshots keep the FIRST entries of an over-long assignment, so streaming past the bound
       // would freeze on the oldest categories; the window drops the oldest instead.
@@ -1611,6 +1963,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.datasetsTruncated = false;
       this.requestUpdate('datasets', previous);
       if (start > 0) this.shiftIndexedProperties(start);
+      // The x window follows its categories here, where the dropped count is known.
+      this.followZoomData(priorCount, retained, start);
+      this.zoomRecordCount = retained;
     } finally {
       this.streamingTableUpdate = false;
     }
@@ -1815,6 +2170,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private teardownConnection(): void {
     if (this.comparisonBounds) this.showTimeReading();
     this.zoomDrag = undefined;
+    this.overviewDrag = undefined;
+    this.zoomFocusTarget = undefined;
     this.pendingZoom = null;
     this.preparedRequests.refresh();
     this.preparedModel = this.preparedBaseModel = undefined;
@@ -1892,6 +2249,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.refreshFitMeasurementAvailability();
     });
     const marksChanged = this.preparedChanged || markKeys.some(name => changed.has(name));
+    const recordCount = this.recordCount();
+    if (marksChanged && !changed.has('xRange') && this.zoomRecordCount > 0 && recordCount !== this.zoomRecordCount) {
+      this.followZoomData(this.zoomRecordCount, recordCount, 0);
+    }
+    this.zoomRecordCount = recordCount;
     // A selection in progress names categories of the previous data or window.
     if ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom') && this.pendingZoom) this.pendingZoom = null;
     if (!marksChanged) return;
@@ -1946,6 +2308,19 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.refocusChartAfterUpdate) {
       this.refocusChartAfterUpdate = false;
       this.svgEl?.focus();
+    }
+    const panTarget = this.zoomFocusTarget;
+    if (panTarget) {
+      this.zoomFocusTarget = undefined;
+      const marks = this.navigationMarks();
+      let position = -1;
+      marks.forEach((mark, i) => {
+        if (this.categoryInteraction || mark.datasetIndex === panTarget.datasetIndex) {
+          const best = marks[position];
+          if (!best || Math.abs(mark.index - panTarget.index) < Math.abs(best.index - panTarget.index)) position = i;
+        }
+      });
+      if (position >= 0) this.focusMark(position);
     }
     if (this.refocusAfterZoomReset) {
       this.refocusAfterZoomReset = false;
@@ -3227,6 +3602,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = marks.length - 1;
     else return;
+    // At the first or last rendered mark, a zoomed window pans to reveal the next category instead.
+    if (next === markIndex && e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && this.zoomPanKeyboard(e, marks[markIndex])) return;
     e.preventDefault();
     this.focusMark(next);
   }
@@ -4278,7 +4655,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const inputLimit = this.inputLimitMessage();
     const hasCustomDataTable = this.hasCustomDataTable();
     const zoomEnabled = this.zoomable && this.zoomSupported;
-    const zoom = zoomEnabled ? this.zoomWindow() : null;
+    const resettable = (this.zoomable || this.withOverview) && this.zoomSupported && this.zoomResettable;
+    const overview = this.polar ? nothing : this.renderOverview(this.recordCount(), this.zoomPlot.x, this.zoomPlot.width);
     // The data alternative follows the window, so it says which window it lists.
     const zoomRange = this.zoomWindow();
 
@@ -4289,6 +4667,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ? chartChromeLegendPlacement(this.legendPosition)
           : nothing}
         ?data-table-toggle=${this.dataTableToggle}
+        ?data-overview=${overview !== nothing}
         @keydown=${this.onZoomKeyDown}
       >
         <svg
@@ -4312,7 +4691,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${this.renderForcedColorPatterns()}
           ${plot.content}
         </svg>
-        ${zoom ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>${this.localize('resetZoom')}</button>` : nothing}
+        ${overview}
+        ${resettable ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>${this.localize('resetZoom')}</button>` : nothing}
         ${this.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.comparisonOutputId}></output>` : nothing}
         <lr-live-region part="live-region"></lr-live-region>
         ${this.preparedDescription()

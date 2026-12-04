@@ -386,6 +386,117 @@ export const styles = css`
   [part='reset-zoom-button']:focus-visible {
     ${focusRing}
   }
+  /* Overview strip: it shares the plot's grid area, bottom-aligned under a block-end margin the plot
+     reserves for it, so it sits below the plot in every legend layout without a new grid row. It is
+     sized and offset in plot pixels and painted left-to-right like the category plot, so it keeps
+     the plot's order under RTL. Nothing in it animates. */
+  [part='base'][data-overview] {
+    --_lr-lite-chart-overview-space: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
+  }
+  [part='base'][data-overview] > svg {
+    margin-block-end: var(--_lr-lite-chart-overview-space);
+    /* A filled chart hands the strip its room instead of overflowing; elsewhere this nets to zero. */
+    block-size: calc(var(--_lr-fill-stretch, calc(var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))) + var(--_lr-lite-chart-overview-space))) - var(--_lr-lite-chart-overview-space));
+  }
+  [part='overview'] {
+    grid-area: plot;
+    align-self: end;
+    justify-self: left;
+    position: relative;
+    box-sizing: border-box;
+    block-size: var(--lr-icon-button-size);
+    max-inline-size: 100%;
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius-xs);
+    background: var(--lr-color-surface);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+    transition: var(--lr-transition-interactive);
+  }
+  [part='overview']:hover {
+    border-color: var(--lr-color-border-strong);
+  }
+  [part='overview']:active {
+    border-color: var(--lr-color-text-quiet);
+  }
+  [part='overview-track'] {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+    pointer-events: none;
+  }
+  [part='overview-line'] {
+    fill: none;
+    stroke: var(--lr-lite-chart-overview-line-color, var(--lr-color-text-quiet));
+    stroke-width: var(--lr-border-width-thin);
+    vector-effect: non-scaling-stroke;
+  }
+  [part='overview-window'] {
+    position: absolute;
+    inset-block: 0;
+    box-sizing: border-box;
+    border: var(--lr-border-width-medium) solid var(--lr-lite-chart-overview-window-border-color, var(--lr-color-brand));
+    background: var(--lr-lite-chart-overview-window-fill, color-mix(in srgb, var(--lr-color-brand) 18%, transparent));
+    cursor: grab;
+    transition: none;
+  }
+  [part='overview-window']:hover {
+    background: var(--lr-lite-chart-overview-window-fill, color-mix(in srgb, var(--lr-color-brand) 26%, transparent));
+  }
+  [part='overview-window']:active {
+    cursor: grabbing;
+  }
+  [part~='overview-handle'] {
+    position: absolute;
+    inset-block-start: 50%;
+    translate: -50% -50%;
+    /* Above the window, which follows the start handle in tab order. */
+    z-index: var(--lr-layer-content);
+    ${iconHitTarget}
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    cursor: ew-resize;
+    transition: none;
+  }
+  /* The visible grip; the element around it is the full tappable target. */
+  [part~='overview-handle']::before {
+    content: '';
+    inline-size: var(--lr-size-0-5rem);
+    block-size: var(--lr-size-1-5rem);
+    border: var(--lr-border-width-thin) solid var(--lr-color-surface);
+    border-radius: var(--lr-radius-pill);
+    background: var(--lr-lite-chart-overview-window-border-color, var(--lr-color-brand));
+  }
+  [part~='overview-handle']:hover::before,
+  [part~='overview-handle']:active::before {
+    background: var(--lr-color-text);
+  }
+  [part='overview-window']:focus-visible,
+  [part~='overview-handle']:focus-visible {
+    ${focusRing}
+  }
+  :where([part='overview'][data-forced-colors]) {
+    border-color: CanvasText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+  :where([part='overview'][data-forced-colors]) [part='overview-line'] {
+    stroke: CanvasText;
+  }
+  :where([part='overview'][data-forced-colors]) [part='overview-window'] {
+    border-color: Highlight;
+    background: transparent;
+  }
+  :where([part='overview'][data-forced-colors]) [part~='overview-handle']::before {
+    border-color: Canvas;
+    background: Highlight;
+  }
   [part='zoom-range'] {
     margin: 0;
     padding-block: var(--lr-space-2xs);
