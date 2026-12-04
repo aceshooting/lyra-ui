@@ -15,6 +15,18 @@ export function resolveIdReferencesIn(root: Node, value: string | null): Element
   return references;
 }
 
+/**
+ * The elements a host's own `aria-describedby` names: its IDREF list resolved in the host's root,
+ * or, where the platform reflects element references, the `ariaDescribedByElements` an author set
+ * on the host. Setting that array leaves the attribute empty, and its references may sit in an
+ * enclosing shadow-including tree an IDREF cannot reach.
+ */
+export function hostDescriptionReferences(host: HTMLElement): Element[] {
+  const value = host.getAttribute('aria-describedby');
+  if (value !== '' || !('ariaDescribedByElements' in host)) return resolveIdReferencesIn(host.getRootNode(), value);
+  return [...new Set((host as HTMLElement & { ariaDescribedByElements: readonly Element[] | null }).ariaDescribedByElements ?? [])];
+}
+
 function resolveIdReferences(host: HTMLElement, value: string | null): Element[] {
   return resolveIdReferencesIn(host.getRootNode(), value);
 }

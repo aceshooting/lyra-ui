@@ -95,7 +95,8 @@ class LyraTextareaBase extends LyraElement<LyraTextareaEventMap> {}
  * ignore these and wrap the element. A host `aria-label` is forwarded to the internal textbox via
  * the typed `accessibleLabel` property. A host `aria-describedby` is resolved onto that native
  * textarea, ahead of its own hint/error descriptions, so externally-owned guidance remains valid
- * across the shadow boundary. Host `aria-labelledby` is deliberately not projected: the native
+ * across the shadow boundary; where the browser reflects ARIA element references, so is host
+ * `ariaDescribedByElements`. Host `aria-labelledby` is deliberately not projected: the native
  * `<label>` already owns this control's visible label relationship.
  *
  * `minlength`/`maxlength` are forwarded to the internal native `<textarea>` and bridged into this

@@ -35,6 +35,8 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  * A host `aria-label` is forwarded to the internal textbox via the typed `accessibleLabel` property.
  * A host `aria-describedby` is resolved onto that native input, ahead of its own hint/error/
  * required descriptions, so externally-owned guidance remains valid across the shadow boundary.
+ * Where the browser reflects ARIA element references, host `ariaDescribedByElements` is forwarded
+ * the same way, so a description in an enclosing tree an IDREF cannot reach still applies.
  * Host `aria-labelledby` is deliberately not projected: the native `<label>` already owns this
  * control's visible label relationship.
  *

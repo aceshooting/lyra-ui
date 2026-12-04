@@ -239,8 +239,9 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * nearest available survivor takes over (preferring the following row on a tie); an empty
  * available collection clears `aria-activedescendant` instead of retaining an invalid index.
  *
- * Host `aria-describedby` targets supplement internal hint/error guidance on the semantic
- * control, including live target replacement and document adoption. Removing label, hint, or
+ * Host `aria-describedby` targets (or, where the browser reflects ARIA element references, host
+ * `ariaDescribedByElements`) supplement internal hint/error guidance on the semantic control,
+ * including live target replacement and document adoption. Removing label, hint, or
  * error attributes safely omits their content while retaining native null property readback.
  * Mounted option `selected` writes immediately update the live value and submission silently;
  * reset defaults stay independent, and later default changes preserve a dirty selection.

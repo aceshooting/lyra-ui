@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { ref } from 'lit/directives/ref.js';
 import { LyraInput } from '../../lr-input.js';
 import '../../lr-input.js';
 import '../../lr-button.js';
@@ -400,4 +401,18 @@ export const VetoCommit: Story = {
 export const TouchKeypad: Story = {
   render: () => html`<lr-input keypad label="Tax ID" name="tax-id" value="RO" autocapitalize="characters"
     spellcheck="false" maxlength="12"></lr-input>`,
+};
+
+/** An external description: a host `aria-describedby` IDREF in the same root, or host
+ *  `ariaDescribedByElements` (where supported) for guidance an IDREF cannot reach. Either is
+ *  announced ahead of the field's own hint. */
+export const ExternalDescription: Story = {
+  render: () => html`<div>
+    <p id="password-policy">Use at least 12 characters, including a number.</p>
+    <lr-input type="password" label="New password" hint="Shown to you only." aria-describedby="password-policy"></lr-input>
+    <lr-input type="password" label="Repeat password" ${ref((field?: Element) => {
+      const policy = field?.parentNode?.querySelector('#password-policy');
+      if (field && policy && 'ariaDescribedByElements' in field) (field as Element & { ariaDescribedByElements: Element[] }).ariaDescribedByElements = [policy];
+    })}></lr-input>
+  </div>`,
 };

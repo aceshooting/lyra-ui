@@ -561,8 +561,9 @@ export type LyraComboboxSourceErrorEvent =
  * The editable combobox input exposes explicit stateful `aria-invalid`: visible error chrome wins
  * immediately, while intrinsic/custom invalidity is exposed only after interaction.
  *
- * Host `aria-describedby` targets supplement internal hint/error guidance on the semantic
- * control, including live target replacement and document adoption. Removing label, hint, or
+ * Host `aria-describedby` targets (or, where the browser reflects ARIA element references, host
+ * `ariaDescribedByElements`) supplement internal hint/error guidance on the semantic control,
+ * including live target replacement and document adoption. Removing label, hint, or
  * error attributes safely omits their content while retaining native null property readback.
  * Mounted option `selected` writes immediately update the live value and submission silently;
  * reset defaults stay independent, and later default changes preserve a dirty selection.

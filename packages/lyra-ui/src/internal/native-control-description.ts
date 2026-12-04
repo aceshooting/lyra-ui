@@ -1,4 +1,4 @@
-import { resolveIdReferencesIn, updateDescriptionBaseline } from './aria-reflection.js';
+import { hostDescriptionReferences, resolveIdReferencesIn, updateDescriptionBaseline } from './aria-reflection.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 
 /** A component-owned description projection onto its current native semantic control. */
@@ -73,7 +73,7 @@ export function acquireNativeControlDescription(
     const describedBy = host.getAttribute('aria-describedby');
     if (target) {
       const ids = localDescriptionIds();
-      const external = resolveIdReferencesIn(nextRoot, describedBy);
+      const external = hostDescriptionReferences(host);
       const local = resolveIdReferencesIn(target.getRootNode(), ids);
       if (
         !projected || projected.target !== target || projected.ids !== ids ||

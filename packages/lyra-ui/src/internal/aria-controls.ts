@@ -6,6 +6,7 @@ import {
 } from './ascii-whitespace.js';
 import { sharedRealmRegistry } from './a11y.js';
 import {
+  hostDescriptionReferences,
   registerDescriptionBaselineUpdater,
   resolveIdReferencesIn,
 } from './aria-reflection.js';
@@ -779,10 +780,9 @@ function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): vo
 
 function resolvedRelationshipElements(state: ResolvedRelationshipState): Element[] {
   try {
-    const references = resolveIdReferencesIn(
-      state.host.getRootNode(),
-      state.host.getAttribute(state.relationship),
-    );
+    const references = state.relationship === 'aria-describedby'
+      ? hostDescriptionReferences(state.host)
+      : resolveIdReferencesIn(state.host.getRootNode(), state.host.getAttribute(state.relationship));
     return state.compose ? state.compose(references) : references;
   } catch {
     return [];

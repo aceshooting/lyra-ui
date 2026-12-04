@@ -189,6 +189,26 @@ have no `readonly`, matching their native counterparts, which have none either; 
 as text, with a hidden input when it must still submit, rather than `disabled`, which also removes
 the value from submission.
 
+## External descriptions
+
+Text-like and native-control wrappers (`lr-input`, `lr-number-input`, `lr-textarea`, `lr-select`,
+`lr-combobox` and the other controls that project a host `aria-describedby`) accept an external
+description two ways, and place it ahead of their own error, hint and required descriptions:
+
+- A host `aria-describedby` IDREF list, resolved in the host's own root node.
+- Host `ariaDescribedByElements`, where the browser supports ARIA element reflection. Setting it
+  leaves the attribute empty, and its elements may sit in an enclosing shadow-including tree that
+  an IDREF cannot reach, such as page-level guidance for a field inside an application shell.
+
+```ts
+const field = shell.shadowRoot!.querySelector('lr-input')!;
+field.ariaDescribedByElements = [document.querySelector('#password-policy')!];
+```
+
+Replacing or clearing the array updates the inner control; writing an IDREF list replaces the
+element references, as on any element. Without element reflection only the control's own
+hint/error descriptions apply, so keep essential guidance in `hint`.
+
 ## Forms guide index
 
 This index links to detailed contracts below and the shared form/accessibility foundations; each
@@ -2595,8 +2615,9 @@ Two behaviors are worth knowing, both inherited from the platform and both share
 The visible label, hint, and error live in the same shadow tree as the native control, so their
 generated ids safely drive the native `<label>`/`aria-describedby` relationships. Name precedence
 is `accessibleLabel`/host `aria-label`, visible `label`, `placeholder`, then the localized
-`textareaLabel` message. External `aria-labelledby`/`aria-describedby` idrefs are not copied across
-the shadow boundary.
+`textareaLabel` message. External `aria-labelledby` idrefs are not copied across the shadow
+boundary; a host `aria-describedby` or `ariaDescribedByElements` describes the native textarea ahead
+of its own hint and error ([external descriptions](#external-descriptions)).
 
 ### Getters and selection properties
 
