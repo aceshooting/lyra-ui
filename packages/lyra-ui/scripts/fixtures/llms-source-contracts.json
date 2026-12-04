@@ -25699,9 +25699,12 @@
       "kind": "interface",
       "fingerprint": "2b66a2768280cd3105d0",
       "routes": [
+        "src/all.ts",
         "src/components/lr-style-panel.ts",
         "src/components/utility/index.ts",
-        "src/components/utility/style-panel/style-panel.class.ts"
+        "src/components/utility/style-panel/style-panel.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
