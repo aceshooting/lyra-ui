@@ -8,6 +8,7 @@ import { appearance, boolean, choice, deltaPercent, documentation, frame, goodDi
 import { numberFormat, statFormatProperties } from './number-format.js';
 import type { LyraGenNode } from '../types.js';
 import { validateSchema } from '../schema.js';
+import { withRoleIndex } from './role-index.js';
 import { markCreatedCatalog } from '../catalog-trust.js';
 import { hasFieldBindings } from '../binding-kinds.js';
 
@@ -88,6 +89,12 @@ function admitHostState(role: string, component: LyraGenComponent): void {
   }
 }
 
+/** Index metadata is plain single-line text within its length ceiling. */
+function admitIndexText(role: string, component: LyraGenComponent): void {
+  const text = (value: unknown, max: number): boolean => value === undefined || (typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\r\n]/u.test(value));
+  if (!text(component.summary, 120) || !text(component.family, 32) || !text(component.indexHint, 48)) throw new TypeError(`Invalid index summary, family or hint for ${role}`);
+}
+
 /** Child-count bounds are non-negative safe integers with `min <= max`, need `children` and name allowed child roles. */
 function admitChildBounds(role: string, component: LyraGenComponent): void {
   const { minChildren, maxChildren, childLimits } = component;
@@ -128,6 +135,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     }
     admitDefaults(role, component);
     admitHostState(role, component);
+    admitIndexText(role, component);
     admitChildBounds(role, component);
     const from = component.accessibleName?.fromAncestor;
     if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);
@@ -176,7 +184,7 @@ const builtInRoles: Record<string, LyraGenComponent> = Object.create(null) as Re
 for (const [role, component] of Object.entries({ ...structuralComponents, ...formComponents, ...conversationComponents, ...dataComponents, ...retrievalComponents })) {
   const metadata = reviewedExamples[role];
   if (!metadata) throw new TypeError(`Missing reviewed example for ${role}`);
-  builtInRoles[role] = { ...component, ...(hasFieldBindings(component) ? { fieldPurpose: 'general' as const } : {}), useWhen: metadata.useWhen, examples: [metadata.example] };
+  builtInRoles[role] = { ...withRoleIndex({ [role]: component })[role]!, ...(hasFieldBindings(component) ? { fieldPurpose: 'general' as const } : {}), useWhen: metadata.useWhen, examples: [metadata.example] };
 }
 
 /** The emitted-artifact check validates this immutable library-owned catalog before packaging. */

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createCatalog, dashboardCatalog, initialCatalog } from '../catalog.js';
 import { validateView } from '../runtime.js';
 import { chartExtraRoles } from './charts-extra.js';
+import { withRoleIndexOf } from './role-index.js';
 import type { JsonValue, LyraGenCatalog, LyraGenNode } from '../types.js';
 
 const catalog: LyraGenCatalog = createCatalog({ id: 'charts-extra-test', version: '1', components: { ...initialCatalog.components, ...chartExtraRoles } });
@@ -17,7 +18,7 @@ test('chart roles are collision-free, reviewed and validate their examples', () 
   const dashboard = dashboardCatalog();
   for (const [role, component] of Object.entries(chartExtraRoles)) {
     // The dashboard overlay adds these roles unchanged; no other overlay or built-in role uses the name.
-    assert.equal(dashboard.components[role], component, role);
+    assert.equal(dashboard.components[role], withRoleIndexOf(role, component), role);
     assert.equal(Object.hasOwn(initialCatalog.components, role), false, role);
     assert.ok(component.useWhen && component.examples?.length === 1, role);
     assert.ok(component.load && component.documentation?.endsWith(`${component.tag}.md`), role);

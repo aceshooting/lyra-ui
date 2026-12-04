@@ -143,8 +143,14 @@ keeps the examples of those roles only (an unknown role throws a `RangeError`, a
 none), so a large catalog can show the shape of its complex roles without paying for every example.
 
 `fullRoles` tiers a large catalog: the listed roles are described in full and every other role
-becomes one `role -- purpose` line under `Also available (valid roles; read a role's full
-description before using it):`. Index roles stay in the catalog, so they remain valid output, and
+moves to a short index under `Also available (valid roles; read a role's full description before
+using it):`. Index roles that share a `family` are listed on one line, such as
+`Charts: bar-list (ranked bars), box-plot, chord (two-way flows), ...`, with an `indexHint` gloss
+only on non-obvious names; a role without a family gets its own `role -- summary` line, from its
+one-line `summary` or else the first sentence of `useWhen` shortened to about 80 characters.
+`indexStyle: 'summaries'` lists every index role as `role -- summary` instead. Every published role
+carries a `family`, a `summary` and, where useful, an `indexHint`; a host role sets its own. An
+unknown `fullRoles` entry throws a `RangeError` that names it. Index roles stay in the catalog, so they remain valid output, and
 `validateView()` and the exported schemas are unchanged. Required child roles of a full role (the
 ones `subsetCatalog()` would demand) and roles named in `examples` are promoted to full; `examples`
 applies to full roles only. Pair it with a docs tool that returns `describeCatalogRole(catalog, role)`

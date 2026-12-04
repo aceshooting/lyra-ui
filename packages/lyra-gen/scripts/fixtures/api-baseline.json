@@ -269,6 +269,7 @@
         "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
+        "LyraGenPromptIndexStyle": "prompts.d.ts#LyraGenPromptIndexStyle",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
         "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
@@ -1170,6 +1171,7 @@
         "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
+        "LyraGenPromptIndexStyle": "prompts.d.ts#LyraGenPromptIndexStyle",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
         "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
@@ -1534,6 +1536,7 @@
         "LyraGenHostStateOptions": "prompts.d.ts#LyraGenHostStateOptions",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
+        "LyraGenPromptIndexStyle": "prompts.d.ts#LyraGenPromptIndexStyle",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
         "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
@@ -3540,8 +3543,12 @@
       "hash": "0e316f481c76a8e84999a07f270a2f0038c9b223c3b2fa4d0bd7be06dde95ff0",
       "profile": "supported"
     },
+    "prompts.d.ts#LyraGenPromptIndexStyle": {
+      "hash": "83677b1b9e31cb83503ddcf0fefa5fd4a8b9301e05fd15b03c383a96c023f649",
+      "profile": "supported"
+    },
     "prompts.d.ts#LyraGenPromptOptions": {
-      "hash": "66ec070a80e2d22471edc614bb683f35c95d890cec799eb249a89d5366d3f552",
+      "hash": "1514c7fa9a434aa39bddcd0b995358f120884eed805d2456bbe32cfe24ae0f24",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOutput": {
@@ -4209,7 +4216,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenComponent": {
-      "hash": "cf45b8a019ec0e5bd1cf6b2167f2e6cd8060e1a90543d7b239d858a606ac6e6a",
+      "hash": "6ae06b9214a621061595d667bc168ee5563493afd296aa08a595b18da7e8ef5d",
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {

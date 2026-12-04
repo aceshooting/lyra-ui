@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createCatalog, dashboardCatalog } from '../catalog.js';
 import { validateView } from '../runtime.js';
 import { richAnswerRoles } from './answers-rich.js';
+import { withRoleIndexOf } from './role-index.js';
 import type { LyraGenCatalog, LyraGenNode } from '../types.js';
 
 const overlay = dashboardCatalog();
@@ -17,7 +18,7 @@ test('rich answer roles are collision-free, reviewed and validate their examples
   assert.deepEqual(Object.keys(richAnswerRoles), ['markdown', 'context-meter', 'stream-status', 'generation-metrics', 'graph', 'mind-map', 'segmented', 'toggle-group', 'toggle', 'checkbox-group', 'checkbox-option', 'radio-group', 'radio', 'number-input', 'date-input']);
   for (const [name, component] of Object.entries(richAnswerRoles)) {
     // The dashboard overlay adds these roles unchanged; no built-in role uses the name.
-    assert.equal(overlay.components[name], component, name);
+    assert.equal(overlay.components[name], withRoleIndexOf(name, component), name);
     assert.ok(component.useWhen && component.examples?.length === 1, name);
     assert.ok(component.load && component.documentation, name);
     for (const key of Object.keys(component.properties)) assert.equal(reserved.includes(key), false, `${name}.${key}`);

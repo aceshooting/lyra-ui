@@ -4,6 +4,7 @@ import { createCatalog, dashboardCatalog } from '../catalog.js';
 import { validateContentProperties } from '../content-policy.js';
 import { validateView } from '../runtime.js';
 import { answerMediaRoles, mediaComponents } from './answers-media.js';
+import { withRoleIndexOf } from './role-index.js';
 import type { LyraGenCatalog, LyraGenNode } from '../types.js';
 
 const base = dashboardCatalog();
@@ -20,7 +21,7 @@ test('media roles are collision-free, documented and validate their examples', (
   assert.deepEqual(Object.keys(roles), ['calendar', 'geojson', 'entity-card', 'media-card']);
   for (const [name, component] of Object.entries(roles)) {
     // The dashboard overlay carries the plain-data roles; only the host-configured media card is new.
-    assert.equal(base.components[name], name === 'media-card' ? undefined : answerMediaRoles[name as keyof typeof answerMediaRoles], name);
+    assert.equal(base.components[name], name === 'media-card' ? undefined : withRoleIndexOf(name, answerMediaRoles[name as keyof typeof answerMediaRoles]!), name);
     assert.ok(component.useWhen && component.examples?.length === 1 && component.load && component.documentation, name);
     for (const key of Object.keys(component.properties)) assert.equal(reserved.includes(key), false, `${name}.${key}`);
     accepts(component.examples![0]!);

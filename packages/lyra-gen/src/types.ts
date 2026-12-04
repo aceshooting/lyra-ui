@@ -405,6 +405,20 @@ export interface LyraGenComponent {
   readonly minimumBlockSize?: string;
   readonly description?: string;
   readonly useWhen?: string;
+  /**
+   * One-line purpose (at most 120 characters, about 80 recommended) shown for this role when a
+   * `buildCatalogPrompt({ fullRoles })` prompt lists it in its index tier as `role -- summary`.
+   * Without it the index uses the first sentence of `useWhen` (or `description`), shortened at a
+   * word boundary. Published roles carry one.
+   */
+  readonly summary?: string;
+  /**
+   * Group label (at most 32 characters, such as `Charts` or `Inputs`). Index-tier roles that share
+   * a family are listed on one line, `Family: role, role (hint), ...`, instead of one line each.
+   */
+  readonly family?: string;
+  /** A short gloss (at most 48 characters) after a non-obvious role name in a family index line. */
+  readonly indexHint?: string;
   readonly examples?: readonly LyraGenNode[];
   readonly documentation?: string;
 }

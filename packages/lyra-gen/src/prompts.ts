@@ -331,6 +331,8 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
   }) as JsonObject;
 }
 
+/** How a tiered prompt lists its index roles: grouped by family, or one summary line each. */
+export type LyraGenPromptIndexStyle = 'families' | 'summaries';
 /** `'compact'` embeds the catalog as compact JSON; `'signature'` writes one typed line per role. */
 export type LyraGenPromptProfile = 'compact' | 'signature';
 /** Whether a JSON prompt asks for a whole view or only its root node. */
@@ -369,15 +371,22 @@ export interface LyraGenPromptOptions extends LyraGenHostStateOptions {
    * full role (as `subsetCatalog()` requires them) and roles listed in `examples` are promoted to
    * full. The catalog, validation and exported schemas are unchanged; a host lets the model read an
    * index role's full description on demand, for example through `describeCatalogRole()` behind a
-   * docs tool. An unknown role throws a `RangeError`. Default: every role in full.
+   * docs tool. An unknown role throws a `RangeError` naming it. Default: every role in full.
    */
   readonly fullRoles?: readonly string[];
+  /**
+   * How `fullRoles` lists the other roles. `'families'` (default) writes one line per role
+   * `family`, `Family: role, role (hint), ...`, with `indexHint` glosses only on non-obvious names;
+   * roles without a family get their own `role -- summary` line. `'summaries'` writes one
+   * `role -- summary` line for every index role.
+   */
+  readonly indexStyle?: LyraGenPromptIndexStyle;
 }
 
 const DEFAULT_PROMPT_CHARACTERS = 65536;
 // Unbounded numbers in the reviewed catalogs use this range; the prompt states it once instead.
 const DEFAULT_NUMBER_BOUND = 1e12;
-const RENDERER_ONLY_MEMBERS = new Set(['documentation', 'tag', 'minimumBlockSize', 'optionalChildren']);
+const RENDERER_ONLY_MEMBERS = new Set(['documentation', 'tag', 'minimumBlockSize', 'optionalChildren', 'summary', 'family', 'indexHint']);
 const NODE_MEMBERS = 'id,type,props?,text?,children?,slot?,bindings?,reads?,liveReads?,dataQuery?,repeat?,itemReads?,visible?,checks?,computes?,a11y?,action?';
 const CONTENT_RULES = 'Use plain text. Never emit HTML, URLs, JavaScript, CSS, imports, handlers or invented component roles. Actions use host-declared names and payloads; bindings write and reads display local-state JSON Pointers (a bound selection prop writes what the reader picked, for other nodes to filter by); a read must address a path some binding in the view owns; liveReads shows a host-published live-data pointer the host documents; dataQuery names a declared query (paramReads take owned state) and liveReads then read its result; repeat renders its one child per item of an array with itemReads relative to the item; visible and checks are conditions {source: state|live|item, pointer, op, value}; computes {fn, arg, format?} calls a host function by name on references and {value} literals; format (a number format with style) displays a numeric result.';
 const VALUE_RULES = 'Keep source numbers as finite JSON numbers and dates as unambiguous ISO 8601 strings; the host locale formats display values. Never replace source numbers with locale-formatted strings: give a role its format property (numberFormat, as {$ref} or in the shared listing) to show currency, percent, unit, time or duration. Write prose in the requested content language, which can differ from the host locale.';
@@ -585,16 +594,48 @@ const INDEX_HEADING = 'Also available (valid roles; read a role\'s full descript
 function fullRoleSet(catalog: LyraGenCatalog, fullRoles: readonly string[] | undefined, examples: ReadonlySet<string> | undefined): ReadonlySet<string> | undefined {
   if (fullRoles === undefined) return undefined;
   if (!Array.isArray(fullRoles)) throw new RangeError('fullRoles must be a list of catalog roles.');
+  const missing = fullRoles.filter(role => typeof role !== 'string' || !Object.hasOwn(catalog.components, role)).map(String);
+  if (missing.length) throw new RangeError(`fullRoles names ${missing.join(', ')}, which ${missing.length === 1 ? 'is' : 'are'} not in the catalog.`);
   const roles = new Set<string>();
-  for (const role of [...fullRoles, ...(examples ?? [])]) {
-    if (typeof role !== 'string' || !Object.hasOwn(catalog.components, role)) throw new RangeError('A full prompt role is not in the catalog.');
-    addWithRequiredChildren(catalog, roles, role);
-  }
+  for (const role of [...fullRoles, ...(examples ?? [])]) addWithRequiredChildren(catalog, roles, role);
   return roles;
 }
 
+const INDEX_SUMMARY_LENGTH = 80;
+
+/** The role's `summary`, or the first sentence of `useWhen` (or `description`) shortened at a word boundary. */
+function indexSummary(component: LyraGenComponent): string | undefined {
+  if (component.summary) return component.summary;
+  const text = (component.useWhen ?? component.description)?.trim();
+  if (!text) return undefined;
+  const sentence = /^.*?[.!?](?=\s|$)/su.exec(text)?.[0] ?? text;
+  if (sentence.length <= INDEX_SUMMARY_LENGTH) return sentence;
+  const cut = sentence.slice(0, INDEX_SUMMARY_LENGTH - 3);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > INDEX_SUMMARY_LENGTH / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:(-]+$/u, '')}...`;
+}
+
+/** Index-tier lines: one per family (names, with hints on non-obvious ones), then one summary line per family-less role. */
+function indexLines(catalog: LyraGenCatalog, roles: readonly string[], style: LyraGenPromptIndexStyle): string[] {
+  const families = new Map<string, string[]>();
+  const single: string[] = [];
+  for (const role of roles) {
+    const component = catalog.components[role]!;
+    if (style === 'families' && component.family) {
+      const names = families.get(component.family) ?? [];
+      names.push(component.indexHint ? `${role} (${component.indexHint})` : role);
+      families.set(component.family, names);
+    } else {
+      const summary = indexSummary(component);
+      single.push(summary ? `${role} -- ${summary}` : role);
+    }
+  }
+  return [...[...families].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([family, names]) => `${family}: ${names.join(', ')}`), ...single];
+}
+
 /** The catalog part of a prompt: compact JSON or role signatures, any examples outside the JSON, then the index tier. */
-function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean | readonly string[], fullRoles?: readonly string[], includeHostState = false): string[] {
+function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean | readonly string[], fullRoles?: readonly string[], includeHostState = false, indexStyle: LyraGenPromptIndexStyle = 'families'): string[] {
+  if (indexStyle !== 'families' && indexStyle !== 'summaries') throw new RangeError('Unknown prompt index style.');
   if (profile !== 'compact' && profile !== 'signature') throw new RangeError('Unknown prompt profile.');
   if (format !== 'json' && format !== 'markup') throw new RangeError('Unknown prompt format.');
   let roles: ReadonlySet<string> | undefined;
@@ -612,7 +653,7 @@ function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, fo
   const separate = enabled && (profile === 'signature' || format === 'markup');
   const lines = profile === 'signature' ? signatureLines(artifact) : [JSON.stringify(compactArtifact(artifact, enabled && format === 'json' ? roles ?? true : false))];
   const shown = separate ? exampleLines(artifact, catalog, format, roles) : [];
-  const index = indexed.length ? [INDEX_HEADING, ...indexed.map(role => { const component = catalog.components[role]!; const purpose = component.useWhen ?? component.description; return purpose ? `${role} -- ${purpose}` : role; })] : [];
+  const index = indexed.length ? [INDEX_HEADING, ...indexLines(catalog, indexed, indexStyle)] : [];
   return [...lines, ...(shown.length ? ['Examples:', ...shown] : []), ...index];
 }
 
@@ -635,7 +676,7 @@ export function buildCatalogPrompt(catalog: LyraGenCatalog, options: LyraGenProm
   const format = options.format ?? 'json';
   const examples = options.examples ?? profile === 'compact';
   if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Unknown prompt output.');
-  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles, options.includeHostState === true), ...functionLines(options.functions)], options.maxCharacters);
+  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles, options.includeHostState === true, options.indexStyle), ...functionLines(options.functions)], options.maxCharacters);
 }
 
 export interface LyraGenRefinementPromptOptions extends LyraGenHostStateOptions {

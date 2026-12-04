@@ -16,6 +16,7 @@ export { mcpToolCallAction } from './catalogs/mcp.js';
 export type { LyraGenMapOptions, LyraGenMapRegions } from './catalogs/geo.js';
 export type { LyraGenMediaAsset, LyraGenMediaOptions } from './catalogs/answers-media.js';
 export { preloadCatalog } from './preload.js';
+import { withRoleIndex } from './catalogs/role-index.js';
 export type { LyraGenPreloadFailure, LyraGenPreloadResult } from './preload.js';
 
 /** Create a trusted host catalog. Generated content must never construct this definition. */
@@ -87,7 +88,7 @@ export const catalogPresets: Readonly<Record<LyraGenCatalogPresetName, LyraGenCa
  * a block or `stepper` role.
  */
 export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+blocks`, version: base.version, components: { ...base.components, ...answerBlockComponents(base) } });
+  return createCatalog({ ...base, id: `${base.id}+blocks`, version: base.version, components: { ...base.components, ...withRoleIndex(answerBlockComponents(base)) } });
 }
 
 /**
@@ -100,7 +101,7 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
  * when the base already defines one of the added roles.
  */
 export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options: LyraGenDashboardOptions = {}): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...dashboardComponents(base, options) } });
+  return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...withRoleIndex(dashboardComponents(base, options)) } });
 }
 
 /** Host policy for `dashboardCatalog()`. */
@@ -136,7 +137,7 @@ export const liveDashboardCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
  * `<base id>+map`. Throws a `TypeError` without a style or when the base already defines `map`.
  */
 export function mapCatalog(base: LyraGenCatalog, options: LyraGenMapOptions): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+map`, version: base.version, components: { ...base.components, ...mapComponents(base, options) } });
+  return createCatalog({ ...base, id: `${base.id}+map`, version: base.version, components: { ...base.components, ...withRoleIndex(mapComponents(base, options)) } });
 }
 
 /**
@@ -145,7 +146,7 @@ export function mapCatalog(base: LyraGenCatalog, options: LyraGenMapOptions): Ly
  * (same-origin paths allowed). Throws a `TypeError` without at least one canonical origin or reviewed asset.
  */
 export function mediaCatalog(base: LyraGenCatalog, options: LyraGenMediaOptions): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+media`, version: base.version, components: { ...base.components, ...mediaComponents(base, options) } });
+  return createCatalog({ ...base, id: `${base.id}+media`, version: base.version, components: { ...base.components, ...withRoleIndex(mediaComponents(base, options)) } });
 }
 
 /**
@@ -154,5 +155,5 @@ export function mediaCatalog(base: LyraGenCatalog, options: LyraGenMediaOptions)
  * bounded input, and app tool requests surface as a confirmed `mcp-tool-call` action for the host.
  */
 export function mcpAppCatalog(base: LyraGenCatalog, options: LyraGenMcpAppOptions): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+mcp-app`, version: base.version, components: { ...base.components, ...mcpAppComponents(base, options) }, actions: { ...base.actions, ...mcpAppActions(options) } });
+  return createCatalog({ ...base, id: `${base.id}+mcp-app`, version: base.version, components: { ...base.components, ...withRoleIndex(mcpAppComponents(base, options)) }, actions: { ...base.actions, ...mcpAppActions(options) } });
 }
