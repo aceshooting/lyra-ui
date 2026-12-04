@@ -64,7 +64,7 @@ test('two ref updates with one tip check the union of both exact committed diffs
   git('add', '--', docs);
 
   assert.deepEqual(planPushChecks(cwd, [{ local: head, remote: next }]), [
-    { commit: head, paths: [docs], spelling: true, ide: false },
+    { commit: head, paths: [docs], spelling: true, ide: false, provenance: true },
   ]);
   const plans = planPushChecks(cwd, [
     { local: head, remote: next },
@@ -82,7 +82,7 @@ test('an unknown or missing remote base takes the full snapshot without relying 
   const tip = commit({ 'new.md': 'new' });
   for (const remote of [zero, missing]) {
     assert.deepEqual(planPushChecks(cwd, [{ local: tip, remote: parent }, { local: tip, remote }]), [
-      { commit: tip, paths: null, spelling: true, ide: true },
+      { commit: tip, paths: null, spelling: true, ide: true, provenance: true },
     ]);
   }
 });
@@ -98,13 +98,13 @@ test('compares tag targets, detects removed inputs, and ignores same trees', (co
   const blob = git('rev-parse', `${base}:${manifest}`);
   assert.deepEqual(planPushChecks(cwd, [{ local: blob, remote: zero, isTag: true }]), []);
   assert.deepEqual(planPushChecks(cwd, [{ local: removed, remote: tip }]), [
-    { commit: removed, paths: [manifest], spelling: true, ide: true },
+    { commit: removed, paths: [manifest], spelling: true, ide: true, provenance: true },
   ]);
   assert.deepEqual(planPushChecks(cwd, [{ local: historical, remote: zero }]), [
-    { commit: historical, paths: null, spelling: true, ide: false },
+    { commit: historical, paths: null, spelling: true, ide: false, provenance: true },
   ]);
   assert.deepEqual(planPushChecks(cwd, [{ local: tip, remote: base }], 'ide'), [
-    { commit: tip, paths: null, spelling: false, ide: true },
+    { commit: tip, paths: null, spelling: false, ide: true, provenance: false },
   ]);
 });
 
@@ -115,6 +115,15 @@ test('same contents with a changed executable bit can change the archive', (cont
   chmodSync(join(cwd, license), 0o755);
   const tip = commit();
   assert.deepEqual(planPushChecks(cwd, [{ local: tip, remote: base }]), [
-    { commit: tip, paths: [license], spelling: true, ide: true },
+    { commit: tip, paths: [license], spelling: true, ide: true, provenance: true },
+  ]);
+});
+
+test('the provenance check can be selected alone', (context) => {
+  const { cwd, commit } = repository(context);
+  const base = commit({ 'a.md': 'a' });
+  const tip = commit({ 'b.md': 'b' });
+  assert.deepEqual(planPushChecks(cwd, [{ local: tip, remote: base }], 'provenance'), [
+    { commit: tip, paths: null, spelling: false, ide: false, provenance: true },
   ]);
 });

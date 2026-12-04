@@ -857,6 +857,12 @@ pack`), reading actual compressed size and validating the exact package name/ver
 file count, required files and artifact hygiene. The dry-run figure is labelled an estimate because
 package-manager compression can differ.
 
+The pre-push hook (`scripts/check-push.mjs --hook`) plans three per-commit checks: `spelling`, `ide`
+and `provenance`. The provenance check reuses `check-provenance.mjs` on the committed blobs of the
+files each pushed commit changed (the whole tree for a new branch) and also rejects request-id
+fragments in `.changeset/` file names; it names `file:line` and the rule. Run
+`pnpm check:push --check provenance` to try it on the checked-out commit.
+
 The pre-push IDE check packs committed editor data with the pinned toolchain and checks the
 result against the same archive budget as CI. Run `pnpm check:push --check ide` to measure
 the checked-out commit. In CI the companion job checks every budgeted tarball it produced and

@@ -159,6 +159,16 @@ export function findProvenanceFindings({ file, source }) {
   return findings;
 }
 
+// A changeset named after the request it closes (`...-fr-UWBC.md`) leaks the id through the file name.
+const CHANGESET_ID_FRAGMENT = /-fr-(?=[A-Za-z0-9]*[A-Z0-9])[A-Za-z0-9]{4,}\.md$/;
+
+export function findProvenancePathFindings({ file }) {
+  const relative = normalizedPath(file);
+  return relative.startsWith('.changeset/') && CHANGESET_ID_FRAGMENT.test(relative)
+    ? [{ file: relative, line: 1, label: 'internal issue reference in file name' }]
+    : [];
+}
+
 export function collectTrackedTextFiles({
   root = repositoryDir,
   listTracked = () => execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }),
@@ -175,6 +185,8 @@ export function collectTrackedTextFiles({
 export function run({ root = repositoryDir } = {}) {
   const files = collectTrackedTextFiles({ root });
   const findings = [];
+  const tracked = String(execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })).split('\0').filter(Boolean);
+  for (const file of tracked) findings.push(...findProvenancePathFindings({ file }));
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     if (source.includes('\0')) continue;

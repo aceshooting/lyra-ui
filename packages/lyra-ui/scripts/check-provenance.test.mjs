@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   collectTrackedTextFiles,
   findProvenanceFindings,
+  findProvenancePathFindings,
   isTrackedTextPath,
 } from './check-provenance.mjs';
 
@@ -143,4 +144,13 @@ test('discovers only tracked textual files and excludes the policy fixtures them
     [],
     'the injected paths do not exist under the fixture root and are filtered safely',
   );
+});
+
+test('flags request-id fragments in changeset file names', () => {
+  const labels = (file) => findProvenancePathFindings({ file }).map((finding) => finding.label);
+  assert.deepEqual(labels('.changeset/callout-alert-actions-slot-fr-UWBC.md'), ['internal issue reference in file name']);
+  assert.deepEqual(labels('.changeset/callout-alert-actions-slot.md'), []);
+  assert.deepEqual(labels('.changeset/config.json'), []);
+  assert.deepEqual(labels('.changeset/locale-fr-fr.md'), []);
+  assert.deepEqual(labels('packages/lyra-ui/src/x-fr-UWBC.md'), []);
 });

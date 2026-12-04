@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
-const USAGE = 'Usage: node scripts/check-push.mjs [--base <commit>] [--commit <commit>] [--check ide|spelling]';
+const USAGE = 'Usage: node scripts/check-push.mjs [--base <commit>] [--commit <commit>] [--check ide|provenance|spelling]';
 const OBJECT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 const ZERO_ID = /^0+$/u;
 const IDE_PACKAGE = 'packages/lyra-ide/package.json';
@@ -118,7 +118,8 @@ export function planPushChecks(cwd, updates, check) {
     const ide = (check === undefined || check === 'ide') &&
       (paths === null || paths.some(affectsIde)) &&
       (hasIdeInputs(cwd, commit) || [...bases].some((base) => base && hasIdeInputs(cwd, base)));
-    return spelling || ide ? [{ commit, paths, spelling, ide }] : [];
+    const provenance = (check === undefined || check === 'provenance') && (paths === null || paths.length > 0);
+    return spelling || ide || provenance ? [{ commit, paths, spelling, ide, provenance }] : [];
   });
 }
 
@@ -130,7 +131,7 @@ function parseOptions(args) {
     const key = flags.get(args[index]);
     const value = args[index + 1];
     if (!key || key in options || !value || value.startsWith('--') ||
-        (key === 'check' && value !== 'ide' && value !== 'spelling')) throw new Error(USAGE);
+        (key === 'check' && value !== 'ide' && value !== 'provenance' && value !== 'spelling')) throw new Error(USAGE);
     options[key] = value;
   }
   return options;
@@ -152,6 +153,18 @@ async function main(args) {
         console.error(`pre-push ${label}: ${summary}`);
       } catch (error) {
         console.error(`pre-push ${label} IDE: ${error.message}`);
+        status = 1;
+      }
+    }
+    if (plan.provenance) {
+      try {
+        const { checkPushProvenance } = await import('./check-push-provenance.mjs');
+        if (await checkPushProvenance({ cwd, commit: plan.commit, paths: plan.paths }) !== 0) {
+          console.error(`pre-push ${label}: provenance check failed.`);
+          status = 1;
+        }
+      } catch (error) {
+        console.error(`pre-push ${label} provenance: ${error.message}`);
         status = 1;
       }
     }
