@@ -243,6 +243,41 @@ describe('lr-lite-chart zoom window', () => {
     });
   });
 
+  describe('window resolution', () => {
+    it('samples a short window from the full data while the overview buckets the whole range', async () => {
+      const count = 5000;
+      const many = Array.from({ length: count }, (_, i) => `C${i}`);
+      const series = [
+        { label: 'A', data: many.map((_, i) => Math.sin(i / 50) * 10 + (i % 7)) },
+        { label: 'B', data: many.map((_, i) => Math.cos(i / 70) * 8 + (i % 5)) },
+      ];
+      const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:600px" height="16rem"
+        .labels=${many} .datasets=${series}></lr-lite-chart>`);
+      await waitUntil(() => pointIndexes(chart).length > 0);
+      // The whole range is downsampled to the plot's budget.
+      expect(pointIndexes(chart).length).to.be.lessThan(1000);
+      chart.xRange = { startIndex: count - 100, endIndex: count - 1 };
+      await chart.updateComplete;
+      await waitUntil(() => pointIndexes(chart).length === 100);
+      expect(pointIndexes(chart)).to.deep.equal(Array.from({ length: 100 }, (_, i) => count - 100 + i));
+      await waitUntil(() => root(chart).querySelectorAll('[part="table"] tbody tr').length === 100);
+      const rows = [...root(chart).querySelectorAll('[part="table"] tbody tr')].map(row => row.querySelector('th, td')?.textContent?.trim());
+      expect(rows[0]).to.equal(`C${count - 100}`);
+      expect(rows[99]).to.equal(`C${count - 1}`);
+      // The overview still spans every category, in at most 256 min/max buckets per series.
+      const track = part(chart, 'overview-track')!;
+      expect(track.getAttribute('viewBox')).to.equal(`0 0 ${count} 100`);
+      const lines = [...root(chart).querySelectorAll('[part="overview-line"]')];
+      expect(lines.length).to.equal(2);
+      for (const line of lines) {
+        const xs = [...(line.getAttribute('d') ?? '').matchAll(/[ML](-?[\d.]+) /g)].map(match => Number(match[1]));
+        expect(new Set(xs).size).to.be.at.most(256);
+        expect(Math.min(...xs)).to.be.lessThan(count / 100);
+        expect(Math.max(...xs)).to.be.greaterThan(count - count / 100);
+      }
+    });
+  });
+
   describe('server-side refetch', () => {
     it('lets a host replace the data for the requested window and keep it applied', async () => {
       const coarse = { labels: ['Q1', 'Q2', 'Q3', 'Q4'], data: [10, 20, 30, 40] };
