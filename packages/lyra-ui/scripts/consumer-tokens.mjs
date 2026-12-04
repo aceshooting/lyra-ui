@@ -47,6 +47,8 @@ function inventory() {
     if (meta?.compatibility?.name) tokens.add(meta.compatibility.name);
     // The documented --lr-theme-* input that feeds a resolved token.
     if (meta?.themeInput) tokens.add(meta.themeInput);
+    // Every public input a documented token reads, e.g. the subtree lever --lr-icon-button-size-scope.
+    if (typeof group.$value === 'string') for (const match of group.$value.matchAll(/var\(\s*(--lr-[\w-]+)/g)) tokens.add(match[1]);
     // A group can also be a token, e.g. color.text alongside color.text.quiet.
     if (group.$root) visit(group.$root);
     for (const [key, value] of Object.entries(group)) {

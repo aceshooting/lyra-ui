@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -84,4 +84,25 @@ test('knows every documented theme input and the tokens installed companion pack
   const after = run();
   assert.equal(after.status, 0, after.stderr);
   assert.match(after.stdout, /Checked 1 file\(s\), found 0 unknown/);
+});
+
+test('accepts every custom property the manifest documents and every input a documented token reads', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-documented-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const read = name => JSON.parse(readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8'));
+  const names = new Set();
+  for (const module of read('custom-elements.json').modules ?? []) {
+    for (const declaration of module.declarations ?? []) for (const property of declaration.cssProperties ?? []) names.add(property.name);
+  }
+  const visit = group => {
+    if (typeof group.$value === 'string') for (const match of group.$value.matchAll(/var\(\s*(--lr-[\w-]+)/g)) names.add(match[1]);
+    for (const [key, value] of Object.entries(group)) if (key !== '$extensions' && value && typeof value === 'object') visit(value);
+  };
+  visit(read('design-tokens.json'));
+  // The subtree lever the shared icon-button token reads; documented, but declared by no element.
+  assert.ok(names.has('--lr-icon-button-size-scope'));
+  writeFileSync(join(cwd, 'documented.css'), `:root {\n${[...names].sort().map(name => `  ${name}: initial;`).join('\n')}\n}`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'documented.css'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 0, scan.stderr);
+  assert.match(scan.stdout, /found 0 unknown/);
 });
