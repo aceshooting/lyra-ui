@@ -134,7 +134,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'bar-list': {
     tag: 'lr-bar-list',
-    properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none'), selectable: boolean, selected: string(128) },
+    properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none'), selectable: boolean, selected: string(128), labelWrap: boolean },
     bindings: { selected: { event: 'lr-selection-change', property: 'selected', kind: 'selection' } },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
@@ -142,7 +142,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
     required: ['label', 'items'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',
-    useWhen: 'Rank at most 50 named items by one value as a compact list of horizontal bars; sort defaults to largest first and max fixes a shared scale. Bind selected (selectable, unique item keys) to filter by the picked key.',
+    useWhen: 'Rank at most 50 named items by one value as a compact list of horizontal bars; sort defaults to largest first and max fixes a shared scale. Bind selected (selectable, unique item keys) to filter by the picked key. labelWrap lets long labels such as ids wrap.',
     examples: [example('pages', 'bar-list', { label: 'Top pages by visits', items: [{ label: '/home', value: 1840 }, { label: '/pricing', value: 920, variant: 'brand' }, { label: '/docs', value: 610 }], sort: 'descending' })],
     load: loadBarList,
     documentation: documentation('lr-bar-list'),

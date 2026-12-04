@@ -80,6 +80,9 @@ test('chart roles accept full-size bounded data', () => {
   accepts({ id: 't', type: 'tracker', props: { label: 'Up', categories: [{ id: 'up', color: 'var(--lr-color-success)', label: 'Up' }], items: Array.from({ length: 200 }, (_, i) => ({ id: `${i}`, categoryId: 'up' })) } });
   accepts({ id: 'c', type: 'category-bar', props: { label: 'Budget', values: Array.from({ length: 12 }, (_, i) => i), variants: Array.from({ length: 12 }, () => 'brand'), marker: 5 } });
   accepts({ id: 'r', type: 'radial-bar', props: { label: 'Goals', segments: Array.from({ length: 10 }, (_, i) => ({ label: `s${i}`, value: i, max: 10, variant: 'brand' })), max: 10, withLegend: true } });
+  accepts({ id: 'b', type: 'bar-list', props: { label: 'Top', items: [{ label: 'a', value: 1 }], labelWrap: true } });
+  accepts({ id: 'b', type: 'bar-list', props: { label: 'Top', items: [{ label: 'a', value: 1 }], labelWrap: false } });
+  rejects({ id: 'b', type: 'bar-list', props: { label: 'Top', items: [{ label: 'a', value: 1 }], labelWrap: 'yes' } });
   accepts({ id: 'b', type: 'bar-list', props: { label: 'Top', max: 100, sort: 'none', items: Array.from({ length: 50 }, (_, i) => ({ label: `i${i}`, value: i, variant: 'brand' })) } });
   accepts({ id: 'd', type: 'donut-chart', props: { label: 'Share', labels: Array.from({ length: 50 }, (_, i) => `l${i}`), datasets: [{ label: 'x', data: Array.from({ length: 50 }, () => 1) }] } });
 });

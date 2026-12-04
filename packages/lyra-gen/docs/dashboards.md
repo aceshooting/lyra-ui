@@ -168,7 +168,7 @@ The view adopts these sheets after its built-in styles.
 
 ```js
 const sheet = new CSSStyleSheet();
-sheet.replaceSync('[data-gen-type="bar-list"]::part(label) { white-space: normal; }');
+sheet.replaceSync('[data-gen-type="bar-list"]::part(label) { letter-spacing: 0.02em; }');
 view.viewStyles = [sheet];
 ```
 
@@ -176,7 +176,7 @@ For live values, assign host data to `lr-gen-view.liveData` and let generated no
 `liveReads`, with a `poll-status` panel showing each refresh; a `time-range` or `filter-bar` control bound
 to state drives other panels through `reads`. Data roles cross-filter the same way: bind a
 selection property and other nodes read, show by (`visible`) or query with (`paramReads`) the
-reader's pick. `bar-list` binds `selected` (with `selectable` and unique item `key`s), `data-grid`
+reader's pick. `bar-list` takes an optional `labelWrap` to wrap long labels such as ids and binds `selected` (with `selectable` and unique item `key`s), `data-grid`
 binds `selectedKeys` (with `rowKey` and `selectable`), `heatmap` binds `selectedCell`
 (`{ row, col }` or `null`), and `scatter-chart` binds `selectedPoints` (point `id`s). Picking the same cell or point again
 clears it. A

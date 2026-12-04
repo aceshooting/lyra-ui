@@ -20,6 +20,14 @@ async function mount(root: LyraGenNode, lang = 'fr', catalog: LyraGenCatalog = d
 }
 
 describe('the shared number format in rendered roles', () => {
+  it('passes labelWrap to the bar list as label-wrap and keeps it off by default', async () => {
+    const items = [{ label: 'a-very-long-identifier-0123456789', value: 3 }];
+    const wrapped = await mount({ id: 'subject', type: 'bar-list', props: { label: 'Ids', items, labelWrap: true } }, 'en');
+    expect(wrapped.subject.hasAttribute('label-wrap')).to.equal(true);
+    const plain = await mount({ id: 'subject', type: 'bar-list', props: { label: 'Ids', items } }, 'en');
+    expect(plain.subject.hasAttribute('label-wrap')).to.equal(false);
+  });
+
   it('formats stat and kpi-row numbers in the view locale and reveals the exact value', async () => {
     const { host, subject } = await mount({ id: 'subject', type: 'stat', props: { label: 'Revenue', value: 1204000.5, format: { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } } });
     const value = subject as UpdatingElement & { value: string; exactValue: string };
