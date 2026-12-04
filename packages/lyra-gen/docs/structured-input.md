@@ -145,8 +145,9 @@ one line per distinct diagnostic with its code, the path inside the node, the me
 node ids named when `view` is given, and at most `maxCharacters` UTF-16 code units (default 4000,
 clamped to 200 to 32000), ending with a count of omitted errors when the bound is reached. When every
 diagnostic is a `tool-input.*` one (there is no node to replace), the preamble instead says the tool
-input could not be read as the expected JSON object and asks for the object itself, not a JSON
-string, and the lines carry no node group.
+input could not be read as the expected JSON object, the lines carry no node group, and each line's
+hint (from `parseToolInput()`) names the action: send the object itself, send a smaller object
+within the stated limit, or send a JSON object for the named member.
 
 ```ts
 import { formatRepairMessage, isRepairableDiagnostic } from '@aceshooting/lyra-gen/repair.js';

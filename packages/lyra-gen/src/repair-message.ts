@@ -8,7 +8,7 @@ export interface LyraGenRepairMessageOptions {
 }
 
 const HEADER = 'Fix these validation errors. Return a replacement for each listed node with the same id; keep every other node unchanged.';
-const TOOL_INPUT_HEADER = 'The tool input could not be read as the expected JSON object. Send the object itself, not a JSON string.';
+const TOOL_INPUT_HEADER = 'The tool input could not be read as the expected JSON object.';
 const MAX_ENTRIES = 1000;
 const MAX_LINE = 480;
 const MAX_FIELD = 320;

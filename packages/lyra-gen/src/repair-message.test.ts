@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseToolInput } from './provider-tools.js';
 import { formatRepairMessage } from './repair-message.js';
 import { createRepairRequest, isRepairableDiagnostic } from './repair.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES, validateView } from './runtime.js';
@@ -33,16 +34,16 @@ test('formatRepairMessage orders diagnostics by node in document order and names
   ].join('\n'));
 });
 
-test('formatRepairMessage uses a tool-input preamble when every diagnostic is a tool-input one', () => {
-  const message = formatRepairMessage([
-    error('tool-input.invalid', '', 'The argument is a string that is not a JSON object.'),
-    error('tool-input.too-large', '/view', 'The JSON string is longer than 10 characters.')
-  ]);
-  assert.equal(message, [
-    'The tool input could not be read as the expected JSON object. Send the object itself, not a JSON string.',
-    '- tool-input.invalid: The argument is a string that is not a JSON object.',
-    '- tool-input.too-large at /view: The JSON string is longer than 10 characters.'
-  ].join('\n'));
+test('formatRepairMessage uses a neutral tool-input preamble and each tool-input line carries its own action', () => {
+  const header = 'The tool input could not be read as the expected JSON object.';
+  const invalid = formatRepairMessage(parseToolInput('not json').diagnostics);
+  assert.equal(invalid, `${header}\n- tool-input.invalid: The argument is a string that is not a JSON object. Hint: Send a JSON object, not a string.`);
+  const tooLarge = formatRepairMessage(parseToolInput('x'.repeat(30), { maxLength: 10 }).diagnostics);
+  assert.equal(tooLarge, `${header}\n- tool-input.too-large: The JSON string is longer than 10 characters. Hint: Send a smaller object (limit 10 characters).`);
+  const member = formatRepairMessage(parseToolInput({ view: '[1]' }, { member: 'view' }).diagnostics);
+  assert.equal(member, `${header}\n- tool-input.invalid at /view: The argument is a string that is not a JSON object. Hint: Send a JSON object for view, not a string.`);
+  const stringified = formatRepairMessage(parseToolInput('{"a":1}').diagnostics);
+  assert.ok(stringified.endsWith('Hint: Send the object itself, not a JSON string.'));
   const mixed = formatRepairMessage([error('tool-input.invalid', '', 'x'), error('schema.type', '/root/props/label', 'Expected a string.')]);
   assert.ok(mixed.startsWith('Fix these validation errors.'));
 });
