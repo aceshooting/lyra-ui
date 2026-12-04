@@ -263,3 +263,25 @@ test('data-grid columns take the table number and date formats through a host-ow
   for (const width of [48, 960]) assert.equal(validateView(view(catalog, grid([{ field: 'c1', label: 'x', width, minWidth: width }])), catalog).ok, true);
   for (const minWidth of [47, 961, 60.5]) assert.equal(validateView(view(catalog, grid([{ field: 'c1', label: 'x', minWidth }])), catalog).ok, false);
 });
+
+test('data-grid takes an initial sort on a column field and bounded error text, and ignores an unknown sort column', () => {
+  const catalog = dashboardCatalog();
+  const role = catalog.components['data-grid']!;
+  const grid = (props: JsonObject): LyraGenNode => ({ id: 'grid', type: 'data-grid', props: { label: 'Orders', columns: [{ field: 'c0', label: 'Order' }, { field: 'c1', label: 'Total', sortable: true, format: { kind: 'number' } }], data: [{ c0: 'A', c1: 3 }], ...props } } as LyraGenNode);
+  assert.equal(validateView(view(catalog, grid({ sortKey: 'c1', sortDir: 'desc', error: true, errorHeading: 'Could not load', errorDescription: 'Retry later.' })), catalog).ok, true);
+  for (const props of [{ sortKey: 'c16' }, { sortKey: 'total' }, { sortDir: 'up' }, { errorHeading: '' }, { errorDescription: 'x'.repeat(513) }] as JsonObject[]) assert.equal(validateView(view(catalog, grid(props)), catalog).ok, false, JSON.stringify(props));
+  const prepare = (props: JsonObject) => role.prepareProperties!(grid(props).props!, { locale: 'en' });
+  for (const [props, desc] of [[{ sortKey: 'c1', sortDir: 'desc' }, true], [{ sortKey: 'c1', sortDir: 'asc' }, false], [{ sortKey: 'c1' }, false]] as const) {
+    const prepared = prepare(props);
+    assert.deepEqual(prepared['sort'], [{ id: 'c1', desc }]);
+    assert.equal(Object.hasOwn(prepared, 'sortKey') || Object.hasOwn(prepared, 'sortDir'), false);
+    assert.equal(typeof (prepared['columns'] as readonly Record<string, unknown>[])[1]!['formatter'], 'function');
+  }
+  // A sort on no declared column is ignored, with or without formatted columns; plain grids pass through unchanged.
+  for (const props of [{ sortKey: 'c5', sortDir: 'desc' }, { sortDir: 'desc' }] as JsonObject[]) assert.equal(Object.hasOwn(prepare(props), 'sort'), false);
+  const plain = { label: 'Orders', columns: [{ field: 'c0', label: 'Order' }], data: [] } as JsonObject;
+  assert.equal(role.prepareProperties!(plain), plain);
+  assert.deepEqual(role.prepareProperties!({ ...plain, sortKey: 'c0' })['sort'], [{ id: 'c0', desc: false }]);
+  assert.deepEqual(role.hostProperties, ['sort']);
+  assert.deepEqual(role.initialProperties, ['sort']);
+});

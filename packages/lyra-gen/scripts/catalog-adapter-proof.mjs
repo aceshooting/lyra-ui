@@ -27,10 +27,11 @@ export function verifyTableAdapter(component, validateSchema) {
     assert.equal(prepared.caption, props.caption);
     assert.equal(prepared.columns.length, columns.length);
     for (const [index, column] of prepared.columns.entries()) {
-      // A column sorts by its raw value; a styled number column also aligns at the end.
-      const expected = ['cell', 'key', 'label', 'sortValue', 'sortable', ...(format?.style ? ['align'] : [])].sort();
+      // A column sorts by its raw value; a formatted column keeps its values on one line; a styled number column also aligns at the end.
+      const expected = ['cell', 'key', 'label', 'sortValue', ...(format ? ['wrap'] : []), 'sortable', ...(format?.style ? ['align'] : [])].sort();
       assert.deepEqual(Object.keys(column).sort(), expected, 'Serialized format metadata cannot reach the component.');
       if (format?.style) assert.equal(column.align, 'end');
+      if (format) assert.equal(column.wrap, 'nowrap');
       assert.equal(column.key, columns[index].key);
       assert.equal(column.label, columns[index].label);
       assert.equal(column.sortable, columns[index].sortable);

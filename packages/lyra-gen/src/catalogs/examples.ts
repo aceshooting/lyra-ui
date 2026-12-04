@@ -120,6 +120,11 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     admitChildBounds(role, component);
     const from = component.accessibleName?.fromAncestor;
     if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);
+    if (component.initialProperties !== undefined) {
+      const initial = component.initialProperties;
+      if (!Array.isArray(initial) || initial.length > 16 || new Set(initial).size !== initial.length) throw new TypeError(`Invalid initial properties for ${role}`);
+      for (const key of initial) if (!Object.hasOwn(component.properties, key) && !component.hostProperties?.includes(key)) throw new TypeError(`Initial property ${role}.${String(key)} must be a generated or host property`);
+    }
     for (const [key, binding] of Object.entries(component.bindings ?? {})) {
       if (!(key in component.properties) || !(binding.property in component.properties)) throw new TypeError(`Unknown binding property ${role}.${key}`);
       if ((binding.kind !== undefined && binding.kind !== 'value' && binding.kind !== 'selection') || (binding.fromEvent !== undefined && typeof binding.fromEvent !== 'function')) throw new TypeError(`Invalid binding ${role}.${key}`);

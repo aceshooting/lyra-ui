@@ -75,6 +75,8 @@ interface RenderedNode {
   ready: boolean;
   defaults: Map<string, unknown>;
   assigned: Set<string>;
+  /** Last authored value of each `initialProperties` entry, so the control keeps its own later changes. */
+  initialApplied?: Map<string, unknown>;
   preparedInputs?: { readonly locale: string; readonly values: Readonly<Record<string, JsonValue>> };
   prepared?: Readonly<Record<string, unknown>>;
   text?: Text;
@@ -998,7 +1000,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       if (ready && !isolated) this.installEvents(record);
     }
-    const next: RenderedNode = { ...record, node, defaults: new Map(record.defaults), assigned: new Set(record.assigned) };
+    const next: RenderedNode = { ...record, node, defaults: new Map(record.defaults), assigned: new Set(record.assigned), ...(record.initialApplied ? { initialApplied: new Map(record.initialApplied) } : {}) };
     const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
     if (isolated) { if (fresh || record.element.textContent !== this.message('genViewInvalid')) this.applyPrepared(prepared); return prepared; }
     if (!ready) {
@@ -1167,11 +1169,19 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     for (const propertyName of record.assigned) if (!Object.hasOwn(values, propertyName)) {
       target[propertyName] = record.defaults.get(propertyName);
       record.assigned.delete(propertyName);
+      record.initialApplied?.delete(propertyName);
     }
+    const initialChanged = !definition.initialProperties || definition.initialProperties.some(name => Object.hasOwn(values, name) && !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name])));
     for (const [propertyName, value] of Object.entries(values)) {
       if (!Object.hasOwn(definition.properties, propertyName) && !definition.hostProperties?.includes(propertyName)) continue;
       if (node.type === 'panel' && definition.tag === 'lr-widget' && propertyName === 'span') continue;
       if (!record.defaults.has(propertyName)) record.defaults.set(propertyName, target[propertyName]);
+      if (definition.initialProperties?.includes(propertyName)) {
+        // Initial values are assigned together once per authored change, then belong to the control.
+        const applied = record.initialApplied ??= new Map();
+        if (!initialChanged) { record.assigned.add(propertyName); continue; }
+        applied.set(propertyName, value);
+      }
       if (!Object.is(target[propertyName], value)) target[propertyName] = value;
       record.assigned.add(propertyName);
     }

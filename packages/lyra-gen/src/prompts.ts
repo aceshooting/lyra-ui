@@ -36,7 +36,7 @@ function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): 
 export function exportCatalogArtifact(catalog: LyraGenCatalog): JsonObject {
   // Host-only properties are adapter output, never generated content, so prompts never name them.
   const components = Object.fromEntries(Object.entries(catalog.components).map(([role, component]) =>
-    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'defaults' && key !== 'hostOwned').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
+    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'defaults' && key !== 'hostOwned' && key !== 'initialProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
   return stable({ format: 'lyra-gen-catalog', formatVersion: '1', id: catalog.id, version: catalog.version, components, actions: catalog.actions ?? {}, ...(catalog.queries ? { queries: catalog.queries } : {}) }) as JsonObject;
 }
 

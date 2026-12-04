@@ -25,7 +25,7 @@ const format: LyraGenSchema = { anyOf: [
 ] };
 /** The bounded column `format`, shared by the table and data-grid roles. */
 export const columnFormat: LyraGenSchema = format;
-const column = object({ key: choice(...tableFields), label, sortable: boolean, wrap: choice('wrap', 'nowrap'), format }, ['key', 'label']);
+const column = object({ key: choice(...tableFields), label, sortable: boolean, align: choice('start', 'end'), priority: choice('medium', 'low'), wrap: choice('wrap', 'nowrap'), format }, ['key', 'label']);
 const nullableNumber: LyraGenSchema = { anyOf: [number, { type: 'null' }] };
 
 /** Reads a row's own data field without running accessors. */
@@ -106,8 +106,8 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
     }
     const { display, styled } = formattedColumn(format, context);
     return { ...properties, ...wrap,
-      // A styled number column aligns its digits at the inline end.
-      ...(styled ? { align: 'end' } : {}),
+      // A styled number column aligns its digits at the inline end unless the column sets `align`.
+      ...(styled && properties['align'] === undefined ? { align: 'end' } : {}),
       cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : display(field(row, key), row),
       sortValue: (row: unknown) => tableSortValue(field(row, key), format),
     };
@@ -118,13 +118,17 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
  * Maps data-grid column formats to a host-owned `formatter` in the view's locale. The grid keeps
  * sorting, searching and exporting the raw cell value: number formats sort numerically and date
  * formats chronologically, and a styled number column aligns at the end unless it sets `align`.
- * Views without formatted columns pass through unchanged.
+ * The initial `sortKey` (a column `field`) and `sortDir` become the grid's controlled `sort`; a key
+ * that names no column is ignored. Views without formatted columns or a sort pass through unchanged.
  */
 export function dataGridProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
   const columns = props['columns'];
   if (!Array.isArray(columns)) throw new TypeError('Validated grid columns are required.');
-  if (!columns.some(value => (value as JsonObject)['format'] !== undefined)) return props;
-  return { ...props, columns: columns.map(value => {
+  const { sortKey, sortDir, ...rest } = props;
+  const sorted = typeof sortKey === 'string' && columns.some(value => (value as JsonObject)['field'] === sortKey);
+  const sort = sorted ? { sort: [{ id: sortKey, desc: sortDir === 'desc' }] } : {};
+  if (!columns.some(value => (value as JsonObject)['format'] !== undefined)) return sortKey === undefined && sortDir === undefined ? props : { ...rest, ...sort };
+  return { ...rest, ...sort, columns: columns.map(value => {
     const { format: rawFormat, ...properties } = value as JsonObject;
     if (rawFormat === undefined) return value;
     const format = rawFormat as TableValueFormat;
@@ -139,6 +143,6 @@ export function dataGridProperties(props: Readonly<Record<string, JsonValue>>, c
 }
 
 export const dataComponents: Readonly<Record<string, LyraGenComponent>> = {
-  table: { tag: 'lr-table', prepareProperties: tableProperties, validateProperties: tableProblems, properties: { caption: label, columns: { ...array(column, 16), minItems: 1 } as LyraGenSchema, rows: array(tableRow, 200), loading: boolean, error: boolean, pageSize: count(100, 1), maxRows: count(200, 1) }, required: ['caption', 'columns', 'rows'], accessibleName: { required: true, properties: ['caption'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-table.js'), documentation: documentation('lr-table') },
+  table: { tag: 'lr-table', prepareProperties: tableProperties, validateProperties: tableProblems, initialProperties: ['sortKey', 'sortDir'], properties: { caption: label, columns: { ...array(column, 16), minItems: 1 } as LyraGenSchema, rows: array(tableRow, 200), sortKey: choice(...tableFields), sortDir: choice('asc', 'desc'), emptyHeading: label, emptyDescription: string(512), loading: boolean, error: boolean, errorHeading: label, errorDescription: string(512), pageSize: count(100, 1), maxRows: count(200, 1) }, required: ['caption', 'columns', 'rows'], accessibleName: { required: true, properties: ['caption'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-table.js'), documentation: documentation('lr-table') },
   chart: { tag: 'lr-lite-chart', hostProperties: ['formatter'], prepareProperties: liteChartFormatProperties, properties: { label, format: numberFormat, description: string(1024), type: { ...choice('bar', 'line'), default: 'bar' }, labels: array(string(256), 200), datasets: array(object({ label, data: array(nullableNumber, 200) }, ['label', 'data']), 8), withLegend: boolean, withDataTable: boolean, dataTableToggle: boolean, xLabel: string(256), yLabel: string(256), maxRecords: count(200, 1), valueAxisGutter: { anyOf: [count(1024), choice('auto')] }, maxLabels: { anyOf: [count(200, 1), choice('auto')] } }, required: ['label', 'labels', 'datasets'], accessibleName: { required: true, properties: ['label'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-lite-chart.js'), documentation: documentation('lr-lite-chart') },
 };

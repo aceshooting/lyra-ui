@@ -132,6 +132,16 @@ adapterInputs.set('panel.span', component => {
   assert.deepEqual(component.properties.span, { anyOf: [{ type: 'integer', minimum: 1, maximum: 2 }, { type: 'string', enum: ['full'] }] });
   return { property: 'panel.span', mode: 'renderer-layout' };
 });
+// The grid's initial sort is generated as a column field and direction and reaches lr-data-grid as its controlled `sort`.
+for (const key of ['sortKey', 'sortDir']) adapterInputs.set(`data-grid.${key}`, component => {
+  const property = `data-grid.${key}`;
+  assert.ok(component.hostProperties.includes('sort') && component.initialProperties.includes('sort'), `${property}: sort must be a host-owned initial property`);
+  const prepared = component.prepareProperties({ label: 'Proof', columns: [{ field: 'c0', label: 'A' }], data: [], sortKey: 'c0', sortDir: 'desc' }, { locale: 'en' });
+  assert.deepEqual(prepared.sort, [{ id: 'c0', desc: true }], `${property}: adapter maps the initial sort`);
+  assert.equal(Object.hasOwn(prepared, 'sortKey') || Object.hasOwn(prepared, 'sortDir'), false, `${property}: adapter must consume the generated sort`);
+  assert.equal(Object.hasOwn(component.prepareProperties({ label: 'Proof', columns: [{ field: 'c0', label: 'A' }], data: [], sortKey: 'c9' }, { locale: 'en' }), 'sort'), false, `${property}: an unknown column is ignored`);
+  return { property, mode: 'adapter-input' };
+});
 function verifyChoroplethAdapter(component) {
   const layer = component.prepareProperties({ label: 'Proof', choropleth: { values: { north: 1, south: 3 } } }).choropleth;
   assert.equal(typeof layer.sourceId, 'string', 'map.choropleth: adapter sourceId');

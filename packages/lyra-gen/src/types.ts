@@ -360,6 +360,13 @@ export interface LyraGenComponent {
    * describe only the current shape.
    */
   readonly legacy?: (node: JsonObject, context: LyraGenLegacyContext) => JsonObject | undefined;
+  /**
+   * Properties (generated or host-only) the renderer assigns when the node is created or their
+   * authored value changes, then leaves to the control, so a reader's own change (for example a
+   * clicked table sort) survives later renders of the view. Each name must be in `properties` or
+   * `hostProperties`. Omitted properties are re-applied on every render.
+   */
+  readonly initialProperties?: readonly string[];
   /** Trusted host-only adaptation after JSON validation; never supplied by generated content. */
   readonly prepareProperties?: (props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }) => Readonly<Record<string, unknown>>;
   readonly load?: () => Promise<unknown>;

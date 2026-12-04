@@ -219,3 +219,28 @@ test('table columns take a bounded wrap, and formatted or all-numeric columns de
   for (const wrap of ['wrap', 'nowrap']) assert.equal(validateView(view([{ key: 'c0', label: 'x', wrap }]), initialCatalog).ok, true);
   for (const wrap of ['ellipsis', '', true, 1]) assert.equal(validateView(view([{ key: 'c0', label: 'x', wrap }]), initialCatalog).ok, false, String(wrap));
 });
+
+test('table columns take align and priority, and the table takes an initial sort and bounded empty and error text', async () => {
+  const { dataComponents } = await import('./data.js');
+  const { initialCatalog } = await import('../catalog.js');
+  const { validateView } = await import('../runtime.js');
+  const prepare = dataComponents['table']!.prepareProperties!;
+  const table = (props: Record<string, unknown>) => ({ version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'extras', revision: 0, root: { id: 't', type: 'table', props: { caption: 'Hosts', columns: [{ key: 'c0', label: 'Host' }], rows: [], ...props } } });
+  const valid = [
+    { sortKey: 'c0', sortDir: 'desc', emptyHeading: 'No hosts', emptyDescription: 'Add one to see it here.', errorHeading: 'Could not load', errorDescription: 'Try again later.' },
+    { columns: [{ key: 'c0', label: 'Host', align: 'end', priority: 'low' }, { key: 'c1', label: 'CPU', align: 'start', priority: 'medium' }] },
+    {},
+  ];
+  for (const props of valid) assert.equal(validateView(table(props), initialCatalog).ok, true, JSON.stringify(props));
+  for (const props of [
+    { sortKey: 'c16' }, { sortKey: 'name' }, { sortDir: 'up' }, { emptyHeading: '' }, { emptyHeading: 'x'.repeat(257) }, { emptyDescription: 'x'.repeat(513) },
+    { errorHeading: '' }, { errorDescription: 'x'.repeat(513) },
+    { columns: [{ key: 'c0', label: 'Host', align: 'center' }] }, { columns: [{ key: 'c0', label: 'Host', align: 'left' }] }, { columns: [{ key: 'c0', label: 'Host', priority: 'high' }] },
+  ]) assert.equal(validateView(table(props), initialCatalog).ok, false, JSON.stringify(props));
+  // An explicit align wins over the end alignment of a styled number column.
+  const columns = [{ key: 'c0', label: 'Share', align: 'start', format: { kind: 'number', style: 'percent' } }, { key: 'c0', label: 'Share', format: { kind: 'number', style: 'percent' } }];
+  const prepared = prepare({ caption: 'x', columns, rows: [] } as never, { locale: 'en' })['columns'] as readonly Record<string, unknown>[];
+  assert.deepEqual(prepared.map(column => column['align']), ['start', 'end']);
+  // The sort and text members are plain table properties, and only the sort is an initial value.
+  assert.deepEqual(dataComponents['table']!.initialProperties, ['sortKey', 'sortDir']);
+});

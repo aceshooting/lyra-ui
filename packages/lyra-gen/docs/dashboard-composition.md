@@ -90,11 +90,31 @@ inside a narrow panel sets `"wrap": "wrap"`:
   { "key": "c1", "label": "Population", "sortable": true }], "rows": [{ "c0": "Luxembourg", "c1": 660809 }] }
 ```
 
+Tables in narrow panels and with meaningful empty states take a few more bounded members.
+A table column also takes `align` (`start` or `end`) and `priority` (`medium` or `low`, hidden first
+when the table is too narrow; omitted means always visible); an explicit `align` beats the end
+alignment of a styled number column. The table takes an initial sort, `sortKey` (a column `key`)
+and `sortDir` (`asc` or `desc`), plus `emptyHeading` and `emptyDescription` for the no-rows state
+and `errorHeading` and `errorDescription` for the state shown while `error` is true (text up to
+256 and 512 characters, plain text only). The initial sort is applied when the node appears or when
+the authored sort changes, so a column the reader sorts later keeps its order across renders of
+the view (the role's `initialProperties`):
+
+```json
+{ "caption": "Hosts", "sortKey": "c1", "sortDir": "desc", "emptyHeading": "No hosts yet",
+  "emptyDescription": "Add a host to see it here.",
+  "columns": [{ "key": "c0", "label": "Host", "priority": "low" },
+    { "key": "c1", "label": "Load", "sortable": true, "align": "end" }],
+  "rows": [{ "c0": "web-1", "c1": 63 }] }
+```
+
 `data-grid` columns (from `dashboardCatalog()`) accept the same `format` object, keyed by their
 `field`, plus optional integer `width` and `minWidth` in CSS pixels (48 to 960). The host maps each formatted
 column to an `lr-data-grid` `formatter` in the view's locale, so the grid still searches, exports
 and sorts the raw value (numbers numerically, dates chronologically), and a styled number column
-aligns at the end unless the column sets its own `align`:
+aligns at the end unless the column sets its own `align`. `data-grid` also takes `sortKey` (a column
+`field`) and `sortDir` as its initial sort, and `errorHeading` and `errorDescription`; it has no
+column `priority` or `wrap`, and its empty text is slot-only, so those stay unavailable:
 
 ```json
 { "label": "Orders", "searchTerm": "", "data": [{ "c0": "Acme", "c1": 1250, "c2": "USD" }],

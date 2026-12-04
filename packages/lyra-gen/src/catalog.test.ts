@@ -142,3 +142,12 @@ test('host-only properties stay out of prompts, artifacts and exported schemas a
     { tag: 'lr-stat', properties: {}, hostProperties: ['valueFormatter'] },
   ]) assert.throws(() => createCatalog({ id: 'bad', version: '1', components: { metric: component } }), TypeError);
 });
+
+test('initial properties name generated or host properties, stay out of artifacts, and are bounded', () => {
+  const base = { tag: 'lr-stat', properties: { label: { type: 'string' as const, maxLength: 64 } }, hostProperties: ['sort'], prepareProperties: (props: Record<string, unknown>) => props };
+  const catalog = createCatalog({ id: 'host', version: '1', components: { metric: { ...base, initialProperties: ['label', 'sort'] } } });
+  assert.ok(!JSON.stringify(exportCatalogArtifact(catalog)).includes('initialProperties'));
+  for (const initialProperties of [['unknown'], ['label', 'label'], 'label', Array.from({ length: 17 }, (_, index) => `p${index}`)]) {
+    assert.throws(() => createCatalog({ id: 'bad', version: '1', components: { metric: { ...base, initialProperties: initialProperties as never } } }), TypeError, JSON.stringify(initialProperties));
+  }
+});
