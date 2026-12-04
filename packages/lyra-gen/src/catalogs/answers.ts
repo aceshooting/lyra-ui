@@ -11,6 +11,18 @@ const isoDate = string(64);
 const digits = count(20);
 const currency = { type: 'string', minLength: 3, maxLength: 3 } as const;
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+/**
+ * `format-date` adapter: a date-only value (`YYYY-MM-DD`) names a calendar day, so it formats in UTC
+ * like a table date column instead of shifting a day west of UTC. `timeZone: 'local'` keeps the
+ * reader's zone and `'UTC'` forces UTC for any value.
+ */
+export function formatDateProperties(props: Readonly<Record<string, JsonValue>>): Readonly<Record<string, JsonValue>> {
+  const { timeZone, ...rest } = props;
+  if (timeZone === 'local') return rest;
+  return timeZone === 'UTC' || (typeof rest['date'] === 'string' && DATE_ONLY.test(rest['date'])) ? { ...rest, timeZone: 'UTC' } : rest;
+}
+
 const formatting: Readonly<Record<string, LyraGenComponent>> = {
   'format-number': {
     tag: 'lr-format-number',
@@ -23,9 +35,10 @@ const formatting: Readonly<Record<string, LyraGenComponent>> = {
   },
   'format-date': {
     tag: 'lr-format-date',
-    properties: { date: isoDate, dateStyle: choice('full', 'long', 'medium', 'short'), timeStyle: choice('full', 'long', 'medium', 'short'), month: choice('numeric', '2-digit', 'narrow', 'short', 'long'), day: choice('numeric', '2-digit'), hour: choice('numeric', '2-digit'), minute: choice('numeric', '2-digit'), hourFormat: choice('auto', '12', '24') },
+    properties: { date: isoDate, dateStyle: choice('full', 'long', 'medium', 'short'), timeStyle: choice('full', 'long', 'medium', 'short'), month: choice('numeric', '2-digit', 'narrow', 'short', 'long'), day: choice('numeric', '2-digit'), hour: choice('numeric', '2-digit'), minute: choice('numeric', '2-digit'), hourFormat: choice('auto', '12', '24'), timeZone: choice('UTC', 'local') },
     required: ['date'],
-    useWhen: 'Show one ISO 8601 date or date-time formatted for the reader locale.',
+    prepareProperties: formatDateProperties,
+    useWhen: 'Show one ISO 8601 date or date-time formatted for the reader locale; a date-only value shows that calendar day, and timeZone "local" or "UTC" picks the zone of a date-time.',
     examples: [example('due', 'format-date', { date: '2026-12-01T09:00:00Z', dateStyle: 'medium', timeStyle: 'short' })],
     load: () => import('@aceshooting/lyra-ui/components/lr-format-date.js'),
     documentation: documentation('lr-format-date'),

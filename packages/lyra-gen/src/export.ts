@@ -1,6 +1,7 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
+import { formatDateProperties } from './catalogs/answers.js';
 
 export interface DashboardPublicComponent {
   readonly tag: string;
@@ -80,7 +81,9 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     // The grid adapter changes only formatted columns, so an unformatted grid exports as written.
     const preparesGrid = component.tag === 'lr-data-grid' && component.prepareProperties === dataGridProperties;
     if ((preparesTable || preparesGrid) && Array.isArray(node.props?.['columns']) && node.props['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
-    if (component.prepareProperties && !preparesTable && !preparesGrid) return error(path, 'This trusted property adapter has no qualified static export.');
+    // The date adapter is pure JSON in and out, so its output exports as literal properties.
+    const preparesDate = component.prepareProperties === formatDateProperties;
+    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate) return error(path, 'This trusted property adapter has no qualified static export.');
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {
@@ -101,6 +104,12 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       if (preparesTable && name === 'columns') tableAdapter = true;
       properties.push(` .${name}=\${${literal}}`);
       exportedProperties.add(name);
+    }
+    if (preparesDate) {
+      const zone = formatDateProperties(node.props ?? {})['timeZone'];
+      const index = properties.findIndex(property => property.startsWith(' .timeZone='));
+      if (index >= 0) properties.splice(index, 1);
+      if (zone !== undefined) properties.push(` .timeZone=\${${expression(zone)}}`);
     }
     for (const name of component.required ?? []) {
       if (!properties.some(property => property.startsWith(` .${name}=`))) return error(path, 'Required property cannot be exported after redaction or binding removal.');
