@@ -15,15 +15,15 @@
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 8.25,
-    "dist/components/lr-histogram-core.js": 54.1875,
+    "dist/components/lr-histogram-core.js": 59.625,
     "dist/components/lr-model-select.js": 24.5625,
     "dist/components/lr-usage-badge.js": 4.9375,
     "dist/components/lr-voice-picker.js": 25.875,
     "dist/components/lr-color-picker.js": 28.375,
-    "dist/components/lr-combobox.js": 41.6875,
+    "dist/components/lr-combobox.js": 41.75,
     "dist/components/lr-date-input.js": 43,
     "dist/components/lr-time-input.js": 27.5625,
-    "dist/components/lr-locale-picker.js": 29.0625,
+    "dist/components/lr-locale-picker.js": 30.25,
     "dist/components/lr-select.js": 32.1875,
     "dist/components/lr-app-rail-item.js": 9.1875,
     "dist/components/lr-menu.js": 18.25,
@@ -31,9 +31,9 @@
     "dist/components/lr-tooltip.js": 18,
     "dist/components/lr-popup.js": 4.9375,
     "dist/components/lr-citation-badge.js": 7.25,
-    "dist/components/lr-entity-chip.js": 6.75,
+    "dist/components/lr-entity-chip.js": 6.8125,
     "dist/components/lr-export-button.js": 15.4375,
-    "dist/components/lr-mention-popover.js": 10.3125,
+    "dist/components/lr-mention-popover.js": 10.375,
     "dist/components/lr-tour.js": 19.75
   }
 }

@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -12,6 +12,12 @@ import { styles } from './help.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+/** Whether a named `icon` can resolve: a default-library glyph, or a registered library. An unknown name keeps the "?". */
+function iconResolves(icon: string, library: string | undefined): boolean {
+  if (!icon) return false;
+  return isBuiltInIconName(icon) || getIconLibrary(library || 'default') !== undefined;
+}
 
 /**
  * `<lr-help>` — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens
@@ -120,22 +126,12 @@ export class LyraHelp extends LyraElement {
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
-  /** Whether the named `icon` can resolve: a default-library glyph, or a registered library. An unknown name keeps the "?". */
-  private get iconResolves(): boolean {
-    if (!this.icon) return false;
-    const library = this.library || 'default';
-    return isBuiltInIconName(this.icon) || getIconLibrary(library) !== undefined;
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    super.willUpdate(changed);
-    if (this.icon && !this.iconResolves && (changed.has('icon') || changed.has('library'))) {
+  override render(): TemplateResult {
+    const named = iconResolves(this.icon, this.library);
+    // Warned once per library and name (devWarnOnce dedupes), so re-renders stay quiet.
+    if (this.icon && !named) {
       devWarnOnce(`lr-help-icon:${this.library || 'default'}:${this.icon}`, `<lr-help icon="${this.icon}"> names no glyph in the ${this.library || 'default'} icon library; the default "?" is shown instead.`);
     }
-  }
-
-  override render(): TemplateResult {
-    const named = this.iconResolves;
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
     const name = this.label || this.localize('details');
     return html`<lr-popover

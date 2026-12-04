@@ -14,7 +14,7 @@ const granularity = choice('all', 'year', 'month', 'week', 'day', 'custom');
 const period: LyraGenSchema = { anyOf: [object({ granularity, start: periodEnd, end: periodEnd }, ['granularity', 'start', 'end']), { type: 'null' }] };
 const durationUnit = choice('day', 'hour', 'minute', 'second');
 /** Histogram zone colours are theme tokens; raw colours are never generated. */
-export const zoneColors: readonly string[] = Object.freeze(['brand', 'success', 'warning', 'danger', 'neutral'].map(tone => `var(--lr-color-${tone})`));
+const zoneColors: readonly string[] = Object.freeze(['brand', 'success', 'warning', 'danger', 'neutral'].map(tone => `var(--lr-color-${tone})`));
 /** Up to 12 zones colouring bars by their lower edge, and explicit increasing bin edges. */
 export const histogramShape: Readonly<Record<string, LyraGenSchema>> = Object.freeze({
   zones: array(object({ from: number, color: choice(...zoneColors) }, ['from', 'color']), 12),

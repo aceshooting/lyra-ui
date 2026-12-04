@@ -1,7 +1,7 @@
 import { escapePointerSegment } from './schema.js';
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenNode } from './types.js';
 
-/** Diagnostic code of a legend kept for a chart with several datasets. */
+/** @internal Diagnostic code of a legend kept for a chart with several datasets. */
 export const SERIES_KEY_CODE = 'props.series-key';
 
 /** Whether a node's own props hide the key of a chart that plots several datasets. */
@@ -37,7 +37,7 @@ export function seriesKeyWarnings(root: LyraGenNode, components: Readonly<Record
 }
 
 /** The warning for one node whose legend is kept; `path` addresses the node. */
-export function seriesKeyWarning(property: string, path: string): LyraGenDiagnostic {
+function seriesKeyWarning(property: string, path: string): LyraGenDiagnostic {
   return { code: SERIES_KEY_CODE, path: `${path}/props/${escapePointerSegment(property)}`, severity: 'warning', message: 'A chart with several datasets keeps its legend, so the series stay identifiable.' };
 }
 

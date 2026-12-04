@@ -14,8 +14,8 @@ test('every JavaScript file of the package is either measured or excluded for a 
   const { included, excluded } = await sourceInventory({ root: ROOT, include: SCOPE.include, exclude: SCOPE.exclude });
   assert.deepEqual(included.map(entry => entry.name), ['scripts/build.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs']);
   // The assembled tree exists only after `assemble`, so it may or may not be present here.
-  assert.deepEqual(excluded.map(({ reason }) => reason).filter(reason => reason !== ASSEMBLED), ['test']);
-  assert.equal(excluded.find(({ reason }) => reason === 'test').count, 3);
+  assert.deepEqual(excluded.map(({ reason }) => reason).filter(reason => reason !== ASSEMBLED).sort(), [SCOPE.exclude[1].reason, 'test'].sort());
+  assert.equal(excluded.find(({ reason }) => reason === 'test').count, 4);
 });
 
 test('the assembled tree is excluded wholesale and a script outside it is not', async () => {

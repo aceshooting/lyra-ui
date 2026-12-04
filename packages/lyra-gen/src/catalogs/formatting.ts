@@ -121,7 +121,7 @@ const plainFormatters = new Map<string, Intl.NumberFormat | undefined>();
  * An unformatted finite number in the locale, with the plain number format's three-digit default,
  * so `0.1 + 0.2` reads "0.3" and a large value gets the locale's grouping.
  */
-export function formatPlainNumber(value: number, locale: string): string {
+function formatPlainNumber(value: number, locale: string): string {
   if (!plainFormatters.has(locale)) {
     let formatter: Intl.NumberFormat | undefined;
     try { formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { formatter = undefined; }

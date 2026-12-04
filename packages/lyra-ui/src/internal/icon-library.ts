@@ -52,13 +52,14 @@ function createIconRegistry() {
   };
 }
 
+// The shared global slot. Its Window augmentation stays declared on the public icon-library route
+// (src/components/utility/icon/icon-library.ts), which keeps the published type contract unchanged.
 const registryKey = Symbol.for('@aceshooting/lyra-ui.icon-registry.v1');
-declare global {
-  interface Window {
-    [registryKey]?: ReturnType<typeof createIconRegistry>;
-  }
-}
-const registry = browserRegistry(createIconRegistry, (view, create) => view[registryKey] ??= create());
+type IconRegistry = ReturnType<typeof createIconRegistry>;
+const registry = browserRegistry(createIconRegistry, (view, create) => {
+  const slot = view as Window & { [registryKey]?: IconRegistry };
+  return slot[registryKey] ??= create();
+});
 const { libraries, listeners } = registry;
 
 function notify(name: string): void {

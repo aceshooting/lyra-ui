@@ -1,10 +1,10 @@
 import type { JsonObject, JsonValue } from '../types.js';
 
-/** The closed colour vocabulary every chart role shares: the same names `variant` uses elsewhere. */
+/** @internal The closed colour vocabulary every chart role shares: the same names `variant` uses elsewhere. */
 export const seriesVariants = Object.freeze(['neutral', 'brand', 'success', 'warning', 'danger'] as const);
-export type SeriesVariant = typeof seriesVariants[number];
+type SeriesVariant = typeof seriesVariants[number];
 
-/** The theme token a variant paints with; never a raw colour. */
+/** @internal The theme token a variant paints with; never a raw colour. */
 export const variantColor = (variant: SeriesVariant): string => `var(--lr-color-${variant})`;
 
 const isObject = (value: JsonValue | undefined): value is JsonObject => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -37,7 +37,7 @@ export const adaptsSeries = (props: Readonly<Record<string, JsonValue>> | undefi
 interface AxisScale { width: number }
 type AxisOptions = { afterFit?: (scale: AxisScale) => void; ticks?: { autoSkip: true; maxTicksLimit: number } };
 
-/**
+/** @internal
  * Host-owned `config` for the cartesian axes of a `series-chart`: a numeric `valueAxisGutter` is the
  * least width in CSS pixels of the value axis (so large tick labels keep their room), and a numeric
  * `maxLabels` caps how many category labels show, thinning them evenly instead of truncating. `'auto'`

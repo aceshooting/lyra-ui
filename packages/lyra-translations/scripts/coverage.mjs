@@ -18,6 +18,7 @@ export const SCOPE = Object.freeze({
   include: ['scripts/build.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs'],
   exclude: [
     { pattern: /\.test\.mjs$/u, reason: 'test' },
+    { pattern: /^scripts\/check-fresh\.mjs$/u, reason: 'lint-time dist freshness gate run by `lint`; its comparison is unit-tested in check-fresh.test.mjs' },
     { pattern: /^dist\//u, reason: 'assembled output of scripts/build.mjs: catalogs generated from lyra-ui' },
   ],
 });

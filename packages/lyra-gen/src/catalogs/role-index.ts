@@ -126,7 +126,7 @@ const ROLE_INDEX: Readonly<Record<string, RoleIndex>> = {
 
 const indexed = new WeakMap<LyraGenComponent, LyraGenComponent>();
 
-/**
+/** @internal
  * The published role with its `family`, `summary` and `indexHint` filled in unless it sets its own.
  * The result is memoized per definition, so every overlay built from one reviewed role shares it.
  */
@@ -146,5 +146,5 @@ export function withRoleIndex(components: Readonly<Record<string, LyraGenCompone
   return Object.fromEntries(Object.entries(components).map(([role, component]) => [role, withRoleIndexOf(role, component)]));
 }
 
-/** Roles with published index metadata, for coverage checks. */
+/** @internal Roles with published index metadata, for coverage checks. */
 export const roleIndexNames: readonly string[] = Object.freeze(Object.keys(ROLE_INDEX));

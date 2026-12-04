@@ -48,7 +48,7 @@ export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>)
 }
 
 /** `Intl.NumberFormat` options of a validated number format; a maximum below the minimum rises to it. */
-export function numberFormatOptions(format: Readonly<Record<string, JsonValue>>): Intl.NumberFormatOptions {
+function numberFormatOptions(format: Readonly<Record<string, JsonValue>>): Intl.NumberFormatOptions {
   const { hourCycle: _hourCycle, ...rest } = format;
   const options = rest as Intl.NumberFormatOptions;
   return { ...options, ...(options.currency === undefined ? {} : { currency: options.currency.toUpperCase() }), ...(options.maximumFractionDigits === undefined ? {} : {
@@ -57,7 +57,7 @@ export function numberFormatOptions(format: Readonly<Record<string, JsonValue>>)
 }
 
 /** A three-letter ISO 4217 code in either case; the adapters display it uppercase. */
-export const isCurrencyCode = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z]{3}$/u.test(value);
+const isCurrencyCode = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z]{3}$/u.test(value);
 
 /** Cross-field problems of a shared `format`, reported at `/format` before rendering. */
 export function numberFormatProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
@@ -140,7 +140,7 @@ export function numberFormatter(format: Readonly<Record<string, JsonValue>>, loc
   return new Intl.NumberFormat(locale, numberFormatOptions(format)).format;
 }
 
-/** A number's display text with every digit kept (to 12 places) so a rounded or compact display can reveal its exact value. */
+/** @internal A number's display text with every digit kept (to 12 places) so a rounded or compact display can reveal its exact value. */
 export function exactNumberText(format: Readonly<Record<string, JsonValue>> | undefined, value: number, locale: string): string {
   const options = format === undefined ? {} : numberFormatOptions(format);
   return new Intl.NumberFormat(locale, { ...options, notation: 'standard', minimumFractionDigits: undefined, maximumFractionDigits: 12 }).format(value);

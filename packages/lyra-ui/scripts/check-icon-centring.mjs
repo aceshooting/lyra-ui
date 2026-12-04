@@ -77,8 +77,10 @@ export function builtInGlyphs(root = packageDir) {
       glyphs.push({ name: choices.length ? `${name}#${branch}` : name, markup });
     }
   }
-  const iconClass = read('src/components/utility/icon/icon.class.ts');
-  const table = iconClass.slice(iconClass.indexOf('const PATHS'), iconClass.indexOf('};', iconClass.indexOf('const PATHS')));
+  // `<lr-icon>`'s default library is the shared BUILTIN_ICON_PATHS table.
+  const builtins = read('src/internal/builtin-icons.ts');
+  const start = builtins.indexOf('export const BUILTIN_ICON_PATHS');
+  const table = builtins.slice(start, builtins.indexOf('};', start));
   for (const [, name, literal, constant] of table.matchAll(/^\s*'?([\w-]+)'?:\s*(?:'([^']*)'|(\w+)),/gm)) {
     glyphs.push({ name: `lr-icon:${name}`, markup: `<path d="${literal ?? constants[constant]}">` });
   }
