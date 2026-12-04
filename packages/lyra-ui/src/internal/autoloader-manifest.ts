@@ -32,6 +32,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-eval-run': ['dompurify', 'katex', 'marked', 'shiki'],
   'lr-geojson-viewer': ['@aceshooting/lyra-map', 'dompurify', 'maplibre-gl'],
   'lr-graph': ['@aceshooting/lyra-3d', 'd3-drag', 'd3-force', 'd3-selection', 'd3-zoom'],
+  'lr-help': ['dompurify'],
   'lr-histogram': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-html-viewer': ['dompurify'],
   'lr-icon': ['dompurify'],

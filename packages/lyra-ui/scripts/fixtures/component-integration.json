@@ -3423,7 +3423,9 @@
         "registration": "@aceshooting/lyra-ui/components/lr-help.js",
         "class": "@aceshooting/lyra-ui/components/overlays/help/help.class.js"
       },
-      "peers": [],
+      "peers": [
+        "dompurify"
+      ],
       "dependencies": {
         "direct": [
           "lr-icon-button",
