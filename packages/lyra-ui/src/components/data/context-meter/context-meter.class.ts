@@ -240,6 +240,10 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  * @cssprop [--lr-context-meter-legend-font-size=var(--lr-font-size-xs)] - Legend font size.
  * @cssprop [--lr-context-meter-legend-color=var(--lr-color-text-quiet)] - Legend text color.
  * @cssprop [--lr-context-meter-legend-swatch-radius=var(--lr-radius-xs)] - Legend swatch radius.
+ * @cssprop [--lr-context-meter-legend-item-padding=0] - Padding of a legend row (`var(--lr-space-2xs)` when interactive).
+ * @cssprop [--lr-context-meter-legend-item-radius=0] - Corner radius of a legend row (`var(--lr-radius-xs)` when interactive).
+ * @cssprop --lr-context-meter-legend-item-selected-background - Background of a selected interactive legend row (a colour; unset leaves the row unfilled).
+ * @cssprop --lr-context-meter-legend-item-selected-color - Text colour of a selected interactive legend row at rest (hover and press keep their own).
  * @cssprop [--lr-context-meter-legend-value-font-weight=inherit] - Legend count font weight.
  * @cssprop [--lr-context-meter-legend-swatch-size=var(--lr-size-0-625rem)] - Inline and block size of a legend swatch.
  * @cssprop [--lr-context-meter-track-size=var(--lr-size-0-5rem)] - Block size (thickness) of the `bar`-shape track, and therefore of its filled segments.

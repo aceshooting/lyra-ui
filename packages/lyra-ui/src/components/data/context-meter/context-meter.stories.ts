@@ -280,6 +280,16 @@ export const FormattedCounts: Story = {
   },
 };
 
+/** Pill-style legend filters through the legend-item tokens. */
+export const PillLegend: Story = {
+  render: () => html`<lr-context-meter total="131072" label="Context window" with-legend interactive
+    .selectedIndices=${[0]}
+    style="--lr-context-meter-legend-item-padding: var(--lr-space-2xs) var(--lr-space-s); --lr-context-meter-legend-item-radius: var(--lr-radius-pill); --lr-context-meter-legend-item-selected-background: var(--lr-color-brand-quiet)"></lr-context-meter>`,
+  play: async ({ canvasElement }) => {
+    withSegments(canvasElement.querySelector('lr-context-meter')!, CONTEXT_SEGMENTS);
+  },
+};
+
 /** The legend can display very small shares without changing the segments or totals. */
 export const FormattedShares: Story = {
   render: () => html`<lr-context-meter mode="proportion" with-legend label="Distribution"

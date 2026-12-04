@@ -112,6 +112,8 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-2xs);
     min-inline-size: 0;
+    padding: var(--lr-context-meter-legend-item-padding, 0);
+    border-radius: var(--lr-context-meter-legend-item-radius, 0);
   }
   [part='legend-swatch'] {
     flex: none;
@@ -185,15 +187,20 @@ export const styles = css`
   }
   button[part~='legend-item'] {
     appearance: none;
-    padding: var(--lr-space-2xs);
+    padding: var(--lr-context-meter-legend-item-padding, var(--lr-space-2xs));
     border: 0;
-    border-radius: var(--lr-radius-xs);
+    border-radius: var(--lr-context-meter-legend-item-radius, var(--lr-radius-xs));
     background: none;
     font: inherit;
     color: inherit;
     text-align: start;
     cursor: pointer;
     transition: var(--lr-transition-interactive);
+  }
+  /* Selected colour sits before the hover/press rules so those keep winning while pointed at; unset,
+     the declaration computes to the inherited colour the control already has. */
+  button[part~='legend-item-selected'] {
+    color: var(--lr-context-meter-legend-item-selected-color);
   }
   button[part~='legend-item']:where(:not(:disabled)):where(:hover) {
     background: var(--lr-color-brand-quiet);
@@ -205,6 +212,14 @@ export const styles = css`
   }
   button[part~='legend-item']:where(:focus-visible) {
     ${focusRingShorthand}
+  }
+  /* A gradient layer, not the background shorthand, so the hover/press shorthands above (which reset
+     background-image) cannot erase it and an unset token computes to none. */
+  button[part~='legend-item-selected'] {
+    background-image: linear-gradient(
+      var(--lr-context-meter-legend-item-selected-background),
+      var(--lr-context-meter-legend-item-selected-background)
+    );
   }
   /* Selected bands and rows. The state lives in the part NAME because nothing but a pseudo-class
      may follow ::part(), so a consumer cannot select on an attribute here.
