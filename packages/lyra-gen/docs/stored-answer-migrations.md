@@ -55,3 +55,23 @@ snapshots being immutable copies. Persisting the migrated copy is a separate hos
 
 This API migrates catalog versions of stored answers only. `migrateDashboard()` in `migrations.js`
 handles portable dashboard envelope format versions and remains a separate contract.
+
+## Stored views written against an earlier role shape
+
+When a published role tightens or renames a property between releases, a stored view can stop
+validating under the same catalog id and version. Give the affected role a trusted `legacy`
+normalizer instead of re-declaring the role:
+
+```ts
+const catalog = createCatalog({ ...base, components: { ...base.components,
+  panel: { ...base.components.panel, legacy: node => node.props?.wide === true ? { ...node, props: { label: node.props.label, span: 2 } } : undefined } } });
+validateView(storedView, catalog, { legacy: true });
+```
+
+`legacy(node, { parent })` receives the stored node as plain JSON (with its already-normalized
+`parent`) and returns the node in the current shape, or `undefined` to keep it. It runs only when
+`legacy: true` is passed, before validation, parents first; the result must keep the node's `id`,
+and a throw, a non-object or an over-limit result keeps the stored node. Each rewrite is a
+`node.legacy` warning at the node's path. The normalizer is never part of `buildCatalogPrompt()` or
+the exported schemas, so models are not invited to use the old shape. It combines with `normalize`.
+Persist the rewritten value if the host wants the migration to be permanent.

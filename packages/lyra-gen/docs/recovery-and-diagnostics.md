@@ -133,6 +133,13 @@ has part `error` and readiness becomes `error`; under `recovery="isolate"` it re
 isolation marker, the diagnostics are warnings, and the view still becomes `ready`. The failure
 clears when the document, catalog, limits or recovery change.
 
+Isolation budgets keep a mostly defective view from passing as a page of empty markers:
+`maxIsolated: n` rejects once more than `n` components are isolated (`isolation.limit`), and
+`requireIntactSection: true` rejects when every top-level section of the root holds an isolated
+component (`isolation.no-intact-section`). Both rejections are `ok: false` with the underlying
+repairable diagnostics plus one error at path `''`, so a repair round runs. Unset, isolation is
+unbounded as before.
+
 An isolated view is accepted again only as the very object that was returned; a JSON copy carries the
 reserved type and is rejected. Persist the original input and isolate again when loading.
 

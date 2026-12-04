@@ -3,12 +3,24 @@ import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveL
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
 import { parsePointer, readPointer } from './references.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
-import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
+import type { JsonObject, JsonValue, LyraGenAction, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
 
 export interface LyraGenValidationOptions {
   readonly limits?: Partial<LyraGenLimits>;
   /** `'strict'` (default) rejects any error; `'isolate'` replaces component-local failures in place and rejects everything else. */
   readonly recovery?: LyraGenRecoveryMode;
+  /**
+   * With `recovery: 'isolate'`, the most independent components that may be replaced by a marker
+   * before the whole view is rejected (`isolation.limit`, an error, so a repair round runs). Unset
+   * keeps today's unlimited isolation.
+   */
+  readonly maxIsolated?: number;
+  /**
+   * With `recovery: 'isolate'`, reject (`isolation.no-intact-section`) when every top-level section
+   * of the root, or the whole content of a root with sections, is affected by an isolation, so a page
+   * of empty markers is repaired rather than accepted.
+   */
+  readonly requireIntactSection?: boolean;
 }
 /** Only content failures may be submitted to an explicit host repair request. */
 export const REPAIRABLE_DIAGNOSTIC_CODES: readonly string[] = repairableCodes;
@@ -42,20 +54,50 @@ function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, 
 }
 
 /**
+ * Apply each role's trusted `legacy` normalizer to a stored node, then to its children with the
+ * normalized node as their parent. A throw, a non-object, an over-limit result or a changed `id`
+ * keeps the stored node, which then fails or passes validation on its own.
+ */
+function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, parent: JsonObject | undefined, limits: LyraGenValidationOptions['limits'], warn: (path: string) => void): JsonValue {
+  if (!object(value)) return value;
+  let node: JsonObject = value;
+  const role = typeof node['type'] === 'string' && Object.hasOwn(catalog.components, node['type']) ? catalog.components[node['type']] : undefined;
+  if (role?.legacy) {
+    let produced: unknown;
+    try { produced = role.legacy(node, parent ? { parent } : {}); } catch { produced = undefined; }
+    if (produced !== undefined) {
+      const copy = snapshotJson(produced, limits);
+      if (copy.ok && object(copy.value) && copy.value['id'] === node['id'] && JSON.stringify(copy.value) !== JSON.stringify(node)) { node = copy.value; warn(path); }
+    }
+  }
+  const children = node['children'];
+  if (Array.isArray(children)) {
+    const owner = node;
+    node = { ...node, children: children.map((child, index) => legacyNode(child, catalog, `${path}/children/${index}`, owner, limits, warn)) };
+  }
+  return node;
+}
+
+/**
  * Validate the whole generated boundary; identities and security failures are never repaired.
  * With `recovery: 'isolate'`, component-local failures (see `classifyDiagnostic`) replace only their
  * outermost failing node by an isolation marker and are reported in `isolated`; any other failure
  * rejects exactly as strict mode does. Components with `expand` are expanded into their primitive
  * nodes, which the returned view contains.
  */
-export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenValidationOptions & { readonly normalize?: boolean } = {}): LyraGenValidationResult {
-  if (!options.normalize) return validateCanonicalView(input, catalog, options);
+export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenValidationOptions & { readonly normalize?: boolean; readonly legacy?: boolean } = {}): LyraGenValidationResult {
+  if (!options.normalize && !options.legacy) return validateCanonicalView(input, catalog, options);
   const snapshot = snapshotJson(input, options.limits);
   if (!snapshot.ok) return snapshot;
-  const source = snapshot.value;
+  let source = snapshot.value;
   const warnings: LyraGenDiagnostic[] = [];
   const limit = resolveLimits(options.limits).maxDiagnostics;
-  const normalized = object(source) && source['root'] !== undefined ? {
+  if (options.legacy && object(source) && source['root'] !== undefined) {
+    source = { ...source, root: legacyNode(source['root'], catalog, '/root', undefined, options.limits, path => {
+      if (warnings.length < limit) warnings.push({ code: 'node.legacy', path, severity: 'warning', message: 'Rewrote a stored node from an earlier shape of its role.' });
+    }) };
+  }
+  const normalized = options.normalize && object(source) && source['root'] !== undefined ? {
     ...source,
     root: normalizeNode(source['root'], catalog, '/root', (path, target) => {
       if (warnings.length < limit) warnings.push({ code: 'node.normalized', path, severity: 'warning', message: `Moved member into props.${target}.` });

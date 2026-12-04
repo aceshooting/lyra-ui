@@ -11,7 +11,7 @@ const table = (id: string, format?: JsonValue): LyraGenNode => ({ id, type: 'tab
 const bars = (id: string, format: JsonValue): LyraGenNode => ({ id, type: 'bar-list', props: { label: 'Top', items: [{ label: 'A', value: 1 }], format } });
 
 test('schema-valid table formats whose members contradict are rejected at the node with a repair hint', () => {
-  for (const format of [{ kind: 'number', style: 'currency' }, { kind: 'number', style: 'unit' }, { kind: 'number', style: 'currency', currency: 'E1R' }, { kind: 'number', currency: 'EUR' }]) {
+  for (const format of [{ kind: 'number', style: 'currency' }, { kind: 'number', style: 'unit' }, { kind: 'number', style: 'currency', currency: 'E1R' }, { kind: 'number', currency: 'EUR' }] as JsonValue[]) {
     const result = validateView(view(catalog, [table('good'), table('bad', format)]), catalog);
     assert.equal(result.ok, false, JSON.stringify(format));
     assert.deepEqual(result.diagnostics.map(d => [d.code, d.path]), [['props.invalid', '/root/children/1/props/columns/0/format']]);
@@ -31,13 +31,13 @@ test('a lowercase table currency is accepted and displayed as its uppercase code
 });
 
 test('shared number formats reject a missing currency or unit and malformed codes before rendering', () => {
-  for (const format of [{ style: 'currency' }, { style: 'unit' }, { style: 'currency', currency: 'E1R' }, { style: 'decimal', currency: 'EUR' }, { style: 'decimal', unit: 'meter' }]) {
+  for (const format of [{ style: 'currency' }, { style: 'unit' }, { style: 'currency', currency: 'E1R' }, { style: 'decimal', currency: 'EUR' }, { style: 'decimal', unit: 'meter' }] as JsonValue[]) {
     const result = validateView(view(catalog, [bars('bars', format)]), catalog);
     assert.equal(result.ok, false, JSON.stringify(format));
     assert.equal(result.diagnostics[0]!.code, 'props.invalid');
     assert.match(result.diagnostics[0]!.path, /^\/root\/children\/0\/props\/format/u);
   }
-  for (const format of [{ style: 'currency', currency: 'eur' }, { style: 'decimal', unitDisplay: 'long' }, { style: 'unit', unit: 'meter' }]) {
+  for (const format of [{ style: 'currency', currency: 'eur' }, { style: 'decimal', unitDisplay: 'long' }, { style: 'unit', unit: 'meter' }] as JsonValue[]) {
     assert.equal(validateView(view(catalog, [bars('bars', format)]), catalog).ok, true, JSON.stringify(format));
     assert.doesNotThrow(() => catalog.components['bar-list']!.prepareProperties!(bars('bars', format).props!, { locale: 'en' }));
   }

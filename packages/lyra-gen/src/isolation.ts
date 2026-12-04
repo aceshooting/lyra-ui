@@ -628,6 +628,16 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const failing = new Set(owners.map(entry => entry.path));
   const contained = new Map<string, LyraGenDiagnostic[]>();
   for (const entry of owners) { const key = outermostPath(entry.path, failing)!; contained.set(key, [...(contained.get(key) ?? []), entry.diagnostic]); }
+  const budgetError = (code: string, message: string, hint: string): LyraGenValidationResult => ({ ok: false, diagnostics: [...diagnostics, { code, path: '', message, severity: 'error' as const, hint }].slice(0, limits.maxDiagnostics) });
+  if (options.maxIsolated !== undefined && Number.isFinite(options.maxIsolated)) {
+    const allowed = Math.max(0, Math.floor(options.maxIsolated));
+    if (contained.size > allowed) return budgetError('isolation.limit', `${contained.size} components are defective, more than the ${allowed} that may be replaced.`, 'Fix the reported components and return the whole view again.');
+  }
+  const sections = object(root as JsonValue) ? (root as Record<string, JsonValue>)['children'] : undefined;
+  if (options.requireIntactSection && Array.isArray(sections) && sections.length) {
+    const affected = (index: number): boolean => [...contained.keys()].some(path => path === `/root/children/${index}` || path.startsWith(`/root/children/${index}/`));
+    if (sections.every((_, index) => affected(index))) return budgetError('isolation.no-intact-section', 'Every top-level section contains a defective component.', 'Fix the reported components so at least one top-level section is intact, then return the whole view again.');
+  }
   const replace = (node: JsonValue | undefined, path: string): JsonValue | undefined => {
     if (!object(node as JsonValue)) return node;
     const record = node as Record<string, JsonValue>;

@@ -281,6 +281,16 @@ export interface LyraGenComponent {
    * accepts must not make `prepareProperties` throw.
    */
   readonly validateProperties?: (props: Readonly<Record<string, JsonValue>>) => readonly LyraGenPropertyProblem[];
+  /**
+   * Trusted normalizer for stored views written against an earlier shape of this role, such as a
+   * renamed property or a value a later release requires. It runs only through
+   * `validateView(view, catalog, { legacy: true })`, before validation, on the stored node as plain
+   * JSON, and returns the node in the current shape or `undefined` to keep it. The result must keep
+   * the node's `id` and is then validated like any node, and each rewrite is reported as a
+   * `node.legacy` warning. Models never see it: `buildCatalogPrompt()` and the exported schemas
+   * describe only the current shape.
+   */
+  readonly legacy?: (node: JsonObject, context: LyraGenLegacyContext) => JsonObject | undefined;
   /** Trusted host-only adaptation after JSON validation; never supplied by generated content. */
   readonly prepareProperties?: (props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }) => Readonly<Record<string, unknown>>;
   readonly load?: () => Promise<unknown>;
@@ -295,6 +305,11 @@ export interface LyraGenComponent {
   readonly useWhen?: string;
   readonly examples?: readonly LyraGenNode[];
   readonly documentation?: string;
+}
+/** What a `LyraGenComponent.legacy` normalizer may consult besides the stored node. */
+export interface LyraGenLegacyContext {
+  /** The stored parent node, already normalized, for example a panel whose label can name its chart. */
+  readonly parent?: JsonObject;
 }
 /** One cross-field property problem found by `LyraGenComponent.validateProperties`. */
 export interface LyraGenPropertyProblem {
