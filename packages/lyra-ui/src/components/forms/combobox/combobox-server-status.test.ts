@@ -246,3 +246,25 @@ describe('lr-combobox status slots and parts', () => {
     expect(button!.getAttribute('part')!.split(' ')).to.include('tag__remove-button');
   });
 });
+
+describe('lr-combobox leaving server mode', () => {
+  it('aborts the announced request and stops announcing requests once server is turned off', async () => {
+    const requests: OptionsRequest[] = [];
+    const el = await fixture<LyraCombobox>(html`
+      <lr-combobox server filter-debounce="0">
+        <lr-option value="apple">Apple</lr-option>
+        <lr-option value="banana">Banana</lr-option>
+      </lr-combobox>
+    `);
+    el.addEventListener('lr-options-request', event => requests.push(event.detail));
+    el.open = true;
+    await waitUntil(() => requests.length === 1, 'opening announces a request');
+    expect(requests[0]!.signal.aborted).to.equal(false);
+    el.server = false;
+    await el.updateComplete;
+    expect(requests[0]!.signal.aborted, 'the server request is retired with its mode').to.equal(true);
+    el.inputValue = 'ban';
+    await aTimeout(50);
+    expect(requests, 'typing no longer announces server requests').to.have.length(1);
+  });
+});

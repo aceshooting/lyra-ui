@@ -267,3 +267,41 @@ it('closes the open control on a press outside it, but not inside it', async () 
   press(document.body);
   expect(details.open).to.equal(false);
 });
+
+it('releases a layers control the renderer rejects after attaching it, and installs it on a later accepted assignment', async () => {
+  class RejectingMap extends CornerMap {
+    static reject = true;
+    rejected: CornerControl | undefined;
+    override addControl(control: CornerControl, position?: string): void {
+      super.addControl(control, position);
+      const attached = (this.options['container'] as HTMLElement).querySelector('[part="layers-control"]');
+      if (RejectingMap.reject && attached) { this.rejected = control; throw new Error('Renderer rejected the control'); }
+    }
+  }
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const map = document.createElement('lr-map');
+  map.style.inlineSize = '320px';
+  map.style.blockSize = '360px';
+  map.engine = 'maplibre';
+  map.initialization = 'eager';
+  map.mapStyle = LYRA_MAP_EMPTY_STYLE;
+  map.controls = { attribution: false, layers };
+  (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: RejectingMap });
+  wrapper.append(map);
+  await waitUntil(() => map.map !== undefined);
+  await map.updateComplete;
+  const root = map.shadowRoot!;
+  const peer = map.map as unknown as RejectingMap;
+  expect(root.querySelector('[part="layers-control"]') === null, 'the half-attached control DOM is released').to.equal(true);
+  expect(peer.rejected !== undefined, 'the renderer saw the layers control').to.equal(true);
+  expect(peer.controls.has(peer.rejected!), 'no rejected control stays registered with the renderer').to.equal(false);
+  const registered = peer.controls.size;
+
+  RejectingMap.reject = false;
+  map.controls = { attribution: false, layers: { ...layers, basemap: 'terrain' } };
+  await map.updateComplete;
+  await waitUntil(() => root.querySelector('[part="layers-control"]') !== null, 'the accepted control renders');
+  expect(peer.controls.size, 'exactly the one accepted control is registered').to.equal(registered + 1);
+  const terrain = root.querySelectorAll<HTMLInputElement>('[part="layers-panel"] input[name="basemap"]')[1]!;
+  expect(terrain.checked, 'the later assignment, not the rejected one, is rendered').to.equal(true);
+});

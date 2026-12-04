@@ -160,4 +160,34 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(changes.length).to.equal(1); expect(changes[0]!.vertices).to.deep.equal([[2, 3]]);
     expect(element.shadowRoot!.textContent).not.to.include('Center is unavailable');
   });
+  it('leaves modified, composing and already-handled canvas keys to their owners', async () => {
+    const { element, peer } = await mount();
+    element.drawMode = 'line'; await settle(element, peer);
+    const add = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="drawing-add"]')!;
+    await waitUntil(() => !add.disabled);
+    const changes: LyraMapDrawingSnapshot[] = [];
+    element.addEventListener('lr-map-draw-change', event => { changes.push((event as CustomEvent<LyraMapDrawingSnapshot>).detail); });
+    peer.center = { lng: 0, lat: 0 }; await focusByKeyboard(add); await sendKeys({ press: 'Enter' }); await settle(element, peer);
+    peer.center = { lng: 1, lat: 0 }; await sendKeys({ press: 'Enter' }); await settle(element, peer);
+    expect(changes.length).to.equal(2);
+    const press = (init: KeyboardEventInit, handled = false): boolean => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init });
+      const veto = (inner: Event) => { inner.preventDefault(); };
+      if (handled) peer.canvas.addEventListener('keydown', veto, { capture: true, once: true });
+      return peer.canvas.dispatchEvent(event);
+    };
+    for (const modifier of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey', 'isComposing'] as const) {
+      expect(press({ key: 'Backspace', [modifier]: true }), modifier).to.equal(true);
+      expect(press({ key: 'Enter', [modifier]: true }), modifier).to.equal(true);
+    }
+    expect(press({ key: 'Process', keyCode: 229 })).to.equal(true);
+    press({ key: 'Backspace' }, true);
+    await settle(element, peer);
+    expect(changes.length, 'no ignored key undid or completed the line').to.equal(2);
+    expect(element.drawMode).to.equal('line');
+    expect(press({ key: 'Backspace' }), 'an unmodified Backspace is consumed').to.equal(false);
+    await settle(element, peer);
+    expect(changes.length).to.equal(3);
+    expect(changes[2]!.vertices).to.deep.equal([[0, 0]]);
+  });
 });

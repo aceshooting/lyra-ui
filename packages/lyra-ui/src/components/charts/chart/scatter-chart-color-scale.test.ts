@@ -166,4 +166,38 @@ describe('lr-scatter-chart color scale', () => {
     await el.updateComplete;
     await waitUntil(() => ringPixel(1).join() !== '255,0,0', 'cleared selection kept its ring');
   });
+
+  it('rings only identified points of visible series and skips a zero-width ring', async () => {
+    const el = await scatter('', (chart) => {
+      chart.style.setProperty('--lr-scatter-chart-selected-ring-width', '3px');
+      chart.style.setProperty('--lr-scatter-chart-pinned-ring-width', '0px');
+      chart.style.setProperty('--lr-scatter-chart-ring-offset', '2px');
+    });
+    el.datasets = [
+      { label: 'Runs', points: [{ id: 'a', x: 1, y: 1 }, { x: 2, y: 2 }] },
+      { label: 'Hidden', points: [{ id: 'h', x: 3, y: 3 }] },
+    ];
+    el.hiddenDatasets = [1];
+    el.selectedPoints = ['a', 'h'];
+    el.pinnedPoints = ['a'];
+    await el.updateComplete;
+    const chart = runtime(el) as ScatterRuntime & { draw(): void };
+    await waitUntil(() => chart.getDatasetMeta(0).data.length === 2, 'the replacement series did not render');
+    const rings: number[] = [];
+    const arc = chart.ctx.arc;
+    chart.ctx.arc = function (this: CanvasRenderingContext2D, x: number, y: number, radius: number, ...rest: [number, number, boolean?]) {
+      const point = chart.getDatasetMeta(0).data[0]!;
+      if (radius > point.options.radius) rings.push(Math.round(radius * 2) / 2);
+      return arc.call(this, x, y, radius, ...rest);
+    };
+    try {
+      chart.draw();
+    } finally {
+      chart.ctx.arc = arc;
+    }
+    // One selected ring around `a` only: the unidentified point, the hidden series and the
+    // zero-width pinned ring paint nothing.
+    const radius = chart.getDatasetMeta(0).data[0]!.options.radius;
+    expect(rings).to.deep.equal([radius + 2 + 1.5]);
+  });
 });

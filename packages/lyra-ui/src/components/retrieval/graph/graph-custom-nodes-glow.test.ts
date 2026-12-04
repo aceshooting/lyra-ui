@@ -86,6 +86,18 @@ describe('graph custom node and glow opt-ins', () => {
     value.graph.selectedNodeIds = ['a']; await value.graph.updateComplete; await nextFrame(); expect(calls).to.equal(2);
     value.graph.nodeRenderer = undefined; await value.graph.updateComplete; await waitUntil(() => value.meshes.at(-1) === undefined);
   });
+  it('re-applies the admitted meshes to the renderer a retry mounts, without re-running the callback', async () => {
+    const value = setup(); let calls = 0;
+    value.graph.nodeRenderer = () => { calls++; return mesh(); };
+    await mount(value); await waitUntil(() => value.meshes.some(rows => rows?.length === 2));
+    const admitted = value.meshes.at(-1), applied = value.meshes.length, loads = value.data();
+    expect(calls).to.equal(2);
+    // Reassigning the current engine preference is the documented retry: the renderer is replaced.
+    value.graph.engine = 'webgl'; await value.graph.updateComplete;
+    await waitUntil(() => value.data() > loads && value.meshes.length > applied, 'the replacement renderer receives the meshes');
+    expect(value.meshes.at(-1)).to.equal(admitted);
+    expect(calls).to.equal(2);
+  });
   it('rejects a whole callback batch once without fabricating engine fallback', async () => {
     const value = setup(); let errors = 0, fallbacks = 0;
     value.graph.addEventListener('lr-node-render-error', () => { errors++; }); value.graph.addEventListener('lr-engine-fallback', () => { fallbacks++; });

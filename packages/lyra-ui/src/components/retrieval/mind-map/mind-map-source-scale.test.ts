@@ -244,3 +244,21 @@ it('fits the source-mode diagram into its box instead of cropping it',async()=>{
  const svg=el.shadowRoot!.querySelector<SVGElement>('[part="svg"]')!;
  expect(svg.getBoundingClientRect().height).to.be.at.most(box.clientHeight+1);
 });
+it('ignores diagram keys while a replacement source has not projected and on an empty source', async () => {
+ const old=provider(10);const el=await fixture<MapElement>(html`<lr-mind-map .treeSource=${old.source}></lr-mind-map>`);await ready(el);
+ await waitUntil(()=>Boolean(el.shadowRoot!.querySelector('[part="node"]')));
+ const svg=()=>el.shadowRoot!.querySelector<SVGElement>('[part="svg"]');expect(svg()!==null).to.equal(true);
+ let events=0;el.addEventListener('lr-topic-select',()=>events++);el.addEventListener('lr-topic-toggle',()=>events++);
+ const press=(key:string)=>svg()?.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+ // The replacement never answers its first projection: the old diagram must not act on either source.
+ let pending=0,release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;}),filler=provider(0);
+ const stalled:Source={revision:1,project:async request=>{pending++;await gate;return filler.source.project(request);}};
+ el.treeSource=stalled;press('ArrowDown');press('Enter');await el.updateComplete;
+ await waitUntil(()=>pending===1);press('ArrowDown');press(' ');await el.updateComplete;
+ expect(old.actions.length).to.equal(1);expect(pending).to.equal(1);expect(events).to.equal(0);
+ // A source with no rows renders an empty diagram whose keys have nothing to move to.
+ const empty=provider(0);el.treeSource=empty.source;release();await waitUntil(()=>empty.actions.length===1);await el.updateComplete;
+ press('ArrowDown');press('Enter');await el.updateComplete;
+ expect(empty.actions.length).to.equal(1);expect(events).to.equal(0);
+ expect(el.shadowRoot!.querySelector('[part="node"]')===null).to.equal(true);
+});

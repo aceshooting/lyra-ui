@@ -1205,6 +1205,15 @@ describe('viewport-rect minimum pointer target', () => {
     expect(wider.width).to.be.at.least(floorPx(3) - 0.5);
   });
 
+  it('falls back to the built-in 40px floor for a negative or unparseable floor token', async () => {
+    // A consumer typo must neither collapse the only pan affordance nor invert it.
+    for (const invalid of ['-3rem', 'not-a-length']) {
+      const box = hitRectOf(await mount(20000, invalid)).getBoundingClientRect();
+      expect(box.width, `${invalid} width`).to.be.closeTo(40, 1);
+      expect(box.height, `${invalid} height`).to.be.closeTo(40, 1);
+    }
+  });
+
   it('honours a CSS math expression for the draggable target floor', async () => {
     const box = hitRectOf(await mount(20000, 'max(calc(32px * 1.5), 44px)')).getBoundingClientRect();
     expect(box.width).to.be.at.least(47.5);

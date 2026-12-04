@@ -79,6 +79,19 @@ describe('lr-heatmap axisSelection', () => {
     expect(el.shadowRoot!.activeElement?.getAttribute('aria-label')).to.equal('Morning');
   });
 
+  it('names a blank column label and leaves modified arrow keys to the browser', async () => {
+    const { el } = await heatmap();
+    el.data = { ...data, colLabels: ['Morning', '', 'Evening'] };
+    await waitUntil(() => targets(el, 'col-label')[1]?.getAttribute('aria-label') === 'col 2', 'the blank column gets a default name');
+    const cols = targets(el, 'col-label');
+    await focusByKeyboard(cols[0]!);
+    await sendKeys({ press: 'Alt+ArrowRight' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('aria-label')).to.equal('Morning');
+    expect(cols.map((b) => b.tabIndex)).to.deep.equal([0, -1, -1]);
+    await sendKeys({ press: 'ArrowRight' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('aria-label')).to.equal('col 2');
+  });
+
   it('keeps one enabled tab stop per axis when the leading label is disabled or the data shrinks', async () => {
     const { el } = await heatmap();
     el.cellInteractive = (pos) => !('row' in pos) || (pos.row !== 0 && pos.col !== 0);

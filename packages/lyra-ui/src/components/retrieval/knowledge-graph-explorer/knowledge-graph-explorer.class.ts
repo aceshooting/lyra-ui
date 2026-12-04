@@ -792,6 +792,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     }
     this.ensureOptionalChildren();
     if (this.graphSource !== undefined) return;
+    // Normalize a blank selection before rendering; assigning it from updated() would render twice.
+    if (changed.has('selectedNodeId') && this.selectedNodeId !== null && !isNonBlankIdentity(this.selectedNodeId))
+      this.selectedNodeId = null;
     if (
       changed.has('nodes') ||
       changed.has('edges') ||
@@ -840,7 +843,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     const generation = this.invalidateActivation();
     const id = this.selectedNodeId;
     if (!isNonBlankIdentity(id)) {
-      if (id !== null) this.selectedNodeId = null;
       if (this.popoverEl) this.popoverEl.open = false;
       return;
     }

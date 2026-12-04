@@ -268,3 +268,36 @@ it('routes a native carrier cancel through the dialog request and honours its ve
     native.close();
   }
 });
+
+it('ignores a native carrier cancel aimed at a dialog that a stacked dialog covers', async () => {
+  const root = await fixture<HTMLElement>(`<div>
+    <dialog aria-label="Underlying dialog"><button>Original action</button></dialog>
+    <lr-dialog id="lower" label="Lower" style="${motionless}"><button>Lower action</button></lr-dialog>
+    <lr-dialog id="upper" label="Upper" style="${motionless}"><button>Upper action</button></lr-dialog>
+  </div>`);
+  const native = root.querySelector('dialog')!;
+  const lower = root.querySelector<LyraDialog>('#lower')!;
+  const upper = root.querySelector<LyraDialog>('#upper')!;
+  native.showModal();
+  try {
+    await lower.show();
+    await upper.show();
+    const requests: string[] = [];
+    lower.addEventListener('lr-request-close', () => requests.push('lower'));
+    upper.addEventListener('lr-request-close', () => requests.push('upper'));
+    const cancel = new Event('cancel', { cancelable: true });
+    lower.shadowRoot!.querySelector('dialog')!.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented, 'the carrier never closes itself natively').to.equal(true);
+    expect(requests).to.deep.equal([]);
+    expect([lower.open, upper.open]).to.deep.equal([true, true]);
+    const closed = oneEvent(upper, 'lr-after-hide');
+    upper.shadowRoot!.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await closed;
+    expect(requests).to.deep.equal(['upper']);
+    expect(lower.open).to.equal(true);
+  } finally {
+    await upper.hide();
+    await lower.hide();
+    native.close();
+  }
+});

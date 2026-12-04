@@ -560,3 +560,27 @@ it('does not bind a trigger after removal before its first update', async () => 
   el.querySelector('button')!.click();
   await waitUntil(() => el.open);
 });
+
+for (const timing of ['synchronous', 'deferred'] as const) {
+  it(`keeps an open popover open and Escape-dismissable across a ${timing} reparent, without a second lr-show`, async () => {
+    const root = await fixture<HTMLDivElement>(html`<div><section id="from"><lr-popover>
+      <button slot="trigger">Open</button><button id="inside">Inside</button>
+    </lr-popover></section><section id="to"></section></div>`);
+    const el = root.querySelector<LyraPopover>('lr-popover')!;
+    const events: string[] = [];
+    for (const name of ['lr-show', 'lr-hide']) el.addEventListener(name, () => events.push(name));
+    await el.show();
+    if (timing === 'deferred') {
+      el.remove();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    root.querySelector('#to')!.append(el);
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!.checkVisibility(), 'the popup is shown again');
+    await focusByKeyboard(el.querySelector<HTMLElement>('#inside')!);
+    el.querySelector<HTMLElement>('#inside')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    await waitUntil(() => !el.open, 'Escape closes the reparented popover');
+    expect(events).to.deep.equal(['lr-show', 'lr-hide']);
+  });
+}

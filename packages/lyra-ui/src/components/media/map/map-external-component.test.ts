@@ -591,6 +591,28 @@ describe('lr-map external data layers and labels', () => {
     for (const layer of peer.layers.values()) expect(layer).to.include({ minzoom: 2, maxzoom: 9 });
   });
 
+  it('keeps a label off cluster bubbles only while its row is clustered', async () => {
+    const row = { sourceId: 'places', geojson: POINTS, label: { field: 'name' } };
+    const { element, peer } = await mount(el => {
+      el.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, glyphs: 'https://example.test/{fontstack}/{range}.pbf' };
+      el.dataLayers = [{ ...row, cluster: {} }];
+    });
+    await load(element, peer); await element.whenIdle();
+    const labelFilter = (): unknown => {
+      const id = [...peer.layers.keys()].find(layer => layer.endsWith('-label'));
+      if (!id) throw new Error('Expected a rendered label layer');
+      return (peer.layers.get(id) as Record<string, unknown>)['filter'];
+    };
+    const clustered = JSON.stringify(labelFilter());
+    expect(clustered, 'a clustered label excludes cluster bubbles').to.include('point_count');
+    element.dataLayers = [row];
+    await element.updateComplete; await element.whenIdle();
+    expect(labelFilter(), 'an unclustered label labels every feature').to.equal(undefined);
+    element.dataLayers = [{ ...row, cluster: {} }];
+    await element.updateComplete; await element.whenIdle();
+    expect(JSON.stringify(labelFilter())).to.equal(clustered);
+  });
+
   it('restores a label zoom update that mutates before throwing and reports localized failure', async () => {
     const row = { sourceId: 'places', geojson: POINTS, minZoom: 2, maxZoom: 9,
       label: { field: 'name', minZoom: 4 } };

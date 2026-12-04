@@ -989,6 +989,25 @@ describe('lr-knowledge-graph-explorer', () => {
     expect(eventCount).to.equal(0);
   });
 
+  it('normalizes a blank or whitespace selectedNodeId to no selection and closes the detail popover', async () => {
+    const el = await settledFixture();
+    el.selectedNodeId = 'polonium';
+    await el.updateComplete;
+    const popover = el.shadowRoot!.querySelector('[part="detail-popover"]') as LyraPopover;
+    const graph = graphEl(el);
+    expect(graph.dimmedNodeIds).to.deep.equal(['pierre']);
+    let eventCount = 0;
+    el.addEventListener('lr-selection-change', () => eventCount++);
+    for (const blank of ['', '   ']) {
+      el.selectedNodeId = blank;
+      await el.updateComplete;
+      expect(el.selectedNodeId, JSON.stringify(blank)).to.equal(null);
+      expect(popover.open, JSON.stringify(blank)).to.equal(false);
+      expect(graph.dimmedNodeIds, JSON.stringify(blank)).to.deep.equal([]);
+    }
+    expect(eventCount).to.equal(0);
+  });
+
   it('does not revive stale property-driven selection work after an away-and-back supersession', async () => {
     const el = await settledFixture();
     const resolvers = new Map<string, (value: boolean) => void>();

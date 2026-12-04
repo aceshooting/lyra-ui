@@ -414,4 +414,17 @@ it('navigates source pages with localized digits and a translated page control',
   field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
   await waitUntil(() => data.queries.at(-1)?.page === 1);
   expect(el.sourcePage).to.equal(1);
+  const press = (init: KeyboardEventInit): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    field.dispatchEvent(event);
+    return event;
+  };
+  // Keys other than the vertical arrows, and modified arrows, stay with the field and the page.
+  expect(press({ key: 'Home' }).defaultPrevented).to.equal(false);
+  expect(press({ key: 'ArrowUp', altKey: true }).defaultPrevented).to.equal(false);
+  await el.updateComplete;
+  expect(el.sourcePage).to.equal(1);
+  expect(press({ key: 'ArrowUp' }).defaultPrevented).to.equal(true);
+  await waitUntil(() => data.queries.at(-1)?.page === 2);
+  expect(el.sourcePage).to.equal(2);
 });

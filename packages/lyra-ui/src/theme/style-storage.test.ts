@@ -50,4 +50,40 @@ describe('style profile storage', () => {
     expect(startLyraStyle({ storageKey: key, storage: readOnly }).mode).to.equal('light');
     expect(localStorage.getItem(key)).to.equal(null);
   });
+  const hasCookie = () => document.cookie.split(';').some(entry => entry.trimStart().startsWith(encodeURIComponent(key) + '='));
+
+  it('writes a session cookie with the requested SameSite policy and restores it', () => {
+    const session = { type: 'cookie', sameSite: 'Strict', secure: false, path: '/' } as const;
+    startLyraStyle({ storageKey: key, storage: session });
+    setLyraStyle({ mode: 'dark' });
+    expect(hasCookie()).to.equal(true);
+    startLyraStyle();
+    expect(startLyraStyle({ storageKey: key, storage: session }).mode).to.equal('dark');
+  });
+
+  for (const [name, settings] of [
+    ['SameSite=None without Secure', { sameSite: 'None', secure: false }],
+    ['a zero Max-Age', { secure: false, maxAge: 0 }],
+    ['a fractional Max-Age', { secure: false, maxAge: 1.5 }],
+    ['a relative path', { secure: false, path: 'settings' }],
+    ['a path carrying a cookie separator', { secure: false, path: '/a;b' }],
+    ['a malformed domain', { secure: false, domain: 'bad domain' }],
+    ['an unknown SameSite value', { secure: false, sameSite: 'Loose' }],
+  ] as const) {
+    it(`keeps the session choice but writes no cookie for ${name}`, () => {
+      const invalid = { type: 'cookie', ...settings } as unknown as typeof storage;
+      startLyraStyle({ storageKey: key, storage: invalid });
+      expect(() => setLyraStyle({ mode: 'dark' })).not.to.throw();
+      expect(getLyraStyle().mode).to.equal('dark');
+      expect(hasCookie()).to.equal(false);
+      expect(localStorage.getItem(key)).to.equal(null);
+    });
+  }
+
+  it('keeps the session choice when the browser rejects a well-formed cookie for another domain', () => {
+    startLyraStyle({ storageKey: key, storage: { type: 'cookie', domain: 'example.invalid', sameSite: 'Strict', secure: true, maxAge: 60 } });
+    expect(() => setLyraStyle({ mode: 'dark' })).not.to.throw();
+    expect(getLyraStyle().mode).to.equal('dark');
+    expect(hasCookie()).to.equal(false);
+  });
 });

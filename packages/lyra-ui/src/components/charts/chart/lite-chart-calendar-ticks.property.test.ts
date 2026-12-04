@@ -85,3 +85,19 @@ it('resolves blank, local, canonical and unsupported zone names', () => {
   expect(resolveChartTimeZone('local')).to.equal(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   expect(resolveChartTimeZone('asia/beirut')).to.equal('Asia/Beirut');
 });
+
+it('collapses wall-clock hours inside a skipped day onto the transition instant', () => {
+  // Apia skipped 30 December 2011 entirely: 23:59:59 on the 29th (UTC-10) was followed by 00:00 on
+  // the 31st (UTC+14), at 10:00Z. Every hour of the skipped day resolves to that one instant.
+  const transition = Date.UTC(2011, 11, 30, 10);
+  const ticks = calendarTicks(transition - 2 * 3_600_000, transition + 2 * 3_600_000, 'hour', 100, 'en', 'Pacific/Apia');
+  expect(ticks.map(tick => tick.value)).to.deep.equal([transition - 2 * 3_600_000, transition - 3_600_000, transition,
+    transition + 3_600_000, transition + 2 * 3_600_000]);
+});
+
+it('falls back to UTC boundaries for an unsupported zone and returns none past the representable range', () => {
+  const ticks = calendarTicks(Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 3), 'day', 10, 'en', 'Not/A_Zone');
+  expect(ticks.map(tick => tick.value)).to.deep.equal([Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 2), Date.UTC(2024, 0, 3)]);
+  // The last representable instant read on Tokyo's wall clock lies beyond the Date range.
+  expect(calendarTicks(8.64e15 - 3_600_000, 8.64e15, 'hour', 10, 'en', 'Asia/Tokyo')).to.deep.equal([]);
+});

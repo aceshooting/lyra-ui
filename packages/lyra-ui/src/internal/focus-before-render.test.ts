@@ -208,3 +208,47 @@ it('preserves a newer focus destination within the same application shadow root'
   await Promise.resolve();
   expect(root.activeElement === second).to.equal(true);
 });
+
+it('reports a focus() override that throws on replay instead of leaving a stray rejection', async () => {
+  class ThrowsOnReplay extends LyraElement {
+    override focus(options?: FocusOptions): void {
+      if (this.deferFocusUntilRendered(options)) return;
+      throw new Error('focus target missing');
+    }
+  }
+  defineElement('focus-replay-throws-probe', ThrowsOnReplay);
+  const reported: unknown[] = [];
+  const unhandled: unknown[] = [];
+  const onUnhandled = (event: PromiseRejectionEvent): void => { unhandled.push(event.reason); event.preventDefault(); };
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'reportError');
+  Object.defineProperty(globalThis, 'reportError', { configurable: true, writable: true, value: (error: unknown) => { reported.push(error); } });
+  window.addEventListener('unhandledrejection', onUnhandled);
+  try {
+    const el = document.createElement(tag('focus-replay-throws-probe')) as ThrowsOnReplay;
+    (await container()).append(el);
+    el.focus();
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reported.map((error) => (error as Error).message)).to.deep.equal(['focus target missing']);
+    expect(unhandled.length, 'unhandled rejections').to.equal(0);
+  } finally {
+    window.removeEventListener('unhandledrejection', onUnhandled);
+    if (descriptor) Object.defineProperty(globalThis, 'reportError', descriptor);
+    else Reflect.deleteProperty(globalThis, 'reportError');
+  }
+});
+
+it('keeps a caller-assigned instance blur() while a focus is queued', async () => {
+  const el = document.createElement(tag('input')) as LyraElement;
+  let blurred = 0;
+  const own = (): void => { blurred += 1; };
+  Object.defineProperty(el, 'blur', { configurable: true, writable: true, value: own });
+  (await container()).append(el);
+  el.focus();
+  expect(el.blur === own).to.equal(true);
+  el.blur();
+  expect(blurred).to.equal(1);
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.blur === own).to.equal(true);
+});

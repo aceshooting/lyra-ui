@@ -127,3 +127,45 @@ it('lays the keypad out under dir="rtl" and renders nothing for caretless types'
   await input.updateComplete;
   expect(input.shadowRoot!.querySelector('[part="keypad"]') === null).to.equal(true);
 });
+
+it('backspace deletes a whole selection, not just the character before the caret', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad label="ID" value="AB1234"></lr-input>`);
+  const types: string[] = [];
+  el.addEventListener('input', event => types.push((event as InputEvent).inputType));
+  el.setSelectionRange(2, 5);
+  key(el, '⌫').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('AB4');
+  expect(el.selectionStart).to.equal(2);
+  expect(types).to.deep.equal(['deleteContentBackward']);
+});
+
+it('feeds keypad taps into the debounce like keystrokes, settling once after the last tap', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad debounce="40" label="ID"></lr-input>`);
+  const settled: string[] = [];
+  el.addEventListener('lr-input-settled', event => settled.push(event.detail.value));
+  key(el, '4').click();
+  key(el, '2').click();
+  await el.updateComplete;
+  expect(settled, 'nothing settles while taps keep arriving').to.deep.equal([]);
+  // wait-reason: proving the 40 ms debounce settles exactly once needs real time past it, with margin.
+  await new Promise(resolve => setTimeout(resolve, 160));
+  expect(el.value).to.equal('42');
+  expect(settled).to.deep.equal(['42']);
+});
+
+it('lets an lr-input listener that rewrites value own the result of a keypad edit', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad label="ID" value="12"></lr-input>`);
+  const changes: string[] = [];
+  el.addEventListener('lr-change', event => changes.push(event.detail.value));
+  el.addEventListener('lr-input', () => { el.value = 'X'; }, { once: true });
+  key(el, '3').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('X');
+  expect(el.input!.value).to.equal('X');
+  expect(changes).to.deep.equal([]);
+  key(el, '7').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('X7');
+  expect(changes).to.deep.equal(['X7']);
+});

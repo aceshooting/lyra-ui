@@ -506,3 +506,23 @@ it('reveals an exact cell when called before the first source-mode update', asyn
   expect(el.shadowRoot?.activeElement?.getAttribute('part')).to.equal('canvas');
   expect(reveals).to.deep.equal([]);
 });
+
+it('selects the whole aggregate tile on a click without reading an exact cell', async () => {
+  const { source, reads } = matrixSource(20, 20);
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}></lr-heatmap>`);
+  await sourceReady(el);
+  const activations: unknown[] = [], ranges: unknown[] = [];
+  el.addEventListener('lr-cell-activate', event => activations.push(event.detail));
+  el.addEventListener('lr-matrix-range-select', event => ranges.push((event as CustomEvent).detail));
+  const canvas = el.shadowRoot!.querySelector('canvas')!, bounds = canvas.getBoundingClientRect();
+  canvas.dispatchEvent(new MouseEvent('click', { clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 }));
+  await el.updateComplete;
+  expect(ranges.length).to.equal(1);
+  const range = ranges[0] as { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number; count: number; revision: number };
+  expect(range.revision).to.equal(1);
+  expect(range.count).to.equal((range.rowEnd - range.rowStart) * (range.columnEnd - range.columnStart));
+  expect(range.count).to.be.greaterThan(1);
+  expect(Object.isFrozen(ranges[0])).to.equal(true);
+  expect(activations).to.deep.equal([]);
+  expect(reads).to.deep.equal([]);
+});

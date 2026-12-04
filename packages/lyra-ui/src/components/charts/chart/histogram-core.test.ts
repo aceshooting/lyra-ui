@@ -234,3 +234,12 @@ describe('lr-histogram-core', () => {
     expect(el.datasets.length).to.equal(1);
   });
 });
+
+it('places the legend on top for an unknown position and below the plot for a coordinate object', async () => {
+  const core = await fixture<LyraHistogramCore>(html`<lr-histogram-core .values=${[1, 2, 3]}></lr-histogram-core>`);
+  for (const [position, expected] of [['sideways', 'top'], [['left'], 'top'], [null, 'top'], [{ x: 10, y: 20 }, 'bottom'], ['left', 'start']] as const) {
+    core.legendPosition = position as unknown as LyraHistogramCore['legendPosition'];
+    await core.updateComplete;
+    await waitUntil(() => lite(core)?.legendPosition === expected, `legend ${JSON.stringify(position)} -> ${expected}`);
+  }
+});

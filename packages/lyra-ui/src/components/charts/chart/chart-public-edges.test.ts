@@ -309,3 +309,26 @@ describe('lr-chart synchronization compatibility of combined datasets', () => {
     expect(sync(mixed!)).to.equal(false);
   });
 });
+
+describe('lr-chart spatial point names', () => {
+  it('names a point of a blank-labelled series with the localized fallback and marks a hidden series', async () => {
+    const bounds = { minX: 0, maxX: 10, minY: 0, maxY: 10 };
+    const point: LyraSpatialChartPoint = { id: 'p', sourceIndex: 2, seriesId: 'blank', x: 4, y: 5 };
+    const source: LyraSpatialChartSource = {
+      kind: 'spatial', revision: 'r', count: 10, bounds, series: [{ id: 'blank', label: '  ' }],
+      query: () => ({ matchedCount: 10, bins: [{ bounds, count: 10 }], points: [point] }),
+      getPoint: () => point,
+    };
+    const element = await mountedPrepared(source, 'scatter');
+    const button = () => element.shadowRoot!.querySelector('[data-spatial-id="p"]');
+    await waitUntil(() => element.getAttribute('aria-busy') === 'false' && button() !== null,
+      `busy=${element.getAttribute('aria-busy')} error=${element.shadowRoot!.querySelector('[part~="error"]')?.textContent ?? ''} rows=${element.shadowRoot!.querySelectorAll('tbody tr').length}`, { timeout: 5000 });
+    expect(button()!.textContent!.startsWith('Series: p,')).to.equal(true);
+    expect(button()!.textContent).not.to.contain('(series hidden)');
+    element.strings = { chartSeriesLabel: 'Untitled' };
+    element.hiddenDatasets = [0];
+    await element.updateComplete;
+    expect(button()!.textContent!.startsWith('Untitled: p,')).to.equal(true);
+    expect(button()!.textContent!.endsWith('(series hidden)')).to.equal(true);
+  });
+});

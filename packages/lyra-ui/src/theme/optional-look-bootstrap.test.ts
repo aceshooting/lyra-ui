@@ -320,3 +320,48 @@ it('resets to sheet-backed defaults only after loading, letting newer writes win
     startLyraStyle();
   }
 });
+
+it('loads only the look sheet through a look-only loader, and none for a token look', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const stored = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  const requested: string[] = [];
+  let result = false;
+  // A loader from before per-field sheets: it exposes only ensure(look).
+  doc[loaderKey] = { failed: '', pending: '', ensure: look => { requested.push(look); return Promise.resolve(result); } };
+  const previousSheets = document.adoptedStyleSheets;
+  const sheets = await Promise.all([new URL('terminal.css', looks), new URL('../density.css', import.meta.url)].map(async url => {
+    const response = await fetch(url);
+    expect(response.ok).to.equal(true);
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(await response.text());
+    return sheet;
+  }));
+  document.adoptedStyleSheets = [...previousSheets, ...sheets];
+  try {
+    setLyraStyle({ look: 'lyra', density: 'comfortable' });
+    let error: unknown;
+    try { await selectLyraStyle({ look: 'terminal', density: 'compact' }); } catch (reason) { error = reason; }
+    expect(String(error)).to.contain('look');
+    expect(requested).to.deep.equal(['terminal']);
+    expect([getLyraStyle().look, getLyraStyle().density]).to.deep.equal(['lyra', 'comfortable']);
+
+    result = true;
+    const applied = await selectLyraStyle({ look: 'terminal', density: 'compact' });
+    expect([applied.look, applied.density]).to.deep.equal(['terminal', 'compact']);
+
+    requested.length = 0;
+    const custom = await selectLyraStyle({ look: { id: 'house', tokens: { '--lr-theme-font-family-body': 'serif' } } });
+    expect(requested).to.deep.equal([]);
+    expect(custom.look).to.equal('house');
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    document.adoptedStyleSheets = previousSheets;
+    if (stored === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', stored);
+    startLyraStyle();
+  }
+});

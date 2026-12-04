@@ -717,3 +717,18 @@ it('preserves a sibling shadow control focus change while the More menu loads', 
   expect(root.activeElement === second).to.equal(true);
   expect(Boolean(menu(group))).to.equal(false);
 });
+
+it('opens More once for a second activation key that arrives while the first open is pending', async () => {
+  const el = await mount();
+  const more = trigger(el)!;
+  await focusByKeyboard(more);
+  const press = () => more.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'ArrowDown', bubbles: true, cancelable: true, composed: true,
+  }));
+  press();
+  press();
+  await waitUntil(() => Boolean(menu(el)) && items(el).includes(focused(el)!), 'menu opens and focuses a choice');
+  await twoFrames();
+  expect(parts(el, '[role="menu"]').length).to.equal(1);
+  expect(items(el).includes(focused(el)!), 'the second key closed or re-targeted the menu').to.equal(true);
+});

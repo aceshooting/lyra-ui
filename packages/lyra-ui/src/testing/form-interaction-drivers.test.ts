@@ -91,6 +91,23 @@ describe('form interaction drivers', () => {
     expect(refused).to.be.true;
   });
 
+  it('refuses a disabled or detached radio group without changing its value', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><fieldset><lr-radio-group name="size" value="s">
+      <lr-radio value="s">S</lr-radio><lr-radio value="m">M</lr-radio>
+    </lr-radio-group></fieldset></form>`);
+    const group = form.querySelector('lr-radio-group')!;
+    const attempt = async (): Promise<string> => chooseRadio(group, 'm').then(() => 'chosen', (error: Error) => error.message);
+    form.querySelector('fieldset')!.disabled = true;
+    expect(await attempt()).to.equal('chooseRadio(): the group must be mounted and enabled.');
+    form.querySelector('fieldset')!.disabled = false;
+    group.remove();
+    expect(await attempt()).to.equal('chooseRadio(): the group must be mounted and enabled.');
+    expect(group.value).to.equal('s');
+    form.querySelector('fieldset')!.append(group);
+    expect(await attempt()).to.equal('chosen');
+    expect(new FormData(form).get('size')).to.equal('m');
+  });
+
   it('sets only differing checkbox states through the vetoable toggle and form path', async () => {
     const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox name="agreed" value="yes" indeterminate>Agree</lr-checkbox></form>`);
     const box = form.querySelector('lr-checkbox')!;

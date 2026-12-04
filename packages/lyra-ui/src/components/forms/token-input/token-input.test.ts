@@ -3350,3 +3350,44 @@ it('keeps the token row height when clearability changes on a populated field', 
   expect(field.shadowRoot!.querySelector('[part="clear-button"]')!.getBoundingClientRect().height).to.be.at.least(24);
   expect(row.getBoundingClientRect().height).to.equal(height);
 });
+
+describe("readonly and disabled guards on programmatic and in-flight input", () => {
+  it("never commits a programmatically assigned draft while readonly, on Enter or on blur", async () => {
+    const el = (await fixture(
+      html`<lr-token-input readonly aria-label="Tags" .value=${["alpha"]}></lr-token-input>`
+    )) as LyraTokenInput;
+    let requests = 0;
+    el.addEventListener("lr-token-add-request", () => requests++);
+    el.inputValue = "beta";
+    const input = el.shadowRoot!.querySelector("#input") as HTMLInputElement;
+    expect(input.value).to.equal("beta");
+    press(input, "Enter");
+    input.dispatchEvent(new FocusEvent("blur"));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(["alpha"]);
+    expect(requests).to.equal(0);
+    expect(el.inputValue, "the draft stays for the user once editing is allowed again").to.equal("beta");
+    el.inputValue = null as unknown as string;
+    expect(el.inputValue).to.equal("");
+    expect(input.value).to.equal("");
+  });
+
+  for (const state of ["readonly", "disabled"] as const) {
+    it(`ignores a clear-button click that lands after the control became ${state} but before it re-rendered`, async () => {
+      const el = (await fixture(
+        html`<lr-token-input with-clear aria-label="Tags" .value=${["alpha", "beta"]}></lr-token-input>`
+      )) as LyraTokenInput;
+      const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+      let cleared = 0;
+      let removals = 0;
+      el.addEventListener("lr-clear", () => cleared++);
+      el.addEventListener("lr-token-remove-request", () => removals++);
+      el[state] = true;
+      clear.click();
+      await el.updateComplete;
+      expect(el.value).to.deep.equal(["alpha", "beta"]);
+      expect([cleared, removals]).to.deep.equal([0, 0]);
+      expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null).to.equal(true);
+    });
+  }
+});

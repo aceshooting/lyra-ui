@@ -255,3 +255,17 @@ it('retains the roving stop by cell id when a layout update changes its visual r
   await el.updateComplete;
   expect(cellsOf(el).find(cell => cell.tabIndex === 0)?.dataset['cellId']).to.equal('a');
 });
+
+it('keeps one roving stop at the clamped position when the active cell leaves the layout', async () => {
+  const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid></lr-dashboard-grid>`);
+  el.layout = threeInARow();
+  await el.updateComplete;
+  key(cellsOf(el)[0]!, { key: 'End' });
+  await el.updateComplete;
+  expect(cellsOf(el).find(cell => cell.tabIndex === 0)?.dataset['cellId']).to.equal('c');
+  el.layout = threeInARow().slice(0, 2);
+  await el.updateComplete;
+  const stops = cellsOf(el).filter(cell => cell.tabIndex === 0);
+  expect(stops.length, 'the grid lost or duplicated its tab stop').to.equal(1);
+  expect(stops[0]!.dataset['cellId']).to.equal('b');
+});

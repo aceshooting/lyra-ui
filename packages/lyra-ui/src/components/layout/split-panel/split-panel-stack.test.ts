@@ -162,3 +162,25 @@ describe('lr-split-panel stacked mode', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+describe('lr-split-panel stacked mode while unmeasurable', () => {
+  for (const startWidth of ['400px', '800px'] as const) {
+    it(`keeps its ${startWidth === '400px' ? 'stacked' : 'split'} layout while hidden and re-evaluates once shown`, async () => {
+      const { wrapper, el } = await mount(startWidth, 'stack-breakpoint="600px"');
+      const initiallyStacked = startWidth === '400px';
+      await waitUntil(() => el.stacked === initiallyStacked);
+      let changes = 0;
+      el.addEventListener('lr-split-panel-stack-change', () => changes++);
+      // A zero-size (display: none) allocation is unmeasurable, not narrow.
+      wrapper.style.display = 'none';
+      await nextFrame();
+      await nextFrame();
+      expect(el.stacked, 'hiding the host changed its layout').to.equal(initiallyStacked);
+      expect(changes).to.equal(0);
+      wrapper.style.inlineSize = initiallyStacked ? '800px' : '400px';
+      wrapper.style.display = '';
+      await waitUntil(() => el.stacked !== initiallyStacked, 'showing the host at a new width re-evaluates the layout');
+      expect(changes).to.equal(1);
+    });
+  }
+});

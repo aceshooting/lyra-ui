@@ -188,6 +188,21 @@ describe('graph spatial engine boundaries', () => {
     expect(value.disposed()).to.equal(1);
   });
 
+  it('releases the renderer quietly on a switch to 2D and mounts a fresh one on the way back', async () => {
+    const value = setup(); await mount(value);
+    let fallbacks = 0;
+    value.graph.addEventListener('lr-engine-fallback', () => fallbacks++);
+    value.graph.view = '2d'; await settle(value.graph);
+    await waitUntil(() => value.disposed() === 1, 'the 3D renderer is released');
+    await waitUntil(() => value.graph.shadowRoot!.querySelectorAll('[part="node"]').length === 2, '2D nodes render', { timeout: 5000 });
+    expect(value.graph.shadowRoot!.querySelectorAll('[data-webgl-host]').length).to.equal(0);
+    const cameras = value.cameras.length;
+    value.graph.view = '3d'; await settle(value.graph);
+    await waitUntil(() => value.cameras.length > cameras, 'a fresh renderer receives the camera', { timeout: 3000 });
+    expect(value.disposed()).to.equal(1);
+    expect(fallbacks).to.equal(0);
+  });
+
   it('falls back after an appearance update fails without losing live engine positions', async () => {
     const value = setup(); await mount(value);
     value.positions.set(0, { x: 91, y: 27, z: -4 }); value.positions.delete(1);

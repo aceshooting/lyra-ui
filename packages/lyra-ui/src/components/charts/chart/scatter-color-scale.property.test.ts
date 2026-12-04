@@ -41,3 +41,11 @@ it('snaps quantised positions onto evenly spaced class centres', () => {
     if (classes) expect(Number.isInteger(Math.round(position * (classes - 1) * 1e9) / 1e9)).to.equal(true);
   }), propertyRuns());
 });
+
+it('treats a non-finite class count as continuous and a single-value domain as its centre', () => {
+  expect(scatterColorSteps(Number.NaN)).to.equal(0);
+  expect(scatterColorSteps(Number.POSITIVE_INFINITY)).to.equal(0);
+  const flat = scatterColorDomain([7, 7], null, null, null)!;
+  expect(scatterColorPosition(7, flat, 'sequential')).to.equal(0.5);
+  expect(scatterColorPosition(7, flat, 'diverging')).to.equal(0.5);
+});

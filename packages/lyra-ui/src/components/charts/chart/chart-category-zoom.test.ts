@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendMouse } from '@web/test-runner-commands';
 import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-bar-chart.js';
+import '../../lr-chart.js';
 import type { LyraChartInstance } from './chart-types.js';
 
 type Peer = LyraChartInstance & {
@@ -166,4 +167,20 @@ it('retains a vertical zoom while refining a sampled category x window in xy mod
   await chart.updateComplete;
   expect(peer.data.labels!.map(Number)).to.deep.equal(rendered);
   expect(chart.shadowRoot!.querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+});
+
+it('reports a numeric zoom on a linear axis as its value range, not category indexes', async () => {
+  const chart = await fixture<HTMLElementTagNameMap['lr-chart']>(html`<lr-chart type="scatter" zoomable without-animation
+    style="width: 600px" .datasets=${[{ label: 'Runs', points: [{ x: 0, y: 1 }, { x: 4, y: 2 }, { x: 10, y: 3 }] }]}></lr-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer;
+  const details: unknown[] = [];
+  chart.addEventListener('lr-zoom', event => details.push((event as CustomEvent).detail));
+  peer.zoomScale!('x', { min: 2, max: 6 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  expect(details).to.deep.equal([{ zoomed: true, range: { min: peer.scales.x.min, max: peer.scales.x.max } }]);
+  expect(peer.scales.x.min).to.be.closeTo(2, 0.5);
+  expect(peer.scales.x.max).to.be.closeTo(6, 0.5);
+  await chart.updateComplete;
+  expect(chart.shadowRoot!.querySelector('[part~="reset-zoom-button"]') !== null).to.equal(true);
 });
