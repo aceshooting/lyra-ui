@@ -40,7 +40,7 @@ export const reviewedExamples: Readonly<Record<string, { readonly useWhen: strin
   citation: { useWhen: 'Refer to a source ID that the host resolves and authorizes.', example: { id: 'citation', type: 'citation', props: { sourceId: 'source-1', index: 1, label: 'Source 1' } } },
   'source-card': { useWhen: 'Present a host-resolved source with a short plain-text excerpt.', example: { id: 'source', type: 'source-card', props: { sourceId: 'source-1', heading: 'Public report' }, children: [{ id: 'excerpt', type: 'text', slot: 'excerpt', text: 'A short excerpt from the report.' }] } },
   'source-list': { useWhen: 'Group host-resolved sources attached to one response.', example: { id: 'sources', type: 'source-list', props: { label: 'Sources', sourceCount: 1 }, children: [{ id: 'source', type: 'source-card', props: { sourceId: 'source-1', heading: 'Public report' } }] } },
-  search: { useWhen: 'Collect a host-approved query for a declared retrieval action.', example: { id: 'search', type: 'search', props: { accessibleLabel: 'Search sources', query: '', loading: false } } },
+  search: { useWhen: 'Collect a host-approved query for a declared retrieval action.', example: { id: 'search', type: 'search', props: { accessibleLabel: 'Search sources', query: '' } } },
 };
 
 function freeze<T>(value: T): T {
@@ -76,6 +76,16 @@ function admitDefaults(role: string, component: LyraGenComponent): void {
   const owned = component.hostOwned ?? [];
   if (!Array.isArray(owned) || new Set(owned).size !== owned.length) throw new TypeError(`Invalid host-owned properties for ${role}`);
   for (const key of owned) if (typeof key !== 'string' || !Object.hasOwn(defaults, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key)) throw new TypeError(`Host-owned property ${role}.${String(key)} needs a default and must not be required or bound`);
+}
+
+/** Host-state keys name distinct declared properties that are neither required, bound nor host-owned. */
+function admitHostState(role: string, component: LyraGenComponent): void {
+  const state = component.hostState;
+  if (state === undefined) return;
+  if (!Array.isArray(state) || state.length > 64 || new Set(state).size !== state.length) throw new TypeError(`Invalid host-state properties for ${role}`);
+  for (const key of state) {
+    if (typeof key !== 'string' || !Object.hasOwn(component.properties, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key) || component.hostOwned?.includes(key)) throw new TypeError(`Host-state property ${role}.${String(key)} must be declared and not required, bound or host-owned`);
+  }
 }
 
 /** Child-count bounds are non-negative safe integers with `min <= max`, need `children` and name allowed child roles. */
@@ -117,6 +127,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
       }
     }
     admitDefaults(role, component);
+    admitHostState(role, component);
     admitChildBounds(role, component);
     const from = component.accessibleName?.fromAncestor;
     if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);

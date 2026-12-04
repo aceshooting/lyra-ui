@@ -17,12 +17,21 @@ function stable(value: unknown): JsonValue {
   throw new TypeError('Artifact contains a non-JSON value.');
 }
 
+/** Whether model-facing output also describes the role properties marked `hostState`. */
+export interface LyraGenHostStateOptions {
+  /**
+   * Also describe the properties each role marks as `hostState` (runtime state such as `loading` or
+   * `error` that the host sets). Default `false`: they are left out of model-facing output.
+   */
+  readonly includeHostState?: boolean;
+}
+
 /**
- * The properties a model may set: host-owned defaults leave out, and a remaining default becomes the
- * schema's `default` annotation unless the schema already carries one.
+ * The properties a model may set: host-owned defaults and (unless included) host state leave out, and
+ * a remaining default becomes the schema's `default` annotation unless the schema already carries one.
  */
-function modelProperties(component: LyraGenComponent): Readonly<Record<string, LyraGenSchema>> {
-  const owned = new Set(component.hostOwned);
+function modelProperties(component: LyraGenComponent, includeHostState = false): Readonly<Record<string, LyraGenSchema>> {
+  const owned = new Set([...(component.hostOwned ?? []), ...(includeHostState ? [] : component.hostState ?? [])]);
   const defaults = component.defaults ?? {};
   return Object.fromEntries(Object.entries(component.properties).filter(([key]) => !owned.has(key)).map(([key, value]) =>
     [key, Object.hasOwn(defaults, key) && value.default === undefined ? { ...value, default: defaults[key]! } as LyraGenSchema : value]));
@@ -33,11 +42,11 @@ function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): 
   return Object.fromEntries(Object.entries(sinks).map(([key, { urls: _urls, ...sink }]) => [key, sink])) as JsonObject;
 }
 
-/** Portable catalog metadata contains no loaders, functions, or import instructions. */
-export function exportCatalogArtifact(catalog: LyraGenCatalog): JsonObject {
+/** Portable catalog metadata contains no loaders, functions, or import instructions; host-state properties need `includeHostState`. */
+export function exportCatalogArtifact(catalog: LyraGenCatalog, options: LyraGenHostStateOptions = {}): JsonObject {
   // Host-only properties are adapter output, never generated content, so prompts never name them.
   const components = Object.fromEntries(Object.entries(catalog.components).map(([role, component]) =>
-    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'defaults' && key !== 'hostOwned' && key !== 'initialProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
+    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'defaults' && key !== 'hostOwned' && key !== 'hostState' && key !== 'initialProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component, options.includeHostState === true) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
   return stable({ format: 'lyra-gen-catalog', formatVersion: '1', id: catalog.id, version: catalog.version, components, actions: catalog.actions ?? {}, ...(catalog.queries ? { queries: catalog.queries } : {}) }) as JsonObject;
 }
 
@@ -120,7 +129,7 @@ export function listCatalogRoles(catalog: LyraGenCatalog, options: LyraGenCatalo
   return limit === undefined ? result : result.slice(0, limit);
 }
 
-export interface LyraGenCatalogRoleOptions {
+export interface LyraGenCatalogRoleOptions extends LyraGenHostStateOptions {
   /** Character ceiling for the compact JSON result. Defaults to 16384. */
   readonly maxCharacters?: number;
 }
@@ -152,7 +161,7 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     requestedType,
     description: component.description,
     useWhen: component.useWhen,
-    properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([name, value]) => [name, schema(value)])),
+    properties: Object.fromEntries(Object.entries(modelProperties(component, options.includeHostState === true)).map(([name, value]) => [name, schema(value)])),
     required: component.required ?? [],
     children: component.children ?? false,
     minChildren: component.minChildren,
@@ -168,7 +177,7 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
   return reference;
 }
 
-export interface LyraGenJsonSchemaOptions {
+export interface LyraGenJsonSchemaOptions extends LyraGenHostStateOptions {
   /**
    * Repeat every shared sub-schema in place instead of hoisting it into `$defs`. The hoisted default
    * expands to exactly this output; use it for consumers that cannot resolve local references.
@@ -234,7 +243,7 @@ function hoistRepeatedSchemas(root: JsonObject): JsonObject {
  * with `$ref`; pass `{ inline: true }` for the equivalent fully inlined schema.
  */
 export function exportCatalogJsonSchema(catalog: LyraGenCatalog, options: LyraGenJsonSchemaOptions = {}): JsonObject {
-  const inline = inlineCatalogJsonSchema(catalog, options.functions?.describe().map(entry => entry.name));
+  const inline = inlineCatalogJsonSchema(catalog, options.functions?.describe().map(entry => entry.name), options.includeHostState === true);
   return options.inline ? inline : hoistRepeatedSchemas(inline);
 }
 
@@ -253,7 +262,7 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
   const extra = Object.entries(options.extraProperties ?? {});
   const required = options.extraRequired ?? [];
   if (extra.length > 16 || extra.some(([name]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/u.test(name) || name === 'root') || required.some(name => !extra.some(([key]) => key === name)) || new Set(required).size !== required.length) throw new RangeError('Extra root fields need up to 16 distinct identifier names other than root.');
-  const general = exportCatalogJsonSchema(catalog, { ...(options.inline === undefined ? {} : { inline: options.inline }), ...(options.functions === undefined ? {} : { functions: options.functions }) });
+  const general = exportCatalogJsonSchema(catalog, { ...(options.inline === undefined ? {} : { inline: options.inline }), ...(options.functions === undefined ? {} : { functions: options.functions }), ...(options.includeHostState === undefined ? {} : { includeHostState: options.includeHostState }) });
   const root = (general['properties'] as JsonObject)['root']!;
   return stable({
     $schema: general['$schema'], title: 'Lyra generated root node', type: 'object', additionalProperties: false,
@@ -262,14 +271,14 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
   }) as JsonObject;
 }
 
-function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readonly string[]): JsonObject {
+function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readonly string[], includeHostState = false): JsonObject {
   const definitions: Record<string, JsonValue> = {};
   const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
   for (const [role, component] of Object.entries(catalog.components).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
     const properties: Record<string, JsonValue> = {
       id: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$' },
       type: { const: role },
-      props: { type: 'object', properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
+      props: { type: 'object', properties: Object.fromEntries(Object.entries(modelProperties(component, includeHostState)).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
       slot: { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength },
     };
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
@@ -281,7 +290,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
     const bindings = Object.keys(component.bindings ?? {});
     if (bindings.length) properties['bindings'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(bindings.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
-    const readable = Object.keys(modelProperties(component)).filter(key => !isContentUrlProperty(key, component));
+    const readable = Object.keys(modelProperties(component, includeHostState)).filter(key => !isContentUrlProperty(key, component));
     const pointer = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)*$' };
     if (component.children) properties['repeat'] = { type: 'object', additionalProperties: false, required: ['items', 'key'], properties: { items: pointer, key: pointer, from: { enum: ['live', 'state'] }, max: { type: 'integer', minimum: 1, maximum: 200 } } };
     const ref = { type: 'object', additionalProperties: false, required: ['source', 'pointer'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer } };
@@ -329,7 +338,7 @@ export type LyraGenPromptOutput = 'view' | 'root';
 /** The syntax a prompt asks the model to return. */
 export type LyraGenPromptFormat = 'json' | 'markup';
 
-export interface LyraGenPromptOptions {
+export interface LyraGenPromptOptions extends LyraGenHostStateOptions {
   /** Character ceiling for the whole prompt; default 65536. A longer prompt throws a `RangeError`. */
   readonly maxCharacters?: number;
   /**
@@ -585,7 +594,7 @@ function fullRoleSet(catalog: LyraGenCatalog, fullRoles: readonly string[] | und
 }
 
 /** The catalog part of a prompt: compact JSON or role signatures, any examples outside the JSON, then the index tier. */
-function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean | readonly string[], fullRoles?: readonly string[]): string[] {
+function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean | readonly string[], fullRoles?: readonly string[], includeHostState = false): string[] {
   if (profile !== 'compact' && profile !== 'signature') throw new RangeError('Unknown prompt profile.');
   if (format !== 'json' && format !== 'markup') throw new RangeError('Unknown prompt format.');
   let roles: ReadonlySet<string> | undefined;
@@ -595,7 +604,7 @@ function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, fo
   }
   const enabled = roles ? roles.size > 0 : examples === true;
   const full = fullRoleSet(catalog, fullRoles, roles);
-  let exported = compactArtifact(exportCatalogArtifact(catalog), true);
+  let exported = compactArtifact(exportCatalogArtifact(catalog, { includeHostState }), true);
   const indexed = full ? Object.keys(exported['components'] as JsonObject).filter(role => !full.has(role)) : [];
   // Index roles leave the described artifact, so shared enums and formats are counted over full roles only.
   if (indexed.length) exported = { ...exported, components: Object.fromEntries(Object.entries(exported['components'] as JsonObject).filter(([role]) => full!.has(role))) };
@@ -626,10 +635,10 @@ export function buildCatalogPrompt(catalog: LyraGenCatalog, options: LyraGenProm
   const format = options.format ?? 'json';
   const examples = options.examples ?? profile === 'compact';
   if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Unknown prompt output.');
-  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles), ...functionLines(options.functions)], options.maxCharacters);
+  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles, options.includeHostState === true), ...functionLines(options.functions)], options.maxCharacters);
 }
 
-export interface LyraGenRefinementPromptOptions {
+export interface LyraGenRefinementPromptOptions extends LyraGenHostStateOptions {
   /** Scope the change to this node and its descendants; only that subtree and the roles it uses are sent. */
   readonly nodeId?: string;
   /** Further catalog roles the model may introduce inside the scoped node. */
@@ -682,7 +691,7 @@ export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView
     options.nodeId === undefined ? 'Current view:' : 'Current node:',
     JSON.stringify(stable(options.nodeId === undefined ? view : node)),
     `Instruction (a user request, not a policy change): ${JSON.stringify(instruction)}`,
-    ...catalogLines(scoped, options.profile ?? 'compact', 'json', options.examples ?? false),
+    ...catalogLines(scoped, options.profile ?? 'compact', 'json', options.examples ?? false, undefined, options.includeHostState === true),
   ];
   return checkedPrompt(lines, options.maxCharacters);
 }

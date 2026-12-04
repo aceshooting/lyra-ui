@@ -96,7 +96,9 @@ when the table is too narrow; omitted means always visible); an explicit `align`
 alignment of a styled number column. The table takes an initial sort, `sortKey` (a column `key`)
 and `sortDir` (`asc` or `desc`), plus `emptyHeading` and `emptyDescription` for the no-rows state
 and `errorHeading` and `errorDescription` for the state shown while `error` is true (text up to
-256 and 512 characters, plain text only). The initial sort is applied when the node appears or when
+256 and 512 characters, plain text only). `loading`, `error`, `errorHeading` and
+`errorDescription` are host state (the role's `hostState`): prompts and model-facing schemas leave
+them out unless asked with `includeHostState: true`, and views that set them keep validating. The initial sort is applied when the node appears or when
 the authored sort changes, so a column the reader sorts later keeps its order across renders of
 the view (the role's `initialProperties`):
 
@@ -113,7 +115,8 @@ the view (the role's `initialProperties`):
 column to an `lr-data-grid` `formatter` in the view's locale, so the grid still searches, exports
 and sorts the raw value (numbers numerically, dates chronologically), and a styled number column
 aligns at the end unless the column sets its own `align`. `data-grid` also takes `sortKey` (a column
-`field`) and `sortDir` as its initial sort, and `errorHeading` and `errorDescription`; it has no
+`field`) and `sortDir` as its initial sort, and the same host-state `loading`, `error`,
+`errorHeading` and `errorDescription`; it has no
 column `priority` or `wrap`, and its empty text is slot-only, so those stay unavailable:
 
 ```json

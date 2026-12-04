@@ -305,6 +305,17 @@ export interface LyraGenComponent {
    * required or bound.
    */
   readonly hostOwned?: readonly string[];
+  /**
+   * Declared properties that carry host runtime state rather than authored content, such as a
+   * loading flag, a failed-load message or a server validation error. They have no fixed value (unlike
+   * `hostOwned`), so the host or live data sets them while the view runs. They are left out of
+   * `buildCatalogPrompt()`, `buildRefinementPrompt()`, `describeCatalogRole()`,
+   * `exportCatalogArtifact()` and the exported JSON Schemas (including provider tools) unless those
+   * are called with `includeHostState: true`, so a model is never invited to author them. Validation
+   * is unchanged: stored views and hosts that set them keep validating. Each name is a declared
+   * property that is not required, bound or `hostOwned`.
+   */
+  readonly hostState?: readonly string[];
   readonly slots?: readonly string[];
   /** Allowed child catalog types; true allows all types in the active catalog. */
   readonly children?: boolean | readonly string[];

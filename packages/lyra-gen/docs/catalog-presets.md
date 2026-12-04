@@ -211,7 +211,7 @@ const prompt = buildCatalogPrompt(catalog);
 
 ## Host-owned defaults, child bounds and ancestor names
 
-Three role members let a host move rules out of prompt prose. All are opt in per role; roles that set
+Four role members let a host move rules out of prompt prose. All are opt in per role; roles that set
 none behave as before and stored views keep validating.
 
 - `defaults: { rowLabelWidth: 'auto' }` fills a property the model omitted, under the node's own
@@ -220,6 +220,16 @@ none behave as before and stored views keep validating.
   `hostOwned: ['withDataTable', 'dataTableToggle']` (a subset of `defaults`, never required or bound)
   makes the host value always win and removes those properties from prompts, `describeCatalogRole()`
   and the exported schema, so they cost no tokens.
+- `hostState: ['loading', 'error']` marks properties that carry host runtime state with no fixed
+  value (a loading flag, a failed-load message, a server validation error). They stay declared, so
+  stored views and hosts that set them keep validating, but `buildCatalogPrompt()`,
+  `buildRefinementPrompt()`, `describeCatalogRole()`, `exportCatalogArtifact()`, the exported JSON
+  Schemas and provider tools leave them out unless called with `includeHostState: true`. A
+  host-state property must not be required, bound or `hostOwned`. The published roles mark
+  `table` and `data-grid` `loading`, `error`, `errorHeading` and `errorDescription`; `button`
+  `loading`; `input`, `textarea` and `select` `errorText`; and `search` `loading`, `empty` and
+  `errorText`. Authored configuration such as an initial sort, paging, a fixed search term and
+  selection bindings stays model-facing.
 - `minChildren`, `maxChildren` and `childLimits: { panel: { min: 1, max: 5 } }` bound how many
   children a node has and how many of one role. `validateView()` reports `children.min`,
   `children.max`, `children.role-min` and `children.role-max` at `/children` (repairable), the JSON
