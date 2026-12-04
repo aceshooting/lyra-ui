@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, dashboardCatalog } from '../catalog.js';
+import { validateContentProperties } from '../content-policy.js';
 import { validateView } from '../runtime.js';
 import { answerMediaRoles, mediaComponents } from './answers-media.js';
 import type { LyraGenCatalog, LyraGenNode } from '../types.js';
@@ -86,4 +87,40 @@ test('geojson accepts bounded geometry only and exposes no source', () => {
   rejects({ id: 'g', type: 'geojson', props: { name: 'Map', data: { ...point, properties: { url: 'https://evil.example.net' } } } });
   rejects({ id: 'g', type: 'geojson', props: { name: 'Map', data: point, src: 'https://cdn.example.com/a.json' } });
   rejects({ id: 'g', type: 'geojson', props: { data: point } });
+});
+
+test('reviewed assets: the model picks an id and the adapter supplies a same-origin or HTTPS src', async () => {
+  const { buildCatalogPrompt, exportCatalogJsonSchema } = await import('../prompts.js');
+  const assets = {
+    logo: { src: '/media/logo.png', kind: 'image', alt: 'Company logo' },
+    tour: { src: 'https://videos.example.org/tour.mp4', kind: 'video', alt: 'Product tour', filename: 'tour.mp4' },
+  } as const;
+  const reviewed: LyraGenCatalog = createCatalog({ ...base, id: `${base.id}+assets`, components: { ...base.components, ...mediaComponents(base, { assets }) } });
+  const check = (props: Record<string, unknown>) => validateView({ version: '1', catalog: { id: reviewed.id, version: reviewed.version }, surfaceId: 's', revision: 0, root: { id: 'm', type: 'media-card', props } as LyraGenNode }, reviewed).ok;
+  const component = reviewed.components['media-card']!;
+  assert.ok(check({ asset: 'logo' }));
+  assert.ok(check({ asset: 'tour', alt: 'Tour of the editor', frame: 'plain' }));
+  for (const bad of [{ asset: 'nope' }, {}, { asset: 'logo', src: '/media/logo.png' }, { asset: 'logo', src: 'https://evil.example.net/a.png' }, { asset: 'logo', kind: 'file' }, { asset: 'logo', alt: '' }]) assert.equal(check(bad), false, JSON.stringify(bad));
+  assert.deepEqual(component.prepareProperties!({ asset: 'logo' }), { src: '/media/logo.png', kind: 'image', alt: 'Company logo' });
+  assert.deepEqual(component.prepareProperties!({ asset: 'tour', alt: 'Custom', frame: 'plain' }), { src: 'https://videos.example.org/tour.mp4', kind: 'video', alt: 'Custom', filename: 'tour.mp4', frame: 'plain' });
+  // The final adapter output still passes the sink policy; a drifted adapter would not.
+  assert.deepEqual(validateContentProperties(component.prepareProperties!({ asset: 'logo' }), component), []);
+  assert.notDeepEqual(validateContentProperties({ src: '/other.png', kind: 'image' }, component), []);
+  const prompt = buildCatalogPrompt(reviewed, { maxCharacters: 1_000_000 });
+  assert.ok(prompt.includes('logo (image, Company logo)'));
+  for (const hidden of ['/media/logo.png', 'videos.example.org', 'hostProperties']) assert.equal(prompt.includes(hidden), false, hidden);
+  assert.equal(JSON.stringify(exportCatalogJsonSchema(reviewed)).includes('/media/logo.png'), false);
+  assert.equal(component.accessibleName?.required, false);
+  const unnamed = mediaComponents(base, { assets: { logo: { src: '/a.png', kind: 'image' } } })['media-card']!;
+  assert.equal(unnamed.accessibleName?.required, true);
+  assert.deepEqual(Object.keys(unnamed.examples![0]!.props!), ['asset', 'alt']);
+});
+
+test('the asset factory fails closed on malformed assets and mixed modes', () => {
+  const ok = { src: '/a.png', kind: 'image' } as const;
+  for (const assets of [{}, { A: ok }, { a: { ...ok, src: '//evil.example.net/a.png' } }, { a: { ...ok, src: 'http://x.example/a.png' } }, { a: { ...ok, src: '/a/../b.png' } }, { a: { ...ok, src: '/a b.png' } }, { a: { ...ok, src: 'javascript:alert(1)' } }, { a: { ...ok, src: '/a\\b.png' } }, { a: { ...ok, kind: 'audio' } }, { a: { ...ok, alt: ' ' } }, { a: null }]) {
+    assert.throws(() => mediaComponents(base, { assets } as never), TypeError, JSON.stringify(assets));
+  }
+  assert.throws(() => mediaComponents(base, { assets: { a: ok }, origins } as never), /either origins or reviewed assets/u);
+  assert.ok(mediaComponents(base, { assets: { a: { ...ok, src: '/a.png?v=2' } } })['media-card']);
 });

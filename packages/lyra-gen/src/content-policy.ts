@@ -1,6 +1,6 @@
 import { snapshotJson } from './schema.js';
 import { hasFieldBindings } from './binding-kinds.js';
-import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy, LyraGenUrlSink } from './types.js';
 
 const purposes: readonly LyraGenFieldPurpose[] = ['general', 'password', 'one-time-code', 'payment-card', 'secret'];
 const navigationProperty = /^(?:href|xlinkHref|action|formAction|ping)$/iu;
@@ -15,6 +15,18 @@ function canonicalHttps(value: unknown): URL | undefined {
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password ? url : undefined;
   } catch { return undefined; }
+}
+const reviewedPath = /^\/(?![/\\])[^\u0000-\u0020\u007f-\u009f\\#]*$/u;
+/** A reviewed same-origin path or canonical HTTPS URL, with no dot segments. */
+export function isReviewedUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  if (value.startsWith('/')) return reviewedPath.test(value) && !value.split(/[?]/u)[0]!.split('/').some(part => part === '.' || part === '..');
+  return canonicalHttps(value) !== undefined;
+}
+function validSink(sink: LyraGenUrlSink): boolean {
+  const urls = (sink as { readonly urls?: unknown }).urls;
+  if (urls !== undefined && (!Array.isArray(urls) || urls.length === 0 || urls.length > 256 || !urls.every(isReviewedUrl))) return false;
+  return (urls !== undefined && Array.isArray(sink.origins) && sink.origins.length === 0) || validOrigins(sink);
 }
 function validOrigins(policy: LyraGenUrlPolicy): boolean {
   return Array.isArray(policy.origins) && policy.origins.length > 0 && policy.origins.every(origin => typeof origin === 'string' && !origin.includes('*') && canonicalHttps(origin)?.origin === origin);
@@ -60,7 +72,9 @@ export function assertComponentContentPolicy(component: LyraGenComponent): void 
   }
   for (const [key, sink] of Object.entries(component.urlSinks ?? {})) {
     const schema = component.properties[key];
-    if (!schema || !('type' in schema) || schema.type !== 'string' || sink.kind !== 'media' || !validOrigins(sink) || /srcset/iu.test(key)) throw new TypeError(`Invalid media sink policy: ${key}`);
+    // A reviewed-URL sink may be supplied only by the trusted adapter, so it has no generated property.
+    const hostOnly = !schema && sink.urls !== undefined && component.hostProperties?.includes(key) === true;
+    if ((!hostOnly && (!schema || !('type' in schema) || schema.type !== 'string')) || sink.kind !== 'media' || !validSink(sink) || /srcset/iu.test(key)) throw new TypeError(`Invalid media sink policy: ${key}`);
     if (Object.hasOwn(component.bindings ?? {}, key)) throw new TypeError('URL sinks cannot be state bindings.');
   }
 }
@@ -77,7 +91,7 @@ export function validateContentProperties(props: Readonly<Record<string, unknown
     if (schema && (hasNestedUrlSchema(schema) || mapCarriesUrlKey(schema, value))) issues.push(diagnostic('content.url-profile', path, 'Nested URL properties are outside the supported sink profile.'));
     if (navigationProperty.test(key)) issues.push(diagnostic('content.navigation', path, 'Navigation requires an explicitly authorized host action.'));
     else if (sink || urlProperty.test(key)) {
-      if (!sink || sink.kind !== 'media' || /srcset/iu.test(key) || !validateNavigationDestination(value, sink).ok) issues.push(diagnostic('content.url', path, 'Media URL does not satisfy its declared origin policy.'));
+      if (!sink || sink.kind !== 'media' || /srcset/iu.test(key) || !(sink.urls?.includes(value as string) || validateNavigationDestination(value, sink).ok)) issues.push(diagnostic('content.url', path, 'Media URL does not satisfy its declared origin policy.'));
     }
   }
   return issues;

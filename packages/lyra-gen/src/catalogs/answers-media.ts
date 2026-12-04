@@ -1,4 +1,5 @@
-import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import { isReviewedUrl } from '../content-policy.js';
 import { array, boolean, choice, documentation, label, number, object, string } from './shared.js';
 
 /**
@@ -8,8 +9,25 @@ import { array, boolean, choice, documentation, label, number, object, string } 
  * callbacks or addresses.
  */
 export interface LyraGenMediaOptions {
-  /** Exact canonical HTTPS origins (for example `https://cdn.example.com`) generated media may use. */
-  readonly origins: readonly string[];
+  /** Exact canonical HTTPS origins (for example `https://cdn.example.com`) generated media may use. Exclusive with `assets`. */
+  readonly origins?: readonly string[];
+  /**
+   * Host-reviewed assets by id (`[a-z][a-z0-9-]*`, 1-64 ids). Generated content picks an id with the
+   * `asset` property and never writes an address: the trusted adapter supplies `src`, `kind` and
+   * `filename`, so `src` may be a same-origin path (one leading `/`) or any canonical HTTPS URL the
+   * host reviewed. Exclusive with `origins`.
+   */
+  readonly assets?: Readonly<Record<string, LyraGenMediaAsset>>;
+}
+
+/** One reviewed media asset for `LyraGenMediaOptions.assets`. */
+export interface LyraGenMediaAsset {
+  /** Same-origin path (`/media/logo.png`) or canonical HTTPS URL; no dot segments, credentials or whitespace. */
+  readonly src: string;
+  readonly kind: 'image' | 'video' | 'file';
+  /** Accessible description; when every asset has one, generated content need not repeat it. */
+  readonly alt?: string;
+  readonly filename?: string;
 }
 
 const example = (id: string, type: string, props: Record<string, unknown>): LyraGenNode => ({ id, type, props } as LyraGenNode);
@@ -43,9 +61,57 @@ function mediaComponent(origins: readonly string[]): LyraGenComponent {
   };
 }
 
-/** Overlay role definitions; throws when the base already defines `media-card` or no origin is supplied. */
+const assetKinds: readonly string[] = ['image', 'video', 'file'];
+const assetId = /^[a-z][a-z0-9-]*$/u;
+type AdmittedAsset = Required<Pick<LyraGenMediaAsset, 'src' | 'kind'>> & Pick<LyraGenMediaAsset, 'alt' | 'filename'>;
+function admitAssets(assets: unknown): ReadonlyMap<string, AdmittedAsset> {
+  const entries = assets && typeof assets === 'object' && !Array.isArray(assets) ? Object.entries(assets) : [];
+  if (entries.length === 0 || entries.length > 64) throw new TypeError('A media catalog needs 1-64 reviewed assets.');
+  const result = new Map<string, AdmittedAsset>();
+  for (const [id, entry] of entries as [string, LyraGenMediaAsset][]) {
+    const text = (value: unknown, max: number): boolean => value === undefined || (typeof value === 'string' && value.trim().length > 0 && value.length <= max);
+    if (!assetId.test(id) || id.length > 64 || !entry || typeof entry !== 'object' || !isReviewedUrl(entry.src) || !assetKinds.includes(entry.kind) || !text(entry.alt, 256) || !text(entry.filename, 256)) {
+      throw new TypeError('Every media asset needs a lowercase id, a same-origin path or canonical HTTPS src, a kind of image, video or file, and bounded alt and filename text.');
+    }
+    result.set(id, Object.freeze({ src: entry.src, kind: entry.kind, ...(entry.alt === undefined ? {} : { alt: entry.alt }), ...(entry.filename === undefined ? {} : { filename: entry.filename }) }));
+  }
+  return result;
+}
+
+/** The `media-card` role over host-reviewed assets: generated content names an asset, the adapter supplies its address. */
+function assetComponent(assets: ReadonlyMap<string, AdmittedAsset>): LyraGenComponent {
+  const ids = [...assets.keys()];
+  const urls = Object.freeze([...new Set([...assets.values()].map(asset => asset.src))]);
+  const named = [...assets.values()].every(asset => asset.alt !== undefined);
+  const hint = (id: string): string => { const asset = assets.get(id)!; return `${id} (${asset.kind}${asset.alt ? `, ${asset.alt.slice(0, 80)}` : ''})`; };
+  return {
+    tag: 'lr-media-card',
+    properties: { asset: { type: 'string', enum: ids }, alt: label, frame },
+    required: ['asset'],
+    accessibleName: { required: !named, properties: ['alt'] },
+    urlSinks: { src: { kind: 'media', origins: [], urls } },
+    hostProperties: ['src', 'kind', 'filename'],
+    prepareProperties: (props: Readonly<Record<string, JsonValue>>) => {
+      const asset = assets.get(String(props['asset']));
+      if (!asset) throw new TypeError('Unknown media asset.');
+      const alt = typeof props['alt'] === 'string' && props['alt'].trim() ? props['alt'] : asset.alt;
+      return { src: asset.src, kind: asset.kind, ...(alt === undefined ? {} : { alt }), ...(asset.filename === undefined ? {} : { filename: asset.filename }), ...(props['frame'] === undefined ? {} : { frame: props['frame'] }) };
+    },
+    minimumBlockSize: '10rem',
+    useWhen: `Show one reviewed image, video or file by asset id: ${ids.map(hint).join('; ')}${named ? '; alt is optional and overrides the default description' : '; alt describes it'}.`,
+    examples: [{ id: 'media', type: 'media-card', props: { asset: ids[0]!, ...(named ? {} : { alt: 'Reviewed media' }) } }],
+    load: () => import('@aceshooting/lyra-ui/components/lr-media-card.js'),
+    documentation: documentation('lr-media-card'),
+  };
+}
+
+/** Overlay role definitions; throws when the base already defines `media-card` or no origin or asset is supplied. */
 export function mediaComponents(base: LyraGenCatalog, options: LyraGenMediaOptions): Readonly<Record<string, LyraGenComponent>> {
   if (Object.hasOwn(base.components, 'media-card')) throw new TypeError('The base catalog already defines media-card.');
+  if (options?.assets !== undefined) {
+    if (options.origins !== undefined) throw new TypeError('A media catalog takes either origins or reviewed assets, not both.');
+    return { 'media-card': assetComponent(admitAssets(options.assets)) };
+  }
   return { 'media-card': mediaComponent(admitOrigins(options)) };
 }
 

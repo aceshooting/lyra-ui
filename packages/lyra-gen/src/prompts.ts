@@ -3,7 +3,7 @@ import { isContentUrlProperty } from './content-policy.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { DEFAULT_LIMITS } from './schema.js';
 import { numberFormat } from './catalogs/number-format.js';
-import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
+import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
 
 function stable(value: unknown): JsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -16,11 +16,16 @@ function stable(value: unknown): JsonValue {
   throw new TypeError('Artifact contains a non-JSON value.');
 }
 
+/** Reviewed asset URLs are host data the model never needs; sink origins stay. */
+function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): JsonObject {
+  return Object.fromEntries(Object.entries(sinks).map(([key, { urls: _urls, ...sink }]) => [key, sink])) as JsonObject;
+}
+
 /** Portable catalog metadata contains no loaders, functions, or import instructions. */
 export function exportCatalogArtifact(catalog: LyraGenCatalog): JsonObject {
   // Host-only properties are adapter output, never generated content, so prompts never name them.
   const components = Object.fromEntries(Object.entries(catalog.components).map(([role, component]) =>
-    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties'))]));
+    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : value]))]));
   return stable({ format: 'lyra-gen-catalog', formatVersion: '1', id: catalog.id, version: catalog.version, components, actions: catalog.actions ?? {}, ...(catalog.queries ? { queries: catalog.queries } : {}) }) as JsonObject;
 }
 

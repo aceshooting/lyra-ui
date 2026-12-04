@@ -245,6 +245,12 @@ export interface LyraGenUrlPolicy {
 export interface LyraGenUrlSink extends LyraGenUrlPolicy {
   /** Direct navigation is intentionally outside the declarative property profile. */
   readonly kind: 'media';
+  /**
+   * Exact host-reviewed URLs accepted verbatim in addition to `origins`: canonical HTTPS URLs or
+   * same-origin paths (one leading `/`). A sink with `urls` may be a `hostProperties` entry that only
+   * `prepareProperties` supplies, and then `origins` may be empty.
+   */
+  readonly urls?: readonly string[];
 }
 
 export interface LyraGenComponent {

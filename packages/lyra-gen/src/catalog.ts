@@ -14,7 +14,7 @@ import { mcpAppActions, mcpAppComponents, type LyraGenMcpAppOptions } from './ca
 export type { LyraGenMcpAppOptions, LyraGenMcpAppResource } from './catalogs/mcp.js';
 export { mcpToolCallAction } from './catalogs/mcp.js';
 export type { LyraGenMapOptions, LyraGenMapRegions } from './catalogs/geo.js';
-export type { LyraGenMediaOptions } from './catalogs/answers-media.js';
+export type { LyraGenMediaAsset, LyraGenMediaOptions } from './catalogs/answers-media.js';
 export { preloadCatalog } from './preload.js';
 export type { LyraGenPreloadFailure, LyraGenPreloadResult } from './preload.js';
 
@@ -137,7 +137,8 @@ export function mapCatalog(base: LyraGenCatalog, options: LyraGenMapOptions): Ly
 
 /**
  * Opt-in overlay adding a `media-card` role (id `<base id>+media`) whose `src` may only use the exact
- * HTTPS origins the host approves. Throws a `TypeError` without at least one canonical origin.
+ * HTTPS origins the host approves, or, with `options.assets`, an `asset` id enum over host-reviewed addresses
+ * (same-origin paths allowed). Throws a `TypeError` without at least one canonical origin or reviewed asset.
  */
 export function mediaCatalog(base: LyraGenCatalog, options: LyraGenMediaOptions): LyraGenCatalog {
   return createCatalog({ ...base, id: `${base.id}+media`, version: base.version, components: { ...base.components, ...mediaComponents(base, options) } });
