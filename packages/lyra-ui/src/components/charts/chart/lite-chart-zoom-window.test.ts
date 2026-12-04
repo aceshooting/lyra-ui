@@ -407,6 +407,47 @@ describe('lr-lite-chart zoom window', () => {
       expect(details.length).to.be.at.least(2);
     });
 
+    it('centres the window on a track press outside it and keeps its width, clamped to the data', async () => {
+      const chart = await lineChart(html`<lr-lite-chart with-overview type="line" style="width:600px" height="16rem"
+        .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}></lr-lite-chart>`);
+      const details = recorder(chart);
+      const track = part(chart, 'overview')!.getBoundingClientRect();
+      const y = Math.round(track.top + track.height / 2);
+      const press = async (fraction: number): Promise<void> => {
+        try {
+          await sendMouse({ type: 'move', position: [Math.round(track.left + track.width * fraction), y] });
+          await sendMouse({ type: 'down' });
+          await sendMouse({ type: 'up' });
+        } finally {
+          await resetMouse();
+        }
+      };
+      // Category 7 centres a four-category window at 6..9, the last window the data allows.
+      await press(0.75);
+      await waitUntil(() => details.length === 1);
+      expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 6, endIndex: 9 } });
+      expect(range(chart)).to.deep.equal({ startIndex: 6, endIndex: 9 });
+      // Category 0 would centre the window before the data starts, so it clamps to 0..3.
+      await press(0.05);
+      await waitUntil(() => details.length === 2);
+      expect(range(chart)).to.deep.equal({ startIndex: 0, endIndex: 3 });
+      await chart.updateComplete;
+      expect(pointIndexes(chart)).to.deep.equal([0, 1, 2, 3]);
+      // Dragging the start handle moves only the start, never past the end.
+      const handle = part(chart, 'overview-handle-start')!.getBoundingClientRect();
+      try {
+        await sendMouse({ type: 'move', position: [Math.round(handle.left + handle.width / 2), y] });
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'move', position: [Math.round(track.left + track.width * 0.1), y] });
+        await sendMouse({ type: 'move', position: [Math.round(track.left + track.width * 0.9), y] });
+        await sendMouse({ type: 'up' });
+      } finally {
+        await resetMouse();
+      }
+      await waitUntil(() => range(chart)?.startIndex === 2);
+      expect(range(chart)).to.deep.equal({ startIndex: 2, endIndex: 3 });
+    });
+
     it('keeps the plot order and visual arrows under RTL', async () => {
       const chart = await lineChart(html`<lr-lite-chart dir="rtl" with-overview type="line" style="width:600px" height="16rem"
         .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}></lr-lite-chart>`);

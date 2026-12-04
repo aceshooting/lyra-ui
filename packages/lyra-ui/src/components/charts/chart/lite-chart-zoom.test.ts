@@ -228,6 +228,70 @@ describe('lr-lite-chart x zoom', () => {
     expect(getComputedStyle(svg).touchAction).to.equal('pan-y');
   });
 
+  it('zooms only on a primary drag that starts in the plot and selects a narrower range', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    const svg = root(chart).querySelector('svg')!;
+    const [x2, y] = centerOfIndex(chart, 2);
+    const [x6] = centerOfIndex(chart, 6);
+    const [x0] = centerOfIndex(chart, 0);
+    const [x9] = centerOfIndex(chart, labels.length - 1);
+    const above = Math.round(svg.getBoundingClientRect().top + 1);
+    const gesture = async (steps: readonly [type: string, clientX: number, init?: PointerEventInit][]): Promise<void> => {
+      for (const [type, clientX, init] of steps) {
+        svg.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId: 7, pointerType: 'mouse',
+          isPrimary: true, button: 0, clientY: y, clientX, ...init }));
+      }
+      await chart.updateComplete;
+    };
+    // A secondary button, a non-primary pointer and a press above the plot never start a selection.
+    await gesture([['pointerdown', x2, { button: 2 }], ['pointermove', x6], ['pointerup', x6]]);
+    await gesture([['pointerdown', x2, { isPrimary: false }], ['pointermove', x6], ['pointerup', x6]]);
+    await gesture([['pointerdown', x2, { clientY: above }], ['pointermove', x6], ['pointerup', x6]]);
+    // A press that jitters below the drag threshold stays a click.
+    await gesture([['pointerdown', x2], ['pointermove', x2 + 2], ['pointerup', x2 + 2]]);
+    // A drag that returns to its anchor selects one category, which is not a window.
+    await gesture([['pointerdown', x2], ['pointermove', x6], ['pointermove', x2], ['pointerup', x2]]);
+    // Selecting every category while unzoomed proposes nothing.
+    await gesture([['pointerdown', x0], ['pointermove', x9], ['pointerup', x9]]);
+    // A double-click with nothing to reset is left to the page.
+    const dblclick = new MouseEvent('dblclick', { bubbles: true, composed: true, cancelable: true });
+    svg.dispatchEvent(dblclick);
+    expect(dblclick.defaultPrevented).to.equal(false);
+    expect(details.length).to.equal(0);
+    expect(chart.xRange).to.equal(null);
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+
+    // Another pointer's cancel leaves the active drag alone.
+    await gesture([['pointerdown', x2], ['pointermove', x6], ['pointercancel', x6, { pointerId: 8 }], ['pointerup', x6]]);
+    await waitUntil(() => details.length === 1);
+    expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 2, endIndex: 6 } });
+  });
+
+  it('extends a keyboard selection to the first and last categories with Shift+Home and Shift+End', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    await focusByKeyboard(root(chart).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="4"]')!);
+    await sendKeys({ down: 'Shift' });
+    try {
+      await sendKeys({ press: 'End' });
+      await waitUntil(() => sinkTexts().some(text => text.startsWith('Selected Fri to Wed 2')));
+      await sendKeys({ press: 'Home' });
+      await waitUntil(() => sinkTexts().some(text => text.startsWith('Selected Mon to Fri')));
+      await sendKeys({ press: 'ArrowRight' });
+      await sendKeys({ press: 'ArrowRight' });
+      await sendKeys({ press: 'ArrowLeft' });
+    } finally {
+      await sendKeys({ up: 'Shift' });
+    }
+    expect(details.length).to.equal(0);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => details.length === 1);
+    expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 1, endIndex: 4 } });
+  });
+
   it('windows bars, the y domain and the data list for a single series', async () => {
     const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable style="width:600px" height="16rem"
       .labels=${labels} .datasets=${[datasets[0]!]} .xRange=${{ startIndex: 5, endIndex: 9 }}></lr-lite-chart>`);
