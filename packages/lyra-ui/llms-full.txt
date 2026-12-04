@@ -8118,6 +8118,14 @@ These named interfaces and helper signatures are available to typed integrations
   readonly style: Readonly<LyraStyle>;
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }`
+  `LyraStyleFallback {
+  readonly axis: 'look' | 'surface' | 'density' | 'accent';
+  readonly requested: string;
+  readonly applied: string | null;
+  readonly error: Error;
+}`
+  `getLyraStyleFallbacks(): readonly LyraStyleFallback[]`
+  `retryLyraStyle(axis?: LyraStyleFallback['axis']): Promise<readonly LyraStyleFallback[]>`
   `LyraStyleChoices {
   contrast?: LyraContrastPreference | undefined;
   motion?: LyraMotionPreference | undefined;
@@ -19339,7 +19347,8 @@ render is applied once it has rendered).
 
 **CSS parts:** `base` (a `<div>`, or an `<a>` for a safe `href`), `icon`, `label` (carries `hidden`,
 and is collapsed, whenever `label` is empty — a label-less stat leaves no blank line above the
-value), `actions`, `value-row`, `value`, `unit`, `trend`, `sub`, `spark`,
+value), `actions`, `value-row`, `value`, `value-skeleton` (the loading placeholder that replaces the value
+while `loading` is set), `unit`, `trend`, `sub`, `spark`,
 `caption`, `rows`, `row`, `row-label`, `row-value` — `[part="value"]` gets `aria-labelledby` pairing
 it with `[part="label"]`'s generated id whenever `label` is non-empty (so tabbing straight to the
 `exactValue`-focusable value still announces e.g. "Revenue $1.2K USD", including the visible unit,
@@ -20462,7 +20471,10 @@ from `columns`/`rows`. `error` — replaces the built-in failed-load state, incl
 button, while `error` is set. Left unfilled, the built-in `[part='error']` `<lr-empty>` renders as
 this slot's fallback content.
 
-**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `row-limit` (localized
+**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
+`barValue` cell's content and bar), `bar-value` (the cell's own content), `bar` (the decorative
+`aria-hidden` bar track), `bar-fill` (the filled portion, sized by the value's share of the column
+maximum), `row-limit` (localized
 notice when the assigned row collection exceeds admission capacity), `cell`, `more-button`, `sort-icon`
 (each sort indicator), `sort-icon-active` (the active chevron, rotated per `sortDir`),
 `sort-icon-inactive` (the muted bidirectional indicator under `sort-indicators="all"`), `reveal-columns-button`
@@ -27563,7 +27575,9 @@ the outer toggle remains the only action; only meaningful while `expandable`), a
 slot per `views` entry, used instead of the default slot
 
 **CSS parts:** `base`, `header`, `title`, `icon` (wrapper around the `start` slot, hidden entirely when
-empty), `label-group` (wrapper around the label and sublabel), `label`, `sublabel`, `actions`,
+empty), `label-group` (wrapper around the label and sublabel), `label-row` (row holding the label and
+the `label-end` slot), `label-end` (wrapper around the `label-end` slot, hidden entirely when empty),
+`label`, `sublabel`, `actions`,
 `view-toggles` (the header toggle-button group, only rendered when `views` is non-empty),
 `view-toggle` (a single view toggle button), `view-icon` (a decorative view glyph whose rendered
 subtree is inert and aria-hidden, leaving the toggle as the sole action), `view-label`
@@ -31766,7 +31780,7 @@ header actions; opens the header by itself; part `label-end`, token `--lr-card-l
 in the horizontal orientation).
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
-when `href` is set),
+when `href` is set), `label-end` (wrapper around the `label-end` slot, hidden entirely when empty),
 `activation-button` (the native whole-card action, rendered only while `actionable` without `href`;
 it is absolutely positioned across the card, `pointer-events: none` so it never intercepts a click
 meant for slotted content, and it owns the card's `:focus-visible` ring), `media` and `image`
@@ -35105,7 +35119,7 @@ the inherited `--width` and `--lr-dialog-width` remain compatibility fallbacks w
 `--size` nor `--lr-drawer-width` is set, and `--lr-dialog-max-width` remains an effective cap,
 falling back to the `size` property's own tier value (see Properties above) when unset.
 The other mapped/inherited aliases are `--backdrop-filter`, `--backdrop-color` (alias of `--lr-dialog-overlay-color`, which wins when both are set), `--spacing`, `--header-spacing`, `--body-spacing`,
-`--footer-spacing`, `--show-duration`, and `--hide-duration`. Lyra compatibility tokens remain:
+`--footer-spacing`, `--show-duration`, and `--hide-duration`. The inherited `--lr-dialog-heading-color` (default `inherit`) colours the header title. Lyra compatibility tokens remain:
 `--lr-drawer-width` (default `--lr-size-24rem`; used by
 `placement="start"|"end"`, capped at `100%`), `--lr-drawer-height` (default `--lr-size-24rem`;
 used by `placement="top"|"bottom"`), `--lr-drawer-enter-x` / `--lr-drawer-enter-y` (the panel's
@@ -41180,8 +41194,8 @@ that changes nothing emits nothing. The child controls' own `lr-change`, `lr-inp
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
-from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail: LyraStylePanelErrorDetail`,
-`{ axis, value, error }`, non-cancelable) — an optional look, surface, density or accent stylesheet
+from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail:
+LyraStylePanelErrorDetail`, `LyraStylePanelErrorDetail { readonly axis: LyraStylePanelFailureAxis; readonly value: string; readonly error: unknown }`, non-cancelable) — an optional look, surface, density or accent stylesheet
 the user picked failed to load, so the control returned to the previous choice; `value` is the
 picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
@@ -51196,7 +51210,7 @@ rendered point in two-dimensional screen space; an exact distance tie retains th
 target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
-- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, `{ zoomed, range? }`) — a user zoom or reset
+- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
   proposes a new x window while `zoomable` is set; `range: { startIndex, endIndex }` holds inclusive
   original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
   a controlling host can apply the window itself.

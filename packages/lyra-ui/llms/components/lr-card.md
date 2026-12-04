@@ -107,7 +107,7 @@ header actions; opens the header by itself; part `label-end`, token `--lr-card-l
 in the horizontal orientation).
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
-when `href` is set),
+when `href` is set), `label-end` (wrapper around the `label-end` slot, hidden entirely when empty),
 `activation-button` (the native whole-card action, rendered only while `actionable` without `href`;
 it is absolutely positioned across the card, `pointer-events: none` so it never intercepts a click
 meant for slotted content, and it owns the card's `:focus-visible` ring), `media` and `image`

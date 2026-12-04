@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "9bbbc58ad431319a8645",
+      "fingerprint": "6f74dcfcd19299ae9ce0",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15650,7 +15650,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "c5caf283caf5bb8a3146",
+      "fingerprint": "83096c599fa186b58c4b",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15784,7 +15784,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "27d0755afb02fd4c4a53",
+      "fingerprint": "8ba61028d9e643d9cb4a",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "4de8fde1714f32a901ff",
+      "fingerprint": "e66c0e2e238364452c6b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "5fcc0c81a2d6cf44857c",
+      "fingerprint": "9db6b237d929b597e00a",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16418,7 +16418,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "a9cfb225c05588734183",
+      "fingerprint": "c2f2129a7a8da77bbfbb",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16994,7 +16994,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "063097fa531f4b7720f7",
+      "fingerprint": "da3b94129425304de781",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17011,7 +17011,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "6e8e06bc2e8b79bfe19d",
+      "fingerprint": "804ca2e103ef3e9f6c36",
       "routes": [
         "src/localization.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "669c59ed3751a6975343",
+      "fingerprint": "d5f92fd1a9fa42caa695",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "4f3247f5ca7659b0e7ca",
+      "fingerprint": "1ef15c339338ed30f741",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17444,7 +17444,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "ced2438ca002eb06a396",
+      "fingerprint": "766fcea258333232dc54",
       "routes": [
         "src/localization.ts"
       ],
@@ -23487,7 +23487,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "4c2680a238170e6c73c0",
+      "fingerprint": "51d4ec63d29ab967dc1d",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -25532,6 +25532,96 @@
         "kind": "utility",
         "name": "components-layout-split-panel-split-panel-contracts",
         "declaration": "LyraSplitPanelStackChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart.class.ts",
+      "exportName": "LyraLiteChartZoomDetail",
+      "kind": "interface",
+      "fingerprint": "3a0fbf7c2d2d4364ab7b",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-lite-chart",
+        "declaration": "LyraLiteChartZoomDetail"
+      }
+    },
+    {
+      "module": "src/components/utility/style-panel/style-panel.class.ts",
+      "exportName": "LyraStylePanelErrorDetail",
+      "kind": "interface",
+      "fingerprint": "8648ec14a065769f6cda",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-style-panel.ts",
+        "src/components/utility/index.ts",
+        "src/components/utility/style-panel/style-panel.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-style-panel",
+        "declaration": "LyraStylePanelErrorDetail"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "getLyraStyleFallbacks",
+      "kind": "function",
+      "fingerprint": "f70e67837ce3fd991bf7",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "getLyraStyleFallbacks"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "LyraStyleFallback",
+      "kind": "interface",
+      "fingerprint": "65c8b2d58f812215c61f",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "LyraStyleFallback"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "retryLyraStyle",
+      "kind": "function",
+      "fingerprint": "03dee16a5af5fba2746c",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "retryLyraStyle"
       }
     }
   ],

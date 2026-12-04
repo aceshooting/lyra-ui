@@ -132,7 +132,8 @@ render is applied once it has rendered).
 
 **CSS parts:** `base` (a `<div>`, or an `<a>` for a safe `href`), `icon`, `label` (carries `hidden`,
 and is collapsed, whenever `label` is empty — a label-less stat leaves no blank line above the
-value), `actions`, `value-row`, `value`, `unit`, `trend`, `sub`, `spark`,
+value), `actions`, `value-row`, `value`, `value-skeleton` (the loading placeholder that replaces the value
+while `loading` is set), `unit`, `trend`, `sub`, `spark`,
 `caption`, `rows`, `row`, `row-label`, `row-value` — `[part="value"]` gets `aria-labelledby` pairing
 it with `[part="label"]`'s generated id whenever `label` is non-empty (so tabbing straight to the
 `exactValue`-focusable value still announces e.g. "Revenue $1.2K USD", including the visible unit,

@@ -90,8 +90,8 @@ that changes nothing emits nothing. The child controls' own `lr-change`, `lr-inp
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
-from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail: LyraStylePanelErrorDetail`,
-`{ axis, value, error }`, non-cancelable) — an optional look, surface, density or accent stylesheet
+from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail:
+LyraStylePanelErrorDetail`, `LyraStylePanelErrorDetail { readonly axis: LyraStylePanelFailureAxis; readonly value: string; readonly error: unknown }`, non-cancelable) — an optional look, surface, density or accent stylesheet
 the user picked failed to load, so the control returned to the previous choice; `value` is the
 picked value (empty for a reset). Call `retry()` to try the failed picks again.
 

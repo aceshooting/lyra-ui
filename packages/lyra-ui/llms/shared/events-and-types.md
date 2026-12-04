@@ -2482,6 +2482,14 @@ These named interfaces and helper signatures are available to typed integrations
   readonly style: Readonly<LyraStyle>;
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }`
+  `LyraStyleFallback {
+  readonly axis: 'look' | 'surface' | 'density' | 'accent';
+  readonly requested: string;
+  readonly applied: string | null;
+  readonly error: Error;
+}`
+  `getLyraStyleFallbacks(): readonly LyraStyleFallback[]`
+  `retryLyraStyle(axis?: LyraStyleFallback['axis']): Promise<readonly LyraStyleFallback[]>`
   `LyraStyleChoices {
   contrast?: LyraContrastPreference | undefined;
   motion?: LyraMotionPreference | undefined;

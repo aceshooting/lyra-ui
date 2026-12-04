@@ -236,7 +236,8 @@ render is applied once it has rendered).
 
 **CSS parts:** `base` (a `<div>`, or an `<a>` for a safe `href`), `icon`, `label` (carries `hidden`,
 and is collapsed, whenever `label` is empty — a label-less stat leaves no blank line above the
-value), `actions`, `value-row`, `value`, `unit`, `trend`, `sub`, `spark`,
+value), `actions`, `value-row`, `value`, `value-skeleton` (the loading placeholder that replaces the value
+while `loading` is set), `unit`, `trend`, `sub`, `spark`,
 `caption`, `rows`, `row`, `row-label`, `row-value` — `[part="value"]` gets `aria-labelledby` pairing
 it with `[part="label"]`'s generated id whenever `label` is non-empty (so tabbing straight to the
 `exactValue`-focusable value still announces e.g. "Revenue $1.2K USD", including the visible unit,
@@ -1359,7 +1360,10 @@ from `columns`/`rows`. `error` — replaces the built-in failed-load state, incl
 button, while `error` is set. Left unfilled, the built-in `[part='error']` `<lr-empty>` renders as
 this slot's fallback content.
 
-**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `row-limit` (localized
+**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
+`barValue` cell's content and bar), `bar-value` (the cell's own content), `bar` (the decorative
+`aria-hidden` bar track), `bar-fill` (the filled portion, sized by the value's share of the column
+maximum), `row-limit` (localized
 notice when the assigned row collection exceeds admission capacity), `cell`, `more-button`, `sort-icon`
 (each sort indicator), `sort-icon-active` (the active chevron, rotated per `sortDir`),
 `sort-icon-inactive` (the muted bidirectional indicator under `sort-indicators="all"`), `reveal-columns-button`

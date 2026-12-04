@@ -689,7 +689,7 @@ the inherited `--width` and `--lr-dialog-width` remain compatibility fallbacks w
 `--size` nor `--lr-drawer-width` is set, and `--lr-dialog-max-width` remains an effective cap,
 falling back to the `size` property's own tier value (see Properties above) when unset.
 The other mapped/inherited aliases are `--backdrop-filter`, `--backdrop-color` (alias of `--lr-dialog-overlay-color`, which wins when both are set), `--spacing`, `--header-spacing`, `--body-spacing`,
-`--footer-spacing`, `--show-duration`, and `--hide-duration`. Lyra compatibility tokens remain:
+`--footer-spacing`, `--show-duration`, and `--hide-duration`. The inherited `--lr-dialog-heading-color` (default `inherit`) colours the header title. Lyra compatibility tokens remain:
 `--lr-drawer-width` (default `--lr-size-24rem`; used by
 `placement="start"|"end"`, capped at `100%`), `--lr-drawer-height` (default `--lr-size-24rem`;
 used by `placement="top"|"bottom"`), `--lr-drawer-enter-x` / `--lr-drawer-enter-y` (the panel's

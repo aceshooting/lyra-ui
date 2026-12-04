@@ -1628,7 +1628,7 @@ rendered point in two-dimensional screen space; an exact distance tie retains th
 target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
-- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, `{ zoomed, range? }`) — a user zoom or reset
+- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
   proposes a new x window while `zoomable` is set; `range: { startIndex, endIndex }` holds inclusive
   original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
   a controlling host can apply the window itself.
