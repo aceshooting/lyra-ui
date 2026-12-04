@@ -497,9 +497,10 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (!Object.hasOwn(component.properties, property)) { issue('compute.unknown', computePath, 'Computed property is not declared by the catalog.', unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to compute.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', computePath, 'URL sinks cannot be computed.', URL_SINK_HINT); continue; }
         const arg = object(computation) ? computation['arg'] : undefined;
-        const literal = object(arg) && Object.keys(arg).length === 1 && Object.hasOwn(arg, 'value');
-        const refs = Array.isArray(arg) ? arg : literal ? [] : [arg];
-        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || refs.length > 32 || !refs.every((item, index) => ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or a literal value.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, an array of up to 32 such references, or {"value": <literal>}.');
+        // A literal entry is exactly {"value": ...}; every other entry must be a complete reference.
+        const literal = (entry: JsonValue | undefined): boolean => object(entry) && Object.keys(entry).length === 1 && Object.hasOwn(entry, 'value');
+        const entries = Array.isArray(arg) ? arg : [arg];
+        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || entries.length > 32 || !entries.every((item, index) => literal(item) || ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or literal values.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, {"value": <literal>}, or an array of up to 32 entries mixing references and {"value": <literal>} entries.');
       }
     }
     if (value['action'] !== undefined) {

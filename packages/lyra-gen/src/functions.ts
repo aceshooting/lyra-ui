@@ -36,12 +36,34 @@ export class LyraGenFunctionRegistry {
 
 const numericArray: LyraGenSchema = { type: 'array', items: { type: 'number' }, maxItems: 2000 };
 const numberArgument: LyraGenSchema = { type: 'number' };
-/** Built-ins have finite input/output limits and never evaluate generated expressions. */
+const numberTuple = (length: number): LyraGenSchema => ({ type: 'array', items: { type: 'number' }, minItems: length, maxItems: length });
+/** Returns a finite result, or throws so the call fails with `function.failure` instead of leaking NaN or Infinity. */
+const finite = (value: number): number => {
+  if (!Number.isFinite(value)) throw new RangeError('Non-finite result.');
+  return value === 0 ? 0 : value;
+};
+/**
+ * Built-ins have finite input/output limits and never evaluate generated expressions. Arguments are
+ * finite JSON numbers; `multiply` takes 1 to 2000 factors, `percentOf` takes `[part, whole]` and returns
+ * `part / whole * 100`, and `clamp` takes `[value, min, max]`. Overflow, a zero `whole` and `min > max`
+ * fail the call.
+ */
 export function createDefaultFunctions(): LyraGenFunctionRegistry {
   return new LyraGenFunctionRegistry(new Map<string, LyraGenFunction>([
     ['formatNumber', { arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => new Intl.NumberFormat(locale).format(value as number) }],
     ['pluralCategory', { arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => new Intl.PluralRules(locale).select(value as number) }],
     ['sum', { arguments: numericArray, result: numberArgument, run: value => (value as readonly number[]).reduce((sum, next) => sum + next, 0) }],
-    ['count', { arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }]
+    ['count', { arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
+    ['multiply', { arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2000 }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
+    ['percentOf', { arguments: numberTuple(2), result: numberArgument, run: value => {
+      const [part, whole] = value as readonly [number, number];
+      if (whole === 0) throw new RangeError('Zero whole.');
+      return finite(part / whole * 100);
+    } }],
+    ['clamp', { arguments: numberTuple(3), result: numberArgument, run: value => {
+      const [number, minimum, maximum] = value as readonly [number, number, number];
+      if (minimum > maximum) throw new RangeError('Inverted bounds.');
+      return finite(Math.min(Math.max(number, minimum), maximum));
+    } }]
   ]));
 }

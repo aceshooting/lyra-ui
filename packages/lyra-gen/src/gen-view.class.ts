@@ -15,7 +15,7 @@ import { loadCatalogComponent } from './preload.js';
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
-import type { LyraGenCondition, LyraGenDataQuery, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
+import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
 
 export type LyraGenViewStatus = 'empty' | 'loading' | 'ready' | 'error' | 'interrupted';
@@ -164,6 +164,9 @@ const hasEntries = (record: Readonly<Record<string, string>> | undefined): boole
   for (const key in record) if (Object.hasOwn(record, key)) return true;
   return false;
 };
+/** A validated computation argument entry without a `source` is a literal `{ value }`. */
+type ComputationEntry = LyraGenValueRef | LyraGenLiteralArgument;
+const literalArgument = (entry: ComputationEntry): entry is LyraGenLiteralArgument => !('source' in entry);
 /** Whether preparing `node` reads a source in `changes` (repeat items are compared separately). */
 const readsChangedSource = (node: LyraGenNode, changes: SourceChanges): boolean => {
   // A query node's live references read its own query result instead of host live data.
@@ -178,7 +181,7 @@ const readsChangedSource = (node: LyraGenNode, changes: SourceChanges): boolean 
   if (node.checks?.some(reads)) return true;
   for (const key in node.computes) {
     const arg = node.computes[key]!.arg;
-    if (Array.isArray(arg) ? arg.some(reads) : !('value' in arg) && reads(arg as LyraGenValueRef)) return true;
+    if (Array.isArray(arg) ? (arg as readonly ComputationEntry[]).some(entry => !literalArgument(entry) && reads(entry)) : !literalArgument(arg as ComputationEntry) && reads(arg as LyraGenValueRef)) return true;
   }
   return false;
 };
@@ -282,7 +285,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * part. Without a provider, query nodes show their own props.
    */
   @property({ attribute: false }) queryProvider?: LyraGenQueryProvider;
-  /** Host pure-function registry for generated `computes`; defaults to the built-in bounded functions (formatNumber, pluralCategory, sum, count). */
+  /** Host pure-function registry for generated `computes`; defaults to the built-in bounded functions (formatNumber, pluralCategory, sum, count, multiply, percentOf, clamp). */
   @property({ attribute: false }) functions?: LyraGenFunctionRegistry;
   /**
    * A streaming preview from a progressive parser. It renders until the committed `document` for the
@@ -1008,7 +1011,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (node.checks?.some(check => !compare(resolve(check), check)) && Object.hasOwn(definition.properties, 'disabled')) values['disabled'] = true;
     for (const [propertyName, computation] of Object.entries(node.computes ?? {})) {
       const arg = computation.arg;
-      const argument: JsonValue | undefined = Array.isArray(arg) ? arg.map(entry => resolve(entry) ?? null) : 'value' in arg ? arg.value : resolve(arg as LyraGenValueRef);
+      const single = arg as ComputationEntry;
+      const argument: JsonValue | undefined = Array.isArray(arg) ? (arg as readonly ComputationEntry[]).map(entry => literalArgument(entry) ? entry.value : resolve(entry) ?? null) : literalArgument(single) ? single.value : resolve(single);
       if (argument === undefined) continue;
       const result = (this.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: this.effectiveLocale }, this.resolvedLimits);
       const schema = definition.properties[propertyName];

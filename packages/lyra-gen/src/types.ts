@@ -142,11 +142,17 @@ export interface LyraGenCondition extends LyraGenValueRef {
   /** Compared literal; `in` takes an array of at most 64 literals. */
   readonly value?: JsonValue;
 }
+/** A literal computation argument: exactly one `value` member. */
+export interface LyraGenLiteralArgument { readonly value: JsonValue }
 export interface LyraGenComputation {
   /** Name of a function in the host registry (`lr-gen-view.functions`). */
   readonly fn: string;
-  /** One argument reference, an array of references, or a literal `{ value }`. */
-  readonly arg: LyraGenValueRef | { readonly value: JsonValue } | readonly LyraGenValueRef[];
+  /**
+   * One argument reference, a literal `{ value }`, or an array of up to 32 entries mixing references
+   * and literals. An array reaches the function as one array in entry order; an unresolved reference
+   * entry becomes `null`.
+   */
+  readonly arg: LyraGenValueRef | LyraGenLiteralArgument | readonly (LyraGenValueRef | LyraGenLiteralArgument)[];
 }
 export interface LyraGenNodeAccessibility {
   readonly label?: string;

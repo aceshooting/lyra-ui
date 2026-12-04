@@ -13,3 +13,31 @@ test('named functions reject expressions, invalid locales, overflowing results a
   assert.equal(result.ok, false);
   assert.equal(JSON.stringify(result).includes('Private detail'), false);
 });
+
+test('multiply, percentOf and clamp are bounded, finite-number built-ins', () => {
+  const functions = createDefaultFunctions();
+  const call = (name: string, value: unknown) => functions.call({ name, arguments: value as never, locale: 'en' });
+  assert.deepEqual(call('multiply', [1250, 1.1]), { ok: true, value: 1250 * 1.1, diagnostics: [] });
+  assert.deepEqual(call('multiply', [-2, 3, 0.5]), { ok: true, value: -3, diagnostics: [] });
+  assert.deepEqual(call('percentOf', [25, 200]), { ok: true, value: 12.5, diagnostics: [] });
+  assert.deepEqual(call('percentOf', [-3, 4]), { ok: true, value: -75, diagnostics: [] });
+  assert.deepEqual(call('clamp', [15, 0, 10]), { ok: true, value: 10, diagnostics: [] });
+  assert.deepEqual(call('clamp', [-1, 0, 10]), { ok: true, value: 0, diagnostics: [] });
+  assert.deepEqual(call('clamp', [4, 4, 4]), { ok: true, value: 4, diagnostics: [] });
+  // Overflow, division by zero and contradictory bounds fail with a structured diagnostic, never NaN or Infinity.
+  for (const [name, value] of [
+    ['multiply', [Number.MAX_VALUE, 10]], ['multiply', []], ['multiply', [1, '2']], ['multiply', [1, null]],
+    ['percentOf', [1, 0]], ['percentOf', [0, 0]], ['percentOf', [Number.MAX_VALUE, Number.MIN_VALUE]], ['percentOf', [1]], ['percentOf', [1, 2, 3]],
+    ['clamp', [1, 10, 0]], ['clamp', [1, 2]], ['clamp', [1, 2, 3, 4]], ['clamp', [1, null, 3]],
+  ] as const) {
+    const result = call(name, value);
+    assert.equal(result.ok, false, `${name} ${JSON.stringify(value)}`);
+    assert.equal(typeof result.diagnostics[0]!.code, 'string');
+    assert.equal(result.diagnostics[0]!.severity, 'error');
+  }
+  assert.equal(call('multiply', Array.from({ length: 2001 }, () => 1)).ok, false);
+  assert.equal(call('multiply', [Number.NaN, 1]).ok, false);
+  assert.equal(call('clamp', [Number.POSITIVE_INFINITY, 0, 1]).ok, false);
+  const signed = call('multiply', [-0, 5]);
+  assert.equal(signed.ok && Object.is(signed.value, 0), true);
+});

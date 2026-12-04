@@ -232,6 +232,7 @@
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
@@ -1096,6 +1097,7 @@
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
@@ -1759,6 +1761,7 @@
         "LyraGenFieldPurpose": "types.d.ts#LyraGenFieldPurpose",
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
@@ -4029,7 +4032,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {
-      "hash": "505818ab06e05b7d62dd77fce1174079c4a2048ebb54b4fad916284b6da958fe",
+      "hash": "53b08e83553edeae1884bb4cc69f74ebc243f18a5de9652933f13a101189a49c",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCondition": {
@@ -4066,6 +4069,10 @@
     },
     "types.d.ts#LyraGenLimits": {
       "hash": "d5ad738d1e8bac2cd98cff72a08cc2fdf03d1953c55fe09b192c64b553190ef9",
+      "profile": "supported"
+    },
+    "types.d.ts#LyraGenLiteralArgument": {
+      "hash": "181e0e36ffca36c3666247e45d33dcbc79024d324605636afb50314e793b3151",
       "profile": "supported"
     },
     "types.d.ts#LyraGenMapSchema": {

@@ -38,6 +38,23 @@ test('computes call named host functions on referenced values for declared non-U
   assert.equal(code({ computes: { value: { fn: 'sum', arg: { source: 'state', pointer: '/unowned' } } } }), 'condition.unowned');
 });
 
+test('computation argument arrays mix state, live and literal entries under the same bounds', () => {
+  assert.equal(code({ computes: { value: { fn: 'multiply', arg: [{ source: 'state', pointer: '/mode' }, { value: 1250 }] } } }), undefined);
+  assert.equal(code({ computes: { value: { fn: 'clamp', arg: [{ source: 'live', pointer: '/x' }, { value: 0 }, { value: { nested: [1, 'two', null] } }] } } }), undefined);
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: [{ value: 1 }, { value: 2 }] } } }), undefined);
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: Array.from({ length: 32 }, (_, index) => index % 2 ? { value: index } : { source: 'live', pointer: `/n/${index}` }) } } }), undefined);
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: Array.from({ length: 33 }, (_, index) => ({ value: index })) } } }), 'compute.invalid');
+  // A literal entry holds exactly one member; anything else must be a complete reference.
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: [{ value: 1, extra: true }] } } }), 'compute.invalid');
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: [{ source: 'live' }] } } }), 'compute.invalid');
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: [{ value: 1 }, 7] } } }), 'compute.invalid');
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: [{ value: 1 }, { source: 'state', pointer: '/unowned' }] } } }), 'condition.unowned');
+  const invalid = validateView(view({ computes: { value: { fn: 'sum', arg: [{ value: 1 }, { source: 'item', pointer: '/x' }] } } }), catalog);
+  assert.equal(invalid.ok, false);
+  assert.deepEqual(invalid.diagnostics.map(item => [item.code, item.path]), [['compute.invalid', '/root/children/1/computes/value']]);
+  assert.equal(typeof invalid.diagnostics[0]!.hint, 'string');
+});
+
 test('per-node accessibility is bounded, names roles through their own property and never hides interactive roles', () => {
   const named: LyraGenCatalog = { ...catalog, components: { ...catalog.components, chart: { tag: 'figure', properties: { label: { type: 'string', maxLength: 64 } }, accessibleName: { required: true, properties: ['label'] } } } };
   const check = (node: Record<string, unknown>): string | undefined => { const result = validateView(view(node), named); return result.ok ? undefined : result.diagnostics[0]!.code; };

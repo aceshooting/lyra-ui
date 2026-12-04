@@ -74,7 +74,8 @@ and `insert` (`{ op: 'insert', parentId, node, before? | after? }`, appended whe
 adding a panel never restates its siblings. Reassigning `.bindingState` replaces local state, so do
 not replay an old value over newer edits. A node's `reads` shows owned state in another node's
 property (slider value driving a gauge) without a new revision, and `liveReads` shows host-published
-`.liveData` (streamed metrics) the same way. `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
+`.liveData` (streamed metrics) the same way. For what-if math, `computes` mixes references and literal
+`{ value }` entries in one argument array (`multiply`, `percentOf`, `clamp`, `sum` built-ins). `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
 live-dashboard roles (a titled `panel` card readers can maximize and restore, its maximize and
 collapse controls set only by `dashboardCatalog(base, { panel })`; gauge, sparkline, progress, funnel, tabs, timeline, series-chart, treemap,
 sankey, heatmap, data-grid, time-range, filter-bar and more); `mapCatalog(base, { mapStyle })` adds a

@@ -188,3 +188,12 @@ test('one role reference preserves generation limits and examples without invoki
   assert.equal(((props['datasets'] as JsonObject)['items'] as JsonObject)['additionalProperties'], false);
   assert.deepEqual(describeCatalogRole(catalog, 'filter-bar')['bindings'], ['value']);
 });
+
+test('the JSON Schema lets a computation argument array mix references and literal values', () => {
+  const inline = exportCatalogJsonSchema(initialCatalog, { inline: true }) as { $defs: Record<string, { properties?: Record<string, JsonValue> }> };
+  const computes = Object.values(inline.$defs).map(definition => definition.properties?.['computes']).find(member => member !== undefined) as { properties: Record<string, { properties: { arg: { anyOf: JsonValue[] } } }> };
+  const arg = Object.values(computes.properties)[0]!.properties.arg;
+  const list = arg.anyOf.find(option => (option as { type?: string }).type === 'array') as { maxItems: number; items: { anyOf: { required: string[] }[] } };
+  assert.equal(list.maxItems, 32);
+  assert.deepEqual(list.items.anyOf.map(option => option.required), [['source', 'pointer'], ['value']]);
+});

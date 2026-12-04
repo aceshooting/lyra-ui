@@ -118,6 +118,38 @@ describe('generated view conditions and computed values', () => {
   });
 });
 
+describe('generated what-if computations', () => {
+  it('mixes a bound slider value with literals through multiply, percentOf and clamp', async () => {
+    const whatIfCatalog = createCatalog({ id: 'what-if', version: '1', components: {
+      stack: { tag: 'div', properties: {}, children: true },
+      picker: { tag: 'gen-query-picker', properties: { value: { type: 'number' }, label: { type: 'string', maxLength: 64 } }, accessibleName: { required: true, properties: ['label'] }, bindings: { value: { event: 'change', property: 'value' } } },
+      total: { tag: 'gen-query-total', properties: { value: { type: 'number', minimum: -1e9, maximum: 1e9 } } },
+    } });
+    const compute = (id: string, fn: string, arg: unknown): unknown => ({ id, type: 'total', props: { value: -1 }, computes: { value: { fn, arg } } });
+    const factor = { source: 'state', pointer: '/factor' };
+    const document = { version: '1', catalog: { id: 'what-if', version: '1' }, surfaceId: 'what-if', revision: 0, root: { id: 'root', type: 'stack', children: [
+      { id: 'factor', type: 'picker', props: { label: 'Growth factor', value: 2 }, bindings: { value: '/factor' } },
+      compute('projected', 'multiply', [factor, { value: 1250 }]),
+      compute('share', 'percentOf', [{ value: 50 }, factor]),
+      compute('capped', 'clamp', [factor, { value: 0 }, { value: 3 }]),
+    ] } } as LyraGenView;
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view lang="en" .catalog=${whatIfCatalog} .document=${document}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    const value = (id: string): unknown => (element.elementForNode(id) as Total).value;
+    expect([value('projected'), value('share'), value('capped')]).to.deep.equal([2500, 2500, 2]);
+    const picker = element.elementForNode('factor') as unknown as { value: unknown } & HTMLElement;
+    picker.value = 4;
+    picker.dispatchEvent(new Event('change'));
+    await waitUntil(() => value('projected') === 5000, 'recomputed from the edited state');
+    expect([value('share'), value('capped')]).to.deep.equal([1250, 3]);
+    // Division by zero fails the call, so the node keeps its own props instead of showing Infinity.
+    picker.value = 0;
+    picker.dispatchEvent(new Event('change'));
+    await waitUntil(() => value('projected') === 0, 'recomputed at zero');
+    expect([value('share'), value('capped')]).to.deep.equal([-1, 0]);
+  });
+});
+
 describe('generated view per-node accessibility', () => {
   it('maps label, description, live and hidden onto the rendered element', async () => {
     const a11yCatalog = createCatalog({ id: 'a11y', version: '1', components: {
