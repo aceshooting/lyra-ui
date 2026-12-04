@@ -176,9 +176,12 @@ const coreRawBudget = {
   // the scatter colour scale, split-panel stacking, lazy details bodies, help triggers, the
   // lite-chart fixes, per-item segmented names and the number-input decimal separator bring it to
   // 6,409,647 raw bytes across the same 13 files; the ceiling is the next 64-byte boundary.
-  reviewedCoreMeasurementBytes: 6_409_647,
+  // The lite-chart zoom window and overview, table data bars, card and widget label-end slots,
+  // the stat and lite-chart loading states and the style-panel fallbacks bring the same 13-file
+  // graph to 6,443,437 raw bytes; the ceiling is the next 64-byte boundary, 6,443,456.
+  reviewedCoreMeasurementBytes: 6_443_437,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 17,
+  selectedRegressionHeadroomBytes: 19,
 };
 
 /**
