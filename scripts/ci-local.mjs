@@ -485,8 +485,12 @@ function git(args, cwd = repositoryRoot) {
   return result.stdout;
 }
 
-/** Shell that creates a detached worktree of HEAD carrying the working tree's uncommitted state. */
-function snapshotCommand(directory) {
+/**
+ * Shell that creates a detached worktree of HEAD carrying the working tree's uncommitted state.
+ * The repository root and snapshot directory reach the shell only as the `CI_LOCAL_REPOSITORY`
+ * and `CI_LOCAL_SNAPSHOT` environment variables, never as text spliced into the script.
+ */
+function snapshotCommand() {
   const changed = git(['diff', '--name-only', '--no-renames', '-z', 'HEAD']).split('\0').filter(Boolean);
   // A dotfile at the root that git does not know (an install stamp, an editor lock) is host state,
   // not source under test.
@@ -498,18 +502,18 @@ function snapshotCommand(directory) {
   const lines = [
     'set -euo pipefail',
     // A rerun into the same directory replaces whatever an interrupted run left there.
-    `git -C ${quote(repositoryRoot)} worktree remove --force ${quote(directory)} >/dev/null 2>&1 || true`,
-    `rm -rf ${quote(directory)}`,
-    `git -C ${quote(repositoryRoot)} worktree prune`,
-    `git -C ${quote(repositoryRoot)} worktree add --detach ${quote(directory)} HEAD >/dev/null`,
+    'git -C "$CI_LOCAL_REPOSITORY" worktree remove --force "$CI_LOCAL_SNAPSHOT" >/dev/null 2>&1 || true',
+    'rm -rf -- "$CI_LOCAL_SNAPSHOT"',
+    'git -C "$CI_LOCAL_REPOSITORY" worktree prune',
+    'git -C "$CI_LOCAL_REPOSITORY" worktree add --detach "$CI_LOCAL_SNAPSHOT" HEAD >/dev/null',
   ];
   if (present.length > 0) {
-    lines.push(`(cd ${quote(repositoryRoot)} && printf '%s\\0' ${present.map(quote).join(' ')} | xargs -0 cp --parents -a -t ${quote(directory)})`);
+    lines.push(`(cd "$CI_LOCAL_REPOSITORY" && printf '%s\\0' ${present.map(quote).join(' ')} | xargs -0 cp --parents -a -t "$CI_LOCAL_SNAPSHOT")`);
   }
-  for (const path of removed) lines.push(`rm -f ${quote(join(directory, path))}`);
+  for (const path of removed) lines.push(`rm -f -- "$CI_LOCAL_SNAPSHOT"/${quote(path)}`);
   // The snapshot's own index records the overlay, so a regenerate-and-diff there compares against
   // exactly the content under test.
-  lines.push(`cd ${quote(directory)} && git add -A`);
+  lines.push('cd "$CI_LOCAL_SNAPSHOT" && git add -A');
   lines.push('pnpm install --frozen-lockfile --prefer-offline >/dev/null');
   return lines.join('\n');
 }
@@ -525,10 +529,23 @@ function parseArguments(argv) {
     if (argument === '--list') options.list = true;
     else if (argument === '--fail-fast') options.failFast = true;
     else if (argument === '--keep-worktrees') options.keepWorktrees = true;
-    else if (argument === '--only') options.only = new RegExp(argv[++index] ?? '');
+    else if (argument === '--only') options.only = jobMatcher(argv[++index] ?? '');
     else throw new Error(`ci-local: unknown argument ${argument}`);
   }
   return options;
+}
+
+/**
+ * Matcher for `--only`: job-id names separated by `|` or `,`, each matching job ids that start with
+ * it, optionally wrapped as `^(a|b)` (the regex spelling earlier runs used, which means the same).
+ * A name ending in `$` matches only that exact id. Plain text, never compiled as a regex.
+ */
+export function jobMatcher(pattern) {
+  const names = pattern.trim().replace(/^\^/u, '').replace(/^\((.*)\)$/u, '$1')
+    .split(/[|,]/u).map((name) => name.trim()).filter(Boolean);
+  return {
+    test: (id) => names.some((name) => (name.endsWith('$') ? id === name.slice(0, -1) : id.startsWith(name))),
+  };
 }
 
 /** Keeps the jobs matching `pattern` plus everything they need. */
@@ -624,9 +641,11 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
     const log = join(logDirectory, `${job.id.replace(/[^A-Za-z0-9._-]+/gu, '_')}.log`);
     let command = job.command;
     let cwd = workspaces[job.workspace];
+    let snapshotEnvironment = {};
     if (job.snapshot) {
       createdSnapshots.push(workspaces[job.snapshot]);
-      command = `${snapshotCommand(workspaces[job.snapshot])}\ncd '${workspaces[job.snapshot]}'\n${job.command}`;
+      command = `${snapshotCommand()}\ncd "$CI_LOCAL_SNAPSHOT"\n${job.command}`;
+      snapshotEnvironment = { CI_LOCAL_REPOSITORY: repositoryRoot, CI_LOCAL_SNAPSHOT: workspaces[job.snapshot] };
       cwd = repositoryRoot;
     }
     const port = nextPort;
@@ -641,6 +660,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
         ...environment, CI: 'true', WTR_PORT: String(port),
         TOKIO_WORKER_THREADS: String(Math.max(2, cores)), RAYON_NUM_THREADS: String(Math.max(2, cores)),
         UV_THREADPOOL_SIZE: String(Math.max(4, cores)),
+        ...snapshotEnvironment,
         ...Object.fromEntries(Object.entries(job.env).map(([name, value]) => [name, value.replaceAll(RUN_DIRECTORY, runDirectory)])),
       },
       stdio: ['ignore', 'pipe', 'pipe'],

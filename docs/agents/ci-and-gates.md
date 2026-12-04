@@ -547,7 +547,8 @@ companion tarballs (packed from the main build, as CI's job downloads it). Brows
 sans-serif to resolve to DejaVu, as CI pins it; the run refuses to start otherwise. A job
 that exceeds three times its cost or whose process tree uses no CPU for two minutes is killed and
 reported by name; every job log, `timings.jsonl` and a failure summary stay in that directory.
-`--list` prints the plan, `--only <regex>` runs matching jobs plus their dependencies,
+`--list` prints the plan, `--only <names>` runs the jobs whose ids start with one of the `|`- or `,`-separated names (a
+trailing `$` means an exact id; plain text, not a regex) plus their dependencies,
 `--fail-fast` stops scheduling at the first failure. On hosts of 48 or more cores coverage shards
 run four pages each and Firefox's platform suite six shards (`CI_LOCAL_COVERAGE_PAGES`,
 `CI_LOCAL_FIREFOX_SHARDS`), so shard numbers differ from CI's there. It needs the Playwright

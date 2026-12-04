@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  blockedJobs, ciJobs, criticalPathRanks, hostCores, parseCpuMax, pickReady, selectJobs, treePids, validateJobs,
+  blockedJobs, ciJobs, criticalPathRanks, hostCores, jobMatcher, parseCpuMax, pickReady, selectJobs, treePids, validateJobs,
 } from './ci-local.mjs';
 import { buildLintInventory, readPackageScripts } from '../packages/lyra-ui/scripts/lint-ci-shard.mjs';
 
@@ -64,6 +64,15 @@ test('process trees follow parent links, including detached descendants', () => 
 test('selection keeps the dependencies of every selected job', () => {
   const jobs = [job('build'), job('coverage:1', { needs: ['build'] }), job('lint:1', { needs: ['snapshot'] }), job('snapshot')];
   assert.deepEqual(selectJobs(jobs, /^coverage/u).map(({ id }) => id), ['build', 'coverage:1']);
+});
+
+test('--only names jobs by prefix or exact id without compiling a regex', () => {
+  const ids = ['build', 'lint:1', 'lint-extra', 'snapshot:lint', 'coverage:1'];
+  const pick = (pattern) => ids.filter((id) => jobMatcher(pattern).test(id));
+  assert.deepEqual(pick('^(build|lint)'), ['build', 'lint:1', 'lint-extra']);
+  assert.deepEqual(pick('coverage, snapshot:lint'), ['snapshot:lint', 'coverage:1']);
+  assert.deepEqual(pick('lint:1$|build$'), ['build', 'lint:1']);
+  assert.deepEqual(pick('.*'), []);
 });
 
 test('the catalogue is a valid graph that schedules every lint inventory command', async () => {
