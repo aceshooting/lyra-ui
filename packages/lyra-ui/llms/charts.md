@@ -1275,9 +1275,9 @@ instead of 10,000, because the overview is bucketed and the plot and table sampl
 window; `appendData()` uses the same bound. Past it, and on charts that cannot zoom, the `limit`
 notice says which end was dropped: `liteChartInputLimitFirst` ("...the last entries were dropped")
 normally, `liteChartInputLimitLast` ("...the earliest entries were dropped") under
-`follow-latest`, which keeps the newest. Turning `zoomable`, `with-overview` or `follow-latest` on
-or off re-admits the last assigned arrays while the host still holds them. While the chart can
-zoom, a sampled window's `data-truncation` notice is the quiet hint `liteChartZoomSampled` ("The
+`follow-latest` or `time-axis`, which keep the newest. Turning `zoomable`, `with-overview`,
+`follow-latest` or `time-axis` on or off re-admits the last assigned arrays while the host still
+holds them. While the chart can zoom, a sampled window's `data-truncation` notice is the quiet hint `liteChartZoomSampled` ("The
 chart and its data table show a sample of this range. Zoom in to see every point.", marked
 `data-hint` and not announced) instead of the sampling warning; it disappears once the window fits
 `maxRecords`. `maxRecords` does not scale with the plot width.
@@ -1644,8 +1644,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   collection. `labels` keeps its first 10,000 entries; each series keeps its first 10,000 values,
   fewer when more than four series share the 45,000-value bound, so a long series is shortened
   rather than dropped (200,000 per array while `zoomable` or `with-overview`, and the newest
-  entries under `follow-latest`; see Long histories). A localized `limit` notice says which end was
-  dropped, separately from the `data-truncation` rendering notice.
+  entries under `follow-latest` or `time-axis`; see Long histories). A localized `limit` notice
+  says which end was dropped, separately from the `data-truncation` rendering notice.
 - `minBarHeight?: number` (attribute `min-bar-height`) — optional minimum visible bar height for
   small non-zero values; finite input is capped at 1,000,000px before derived SVG geometry is
   calculated. Authored floors can exceed the available plot height. Linear and logarithmic stacks

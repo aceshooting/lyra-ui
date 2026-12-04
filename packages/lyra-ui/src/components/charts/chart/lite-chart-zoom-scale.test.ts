@@ -72,6 +72,20 @@ describe('lr-lite-chart long histories', () => {
     expect(text(part(chart, 'limit'))).to.equal(NEWEST_KEPT);
   });
 
+  it('keeps the newest entries of an over-long input on a time axis', async () => {
+    const labels = categories(10_003);
+    const datasets = [series(10_003)];
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" style="width:400px"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    expect(chart.labels[0]).to.equal('C0');
+    chart.timeAxis = 'day';
+    await chart.updateComplete;
+    expect(chart.labels.length).to.equal(10_000);
+    expect(chart.labels[0]).to.equal('C3');
+    expect(chart.datasets[0]!.data.at(-1)).to.equal(10_002);
+    expect(text(part(chart, 'limit'))).to.equal(NEWEST_KEPT);
+  });
+
   it('keeps the first 10,000 entries of a chart that cannot zoom (unset regression)', async () => {
     const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" style="width:400px"
       .labels=${categories(10_005)} .datasets=${[series(10_005)]}></lr-lite-chart>`);

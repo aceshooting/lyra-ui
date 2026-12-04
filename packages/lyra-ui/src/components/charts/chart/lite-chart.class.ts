@@ -784,7 +784,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   ]);
 
   // `datasets` snapshots in its own setter, after trimming any series past the shared bound.
-  // `labels` too: its admission bound follows `zoomable`/`with-overview`/`follow-latest`.
+  // `labels` too: its admission bound follows `zoomable`/`with-overview`/`follow-latest`/`time-axis`.
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'categoryBands',
     'annotations',
@@ -1068,8 +1068,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /**
    * Category labels for the x axis, aligned by index with each series' `data`. Property-only; assign
    * a new array after changes. A bounded, clone-owned readonly snapshot of at most 10,000 labels, or
-   * 200,000 while the chart is `zoomable` or `with-overview` (see `datasets`); `follow-latest`
-   * keeps the newest labels of a longer array instead of the first ones.
+   * 200,000 while the chart is `zoomable` or `with-overview` (see `datasets`); `follow-latest` or
+   * `time-axis` keeps the newest labels of a longer array instead of the first ones.
    */
   @property({ attribute: false })
   get labels(): readonly string[] {
@@ -1098,9 +1098,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * A `zoomable` or `with-overview` chart holds a long history instead: up to 200,000 values per
    * series and 1,000,000 across all series (about 8 MB of numbers, plus the labels), because its
    * overview is bucketed and its plot and table sample only the shown window. Wherever a bound
-   * still applies, `follow-latest` keeps the newest values instead of the first ones, and the
-   * `limit` notice says which end was dropped. Turning these modes on or off re-admits the last
-   * assigned arrays while the host still holds them.
+   * still applies, `follow-latest` or `time-axis` keeps the newest values instead of the first
+   * ones, and the `limit` notice says which end was dropped. Turning these modes on or off
+   * re-admits the last assigned arrays while the host still holds them.
    */
   @property({ attribute: false })
   get datasets(): readonly LyraLiteChartSeries[] {
@@ -1121,7 +1121,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Whether the current modes admit a long history, and which end of a longer input they keep. */
   private inputAdmissionMode(): { long: boolean; retain: 'oldest' | 'newest'; key: string } {
     const long = this.zoomable || this.withOverview;
-    const retain = this.followLatest ? 'newest' : 'oldest';
+    // Follow-latest and a time axis read the input as a chronology, so its newest end is the one kept.
+    const retain = this.followLatest || this.timeAxis ? 'newest' : 'oldest';
     return { long, retain, key: `${long}:${retain}` };
   }
 
@@ -1164,7 +1165,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.rememberOversized('datasets', value, exceedsShortSeriesBound(value));
   }
 
-  /** Re-admits over-long inputs after `zoomable`, `with-overview` or `follow-latest` changed their bound. */
+  /** Re-admits over-long inputs after `zoomable`, `with-overview`, `follow-latest` or `time-axis`
+   *  changed their bound. */
   private readmitInputs(): void {
     if (!this.oversizedInputs.size || this.inputAdmissionMode().key === this.inputAdmission) return;
     for (const name of ['labels', 'datasets'] as const) {
@@ -1404,7 +1406,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  is exactly `0`. Missing values follow nullStyle. Default
    *  `false` keeps a zero-height but focusable/titled bar. */
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
-  /** Draw locale-formatted UTC calendar ticks on prepared line series with epoch-millisecond x coordinates. */
+  /** Draw locale-formatted UTC calendar ticks on prepared line series with epoch-millisecond x coordinates.
+   *  It also marks the input as a chronology: an over-long `labels`/`datasets` array keeps its newest
+   *  entries instead of the first ones. */
   @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
   /** IANA time zone, or `local` for the browser's zone, in which `timeAxis` ticks fall on hour, day
    * and month boundaries and in which tick labels and the default time readout are formatted.
@@ -2361,7 +2365,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest')) this.readmitInputs();
+    if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest') || changed.has('timeAxis')) this.readmitInputs();
     this.refreshPreparedModel();
     // Native SVG titles depend on subscription state. Prepare transitions before rendering so
     // the controller's synchronous notification joins this update; geometry refresh stays below
