@@ -752,7 +752,9 @@ export interface LyraComponentTypeMap {
       | 'lr-close-request'
       | 'lr-hide'
       | 'lr-show';
-    cssNames:       | '--lr-alert-bg'
+    cssNames:       | '--lr-alert-actions-gap'
+      | '--lr-alert-actions-message-min-size'
+      | '--lr-alert-bg'
       | '--lr-alert-border-color'
       | '--lr-alert-close-active-bg'
       | '--lr-alert-close-hover-bg'
@@ -1649,6 +1651,7 @@ export interface LyraComponentTypeMap {
       | 'hintMode'
       | 'items'
       | 'label'
+      | 'labelWrap'
       | 'locale'
       | 'max'
       | 'selectable'
@@ -1669,6 +1672,7 @@ export interface LyraComponentTypeMap {
       | '--lr-overlay-surface';
     attributeAliases: {
       'hint-mode'?: LyraBarList['hintMode'];
+      'label-wrap'?: LyraBarList['labelWrap'];
     };
   };
   'lr-box-plot': {
@@ -1817,6 +1821,7 @@ export interface LyraComponentTypeMap {
     events: {};
     eventNames: never;
     cssNames:       | '--lr-breadcrumb-current-color'
+      | '--lr-breadcrumb-current-font-weight'
       | '--lr-breadcrumb-item-active-bg'
       | '--lr-breadcrumb-item-color'
       | '--lr-breadcrumb-item-hover-color'
@@ -2259,7 +2264,9 @@ export interface LyraComponentTypeMap {
     events: LyraCalloutEventMap;
     eventNames:       | 'lr-close'
       | 'lr-close-request';
-    cssNames:       | '--lr-callout-bg'
+    cssNames:       | '--lr-callout-actions-gap'
+      | '--lr-callout-actions-message-min-size'
+      | '--lr-callout-bg'
       | '--lr-callout-border-color'
       | '--lr-callout-close-hover-bg'
       | '--lr-callout-color'
@@ -2306,6 +2313,7 @@ export interface LyraComponentTypeMap {
       | '--lr-card-border-color'
       | '--lr-card-filled-bg'
       | '--lr-card-filled-outlined-bg'
+      | '--lr-card-filled-quiet-text-mix'
       | '--lr-card-interactive-active-border-color'
       | '--lr-card-interactive-active-overlay'
       | '--lr-card-interactive-hover-border-color'
@@ -4154,6 +4162,10 @@ export interface LyraComponentTypeMap {
       | '--lr-context-meter-legend-color'
       | '--lr-context-meter-legend-font-size'
       | '--lr-context-meter-legend-gap'
+      | '--lr-context-meter-legend-item-padding'
+      | '--lr-context-meter-legend-item-radius'
+      | '--lr-context-meter-legend-item-selected-background'
+      | '--lr-context-meter-legend-item-selected-color'
       | '--lr-context-meter-legend-swatch-radius'
       | '--lr-context-meter-legend-swatch-size'
       | '--lr-context-meter-legend-value-font-weight'
@@ -5192,6 +5204,7 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-body-overflow'
       | '--lr-dialog-divider-color'
       | '--lr-dialog-header-border'
+      | '--lr-dialog-heading-color'
       | '--lr-dialog-heading-font-family'
       | '--lr-dialog-heading-font-size'
       | '--lr-dialog-heading-font-weight'
@@ -5764,6 +5777,7 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-body-overflow'
       | '--lr-dialog-divider-color'
       | '--lr-dialog-header-border'
+      | '--lr-dialog-heading-color'
       | '--lr-dialog-heading-font-family'
       | '--lr-dialog-heading-font-size'
       | '--lr-dialog-heading-font-weight'
@@ -12096,6 +12110,7 @@ export interface LyraComponentTypeMap {
       | 'locale'
       | 'nextInMs'
       | 'paused'
+      | 'pauseWhenHidden'
       | 'strings'
       | 'withRefresh',
       {}
@@ -12124,6 +12139,7 @@ export interface LyraComponentTypeMap {
       | '--lr-poll-status-refresh-hover-color';
     attributeAliases: {
       'next-in-ms'?: LyraPollStatus['nextInMs'];
+      'pause-when-hidden'?: LyraPollStatus['pauseWhenHidden'];
       'with-refresh'?: LyraPollStatus['withRefresh'];
     };
   };
@@ -15378,6 +15394,7 @@ export interface LyraComponentTypeMap {
       | '--lr-scroll-fade-size'
       | '--lr-tab-group-active-bg'
       | '--lr-tab-group-active-color'
+      | '--lr-tab-group-body-overflow'
       | '--lr-tab-group-hover-color'
       | '--lr-tab-group-indicator-color'
       | '--lr-tab-group-nav-bg'
@@ -15542,6 +15559,7 @@ export interface LyraComponentTypeMap {
       | '--lr-table-cell-color'
       | '--lr-table-cell-editor-border-color'
       | '--lr-table-cell-editor-focus-border-color'
+      | '--lr-table-cell-editor-radius'
       | '--lr-table-cell-line-height'
       | '--lr-table-cell-link-color'
       | '--lr-table-cell-link-font-weight'

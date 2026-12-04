@@ -114,7 +114,7 @@ export const styles = css`
      wrapping, so the host needs no size containment (which would collapse a shrink-to-fit host). */
   [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); min-inline-size: 0; }
   :host([closable]) [part='body'] { align-self: stretch; }
-  [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, 14rem); min-inline-size: 0; overflow-wrap: break-word; }
+  [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, var(--lr-size-14rem)); min-inline-size: 0; overflow-wrap: break-word; }
   [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; }
   [part='actions'][hidden] { display: none; }
   /* Beside a close control the row is at least that control tall. The content stretches to the row

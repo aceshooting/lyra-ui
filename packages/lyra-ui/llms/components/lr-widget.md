@@ -226,6 +226,9 @@ widgets on one dashboard expose distinguishable controls.
 
 **Known gotchas:**
 
+- entering fullscreen records the document and every scrolling ancestor's position (shadow roots
+  included); leaving restores them with `behavior: 'instant'`, so a page that reflows behind the
+  top layer does not strand the reader elsewhere. The slotted content's own scroll is untouched.
 - a reconnect that preserves the same element instance (e.g. a drag-and-drop reparent) resumes its
   shared overlay registration and re-acquires the scroll lock if `fullscreen` was still `true`
   across the move — `disconnectedCallback`/`connectedCallback` fire back-to-back with no update in

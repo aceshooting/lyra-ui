@@ -168,7 +168,7 @@ export const styles = css`
     display: none;
   }
   [part='message'] {
-    flex: 1 1 var(--lr-alert-actions-message-min-size, 14rem);
+    flex: 1 1 var(--lr-alert-actions-message-min-size, var(--lr-size-14rem));
     min-inline-size: 0;
     overflow-wrap: anywhere;
     unicode-bidi: plaintext;

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-card-outlined-bg`, `--lr-card-shadow`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -133,6 +133,9 @@ restating a surface — defaults to `var(--lr-color-surface)`, mirroring `<lr-de
 `--lr-card-interactive-hover-border-color`, `--lr-card-interactive-active-border-color`, and
 `--lr-card-interactive-active-overlay`. They inherit from ancestors and fall back to the exact
 former brand and active-mix values when unset.
+Inside `filled` and `filled-outlined` cards `--lr-color-text-quiet` is re-scoped for the tinted ground (mixed
+toward `--lr-color-text` by `--lr-card-filled-quiet-text-mix`, default `40%`), so quiet captions, segmented
+labels and legends keep AA contrast in every look, light and dark, without per-component colour overrides.
 `--lr-card-body-padding` pads the body alone (`--spacing` also moves the header, footer and gaps). `--lr-card-border-color` colours the OUTER border only (falling back to `--border-color`, then the
 tiers above): `--border-color` also recolours the header and footer dividers and, being inherited,
 reaches a nested `lr-data-grid`, which `--lr-card-border-color` does not. A card inside a wrapping

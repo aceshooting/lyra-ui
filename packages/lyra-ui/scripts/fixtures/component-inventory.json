@@ -5762,6 +5762,10 @@
             "deprecated": null
           },
           {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
             "name": "icon",
             "deprecated": null
           }
@@ -5806,7 +5810,15 @@
         ],
         "parts": [
           {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
             "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "body",
             "deprecated": null
           },
           {
@@ -5827,6 +5839,18 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-alert-actions-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-alert-actions-message-min-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "14rem"
+          },
           {
             "name": "--lr-alert-bg",
             "deprecated": null,
@@ -14933,6 +14957,16 @@
             "default": ""
           },
           {
+            "name": "label-wrap",
+            "property": "labelWrap",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -15012,6 +15046,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "labelWrap",
+            "attribute": "label-wrap",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -16630,6 +16674,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-text-quiet)"
+          },
+          {
+            "name": "--lr-breadcrumb-current-font-weight",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-weight-semibold)"
           },
           {
             "name": "--lr-breadcrumb-item-active-bg",
@@ -21243,6 +21293,10 @@
             "deprecated": null
           },
           {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
             "name": "heading",
             "deprecated": null
           },
@@ -21268,7 +21322,15 @@
         ],
         "parts": [
           {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
             "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "body",
             "deprecated": null
           },
           {
@@ -21301,6 +21363,18 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-callout-actions-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-callout-actions-message-min-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "14rem"
+          },
           {
             "name": "--lr-callout-bg",
             "deprecated": null,
@@ -21876,6 +21950,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-card-filled-quiet-text-mix",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "40%"
           },
           {
             "name": "--lr-card-interactive-active-border-color",
@@ -42793,6 +42873,28 @@
             "default": "var(--lr-space-2xs) var(--lr-space-s)"
           },
           {
+            "name": "--lr-context-meter-legend-item-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-context-meter-legend-item-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-context-meter-legend-item-selected-background",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-context-meter-legend-item-selected-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-context-meter-legend-swatch-radius",
             "deprecated": null,
             "hasDefault": true,
@@ -55706,6 +55808,12 @@
             "default": "var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)"
           },
           {
+            "name": "--lr-dialog-heading-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
             "name": "--lr-dialog-heading-font-family",
             "deprecated": null,
             "hasDefault": true,
@@ -61384,6 +61492,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)"
+          },
+          {
+            "name": "--lr-dialog-heading-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
           },
           {
             "name": "--lr-dialog-heading-font-family",
@@ -130388,6 +130502,16 @@
             "hasDefault": false
           },
           {
+            "name": "pause-when-hidden",
+            "property": "pauseWhenHidden",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "paused",
             "property": "paused",
             "type": "boolean",
@@ -130441,6 +130565,16 @@
           {
             "name": "paused",
             "attribute": "paused",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "pauseWhenHidden",
+            "attribute": "pause-when-hidden",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -167393,6 +167527,12 @@
             "default": "var(--lr-tab-group-hover-color, var(--lr-color-text))"
           },
           {
+            "name": "--lr-tab-group-body-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-tab-group-hover-color",
             "deprecated": null,
             "hasDefault": true,
@@ -169546,6 +169686,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-table-cell-editor-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius-xs)"
           },
           {
             "name": "--lr-table-cell-line-height",

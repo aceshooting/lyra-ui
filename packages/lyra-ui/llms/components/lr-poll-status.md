@@ -39,6 +39,11 @@ shows both inactive and refreshing states.
 - `active: boolean = true` (reflected) — whether the poll cycle is running at all.
 - `paused: boolean = false` (reflected) — user-toggled pause; while `true`, the countdown display
   freezes and automatic `lr-poll-due` events are suppressed.
+- `pauseWhenHidden: boolean = false` (attribute `pause-when-hidden`, reflected) — suspends the countdown and
+  every automatic `lr-poll-due` while `document.visibilityState` is `hidden`, so a background tab stops
+  hitting the API. The deadline keeps its wall-clock schedule: on return an overdue deadline fires
+  `lr-poll-due` immediately, otherwise the countdown resumes. Meanwhile the countdown reads "Paused" and
+  `[part="base"]` carries `data-visibility-paused`; the user `paused` toggle is untouched.
 - `withRefresh: boolean = false` (attribute `with-refresh`, reflected) — show a built-in manual
   refresh action beside the pause control. It stays available while paused and is disabled while
   inactive.

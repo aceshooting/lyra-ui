@@ -38,7 +38,7 @@ export const LOCALE_ENDONYMS: Readonly<Record<string, string>> = Object.freeze({
   'kk': 'қазақ тілі',
   'kn': 'ಕನ್ನಡ',
   'ko': '한국어',
-  'lah': 'Western Panjabi',
+  'lah': 'پنجابی',
   'ln': 'lingála',
   'lt': 'lietuvių',
   'lv': 'latviešu',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 10 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -59,9 +59,12 @@ When accepted close or a direct `open = false` write removes the focused close a
 to the nearest available composed action. Vetoed close and newer external focus are preserved.
 
 **Slots:** default message, `heading` (rendered alongside the `heading` property inside the
-configured semantic heading wrapper), `icon`.
+configured semantic heading wrapper), `icon`, `actions` (Retry/Clear-style `<lr-button>`s at the inline
+end of the message, wrapping below it when narrow; intrinsic flex-wrap, no container query;
+`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`).
 
-**CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `icon`
+**CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `body` (flex-wrap row of
+content and actions), `actions` (hidden while the slot is empty), `icon`
 (hidden while the `icon` slot is empty), `content`, `heading`,
 `message` (wrapper around the default slot), `close-button` (the close control, always
 at least `--lr-icon-button-size` in both the panel and `inline` treatments), `close-button-control`,

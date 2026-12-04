@@ -36,6 +36,7 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 **Properties:**
 
 - `items: readonly LyraBarListItem[] = []` (property only)
+- `labelWrap: boolean = false` (attribute `label-wrap`, reflected) — wraps a long row label onto several lines at any width instead of truncating it with an ellipsis; a narrow allocation already wraps.
 - `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip.
 - `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
 - `selected: string = ''` is the selected key. The empty string means no selection.

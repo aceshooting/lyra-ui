@@ -29,6 +29,7 @@ describe('lr-poll-status pause-when-hidden', () => {
     el.addEventListener('lr-poll-due', () => due++);
     setVisibility('hidden');
     el.nextInMs = 60;
+    // wait-reason: asserting no lr-poll-due fires past the 60 ms deadline while the document is hidden
     await aTimeout(200);
     expect(due, 'no poll while hidden').to.equal(0);
     expect(el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-visibility-paused')).to.equal(true);

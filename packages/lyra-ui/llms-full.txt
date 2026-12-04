@@ -3906,7 +3906,10 @@ silently defeats a registered catalog — omit it, or pass `undefined`.
 Eighty catalogs ship in the companion package `@aceshooting/lyra-translations` (`pnpm add @aceshooting/lyra-translations`, same version as `@aceshooting/lyra-ui`), each covering every key in `LYRA_DEFAULT_STRINGS`.
 The public `@aceshooting/lyra-ui/locales.json` manifest lists their canonical identities, authored
 source spellings, import paths, and structural coverage. It also distinguishes translation
-coverage from linguistic review tier. The catalogs are **side-effect-only modules**: import one
+coverage from linguistic review tier. Each entry also carries a fixed `nativeName` (endonym), an
+`englishName` and the tag's likely `defaultRegion` (an ISO 3166 region usable for a flag), generated from the
+pinned ICU so an application need not keep its own copy; `<lr-locale-picker>` falls back to the same endonyms when
+the running browser has no display name for a tag. Pseudo-locales carry no names. The catalogs are **side-effect-only modules**: import one
 bare, read nothing from it, and it calls `registerLyraLocale()` for you.
 
 ```ts
@@ -19847,7 +19850,7 @@ resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, 
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
-editOptions?: { value: string; label: string }[], footer?, cellStyle?, cellPart?, heatValue?,
+editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?,
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
@@ -20419,7 +20422,14 @@ handler to `lr-column-resize-request`.
 
 Inline text, number, and select editors use `--lr-table-cell-editor-border-color` at rest (default
 `var(--lr-color-border)`). On `:focus-visible` they use `--lr-table-cell-editor-focus-border-color`
-(default `var(--lr-color-brand)`) alongside the table’s focus ring.
+(default `var(--lr-color-brand)`) alongside the table’s focus ring. `--lr-table-cell-editor-radius`
+(default `var(--lr-radius-xs)`) rounds them. An editor never exceeds its cell (`max-inline-size: 100%`;
+a select ellipsizes its selected label), so a narrow column cannot spill it onto the next cell.
+
+In auto layout, `columns[].minWidth` is honoured through the header cell, and an `editType: 'select'`
+column reserves room for its widest `editOptions` label through a hidden, inert sizer in the header
+cell, so entering edit mode or a longer translation does not shift the layout. Set
+`reserveEditWidth: false` to size from the resting text only. Fixed layout ignores both; declare `width`.
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
@@ -20668,7 +20678,7 @@ declaration to retheme every internal scroll container in the library, including
 - Fixed layout (explicit or resolved from `'auto'`) uses the first row, including headers, to
   determine widths when none are declared. Revealing priority columns through
   `[part='reveal-columns-button']` can therefore resize every column. Fixed layout ignores
-  `columns[].minWidth`/`maxWidth`; declare `width` for a specific size.
+  `columns[].minWidth`/`maxWidth` (auto layout honours `minWidth` via the header cell); declare `width` for a specific size.
 - Skeletons cannot stabilize content-sized columns: default `table-layout: auto` placeholders
   lack intrinsic width, so arriving data re-measures columns as any data change can. Declare
   `columns[].width` or `layout="fixed"` for identical loading/loaded widths. Initial declarative
@@ -24128,7 +24138,12 @@ two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap
 style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
 the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
 absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
-sizes a legend chip on both axes. The `bar`-shape track is independently retunable:
+sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
+(default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
+`var(--lr-radius-xs)` interactive), and, for a selected interactive row,
+`--lr-context-meter-legend-item-selected-background` (a colour; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
+styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default
 `calc(var(--lr-radius) * 0.5)`) its corner radius, `--lr-context-meter-track-bg` (default
@@ -26352,6 +26367,7 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 **Properties:**
 
 - `items: readonly LyraBarListItem[] = []` (property only)
+- `labelWrap: boolean = false` (attribute `label-wrap`, reflected) — wraps a long row label onto several lines at any width instead of truncating it with an ellipsis; a narrow allocation already wraps.
 - `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip.
 - `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
 - `selected: string = ''` is the selected key. The empty string means no selection.
@@ -27629,6 +27645,9 @@ widgets on one dashboard expose distinguishable controls.
 
 **Known gotchas:**
 
+- entering fullscreen records the document and every scrolling ancestor's position (shadow roots
+  included); leaving restores them with `behavior: 'instant'`, so a page that reflows behind the
+  top layer does not strand the reader elsewhere. The slotted content's own scroll is untouched.
 - a reconnect that preserves the same element instance (e.g. a drag-and-drop reparent) resumes its
   shared overlay registration and re-acquires the scroll lock if `fullscreen` was still `true`
   across the move — `disconnectedCallback`/`connectedCallback` fire back-to-back with no update in
@@ -28293,6 +28312,8 @@ var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-tab-group-scroll-button-active-color` (default `var(--lr-color-text)`). Each is an
 inline fallback, so a wrapper can retheme the interaction state without affecting ordinary tabs,
 selection, or the other control state.
+
+`--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
 
 Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
 block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts
@@ -31754,6 +31775,9 @@ restating a surface — defaults to `var(--lr-color-surface)`, mirroring `<lr-de
 `--lr-card-interactive-hover-border-color`, `--lr-card-interactive-active-border-color`, and
 `--lr-card-interactive-active-overlay`. They inherit from ancestors and fall back to the exact
 former brand and active-mix values when unset.
+Inside `filled` and `filled-outlined` cards `--lr-color-text-quiet` is re-scoped for the tinted ground (mixed
+toward `--lr-color-text` by `--lr-card-filled-quiet-text-mix`, default `40%`), so quiet captions, segmented
+labels and legends keep AA contrast in every look, light and dark, without per-component colour overrides.
 `--lr-card-body-padding` pads the body alone (`--spacing` also moves the header, footer and gaps). `--lr-card-border-color` colours the OUTER border only (falling back to `--border-color`, then the
 tiers above): `--border-color` also recolours the header and footer dividers and, being inherited,
 reaches a nested `lr-data-grid`, which `--lr-card-border-color` does not. A card inside a wrapping
@@ -32469,7 +32493,8 @@ its label; `start`/`prefix` and `end`/`suffix` are the two upstream adornment vo
 Interactive link/button bases retain a 24px minimum target in both axes even with empty content;
 the inert current-page label remains content-sized.
 
-**Themeable custom properties:** `--lr-breadcrumb-current-color` (default
+**Themeable custom properties:** `--lr-breadcrumb-current-font-weight` (default `var(--lr-font-weight-semibold)`;
+`inherit` matches the siblings) — font weight of the current-page item. `--lr-breadcrumb-current-color` (default
 `var(--lr-color-text-quiet)`) — text color of the current-page item (`current`/`aria-current="page"`).
 It is an inline `var()` fallback at the point of use rather than a `:host` declaration, so it can be
 set on the item, on `<lr-breadcrumb>`, or on any ancestor above the trail:
@@ -35382,7 +35407,7 @@ whose slotted children grow into that remaining space (`min-block-size: 0`), so 
 preview or editor fills the dialog without a `::part(body)` rule; light-DOM rules on a slotted child
 still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<lr-drawer>`,
 `fill-body` also restores the body growth the drawer otherwise opts out of.
-`--lr-dialog-heading-font-size` (default `inherit`), `--lr-dialog-heading-font-weight` (default
+`--lr-dialog-heading-color` (default `inherit`), `--lr-dialog-heading-font-size` (default `inherit`), `--lr-dialog-heading-font-weight` (default
 `var(--lr-font-weight-semibold)`), `--lr-dialog-heading-letter-spacing` (default `normal`) and
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
@@ -37626,9 +37651,12 @@ the detached node; reconnecting the same inline alert later resumes the pending 
 once. Toast-owned work instead settles and is discarded when its region disconnect proves lasting.
 
 **Slots:** default message content; `icon` for an optional decorative leading icon whose flattened
-subtree remains visible but is inert and aria-hidden.
+subtree remains visible but is inert and aria-hidden; `actions` for Retry/Clear-style `<lr-button>`s,
+laid out at the inline end of the message and wrapping below it when narrow (intrinsic flex-wrap, no
+container query; `--lr-alert-actions-gap`, `--lr-alert-actions-message-min-size` default `14rem`). They
+sit inside the host's `role="alert"`, so keep their labels short.
 
-**CSS parts:** `base`, `icon`, `message`, and `close-button` / `close-button__base` on the same
+**CSS parts:** `base`, `body`, `actions` (hidden while the slot is empty), `icon`, `message`, and `close-button` / `close-button__base` on the same
 native close button. The pinned surface exposes no custom states, form association, native-event
 relays, or delegated native methods.
 
@@ -37716,9 +37744,12 @@ When accepted close or a direct `open = false` write removes the focused close a
 to the nearest available composed action. Vetoed close and newer external focus are preserved.
 
 **Slots:** default message, `heading` (rendered alongside the `heading` property inside the
-configured semantic heading wrapper), `icon`.
+configured semantic heading wrapper), `icon`, `actions` (Retry/Clear-style `<lr-button>`s at the inline
+end of the message, wrapping below it when narrow; intrinsic flex-wrap, no container query;
+`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`).
 
-**CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `icon`
+**CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `body` (flex-wrap row of
+content and actions), `actions` (hidden while the slot is empty), `icon`
 (hidden while the `icon` slot is empty), `content`, `heading`,
 `message` (wrapper around the default slot), `close-button` (the close control, always
 at least `--lr-icon-button-size` in both the panel and `inline` treatments), `close-button-control`,
@@ -39268,6 +39299,11 @@ shows both inactive and refreshing states.
 - `active: boolean = true` (reflected) — whether the poll cycle is running at all.
 - `paused: boolean = false` (reflected) — user-toggled pause; while `true`, the countdown display
   freezes and automatic `lr-poll-due` events are suppressed.
+- `pauseWhenHidden: boolean = false` (attribute `pause-when-hidden`, reflected) — suspends the countdown and
+  every automatic `lr-poll-due` while `document.visibilityState` is `hidden`, so a background tab stops
+  hitting the API. The deadline keeps its wall-clock schedule: on return an overdue deadline fires
+  `lr-poll-due` immediately, otherwise the countdown resumes. Meanwhile the countdown reads "Paused" and
+  `[part="base"]` carries `data-visibility-paused`; the user `paused` toggle is untouched.
 - `withRefresh: boolean = false` (attribute `with-refresh`, reflected) — show a built-in manual
   refresh action beside the pause control. It stays available while paused and is disabled while
   inactive.
@@ -39837,7 +39873,7 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 **Properties:**
 
 - `name: string = ''` (reflected once set) — a built-in glyph: `add`, `check`, `close`, `search`, `menu`,
-  `chevron-left`, `chevron-right`, `chevron-down`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, `sliders-horizontal`. An unknown name
+  `chevron-left`, `chevron-right`, `chevron-down`, `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, `sliders-horizontal`. An unknown name
   renders nothing (no error, no fallback glyph). With a registered `library`, this is instead the
   name handed to that library's resolver. The setter accepts `undefined` to clear the name; reads
   remain the canonical non-nullable `''`.

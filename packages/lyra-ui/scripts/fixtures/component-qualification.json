@@ -1832,6 +1832,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/alert/alert-actions-slot.test.ts",
           "src/components/overlays/alert/alert-coverage.test.ts",
           "src/components/overlays/alert/alert-palette-alignment.test.ts",
           "src/components/overlays/alert/alert-toast-activation-lifecycle.test.ts",
@@ -5624,6 +5625,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/bar-list/bar-list-interaction.test.ts",
+          "src/components/data/bar-list/bar-list-label-wrap.test.ts",
           "src/components/data/bar-list/bar-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -6368,6 +6370,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/breadcrumb/breadcrumb-current-weight.test.ts",
           "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
           "src/components/layout/breadcrumb/breadcrumb-separator-sources.test.ts",
           "src/components/layout/breadcrumb/breadcrumb.test.ts"
@@ -6580,6 +6583,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/breadcrumb/breadcrumb-current-weight.test.ts",
           "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
           "src/components/layout/breadcrumb/breadcrumb-separator-sources.test.ts",
           "src/components/layout/breadcrumb/breadcrumb.test.ts"
@@ -8414,6 +8418,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/callout/callout-actions-slot.test.ts",
           "src/components/overlays/callout/callout-close-composition.test.ts",
           "src/components/overlays/callout/callout.test.ts"
         ],
@@ -8651,6 +8656,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/card/card-filled-quiet-contrast.test.ts",
           "src/components/layout/card/card-interaction.test.ts",
           "src/components/layout/card/card-min-size-body-align.test.ts",
           "src/components/layout/card/card-w13-border-color.test.ts",
@@ -15902,6 +15908,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/context-meter/context-meter-interactive.test.ts",
+          "src/components/data/context-meter/context-meter-legend-item-tokens.test.ts",
           "src/components/data/context-meter/context-meter-proportion.test.ts",
           "src/components/data/context-meter/context-meter-remediation-b09.test.ts",
           "src/components/data/context-meter/context-meter-requests.test.ts",
@@ -19303,6 +19310,7 @@
           "src/components/overlays/dialog/dialog-declarative-actions.test.ts",
           "src/components/overlays/dialog/dialog-exit-layering.test.ts",
           "src/components/overlays/dialog/dialog-header-body-tokens.test.ts",
+          "src/components/overlays/dialog/dialog-heading-color.test.ts",
           "src/components/overlays/dialog/dialog-heading-focus-return.test.ts",
           "src/components/overlays/dialog/dialog-heading-letter-spacing.test.ts",
           "src/components/overlays/dialog/dialog-remediation.test.ts",
@@ -35856,7 +35864,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1049,
+              "line": 1057,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35899,6 +35907,7 @@
           "src/components/forms/locale-picker/locale-picker-listbox-min-size.test.ts",
           "src/components/forms/locale-picker/locale-picker-loader.test.ts",
           "src/components/forms/locale-picker/locale-picker-option-display.test.ts",
+          "src/components/forms/locale-picker/locale-picker-pinned-endonym.test.ts",
           "src/components/forms/locale-picker/locale-picker-placement-recovery.test.ts",
           "src/components/forms/locale-picker/locale-picker-remediation.test.ts",
           "src/components/forms/locale-picker/locale-picker-retry-layout.test.ts",
@@ -46597,6 +46606,7 @@
         "tests": [
           "src/components/utility/poll-status/poll-status-inactive-race.test.ts",
           "src/components/utility/poll-status/poll-status-remediation.test.ts",
+          "src/components/utility/poll-status/poll-status-visibility.test.ts",
           "src/components/utility/poll-status/poll-status.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -60534,7 +60544,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 624,
+              "line": 625,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60570,6 +60580,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-body-overflow.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
           "src/components/layout/tab-group/tab-group-drawer.test.ts",
@@ -60828,7 +60839,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 624,
+              "line": 625,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60864,6 +60875,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-body-overflow.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
           "src/components/layout/tab-group/tab-group-drawer.test.ts",
@@ -61117,7 +61129,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 624,
+              "line": 625,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61153,6 +61165,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-body-overflow.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
           "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
           "src/components/layout/tab-group/tab-group-drawer.test.ts",
@@ -61564,6 +61577,7 @@
           "src/components/data/table/listener-focus-destination.test.ts",
           "src/components/data/table/table-accessibility.test.ts",
           "src/components/data/table/table-admission.test.ts",
+          "src/components/data/table/table-auto-sizing.test.ts",
           "src/components/data/table/table-boundaries.test.ts",
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
@@ -70711,6 +70725,7 @@
           "src/components/layout/widget/widget-interaction.test.ts",
           "src/components/layout/widget/widget-panel-geometry.test.ts",
           "src/components/layout/widget/widget-remediation.test.ts",
+          "src/components/layout/widget/widget-scroll-restore.test.ts",
           "src/components/layout/widget/widget-views-normalization.test.ts",
           "src/components/layout/widget/widget-w13b-header-divider.test.ts",
           "src/components/layout/widget/widget.test.ts"
