@@ -20,6 +20,12 @@ export const styles = css`
     --lr-locale-picker-trigger-height: var(--lr-icon-button-size-scope);
   }
 
+  /* The built-in glyphs are 1em SVGs; an inherited --lr-icon-size sizes them like the library's other icons. */
+  [part='base'].launchers lr-icon-button > svg {
+    inline-size: var(--lr-icon-size, 1em);
+    block-size: var(--lr-icon-size, 1em);
+  }
+
   .launcher-end {
     display: contents;
   }

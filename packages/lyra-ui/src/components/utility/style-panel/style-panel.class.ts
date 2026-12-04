@@ -145,6 +145,9 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * the panel; it reports user changes through one `lr-change`. A language picked in the built-in
  * launcher locale picker is reported as `lr-locale-change`.
  *
+ * In `layout="launcher"` the built-in buttons are `lr-icon-button`s, so the `--lr-icon-button-*` colour, border and radius tokens and
+ * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-icon-button-size-scope`, which the launcher group
+ * sets to the touch-target minimum.
  * @slot language - Optional language control in launcher layout. Defaults to a locale picker.
  * @slot end - Application controls after the built-in launchers. Inert while the panel is disabled.
  * @customElement lr-style-panel
@@ -178,6 +181,7 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * @csspart clear-accent - The button that removes the current accent.
  * @csspart reset - The reset `lr-button`.
  * @cssprop [--lr-style-panel-gap=var(--lr-space-m)] - Space between the controls.
+ * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent and light/dark icons (default `1em`).
  * @status experimental
  * @since 32.0.0
  */

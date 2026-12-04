@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-style-panel.js';
@@ -64,4 +64,18 @@ it('preserves application activation and skips disabled launcher contents in key
   await focusByKeyboard(button);
   await sendKeys({ press: 'Enter' });
   expect(clicks).to.equal(2);
+});
+
+it('lets host icon-button colour tokens reach the launcher buttons and sizes their glyphs with --lr-icon-size', async () => {
+  const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode" without-reset without-language></lr-style-panel>`);
+  const button = panel.shadowRoot!.querySelector<HTMLElement>('lr-icon-button')!;
+  const glyph = button.querySelector<SVGElement>('svg')!;
+  const fontSize = parseFloat(getComputedStyle(glyph).fontSize);
+  expect(glyph.getBoundingClientRect().width).to.be.closeTo(fontSize, 0.5);
+  panel.style.setProperty('--lr-icon-size', '30px');
+  panel.style.setProperty('--lr-icon-button-bg', 'rgb(1, 2, 3)');
+  const native = button.shadowRoot!.querySelector<HTMLElement>('button, a')!;
+  await waitUntil(() => getComputedStyle(native).backgroundColor === 'rgb(1, 2, 3)', `background ${getComputedStyle(native).backgroundColor}`);
+  expect(glyph.getBoundingClientRect().width).to.be.closeTo(30, 0.5);
+  expect(glyph.getBoundingClientRect().height).to.be.closeTo(30, 0.5);
 });
