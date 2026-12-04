@@ -105,6 +105,11 @@ export const PauseResume: Story = {
 };
 
 
+/** `pause-when-hidden`: background tabs stop polling; an overdue deadline polls on return. */
+export const PauseWhenHidden: Story = {
+  render: () => html`<lr-poll-status pause-when-hidden next-in-ms="30000"></lr-poll-status>`,
+};
+
 export const NarrowLongLocalized: Story = {
   name: '320px long localized labels (LTR and RTL)',
   render: () => html`

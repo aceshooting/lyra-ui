@@ -39,6 +39,9 @@ export interface LyraPollStatusEventMap {
  *   after restarting the countdown.
  * @event lr-pause-change - Fired when `paused` changes via the built-in button.
  *   `detail: { paused: boolean }`.
+ * @attr pause-when-hidden - Suspends the countdown and automatic polls while the document is
+ *   hidden; an overdue deadline polls immediately on return. `[part='base']` carries
+ *   `data-visibility-paused` meanwhile.
  * @csspart base - The root wrapper.
  * @csspart indicator - The pulsing status dot.
  * @csspart countdown - The localized `M:SS` text, or the refreshing, paused, or inactive state.
@@ -115,6 +118,15 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   /** Whether to show a built-in manual refresh action. `false` (the default). */
   @property({ type: Boolean, reflect: true, attribute: 'with-refresh' }) withRefresh = false;
 
+  /** Suspends the countdown and every automatic `lr-poll-due` while `document.visibilityState` is
+   *  `hidden`, so a background tab stops hitting the API. The deadline keeps its wall-clock
+   *  schedule: on return an overdue deadline fires `lr-poll-due` immediately, otherwise the
+   *  countdown resumes toward it. While suspended the countdown shows the localized "Paused" text
+   *  and `[part='base']` carries `data-visibility-paused`; the user-toggled `paused` is untouched.
+   *  `false` (the default). */
+  @property({ type: Boolean, reflect: true, attribute: 'pause-when-hidden' }) pauseWhenHidden = false;
+
+  @state() private hiddenSuspended = false;
   @state() private remainingMs = 0;
   @state() private due = false;
   private readonly tickTimer = new OwnedTimeout(this);
@@ -132,8 +144,34 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
+  private readonly onVisibilityChange = (): void => this.syncVisibility();
+  private visibilityDocument?: Document;
+
+  /** Binds `visibilitychange` on the owner document only while `pauseWhenHidden` is set and the host is connected. */
+  private bindVisibility(): void {
+    const wanted = this.isConnected && this.pauseWhenHidden ? this.ownerDocument : undefined;
+    if (wanted !== this.visibilityDocument) {
+      this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.visibilityDocument = wanted;
+      wanted?.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
+    this.syncVisibility();
+  }
+
+  private syncVisibility(): void {
+    const hide = this.isConnected && this.pauseWhenHidden && this.ownerDocument.visibilityState === 'hidden';
+    if (hide === this.hiddenSuspended) return;
+    this.hiddenSuspended = hide;
+    if (hide) {
+      this.disarmTicker();
+    } else if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
+      this.armTicker();
+    }
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.bindVisibility();
     // A mount/reconnect with no scheduled deadline yet (nextInMs never set,
     // so targetAt is still its 0 default) must not start a ticker -- it
     // would immediately see targetAt - Date.now() <= 0 on its very first
@@ -145,12 +183,15 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   override disconnectedCallback(): void {
     this.disarmTicker();
+    this.bindVisibility();
+    this.hiddenSuspended = false;
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.disarmTicker();
+    this.bindVisibility();
     if (this.isConnected && this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
       this.armTicker();
     }
@@ -214,6 +255,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     super.updated(changed);
     const wasMounting = this.isMounting;
     this.isMounting = false;
+    if (changed.has('pauseWhenHidden')) this.bindVisibility();
     if (changed.has('nextInMs')) {
       if (this.nextInMs != null && this.active && !this.paused && !this.deadlineConsumed) {
         this.armTicker();
@@ -272,7 +314,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   private armTicker(): void {
     this.disarmTicker();
-    if (!this.isConnected || !this.active || this.paused || this.nextInMs == null || this.deadlineConsumed) {
+    if (!this.isConnected || !this.active || this.paused || this.hiddenSuspended || this.nextInMs == null || this.deadlineConsumed) {
       return;
     }
     this.scheduleTick();
@@ -285,7 +327,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     const untilDisplayBoundary = remaining === 0 ? 0 : remaining - Math.max(0, seconds - 1) * 1000;
     const delay = remaining === 0 ? 0 : Math.max(1, Math.min(remaining, untilDisplayBoundary));
     this.tickTimer.schedule(delay, () => {
-      if (!this.active || this.paused || this.nextInMs == null || this.deadlineConsumed) return;
+      if (!this.active || this.paused || this.hiddenSuspended || this.nextInMs == null || this.deadlineConsumed) return;
       this.remainingMs = Math.max(0, this.targetAt - Date.now());
       if (this.remainingMs === 0 && !this.due) {
         this.deadlineConsumed = true;
@@ -325,7 +367,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   private formatCountdown(): string {
     if (!this.active) return this.localize('pollInactive');
-    if (this.paused) return this.localize('pollPaused');
+    if (this.paused || this.hiddenSuspended) return this.localize('pollPaused');
     if (this.due) return this.localize('pollRefreshing');
     const totalSeconds = Math.ceil(this.remainingMs / 1000);
     return formatMediaTime(totalSeconds, this.effectiveLocale);
@@ -333,7 +375,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   override render(): TemplateResult {
     return html`
-      <div part="base">
+      <div part="base" ?data-visibility-paused=${this.hiddenSuspended}>
         <span part="indicator" aria-hidden="true" ?data-due=${this.due} ?data-inactive=${!this.active}></span>
         <span part="countdown">${!this.active || this.nextInMs != null ? this.formatCountdown() : nothing}</span>
         ${this.withRefresh ? html`
