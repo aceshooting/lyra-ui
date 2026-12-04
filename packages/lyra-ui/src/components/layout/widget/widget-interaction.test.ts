@@ -185,3 +185,57 @@ it('starts overlay focus management when opened while detached and then reinsert
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]')!.click();
   await waitUntil(() => !el.fullscreen);
 });
+
+it('ignores a collapse or fullscreen activation re-entered from its own request listener', async () => {
+  const el = await fixture<LyraWidget>(html`<lr-widget collapsible expandable label="Panel">Body</lr-widget>`);
+  const collapse = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="collapse-button"]')!;
+  const fullscreen = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]')!;
+  const seen: string[] = [];
+  // click() is a no-op while the same element's click is in progress, so re-enter with a dispatched click.
+  const reenter = (button: HTMLElement) => button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  el.addEventListener('lr-toggle-request', () => { seen.push('toggle-request'); reenter(collapse); });
+  el.addEventListener('lr-toggle', () => seen.push('toggle'));
+  el.addEventListener('lr-fullscreen-request', () => { seen.push('fullscreen-request'); reenter(fullscreen); });
+  el.addEventListener('lr-fullscreen-change', () => seen.push('fullscreen-change'));
+  try {
+    collapse.click();
+    await el.updateComplete;
+    expect(el.collapsed).to.equal(true);
+    fullscreen.click();
+    await el.updateComplete;
+    expect(el.fullscreen).to.equal(true);
+    expect(seen).to.deep.equal(['toggle-request', 'toggle', 'fullscreen-request', 'fullscreen-change']);
+  } finally {
+    el.fullscreen = false;
+    await el.updateComplete;
+  }
+});
+
+it('never stays fullscreen behind a closed carrier when its native modal is closed out from under it', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <dialog><button>Older action</button></dialog>
+    <lr-widget expandable label="Panel"><button>Widget action</button></lr-widget>
+  </div>`);
+  const older = wrapper.querySelector('dialog')!;
+  const el = wrapper.querySelector<LyraWidget>('lr-widget')!;
+  const changes: boolean[] = [];
+  el.addEventListener('lr-fullscreen-change', (event) => changes.push(event.detail.fullscreen));
+  older.showModal();
+  try {
+    el.fullscreen = true;
+    await el.updateComplete;
+    const carrier = () => el.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]');
+    await waitUntil(() => carrier()?.matches(':modal') === true, 'the widget is carried by a native modal');
+    expect(el.hasAttribute('data-native-modal-active')).to.equal(true);
+    carrier()!.close();
+    // Either the widget exits fullscreen (reporting it), or it presents its carrier again; it is
+    // never left fullscreen with the native modal closed.
+    await waitUntil(() => !el.fullscreen || carrier()?.matches(':modal') === true, 'the widget recovers from the close');
+    await el.updateComplete;
+    expect([el.fullscreen ? carrier()?.open === true : true, changes]).to.deep.equal([true, el.fullscreen ? [] : [false]]);
+  } finally {
+    el.fullscreen = false;
+    await el.updateComplete;
+    if (older.open) older.close();
+  }
+});

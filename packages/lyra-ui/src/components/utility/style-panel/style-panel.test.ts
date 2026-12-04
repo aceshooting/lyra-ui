@@ -847,3 +847,93 @@ describe('<lr-style-panel> failed optional-sheet loads', () => {
     }
   });
 });
+
+describe('<lr-style-panel> rendered focus and disabled retries', () => {
+  const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+  const doc = document as unknown as Record<symbol, unknown>;
+
+  it('focus() after render lands on the first control, and a disabled panel takes no focus', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="mode look"></lr-style-panel>`);
+    await settled(panel);
+    panel.focus();
+    expect(panel.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.contain('mode');
+    (panel.shadowRoot!.activeElement as HTMLElement).blur();
+
+    panel.disabled = true;
+    await settled(panel);
+    panel.focus();
+    await settled(panel);
+    expect(panel.shadowRoot!.activeElement === null, 'a disabled panel keeps focus out').to.equal(true);
+  });
+
+  it('reports a loader rejection without a field name against the picked axis', async () => {
+    const oldLoader = doc[loaderKey];
+    const offline = new Error('offline');
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField: (field: string) => (field === 'surface' ? Promise.reject(offline) : undefined),
+    };
+    try {
+      setLyraStyle({ surface: 'solid' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface"></lr-style-panel>`);
+      await settled(panel);
+      const failed = oneEvent(panel, 'lr-style-error');
+      await pickSegment(part<LyraSegmented>(panel, 'surface'), 'glass');
+      const { detail } = (await failed) as CustomEvent<{ axis: string; value: string; error: unknown }>;
+      expect([detail.axis, detail.value, detail.error === offline]).to.deep.equal(['surface', 'glass', true]);
+      expect(getLyraStyle().surface).to.equal('solid');
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+    }
+  });
+
+  it('retry() while disabled requests nothing, and the failed picks apply once re-enabled', async () => {
+    const oldLoader = doc[loaderKey];
+    let loaded = false;
+    const requests: string[] = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: (look: string) => { requests.push(`look:${look}`); return Promise.resolve(loaded); },
+      ensureField: (field: string, value: string) => {
+        if (field !== 'surface' && field !== 'look') return undefined;
+        requests.push(`${field}:${value}`);
+        return Promise.resolve(loaded);
+      },
+    };
+    try {
+      setLyraStyle({ look: 'shadcn', surface: 'solid' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="look surface"></lr-style-panel>`);
+      await settled(panel);
+      const errors: string[] = [];
+      panel.addEventListener('lr-style-error', (event) => { errors.push(event.detail.axis); });
+      const look = part<LyraSelect>(panel, 'look');
+      look.value = 'lyra';
+      look.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+      await pickSegment(part<LyraSegmented>(panel, 'surface'), 'glass');
+      await waitUntil(() => errors.length === 2, 'both picks fail');
+      expect([...errors].sort()).to.deep.equal(['look', 'surface']);
+      const failedRequests = requests.length;
+
+      panel.disabled = true;
+      await settled(panel);
+      loaded = true;
+      panel.retry();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(requests.length, 'a disabled panel retries nothing').to.equal(failedRequests);
+      expect([getLyraStyle().look, getLyraStyle().surface]).to.deep.equal(['shadcn', 'solid']);
+
+      panel.disabled = false;
+      await settled(panel);
+      panel.retry();
+      await waitUntil(() => getLyraStyle().look === 'lyra' && getLyraStyle().surface === 'glass', 'the kept failures retry');
+      expect(errors).to.have.length(2);
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+    }
+  });
+});

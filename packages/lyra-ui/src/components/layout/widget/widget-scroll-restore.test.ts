@@ -71,4 +71,32 @@ describe('lr-widget fullscreen scroll restoration', () => {
     await waitUntil(() => container.scrollTop === second, 'second entry position restored');
     expect(container.scrollTop).to.equal(second);
   });
+
+  it('restores a scrolling ancestor outside the shadow root that hosts the widget', async () => {
+    const container = await fixture<HTMLElement>(html`<div style="block-size: 200px; overflow: auto">
+      <div style="block-size: 600px"></div>
+      <div class="shadow-host"></div>
+      <div style="block-size: 600px"></div>
+    </div>`);
+    const shadow = container.querySelector('.shadow-host')!.attachShadow({ mode: 'open' });
+    const widget = document.createElement('lr-widget') as LyraWidget;
+    widget.label = 'Revenue';
+    widget.expandable = true;
+    widget.textContent = 'Body';
+    shadow.append(widget);
+    await widget.updateComplete;
+    container.scrollTop = 450;
+    await settle();
+    const containerTop = container.scrollTop;
+    expect(containerTop > 0).to.equal(true);
+
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    container.scrollTop = 0;
+    await settle();
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await waitUntil(() => container.scrollTop === containerTop, 'the light-DOM ancestor position is restored');
+    expect(container.scrollTop).to.equal(containerTop);
+  });
 });

@@ -85,6 +85,23 @@ it('renders a localized, keyboard-reachable clear button once the filter field h
   expect(el.shadowRoot!.querySelector('[part="filter-clear"]') === null).to.equal(true);
 });
 
+it('emits a single lr-filter-change when the clear button is activated twice before it re-renders', async () => {
+  const el = (await fixture(html`<lr-table filterable></lr-table>`)) as LyraTable<Row>;
+  el.columns = columns;
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  el.filterText = 'beta';
+  await el.updateComplete;
+  const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!;
+  const details: string[] = [];
+  el.addEventListener('lr-filter-change', (event) => details.push((event as CustomEvent<{ filterText: string }>).detail.filterText));
+  clearButton.click();
+  clearButton.click();
+  await el.updateComplete;
+  expect(details).to.deep.equal(['']);
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(rows.length);
+});
+
 it('re-emits one focus and blur event for the internal filter instead of leaking duplicates', async () => {
   const el = (await fixture(html`<lr-table filterable></lr-table>`)) as LyraTable<Row>;
   el.columns = columns;

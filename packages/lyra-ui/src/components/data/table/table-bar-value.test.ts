@@ -90,6 +90,27 @@ describe('lr-table barValue column', () => {
     expect(cell.querySelector('[part="bar"]')).to.not.equal(null);
   });
 
+  it('drops only the bar of a row whose barValue accessor throws, still scaling the others', async () => {
+    const el = await make(data, cols({
+      barValue: (r) => {
+        if (r.id === 'b') throw new Error('bad row');
+        return r.n;
+      },
+    }));
+    const cells = [...el.shadowRoot!.querySelectorAll<HTMLElement>('td[data-col-key="n"]')];
+    expect(cells.map((cell) => cell.querySelector('[part="bar"]') !== null)).to.deep.equal([true, false, true, true, true]);
+    expect(cells[1]!.textContent!.trim(), 'the throwing row still renders its cell').to.equal('476');
+    const t = tracks(el);
+    expect(fills(el)[0]!.getBoundingClientRect().width / t[0]!.getBoundingClientRect().width).to.be.closeTo(1, 0.03);
+  });
+
+  it('renders empty bars for a column with no positive value instead of dividing by zero', async () => {
+    const el = await make([{ id: 'a', name: 'x', n: 0 }, { id: 'b', name: 'y', n: -5 }]);
+    expect(tracks(el)).to.have.lengthOf(2);
+    expect(fills(el).map((fill) => fill.style.getPropertyValue('--_lr-table-bar-share'))).to.deep.equal(['0.00%', '0.00%']);
+    expect(fills(el).map((fill) => fill.getBoundingClientRect().width)).to.deep.equal([0, 0]);
+  });
+
   it('stays visible under forced colors', async () => {
     await setForcedColors('active');
     try {

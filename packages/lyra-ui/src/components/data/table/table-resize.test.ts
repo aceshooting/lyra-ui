@@ -1126,3 +1126,36 @@ it('restores priority-hidden columns once the container widens back out, driven 
     expect(getComputedStyle(mediumHeader).display).to.not.equal('none');
   }
 });
+
+it('ignores a second pointer moving or lifting while another pointer drives a column resize', async () => {
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+  el.columns = [
+    { key: 'name', label: 'Name', width: '120px', minWidth: '80px', resizable: true, cell: (r) => r.name },
+    columns[1]!,
+  ];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+  const handle = el.shadowRoot!.querySelector('[part="resize-handle"]') as HTMLElement;
+  handle.setPointerCapture = () => {};
+  handle.releasePointerCapture = () => {};
+  const live: number[] = [];
+  const requests: number[] = [];
+  el.addEventListener('lr-column-resize', (event) => live.push((event as CustomEvent<{ width: number }>).detail.width));
+  el.addEventListener('lr-column-resize-request', (event) => requests.push((event as CustomEvent<{ width: number }>).detail.width));
+
+  handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 31, clientX: 100 }));
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 32, clientX: 200 }));
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 32, clientX: 200 }));
+  await el.updateComplete;
+  expect(live, 'the foreign pointer resizes nothing').to.deep.equal([]);
+  expect(requests, 'the foreign pointer commits nothing').to.deep.equal([]);
+  expect(handle.hasAttribute('data-resizing'), 'the owning drag is still active').to.equal(true);
+
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: 130 }));
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 31, clientX: 130 }));
+  await el.updateComplete;
+  expect(live.length).to.equal(2);
+  expect(requests).to.deep.equal([live[0]]);
+  expect(handle.hasAttribute('data-resizing')).to.equal(false);
+});
