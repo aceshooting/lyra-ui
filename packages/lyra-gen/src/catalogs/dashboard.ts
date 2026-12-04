@@ -409,8 +409,13 @@ const statRow = object({ label, value: string(256), exactValue: string(256) }, [
  * breakdown `rows`, and an optional `sparkline` child in slot `spark`.
  */
 function dashboardStat(stat: LyraGenComponent): LyraGenComponent {
+  // Here `exactValue` is generated, so it leaves the base role's host-only list; the number adapter
+  // still fills it from a numeric value unless the node sets its own.
+  const hostProperties = stat.hostProperties?.filter(name => name !== 'exactValue');
+  const { hostProperties: _baseHost, ...base } = stat;
   return {
-    ...stat,
+    ...base,
+    ...(hostProperties?.length ? { hostProperties } : {}),
     properties: { ...stat.properties, sub: string(512), exactValue: string(256), rows: array(statRow, 12) },
     children: ['sparkline'],
     optionalChildren: ['sparkline'],

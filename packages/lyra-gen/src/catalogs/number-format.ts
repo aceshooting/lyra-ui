@@ -194,7 +194,8 @@ export function statFormatProperties(
   const locale = localeOf(context);
   const text = spec === undefined ? new Intl.NumberFormat(locale).format(value) : numberFormatter(spec, locale)(value);
   const exact = spec === undefined || (spec['style'] !== 'time' && spec['style'] !== 'duration') ? exactNumberText(spec, value, locale) : undefined;
-  return { ...rest, value: text, ...(exact !== undefined && exact !== text && Number.isFinite(value) ? { exactValue: exact } : {}) };
+  const authored = typeof rest['exactValue'] === 'string';
+  return { ...rest, value: text, ...(!authored && exact !== undefined && exact !== text && Number.isFinite(value) ? { exactValue: exact } : {}) };
 }
 
 /** Adapters that leave a node unchanged without a `format`, so static export keeps those nodes. */

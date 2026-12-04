@@ -2,12 +2,12 @@
   "locale": "ru",
   "direction": "ltr",
   "source": {
-    "keyCount": 1950,
-    "sha256": "sha256:67a3c1e03df3b95b44f5365e30fca86837b422388dd19b466df29ddadb2f27cd"
+    "keyCount": 1953,
+    "sha256": "sha256:1d4d84868a481bd2bca5d97e8b915e25526aaf72bf4881bdbc5ea1dd99c11c8f"
   },
   "catalog": {
-    "keyCount": 1950,
-    "sha256": "sha256:fe2382d154aac91aef97a780b2d5c9d5e30733c86cc919c4f416f4a4091c8cdb"
+    "keyCount": 1953,
+    "sha256": "sha256:852051bbefb6fbf8e9c40de2046874f458ea270e7eec621dcf91ddd57e5d3820"
   },
   "translator": {
     "status": "complete-original",
