@@ -105,7 +105,7 @@ describe('lr-help top layer and trigger glyph', () => {
     const known = await settle(await fixture<LyraHelp>(html`<lr-help icon="calendar">Body</lr-help>`));
     const knownParts = parts(known);
     expect(knownParts.trigger.icon).to.equal('calendar');
-    expect(knownParts.glyph.querySelector('svg')).to.equal(null);
+    expect(knownParts.glyph.querySelector('svg') === null).to.equal(true);
 
     unknown.icon = 'calendar';
     await settle(unknown);

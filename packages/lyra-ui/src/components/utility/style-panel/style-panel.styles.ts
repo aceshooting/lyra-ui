@@ -22,8 +22,8 @@ export const styles = css`
 
   /* The built-in glyphs are 1em SVGs; an inherited --lr-icon-size sizes them like the library's other icons. */
   [part='base'].launchers lr-icon-button > svg {
-    inline-size: var(--lr-icon-size, 1em);
-    block-size: var(--lr-icon-size, 1em);
+    inline-size: var(--lr-icon-size, var(--lr-size-1em));
+    block-size: var(--lr-icon-size, var(--lr-size-1em));
   }
 
   .launcher-end {
