@@ -142,6 +142,21 @@ const markup = buildCatalogPrompt(liveDashboardCatalog, { format: 'markup' });
 keeps the examples of those roles only (an unknown role throws a `RangeError`, an empty list means
 none), so a large catalog can show the shape of its complex roles without paying for every example.
 
+`fullRoles` tiers a large catalog: the listed roles are described in full and every other role
+becomes one `role -- purpose` line under `Also available (valid roles; read a role's full
+description before using it):`. Index roles stay in the catalog, so they remain valid output, and
+`validateView()` and the exported schemas are unchanged. Required child roles of a full role (the
+ones `subsetCatalog()` would demand) and roles named in `examples` are promoted to full; `examples`
+applies to full roles only. Pair it with a docs tool that returns `describeCatalogRole(catalog, role)`
+so the model can read an index role before using it:
+
+```ts
+const prompt = buildCatalogPrompt(catalog, {
+  profile: 'signature',
+  fullRoles: ['board', 'metric-row', 'panel', 'stat', 'series-chart', 'table'],
+});
+```
+
 `profile: 'signature'` (opt in) writes one line per role after a notation legend, for example
 `gauge(label!@:str(1..256), value!:num, thresholds:{at:num, variant:E0}[..8]) -- Show one measured value...`,
 where `!` marks a required property, `@` an accessible-name source, `~` a bindable property and

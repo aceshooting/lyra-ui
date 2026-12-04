@@ -189,6 +189,8 @@ fail ordinary validation. The input stays intact. Strict placement is the defaul
 
 `buildCatalogPrompt()` omits renderer-only metadata and implicit defaults; `{ profile: 'signature' }`
 (opt-in) describes each role on one typed line, and `{ format: 'markup' }` asks for Lyra Markup.
+`{ fullRoles: [...] }` describes only those roles (plus their required children) in full and lists
+every other role as one `role -- purpose` index line that stays valid output.
 `exportCatalogJsonSchema()` hoists repeated sub-schemas into `$defs` (`{ inline: true }` for the
 expanded form). `{ functions: registry }` on `buildCatalogPrompt()` also lists the registered `computes` functions
 (`name(arguments) => result -- description`, from the new optional `LyraGenFunction.description`), and on
