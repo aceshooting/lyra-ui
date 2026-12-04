@@ -25,7 +25,7 @@ const format: LyraGenSchema = { anyOf: [
 ] };
 /** The bounded column `format`, shared by the table and data-grid roles. */
 export const columnFormat: LyraGenSchema = format;
-const column = object({ key: choice(...tableFields), label, sortable: boolean, format }, ['key', 'label']);
+const column = object({ key: choice(...tableFields), label, sortable: boolean, wrap: choice('wrap', 'nowrap'), format }, ['key', 'label']);
 const nullableNumber: LyraGenSchema = { anyOf: [number, { type: 'null' }] };
 
 /** Reads a row's own data field without running accessors. */
@@ -64,6 +64,24 @@ export function tableProblems(props: Readonly<Record<string, JsonValue>>): reado
   });
 }
 
+/** Whether a column's own row values are all numbers or null, with at least one number. */
+function numericColumn(rows: unknown, key: string): boolean {
+  if (!Array.isArray(rows)) return false;
+  let numbers = 0;
+  for (const row of rows) {
+    const value = field(row, key);
+    if (typeof value === 'number') numbers++;
+    else if (value !== null && value !== undefined) return false;
+  }
+  return numbers > 0;
+}
+
+/**
+ * Host-owned table preparation: formatted columns become a `cell` renderer in the view's locale, and
+ * a column without its own `wrap` keeps each value on one line (`nowrap`) when it has a `format` or
+ * holds only numbers, so short figures never break mid-value in a narrow panel. An explicit `wrap`
+ * always wins; other columns keep the table's own wrapping.
+ */
 export function tableProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
   const columns = props['columns'];
   if (!Array.isArray(columns)) throw new TypeError('Validated table columns are required.');
@@ -72,21 +90,22 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
     const key = column['key'] as string;
     const { format: rawFormat, ...properties } = column;
     const format = rawFormat as TableValueFormat | undefined;
+    const wrap = properties['wrap'] === undefined && (format !== undefined || numericColumn(props['rows'], key)) ? { wrap: 'nowrap' } : {};
     if (!format) {
       // Without a host locale an unformatted cell keeps its plain text; with one, numbers localize.
-      if (!context) return { ...properties, cell: (row: unknown): string => {
+      if (!context) return { ...properties, ...wrap, cell: (row: unknown): string => {
         const value = row === null || typeof row !== 'object' ? undefined : field(row, key);
         return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
       } };
       const locale = context.locale;
-      return { ...properties,
+      return { ...properties, ...wrap,
         cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, undefined, locale),
         // Numbers sort by value, never by their localized text.
         sortValue: (row: unknown) => tableSortValue(field(row, key), undefined),
       };
     }
     const { display, styled } = formattedColumn(format, context);
-    return { ...properties,
+    return { ...properties, ...wrap,
       // A styled number column aligns its digits at the inline end.
       ...(styled ? { align: 'end' } : {}),
       cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : display(field(row, key), row),

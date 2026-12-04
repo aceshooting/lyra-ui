@@ -79,6 +79,17 @@ Formatted columns sort by the raw value, never the displayed text: numbers compa
 valid dates by their instant, so `200 €` sorts before `1 000 €`. A number column with an explicit
 `style` aligns at the inline end.
 
+Table columns also take an optional `wrap` of `wrap` or `nowrap` (the `lr-table` column `wrap`). A
+column without it keeps each value on one line (`nowrap`) when it has a `format` or its rows hold
+only numbers, so short figures never break mid-value in a narrow panel; other columns keep the
+table's own wrapping, and an explicit `wrap` always wins. A long text column that should wrap
+inside a narrow panel sets `"wrap": "wrap"`:
+
+```json
+{ "caption": "Countries", "columns": [{ "key": "c0", "label": "Country", "wrap": "wrap" },
+  { "key": "c1", "label": "Population", "sortable": true }], "rows": [{ "c0": "Luxembourg", "c1": 660809 }] }
+```
+
 `data-grid` columns (from `dashboardCatalog()`) accept the same `format` object, keyed by their
 `field`, plus optional integer `width` and `minWidth` in CSS pixels (48 to 960). The host maps each formatted
 column to an `lr-data-grid` `formatter` in the view's locale, so the grid still searches, exports

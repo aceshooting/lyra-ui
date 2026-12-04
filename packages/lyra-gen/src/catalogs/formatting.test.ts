@@ -196,3 +196,26 @@ test('unformatted table columns localize finite numbers and sort them by value',
   const plain = (prepare(props)['columns'] as readonly Record<string, unknown>[])[0]!;
   assert.equal((plain['cell'] as (row: unknown) => string)({ c0: 1234.5 }), '1234.5');
 });
+
+test('table columns take a bounded wrap, and formatted or all-numeric columns default to nowrap', async () => {
+  const { dataComponents } = await import('./data.js');
+  const { initialCatalog } = await import('../catalog.js');
+  const { validateView } = await import('../runtime.js');
+  const prepare = dataComponents['table']!.prepareProperties!;
+  const view = (columns: unknown[]) => ({ version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'wrap', revision: 0, root: { id: 't', type: 'table', props: { caption: 'Countries', columns, rows: [{ c0: 'Luxembourg', c1: 1234, c2: 'x', c3: 5 }, { c0: 'Chad', c1: null, c2: 3, c3: 7 }] } } });
+  const columns = [
+    { key: 'c0', label: 'Country' },
+    { key: 'c1', label: 'Population' },
+    { key: 'c2', label: 'Mixed' },
+    { key: 'c3', label: 'Share', format: { kind: 'number', style: 'percent' } },
+    { key: 'c1', label: 'Pinned wrap', wrap: 'wrap' },
+    { key: 'c3', label: 'Pinned wrap formatted', wrap: 'wrap', format: { kind: 'number' } },
+    { key: 'c0', label: 'Pinned nowrap', wrap: 'nowrap' },
+  ];
+  assert.equal(validateView(view(columns), initialCatalog).ok, true);
+  const prepared = prepare(view(columns).root.props as never, { locale: 'en' })['columns'] as readonly Record<string, unknown>[];
+  // Text and mixed columns keep the table's wrapping; numbers and formats never break mid-value; an explicit wrap wins.
+  assert.deepEqual(prepared.map(column => column['wrap']), [undefined, 'nowrap', undefined, 'nowrap', 'wrap', 'wrap', 'nowrap']);
+  for (const wrap of ['wrap', 'nowrap']) assert.equal(validateView(view([{ key: 'c0', label: 'x', wrap }]), initialCatalog).ok, true);
+  for (const wrap of ['ellipsis', '', true, 1]) assert.equal(validateView(view([{ key: 'c0', label: 'x', wrap }]), initialCatalog).ok, false, String(wrap));
+});

@@ -82,3 +82,15 @@ it('reformats number cells on every locale change, including from ar back to en'
     await waitUntil(() => cells() === expected, `cells follow ${locale}: ${cells()}`, { timeout: 3000 });
   }
 });
+
+it('keeps formatted and numeric table columns on one line unless the column says wrap', async () => {
+  const document: LyraGenView = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'wrap', revision: 0, root: { id: 'wrap', type: 'table', props: { caption: 'Countries', columns: [
+    { key: 'c0', label: 'Country' }, { key: 'c1', label: 'Population' }, { key: 'c2', label: 'Note', wrap: 'wrap' },
+  ], rows: [{ c0: 'Luxembourg and surrounding towns', c1: 1234567, c2: 'A long free text note' }] } } };
+  const parent = await fixture<HTMLElement>(html`<section lang="en"><lr-gen-view .catalog=${initialCatalog} .document=${document}></lr-gen-view></section>`);
+  const view = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+  await waitUntil(() => view.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector('tbody td') != null);
+  const table = view.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  const wrap = (key: string) => table.shadowRoot!.querySelector(`tbody td[data-col-key="${key}"]`)?.getAttribute('data-wrap') ?? null;
+  expect([wrap('c0'), wrap('c1'), wrap('c2')]).to.deep.equal([null, 'nowrap', 'wrap']);
+});
