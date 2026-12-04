@@ -108,6 +108,11 @@ export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options:
 export interface LyraGenDashboardOptions {
   /** Controls every generated `panel` card: maximize (default on) and collapse (default off). */
   readonly panel?: LyraGenDashboardPanelOptions;
+  /**
+   * Set `false` to leave out `period-picker`, `description-list`, `format-duration` and `histogram-core`, which
+   * otherwise add about 1.3K characters to the prompt. Default `true`.
+   */
+  readonly extras?: boolean;
 }
 
 /**

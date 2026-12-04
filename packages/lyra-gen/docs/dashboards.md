@@ -190,7 +190,8 @@ The overlay also carries `period-picker` (a reporting-period navigator; bind `va
 canonical period string and `period` for its `{ granularity, start, end }` ISO days, which queries
 and conditions can read), `description-list` (label/value facts, such as a panel's data sources),
 `format-duration` (elapsed seconds) and `histogram-core` (a histogram without the chart engine).
-These four are not in the live preset; select them with `subsetCatalog()`. Existing roles expose
+These four are not in the live preset; select them with `subsetCatalog()`. Pass `dashboardCatalog(base, { extras: false })`
+to leave them out of the overlay and its prompt (about 1.3K characters); the default keeps them. Existing roles expose
 more of their elements: `stat` takes `sub`, `exactValue`, up to 12 `rows` and an optional
 `sparkline` child in slot `spark`; `scatter-chart` takes `colorScale`, `colorMin`, `colorMax`,
 `colorLabel` and a point `colorValue`; `histogram` takes `zones` (theme-token colours) and

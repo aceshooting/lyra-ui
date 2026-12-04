@@ -426,9 +426,11 @@ function dashboardStat(stat: LyraGenComponent): LyraGenComponent {
 }
 
 /** Overlay role definitions; throws when the base already defines one of them. */
-export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions } = {}): Readonly<Record<string, LyraGenComponent>> {
-  for (const role of dashboardRoleNames) if (Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
-  const configured = options.panel ? { ...roles, panel: dashboardPanelRole(options.panel) } : roles;
+export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions; readonly extras?: boolean } = {}): Readonly<Record<string, LyraGenComponent>> {
+  const omitted = options.extras === false ? new Set(Object.keys(dashboardExtraRoles)) : new Set<string>();
+  for (const role of dashboardRoleNames) if (!omitted.has(role) && Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
+  const kept = omitted.size ? Object.fromEntries(Object.entries(roles).filter(([role]) => !omitted.has(role))) : roles;
+  const configured = options.panel ? { ...kept, panel: dashboardPanelRole(options.panel) } : kept;
   const stat = base.components['stat'];
   if (stat) return stat.tag === 'lr-stat' ? { ...configured, stat: dashboardStat(stat) } : configured;
   return { ...configured, 'metric-row': { ...metricRowRole, children: [], examples: [] } };

@@ -72,3 +72,13 @@ test('the new roles stay out of the live preset and the prompts stay within budg
   const signature = buildCatalogPrompt(overlay, { profile: 'signature', maxCharacters: 1e6 });
   assert.match(signature, /period-picker\(/u);
 });
+
+test('dashboardCatalog can omit the four extra roles and keeps them by default', () => {
+  const extras = ['period-picker', 'description-list', 'format-duration', 'histogram-core'];
+  for (const role of extras) assert.ok(overlay.components[role], role);
+  const lean = dashboardCatalog(initialCatalog, { extras: false });
+  for (const role of extras) assert.equal(lean.components[role], undefined, role);
+  assert.ok(lean.components['stat'] && lean.components['board'] && lean.components['data-grid']);
+  assert.equal(lean.id, overlay.id);
+  assert.equal(dashboardCatalog(initialCatalog, { extras: true }).components['period-picker'], overlay.components['period-picker']);
+});
