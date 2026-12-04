@@ -7,7 +7,9 @@ test('explicit numeric columns localize without parsing numeric strings or null'
     for (const value of [-123456789.125, 0, 42.5]) assert.equal(formatTableValue(value, { kind: 'number' }, locale), new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value));
     assert.equal(formatTableValue('1234.5', { kind: 'number' }, locale), '1234.5');
     assert.equal(formatTableValue(null, { kind: 'number' }, locale), '');
-    assert.equal(formatTableValue(1234.5, undefined, locale), '1234.5');
+    assert.equal(formatTableValue(1234.5, undefined, locale), new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(1234.5));
+    assert.equal(formatTableValue(0.1 + 0.2, undefined, locale), new Intl.NumberFormat(locale).format(0.3));
+    assert.equal(formatTableValue('1234.5', undefined, locale), '1234.5');
   }
 });
 test('ISO calendar and offset datetime columns have explicit UTC semantics and refuse normalized invalid dates', () => {
@@ -175,4 +177,22 @@ test('a number column locale overrides the view locale for display only', async 
   assert.deepEqual(rows.map(row => swissColumn!.sortValue(row)), [1000.5, 200]);
   assert.equal(Object.hasOwn(swissColumn!, 'format'), false);
   assert.throws(() => prepare({ caption: 'Bad', columns: [{ key: 'c0', label: 'Bad', format: { kind: 'number', locale: 'de_CH' } }], rows }, { locale: 'en' }), TypeError);
+});
+
+test('unformatted table columns localize finite numbers and sort them by value', async () => {
+  const { dataComponents } = await import('./data.js');
+  const prepare = dataComponents['table']!.prepareProperties!;
+  const props = { caption: 'Mixed', columns: [{ key: 'c0', label: 'Value' }], rows: [] };
+  for (const locale of ['de', 'ar']) {
+    const column = (prepare(props, { locale })['columns'] as readonly Record<string, unknown>[])[0]!;
+    const cell = column['cell'] as (row: unknown) => string;
+    const sortValue = column['sortValue'] as (row: unknown) => unknown;
+    assert.equal(cell({ c0: 1234567.891 }), new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(1234567.891));
+    assert.equal(cell({ c0: 0.1 + 0.2 }), new Intl.NumberFormat(locale).format(0.3));
+    assert.equal(cell({ c0: 'n/a' }), 'n/a');
+    assert.equal(sortValue({ c0: 10 }), 10);
+    assert.equal(sortValue({ c0: 'n/a' }), 'n/a');
+  }
+  const plain = (prepare(props)['columns'] as readonly Record<string, unknown>[])[0]!;
+  assert.equal((plain['cell'] as (row: unknown) => string)({ c0: 1234.5 }), '1234.5');
 });

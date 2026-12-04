@@ -116,13 +116,29 @@ function isoDate(value: string, datetime: boolean): Date | undefined {
   return Number.isFinite(instant.getTime()) ? instant : undefined;
 }
 
+const plainFormatters = new Map<string, Intl.NumberFormat | undefined>();
+/**
+ * An unformatted finite number in the locale, with the plain number format's three-digit default,
+ * so `0.1 + 0.2` reads "0.3" and a large value gets the locale's grouping.
+ */
+export function formatPlainNumber(value: number, locale: string): string {
+  if (!plainFormatters.has(locale)) {
+    let formatter: Intl.NumberFormat | undefined;
+    try { formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { formatter = undefined; }
+    if (plainFormatters.size >= 64) plainFormatters.clear();
+    plainFormatters.set(locale, formatter);
+  }
+  return plainFormatters.get(locale)?.format(value) ?? String(value);
+}
+
 /**
  * Strict opt-in formatting: strings never become numbers and arbitrary text never becomes dates.
+ * Without a format, finite numbers still display in the locale (`formatPlainNumber`).
  * `rowCurrency` is the row's `currencyKey` cell for per-row currency columns.
  */
 export function formatTableValue(value: JsonValue | undefined, format: TableValueFormat | undefined, locale: string, rowCurrency?: unknown): string {
   const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
-  if (!format) return plain;
+  if (!format) return typeof value === 'number' && Number.isFinite(value) ? formatPlainNumber(value, locale) : plain;
   if (format.kind === 'number') return tableNumberFormatter(format, locale)(value, rowCurrency);
   if (typeof value !== 'string') return plain;
   const instant = isoDate(value, format.kind === 'datetime');
@@ -137,10 +153,10 @@ export function formatTableValue(value: JsonValue | undefined, format: TableValu
  * their instant, so ordering never follows the localized display text. Anything else sorts as its
  * plain text, and null or missing cells sort last.
  */
-export function tableSortValue(value: JsonValue | undefined, format: TableValueFormat): number | string | null {
+export function tableSortValue(value: JsonValue | undefined, format: TableValueFormat | undefined): number | string | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'boolean') return String(value);
   if (typeof value !== 'string') return null;
-  if (format.kind === 'number') return value;
+  if (format === undefined || format.kind === 'number') return value;
   return isoDate(value, format.kind === 'datetime')?.getTime() ?? value;
 }

@@ -46,7 +46,7 @@ test('kpi-row expands to a row of stats with deterministic ids', () => {
 test('comparison expands to a table with generated keys and throws on mismatched rows', () => {
   const node = expandComparison(comparison);
   assert.equal(node.type, 'table');
-  assert.deepEqual(node.props?.['columns'], [{ key: 'c0', label: 'Item' }, { key: 'c1', label: 'Basic' }, { key: 'c2', label: 'Pro' }]);
+  assert.deepEqual(node.props?.['columns'], [{ key: 'c0', label: 'Plans' }, { key: 'c1', label: 'Basic' }, { key: 'c2', label: 'Pro' }]);
   assert.deepEqual(node.props?.['rows'], [{ c0: 'Seats', c1: 1, c2: 10 }, { c0: 'Support', c1: 'Email', c2: null }]);
   assert.throws(() => expandComparison({ ...comparison, props: { ...comparison.props!, rows: [{ label: 'A', values: [1, 2] }, { label: 'B', values: [1] }] } }), RangeError);
 });

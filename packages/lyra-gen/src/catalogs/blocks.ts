@@ -42,7 +42,8 @@ export function expandKpiRow(node: LyraGenNode): LyraGenNode {
 export function expandComparison(node: LyraGenNode): LyraGenNode {
   const props = node.props ?? {};
   const columns = list(props['columns']);
-  const header = typeof props['rowLabel'] === 'string' ? props['rowLabel'] : 'Item';
+  // Without rowLabel the first header repeats the caption, which is already in the content's language.
+  const header = typeof props['rowLabel'] === 'string' ? props['rowLabel'] : props['caption'] ?? '';
   const rows = list(props['rows']).map((entry, index): JsonObject => {
     const row = record(entry);
     const values = list(row['values']);
@@ -108,7 +109,7 @@ const blocks: Readonly<Record<string, LyraGenComponent>> = {
     accessibleName: { required: true, properties: ['caption'] },
     expand: expandComparison,
     description: 'Composite block: 2-6 compared options (columns) across up to 50 labelled rows; each row supplies exactly one value per column. Always expanded into a table role.',
-    useWhen: 'Compare 2-6 options across named criteria; rowLabel names the first column (default "Item").',
+    useWhen: 'Compare 2-6 options across named criteria; rowLabel names the first column (default: the caption).',
     examples: [blockExamples('plans', 'comparison', { caption: 'Plan comparison', columns: ['Basic', 'Pro'], rows: [{ label: 'Seats', values: [1, 10] }, { label: 'Support', values: ['Email', 'Priority'] }] })],
   },
   steps: {

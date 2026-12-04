@@ -7,6 +7,8 @@ import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult } from './types.js';
 import type { LyraGenViewElement } from './gen-view.class.js';
 
+/** Cell text without a host locale: numbers stay in their JSON form rather than a server default locale. */
+const plainText = (value: unknown): string => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 /** Native, noninteractive server markup followed by validated client restoration. */
 export const GEN_SSR_PROFILE = 'lyra-gen-static-v1';
 export const GEN_SSR_ROLES = Object.freeze(['stack', 'row', 'text', 'heading', 'form', 'input', 'textarea', 'select', 'option', 'checkbox', 'switch', 'button', 'table'] as const);
@@ -140,7 +142,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
-        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map(column => html`<td>${formatTableValue(row[column.key], column.format, envelope.locale ?? 'und', column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined)}</td>`)}</tr>`)}</tbody></table>`;
+        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map(column => html`<td>${column.format === undefined && envelope.locale === undefined ? plainText(row[column.key]) : formatTableValue(row[column.key], column.format, envelope.locale ?? 'und', column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined)}</td>`)}</tr>`)}</tbody></table>`;
       }
       default: return field(node);
     }

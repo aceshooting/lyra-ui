@@ -72,7 +72,19 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
     const key = column['key'] as string;
     const { format: rawFormat, ...properties } = column;
     const format = rawFormat as TableValueFormat | undefined;
-    if (!format) return { ...properties, cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, undefined, 'und') };
+    if (!format) {
+      // Without a host locale an unformatted cell keeps its plain text; with one, numbers localize.
+      if (!context) return { ...properties, cell: (row: unknown): string => {
+        const value = row === null || typeof row !== 'object' ? undefined : field(row, key);
+        return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+      } };
+      const locale = context.locale;
+      return { ...properties,
+        cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, undefined, locale),
+        // Numbers sort by value, never by their localized text.
+        sortValue: (row: unknown) => tableSortValue(field(row, key), undefined),
+      };
+    }
     const { display, styled } = formattedColumn(format, context);
     return { ...properties,
       // A styled number column aligns its digits at the inline end.
