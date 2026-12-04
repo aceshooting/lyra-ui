@@ -294,6 +294,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -1158,6 +1159,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -1599,6 +1601,7 @@
         "LyraGenSurfaceState": "runtime.d.ts#LyraGenSurfaceState",
         "LyraGenValidationOptions": "runtime.d.ts#LyraGenValidationOptions",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
+        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
         "reconcileSurfaceState": "runtime.d.ts#reconcileSurfaceState",
         "REPAIRABLE_DIAGNOSTIC_CODES": "runtime.d.ts#REPAIRABLE_DIAGNOSTIC_CODES",
         "restoreSnapshot": "runtime.d.ts#restoreSnapshot",
@@ -3668,6 +3671,10 @@
       "hash": "71f442bb0f7ef94e3336ac0d07faf46b6d7f13378b2b575aca45225d5ad84297",
       "profile": "supported"
     },
+    "runtime.d.ts#LyraGenViewValidationOptions": {
+      "hash": "6e1ffb4f9efb6ab3c985fb6420fcae3a30da4ababb7bc706280df6f5a9f7d6ae",
+      "profile": "supported"
+    },
     "runtime.d.ts#reconcileSurfaceState": {
       "hash": "b94e073582ab3b04943fca4d55509f78efa40b9a5803658b6000cc2261034ed6",
       "profile": "supported"
@@ -3685,7 +3692,7 @@
       "profile": "supported"
     },
     "runtime.d.ts#validateView": {
-      "hash": "83fa7132fa7782cdd6eba2bc12123cfc54b8eaeca4f01e2dc8a2ddcf4a892b49",
+      "hash": "c5e28e7aeeec3d20834390bba8e286f59c6a617094cb816a3b52da051d36dc7d",
       "profile": "supported"
     },
     "schema.d.ts#DEFAULT_LIMITS": {
@@ -4113,7 +4120,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenValidationResult": {
-      "hash": "fb7a0b39dc558bb38818010c24066b570c3eee75dfb799a6e8d4c0f7e6d5d8af",
+      "hash": "60c0319bf087e8b43387cb1d249064764f4572c4cf4a2bdad2946185d417fee7",
       "profile": "supported"
     },
     "types.d.ts#LyraGenValueRef": {

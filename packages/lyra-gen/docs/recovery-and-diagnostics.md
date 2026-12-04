@@ -142,6 +142,13 @@ unbounded as before.
 
 An isolated view is accepted again only as the very object that was returned; a JSON copy carries the
 reserved type and is rejected. Persist the original input and isolate again when loading.
+`validateView(input, catalog, { recovery: 'isolate', keepDefective: true })` (with or without
+`normalize: true`) returns that persistable form as `storable`: the admitted, normalized input
+before block expansion, with every defective subtree still in place, as frozen plain JSON. Store or
+send `storable` together with `isolated`; validating it again with the same catalog, limits and
+`recovery: 'isolate'`, or rendering it in `<lr-gen-view recovery="isolate">`, yields the same
+accepted view and the same `isolated` list, whose paths address the defective subtrees in it. A
+strict validation of `storable` still rejects it.
 
 ## Host-owned asynchronous repair
 

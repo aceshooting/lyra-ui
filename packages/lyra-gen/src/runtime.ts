@@ -53,6 +53,20 @@ function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, 
   return node;
 }
 
+/** Options of `validateView()`. */
+export interface LyraGenViewValidationOptions extends LyraGenValidationOptions {
+  /** Move misplaced catalog-declared node members into `props` before validating; each move is a `node.normalized` warning. */
+  readonly normalize?: boolean;
+  /** Apply each role's trusted `legacy` normalizer to stored nodes first; each rewrite is a `node.legacy` warning. */
+  readonly legacy?: boolean;
+  /**
+   * Also return `storable`: the admitted (and normalized) input with defective subtrees kept in
+   * place, which a host stores or transports and validates again with `recovery: 'isolate'` to get
+   * the same accepted view and `isolated` list, instead of re-inserting isolated subtrees by hand.
+   */
+  readonly keepDefective?: boolean;
+}
+
 /**
  * Apply each role's trusted `legacy` normalizer to a stored node, then to its children with the
  * normalized node as their parent. A throw, a non-object, an over-limit result or a changed `id`
@@ -83,10 +97,11 @@ function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, par
  * With `recovery: 'isolate'`, component-local failures (see `classifyDiagnostic`) replace only their
  * outermost failing node by an isolation marker and are reported in `isolated`; any other failure
  * rejects exactly as strict mode does. Components with `expand` are expanded into their primitive
- * nodes, which the returned view contains.
+ * nodes, which the returned view contains. With `keepDefective`, a successful result also carries
+ * `storable`, the replayable input form of the accepted view.
  */
-export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenValidationOptions & { readonly normalize?: boolean; readonly legacy?: boolean } = {}): LyraGenValidationResult {
-  if (!options.normalize && !options.legacy) return validateCanonicalView(input, catalog, options);
+export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenViewValidationOptions = {}): LyraGenValidationResult {
+  if (!options.normalize && !options.legacy && !options.keepDefective) return validateCanonicalView(input, catalog, options);
   const snapshot = snapshotJson(input, options.limits);
   if (!snapshot.ok) return snapshot;
   let source = snapshot.value;
@@ -104,7 +119,14 @@ export function validateView(input: unknown, catalog: LyraGenCatalog, options: L
     })
   } : source;
   const result = validateCanonicalView(normalized, catalog, options, input);
-  return { ...result, diagnostics: [...result.diagnostics, ...warnings].slice(0, limit) };
+  return keepDefective({ ...result, diagnostics: [...result.diagnostics, ...warnings].slice(0, limit) }, normalized, options);
+}
+
+/** Attach the replayable input form of a successful result when `keepDefective` asked for it. */
+function keepDefective(result: LyraGenValidationResult, source: JsonValue, options: LyraGenViewValidationOptions): LyraGenValidationResult {
+  if (!options.keepDefective || !result.ok) return result;
+  const storable = snapshotJson(source, options.limits);
+  return storable.ok ? { ...result, storable: storable.value as unknown as LyraGenView } : result;
 }
 
 export function findNode(view: LyraGenView, nodeId: string): LyraGenNode | undefined {

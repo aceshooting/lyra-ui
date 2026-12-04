@@ -75,8 +75,20 @@ export interface LyraGenIsolation {
   readonly path: string;
   readonly diagnostics: readonly LyraGenDiagnostic[];
 }
-/** View validation result; `isolated` is present only in `'isolate'` mode when a subtree was contained. */
-export type LyraGenValidationResult = LyraGenResult<LyraGenView> & { readonly isolated?: readonly LyraGenIsolation[] };
+/**
+ * View validation result; `isolated` is present only in `'isolate'` mode when a subtree was contained.
+ * `storable` is present only when `validateView()` ran with `keepDefective: true` and succeeded.
+ */
+export type LyraGenValidationResult = LyraGenResult<LyraGenView> & {
+  readonly isolated?: readonly LyraGenIsolation[];
+  /**
+   * The admitted input view (normalized when `normalize` was requested), before block expansion and
+   * isolation, with every defective subtree still in place: frozen plain JSON for storage or
+   * transport. Validating it again with the same catalog, limits and `recovery` returns an equal
+   * `value` and an equal `isolated` list, whose `path`s address the defective subtrees in it.
+   */
+  readonly storable?: LyraGenView;
+};
 
 export interface LyraGenDataReference { readonly $ref: string }
 export interface LyraGenActionBinding { readonly name: string; readonly payload?: JsonValue }

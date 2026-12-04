@@ -182,7 +182,10 @@ members into `props`. On a role without text content, a string `text` moves into
 available declared `caption` or `description` property, including an empty string destination.
 Each move produces a `node.normalized` warning at the original JSON Pointer, subject to the
 diagnostic limit. Existing conflicting properties, unknown members and invalid values still
-fail ordinary validation. The input stays intact. Strict placement is the default.
+fail ordinary validation. The input stays intact. Strict placement is the default. Add
+`keepDefective: true` to also receive `storable`, the normalized input to persist; with
+`recovery: 'isolate'` it replays to the same accepted view and `isolated` list (see
+[recovery and diagnostics](docs/recovery-and-diagnostics.md)).
 
 `buildCatalogPrompt()` omits renderer-only metadata and implicit defaults; `{ profile: 'signature' }`
 (opt-in) describes each role on one typed line, and `{ format: 'markup' }` asks for Lyra Markup.
