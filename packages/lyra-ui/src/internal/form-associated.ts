@@ -416,6 +416,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
 
     private _fieldsetDisabled = false;
     private _disabled = false;
+    // Set when the fieldset-derived disabled state flips; `updated()` then recomputes validity
+    // against the freshly rendered native field.
+    private revalidateAfterRender = false;
 
     // Hand-written accessor (mirrors `value`/`required` below): native form
     // submission for a form-associated custom element keys its `FormData`
@@ -929,6 +932,11 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       // required control inside a `<fieldset disabled>`.
       this.updateValidity();
       this.syncValidityStates();
+      // A control that bridges its validity from a rendered native field (`lr-input`'s inner
+      // `<input>`) reads that field while it still carries the previous render's `disabled`, which
+      // bars it from validation: re-enabling would report no `valueMissing` until the next edit.
+      // Recompute once more after the render that hands the new state to the native field.
+      this.revalidateAfterRender = true;
       this.requestUpdate();
     }
 
@@ -940,7 +948,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
      */
     protected override updated(changed: PropertyValues): void {
       super.updated(changed);
-      if (!changed.has('readonly') && !changed.has('disabled')) return;
+      const revalidate = this.revalidateAfterRender;
+      this.revalidateAfterRender = false;
+      if (!revalidate && !changed.has('readonly') && !changed.has('disabled')) return;
       this.updateValidity();
       this.syncValidityStates();
     }
