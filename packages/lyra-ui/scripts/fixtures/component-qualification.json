@@ -22416,6 +22416,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
@@ -32708,6 +32709,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
@@ -41329,6 +41331,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
@@ -42780,6 +42783,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
@@ -50966,6 +50970,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
@@ -54472,6 +54477,24 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/segmented/segmented-item-names.test.ts",
+              "test": "gives an icon-only segment a tooltip and an accessible name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/segmented/segmented-item-names.test.ts",
+              "test": "keeps per-item names under RTL",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/segmented/segmented-item-names.test.ts",
+              "test": "names each language option in its own language",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/segmented/segmented.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -54628,6 +54651,7 @@
           "src/components/layout/segmented/segmented-checked-contrast.test.ts",
           "src/components/layout/segmented/segmented-field-label.test.ts",
           "src/components/layout/segmented/segmented-icon-placement-full-width.test.ts",
+          "src/components/layout/segmented/segmented-item-names.test.ts",
           "src/components/layout/segmented/segmented-items-replacement.test.ts",
           "src/components/layout/segmented/segmented-layout.test.ts",
           "src/components/layout/segmented/segmented-select-request.test.ts",
@@ -63360,6 +63384,7 @@
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",

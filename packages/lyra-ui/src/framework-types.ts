@@ -10963,6 +10963,7 @@ export interface LyraComponentTypeMap {
       | 'clearable'
       | 'customError'
       | 'debounce'
+      | 'decimalSeparator'
       | 'defaultValue'
       | 'disabled'
       | 'enterkeyhint'
@@ -11073,6 +11074,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraNumberInput['accessibleLabel'];
       'custom-error'?: LyraNumberInput['customError'];
+      'decimal-separator'?: LyraNumberInput['decimalSeparator'];
       'default-value'?: LyraNumberInput['defaultValue'];
       'enterkeyhint'?: LyraNumberInput['enterKeyHint'];
       'error-text'?: LyraNumberInput['errorText'];

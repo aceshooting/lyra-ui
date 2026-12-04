@@ -117450,6 +117450,16 @@
             "hasDefault": false
           },
           {
+            "name": "decimal-separator",
+            "property": "decimalSeparator",
+            "type": "LyraNumberInputDecimalSeparator",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "locale"
+          },
+          {
             "name": "default-value",
             "property": "defaultValue",
             "type": "string",
@@ -117954,6 +117964,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "decimalSeparator",
+            "attribute": "decimal-separator",
+            "type": "LyraNumberInputDecimalSeparator",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "locale"
           },
           {
             "name": "defaultValue",

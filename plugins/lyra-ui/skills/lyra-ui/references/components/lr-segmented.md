@@ -34,16 +34,30 @@ track's rendered direction, including CSS direction overrides. First-party inven
 labeled options, rendered as a button row" is ubiquitous settings/filter-panel UI.
 Re-picking the selected value never clears it; for an optional choice the user may clear, or for
 zero-or-more pressed buttons, use `lr-toggle-group`.
+
+A compact language switcher keeps short visible labels while each option is named, and pronounced,
+in its own language:
+
+```js
+switcher.items = [
+  { value: 'en', label: 'EN', ariaLabel: 'English', lang: 'en', title: 'English' },
+  { value: 'fr', label: 'FR', ariaLabel: 'Français', lang: 'fr', title: 'Français' },
+];
+```
 Navigation starts from the segment that actually received the keyboard event, even when a
 controlled `value` write changed the selected or remembered roving item first.
 
 **Properties:**
 
 - `items: readonly LyraSegmentedItem[] = []` (attribute: false) — `LyraSegmentedItem { value:
-string; label: string; icon?: unknown; disabled?: boolean | undefined }`; `icon` renders as an inert,
+string; label: string; icon?: unknown; disabled?: boolean | undefined; ariaLabel?: string |
+undefined; lang?: string | undefined; title?: string | undefined }`; `icon` renders as an inert,
   `aria-hidden` decorative leading
   visual inside `segment-icon`. It does not replace the required text label or provide an independent
-  action or accessible name. Input is read through a realm-neutral bounded schema snapshot (at most
+  action or accessible name. The optional `ariaLabel` becomes the segment's accessible name (the
+  visible `label` names it when unset), `lang` is set on the segment so its name is pronounced in
+  that language, and `title` adds a native tooltip, typically for icon-only items; blank or
+  non-string values are ignored and the item still renders. Input is read through a realm-neutral bounded schema snapshot (at most
   256 positions); malformed/hostile entries are skipped, later duplicate values use
   first-valid-value-wins, and the frozen returned array/records never alias caller-owned objects.
 - `iconPlacement: LyraSegmentedIconPlacement = 'start'` (attribute `icon-placement`, reflected once
