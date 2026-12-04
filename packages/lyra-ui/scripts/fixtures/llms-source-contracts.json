@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "eda9084f7cb19b7f7d7b",
+      "fingerprint": "39e7b9f5c3c6fcc45a3e",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "746cbfee5f784af4e447",
+      "fingerprint": "22e7fde0d3cef1cdb50f",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "7fbea69c4d08841fb32c",
+      "fingerprint": "182b0fc8f75fbd05272b",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "49349cee69af342968e2",
+      "fingerprint": "eeb760a61d3c6a2e1fae",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -3410,7 +3410,7 @@
       "module": "src/components/charts/chart/chart.class.ts",
       "exportName": "LyraChartFormatterContext",
       "kind": "interface",
-      "fingerprint": "83b4acd7b67038a0f33e",
+      "fingerprint": "bf1a3844f2a499d08c2e",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3473,7 +3473,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartPoint",
       "kind": "interface",
-      "fingerprint": "3f21b17199045fe26919",
+      "fingerprint": "0c63dacfef6e6cd88a16",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3494,7 +3494,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartSeries",
       "kind": "interface",
-      "fingerprint": "8c47a68aa193040ce3c3",
+      "fingerprint": "5119a9e27f063397f34d",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "74480d6901e5b0cb7e36",
+      "fingerprint": "adfabad705ac7b6161dc",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15650,7 +15650,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "d0c821770aee71c589f1",
+      "fingerprint": "c5caf283caf5bb8a3146",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15784,7 +15784,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "e5d2563c3276d62a3418",
+      "fingerprint": "27d0755afb02fd4c4a53",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "4411a8874d541cc05c77",
+      "fingerprint": "c8969b88e937e2070830",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "5a88b9bd7af955e7001d",
+      "fingerprint": "eab94a1be245499a3161",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16418,7 +16418,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "914e1b01a8ea186a3599",
+      "fingerprint": "a9cfb225c05588734183",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16994,7 +16994,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "39327dd09cc750f0c9a1",
+      "fingerprint": "063097fa531f4b7720f7",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17011,7 +17011,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "c31463bae2c224021951",
+      "fingerprint": "6e8e06bc2e8b79bfe19d",
       "routes": [
         "src/localization.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "6e5f1d6e8ab9b66c8f10",
+      "fingerprint": "919fde102ba0c0c04a90",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "725f0644eac68f315619",
+      "fingerprint": "724b0e1746cd6a701d68",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17444,7 +17444,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "ced8e647f1eab1411cee",
+      "fingerprint": "ced2438ca002eb06a396",
       "routes": [
         "src/localization.ts"
       ],
@@ -20219,8 +20219,10 @@
       "fingerprint": "9ee9eea646e286f415be",
       "routes": [
         "src/all.ts",
+        "src/components/charts/chart/histogram-core.class.ts",
         "src/components/charts/chart/histogram.class.ts",
         "src/components/charts/index.ts",
+        "src/components/lr-histogram-core.ts",
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
@@ -23485,7 +23487,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "4fb1729e447c41700eee",
+      "fingerprint": "4c2680a238170e6c73c0",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24009,8 +24011,10 @@
       "fingerprint": "a5425e8e7a07d4e1ebed",
       "routes": [
         "src/all.ts",
+        "src/components/charts/chart/histogram-core.class.ts",
         "src/components/charts/chart/histogram.class.ts",
         "src/components/charts/index.ts",
+        "src/components/lr-histogram-core.ts",
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
@@ -24022,28 +24026,6 @@
         "kind": "component",
         "tag": "lr-histogram",
         "declaration": "LyraHistogramSample"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/histogram.class.ts",
-      "exportName": "LyraHistogramZone",
-      "kind": "interface",
-      "fingerprint": "1bce75f31ab17edf15d4",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/histogram.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-histogram.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts",
-        "src/ssr/histogram.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-histogram",
-        "declaration": "LyraHistogramZone"
       }
     },
     {
@@ -25505,6 +25487,51 @@
         "kind": "utility",
         "name": "testing-interaction-drivers-contracts",
         "declaration": "typeIntoSearch"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/histogram-shared.ts",
+      "exportName": "LyraHistogramZone",
+      "kind": "interface",
+      "fingerprint": "1bce75f31ab17edf15d4",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/histogram-core.class.ts",
+        "src/components/charts/chart/histogram.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-histogram-core.ts",
+        "src/components/lr-histogram.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/ssr/histogram.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-histogram",
+        "declaration": "LyraHistogramZone"
+      }
+    },
+    {
+      "module": "src/components/layout/split-panel/split-panel.class.ts",
+      "exportName": "LyraSplitPanelStackChangeDetail",
+      "kind": "interface",
+      "fingerprint": "9e5cda284b73e31f2e04",
+      "routes": [
+        "src/all.ts",
+        "src/components/layout/index.ts",
+        "src/components/layout/split-panel/split-panel.class.ts",
+        "src/components/lr-split-panel.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "utility",
+        "name": "components-layout-split-panel-split-panel-contracts",
+        "declaration": "LyraSplitPanelStackChangeDetail"
       }
     }
   ],

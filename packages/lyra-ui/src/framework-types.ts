@@ -51,6 +51,7 @@ import type { LyraBoxPlot, LyraBoxPlotEventMap } from './components/charts/chart
 import type { LyraBubbleChart } from './components/charts/chart/bubble-chart.class.js';
 import type { LyraChart, LyraChartEventMap } from './components/charts/chart/chart.class.js';
 import type { LyraDoughnutChart } from './components/charts/chart/doughnut-chart.class.js';
+import type { LyraHistogramCore, LyraHistogramCoreEventMap } from './components/charts/chart/histogram-core.class.js';
 import type { LyraHistogram } from './components/charts/chart/histogram.class.js';
 import type { LyraLineChart } from './components/charts/chart/line-chart.class.js';
 import type { LyraLiteChart, LyraLiteChartEventMap } from './components/charts/chart/lite-chart.class.js';
@@ -5100,6 +5101,7 @@ export interface LyraComponentTypeMap {
       | 'appearance'
       | 'disabled'
       | 'iconPlacement'
+      | 'lazy'
       | 'locale'
       | 'name'
       | 'open'
@@ -7670,17 +7672,26 @@ export interface LyraComponentTypeMap {
     element: LyraHelp;
     properties: LyraElementProperties<
       LyraHelp,
+      | 'group'
+      | 'hideDelay'
+      | 'hoverBridge'
       | 'label'
       | 'locale'
       | 'placement'
-      | 'strings',
+      | 'showDelay'
+      | 'strings'
+      | 'trigger',
       {}
     >;
     events: {};
     eventNames: never;
     cssNames:       | '--lr-help-icon-size'
       | '--lr-help-max-inline-size';
-    attributeAliases: {};
+    attributeAliases: {
+      'hide-delay'?: LyraHelp['hideDelay'];
+      'hover-bridge'?: LyraHelp['hoverBridge'];
+      'show-delay'?: LyraHelp['showDelay'];
+    };
   };
   'lr-highlight-layer': {
     element: LyraHighlightLayer;
@@ -7877,6 +7888,72 @@ export interface LyraComponentTypeMap {
       'y-label'?: LyraHistogram['yLabel'];
       'y2-label'?: LyraHistogram['y2Label'];
       'zoom-axis'?: LyraHistogram['zoomAxis'];
+    };
+  };
+  'lr-histogram-core': {
+    element: LyraHistogramCore;
+    properties: LyraElementProperties<
+      LyraHistogramCore,
+      | 'annotations'
+      | 'axes'
+      | 'binEdges'
+      | 'binLabelFormatter'
+      | 'bins'
+      | 'categoryColors'
+      | 'datasetKeys'
+      | 'datasets'
+      | 'dataTableToggle'
+      | 'description'
+      | 'distribution'
+      | 'formatter'
+      | 'grid'
+      | 'height'
+      | 'hiddenDatasetKeys'
+      | 'hiddenDatasets'
+      | 'label'
+      | 'labels'
+      | 'legendPosition'
+      | 'locale'
+      | 'maxRecords'
+      | 'roundedBars'
+      | 'samples'
+      | 'scaleType'
+      | 'seriesLabel'
+      | 'strings'
+      | 'syncGroup'
+      | 'valueFormatter'
+      | 'values'
+      | 'withDataTable'
+      | 'withoutLegend'
+      | 'withoutLimitSummary'
+      | 'withoutTooltip'
+      | 'withoutZeroBaseline'
+      | 'xLabel'
+      | 'yLabel'
+      | 'zones',
+      {}
+    >;
+    events: LyraHistogramCoreEventMap;
+    eventNames:       | 'lr-datum-activate'
+      | 'lr-legend-visibility-change'
+      | 'lr-legend-visibility-change-request'
+      | 'lr-point-activate';
+    cssNames:       | '--fill-color-1';
+    attributeAliases: {
+      'data-table-toggle'?: LyraHistogramCore['dataTableToggle'];
+      'legend-position'?: LyraHistogramCore['legendPosition'];
+      'max-records'?: LyraHistogramCore['maxRecords'];
+      'rounded-bars'?: LyraHistogramCore['roundedBars'];
+      'scale-type'?: LyraHistogramCore['scaleType'];
+      'series-label'?: LyraHistogramCore['seriesLabel'];
+      'sync-group'?: LyraHistogramCore['syncGroup'];
+      'with-data-table'?: LyraHistogramCore['withDataTable'];
+      'without-legend'?: LyraHistogramCore['withoutLegend'];
+      'without-limit-summary'?: LyraHistogramCore['withoutLimitSummary'];
+      'without-tooltip'?: LyraHistogramCore['withoutTooltip'];
+      'without-zero-baseline'?: LyraHistogramCore['withoutZeroBaseline'];
+      'x-label'?: LyraHistogramCore['xLabel'];
+      'y-label'?: LyraHistogramCore['yLabel'];
     };
   };
   'lr-html-viewer': {
@@ -11511,12 +11588,17 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-overlay-border'
       | '--lr-overlay-radius'
       | '--lr-overlay-surface'
+      | '--lr-period-picker-control-min-block-size'
       | '--lr-period-picker-gap'
       | '--lr-period-picker-hover-bg'
+      | '--lr-period-picker-label-line-height'
+      | '--lr-period-picker-label-white-space'
       | '--lr-period-picker-popup-max-inline-size'
       | '--lr-period-picker-pressed-bg'
       | '--lr-period-picker-pressed-color'
       | '--lr-period-picker-radius'
+      | '--lr-period-picker-trigger-font-size'
+      | '--lr-period-picker-trigger-font-weight'
       | '--lr-period-picker-trigger-min-inline-size';
     attributeAliases: {
       'first-day-of-week'?: LyraPeriodPicker['firstDayOfWeek'];
@@ -13622,6 +13704,12 @@ export interface LyraComponentTypeMap {
       | 'axes'
       | 'chart'
       | 'chartArea'
+      | 'colorLabel'
+      | 'colorMax'
+      | 'colorMidpoint'
+      | 'colorMin'
+      | 'colorScale'
+      | 'colorSteps'
       | 'config'
       | 'dataLabels'
       | 'datasetKeys'
@@ -13646,11 +13734,13 @@ export interface LyraComponentTypeMap {
       | 'max'
       | 'maxRecords'
       | 'min'
+      | 'pinnedPoints'
       | 'plugins'
       | 'preparedData'
       | 'sampling'
       | 'scaleType'
       | 'selectedPointId'
+      | 'selectedPoints'
       | 'size'
       | 'stacked'
       | 'stackedAxes'
@@ -13740,8 +13830,21 @@ export interface LyraComponentTypeMap {
       | '--lr-chart-tick-font-size'
       | '--lr-chart-tooltip-bg'
       | '--lr-chart-tooltip-color'
+      | '--lr-scatter-chart-color-legend-block-size'
+      | '--lr-scatter-chart-color-legend-inline-size'
+      | '--lr-scatter-chart-pinned-ring-color'
+      | '--lr-scatter-chart-pinned-ring-width'
+      | '--lr-scatter-chart-ring-offset'
+      | '--lr-scatter-chart-selected-ring-color'
+      | '--lr-scatter-chart-selected-ring-width'
       | '--point-radius';
     attributeAliases: {
+      'color-label'?: LyraScatterChart['colorLabel'];
+      'color-max'?: LyraScatterChart['colorMax'];
+      'color-midpoint'?: LyraScatterChart['colorMidpoint'];
+      'color-min'?: LyraScatterChart['colorMin'];
+      'color-scale'?: LyraScatterChart['colorScale'];
+      'color-steps'?: LyraScatterChart['colorSteps'];
       'data-labels'?: LyraScatterChart['dataLabels'];
       'data-table-toggle'?: LyraScatterChart['dataTableToggle'];
       'index-axis'?: LyraScatterChart['indexAxis'];
@@ -14548,6 +14651,8 @@ export interface LyraComponentTypeMap {
       | 'primary'
       | 'snap'
       | 'snapThreshold'
+      | 'stackBreakpoint'
+      | 'stackBreakpointBasis'
       | 'storageKey'
       | 'strings'
       | 'vertical',
@@ -14561,7 +14666,8 @@ export interface LyraComponentTypeMap {
       | 'lr-reset'
       | 'lr-resize'
       | 'lr-resize-change'
-      | 'lr-resize-request';
+      | 'lr-resize-request'
+      | 'lr-split-panel-stack-change';
     cssNames:       | '--divider-hit-area'
       | '--divider-width'
       | '--lr-split-panel-divider-active-color'
@@ -14572,12 +14678,15 @@ export interface LyraComponentTypeMap {
       | '--lr-split-panel-divider-width'
       | '--lr-split-panel-max'
       | '--lr-split-panel-min'
+      | '--lr-split-panel-panel-overflow'
       | '--max'
       | '--min';
     attributeAliases: {
       'default-position'?: LyraSplitPanel['defaultPosition'];
       'position-in-pixels'?: LyraSplitPanel['positionInPixels'];
       'snap-threshold'?: LyraSplitPanel['snapThreshold'];
+      'stack-breakpoint'?: LyraSplitPanel['stackBreakpoint'];
+      'stack-breakpoint-basis'?: LyraSplitPanel['stackBreakpointBasis'];
       'storage-key'?: LyraSplitPanel['storageKey'];
     };
   };

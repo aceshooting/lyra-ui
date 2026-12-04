@@ -42,7 +42,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Overlays, status & feedback** — 24 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
 - **Media, files & maps** — 25 tags in `components/media/`
-- **Charts** — 13 tags in `components/charts/`
+- **Charts** — 14 tags in `components/charts/`
 - **Document & file viewers** — 25 tags in `components/viewers/`
 - **Conversation & chat UI** — 34 tags in `components/conversation/`
 - **Agent tooling, tool calls & evaluation** — 44 tags in `components/agent-tools/`
@@ -187,7 +187,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 324
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 325
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -2036,8 +2036,24 @@ same inputs, mode rules and document token layer, without the built-in Shadcn lo
 Emerald accent: about 83 KB against 104 KB raw, and 10.8 KB against 13.6 KB gzipped. Import one of the
 two, not both.
 
-With no attributes, `theme-core.css` resolves to the Lyra look, Solid surface, no accent and System
-mode, exactly as `theme.css` does for those explicit choices:
+The two entries differ when no style attribute is set. `theme.css` without `data-lr-look`,
+`data-lr-surface` or `data-lr-accent` renders the built-in profile: the Shadcn look, Glass surface,
+Emerald accent and System mode. `theme-core.css` without attributes renders the Lyra look, Solid
+surface, no accent and System mode, which is what `theme.css` renders only when those choices are
+named explicitly (`data-lr-look="lyra" data-lr-surface="solid" data-lr-accent="none"`). Switching an
+attribute-free page from `theme.css` to bare `theme-core.css` therefore changes its rendering, for
+example the form-control font size, radii and widths.
+
+The exact lean equivalent of attribute-free `theme.css` is `theme-core.css` plus `looks/shadcn.css`,
+`surfaces/glass.css` and `accents.css`, with the three choices named on `<html>`; the opt-in sheets
+apply only under their attribute:
+
+```html
+<html data-lr-look="shadcn" data-lr-surface="glass" data-lr-accent="emerald">
+```
+
+That combination is larger than `theme.css`, so keep `theme.css` for the built-in profile and use
+`theme-core.css` when the page adopts the Lyra look or another single look:
 
 ```css
 @layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
@@ -6913,6 +6929,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpReactProps;
   'lr-highlight-layer': LyraHighlightLayerReactProps;
   'lr-histogram': LyraHistogramReactProps;
+  'lr-histogram-core': LyraHistogramCoreReactProps;
   'lr-html-viewer': LyraHtmlViewerReactProps;
   'lr-icon': LyraIconReactProps;
   'lr-icon-button': LyraIconButtonReactProps;
@@ -7383,6 +7400,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraComponentTypeMap['lr-help']['element'];
   'lr-highlight-layer': LyraComponentTypeMap['lr-highlight-layer']['element'];
   'lr-histogram': LyraComponentTypeMap['lr-histogram']['element'];
+  'lr-histogram-core': LyraComponentTypeMap['lr-histogram-core']['element'];
   'lr-html-viewer': LyraComponentTypeMap['lr-html-viewer']['element'];
   'lr-icon': LyraComponentTypeMap['lr-icon']['element'];
   'lr-icon-button': LyraComponentTypeMap['lr-icon-button']['element'];
@@ -7724,6 +7742,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpSvelteProps;
   'lr-highlight-layer': LyraHighlightLayerSvelteProps;
   'lr-histogram': LyraHistogramSvelteProps;
+  'lr-histogram-core': LyraHistogramCoreSvelteProps;
   'lr-html-viewer': LyraHtmlViewerSvelteProps;
   'lr-icon': LyraIconSvelteProps;
   'lr-icon-button': LyraIconButtonSvelteProps;
@@ -8303,6 +8322,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpVueProps;
   'lr-highlight-layer': LyraHighlightLayerVueProps;
   'lr-histogram': LyraHistogramVueProps;
+  'lr-histogram-core': LyraHistogramCoreVueProps;
   'lr-html-viewer': LyraHtmlViewerVueProps;
   'lr-icon': LyraIconVueProps;
   'lr-icon-button': LyraIconButtonVueProps;
@@ -18868,6 +18888,12 @@ granularities in menu order.
   the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; below a 20rem container the trigger shrinks to fit
+- `--lr-period-picker-trigger-font-size` (default `inherit`) and
+  `--lr-period-picker-trigger-font-weight` (default `var(--lr-font-weight-semibold)`): trigger typography
+- `--lr-period-picker-control-min-block-size` (default `0px`): minimum block size of the trigger and
+  the previous/next buttons; never below `--lr-icon-button-size`
+- `--lr-period-picker-label-white-space` (default `nowrap`; `normal` wraps a long label) and
+  `--lr-period-picker-label-line-height` (default `inherit`): the period label
 - `--lr-period-picker-popup-max-inline-size` (default `var(--lr-size-36rem)`): maximum dialog width. The popup shifts within its available space to keep the granularity list beside the calendar, and stacks them when they no longer fit.
 
 **Custom states:** `open` while the dialog is open.
@@ -27244,6 +27270,37 @@ Both events describe one proposal. Canceling either preserves both prior values.
 - `snapThreshold: number = 12` (attribute `snap-threshold`) — maximum pixel distance at which a
   string snap point takes effect. Non-finite values fall back safely and negative values clamp to
   zero.
+- `stackBreakpoint?: number | string` (attribute `stack-breakpoint`, unset by default) — opt-in
+  inline-size breakpoint below which the panes stack. Accepts a bare pixel number or a
+  `px`/`rem`/`em` length (`stack-breakpoint="48rem"`); `%`, viewport units, `calc()` and garbage
+  behave as unset. Same vocabulary as `<lr-multi-split>`'s `orientationBreakpoint`.
+- `stackBreakpointBasis: 'container' | 'viewport' = 'container'` (attribute
+  `stack-breakpoint-basis`) — `container` compares the component's own inline size strictly `<`
+  (`rem` resolves against the root font size, like a container query); `viewport` evaluates
+  `(max-width: <breakpoint>)`, inclusive, so it flips with a sibling `@media` rule.
+- `stacked: boolean` (read-only, reflected as the `stacked` attribute and `:state(stacked)`) —
+  whether the panes are currently stacked; always `false` while `stackBreakpoint` is unset.
+
+**Stacked mode:** below `stackBreakpoint` the panes leave the split for plain block flow, `start`
+above `end` (in either direction), each at its natural block size, and the host's block size follows
+them. The divider is removed from layout, the tab order and the accessibility tree, and pointer and
+keyboard resizing stop. `position` is kept; one assigned while stacked applies when the panes split
+again. `lr-split-panel-stack-change` (`detail: { stacked }`) announces each crossing after the first
+render; read `stacked` for the initial layout:
+
+```html
+<lr-split-panel stack-breakpoint="48rem" position="40">
+  <section slot="start">Controls</section>
+  <section slot="end">Results</section>
+</lr-split-panel>
+<script type="module">
+  const split = document.querySelector('lr-split-panel');
+  split.addEventListener('lr-split-panel-stack-change', (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.detail.stacked) split.querySelector('[slot="end"]').scrollIntoView({ block: 'nearest' });
+  });
+</script>
+```
 
 **Events:** `lr-resize-request` and the mirrored `lr-reposition-request` (both cancelable and
 fired before each pointer or keyboard resize step; `detail: SplitPanelRepositionDetail`, where
@@ -27254,7 +27311,8 @@ unchanged. It is not emitted when a consumer assigns `position` or `positionInPi
 (non-cancelable, no detail) fire after each accepted step. `lr-resize-change` carries the accepted
 position after each keyboard step or on pointer release after a changed drag. `lr-reset` carries
 `{ position, positionInPixels }` after an accepted divider reset. Pointer cancellation
-and rejected steps do not settle. All events bubble and are composed; filter nested resize events
+and rejected steps do not settle. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
+`stackBreakpoint` stacks or unstacks the panes after the first render. All events bubble and are composed; filter nested resize events
 with `event.target === event.currentTarget`. Direct property assignments stay silent.
 
 **Slots:** `start` (logical start pane), `end` (logical end pane), `divider` (optional decorative
@@ -27278,6 +27336,8 @@ spellings are set, the Lyra-prefixed value wins. Constraint values may be length
 minimum hit region in both orientations. Together with the requested hit area, it lets a
 fine-pointer layout narrow the grab zone independently of surrounding controls.
 `--lr-split-panel-divider-color` (default `var(--lr-color-border)`) styles the resting divider.
+`--lr-split-panel-panel-overflow` (default `auto`) is both panes' `overflow`: `auto` keeps each pane
+its own scroll container; `visible` lets content such as popups and shadows spill past the pane.
 `--lr-split-panel-divider-hover-color` (default `var(--lr-color-brand)`) is the divider's background
 on hover/keyboard focus. `--lr-split-panel-divider-active-color` (default
 a `color-mix()` of the hover color, so the pressed divider deepens like the other splitters) is its
@@ -31959,8 +32019,25 @@ authority: migrate `multiple` to `mode="multiple"`, and `multiple="false"` to th
 trigger), `summary: string = ''`, `name: string = ''` (reflected — disclosures with the same
 non-empty name in one document or shadow root are mutually exclusive),
 `appearance: 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'` (reflected),
-`iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical), and
-`size`.
+`iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical),
+`lazy: boolean = false` (reflected), and `size`.
+
+`lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so its
+content is not assigned, laid out, painted or exposed to assistive technology, and components inside
+it do not measure or draw. The first accepted open (a vetoed `lr-show` does not count) renders it,
+and it stays rendered after closing. Nested lazy disclosures defer independently, so a page needs no
+opened-state bookkeeping and no `lr-show` target guard:
+
+```html
+<lr-details lazy summary="Monthly breakdown">
+  <lr-lite-chart type="bar"></lr-lite-chart>
+</lr-details>
+```
+
+The light-DOM content still exists and its custom elements still upgrade; to avoid creating content
+that is expensive to construct, add it from the first `lr-show` whose `event.target` is the panel
+instead. A deferred body cannot be found with find-in-page until it has opened once; navigating to
+a fragment inside it still opens the panel.
 
 A host `aria-label`, when present, names the actual Details summary or accordion-item trigger;
 it wins over summary/label content even when explicitly empty. When the host attribute is absent,
@@ -33849,6 +33926,10 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraSplitPanelRepositionDetail {
     position: number;
     positionInPixels: number;
+  }`
+  Import: `@aceshooting/lyra-ui/components/layout/split-panel/split-panel.class.js`.
+  `LyraSplitPanelStackChangeDetail {
+    stacked: boolean;
   }`
 
 - **`components-layout-stepper-stepper-contracts`** — Supporting data types and helpers for this component family.
@@ -36387,12 +36468,18 @@ later text renders normally.
   scripted reveals. `manual` (or an empty list)
   leaves the tooltip entirely under programmatic control. Note the name collision: this string
   property and the `trigger` _slot_ are different things — the slot holds the element, this property
-  says which of its interactions count.
+  says which of its interactions count. With both `hover` and `click`, one touch tap is one
+  opening: the tap's compatibility hover and its click never cancel each other, whatever the
+  delays, and a second tap on the open trigger closes it.
 - `manual: boolean = false` (attribute `manual`, not reflected) — equivalent to including `manual`
   in `trigger`; use `<lr-tooltip manual>` for a tooltip driven only from script
 - `showDelay: number = 150` (attribute `show-delay`) and `hideDelay: number = 0` (attribute
   `hide-delay`) — independent milliseconds values, so a tooltip can linger after the pointer leaves without also
-  being slow to appear; `hideDelay` `0` closes the tooltip at once. A non-finite value falls back to the default; a negative one clamps to
+  being slow to appear; `hideDelay` `0` closes the tooltip at once. A pointer that reaches the
+  bubble before the hide delay runs out keeps a `hover` tooltip open while it rests there, plain
+  text included, so a reader can move onto the content; it closes once the pointer leaves both the
+  trigger and the bubble, and Escape still dismisses it. Give `hide-delay` enough time to cross
+  the `distance` gap when hover users need to reach the bubble. A non-finite value falls back to the default; a negative one clamps to
   `0` (immediate) and an oversized one to the largest delay `setTimeout` can represent, so neither
   can hang the tooltip open.
 - `placement: Placement = 'top'` (reflected) — the full Floating UI vocabulary, mirrored under RTL
@@ -36495,6 +36582,9 @@ default slot unambiguously the trigger, matching Shoelace.
 **CSS parts:** `popup base tooltip base__popup tooltip__popup` are aliases on the same wrapper; `trigger`; `body`;
 and `arrow base__arrow tooltip__arrow` (rendered unless suppressed). The arrow also carries the resolved side —
 `arrow-top`, `arrow-bottom`, `arrow-left`, or `arrow-right`.
+The popup resets `white-space` to `normal` and breaks long words, so content wraps inside the
+bubble even when the trigger sits in a `nowrap` context such as a table header; style
+`::part(popup)` (for example `white-space: pre-line`) to change that.
 
 **Themeable custom properties:** mapped `--max-width`, `--show-delay`, `--hide-delay`, and
 `--arrow-size`; retained `--lr-tooltip-max-inline-size`, `--lr-tooltip-bg`,
@@ -38016,11 +38106,22 @@ button around a popover.
   message (`'Details'` in English).
 - `placement: Placement = 'top'` (reflected) — preferred side of the explanation; flips when space
   is short and mirrors under RTL.
+- `trigger: string = 'click focus'` — space-separated interactions that open the explanation, with
+  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`).
+- `showDelay: number = 0` (`show-delay`) and `hideDelay: number = 0` (`hide-delay`) — milliseconds
+  before a hover or focus reveal, and before the close once that interaction ends.
+- `hoverBridge: boolean = false` (`hover-bridge`, reflected) — with `hover` in `trigger`, bridges
+  the gap so a pointer travelling onto the bubble keeps it open.
+- `group: string = ''` — opening one explanation closes any other open popover or help
+  in the same named group.
 
 **Behavior:** a click or Enter/Space opens the explanation and pins it until a second activation,
 Escape, or a click outside. Keyboard focus alone reveals it without moving focus (tooltip rules);
-pointer focus does not. Escape closes it through the shared overlay manager and keeps focus on the
-trigger.
+pointer focus does not, whatever `trigger` lists. Escape closes it through the shared overlay
+manager and keeps focus on the trigger. With `hover` added, pointer rest reveals it and leaving both
+trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap is one opening.
+Keep the default localized name rather than repeating the heading text in `label`, so the heading
+is not announced twice.
 
 **Slots:** default — the explanation.
 
@@ -38037,6 +38138,8 @@ trigger.
 </script>
 
 <h3>Monthly active users <lr-help label="About monthly active users">Distinct accounts that signed in during the last 30 days.</lr-help></h3>
+
+<h3>Revenue <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help">Invoiced amounts net of refunds.</lr-help></h3>
 
 <lr-stat label="Uptime" value="99.95" unit="%">
   <lr-help slot="actions">Share of one-minute probes that succeeded this month.</lr-help>
@@ -41995,6 +42098,13 @@ responses and structurally equal new modular objects. Reassigning the exact same
 Loaded native MapLibre styles retain synchronous inline diffs. The live peer determines behavior;
 `engine` changes apply after reconnect. Map and camera identity are preserved.
 
+An engine error reported before the map's first style loads (an unreachable style URL, say) shows
+the localized initialization fallback. Once the map has loaded, an error reported while a
+replacement basemap loads keeps the map, its camera, markers, drawing and anchors: a failed sprite,
+glyph or tile still lets the new style load and restore, and a style that cannot load rejects
+`whenStyleReady()` with `MapReadinessError` and shows a `configuration-error` banner. Assigning
+another `mapStyle` retries on the same map; the banner clears when a style loads.
+
 **On-demand runtimes:** optional `lr-map` features load their code on first use, so a bundler that
 splits chunks keeps them out of the initial bundle. Drawing and vertex editing load when `drawMode` (attribute `draw-mode`)
 becomes `line` or `polygon` or `editDrawing()` is first called; `exportImage()` loads export
@@ -42625,8 +42735,8 @@ removing an element or disconnecting the map releases the observers. `anchorAvoi
 `anchor-avoid-gap`, CSS pixels, default `0`) keeps that much extra room beyond each edge an
 obstacle reserves, so a panel never sits flush against it; edges no obstacle reserves stay zero.
 Obstacles that are not rendered reserve nothing: detached, zero-size, `display: none` or
-`visibility: hidden` (also inherited). A change to an obstacle's own `style`, `class` or `hidden`
-attribute re-measures it.
+`visibility: hidden` (also inherited). A change to the `style`, `class` or `hidden` attribute of an
+obstacle or of any ancestor it inherits visibility from re-measures it.
 
 `anchorAvoidSides?: readonly LyraMapAnchorAvoidObstacle[]` (property only) names the side of an
 obstacle anchors stay on, for chrome whose cheapest edge changes with its size: a floating search
@@ -43008,7 +43118,8 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   Every retained marker is a named `role="button"` tab stop, including one without a popup. Click,
   Enter, and Space emit the cancelable `lr-map-marker-activate`; Enter and Space cancel their
   keydown (no page scroll). A popup-bearing marker additionally exposes
-  `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`.
+  `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`. Its popup opens on
+  whichever side of the pin has room and stands clear of the pin and its selection and focus rings.
 - `selectedMarkerId: string = ''` (attribute `selected-marker-id`) highlights the retained DOM
   marker whose explicit ID matches the trimmed value and sets `aria-current="location"` on its
   button. A blank or unmatched ID highlights nothing. The requested ID remains in effect if the
@@ -44827,7 +44938,9 @@ ordering), `body` (the scrolling content wrapper), `arrow` (the decorative point
 **CSS custom states:** `placed`, while the panel is placed and shown.
 
 **Themeable custom properties:** `--lr-map-anchor-arrow-size` sets the pointer's height and
-half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`.
+half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`. The
+panel stands off by the resolved arrow height, so the tip stays the same distance from its
+coordinate at any arrow size or root font size.
 The close button follows the map's four
 `--lr-map-popup-close-button-*` properties (`hover-bg`, `hover-color`, `active-bg`, `active-color`),
 which inherit from `lr-map` or any ancestor.
@@ -49498,13 +49611,17 @@ canvas capability becomes available.
     draws side by side with the first on that axis. Omitted series share one implicit group, so a chart that never sets `stack` sums all series together. Only meaningful on an
     axis that is actually stacked — see `stacked`/`stackedAxes` below.
   `LyraChartPoint { readonly x: number; readonly y: number; readonly r?: number; readonly id?:
-  string | number; readonly label?: string }`: `r` is the bubble radius, and the optional primitive
+  string | number; readonly label?: string; readonly colorValue?: number }`: `r` is the bubble
+  radius, and the optional primitive
   `id` is retained by activation events for application navigation or selection. Objects, symbols,
   and non-finite numeric ids are omitted. The optional per-point `label` is retained by events, CSV
   export, keyboard announcements, generated summaries, and the accessible table. Point wording is localized as
   whole messages: `chartPointCoordinates`, `chartBubblePointCoordinates`, and
   `chartLabeledPoint` own coordinate names, order, separators, and the label wrapper. A caller's
-  point label is interpolated verbatim rather than translated or parsed. At runtime, non-record
+  point label is interpolated verbatim rather than translated or parsed. The optional finite
+  `colorValue` is a numeric third variable that `lr-scatter-chart` maps through its opt-in
+  `color-scale` ramp (see "`lr-scatter-chart` color scale and point emphasis"); non-finite values
+  are ignored. At runtime, non-record
   dataset entries are dropped while valid sibling series remain usable; an omitted `data`/`points`
   payload is still a valid empty series.
   - On `lr-scatter-chart` or `lr-line-chart`, supply `{ type: 'band', bandPoints: [{ x, lower, upper }, ...] }`
@@ -50548,8 +50665,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
   continuous series accept y annotations. Polar charts do not have these axes.
   Visible reference and category-band labels use a surface-colored glyph outline, preserving the
-  band fill and data around the text. Reference labels also fit inside the plot, with their full
-  names exposed to assistive technology.
+  band fill and data around the text. Labelled x annotations get up to three reserved rows above
+  the plot (and above any `placement: 'strip'` band), so a reference label never paints over the
+  tallest mark; labels that would overlap move to another row, and labels sharing a row split the
+  space between them. Close y-annotation labels share the plot width side by side instead of
+  overlapping. Every label fits its lane, with its full name exposed to assistive technology.
+  On bar charts (and band-aligned categories) an x range covers whole categories, so
+  `{ axis: 'x', from: 2, to: 2 }` shades category 2; x lines stay at category centers. In
+  `layout="scroll"`, an x annotation at an unsampled index sits between its sampled neighbours.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
@@ -50558,8 +50681,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
   layouts also sample to the measured allocation width; callbacks and events retain original
-  source category indexes, and scroll category widths follow the sampled categories. Prepared
-  input instead uses the global entry and table-cell admission limits described below.
+  source category indexes, and scroll category widths follow the sampled categories. The width bound
+  thins only the plot and its keyboard stops; the generated data table and data list are sampled by
+  `maxRecords` alone, so a narrow viewport or a resize never removes rows from them. Prepared input
+  instead uses the global entry admission limits described below.
 - `preparedData: LyraChartPreparedData | null = null` (property only) — a bounded whole-source
   series or category summary. It takes precedence over `labels` and `datasets`; see the prepared
   route below for original coordinates, activation identities and exact-point lookup. The shared
@@ -50748,13 +50873,15 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `valueAxisGutter?: number | 'auto'` (attribute `value-axis-gutter`) — value-axis gutter width in
   CSS px. A finite number is authoritative (clamped to 0…1,000,000px as before). `'auto'` sizes the
   gutter from the exact value-tick strings rendered in that pass — `formatter` output first, then
-  `tickFormat`, then the component's `effectiveLocale` number formatting — using the deterministic
-  7px-per-character estimate plus 14px for the tick offset and font-width variance. Automatic
+  `tickFormat`, then the component's `effectiveLocale` number formatting — measuring each with the
+  resolved tick font (`--lr-chart-tick-font-size` and `--lr-font`) plus 14px for the tick offset and
+  breathing room; server rendering, which has no canvas, estimates about 0.6em per glyph. Automatic
   sizing never shrinks below the legacy 36px default. In `layout="fit"` it is bounded to the smaller
   of 240px or 40% of the measured SVG width, so a pathological formatter result cannot consume the
   plot. In `layout="scroll"` the cap is 240px: that SVG has an explicit content width, so deriving a
   percentage cap from its own ResizeObserver result would create a shrinking feedback loop. The
-  gutter remains at logical start under RTL. Unset keeps exactly 36px.
+  gutter remains at logical start under RTL. Unset keeps 36px unless a measured tick label would not
+  fit in it; then it widens just enough to show the label, within the same bounds as `'auto'`.
 - `barGapRatio?: number` (attribute `bar-gap-ratio`) — overrides the internal 0.2 `BAR_GROUP_GAP`
   fraction of a category slot left as a gap between categories. Unset keeps the fixed 0.2. Internal
   grouped-bar gaps are bounded within the remaining category width so supported multi-series groups
@@ -50772,10 +50899,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   would misrepresent the plot. Value ticks use positive, bounded steps within that same domain:
   powers of ten across whole decades, with positive numeric steps for spans smaller than a decade.
   Both domain bounds remain represented, with space reserved between interior ticks and the bounds.
-  Linear and square-root tick selection is unchanged. Its lower bound is the smallest *positive* datum rather than the
-  linear `lo`: the zero baseline is on by default, so `lo` is normally `0`, which has no logarithm —
-  deriving the floor from the data is what makes a 1…1000 series span three even decades instead of
-  collapsing onto one. Values at or below that floor (including zero and negatives, which have no
+  Linear and square-root tick selection is unchanged. When the linear `lo` is not positive (the
+  zero baseline is on by default, so `lo` is normally `0`, which has no logarithm) the lower bound is
+  the power of ten strictly below the smallest *positive* datum — deriving the floor from the data
+  is what makes a 1…1000 series span three even decades instead of collapsing onto one, and
+  starting a decade below it gives the smallest value a visible height (a count of 1 never looks
+  like an empty histogram bin) and a round bottom tick. Values at or below that floor (including zero and negatives, which have no
   real logarithm) pin to the axis floor rather than producing `-Infinity` geometry, and a degenerate
   domain falls back to the linear fraction. `lr-chart`'s own `scaleType` is the Chart.js-backed
   equivalent for the full charts. With `stacked` and `'logarithmic'`, the finite sum of positive
@@ -50829,7 +50958,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   canonical points are not re-admitted. Hidden generated multi-series table formatting coalesces
   append-only updates during idle, with a 250ms timeout. Visible tables, single-series data lists,
   keyboard announcements and exports remain immediate. External data, formatter or locale changes
-  and explicit refreshes cancel deferred work. `appendData()` is inactive while `preparedData`
+  and explicit refreshes cancel deferred work. When the window drops categories, numeric
+  `selectedIndices`, `missingCategories` and `categoryBands` endpoints and x-axis `annotations`
+  shift down with their categories, and entries left entirely outside the window are removed;
+  label and category-ID references are unchanged. `appendData()` is inactive while `preparedData`
   is supplied.
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
@@ -50839,9 +50971,11 @@ contract and validation limits are described under `lr-chart` above. Invalid, in
 over-budget input shows a localized visible message instead of reading legacy arrays or sampling
 again. `maxRecords` bounds entries across all series, and every line-gap separator costs an entry.
 Ordered-series admission additionally reserves two render entries for an isolating separator and
-one exact point. The 9,000 semantic-sample ceiling includes that one extra observation, and the
-1,000 rectangular-cell ceiling includes the reserved rows across all series. Category aggregates
-use the global entry/cell limits without an exact-point reservation.
+one exact point. The 9,000 semantic-sample ceiling includes that one extra observation. Unlike
+`lr-chart`, `lr-lite-chart` does not apply the 1,000 rectangular-cell ceiling: many series with
+uneven sample counts render as long as their entries fit `maxRecords`, and the accessible list
+names each admitted observation. Category aggregates use the global entry limit without an
+exact-point reservation.
 
 Each ordered series retains its own original x coordinates, source indexes and disconnected gaps;
 nonmonotonic x remains in source order. Full x domains drive horizontal positions; full y domains
@@ -50913,7 +51047,10 @@ plot's own clipped edge; every other tick still centers. Because SVG's `start`/`
 mirror with the inherited `direction: rtl`, and the plot's own boundary swaps sides with it too, this
 anchoring keeps working correctly under RTL without inverting which rendered category gets which
 keyword. Built-in mark summaries are complete localized templates and format values with
-`effectiveLocale`.
+`effectiveLocale`. Arrow keys follow the painted order: category plots stay left-to-right under
+RTL, so ArrowRight moves to the mark on the right in either direction; prepared ordered series
+mirror their x axis under RTL, so there ArrowLeft moves to the next observation, as it does for
+pie and doughnut slices.
 
 **Performance:** focus movement patches the active marks without rebuilding the SVG. Derived table
 content reuses canonical input identity; arbitrary formatter callback results are not cached by a
@@ -50955,11 +51092,14 @@ user hears the values grouped by series rather than one flattened N×M sequence.
 Finite table cells use `tableCellFormatter` when supplied and otherwise use the component's
 effective locale. A stacked multi-series bar chart with `tableTotals` adds a localized total
 column; null/non-finite inputs are skipped, while an all-missing category leaves the total cell
-blank instead of reporting a misleading zero. Built-in SVG marks, keyboard targets, and this data
-alternative share the same sample bounded by `maxRecords`. When
-sampling occurs, a localized `data-truncation` notice is shown and announced; provide
-`slot="data-table"` for a complete paginated, virtualized, or application-owned alternative, which
-suppresses the generated sample; the notice then says only the plot is sampled.
+blank instead of reporting a misleading zero. This data alternative is sampled by `maxRecords`
+only (rows times series stay within it); built-in SVG marks and keyboard targets use the same
+sample, further thinned to the measured width in fit layouts. When `maxRecords` sampling occurs,
+a localized `data-truncation` notice is shown and announced; provide `slot="data-table"` for a
+complete paginated, virtualized, or application-owned alternative, which suppresses the generated
+sample; the notice then says only the plot is sampled. A plot thinned only by its width shows the
+plot-only notice too, since the generated alternative is still complete. Legend `formatter` totals
+(`surface: 'legend'`) sum every finite value of the series, never only the plotted sample.
 
 **Themeable custom properties:** `--lr-chart-height` (same public host-level property and precedence
 as `lr-chart`; it always wins over the `height` property's private fallback);
@@ -51185,7 +51325,10 @@ configuration; the native canvas tooltip has no CSS part),
 `reset-zoom-button`, `description`, `notices`, `data-table`, `data-table-button`, `data-table-toggle`, `data-truncation`, `limit`, `feature-warning`, `center`, `error` (neutral visible message
 rendered in place of `canvas` when the optional `chart.js` peer dependency fails to load; the
 failure transition is announced through the shared document-level light-DOM assertive sink — see
-`llms/components/lr-chart.md`).
+`llms/components/lr-chart.md`). `lr-scatter-chart` alone adds its color bar parts `color-legend`,
+`color-legend-label`, `color-legend-bar`, `color-legend-step`, `color-legend-ticks` and
+`color-legend-tick`, rendered only while `color-scale` is set and a point carries a finite
+`colorValue` (see "`lr-scatter-chart` color scale and point emphasis" below).
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,
 `--lr-chart-sync-crosshair-color`, `--lr-chart-sync-crosshair-width`,
@@ -51232,6 +51375,75 @@ Further custom properties:
 
 - `--lr-chart-legend-item-line-height` (default `inherit`): Line height of each legend item.
 - `--lr-chart-legend-justify` (default `normal`): `justify-content` of the legend row, for example `center` or `flex-end`.
+
+### `lr-scatter-chart` color scale and point emphasis
+
+`lr-scatter-chart` adds an opt-in continuous color encoding for a third numeric variable and
+persistent emphasis rings. Nothing changes until you set them.
+
+Give each point a finite `colorValue` (`LyraChartPoint.colorValue`), then set:
+
+- `colorScale: 'none' | 'sequential' | 'diverging' = 'none'` (`color-scale`). `sequential` samples
+  `--lr-color-chart-sequential-1..3` and `diverging` samples `--lr-color-chart-diverging-1..3`, read
+  live from the chart's scope. A theme change or `refreshTheme()` repaints them. Unknown values
+  act as `none`.
+- `colorMin: number | null = null` (`color-min`) and `colorMax: number | null = null` (`color-max`):
+  the explicit domain. An unset side uses the smallest or largest `colorValue`. Values outside the
+  domain are clamped.
+- `colorMidpoint: number | null = null` (`color-midpoint`): the diverging neutral value, clamped
+  into the domain. When unset, the domain centre is used. The midpoint always paints the middle
+  stop.
+- `colorSteps: number = 0` (`color-steps`): quantises the ramp into 2–32 equal classes. `0` keeps
+  it continuous.
+- `colorLabel: string = ''` (`color-label`): names the variable. Without it, the localized
+  `scatterColorScale` string ("Color scale") is used.
+
+The scale paints only scatter or bubble datasets built from `datasets` points. A point without a
+`colorValue` keeps its series color. In forced-colors mode, the canvas keeps its forced-colors
+encoding. Prepared and spatial sources are not colored.
+
+Below the plot, at the top of the `notices` part, the chart renders a color bar: part
+`color-legend`, exposed as one `role="img"` named by the localized `scatterColorScaleRange`
+("{label}: {min} to {max}"). It contains the visible `color-legend-label`, the ramp
+`color-legend-bar`, one `color-legend-step` per quantised class, and the minimum and maximum
+`color-legend-tick` texts in `color-legend-ticks`. The bar mirrors under `dir="rtl"`, so the low
+end stays at the inline start. `without-legend` hides only the series legend; hide the color bar
+with `::part(color-legend) { display: none }`.
+
+The color value also reaches the tooltip (an extra line), the data table, the keyboard
+announcement (`{label}: {value}` after the coordinates) and CSV export (a `<series> color` column,
+added only when a point carries `colorValue`). Every surface formats it through `formatter` with
+`statistic: 'color'` and the surface's own `surface` value. Without a formatter, it uses the
+`effectiveLocale` number format.
+
+`selectedPoints: readonly (string | number)[] = []` and `pinnedPoints: readonly (string | number)[] = []`
+(property only) match `LyraChartPoint.id` exactly. The chart draws a solid ring around selected
+points and a dashed ring around pinned points. A point in both lists gets both rings, with the
+pinned ring outside. The data table and keyboard announcement append the localized
+`scatterPointSelected` / `scatterPointPinned` states. Points without an `id` cannot be ringed.
+
+Ring tokens: `--lr-scatter-chart-selected-ring-color` (default `var(--lr-color-text)`),
+`--lr-scatter-chart-selected-ring-width` (default `var(--lr-border-width-medium)`),
+`--lr-scatter-chart-pinned-ring-color` (default `var(--lr-color-brand)`),
+`--lr-scatter-chart-pinned-ring-width` (default `var(--lr-border-width-medium)`) and
+`--lr-scatter-chart-ring-offset` (default `var(--lr-size-0-125rem)`). Under forced colors, the
+ring defaults become `CanvasText` and `Highlight`. Bar size: `--lr-scatter-chart-color-legend-inline-size`
+(default `var(--lr-size-12rem)`) and `--lr-scatter-chart-color-legend-block-size`
+(default `var(--lr-size-0-5rem)`).
+
+```js
+import '@aceshooting/lyra-ui/components/lr-scatter-chart.js';
+
+const chart = document.querySelector('lr-scatter-chart');
+chart.colorScale = 'sequential';
+chart.colorLabel = 'Cost';
+chart.datasets = [{ label: 'Candidates', points: [
+  { id: 'a', x: 1, y: 9, colorValue: 120 },
+  { id: 'b', x: 4, y: 5, colorValue: 340 },
+] }];
+chart.selectedPoints = ['a'];
+chart.pinnedPoints = ['b'];
+```
 
 ---
 
@@ -51469,6 +51681,68 @@ Further custom properties:
 
 - `--lr-chart-legend-item-line-height` (default `inherit`): Line height of each legend item.
 - `--lr-chart-legend-justify` (default `normal`): `justify-content` of the legend row, for example `center` or `flex-end`.
+
+---
+
+## `lr-histogram-core`
+
+Builtin-only variant of `lr-histogram`. Import `@aceshooting/lyra-ui/components/lr-histogram-core.js`
+when every histogram on the page would use `renderer="builtin"`: it renders through
+`lr-lite-chart` (registered by the same entry) and its module graph never contains the Chart.js
+chart wrapper that `lr-histogram` carries even in builtin mode. It is not a `LyraChart`, so
+`instanceof LyraChart`, Chart.js options, plugins, zoom, `config`, `preparedData`, `renderer`,
+`max`/`min`, `size`, `indexAxis` and `appendData()` are absent. Use `lr-histogram` for those.
+
+Binning, labels, summaries and events are shared with `lr-histogram` and behave identically to
+its builtin renderer:
+
+**Histogram properties:** `values: readonly number[] = []`, `bins: number = 10`,
+`binEdges: readonly number[] | null = null`, `binLabelFormatter?: LyraHistogramBinLabelFormatter`
+(receives `(lower, upper, upperInclusive, index)`), `samples: readonly LyraHistogramSample[] | null = null`,
+`categoryColors: readonly (readonly [category: string, color: string])[] = []`,
+`zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`,
+`seriesLabel: string = ''` (`series-label`), `withoutLimitSummary: boolean = false`
+(`without-limit-summary`, reflected; the notice stays assistive-only), and
+`roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then
+`samples`, then `values`), unavailable states and the 64-category / 40,000-cell matrix ceiling
+are those documented for `lr-histogram`.
+
+**Chart properties:** `label: string | null = null`, `description: string | null = null`,
+`height: string = '280px'`, `xLabel: string | null = null` (`x-label`),
+`yLabel: string | null = null` (`y-label`), `withoutZeroBaseline: boolean = false`
+(`without-zero-baseline`), `scaleType: LyraChartScaleType = 'linear'` (`scale-type`),
+`maxRecords: number = 1000` (`max-records`; a `distribution` must fit every bin),
+`withoutLegend: boolean = false` (`without-legend`), `withoutTooltip: boolean = false`
+(`without-tooltip`), `legendPosition: LyraChartLegendPosition = 'top'` (`legend-position`;
+`start`/`end` are logical, `left`/`right` stay physical under RTL, `auto` picks an end-side
+legend above 480px and a bottom legend below), `hiddenDatasets`, `datasetKeys`,
+`hiddenDatasetKeys`, `withDataTable: boolean = false` (`with-data-table`),
+`dataTableToggle: boolean = false` (`data-table-toggle`), `syncGroup: string = ''`
+(`sync-group`), `annotations` (x positions are zero-based bin indexes),
+`axes: LyraChartAxes = 'both'`, `grid: LyraChartGrid = 'both'`, `valueFormatter` (tick, tooltip
+and table surfaces) and `formatter`. `labels` and `datasets` are derived and read-only.
+
+**Methods:** `appendSamples(values, maxSamples?)` with the same rolling-window semantics as
+`lr-histogram`.
+
+**Events:** `lr-datum-activate` (adds `binRange` and `upperInclusive`), `lr-point-activate`,
+`lr-legend-visibility-change-request` (cancelable) and `lr-legend-visibility-change`.
+
+**Slots:** `data-table`. **CSS parts:** `base`, `plot`, `limit`, `error`, plus the forwarded
+`data-table`, `data-table-toggle`, `description`, `legend`, `legend-item`, `legend-item-hidden`,
+`legend-swatch` and `sync-crosshair`. Bars paint from `--fill-color-1` through `--fill-color-6`,
+falling back to `--lr-chart-color-N`; the `--lr-chart-*` tokens style the plot as on
+`lr-lite-chart`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-histogram-core.js';
+</script>
+<lr-histogram-core bins="8" x-label="Response time (ms)" y-label="Requests"></lr-histogram-core>
+<script>
+  document.querySelector('lr-histogram-core').values = [12, 15, 15, 18, 22, 22, 25, 31, 40];
+</script>
+```
 
 ---
 
@@ -52232,6 +52506,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly r?: number;
     readonly id?: string | number;
     readonly label?: string;
+     readonly colorValue?: number;
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartBandPoint {

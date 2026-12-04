@@ -83,7 +83,8 @@ remote-data completion or authorize an automatic focus move.
 - Use the documented CustomEvent name and exact detail type; decide whether cancellation matters.
 - Localize core/companion chrome and host copy through their respective owners; locale catalogs
   do not translate caller data or generated prose. Keep source values separate from locale formatting.
-- Use logical CSS, Lyra tokens, and allocation-aware layout.
+- Use logical CSS, Lyra tokens (verified with `npx lyra-ui check-tokens`), and allocation-aware
+  layout; leave documented defaults unset.
 - Record SSR mode, optional peers, remote-content boundaries, and failure behavior.
 - Test populated/open accessibility, keyboard/focus, narrow/long content, RTL, reduced motion,
   forced colors, form semantics, reconnect, and framework type/build integration as applicable.

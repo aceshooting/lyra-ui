@@ -72,6 +72,8 @@ wrapped around an `lr-*` element, and wrapper element or class named like a work
 `<button>`, `<input>`, `<select>`, `<textarea>`, `<dialog>`, `<details>`, `<table>` in files that
 import an `lr-*` component; hand-rolled pickers, tables, dialogs, toasts, tabs, menus, charts, trees
 and debounced search boxes; leftover `<wa-*>`/`<sl-*>` (list them, point at `/lyra-ui:migrate`).
+Run `npx lyra-ui check-tokens <source dir>` and add its unknown names to the inventory; if the
+project's check script lacks it, that is a `local-misuse` finding.
 
 Create `/tmp/lyra-review-<yyyymmdd>-<project>/` and write `brief.md` there: reviewers don't see this
 command's variables, so use **absolute paths only**, with `$ARGUMENTS` and every plugin or package
@@ -79,7 +81,8 @@ path already resolved. It carries the project path, installed and latest version
 reference directory and the "only `components/<lr-tag>.md` counts" rule; the inventory; the ledger's
 open rows and accepted deviations (with reasons); the taxonomy, severity scale, reviewer rules and
 output schema from step 2, verbatim; the absolute path of `node_modules/@aceshooting/lyra-ui/skills/lyra-ui/commands/frontend.md`
-(its six categories are the floor for the `api`, `a11y`, `i18n`, `perf` and `tokens` reviewers); and
+(its nine categories are the floor for the matching reviewers) and of
+`node_modules/@aceshooting/lyra-ui/skills/lyra-ui/SKILL.md` (its **Pitfalls** list seeds every reviewer); and
 each reviewer's output file `shard-<dimension>.md`.
 
 ## 2. Dimension reviewers
@@ -92,13 +95,14 @@ for a three-line summary only; the shard file is the deliverable.
 
 | Dimension | What the reviewer hunts for |
 | --- | --- |
-| `api` | `frontend.md` categories 1 and 5, plus deprecated members. |
-| `hacks` | Every `::part()` override, light-DOM restyling of shadow internals, `!important`, `shadowRoot` reach-in, wrapper or timer bending a component, and whether a documented prop, slot, part, event, method or `--lr-*` property on the installed version already does the job; duplicate logic (debounce, sort, filter, export, formatting) a component owns; hand-rolled widgets duplicating an `lr-*` component. Highest value: sweep every instance of a shape. Split into file batches when there are dozens of sites. |
-| `tokens` | `frontend.md` category 6, plus overrides on component `--lr-*` where the documented `--lr-theme-*` input is the knob. |
-| `a11y` | `frontend.md` category 2, plus form controls without a `label` slot; icon-only actions without an accessible name; focus not returning after an overlay closes; hit areas shrunk below the documented minimum. |
-| `i18n` | `frontend.md` category 3, plus missing `locale` where numbers or dates are formatted; directional glyphs or arrow keys not mirroring under `dir="rtl"`. |
+| `api` | `frontend.md` categories 1 and 5. |
+| `hacks` | `frontend.md` category 2, plus every `::part()` override, light-DOM restyling of shadow internals, `!important`, `shadowRoot` reach-in, wrapper or timer bending a component, and whether a documented prop, slot, part, event, method or `--lr-*` property on the installed version already does the job; duplicate logic (debounce, sort, filter, export, formatting) a component owns; hand-rolled widgets duplicating an `lr-*` component. Highest value: sweep every instance of a shape. Split into file batches when there are dozens of sites. |
+| `tokens` | `frontend.md` categories 3 and 4, plus overrides on component `--lr-*` where the documented `--lr-theme-*` input is the knob. |
+| `a11y` | `frontend.md` category 6, plus focus not returning after an overlay closes; hit areas shrunk below the documented minimum. |
+| `i18n` | `frontend.md` category 7, plus hand-written number, date, byte, duration or relative-time formatting; directional glyphs or arrow keys not mirroring under `dir="rtl"`. |
 | `data` | Tables, grids, trees, charts, comboboxes and list-bound components: attribute bindings that should be properties, arrays rebuilt every render, sort/filter/export re-implemented outside the component, ignored documented options, virtualization or pagination bypassed. |
-| `perf` | `frontend.md` category 4, plus optional peers loaded eagerly or bundled twice; heavy SDK entries pulled in for one helper. |
+| `perf` | `frontend.md` category 8, plus optional peers bundled twice; heavy SDK entries pulled in for one helper. |
+| `tests` | `frontend.md` category 9: test shims, raw events, waits on internal render timing, private shadow DOM reads, stubbed Lyra modules; SSR and framework-typing workarounds. |
 
 **Reviewer rules** (copied verbatim into the brief):
 

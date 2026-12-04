@@ -49,12 +49,18 @@ later text renders normally.
   scripted reveals. `manual` (or an empty list)
   leaves the tooltip entirely under programmatic control. Note the name collision: this string
   property and the `trigger` _slot_ are different things — the slot holds the element, this property
-  says which of its interactions count.
+  says which of its interactions count. With both `hover` and `click`, one touch tap is one
+  opening: the tap's compatibility hover and its click never cancel each other, whatever the
+  delays, and a second tap on the open trigger closes it.
 - `manual: boolean = false` (attribute `manual`, not reflected) — equivalent to including `manual`
   in `trigger`; use `<lr-tooltip manual>` for a tooltip driven only from script
 - `showDelay: number = 150` (attribute `show-delay`) and `hideDelay: number = 0` (attribute
   `hide-delay`) — independent milliseconds values, so a tooltip can linger after the pointer leaves without also
-  being slow to appear; `hideDelay` `0` closes the tooltip at once. A non-finite value falls back to the default; a negative one clamps to
+  being slow to appear; `hideDelay` `0` closes the tooltip at once. A pointer that reaches the
+  bubble before the hide delay runs out keeps a `hover` tooltip open while it rests there, plain
+  text included, so a reader can move onto the content; it closes once the pointer leaves both the
+  trigger and the bubble, and Escape still dismisses it. Give `hide-delay` enough time to cross
+  the `distance` gap when hover users need to reach the bubble. A non-finite value falls back to the default; a negative one clamps to
   `0` (immediate) and an oversized one to the largest delay `setTimeout` can represent, so neither
   can hang the tooltip open.
 - `placement: Placement = 'top'` (reflected) — the full Floating UI vocabulary, mirrored under RTL
@@ -157,6 +163,9 @@ default slot unambiguously the trigger, matching Shoelace.
 **CSS parts:** `popup base tooltip base__popup tooltip__popup` are aliases on the same wrapper; `trigger`; `body`;
 and `arrow base__arrow tooltip__arrow` (rendered unless suppressed). The arrow also carries the resolved side —
 `arrow-top`, `arrow-bottom`, `arrow-left`, or `arrow-right`.
+The popup resets `white-space` to `normal` and breaks long words, so content wraps inside the
+bubble even when the trigger sits in a `nowrap` context such as a table header; style
+`::part(popup)` (for example `white-space: pre-line`) to change that.
 
 **Themeable custom properties:** mapped `--max-width`, `--show-delay`, `--hide-delay`, and
 `--arrow-size`; retained `--lr-tooltip-max-inline-size`, `--lr-tooltip-bg`,

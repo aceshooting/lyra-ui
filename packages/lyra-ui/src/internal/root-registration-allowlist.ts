@@ -143,6 +143,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-heatmap',
   'lr-help',
   'lr-highlight-layer',
+  'lr-histogram-core',
   'lr-html-viewer',
   'lr-icon',
   'lr-icon-button',

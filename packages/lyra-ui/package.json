@@ -189,6 +189,7 @@
     "./components/charts/chart/chart-preload.js": "./dist/components/charts/chart/chart-preload.js",
     "./components/charts/chart/chart.class.js": "./dist/components/charts/chart/chart.class.js",
     "./components/charts/chart/doughnut-chart.class.js": "./dist/components/charts/chart/doughnut-chart.class.js",
+    "./components/charts/chart/histogram-core.class.js": "./dist/components/charts/chart/histogram-core.class.js",
     "./components/charts/chart/histogram.class.js": "./dist/components/charts/chart/histogram.class.js",
     "./components/charts/chart/line-chart.class.js": "./dist/components/charts/chart/line-chart.class.js",
     "./components/charts/chart/lite-chart.class.js": "./dist/components/charts/chart/lite-chart.class.js",
@@ -956,6 +957,10 @@
     "./components/lr-highlight-layer.js": {
       "types": "./dist/components/lr-highlight-layer.d.ts",
       "default": "./dist/components/lr-highlight-layer.js"
+    },
+    "./components/lr-histogram-core.js": {
+      "types": "./dist/components/lr-histogram-core.d.ts",
+      "default": "./dist/components/lr-histogram-core.js"
     },
     "./components/lr-histogram.js": {
       "types": "./dist/components/lr-histogram.d.ts",

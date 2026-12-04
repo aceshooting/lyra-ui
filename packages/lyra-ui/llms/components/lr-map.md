@@ -240,6 +240,13 @@ responses and structurally equal new modular objects. Reassigning the exact same
 Loaded native MapLibre styles retain synchronous inline diffs. The live peer determines behavior;
 `engine` changes apply after reconnect. Map and camera identity are preserved.
 
+An engine error reported before the map's first style loads (an unreachable style URL, say) shows
+the localized initialization fallback. Once the map has loaded, an error reported while a
+replacement basemap loads keeps the map, its camera, markers, drawing and anchors: a failed sprite,
+glyph or tile still lets the new style load and restore, and a style that cannot load rejects
+`whenStyleReady()` with `MapReadinessError` and shows a `configuration-error` banner. Assigning
+another `mapStyle` retries on the same map; the banner clears when a style loads.
+
 **On-demand runtimes:** optional `lr-map` features load their code on first use, so a bundler that
 splits chunks keeps them out of the initial bundle. Drawing and vertex editing load when `drawMode` (attribute `draw-mode`)
 becomes `line` or `polygon` or `editDrawing()` is first called; `exportImage()` loads export
@@ -871,8 +878,8 @@ removing an element or disconnecting the map releases the observers. `anchorAvoi
 `anchor-avoid-gap`, CSS pixels, default `0`) keeps that much extra room beyond each edge an
 obstacle reserves, so a panel never sits flush against it; edges no obstacle reserves stay zero.
 Obstacles that are not rendered reserve nothing: detached, zero-size, `display: none` or
-`visibility: hidden` (also inherited). A change to an obstacle's own `style`, `class` or `hidden`
-attribute re-measures it.
+`visibility: hidden` (also inherited). A change to the `style`, `class` or `hidden` attribute of an
+obstacle or of any ancestor it inherits visibility from re-measures it.
 
 `anchorAvoidSides?: readonly LyraMapAnchorAvoidObstacle[]` (property only) names the side of an
 obstacle anchors stay on, for chrome whose cheapest edge changes with its size: a floating search
@@ -1254,7 +1261,8 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   Every retained marker is a named `role="button"` tab stop, including one without a popup. Click,
   Enter, and Space emit the cancelable `lr-map-marker-activate`; Enter and Space cancel their
   keydown (no page scroll). A popup-bearing marker additionally exposes
-  `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`.
+  `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`. Its popup opens on
+  whichever side of the pin has room and stands clear of the pin and its selection and focus rings.
 - `selectedMarkerId: string = ''` (attribute `selected-marker-id`) highlights the retained DOM
   marker whose explicit ID matches the trimmed value and sets `aria-current="location"` on its
   button. A blank or unmatched ID highlights nothing. The requested ID remains in effect if the

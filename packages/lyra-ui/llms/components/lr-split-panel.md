@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `divider`: `--lr-split-panel-divider-active-color`, `--lr-split-panel-divider-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -62,6 +62,37 @@ Both events describe one proposal. Canceling either preserves both prior values.
 - `snapThreshold: number = 12` (attribute `snap-threshold`) — maximum pixel distance at which a
   string snap point takes effect. Non-finite values fall back safely and negative values clamp to
   zero.
+- `stackBreakpoint?: number | string` (attribute `stack-breakpoint`, unset by default) — opt-in
+  inline-size breakpoint below which the panes stack. Accepts a bare pixel number or a
+  `px`/`rem`/`em` length (`stack-breakpoint="48rem"`); `%`, viewport units, `calc()` and garbage
+  behave as unset. Same vocabulary as `<lr-multi-split>`'s `orientationBreakpoint`.
+- `stackBreakpointBasis: 'container' | 'viewport' = 'container'` (attribute
+  `stack-breakpoint-basis`) — `container` compares the component's own inline size strictly `<`
+  (`rem` resolves against the root font size, like a container query); `viewport` evaluates
+  `(max-width: <breakpoint>)`, inclusive, so it flips with a sibling `@media` rule.
+- `stacked: boolean` (read-only, reflected as the `stacked` attribute and `:state(stacked)`) —
+  whether the panes are currently stacked; always `false` while `stackBreakpoint` is unset.
+
+**Stacked mode:** below `stackBreakpoint` the panes leave the split for plain block flow, `start`
+above `end` (in either direction), each at its natural block size, and the host's block size follows
+them. The divider is removed from layout, the tab order and the accessibility tree, and pointer and
+keyboard resizing stop. `position` is kept; one assigned while stacked applies when the panes split
+again. `lr-split-panel-stack-change` (`detail: { stacked }`) announces each crossing after the first
+render; read `stacked` for the initial layout:
+
+```html
+<lr-split-panel stack-breakpoint="48rem" position="40">
+  <section slot="start">Controls</section>
+  <section slot="end">Results</section>
+</lr-split-panel>
+<script type="module">
+  const split = document.querySelector('lr-split-panel');
+  split.addEventListener('lr-split-panel-stack-change', (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.detail.stacked) split.querySelector('[slot="end"]').scrollIntoView({ block: 'nearest' });
+  });
+</script>
+```
 
 **Events:** `lr-resize-request` and the mirrored `lr-reposition-request` (both cancelable and
 fired before each pointer or keyboard resize step; `detail: SplitPanelRepositionDetail`, where
@@ -72,7 +103,8 @@ unchanged. It is not emitted when a consumer assigns `position` or `positionInPi
 (non-cancelable, no detail) fire after each accepted step. `lr-resize-change` carries the accepted
 position after each keyboard step or on pointer release after a changed drag. `lr-reset` carries
 `{ position, positionInPixels }` after an accepted divider reset. Pointer cancellation
-and rejected steps do not settle. All events bubble and are composed; filter nested resize events
+and rejected steps do not settle. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
+`stackBreakpoint` stacks or unstacks the panes after the first render. All events bubble and are composed; filter nested resize events
 with `event.target === event.currentTarget`. Direct property assignments stay silent.
 
 **Slots:** `start` (logical start pane), `end` (logical end pane), `divider` (optional decorative
@@ -96,6 +128,8 @@ spellings are set, the Lyra-prefixed value wins. Constraint values may be length
 minimum hit region in both orientations. Together with the requested hit area, it lets a
 fine-pointer layout narrow the grab zone independently of surrounding controls.
 `--lr-split-panel-divider-color` (default `var(--lr-color-border)`) styles the resting divider.
+`--lr-split-panel-panel-overflow` (default `auto`) is both panes' `overflow`: `auto` keeps each pane
+its own scroll container; `visible` lets content such as popups and shadows spill past the pane.
 `--lr-split-panel-divider-hover-color` (default `var(--lr-color-brand)`) is the divider's background
 on hover/keyboard focus. `--lr-split-panel-divider-active-color` (default
 a `color-mix()` of the hover color, so the pressed divider deepens like the other splitters) is its

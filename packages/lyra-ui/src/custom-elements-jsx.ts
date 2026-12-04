@@ -332,6 +332,8 @@ export type LyraHighlightLayerReactProps = LyraReactElementProps<'lr-highlight-l
 
 export type LyraHistogramReactProps = LyraReactElementProps<'lr-histogram'>;
 
+export type LyraHistogramCoreReactProps = LyraReactElementProps<'lr-histogram-core'>;
+
 export type LyraHtmlViewerReactProps = LyraReactElementProps<'lr-html-viewer'>;
 
 export type LyraIconReactProps = LyraReactElementProps<'lr-icon'>;
@@ -864,6 +866,7 @@ export interface LyraReactIntrinsicElements {
   'lr-help': LyraHelpReactProps;
   'lr-highlight-layer': LyraHighlightLayerReactProps;
   'lr-histogram': LyraHistogramReactProps;
+  'lr-histogram-core': LyraHistogramCoreReactProps;
   'lr-html-viewer': LyraHtmlViewerReactProps;
   'lr-icon': LyraIconReactProps;
   'lr-icon-button': LyraIconButtonReactProps;

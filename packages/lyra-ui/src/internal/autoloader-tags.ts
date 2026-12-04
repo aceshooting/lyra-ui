@@ -149,6 +149,7 @@ export const AUTOLOADER_TAGS = [
   'lr-help',
   'lr-highlight-layer',
   'lr-histogram',
+  'lr-histogram-core',
   'lr-html-viewer',
   'lr-icon',
   'lr-icon-button',

@@ -151,6 +151,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-help': () => import('../components/overlays/help/help.class.js').then((module) => module.LyraHelp),
   'lr-highlight-layer': () => import('../components/viewers/highlight-layer/highlight-layer.class.js').then((module) => module.LyraHighlightLayer),
   'lr-histogram': () => import('../components/charts/chart/histogram.class.js').then((module) => module.LyraHistogram),
+  'lr-histogram-core': () => import('../components/charts/chart/histogram-core.class.js').then((module) => module.LyraHistogramCore),
   'lr-html-viewer': () => import('../components/viewers/html-viewer/html-viewer.class.js').then((module) => module.LyraHtmlViewer),
   'lr-icon': () => import('../components/utility/icon/icon.class.js').then((module) => module.LyraIcon),
   'lr-icon-button': () => import('../components/forms/icon-button/icon-button.class.js').then((module) => module.LyraIconButton),

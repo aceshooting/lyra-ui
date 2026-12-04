@@ -48,6 +48,7 @@ import type { LyraTraceTreeEventMap } from '../components/agent-tools/trace-tree
 import type { LyraChart3dEventMap } from '../components/charts/chart-3d/chart-3d.class.js';
 import type { LyraBoxPlotEventMap } from '../components/charts/chart/box-plot.class.js';
 import type { LyraChartEventMap } from '../components/charts/chart/chart.class.js';
+import type { LyraHistogramCoreEventMap } from '../components/charts/chart/histogram-core.class.js';
 import type { LyraLiteChartEventMap } from '../components/charts/chart/lite-chart.class.js';
 import type { LyraAgentWorkspaceEventMap } from '../components/conversation/agent-workspace/agent-workspace.class.js';
 import type { LyraBranchPickerEventMap } from '../components/conversation/branch-picker/branch-picker.class.js';
@@ -407,6 +408,7 @@ export interface LyraTagEventTypes {
   'lr-heatmap': LyraHeatmapEventMap;
   'lr-highlight-layer': LyraHighlightLayerEventMap;
   'lr-histogram': LyraChartEventMap;
+  'lr-histogram-core': LyraHistogramCoreEventMap;
   'lr-html-viewer': LyraHtmlViewerEventMap;
   'lr-icon': LyraIconEventMap;
   'lr-icon-button': LyraIconButtonEventMap;
@@ -636,6 +638,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-graph-legend': { 'lr-visibility-change-request': true },
   'lr-graph-query-builder': { 'lr-invalid': true, 'lr-query-delete-request': true, 'lr-query-load-request': true, 'lr-query-run-request': true, 'lr-query-save-request': true },
   'lr-histogram': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
+  'lr-histogram-core': { 'lr-legend-visibility-change-request': true },
   'lr-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-knowledge-base': { 'lr-retry-request': true, 'lr-sort-request': true },
   'lr-knowledge-graph-explorer': { 'lr-hidden-types-change-request': true, 'lr-pin-change-request': true, 'lr-selection-change-request': true },

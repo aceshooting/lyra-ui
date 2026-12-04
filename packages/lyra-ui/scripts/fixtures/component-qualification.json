@@ -68,8 +68,8 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 339,
-    "automatedAccessibility": 338,
+    "componentCount": 340,
+    "automatedAccessibility": 339,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 96,
@@ -246,7 +246,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 508,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -285,6 +285,7 @@
           "src/components/layout/details/details-coverage.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
+          "src/components/layout/details/details-lazy.test.ts",
           "src/components/layout/details/details-lifecycle-edges.test.ts",
           "src/components/layout/details/details-summary-hover-color.test.ts",
           "src/components/layout/details/details.test.ts"
@@ -463,7 +464,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 508,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -502,6 +503,7 @@
           "src/components/layout/details/details-coverage.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
+          "src/components/layout/details/details-lazy.test.ts",
           "src/components/layout/details/details-lifecycle-edges.test.ts",
           "src/components/layout/details/details-summary-hover-color.test.ts",
           "src/components/layout/details/details.test.ts"
@@ -5389,6 +5391,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -5406,6 +5410,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -5427,6 +5432,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -5935,6 +5942,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -5952,6 +5961,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -5973,6 +5983,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -7031,6 +7043,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -7048,6 +7062,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -7069,6 +7084,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -9737,6 +9754,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -9754,6 +9773,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -9775,6 +9795,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -18831,6 +18853,18 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/details/details-lazy.test.ts",
+              "test": "is accessible while closed and deferred",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/details/details-lazy.test.ts",
+              "test": "leaves the body unassigned and unrendered until the first open, then keeps it",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/details/details.test.ts",
               "test": "keeps rich independent header actions readable with the public-parts recipe at ${width}px ${direction}",
               "target": "el",
@@ -18953,7 +18987,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 508,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18992,6 +19026,7 @@
           "src/components/layout/details/details-coverage.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
+          "src/components/layout/details/details-lazy.test.ts",
           "src/components/layout/details/details-lifecycle-edges.test.ts",
           "src/components/layout/details/details-summary-hover-color.test.ts",
           "src/components/layout/details/details.test.ts"
@@ -21069,6 +21104,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -21086,6 +21123,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -21107,6 +21145,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -21939,6 +21979,7 @@
           "src/components/overlays/overlay/tooltip-exit-position.test.ts",
           "src/components/overlays/overlay/tooltip-full-width-trigger.test.ts",
           "src/components/overlays/overlay/tooltip-initial-open.test.ts",
+          "src/components/overlays/overlay/tooltip-interaction-retention.test.ts",
           "src/components/overlays/overlay/tooltip-lazy-content.test.ts",
           "src/components/overlays/overlay/tooltip-lifecycle.test.ts",
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",
@@ -29845,7 +29886,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -29866,6 +29906,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/overlays/help/help-trigger.test.ts",
+              "test": "opens from hover under RTL and stays accessible while open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/overlays/help/help.test.ts",
               "test": "opens on click, pins until a second click, and is accessible while open",
               "target": "el",
@@ -29879,17 +29925,22 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/help/help.test.ts",
-              "test": "reveals on keyboard focus only and Escape closes it with focus kept on the trigger",
+              "file": "src/components/overlays/help/help-trigger.test.ts",
+              "test": "with hover enabled still opens on keyboard focus only, and Escape closes it on the trigger",
               "kind": "component keyboard exercise signal"
             }
           ]
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/help/help-trigger.test.ts",
+              "test": "opens from hover under RTL and stays accessible while open",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -29979,7 +30030,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
@@ -29993,6 +30043,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/help/help-trigger.test.ts",
           "src/components/overlays/help/help.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -30476,6 +30527,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -30493,6 +30546,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -30514,6 +30568,326 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
+          "src/components/charts/chart/subclasses.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-histogram-core",
+      "family": "charts",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/histogram-core.test.ts",
+              "test": "activates the exact bin interval by keyboard and passes axe when populated",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/box-plot-scale.test.ts",
+              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
+              "test": "refreshes localized fallback labels, direction and visibility",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/box-plot.test.ts",
+              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "kind": "reduced-motion test signal"
+            }
+          ]
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/box-plot.test.ts",
+              "test": "can shrink to a 320px allocation with long chart content",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-12-03",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/charts/chart/box-plot.class.ts",
+              "line": 525,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/charts/chart/box-plot-annotation-registration.test.ts",
+          "src/components/charts/chart/box-plot-forced-colors.test.ts",
+          "src/components/charts/chart/box-plot-peer-recovery.test.ts",
+          "src/components/charts/chart/box-plot-public-theme-admission.test.ts",
+          "src/components/charts/chart/box-plot-registration.test.ts",
+          "src/components/charts/chart/box-plot-scale.test.ts",
+          "src/components/charts/chart/box-plot-table-updates.test.ts",
+          "src/components/charts/chart/box-plot-tooltip.test.ts",
+          "src/components/charts/chart/box-plot.test.ts",
+          "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
+          "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
+          "src/components/charts/chart/chart-band.test.ts",
+          "src/components/charts/chart/chart-bidi.test.ts",
+          "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
+          "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
+          "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
+          "src/components/charts/chart/chart-colors.test.ts",
+          "src/components/charts/chart/chart-configuration-boundaries.test.ts",
+          "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-boundaries.test.ts",
+          "src/components/charts/chart/chart-coverage.test.ts",
+          "src/components/charts/chart/chart-data-lifecycle.test.ts",
+          "src/components/charts/chart/chart-data-table.test.ts",
+          "src/components/charts/chart/chart-datum-colors.test.ts",
+          "src/components/charts/chart/chart-datum-legend.test.ts",
+          "src/components/charts/chart/chart-default-strings.test.ts",
+          "src/components/charts/chart/chart-deprecated-aliases.test.ts",
+          "src/components/charts/chart/chart-feature-loader-unavailable.test.ts",
+          "src/components/charts/chart/chart-feature-loader.test.ts",
+          "src/components/charts/chart/chart-forced-colors.test.ts",
+          "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
+          "src/components/charts/chart/chart-input-cap.test.ts",
+          "src/components/charts/chart/chart-input-projection.test.ts",
+          "src/components/charts/chart/chart-interaction-contracts.test.ts",
+          "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-late-feature-request.test.ts",
+          "src/components/charts/chart/chart-legend-lifecycle.test.ts",
+          "src/components/charts/chart/chart-legend-tokens.test.ts",
+          "src/components/charts/chart/chart-legend-updates.test.ts",
+          "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
+          "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-preload.test.ts",
+          "src/components/charts/chart/chart-prepared-data-scale.test.ts",
+          "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
+          "src/components/charts/chart/chart-preprocessing.test.ts",
+          "src/components/charts/chart/chart-projection-input.test.ts",
+          "src/components/charts/chart/chart-public-edges.test.ts",
+          "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
+          "src/components/charts/chart/chart-remediation.test.ts",
+          "src/components/charts/chart/chart-render-cost.test.ts",
+          "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
+          "src/components/charts/chart/chart-spatial-data.test.ts",
+          "src/components/charts/chart/chart-spatial-loading.test.ts",
+          "src/components/charts/chart/chart-spatial-model.property.test.ts",
+          "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
+          "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
+          "src/components/charts/chart/chart-sync-render-recovery.test.ts",
+          "src/components/charts/chart/chart-sync-scale.test.ts",
+          "src/components/charts/chart/chart-sync.test.ts",
+          "src/components/charts/chart/chart-table-sampling.property.test.ts",
+          "src/components/charts/chart/chart-table-sampling.test.ts",
+          "src/components/charts/chart/chart-table-toggle-layout.test.ts",
+          "src/components/charts/chart/chart-table-updates.test.ts",
+          "src/components/charts/chart/chart-tooltip-boundaries.test.ts",
+          "src/components/charts/chart/chart-value-format.test.ts",
+          "src/components/charts/chart/chart-visibility-input.test.ts",
+          "src/components/charts/chart/chart-windowless-document.test.ts",
+          "src/components/charts/chart/chart.test.ts",
+          "src/components/charts/chart/histogram-append-edges.test.ts",
+          "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
+          "src/components/charts/chart/histogram-bin.property.test.ts",
+          "src/components/charts/chart/histogram-bin.test.ts",
+          "src/components/charts/chart/histogram-buckets.property.test.ts",
+          "src/components/charts/chart/histogram-buckets.test.ts",
+          "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
+          "src/components/charts/chart/histogram-derived-inputs.test.ts",
+          "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-fixed-edges.test.ts",
+          "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
+          "src/components/charts/chart/histogram.test.ts",
+          "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-forced-colors.test.ts",
+          "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
+          "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
+          "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
+          "src/components/charts/chart/lite-chart-prepared-data.test.ts",
+          "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart.test.ts",
+          "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -34574,6 +34948,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -34591,6 +34967,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -34612,6 +34989,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -34999,6 +35378,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -35016,6 +35397,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -35037,6 +35419,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -35926,6 +36310,7 @@
           "src/components/media/map/map-local-image-url.property.test.ts",
           "src/components/media/map/map-local-image.test.ts",
           "src/components/media/map/map-marker-activation-focus.test.ts",
+          "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native.test.ts",
@@ -36308,6 +36693,7 @@
           "src/components/media/map/map-local-image-url.property.test.ts",
           "src/components/media/map/map-local-image.test.ts",
           "src/components/media/map/map-marker-activation-focus.test.ts",
+          "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native.test.ts",
@@ -44268,7 +44654,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
-              "line": 5570,
+              "line": 5614,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -44365,7 +44751,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 1761,
+              "line": 1774,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45430,6 +45816,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -45447,6 +45835,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -45468,6 +45857,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -45765,6 +46156,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -45782,6 +46175,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -45803,6 +46197,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -46480,6 +46876,7 @@
           "src/components/overlays/overlay/tooltip-exit-position.test.ts",
           "src/components/overlays/overlay/tooltip-full-width-trigger.test.ts",
           "src/components/overlays/overlay/tooltip-initial-open.test.ts",
+          "src/components/overlays/overlay/tooltip-interaction-retention.test.ts",
           "src/components/overlays/overlay/tooltip-lazy-content.test.ts",
           "src/components/overlays/overlay/tooltip-lifecycle.test.ts",
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",
@@ -48635,6 +49032,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -48652,6 +49051,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -48673,6 +49073,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -53583,6 +53985,8 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-core-isolation.test.ts",
+          "src/components/charts/chart/histogram-core.test.ts",
           "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
@@ -53600,6 +54004,7 @@
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
+          "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
@@ -53621,6 +54026,8 @@
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
+          "src/components/charts/chart/scatter-chart-color-scale.test.ts",
+          "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -56907,6 +57314,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/split-panel/split-panel-stack.test.ts",
+              "test": "is accessible while stacked",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/split-panel/split-panel.test.ts",
               "test": "is accessible with populated start, end, and custom divider slots",
               "target": "element",
@@ -57063,6 +57476,7 @@
           "src/components/layout/split-panel/split-panel-gesture-edges.test.ts",
           "src/components/layout/split-panel/split-panel-remediation.test.ts",
           "src/components/layout/split-panel/split-panel-snap-grammar-interactions.test.ts",
+          "src/components/layout/split-panel/split-panel-stack.test.ts",
           "src/components/layout/split-panel/split-panel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -66906,6 +67320,7 @@
           "src/components/overlays/overlay/tooltip-exit-position.test.ts",
           "src/components/overlays/overlay/tooltip-full-width-trigger.test.ts",
           "src/components/overlays/overlay/tooltip-initial-open.test.ts",
+          "src/components/overlays/overlay/tooltip-interaction-retention.test.ts",
           "src/components/overlays/overlay/tooltip-lazy-content.test.ts",
           "src/components/overlays/overlay/tooltip-lifecycle.test.ts",
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",

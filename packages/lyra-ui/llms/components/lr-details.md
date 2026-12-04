@@ -64,8 +64,25 @@ authority: migrate `multiple` to `mode="multiple"`, and `multiple="false"` to th
 trigger), `summary: string = ''`, `name: string = ''` (reflected — disclosures with the same
 non-empty name in one document or shadow root are mutually exclusive),
 `appearance: 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'` (reflected),
-`iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical), and
-`size`.
+`iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical),
+`lazy: boolean = false` (reflected), and `size`.
+
+`lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so its
+content is not assigned, laid out, painted or exposed to assistive technology, and components inside
+it do not measure or draw. The first accepted open (a vetoed `lr-show` does not count) renders it,
+and it stays rendered after closing. Nested lazy disclosures defer independently, so a page needs no
+opened-state bookkeeping and no `lr-show` target guard:
+
+```html
+<lr-details lazy summary="Monthly breakdown">
+  <lr-lite-chart type="bar"></lr-lite-chart>
+</lr-details>
+```
+
+The light-DOM content still exists and its custom elements still upgrade; to avoid creating content
+that is expensive to construct, add it from the first `lr-show` whose `event.target` is the panel
+instead. A deferred body cannot be found with find-in-page until it has opened once; navigating to
+a fragment inside it still opens the panel.
 
 A host `aria-label`, when present, names the actual Details summary or accordion-item trigger;
 it wins over summary/label content even when explicitly empty. When the host attribute is absent,

@@ -27,11 +27,22 @@ button around a popover.
   message (`'Details'` in English).
 - `placement: Placement = 'top'` (reflected) — preferred side of the explanation; flips when space
   is short and mirrors under RTL.
+- `trigger: string = 'click focus'` — space-separated interactions that open the explanation, with
+  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`).
+- `showDelay: number = 0` (`show-delay`) and `hideDelay: number = 0` (`hide-delay`) — milliseconds
+  before a hover or focus reveal, and before the close once that interaction ends.
+- `hoverBridge: boolean = false` (`hover-bridge`, reflected) — with `hover` in `trigger`, bridges
+  the gap so a pointer travelling onto the bubble keeps it open.
+- `group: string = ''` — opening one explanation closes any other open popover or help
+  in the same named group.
 
 **Behavior:** a click or Enter/Space opens the explanation and pins it until a second activation,
 Escape, or a click outside. Keyboard focus alone reveals it without moving focus (tooltip rules);
-pointer focus does not. Escape closes it through the shared overlay manager and keeps focus on the
-trigger.
+pointer focus does not, whatever `trigger` lists. Escape closes it through the shared overlay
+manager and keeps focus on the trigger. With `hover` added, pointer rest reveals it and leaving both
+trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap is one opening.
+Keep the default localized name rather than repeating the heading text in `label`, so the heading
+is not announced twice.
 
 **Slots:** default — the explanation.
 
@@ -48,6 +59,8 @@ trigger.
 </script>
 
 <h3>Monthly active users <lr-help label="About monthly active users">Distinct accounts that signed in during the last 30 days.</lr-help></h3>
+
+<h3>Revenue <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help">Invoiced amounts net of refunds.</lr-help></h3>
 
 <lr-stat label="Uptime" value="99.95" unit="%">
   <lr-help slot="actions">Share of one-minute probes that succeeded this month.</lr-help>

@@ -105,7 +105,9 @@ ordering), `body` (the scrolling content wrapper), `arrow` (the decorative point
 **CSS custom states:** `placed`, while the panel is placed and shown.
 
 **Themeable custom properties:** `--lr-map-anchor-arrow-size` sets the pointer's height and
-half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`.
+half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`. The
+panel stands off by the resolved arrow height, so the tip stays the same distance from its
+coordinate at any arrow size or root font size.
 The close button follows the map's four
 `--lr-map-popup-close-button-*` properties (`hover-bg`, `hover-color`, `active-bg`, `active-color`),
 which inherit from `lr-map` or any ancestor.

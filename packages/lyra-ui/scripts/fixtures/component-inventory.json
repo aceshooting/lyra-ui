@@ -54652,6 +54652,16 @@
             "default": "end"
           },
           {
+            "name": "lazy",
+            "property": "lazy",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -54742,6 +54752,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "end"
+          },
+          {
+            "name": "lazy",
+            "attribute": "lazy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -82116,6 +82136,36 @@
       "surface": {
         "attributes": [
           {
+            "name": "group",
+            "property": "group",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "hide-delay",
+            "property": "hideDelay",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "hover-bridge",
+            "property": "hoverBridge",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -82144,9 +82194,59 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "top"
+          },
+          {
+            "name": "show-delay",
+            "property": "showDelay",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "trigger",
+            "property": "trigger",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "click focus"
           }
         ],
         "properties": [
+          {
+            "name": "group",
+            "attribute": "group",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "hideDelay",
+            "attribute": "hide-delay",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "hoverBridge",
+            "attribute": "hover-bridge",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
           {
             "name": "label",
             "attribute": "label",
@@ -82176,6 +82276,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "top"
+          },
+          {
+            "name": "showDelay",
+            "attribute": "show-delay",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "trigger",
+            "attribute": "trigger",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "click focus"
           }
         ],
         "slots": [
@@ -83971,6 +84091,740 @@
           "properties": [
             "labels",
             "type"
+          ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-histogram-core",
+      "family": "charts",
+      "classModule": "src/components/charts/chart/histogram-core.class.ts",
+      "registrationModule": "src/components/lr-histogram-core.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-lite-chart"
+        ],
+        "transitive": [
+          "lr-live-region"
+        ],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "axes",
+            "property": "axes",
+            "type": "LyraChartAxes",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "both"
+          },
+          {
+            "name": "bins",
+            "property": "bins",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 10
+          },
+          {
+            "name": "data-table-toggle",
+            "property": "dataTableToggle",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "description",
+            "property": "description",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "grid",
+            "property": "grid",
+            "type": "LyraChartGrid",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "both"
+          },
+          {
+            "name": "height",
+            "property": "height",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "280px"
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "legend-position",
+            "property": "legendPosition",
+            "type": "LyraChartLegendPosition",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max-records",
+            "property": "maxRecords",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "1_000"
+          },
+          {
+            "name": "rounded-bars",
+            "property": "roundedBars",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "scale-type",
+            "property": "scaleType",
+            "type": "LyraChartScaleType",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "linear"
+          },
+          {
+            "name": "series-label",
+            "property": "seriesLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "sync-group",
+            "property": "syncGroup",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "with-data-table",
+            "property": "withDataTable",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-legend",
+            "property": "withoutLegend",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-limit-summary",
+            "property": "withoutLimitSummary",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-tooltip",
+            "property": "withoutTooltip",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-zero-baseline",
+            "property": "withoutZeroBaseline",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "x-label",
+            "property": "xLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "y-label",
+            "property": "yLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          }
+        ],
+        "properties": [
+          {
+            "name": "annotations",
+            "attribute": null,
+            "type": "readonly LyraChartAnnotation[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "axes",
+            "attribute": "axes",
+            "type": "LyraChartAxes",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "both"
+          },
+          {
+            "name": "binEdges",
+            "attribute": null,
+            "type": "readonly number[] | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "binLabelFormatter",
+            "attribute": null,
+            "type": "LyraHistogramBinLabelFormatter | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "bins",
+            "attribute": "bins",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 10
+          },
+          {
+            "name": "categoryColors",
+            "attribute": null,
+            "type": "readonly (readonly [category: string, color: string])[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "datasetKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "datasets",
+            "attribute": null,
+            "type": "readonly LyraChartSeries[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "dataTableToggle",
+            "attribute": "data-table-toggle",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "description",
+            "attribute": "description",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "distribution",
+            "attribute": null,
+            "type": "LyraHistogramDistribution | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "formatter",
+            "attribute": null,
+            "type": "LyraChartFormatter | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "grid",
+            "attribute": "grid",
+            "type": "LyraChartGrid",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "both"
+          },
+          {
+            "name": "height",
+            "attribute": "height",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "280px"
+          },
+          {
+            "name": "hiddenDatasetKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "hiddenDatasets",
+            "attribute": null,
+            "type": "readonly number[] | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "labels",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "legendPosition",
+            "attribute": "legend-position",
+            "type": "LyraChartLegendPosition",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "maxRecords",
+            "attribute": "max-records",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "1_000"
+          },
+          {
+            "name": "roundedBars",
+            "attribute": "rounded-bars",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "samples",
+            "attribute": null,
+            "type": "readonly LyraHistogramSample[] | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "scaleType",
+            "attribute": "scale-type",
+            "type": "LyraChartScaleType",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "linear"
+          },
+          {
+            "name": "seriesLabel",
+            "attribute": "series-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "syncGroup",
+            "attribute": "sync-group",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "valueFormatter",
+            "attribute": null,
+            "type": "LyraChartValueFormatter | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "values",
+            "attribute": null,
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "withDataTable",
+            "attribute": "with-data-table",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutLegend",
+            "attribute": "without-legend",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutLimitSummary",
+            "attribute": "without-limit-summary",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutTooltip",
+            "attribute": "without-tooltip",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutZeroBaseline",
+            "attribute": "without-zero-baseline",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "xLabel",
+            "attribute": "x-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "yLabel",
+            "attribute": "y-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "zones",
+            "attribute": null,
+            "type": "readonly LyraHistogramZone[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          }
+        ],
+        "slots": [
+          {
+            "name": "data-table",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-datum-activate",
+            "type": "CustomEvent<LyraChartDatumActivateDetail<'bar' | 'point', number | null>>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-legend-visibility-change",
+            "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-legend-visibility-change-request",
+            "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-point-activate",
+            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: number | null }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "data-table",
+            "deprecated": null
+          },
+          {
+            "name": "data-table-toggle",
+            "deprecated": null
+          },
+          {
+            "name": "description",
+            "deprecated": null
+          },
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "legend",
+            "deprecated": null
+          },
+          {
+            "name": "legend-item",
+            "deprecated": null
+          },
+          {
+            "name": "legend-item-hidden",
+            "deprecated": null
+          },
+          {
+            "name": "legend-swatch",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "plot",
+            "deprecated": null
+          },
+          {
+            "name": "sync-crosshair",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--fill-color-1",
+            "deprecated": null,
+            "hasDefault": false
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "appendSamples",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "values",
+                    "type": "readonly (number | null)[]",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "maxSamples",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": 0
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [
+            "labels"
           ],
           "methods": []
         },
@@ -124398,6 +125252,12 @@
             "default": "var(--lr-color-surface-container-high)"
           },
           {
+            "name": "--lr-period-picker-control-min-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0px"
+          },
+          {
             "name": "--lr-period-picker-gap",
             "deprecated": null,
             "hasDefault": true,
@@ -124408,6 +125268,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-period-picker-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-period-picker-label-white-space",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "nowrap"
           },
           {
             "name": "--lr-period-picker-popup-max-inline-size",
@@ -124432,6 +125304,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-radius)"
+          },
+          {
+            "name": "--lr-period-picker-trigger-font-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-period-picker-trigger-font-weight",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-weight-semibold)"
           },
           {
             "name": "--lr-period-picker-trigger-min-inline-size",
@@ -148271,6 +149155,66 @@
             "default": "both"
           },
           {
+            "name": "color-label",
+            "property": "colorLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "color-max",
+            "property": "colorMax",
+            "type": "number | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "color-midpoint",
+            "property": "colorMidpoint",
+            "type": "number | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "color-min",
+            "property": "colorMin",
+            "type": "number | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "color-scale",
+            "property": "colorScale",
+            "type": "LyraScatterColorScale",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "color-steps",
+            "property": "colorSteps",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "data-labels",
             "property": "dataLabels",
             "type": "boolean",
@@ -148622,6 +149566,66 @@
             "hasDefault": false
           },
           {
+            "name": "colorLabel",
+            "attribute": "color-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "colorMax",
+            "attribute": "color-max",
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "colorMidpoint",
+            "attribute": "color-midpoint",
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "colorMin",
+            "attribute": "color-min",
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "colorScale",
+            "attribute": "color-scale",
+            "type": "LyraScatterColorScale",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "colorSteps",
+            "attribute": "color-steps",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "config",
             "attribute": null,
             "type": "LyraChartConfiguration | undefined",
@@ -148781,6 +149785,16 @@
             "default": null
           },
           {
+            "name": "pinnedPoints",
+            "attribute": null,
+            "type": "readonly LyraScatterPointId[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "plugins",
             "attribute": "plugins",
             "type": "readonly LyraChartPlugin[]",
@@ -148809,6 +149823,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "linear"
+          },
+          {
+            "name": "selectedPoints",
+            "attribute": null,
+            "type": "readonly LyraScatterPointId[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
           },
           {
             "name": "size",
@@ -149054,6 +150078,30 @@
           },
           {
             "name": "center",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend-bar",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend-label",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend-step",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend-tick",
+            "deprecated": null
+          },
+          {
+            "name": "color-legend-ticks",
             "deprecated": null
           },
           {
@@ -149435,6 +150483,48 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-scatter-chart-color-legend-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-0-5rem)"
+          },
+          {
+            "name": "--lr-scatter-chart-color-legend-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-12rem)"
+          },
+          {
+            "name": "--lr-scatter-chart-pinned-ring-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-scatter-chart-pinned-ring-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-medium)"
+          },
+          {
+            "name": "--lr-scatter-chart-ring-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-0-125rem)"
+          },
+          {
+            "name": "--lr-scatter-chart-selected-ring-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-scatter-chart-selected-ring-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-medium)"
           },
           {
             "name": "--point-radius",
@@ -158201,6 +159291,25 @@
             "default": 12
           },
           {
+            "name": "stack-breakpoint",
+            "property": "stackBreakpoint",
+            "type": "number | string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "stack-breakpoint-basis",
+            "property": "stackBreakpointBasis",
+            "type": "BreakpointBasis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "container"
+          },
+          {
             "name": "storage-key",
             "property": "storageKey",
             "type": "string | undefined",
@@ -158310,6 +159419,34 @@
             "default": 12
           },
           {
+            "name": "stackBreakpoint",
+            "attribute": "stack-breakpoint",
+            "type": "number | string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "stackBreakpointBasis",
+            "attribute": "stack-breakpoint-basis",
+            "type": "BreakpointBasis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "container"
+          },
+          {
+            "name": "stacked",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "storageKey",
             "attribute": "storage-key",
             "type": "string | undefined",
@@ -158378,6 +159515,12 @@
             "name": "lr-resize-request",
             "type": "CustomEvent<LyraSplitPanelRepositionDetail>",
             "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-split-panel-stack-change",
+            "type": "CustomEvent<LyraSplitPanelStackChangeDetail>",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           }
         ],
@@ -158465,6 +159608,12 @@
             "default": "var(--min)"
           },
           {
+            "name": "--lr-split-panel-panel-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--max",
             "deprecated": null,
             "hasDefault": true,
@@ -158477,7 +159626,12 @@
             "default": 0
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "stacked",
+            "deprecated": null
+          }
+        ],
         "methods": [],
         "staticProperties": [],
         "staticMethods": [],

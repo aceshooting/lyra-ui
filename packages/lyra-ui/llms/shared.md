@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 324
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 325
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -1981,8 +1981,24 @@ same inputs, mode rules and document token layer, without the built-in Shadcn lo
 Emerald accent: about 83 KB against 104 KB raw, and 10.8 KB against 13.6 KB gzipped. Import one of the
 two, not both.
 
-With no attributes, `theme-core.css` resolves to the Lyra look, Solid surface, no accent and System
-mode, exactly as `theme.css` does for those explicit choices:
+The two entries differ when no style attribute is set. `theme.css` without `data-lr-look`,
+`data-lr-surface` or `data-lr-accent` renders the built-in profile: the Shadcn look, Glass surface,
+Emerald accent and System mode. `theme-core.css` without attributes renders the Lyra look, Solid
+surface, no accent and System mode, which is what `theme.css` renders only when those choices are
+named explicitly (`data-lr-look="lyra" data-lr-surface="solid" data-lr-accent="none"`). Switching an
+attribute-free page from `theme.css` to bare `theme-core.css` therefore changes its rendering, for
+example the form-control font size, radii and widths.
+
+The exact lean equivalent of attribute-free `theme.css` is `theme-core.css` plus `looks/shadcn.css`,
+`surfaces/glass.css` and `accents.css`, with the three choices named on `<html>`; the opt-in sheets
+apply only under their attribute:
+
+```html
+<html data-lr-look="shadcn" data-lr-surface="glass" data-lr-accent="emerald">
+```
+
+That combination is larger than `theme.css`, so keep `theme.css` for the built-in profile and use
+`theme-core.css` when the page adopts the Lyra look or another single look:
 
 ```css
 @layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
@@ -6858,6 +6874,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpReactProps;
   'lr-highlight-layer': LyraHighlightLayerReactProps;
   'lr-histogram': LyraHistogramReactProps;
+  'lr-histogram-core': LyraHistogramCoreReactProps;
   'lr-html-viewer': LyraHtmlViewerReactProps;
   'lr-icon': LyraIconReactProps;
   'lr-icon-button': LyraIconButtonReactProps;
@@ -7328,6 +7345,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraComponentTypeMap['lr-help']['element'];
   'lr-highlight-layer': LyraComponentTypeMap['lr-highlight-layer']['element'];
   'lr-histogram': LyraComponentTypeMap['lr-histogram']['element'];
+  'lr-histogram-core': LyraComponentTypeMap['lr-histogram-core']['element'];
   'lr-html-viewer': LyraComponentTypeMap['lr-html-viewer']['element'];
   'lr-icon': LyraComponentTypeMap['lr-icon']['element'];
   'lr-icon-button': LyraComponentTypeMap['lr-icon-button']['element'];
@@ -7669,6 +7687,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpSvelteProps;
   'lr-highlight-layer': LyraHighlightLayerSvelteProps;
   'lr-histogram': LyraHistogramSvelteProps;
+  'lr-histogram-core': LyraHistogramCoreSvelteProps;
   'lr-html-viewer': LyraHtmlViewerSvelteProps;
   'lr-icon': LyraIconSvelteProps;
   'lr-icon-button': LyraIconButtonSvelteProps;
@@ -8248,6 +8267,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpVueProps;
   'lr-highlight-layer': LyraHighlightLayerVueProps;
   'lr-histogram': LyraHistogramVueProps;
+  'lr-histogram-core': LyraHistogramCoreVueProps;
   'lr-html-viewer': LyraHtmlViewerVueProps;
   'lr-icon': LyraIconVueProps;
   'lr-icon-button': LyraIconButtonVueProps;

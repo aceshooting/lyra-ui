@@ -4558,6 +4558,17 @@ export class LyraSpatialPointSelectEvent extends LyraEvent<LyraEventDetailOf<Lyr
 }
 
 /**
+ * Class of every `lr-split-panel-stack-change` event; `event instanceof
+ * LyraSplitPanelStackChangeEvent` is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraSplitPanelStackChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-split-panel-stack-change']>> {
+  static override readonly eventName = 'lr-split-panel-stack-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-split-panel-stack-change']>, options?: LyraEventOptions) {
+    super('lr-split-panel-stack-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-stage-chunk-action` event; `event instanceof LyraStageChunkActionEvent` is
  * true for the events components dispatch and narrows `detail`.
  */

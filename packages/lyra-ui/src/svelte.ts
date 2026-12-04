@@ -334,6 +334,8 @@ export type LyraHighlightLayerSvelteProps = LyraSvelteElementProps<'lr-highlight
 
 export type LyraHistogramSvelteProps = LyraSvelteElementProps<'lr-histogram'>;
 
+export type LyraHistogramCoreSvelteProps = LyraSvelteElementProps<'lr-histogram-core'>;
+
 export type LyraHtmlViewerSvelteProps = LyraSvelteElementProps<'lr-html-viewer'>;
 
 export type LyraIconSvelteProps = LyraSvelteElementProps<'lr-icon'>;
@@ -866,6 +868,7 @@ export interface LyraSvelteElements {
   'lr-help': LyraHelpSvelteProps;
   'lr-highlight-layer': LyraHighlightLayerSvelteProps;
   'lr-histogram': LyraHistogramSvelteProps;
+  'lr-histogram-core': LyraHistogramCoreSvelteProps;
   'lr-html-viewer': LyraHtmlViewerSvelteProps;
   'lr-icon': LyraIconSvelteProps;
   'lr-icon-button': LyraIconButtonSvelteProps;
@@ -1208,6 +1211,7 @@ export interface LyraElementTagNameMap {
   'lr-help': LyraComponentTypeMap['lr-help']['element'];
   'lr-highlight-layer': LyraComponentTypeMap['lr-highlight-layer']['element'];
   'lr-histogram': LyraComponentTypeMap['lr-histogram']['element'];
+  'lr-histogram-core': LyraComponentTypeMap['lr-histogram-core']['element'];
   'lr-html-viewer': LyraComponentTypeMap['lr-html-viewer']['element'];
   'lr-icon': LyraComponentTypeMap['lr-icon']['element'];
   'lr-icon-button': LyraComponentTypeMap['lr-icon-button']['element'];

@@ -42535,7 +42535,7 @@
     "current": {
       "version": "35.0.0",
       "sourceCommit": null,
-      "manifestSha256": "95f051ef829905b64eb7fdfc9f645a3a09eda8ffb6b66850b101aac47fe533ce",
+      "manifestSha256": "4692ff230703f41f246371343dc5f5beaaca91685b366537f8e523cca4a0b731",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -42684,6 +42684,7 @@
         "lr-help",
         "lr-highlight-layer",
         "lr-histogram",
+        "lr-histogram-core",
         "lr-html-viewer",
         "lr-icon",
         "lr-icon-button",

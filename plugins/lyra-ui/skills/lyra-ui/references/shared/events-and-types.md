@@ -1301,6 +1301,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpReactProps;
   'lr-highlight-layer': LyraHighlightLayerReactProps;
   'lr-histogram': LyraHistogramReactProps;
+  'lr-histogram-core': LyraHistogramCoreReactProps;
   'lr-html-viewer': LyraHtmlViewerReactProps;
   'lr-icon': LyraIconReactProps;
   'lr-icon-button': LyraIconButtonReactProps;
@@ -1771,6 +1772,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraComponentTypeMap['lr-help']['element'];
   'lr-highlight-layer': LyraComponentTypeMap['lr-highlight-layer']['element'];
   'lr-histogram': LyraComponentTypeMap['lr-histogram']['element'];
+  'lr-histogram-core': LyraComponentTypeMap['lr-histogram-core']['element'];
   'lr-html-viewer': LyraComponentTypeMap['lr-html-viewer']['element'];
   'lr-icon': LyraComponentTypeMap['lr-icon']['element'];
   'lr-icon-button': LyraComponentTypeMap['lr-icon-button']['element'];
@@ -2112,6 +2114,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpSvelteProps;
   'lr-highlight-layer': LyraHighlightLayerSvelteProps;
   'lr-histogram': LyraHistogramSvelteProps;
+  'lr-histogram-core': LyraHistogramCoreSvelteProps;
   'lr-html-viewer': LyraHtmlViewerSvelteProps;
   'lr-icon': LyraIconSvelteProps;
   'lr-icon-button': LyraIconButtonSvelteProps;
@@ -2691,6 +2694,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-help': LyraHelpVueProps;
   'lr-highlight-layer': LyraHighlightLayerVueProps;
   'lr-histogram': LyraHistogramVueProps;
+  'lr-histogram-core': LyraHistogramCoreVueProps;
   'lr-html-viewer': LyraHtmlViewerVueProps;
   'lr-icon': LyraIconVueProps;
   'lr-icon-button': LyraIconButtonVueProps;

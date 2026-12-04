@@ -149,6 +149,7 @@ import '../components/lr-heatmap.js';
 import '../components/lr-help.js';
 import '../components/lr-highlight-layer.js';
 import './histogram.js';
+import '../components/lr-histogram-core.js';
 import '../components/lr-html-viewer.js';
 import '../components/lr-icon.js';
 import '../components/lr-icon-button.js';

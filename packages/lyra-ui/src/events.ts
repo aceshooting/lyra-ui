@@ -45,6 +45,7 @@ import type { LyraTraceTreeEventMap } from './components/agent-tools/trace-tree/
 import type { LyraChart3dEventMap } from './components/charts/chart-3d/chart-3d.class.js';
 import type { LyraBoxPlotEventMap } from './components/charts/chart/box-plot.class.js';
 import type { LyraChartEventMap } from './components/charts/chart/chart.class.js';
+import type { LyraHistogramCoreEventMap } from './components/charts/chart/histogram-core.class.js';
 import type { LyraLiteChartEventMap } from './components/charts/chart/lite-chart.class.js';
 import type { LyraAgentWorkspaceEventMap } from './components/conversation/agent-workspace/agent-workspace.class.js';
 import type { LyraBranchPickerEventMap } from './components/conversation/branch-picker/branch-picker.class.js';
@@ -1077,17 +1078,18 @@ export type LyraDataErrorEvent = LyraDataGridEventMap['lr-data-error'];
 export type LyraDateSelectEvent = LyraCalendarEventMap['lr-date-select'];
 
 /**
- * `lr-datum-activate` — dispatched by 16 components: `<lr-bar-chart>`, `<lr-box-plot>`,
+ * `lr-datum-activate` — dispatched by 17 components: `<lr-bar-chart>`, `<lr-box-plot>`,
  * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-chord>`, `<lr-choropleth>`, `<lr-doughnut-chart>`,
- * `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
+ * `<lr-histogram-core>`, `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
  * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-sankey>`, `<lr-scatter-chart>`,
- * `<lr-treemap>`; detail union of 7, e.g. `LyraBoxPlotEventMap['lr-datum-activate']`.
+ * `<lr-treemap>`; detail union of 8, e.g. `LyraBoxPlotEventMap['lr-datum-activate']`.
  */
 export type LyraDatumActivateEvent =
   | LyraBoxPlotEventMap['lr-datum-activate']
   | LyraChartEventMap['lr-datum-activate']
   | LyraChordEventMap['lr-datum-activate']
   | LyraChoroplethEventMap['lr-datum-activate']
+  | LyraHistogramCoreEventMap['lr-datum-activate']
   | LyraLiteChartEventMap['lr-datum-activate']
   | LyraSankeyEventMap['lr-datum-activate']
   | LyraTreemapEventMap['lr-datum-activate'];
@@ -1864,27 +1866,29 @@ export type LyraLazyLoadEvent =
   | LyraTreeItemEventMap['lr-lazy-load'];
 
 /**
- * `lr-legend-visibility-change` — dispatched by 12 components: `<lr-bar-chart>`, `<lr-box-plot>`,
- * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram>`, `<lr-line-chart>`,
- * `<lr-lite-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`, `<lr-radar-chart>`,
- * `<lr-scatter-chart>`; detail union of 3, e.g.
+ * `lr-legend-visibility-change` — dispatched by 13 components: `<lr-bar-chart>`, `<lr-box-plot>`,
+ * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram-core>`,
+ * `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
+ * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 4, e.g.
  * `LyraBoxPlotEventMap['lr-legend-visibility-change']`.
  */
 export type LyraLegendVisibilityChangeEvent =
   | LyraBoxPlotEventMap['lr-legend-visibility-change']
   | LyraChartEventMap['lr-legend-visibility-change']
+  | LyraHistogramCoreEventMap['lr-legend-visibility-change']
   | LyraLiteChartEventMap['lr-legend-visibility-change'];
 
 /**
- * `lr-legend-visibility-change-request` — dispatched by 12 components: `<lr-bar-chart>`,
- * `<lr-box-plot>`, `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram>`,
- * `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`,
- * `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 3, e.g.
+ * `lr-legend-visibility-change-request` — dispatched by 13 components: `<lr-bar-chart>`,
+ * `<lr-box-plot>`, `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`,
+ * `<lr-histogram-core>`, `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
+ * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 4, e.g.
  * `LyraBoxPlotEventMap['lr-legend-visibility-change-request']`.
  */
 export type LyraLegendVisibilityChangeRequestEvent =
   | LyraBoxPlotEventMap['lr-legend-visibility-change-request']
   | LyraChartEventMap['lr-legend-visibility-change-request']
+  | LyraHistogramCoreEventMap['lr-legend-visibility-change-request']
   | LyraLiteChartEventMap['lr-legend-visibility-change-request'];
 
 /**
@@ -2694,14 +2698,16 @@ export type LyraPlayEvent =
   | LyraSequencePlaybackEventMap['lr-play'];
 
 /**
- * `lr-point-activate` — dispatched by 12 components: `<lr-bar-chart>`, `<lr-box-plot>`,
- * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram>`, `<lr-line-chart>`,
- * `<lr-lite-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`, `<lr-radar-chart>`,
- * `<lr-scatter-chart>`; detail union of 3, e.g. `LyraBoxPlotEventMap['lr-point-activate']`.
+ * `lr-point-activate` — dispatched by 13 components: `<lr-bar-chart>`, `<lr-box-plot>`,
+ * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram-core>`,
+ * `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
+ * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 4, e.g.
+ * `LyraBoxPlotEventMap['lr-point-activate']`.
  */
 export type LyraPointActivateEvent =
   | LyraBoxPlotEventMap['lr-point-activate']
   | LyraChartEventMap['lr-point-activate']
+  | LyraHistogramCoreEventMap['lr-point-activate']
   | LyraLiteChartEventMap['lr-point-activate'];
 
 /**
@@ -3598,6 +3604,12 @@ export type LyraSpatialBinSelectEvent =
  * `LyraChartEventMap['lr-spatial-point-select']`.
  */
 export type LyraSpatialPointSelectEvent = LyraChartEventMap['lr-spatial-point-select'];
+
+/**
+ * `lr-split-panel-stack-change` — dispatched by `<lr-split-panel>`; detail
+ * `LyraSplitPanelEventMap['lr-split-panel-stack-change']`.
+ */
+export type LyraSplitPanelStackChangeEvent = LyraSplitPanelEventMap['lr-split-panel-stack-change'];
 
 /**
  * `lr-stage-chunk-action` — dispatched by `<lr-retrieval-trace>`; detail
@@ -4604,6 +4616,7 @@ export interface LyraGlobalEventMap {
   'lr-span-visibility-change': LyraSpanVisibilityChangeEvent;
   'lr-spatial-bin-select': LyraSpatialBinSelectEvent;
   'lr-spatial-point-select': LyraSpatialPointSelectEvent;
+  'lr-split-panel-stack-change': LyraSplitPanelStackChangeEvent;
   'lr-stage-chunk-action': LyraStageChunkActionEvent;
   'lr-stage-select': LyraStageSelectEvent;
   'lr-stall': LyraStallEvent;

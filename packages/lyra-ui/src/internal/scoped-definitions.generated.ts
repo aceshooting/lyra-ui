@@ -148,6 +148,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-help': ['lr-help', 'lr-icon-button', 'lr-popover'],
   'lr-highlight-layer': ['lr-highlight-layer'],
   'lr-histogram': ['lr-chart', 'lr-histogram', 'lr-lite-chart', 'lr-live-region', 'lr-skeleton'],
+  'lr-histogram-core': ['lr-histogram-core', 'lr-lite-chart', 'lr-live-region'],
   'lr-html-viewer': ['lr-html-viewer'],
   'lr-icon': ['lr-icon'],
   'lr-icon-button': ['lr-icon', 'lr-icon-button'],

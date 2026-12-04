@@ -327,6 +327,8 @@ export type LyraHighlightLayerVueProps = LyraVueCustomElement<'lr-highlight-laye
 
 export type LyraHistogramVueProps = LyraVueCustomElement<'lr-histogram'>;
 
+export type LyraHistogramCoreVueProps = LyraVueCustomElement<'lr-histogram-core'>;
+
 export type LyraHtmlViewerVueProps = LyraVueCustomElement<'lr-html-viewer'>;
 
 export type LyraIconVueProps = LyraVueCustomElement<'lr-icon'>;
@@ -859,6 +861,7 @@ export interface LyraVueGlobalComponents {
   'lr-help': LyraHelpVueProps;
   'lr-highlight-layer': LyraHighlightLayerVueProps;
   'lr-histogram': LyraHistogramVueProps;
+  'lr-histogram-core': LyraHistogramCoreVueProps;
   'lr-html-viewer': LyraHtmlViewerVueProps;
   'lr-icon': LyraIconVueProps;
   'lr-icon-button': LyraIconButtonVueProps;
