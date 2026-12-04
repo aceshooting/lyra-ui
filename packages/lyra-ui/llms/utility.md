@@ -2874,8 +2874,8 @@ from it. A control in `slot="language"` keeps its own events instead. `lr-style-
 LyraStylePanelErrorDetail`, `LyraStylePanelErrorDetail { readonly axis: LyraStylePanelFailureAxis; readonly value: string; readonly error: unknown }`, non-cancelable) — an optional look, surface, density or accent stylesheet
 the user picked failed to load, so the control returned to the previous choice; `value` is the
 picked value (empty for a reset). Call `retry()` to try the failed picks again.
-`lr-style-error-clear` (`detail: LyraStylePanelErrorClearDetail`, `{ readonly axes: readonly
-LyraStylePanelFailureAxis[] }`, non-cancelable) — the panel forgot the failed picks of `axes`: a newer
+`lr-style-error-clear` (`detail:
+LyraStylePanelErrorClearDetail`, `LyraStylePanelErrorClearDetail { readonly axes: readonly LyraStylePanelFailureAxis[] }`, non-cancelable) — the panel forgot the failed picks of `axes`: a newer
 pick on that axis started, the user re-picked its current choice, a reset ran, or `discardFailed()` was
 called. A re-picked current choice writes nothing, so no `lr-change` accompanies it.
 

@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "8de3697dfc4898dfa371",
+      "fingerprint": "a9e2e864db9b2f7e9a4d",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "d713f0b707cd7db45791",
+      "fingerprint": "ea7faaeae144511b0ba5",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "3569df6428dfce14b6ca",
+      "fingerprint": "4e70b27e689915f51abe",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16418,7 +16418,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "c2f2129a7a8da77bbfbb",
+      "fingerprint": "05ee0dd6a9cef8123cd1",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "19055294644e0e6f0900",
+      "fingerprint": "fed787ec283b4a0c8b43",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "8fef0b5662669a93d2fc",
+      "fingerprint": "e13a0ace2a623d4c548e",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -25691,6 +25691,24 @@
         "kind": "utility",
         "name": "locale-names-contracts",
         "declaration": "localeNativeName"
+      }
+    },
+    {
+      "module": "src/components/utility/style-panel/style-panel.class.ts",
+      "exportName": "LyraStylePanelErrorClearDetail",
+      "kind": "interface",
+      "fingerprint": "2b66a2768280cd3105d0",
+      "routes": [
+        "src/components/lr-style-panel.ts",
+        "src/components/utility/index.ts",
+        "src/components/utility/style-panel/style-panel.class.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-style-panel",
+        "declaration": "LyraStylePanelErrorClearDetail"
       }
     }
   ],
