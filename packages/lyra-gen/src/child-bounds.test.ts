@@ -27,7 +27,7 @@ test('child counts are enforced and reported at the children path', () => {
   assert.deepEqual(codes(board(panel('a'), panel('p', 0))), ['children.min@/root/children/1/children']);
   assert.deepEqual(codes(board(panel('a', 2))), ['children.max@/root/children/0/children']);
   assert.deepEqual(codes(board(panel('a'), { id: 'm', type: 'metrics', children: [stat('m1')] })), ['children.min@/root/children/1/children']);
-  assert.match(validateView(view(board(panel('a'), panel('b'), panel('c'))), catalog).diagnostics[0]!.message, /at most 3 children; it has 3|at most 3 children; it has 3/u);
+  assert.match(validateView(view(board(panel('a'), panel('b'), panel('c'))), catalog).diagnostics[0]!.message, /at most 2 panel children; it has 3/u);
 });
 
 test('a repeat template is not a counted child', () => {
