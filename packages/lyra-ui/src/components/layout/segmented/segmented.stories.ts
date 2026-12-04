@@ -428,3 +428,20 @@ export const FocusSelectedSegment: Story = {
     <lr-segmented value="week" .items=${[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]}></lr-segmented>
   </div>`,
 };
+
+/** A compact language switcher: each short visible label carries the language's own name as its
+ * accessible name and tooltip, and `lang` so assistive technology pronounces it in that language. */
+export const LanguageSwitcher: Story = {
+  render: () => html`
+    <lr-segmented
+      label="Language"
+      size="s"
+      .items=${[
+        { value: 'en', label: 'EN', ariaLabel: 'English', lang: 'en', title: 'English' },
+        { value: 'fr', label: 'FR', ariaLabel: 'Français', lang: 'fr', title: 'Français' },
+        { value: 'ar', label: 'ع', ariaLabel: 'العربية', lang: 'ar', title: 'العربية' },
+      ]}
+      value="en"
+    ></lr-segmented>
+  `,
+};

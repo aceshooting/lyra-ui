@@ -31,6 +31,20 @@ export interface LyraSegmentedItem {
    *  so it cannot provide an independent action or accessible name. */
   icon?: unknown;
   disabled?: boolean | undefined;
+  /** Optional accessible name for the segment, for a short visible `label` ("FR") or an icon-only
+   *  presentation. Unset, blank or non-string, the visible `label` names it. */
+  ariaLabel?: string | undefined;
+  /** Optional BCP 47 language of the segment's name, set as `lang` on the segment so assistive
+   *  technology pronounces an option that names a language in that language ("Français"). */
+  lang?: string | undefined;
+  /** Optional native tooltip text for the segment, typically for icon-only items. It is caller
+   *  data and is not localized. */
+  title?: string | undefined;
+}
+
+/** A trimmed, non-blank string, or `undefined` for anything else. */
+function optionalItemText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
 /** How `<lr-segmented>` lays out its segments: one horizontally scrolling row (`scroll`), rows
@@ -88,6 +102,9 @@ function snapshotSegmentedItems(
       const label = record['label'];
       const disabled = record['disabled'];
       const icon = record['icon'];
+      const ariaLabel = optionalItemText(record['ariaLabel']);
+      const lang = optionalItemText(record['lang']);
+      const title = optionalItemText(record['title']);
       if (
         typeof itemValue !== 'string' ||
         itemValue.length === 0 ||
@@ -106,6 +123,9 @@ function snapshotSegmentedItems(
           label,
           ...(icon !== undefined ? { icon } : {}),
           ...(disabled !== undefined ? { disabled } : {}),
+          ...(ariaLabel !== undefined ? { ariaLabel } : {}),
+          ...(lang !== undefined ? { lang } : {}),
+          ...(title !== undefined ? { title } : {}),
         })
       );
     } catch {
@@ -128,6 +148,11 @@ function snapshotSegmentedItems(
  * A `label` slot replaces the label property's text in either display mode. A present host
  * `aria-label`, including an empty value, retains precedence on the radiogroup.
  * This composite is not form-associated; the caption does not add label-click behavior.
+ *
+ * Each item may carry an optional `ariaLabel` (the segment's accessible name, defaulting to its
+ * visible `label`), `lang` (the language of that name, set on the segment) and `title` (a native
+ * tooltip, typically for icon-only items). A compact language switcher uses all three:
+ * `{ value: 'fr', label: 'FR', ariaLabel: 'Français', lang: 'fr', title: 'Français' }`.
  *
  * @customElement lr-segmented
  * @event lr-change-request - A user activation (click, or an Arrow/Home/End key) is
@@ -636,6 +661,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               aria-checked=${index === fallbackSelectedIndex ? 'true' : 'false'}
               aria-disabled=${item.disabled || this.disabled ? 'true' : 'false'}
               tabindex=${!this.disabled && index === tabbableIndex ? '0' : '-1'}
+              aria-label=${item.ariaLabel ?? nothing}
+              lang=${item.lang ?? nothing}
+              title=${item.title ?? nothing}
               @click=${() => this.select(item)}
             >
               ${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label">${item.label}</span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}
