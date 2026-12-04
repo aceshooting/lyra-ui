@@ -133,7 +133,9 @@ Removing `caption` or `sub` omits the attribute fallback without hiding assigned
 Removal retains `null` property readback; explicit empty strings remain empty and later supplied
 values render normally.
 
-`truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
+`loading: boolean = false` (reflected) replaces the value and unit with a size-stable, decorative skeleton
+(`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets `aria-busy="true"` on the host and
+holds still under reduced motion, so the tile does not jump when the real value arrives. `truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
 fit; unset, a long value wraps. `--lr-stat-align` (default `normal`) aligns the vertical tile's
 stacked content: `center` centres the label, value row, icon and trend chips and their text, and
 `start`/`end` work too. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or

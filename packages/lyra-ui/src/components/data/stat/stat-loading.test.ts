@@ -1,0 +1,43 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import '../../lr-stat.js';
+import type { LyraStat } from '../../lr-stat.js';
+
+const part = (el: LyraStat, name: string): HTMLElement | null => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
+
+describe('lr-stat loading', () => {
+  it('renders a skeleton in place of the value, busy and without announcing text', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="1,234" unit="EUR" loading></lr-stat>`);
+    expect(el.getAttribute('aria-busy')).to.equal('true');
+    const skeleton = part(el, 'value-skeleton')!;
+    expect(skeleton).to.exist;
+    expect(skeleton.getAttribute('aria-hidden')).to.equal('true');
+    expect(part(el, 'value')!.textContent!.trim()).to.equal('');
+    expect(getComputedStyle(part(el, 'unit')!).display).to.equal('none');
+  });
+
+  it('keeps the tile size stable when the real value arrives', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="12345" loading style="inline-size: 240px"></lr-stat>`);
+    const loadingHeight = el.getBoundingClientRect().height;
+    el.loading = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('aria-busy')).to.equal(false);
+    expect(Math.abs(el.getBoundingClientRect().height - loadingHeight)).to.be.lessThan(2);
+    expect(part(el, 'value')!.textContent).to.contain('12345');
+    expect(part(el, 'value-skeleton')).to.equal(null);
+  });
+
+  it('sizes the skeleton from --lr-stat-skeleton-width and stops pulsing under reduced motion', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1" loading style="--lr-stat-skeleton-width: 77px"></lr-stat>`);
+    const skeleton = part(el, 'value-skeleton')!;
+    expect(skeleton.getBoundingClientRect().width).to.be.closeTo(77, 1);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    expect(getComputedStyle(skeleton).animationName === 'none').to.equal(reduced);
+  });
+
+  it('is inert when unset', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="9"></lr-stat>`);
+    expect(el.loading).to.equal(false);
+    expect(el.hasAttribute('aria-busy')).to.equal(false);
+    expect(part(el, 'value-skeleton')).to.equal(null);
+  });
+});

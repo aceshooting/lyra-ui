@@ -1130,6 +1130,8 @@ announced. In particular, unavailable data labels do not remove generated table 
 
 ## `lr-lite-chart`
 
+`loading: boolean = false` (reflected) swaps the plot for a plot-sized, decorative skeleton (`[part="loading"]`) and sets `aria-busy="true"` on the host, so the chart keeps its height when data arrives; it holds still under reduced motion.
+
 Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
 `start`, `end` and a `label`. Endpoints accept zero-based indices or exact category keys
 (the first matching label for raw data, the category ID for prepared categories). Invalid or

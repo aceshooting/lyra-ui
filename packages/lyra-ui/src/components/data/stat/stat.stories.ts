@@ -384,6 +384,14 @@ export const ThemedEqualHeightTiles: Story = {
   `,
 };
 
+/** `loading` shows a size-stable skeleton in place of the value and marks the tile busy. */
+export const Loading: Story = {
+  render: () => html`<div style="display:grid; grid-template-columns:repeat(2, 12rem); gap:var(--lr-space-m)">
+    <lr-stat label="Revenue" value="1,234" unit="EUR" caption="Last 30 days" loading></lr-stat>
+    <lr-stat label="Revenue" value="1,234" unit="EUR" caption="Last 30 days"></lr-stat>
+  </div>`,
+};
+
 export const UnitAndSupportingText: Story = {
   render: () => html`
     <lr-stat label="Completion rate" value="94.2" unit="%" delta-percent="5"

@@ -25,6 +25,10 @@ export const styles = css`
     --_lr-chart-tooltip-bg: var(--lr-color-surface);
     --_lr-chart-tooltip-color: var(--lr-color-text);
   }
+  [part='loading'] {
+    inline-size: 100%;
+    block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
+  }
   [part='base'] {
     position: relative;
     inline-size: 100%;

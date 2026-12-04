@@ -179,6 +179,11 @@ export const styles = css`
   }
   /* The preformatted strings are first-strong bidi runs, so 2.4 MiB/s and -3.2% keep their
      order under an RTL base direction. */
+  [part='value-skeleton'] {
+    inline-size: var(--lr-stat-skeleton-width, 5ch);
+    block-size: 1lh;
+    max-inline-size: 100%;
+  }
   [part='value'],
   [part='row-value'] {
     unicode-bidi: plaintext;

@@ -51,6 +51,7 @@ import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
+import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import {
   bidiStyles,
   type ChartTextDirection,
@@ -536,6 +537,7 @@ export interface LyraLiteChartEventMap {
  * @csspart base - The host's flex layout wrapper.
  * @cssprop --lr-lite-chart-point-radius - Resting line point radius as a CSS length. Defaults to 4px.
  * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused or selected point radius. Defaults to the resting radius.
+ * @csspart loading - The decorative skeleton shown over the plot area while `loading` is set.
  * @csspart description - Accessible chart summary; also the visible prepared-input loading/error message.
  * @csspart category-band - One accessible category annotation.
  * @csspart category-band-fill - The annotation rectangle.
@@ -685,7 +687,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     'seriesColors',
   ]);
 
-  static override styles = [LyraElement.styles, specialistTokens, styles, srOnly, bidiStyles];
+  static override styles = [LyraElement.styles, specialistTokens, styles, srOnly, bidiStyles, loadingBlockStyles];
 
   /** Rendering type. Pie and doughnut use one categorical series. Unknown values fall back to bar. */
   @property({ converter: { fromAttribute: (value) => normalizeLiteChartType(value) } })
@@ -1033,6 +1035,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     converter: { fromAttribute: normalizeChartChromeLegendPosition },
   })
   legendPosition: LyraChartChromeLegendPosition = 'bottom';
+  /** Renders a size-stable skeleton over the plot area (the chart's height) instead of the marks,
+   *  sets `aria-busy="true"`, and respects reduced motion. `false` (the default). */
+  @property({ type: Boolean, reflect: true }) loading = false;
   /** A CSS `height`; invalid values leave the default height token in control. The public
    * `--lr-chart-height` token always takes precedence over this private fallback. */
   @property() height = '280px';
@@ -1676,7 +1681,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (changed.has('preparedData') || changed.has('timeComparison') || changed.has('hiddenDatasets') || changed.has('preparedView')) this.showTimeReading();
     const wasMounting = this.isMounting;
     this.preparedChanged = false;
-    this.setAttribute('aria-busy', String(this.preparedPending));
+    this.setAttribute('aria-busy', String(this.preparedPending || this.loading));
     if (!wasMounting && this.preparedInvalid && !this.announcedPreparedInvalid) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
     this.announcedPreparedInvalid = this.preparedInvalid;
     this.isMounting = false;
@@ -3513,6 +3518,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   override render(): TemplateResult {
     this.comparisonBounds = undefined;
     this.refreshPreparedModel();
+    if (this.loading) return html`<div part="base" data-loading><span class="lr-loading-block" part="loading" aria-hidden="true"></span></div>`;
     if (this.preparedInvalid) return html`<div part="base"><p part="description">${this.localize('chartPreparedUnavailable')}</p></div>`;
     // Lit already tracks every reactive input, including function-valued
     // properties such as `tickFormat` and `barX`. Returning a cached

@@ -22,6 +22,7 @@ import {
 } from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './stat.styles.js';
+import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -61,6 +62,7 @@ export interface StatRow {
  * @csspart icon - Container for the `start` slot.
  * @csspart label - The label text, exposed as a term when present. Hidden (and collapsed) whenever
  *   `label` is empty, so a label-less stat doesn't leave a blank line above the value.
+ * @csspart value-skeleton - The loading placeholder that replaces the value while `loading` is set.
  * @csspart value-row - Wrapper around the value and unit.
  * @csspart value - The value text, exposed as a definition when labelled by a metric or unit.
  *   Accessibly labelled by the `label` part (via `aria-labelledby`) whenever `label` is set, so
@@ -94,6 +96,7 @@ export interface StatRow {
  *   `[part="base"]` and the linked-card content wrapper. The compact density reads the same
  *   property with its own current default (`var(--lr-size-0-125rem)`) as its fallback.
  * @cssprop [--lr-stat-shadow=none] - Resting card shadow. Plain frames omit shadow.
+ * @cssprop [--lr-stat-skeleton-width=5ch] - Inline size of the `loading` value placeholder, in the value's own font.
  * @cssprop [--lr-stat-value-row-gap=var(--lr-space-xs)] - Space between items in the value row.
  * @cssprop [--lr-stat-unit-font-weight=inherit] - Unit font weight.
  * @cssprop [--lr-stat-trend-font-size=var(--lr-font-size-sm)] - Trend chip font size.
@@ -193,7 +196,7 @@ export class LyraStat extends LyraElement {
   protected static override readonly ownedCollectionProperties = Object.freeze(['rows']);
   protected static override readonly identityCollectionProperties = Object.freeze(['rows']);
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, styles, srOnly, loadingBlockStyles];
 
   /** Metric name displayed above the value. */
   @property() label = '';
@@ -307,6 +310,11 @@ export class LyraStat extends LyraElement {
    *  full text stays in the accessibility tree, and `exact-value` still describes it. Off by
    *  default, so a long value wraps. Reflects as the `truncate` attribute. */
   @property({ type: Boolean, reflect: true }) truncate = false;
+  /** Shows a size-stable skeleton in place of the headline value (and unit) while data loads, sets
+   *  `aria-busy="true"` on the host, and respects reduced motion. The skeleton is as tall as one
+   *  value line and `--lr-stat-skeleton-width` (default `5ch`, in the value's own font) wide, so the
+   *  tile does not jump when the real value arrives. `false` (the default). */
+  @property({ type: Boolean, reflect: true }) loading = false;
 
   // Same fix `lr-empty` already established: `[part]:empty` never matches
   // because the part always contains a literal `<slot>` child. Track real
@@ -464,6 +472,8 @@ export class LyraStat extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loading) this.setAttribute('aria-busy', 'true');
+    else if (changed.has('loading')) this.removeAttribute('aria-busy');
     const notice = this.inputLimitMessage();
     this.announcements.transition('input-limit', notice, notice, 'polite');
   }
@@ -518,9 +528,9 @@ export class LyraStat extends LyraElement {
           aria-labelledby=${this.label || this.unit
             ? [this.label ? this.labelId : '', this.valueId, this.unit ? this.unitId : ''].filter(Boolean).join(' ')
             : nothing}
-          >${this.value}</span
+          >${this.loading ? html`<span class="lr-loading-block" part="value-skeleton" aria-hidden="true"></span>` : this.value}</span
         >
-        <span part="unit" id=${this.unitId}>${this.unit}</span>
+        <span part="unit" id=${this.unitId} ?hidden=${this.loading}>${this.unit}</span>
         ${exactId ? html`<span id=${exactId} class="exact-reveal" aria-hidden="true">${this.exactValue}</span>` : nothing}
       </div>
       ${hasTrend
