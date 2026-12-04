@@ -178,14 +178,16 @@ it('renders exactly the documented slots and part aliases', async () => {
   const slotNames = Array.from(el.shadowRoot!.querySelectorAll('slot'))
     .map((slot) => slot.name)
     .sort();
-  expect(slotNames).to.deep.equal(['', 'icon']);
+  expect(slotNames).to.deep.equal(['', 'actions', 'icon']);
 
   const parts = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part]'))
     .flatMap((node) => (node.getAttribute('part') ?? '').split(/\s+/))
     .filter(Boolean)
     .sort();
   expect(parts).to.deep.equal([
+    'actions',
     'base',
+    'body',
     'close-button',
     'close-button__base',
     'icon',

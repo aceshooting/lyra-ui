@@ -105,11 +105,18 @@ export const styles = css`
     --_lr-callout-border: transparent;
     --_lr-callout-color: var(--_lr-callout-ink);
   }
-  [part='icon'] { display: inline-flex; grid-column: 1; margin-inline-end: var(--_lr-callout-item-gap); min-inline-size: 0; max-inline-size: var(--lr-icon-button-size); overflow: hidden; font-size: var(--lr-font-size-lg); line-height: var(--lr-line-height-none); }
+  [part='icon'] { display: inline-flex; grid-column: 1; grid-row: 1; margin-inline-end: var(--_lr-callout-item-gap); min-inline-size: 0; max-inline-size: var(--lr-icon-button-size); overflow: hidden; font-size: var(--lr-font-size-lg); line-height: var(--lr-line-height-none); }
   [part='icon'] ::slotted(*) { max-inline-size: 100%; }
   [part='icon'][hidden], [part='close-button'][hidden] { display: none; }
   [part='heading'] { margin-block-end: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold); }
-  [part='content'] { grid-column: 2; min-inline-size: 0; overflow-wrap: break-word; }
+  /* The body wraps the message column and the actions: one flex-wrap row, so the actions sit at the
+     inline end while the message keeps its minimum size and drop below it otherwise -- intrinsic
+     wrapping, so the host needs no size containment (which would collapse a shrink-to-fit host). */
+  [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); min-inline-size: 0; }
+  :host([closable]) [part='body'] { align-self: stretch; }
+  [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, 14rem); min-inline-size: 0; overflow-wrap: break-word; }
+  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; }
+  [part='actions'][hidden] { display: none; }
   /* Beside a close control the row is at least that control tall. The content stretches to the row
      and centres its column, so a one-line message sits on the close control's centre line while a
      wrapped message, the tallest item, fills the row from its top. The icon centres in a band of
@@ -128,7 +135,7 @@ export const styles = css`
      --_lr-icon-button-<token>-default tier rather than the public token itself, so an ancestor
      theme wrapper's own --lr-icon-button-* still wins instead of being shadowed by these
      defaults. */
-  [part='close-button'] { grid-column: 3; margin-inline-start: var(--_lr-callout-item-gap); --_lr-icon-button-background-default: var(--_lr-callout-close-background); --_lr-icon-button-background-hover-default: var(--_lr-callout-close-background-hover); --_lr-icon-button-background-active-default: var(--_lr-callout-close-background-active); --_lr-icon-button-radius-default: var(--_lr-callout-close-radius); }
+  [part='close-button'] { grid-column: 3; grid-row: 1; margin-inline-start: var(--_lr-callout-item-gap); --_lr-icon-button-background-default: var(--_lr-callout-close-background); --_lr-icon-button-background-hover-default: var(--_lr-callout-close-background-hover); --_lr-icon-button-background-active-default: var(--_lr-callout-close-background-active); --_lr-icon-button-radius-default: var(--_lr-callout-close-radius); }
   :host(:where([inline])) {
     padding: 0;
     border: 0;

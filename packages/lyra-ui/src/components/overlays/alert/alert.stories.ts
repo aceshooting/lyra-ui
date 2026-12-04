@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import type { LyraAlert } from '../../lr-alert.js';
 import '../../lr-alert.js';
+import '../../lr-button.js';
 
 const meta: Meta = {
   title: 'Feedback/Alert',
@@ -118,6 +119,16 @@ export const SizeTiers: StoryObj = {
       <lr-alert open size="large" variant="warning">
         The Web Awesome and Shoelace spellings work too: size="large".
       </lr-alert>
+    </div>
+  `,
+};
+
+/** The `actions` slot: at the inline end when wide, wrapping below the message when narrow. */
+export const ActionsSlot: StoryObj = {
+  render: () => html`
+    <div style="display:flex; flex-direction:column; gap:var(--lr-space-m);">
+      <lr-alert open closable variant="danger">Unable to load results.<lr-button slot="actions" size="s">Retry</lr-button></lr-alert>
+      <lr-alert open variant="warning" style="max-inline-size:18rem">Unable to load results on a narrow surface.<lr-button slot="actions" size="s">Retry</lr-button><lr-button slot="actions" size="s" variant="neutral">Clear</lr-button></lr-alert>
     </div>
   `,
 };

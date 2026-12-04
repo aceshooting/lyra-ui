@@ -142,8 +142,33 @@ export const styles = css`
     display: none;
   }
 
-  [part='message'] {
+  /* One flex-wrap row for the message and the actions: actions at the inline end while the message
+     keeps its minimum size, below it otherwise. Intrinsic wrapping, so the host needs no size
+     containment (which would collapse a shrink-to-fit host). */
+  [part='body'] {
     grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--lr-alert-actions-gap, var(--lr-space-s));
+    min-inline-size: 0;
+  }
+  :host([closable]) [part='body'] {
+    align-self: stretch;
+  }
+  [part='actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: center;
+    gap: var(--lr-alert-actions-gap, var(--lr-space-s));
+    margin-inline-start: auto;
+  }
+  [part='actions'][hidden] {
+    display: none;
+  }
+  [part='message'] {
+    flex: 1 1 var(--lr-alert-actions-message-min-size, 14rem);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     unicode-bidi: plaintext;

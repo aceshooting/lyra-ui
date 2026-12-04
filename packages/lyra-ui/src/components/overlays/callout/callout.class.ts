@@ -114,6 +114,9 @@ const calloutAppearanceConverter = {
  * @slot heading - Optional rich heading content; its wrapper owns the configured heading level,
  *   unless the slot holds its own heading element (`h1`–`h6` or `role="heading"`).
  * @slot icon - Optional icon.
+ * @slot actions - Optional actions (for example a Retry or Clear `<lr-button>`), laid out at the
+ *   inline end of the message when the callout is wide and wrapping below it when narrow, with no
+ *   container query: the message keeps `--lr-callout-actions-message-min-size` before they wrap.
  * @event lr-close-request - Cancelable proposal before hiding; detail is `{ reason: 'close-button' }`.
  * @event lr-close - Non-cancelable notification after hiding; detail is `{ reason: 'close-button' }`.
  *   The name is not dialog-scoped: a callout nested inside `<lr-dialog>` has its `lr-close`
@@ -127,6 +130,8 @@ const calloutAppearanceConverter = {
  * @csspart heading - The heading wrapper (`role="heading"` at the configured level unless opted
  *   out or the `heading` slot holds its own heading element).
  * @csspart message - The message content wrapper.
+ * @csspart body - The flex-wrap row holding the content and the actions.
+ * @csspart actions - The actions wrapper (hidden while the `actions` slot is empty).
  * @csspart close-button - The close button, sized to the shared minimum tappable size
  *   (`--lr-icon-button-size`) in both the default panel and the compact `inline` variant. As of
  *   16.0.0 this is a composed `<lr-icon-button>` host, not a native `<button>`: it still owns the
@@ -160,6 +165,10 @@ const calloutAppearanceConverter = {
  * @cssprop [--lr-callout-gap=var(--lr-space-s)] - Space between the icon, the content, and the
  *   close action. Deliberately does not vary by `size`: it separates three adjacent boxes rather
  *   than setting the panel's density, and shrinking it at the small tiers only crowds them.
+ * @cssprop [--lr-callout-actions-gap=var(--lr-space-s)] - Space between the actions, and between the
+ *   message and the actions when they wrap below it.
+ * @cssprop [--lr-callout-actions-message-min-size=14rem] - Width the message keeps beside the
+ *   actions before they wrap below it.
  * @status stable
  * @since 4.0.0
  */
@@ -457,16 +466,19 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         ?hidden=${!this.slotPresence.has('icon')}
         ><slot name="icon"></slot
       ></span>
-      <div part="content">
-        <div
-          part="heading"
-          role=${headingLevel ? 'heading' : nothing}
-          aria-level=${headingLevel ?? nothing}
-          ?hidden=${!this.heading && !this.slotPresence.has('heading')}
-        >
-          ${this.heading}<slot name="heading" @slotchange=${this.onHeadingSlotChange}></slot>
+      <div part="body">
+        <div part="content">
+          <div
+            part="heading"
+            role=${headingLevel ? 'heading' : nothing}
+            aria-level=${headingLevel ?? nothing}
+            ?hidden=${!this.heading && !this.slotPresence.has('heading')}
+          >
+            ${this.heading}<slot name="heading" @slotchange=${this.onHeadingSlotChange}></slot>
+          </div>
+          <div part="message"><slot></slot></div>
         </div>
-        <div part="message"><slot></slot></div>
+        <div part="actions" ?hidden=${!this.slotPresence.has('actions')}><slot name="actions"></slot></div>
       </div>
       <lr-icon-button
         part="close-button"

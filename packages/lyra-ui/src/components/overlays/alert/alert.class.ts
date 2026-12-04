@@ -98,6 +98,10 @@ interface AlertAutoHideTimer {
  * @slot - The alert's main content.
  * @slot icon - Optional decorative leading icon. Its flattened subtree remains visible but is
  *   inert and hidden from assistive technology.
+ * @slot actions - Optional actions (for example a Retry or Clear `<lr-button>`), laid out at the
+ *   inline end of the message when the alert is wide and wrapping below it when narrow, with no
+ *   container query: the message keeps `--lr-alert-actions-message-min-size` before they wrap.
+ *   They sit inside the host's `role="alert"`, so keep their labels short.
  * @event lr-show - The alert is about to open. Cancelable — `preventDefault()` leaves it
  *   closed and the reflected attribute untouched.
  * @event lr-after-show - Emitted after the alert's show motion completes. Noncancelable.
@@ -112,12 +116,18 @@ interface AlertAutoHideTimer {
  *   the same native button as `close-button`.
  * @csspart icon - The optional inert, aria-hidden icon wrapper.
  * @csspart message - The alert's main-content wrapper.
+ * @csspart body - The flex-wrap row holding the message and the actions.
+ * @csspart actions - The actions wrapper (hidden while the `actions` slot is empty).
  * @cssprop [--lr-alert-close-hover-bg=color-mix(in oklab,transparent,var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
  *   The close button's hover background, scoped so a consumer can retint just this control
  *   without touching the shared `--lr-color-mix-partner`/`--lr-color-mix-hover` tokens every
  *   other interactive surface in the library also reads.
  * @cssprop [--lr-alert-close-active-bg=color-mix(in oklab,transparent,var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   The close button's pressed background, independently scoped from `--lr-alert-close-hover-bg`.
+ * @cssprop [--lr-alert-actions-gap=var(--lr-space-s)] - Space between the actions, and between the
+ *   message and the actions when they wrap below it.
+ * @cssprop [--lr-alert-actions-message-min-size=14rem] - Width the message keeps beside the
+ *   actions before they wrap below it.
  * @cssprop --lr-alert-bg - Panel background.
  * @cssprop --lr-alert-border-color - Panel border color.
  * @cssprop --lr-alert-color - Panel text color.
@@ -855,7 +865,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
           part: 'icon',
           hidden: !this.slotPresence.has('icon'),
         })}
-        <div part="message"><slot></slot></div>
+        <div part="body">
+          <div part="message"><slot></slot></div>
+          <div part="actions" ?hidden=${!this.slotPresence.has('actions')}><slot name="actions"></slot></div>
+        </div>
         ${this.closable
           ? html`
               <button
