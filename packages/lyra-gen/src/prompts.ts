@@ -351,7 +351,6 @@ export interface LyraGenPromptOptions {
    * Default `true` for `'compact'` and `false` for `'signature'`.
    */
   readonly examples?: boolean | readonly string[];
-  readonly examples?: boolean;
   /** Also list the functions `computes.fn` may call, one `name(arguments) => result -- description` line each. */
   readonly functions?: LyraGenFunctionRegistry;
 }
