@@ -16,10 +16,17 @@ export interface LyraGenMcpAppResource {
   readonly permissions?: Readonly<Record<string, boolean>>;
   /** Shown to the model when choosing among resources. */
   readonly description?: string;
+  /**
+   * Set `false` when this app reads no input. The `input` object is offered to the model only while
+   * at least one resource keeps accepting it (the default) and `LyraGenMcpAppOptions.input` is not `false`.
+   */
+  readonly input?: boolean;
 }
 
 /** Host-owned MCP App configuration. Nothing here reaches the prompt except resource ids, descriptions and tool names. */
 export interface LyraGenMcpAppOptions {
+  /** Set `false` to drop the generated `input` object from every `mcp-app` node. Defaults to `true`. */
+  readonly input?: boolean;
   /** Allowlisted apps by id (1-32 ids, `[a-z][a-z0-9-]*`); the only documents generated content can select. */
   readonly resources: Readonly<Record<string, LyraGenMcpAppResource>>;
   /** Tool names the app may request through an action; the host still executes and authorizes each call. */
@@ -45,34 +52,38 @@ export const mcpToolCallAction = 'mcp-tool-call';
 const idPattern = /^[a-z][a-z0-9-]*$/u;
 const input: LyraGenSchema = { type: 'object', properties: {}, additionalProperties: scalar, maxProperties: 32, propertyNames: { maxLength: 64 } };
 
-interface Admitted { readonly resources: ReadonlyMap<string, Readonly<Record<string, unknown>>>; readonly descriptions: readonly string[]; readonly tools: readonly string[] }
+interface Admitted { readonly acceptsInput: boolean; readonly resources: ReadonlyMap<string, Readonly<Record<string, unknown>>>; readonly descriptions: readonly string[]; readonly tools: readonly string[] }
 function admit(options: LyraGenMcpAppOptions): Admitted {
   const entries = options?.resources && typeof options.resources === 'object' ? Object.entries(options.resources) : [];
   if (entries.length === 0 || entries.length > 32) throw new TypeError('An MCP app catalog needs 1-32 host-reviewed resources.');
   const resources = new Map<string, Readonly<Record<string, unknown>>>();
   const descriptions: string[] = [];
+  let acceptsInput = false;
   for (const [id, entry] of entries) {
     const hasHtml = typeof entry?.html === 'string' && entry.html.length > 0, hasSrc = typeof entry?.src === 'string' && entry.src.length > 0;
     if (!idPattern.test(id) || id.length > 64 || typeof entry?.uri !== 'string' || !entry.uri.startsWith('ui://') || entry.uri.length <= 5 || hasHtml === hasSrc || (hasSrc && entry.csp !== undefined)) {
       throw new TypeError('Every MCP app resource needs a lowercase id, a ui:// uri and exactly one of html or src (src takes no csp).');
     }
-    const { description, ...resource } = entry;
+    const { description, input: resourceInput, ...resource } = entry;
+    if (resourceInput !== undefined && typeof resourceInput !== 'boolean') throw new TypeError('An MCP app resource input flag must be a boolean.');
+    if (resourceInput !== false) acceptsInput = true;
     resources.set(id, Object.freeze(structuredClone(resource) as Record<string, unknown>));
     descriptions.push(`${id}${description ? ` (${description.slice(0, 120)})` : ''}`);
   }
   const tools = [...(options.tools ?? [])];
   if (tools.length > 64 || tools.some(tool => typeof tool !== 'string' || !tool || tool.length > 128) || new Set(tools).size !== tools.length) throw new TypeError('MCP app tools must be 0-64 unique names.');
-  return { resources, descriptions, tools: Object.freeze(tools) as readonly string[] };
+  if (options.input !== undefined && typeof options.input !== 'boolean') throw new TypeError('The MCP app input option must be a boolean.');
+  return { acceptsInput: acceptsInput && options.input !== false, resources, descriptions, tools: Object.freeze(tools) as readonly string[] };
 }
 
 /** The `mcp-app` role: a sandboxed host-allowlisted app plus bounded input; tool requests become actions. */
 function mcpAppComponent(options: LyraGenMcpAppOptions): LyraGenComponent {
-  const { resources, descriptions, tools } = admit(options);
+  const { acceptsInput, resources, descriptions, tools } = admit(options);
   const protocol = options.protocol === 'mcp-apps' ? 'mcp-apps' : 'legacy';
   const hostCapabilities = Object.freeze(structuredClone(options.hostCapabilities ?? {}));
   return {
     tag: 'lr-mcp-app',
-    properties: { app: { type: 'string', enum: [...resources.keys()] }, label, input },
+    properties: { app: { type: 'string', enum: [...resources.keys()] }, label, ...(acceptsInput ? { input } : {}) },
     required: ['app', 'label'],
     accessibleName: { required: true, properties: ['label'] },
     ...(tools.length ? { events: ['lr-mcp-tool-call'], eventPayload: toolCallPayload } : {}),
@@ -89,7 +100,7 @@ function mcpAppComponent(options: LyraGenMcpAppOptions): LyraGenComponent {
       };
     },
     minimumBlockSize: '12rem',
-    useWhen: `Embed one reviewed interactive app (${descriptions.join('; ')}) and optionally pass bounded scalar input for it${tools.length ? `; the app may request these tools only through the declared action: ${tools.join(', ')}` : ''}.`,
+    useWhen: `Embed one reviewed interactive app (${descriptions.join('; ')})${acceptsInput ? ' and optionally pass bounded scalar input for it' : ''}${tools.length ? `; the app may request these tools only through the declared action: ${tools.join(', ')}` : ''}.`,
     examples: [{ id: 'app', type: 'mcp-app', props: { app: [...resources.keys()][0]!, label: 'Interactive app' } }],
     load: () => import('@aceshooting/lyra-ui/components/lr-mcp-app.js'),
     documentation: documentation('lr-mcp-app'),

@@ -67,3 +67,21 @@ test('invalid host configuration fails closed', () => {
   assert.throws(() => mcpAppComponents(initialCatalog, { resources: options.resources, tools: ['a', 'a'] }), TypeError);
   assert.throws(() => mcpAppComponents(build(), options), /already defines mcp-app/u);
 });
+
+test('input is offered only while a resource accepts it', () => {
+  const props = (o: LyraGenMcpAppOptions) => Object.keys(mcpAppComponents(initialCatalog, o)['mcp-app']!.properties);
+  assert.deepEqual(props(options), ['app', 'label', 'input']);
+  assert.deepEqual(props({ ...options, input: false }), ['app', 'label']);
+  const none = { resources: { chart: { ...options.resources['chart']!, input: false }, remote: { ...options.resources['remote']!, input: false } } };
+  assert.deepEqual(props(none), ['app', 'label']);
+  assert.deepEqual(props({ resources: { ...none.resources, remote: options.resources['remote']! } }), ['app', 'label', 'input']);
+  const catalog = build(none);
+  const ok = (p: Record<string, unknown>) => validateView(view(catalog, { id: 'a', type: 'mcp-app', props: p } as LyraGenNode), catalog).ok;
+  assert.ok(ok({ app: 'chart', label: 'Sales' }));
+  assert.equal(ok({ app: 'chart', label: 'Sales', input: { a: 1 } }), false);
+  const prepared = catalog.components['mcp-app']!.prepareProperties!({ app: 'chart', label: 'Sales' }) as { resource: Record<string, unknown> };
+  assert.equal('input' in prepared.resource, false);
+  assert.equal(buildCatalogPrompt(catalog).includes('optionally pass bounded scalar input'), false);
+  assert.ok(buildCatalogPrompt(build()).includes('optionally pass bounded scalar input'));
+  assert.throws(() => props({ resources: { a: { uri: 'ui://x', html: 'x', input: 'no' as unknown as boolean } } }), TypeError);
+});
