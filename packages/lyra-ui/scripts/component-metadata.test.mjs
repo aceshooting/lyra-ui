@@ -525,7 +525,7 @@ test('root census excludes independent helper classes and rejects namespace, def
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.equal(state.metadata.assignments['new-component-experimental'].length, 27);
+  assert.equal(state.metadata.assignments['new-component-experimental'].length, 28);
   for (const tag of ['lr-date-time-input', 'lr-description-list', 'lr-duration-input', 'lr-format-duration', 'lr-notification-list', 'lr-openapi-viewer', 'lr-recurrence-input', 'lr-section-nav', 'lr-tile-map']) {
     assert.ok(state.metadata.assignments['new-component-experimental'].includes(tag), tag);
   }
@@ -535,6 +535,7 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-time-strip'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-period-picker'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-element-picker'));
+  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-histogram-core'));
   assert.equal(state.metadata.assignments['published-stable'].length, 259);
   assert.equal(state.metadata.assignments['published-experimental'].length, 30);
   assert.equal(state.metadata.assignments['mapped-experimental'].length, 1);

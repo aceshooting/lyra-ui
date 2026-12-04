@@ -108,6 +108,8 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  * @csspart sync-crosshair - The synchronized category line (forwarded from the plot).
  *
  * @cssprop --fill-color-1 - Bar color of the first series; `--fill-color-2` to `--fill-color-6` color later series.
+ * @status experimental
+ * @since unreleased
  */
 export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
@@ -129,6 +131,11 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
     'binEdges', 'values', 'samples', 'zones', 'categoryColors',
     'annotations', 'hiddenDatasets', 'datasetKeys', 'hiddenDatasetKeys',
   ]);
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-datum-activate',
+    'lr-legend-visibility-change-request', 'lr-legend-visibility-change',
+  ]);
+
   // One extra entry preserves the distinction between a valid maximum and an over-budget domain.
   protected static readonly ownedCollectionLimits = Object.freeze({ binEdges: { entries: 1002 } });
   /** Samples arrive by appending, so an over-long assignment keeps its newest samples. */
@@ -181,6 +188,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Linear or logarithmic frequency axis. */
   @property({ attribute: 'scale-type' }) scaleType: LyraChartScaleType = 'linear';
   /** Maximum rendered records, 2–1,000. A distribution must fit every bin. */
+  // numeric-guard-exempt: normalizeChartRecordLimit() in chart-table-sampling.ts normalizes render budgets through finiteCount().
   @property({ converter: blankNumberConverter(1_000), attribute: 'max-records' }) maxRecords = 1_000;
   /** Hide the legend. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;

@@ -11,7 +11,7 @@ export interface ScatterColorDomain {
 }
 
 /** The largest quantized class count `color-steps` accepts. */
-export const MAX_SCATTER_COLOR_STEPS = 32;
+const MAX_SCATTER_COLOR_STEPS = 32;
 
 export function normalizeScatterColorScale(value: unknown): LyraScatterColorScale {
   return value === 'sequential' || value === 'diverging' ? value : 'none';

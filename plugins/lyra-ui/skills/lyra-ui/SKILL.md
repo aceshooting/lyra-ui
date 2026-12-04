@@ -32,7 +32,7 @@ similarly named component in another library.
 |---|---|
 | Find a component by need | Search `references/index.md` |
 | A known tag's API, import, peers, snippet and gotchas | `references/components/<tag>.md` (e.g. `lr-table`) |
-| Cross-cutting topics | `references/shared/<topic>.md`: `imports-and-registration`, `events-and-types`, `forms-and-accessibility`, `styles-and-tokens`, `native-styles-and-utilities`, `localization-and-rtl`, `frameworks-and-ssr`, `ai-and-peers`, `testing-and-utilities` (`.md`) |
+| Cross-cutting topics | `references/shared/<topic>.md`: `imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md` |
 | Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
 | Version upgrades | The package `CHANGELOG.md`; [v33 to v34](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34); `references/shared/v29-to-v30-migration.md` |

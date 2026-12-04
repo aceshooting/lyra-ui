@@ -14,7 +14,7 @@ type AxisProjection = {
 };
 
 /** Where one x-axis annotation label sits: its reserved row and the horizontal lane it owns. */
-export interface LiteChartAnnotationLabelPlacement {
+interface LiteChartAnnotationLabelPlacement {
   readonly row: number;
   readonly left: number;
   readonly right: number;
@@ -46,7 +46,7 @@ const LABEL_GAP = 4;
 /** A pre-layout width estimate (about 0.6em per glyph, 1em for wide CJK-range glyphs). The browser
  *  refits every label against its rendered font after layout, so this only sizes rows and the
  *  server-rendered text. */
-export function estimateAnnotationLabelWidth(label: string, fontSize: number): number {
+function estimateAnnotationLabelWidth(label: string, fontSize: number): number {
   let width = 0;
   for (const glyph of label) width += (glyph.codePointAt(0)! >= 0x2e80 ? 1 : 0.6) * fontSize;
   return width;

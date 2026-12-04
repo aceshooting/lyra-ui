@@ -121,8 +121,8 @@ describe('lr-histogram-core parity with the lr-histogram builtin renderer', () =
       const { full, core } = await pair(apply, { attributes });
       expect(observable(core)).to.deep.equal(observable(full));
       expect([...core.labels]).to.deep.equal([...full.labels]);
-      expect(core.datasets.map(series => [series.label, [...series.data]]))
-        .to.deep.equal(full.datasets.map(series => [series.label, [...series.data]]));
+      expect(core.datasets.map(series => [series.label, series.data ? [...series.data] : null]))
+        .to.deep.equal(full.datasets.map(series => [series.label, series.data ? [...series.data] : null]));
     });
   }
 

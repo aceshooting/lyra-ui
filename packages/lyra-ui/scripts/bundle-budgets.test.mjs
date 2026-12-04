@@ -303,6 +303,13 @@ const deferredCatalogPickerConsumers = {
     'src/components/conversation/voice-picker/voice-picker.class.ts',
 };
 
+// Lean builtin-only entries whose point is a smaller first load than their full sibling: each
+// keeps a marginal initial-route ceiling, and its class may reach the full chart class only for types.
+const leanEntryRoutes = {
+  'dist/components/lr-histogram-core.js':
+    'src/components/charts/chart/histogram-core.class.ts',
+};
+
 assert.equal(typeof budgets.$comment, 'string');
 assert.equal(typeof initialBudgets.$comment, 'string');
 assert.deepEqual(initialBudgets.$baseline, [
@@ -320,9 +327,22 @@ assert.deepEqual(
     ...Object.keys(deferredPositionerConsumers),
     ...Object.keys(deferredPositionerControllerConsumers),
     ...Object.keys(deferredCatalogPickerConsumers),
+    ...Object.keys(leanEntryRoutes),
   ].sort(),
-  'every anchored component route needs a splitting-aware initial budget',
+  'every anchored component route and lean entry needs a splitting-aware initial budget',
 );
+for (const [entry, sourcePath] of Object.entries(leanEntryRoutes)) {
+  assert.doesNotThrow(
+    () => budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry),
+    `${entry} needs a positive reviewed whole-byte initial-route ceiling`,
+  );
+  const source = readFileSync(path.join(scriptsDir, '..', sourcePath), 'utf8');
+  assert.doesNotMatch(
+    source,
+    /^import\s+(?!type\b)[^;]*from\s+['"][^'"]*\/chart\.class\.js['"]/mu,
+    `${sourcePath} must not load the full chart class at runtime`,
+  );
+}
 for (const [entry, sourcePath] of Object.entries(deferredPositionerConsumers)) {
   assert.doesNotThrow(
     () => budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry),

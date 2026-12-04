@@ -609,7 +609,12 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       if (this.hasUpdated) this.syncStacked(true);
       else if (this.isConnected) this.seedFirstRenderState(this.seedStackedNow);
     }
-    if (this.hasUpdated || this.explicitlyPositioned) return;
+    if (!this.hasUpdated && !this.explicitlyPositioned) this.restoreInitialPosition();
+  }
+
+  /** Seeds the first render from the persisted position, or else from `defaultPosition`. Kept out
+   *  of `willUpdate()` so its changed-property reactions stay separate from the restore's guard. */
+  private restoreInitialPosition(): void {
     const saved = this.isConnected ? readPersistedState(this.storageFullKey, isStoredSplitPosition) : null;
     if (saved && saved.primary === (this.primary ?? null)) {
       if (saved.primary) this.positionInPixels = saved.value;

@@ -554,6 +554,7 @@ export type {
   LyraSplitPanelOrientation,
   LyraSplitPanelPrimary,
   LyraSplitPanelRepositionDetail,
+  LyraSplitPanelStackChangeDetail,
 } from './components/layout/split-panel/split-panel.class.js';
 export type {
   LyraPageEventMap,
@@ -683,6 +684,8 @@ export type { LyraHistogramBinLabelFormatter, LyraHistogramRenderer, LyraHistogr
 export { binValues } from './components/charts/chart/histogram-bin.js';
 export type { ChartHit, RuntimeChart } from './components/charts/chart/chart-types.js';
 export type { HistogramBucket } from './components/charts/chart/histogram-bin.js';
+export type { LyraScatterPointId } from './components/charts/chart/scatter-chart.class.js';
+export type { LyraScatterColorScale } from './components/charts/chart/scatter-color-scale.js';
 export type {
   LyraChartAnnotation,
   LyraChartArea,

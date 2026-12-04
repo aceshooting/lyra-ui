@@ -21,6 +21,7 @@ import { bidiStyles } from './chart-bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_scatterColorScale, LYRA_DEFAULT_scatterColorScaleRange, LYRA_DEFAULT_scatterPointPinned, LYRA_DEFAULT_scatterPointSelected } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartValueLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Identity matched against `LyraChartPoint.id` by `selectedPoints` and `pinnedPoints`. */
@@ -75,8 +76,6 @@ const idSet = (value: unknown): ReadonlySet<LyraScatterPointId> =>
  * `id` matches, and the data table and keyboard announcement name each state.
  *
  * @customElement lr-scatter-chart
- * @status stable
- * @since 4.0.0
  *
  * @csspart color-legend - The color bar legend, exposed as one image named with its label and range.
  * @csspart color-legend-label - The visible `color-label` caption.
@@ -92,12 +91,16 @@ const idSet = (value: unknown): ReadonlySet<LyraScatterPointId> =>
  * @cssprop [--lr-scatter-chart-ring-offset=var(--lr-size-0-125rem)] - Gap between a point and its ring, and between two rings.
  * @cssprop [--lr-scatter-chart-color-legend-inline-size=var(--lr-size-12rem)] - Color bar length.
  * @cssprop [--lr-scatter-chart-color-legend-block-size=var(--lr-size-0-5rem)] - Color bar thickness.
+ * @status stable
+ * @since 4.0.0
  */
 export class LyraScatterChart extends LyraChart {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
+    chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     scatterColorScale: LYRA_DEFAULT_scatterColorScale,
     scatterColorScaleRange: LYRA_DEFAULT_scatterColorScaleRange,
     scatterPointPinned: LYRA_DEFAULT_scatterPointPinned,
@@ -118,15 +121,19 @@ export class LyraScatterChart extends LyraChart {
   @property({ attribute: 'color-scale' }) colorScale: LyraScatterColorScale = 'none';
 
   /** Lower color-domain bound. Unset uses the smallest `colorValue`; values outside are clamped. */
+  // numeric-guard-exempt: scatterColorDomain() ignores a non-finite bound or midpoint before use.
   @property({ attribute: 'color-min', converter: blankNumberConverter(null) }) colorMin: number | null = null;
 
   /** Upper color-domain bound. Unset uses the largest `colorValue`; values outside are clamped. */
+  // numeric-guard-exempt: scatterColorDomain() ignores a non-finite bound or midpoint before use.
   @property({ attribute: 'color-max', converter: blankNumberConverter(null) }) colorMax: number | null = null;
 
   /** Diverging neutral value, clamped into the domain. Unset uses the domain centre. */
+  // numeric-guard-exempt: scatterColorDomain() ignores a non-finite bound or midpoint before use.
   @property({ attribute: 'color-midpoint', converter: blankNumberConverter(null) }) colorMidpoint: number | null = null;
 
   /** Quantises the ramp into this many classes (2–32); `0` (default) keeps it continuous. */
+  // numeric-guard-exempt: scatterColorSteps() maps a non-finite count to 0 and caps it at 32.
   @property({ attribute: 'color-steps', converter: blankNumberConverter(0) }) colorSteps = 0;
 
   /** Names the color variable in the color bar, tooltip, table and announcements. */

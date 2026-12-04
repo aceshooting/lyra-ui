@@ -1,7 +1,7 @@
 import type { JsonValue } from '../types.js';
 
 /** How a number column displays its values; `decimal` (the default) is a plain localized number. */
-export type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';
+type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';
 
 /**
  * Locale-aware number display, a closed subset of `Intl.NumberFormat` options. `currency` is an

@@ -28,7 +28,7 @@ export interface PreparedChartModel {
 }
 
 /** The default rectangular table budget for renderers that list every prepared row. */
-export const PREPARED_TABLE_CELL_BUDGET = 1000;
+const PREPARED_TABLE_CELL_BUDGET = 1000;
 
 export interface PrepareChartModelOptions {
   /** Rows x series cells to admit. Renderers that never build a rectangular table from every
