@@ -31,3 +31,25 @@ for (const direction of ['ltr', 'rtl']) {
     }
   });
 }
+
+it('subtracts content-box padding and border when measuring without ResizeObserver', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'ResizeObserver')!;
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: undefined });
+  try {
+    // A content-box host reports its 300px content inline size directly; padding and border sit outside it.
+    const narrow = await fixture<LyraNavigationMenu>(html`<lr-navigation-menu mobile-breakpoint="310px"
+      style="box-sizing:content-box;width:300px;padding-inline:20px;border:2px solid transparent">
+      <lr-navigation-menu-item href="#docs">Documentation</lr-navigation-menu-item>
+    </lr-navigation-menu>`);
+    await waitUntil(() => narrow.shadowRoot!.querySelectorAll('[part="toggle"]').length === 1, '300px content is under 310px');
+    const wide = await fixture<LyraNavigationMenu>(html`<lr-navigation-menu mobile-breakpoint="290px"
+      style="box-sizing:content-box;width:300px;padding-inline:20px;border:2px solid transparent">
+      <lr-navigation-menu-item href="#docs">Documentation</lr-navigation-menu-item>
+    </lr-navigation-menu>`);
+    await wide.updateComplete;
+    await narrow.updateComplete;
+    expect(wide.shadowRoot!.querySelectorAll('[part="toggle"]').length, 'padding counted against a content-box allocation').to.equal(0);
+  } finally {
+    Object.defineProperty(window, 'ResizeObserver', descriptor);
+  }
+});

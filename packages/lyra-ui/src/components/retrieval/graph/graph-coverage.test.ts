@@ -66,6 +66,23 @@ describe('graph spatial list focus and navigation', () => {
   });
 });
 
+describe('graph spatial list selection and labels', () => {
+  it('clears a controlled selection on Escape from a list row and names an unlabeled community by its id', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="list" selection-mode="multiple"
+      .nodes=${[{ id: 'a', label: 'Alpha', communityId: 'team-g' }, { id: 'b', label: 'Beta', communityId: 'team-g' }]}
+      .communities=${[{ id: 'team-g', memberIds: ['a', 'b'] }]}
+      .selectedNodeIds=${['a']}></lr-graph>`);
+    await waitUntil(() => listItems(el).length === 3);
+    const rows = listItems(el);
+    expect(rows[0]!.getAttribute('aria-pressed')).to.equal('true');
+    expect(rows[2]!.textContent, 'an unlabeled community row falls back to its id').to.contain('team-g');
+    await focusByKeyboard(rows[1]!);
+    const cleared = oneEvent(el, 'lr-selection-change');
+    rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    expect((await cleared).detail).to.deep.equal({ selectedNodeIds: [], selectedEdgeIds: [] });
+  });
+});
+
 describe('graph spatial canvas input', () => {
   it('orbits the camera with a plain pointer drag and leaves its target alone', async () => {
     const el = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${spatialNodes} .camera=${camera}></lr-graph>`);

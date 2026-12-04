@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import type {
   LyraNavigationMenuItem,
@@ -114,5 +114,55 @@ describe('<lr-navigation-menu> hover and activation edges', () => {
     // wait-reason: negative assertion, a zero hide-delay would already have closed a hover panel
     await aTimeout(50);
     expect(products.open, 'pointer exit closed a programmatically opened panel').to.equal(true);
+  });
+
+  it('keeps a hover-opened panel open when the pointer reaches its panel before hide-delay elapses', async () => {
+    const menu = await menuFixture(
+      html`<lr-navigation-menu show-delay="0" hide-delay="150">${items()}</lr-navigation-menu>`,
+    );
+    const products = item(menu, 'products');
+    const events = recordToggles(menu);
+    hover(base(products));
+    await settle(menu);
+    expect(products.open, 'hover never opened').to.equal(true);
+    const link = menu.querySelector<HTMLElement>('#products-a')!;
+    base(products).dispatchEvent(new PointerEvent('pointerout', {
+      bubbles: true, composed: true, pointerType: 'mouse', relatedTarget: document.body,
+    }));
+    hover(link);
+    // wait-reason: negative assertion, the cancelled hide timer must not close the panel after its delay
+    await aTimeout(250);
+    expect(products.open, 'the pointer crossing into the panel did not cancel the pending close').to.equal(true);
+    expect(events).to.deep.equal(['products:open:user']);
+    // Control: leaving without returning closes once the hide-delay elapses.
+    link.dispatchEvent(new PointerEvent('pointerout', {
+      bubbles: true, composed: true, pointerType: 'mouse', relatedTarget: document.body,
+    }));
+    await waitUntil(() => !products.open, 'leaving the open item never closed its hover panel');
+    expect(events).to.deep.equal(['products:open:user', 'products:close:user']);
+  });
+
+  it('closes the open panel when a panel link or a top-level link item is activated', async () => {
+    const menu = await menuFixture(html`<lr-navigation-menu>
+      <lr-navigation-menu-item id="home" href="#home">Home</lr-navigation-menu-item>
+      ${items()}
+    </lr-navigation-menu>`);
+    // A router owns navigation: the activation still closes the panel.
+    menu.addEventListener('click', (event) => event.preventDefault());
+    const products = item(menu, 'products');
+    const events = recordToggles(menu);
+    base(products).click();
+    await settle(menu);
+    expect(products.open).to.equal(true);
+    menu.querySelector<HTMLElement>('#products-a')!.click();
+    await settle(menu);
+    expect(products.open, 'a panel link activation left the panel open').to.equal(false);
+    base(products).click();
+    await settle(menu);
+    expect(products.open).to.equal(true);
+    base(item(menu, 'home')).click();
+    await settle(menu);
+    expect(products.open, 'a link item activation left the panel open').to.equal(false);
+    expect(events).to.deep.equal(['products:open:user', 'products:close:user', 'products:open:user', 'products:close:user']);
   });
 });

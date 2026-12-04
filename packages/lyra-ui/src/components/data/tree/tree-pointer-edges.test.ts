@@ -620,4 +620,37 @@ describe('pointer reorder gesture edges', () => {
       pointer(window, 'pointercancel', edge);
     }
   });
+
+  it('autoscrolls only while the pointer is inside both the tree column and the scrolling viewport', async () => {
+    const rows = Array.from({ length: 20 }, (_, index) => ({ id: `row-${index}`, label: `Row ${index}` }));
+    const scroller = await fixture<HTMLElement>(html`
+      <div style="block-size: 132px; inline-size: 480px; overflow-y: auto">
+        <lr-tree pointer-reorderable label="Narrow outline" style="inline-size: 240px" .data=${rows}></lr-tree>
+      </div>
+    `);
+    const tree = scroller.querySelector<LyraTree>('lr-tree')!;
+    await tree.updateComplete;
+    const bounds = scroller.getBoundingClientRect();
+    const treeBounds = tree.getBoundingClientRect();
+    const frames = async (): Promise<void> => {
+      for (let i = 0; i < 3; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    };
+    const insideTree = Math.round(treeBounds.left + treeBounds.width / 2);
+    // Beside the tree, in the scroller's edge band.
+    const beside: PointerPoint = [Math.round(treeBounds.right + 40), Math.round(bounds.bottom - 10)];
+    // Below the scroller's visible box, within the tree's column.
+    const below: PointerPoint = [insideTree, Math.round(bounds.bottom + 20)];
+    drag(part(roots(tree)[0]!, 'row'), beside);
+    try {
+      await frames();
+      expect(scroller.scrollTop, 'scrolled from outside the tree column').to.equal(0);
+      pointer(window, 'pointermove', below);
+      await frames();
+      expect(scroller.scrollTop, 'scrolled from below the visible viewport').to.equal(0);
+      pointer(window, 'pointermove', [insideTree, Math.round(bounds.bottom - 10)]);
+      await waitUntil(() => scroller.scrollTop > 0, 'the same gesture scrolls once inside the edge band');
+    } finally {
+      pointer(window, 'pointercancel', below);
+    }
+  });
 });

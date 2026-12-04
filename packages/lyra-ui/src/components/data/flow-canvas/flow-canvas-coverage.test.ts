@@ -107,3 +107,26 @@ it('lays unmeasured nodes out with a zero block size when the fallback size toke
   expect(first.nodes[0]!.width).to.be.greaterThan(0);
   expect(first.nodes[0]!.height).to.equal(0);
 });
+
+describe('lr-flow-canvas reparenting', () => {
+  it('keeps measuring node cards after the canvas is moved to another container', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <section id="from"><lr-flow-canvas style="width:480px;height:320px"
+        .nodes=${[{ id: 'a', position: { x: 10, y: 10 }, data: { label: 'Card' } }]}>
+        <div slot="node-a" id="card" style="inline-size:120px;block-size:40px">Card</div>
+      </lr-flow-canvas></section>
+      <section id="to"></section>
+    </div>`);
+    const el = wrapper.querySelector<LyraFlowCanvas>('lr-flow-canvas')!;
+    let measured: { width: number; height: number } | undefined;
+    const stop = el.registerCompanion(snapshot => { measured = snapshot.nodes.find(node => node.id === 'a'); });
+    try {
+      await waitUntil(() => (measured?.height ?? 0) >= 40, 'the initial card is measured');
+      const initial = measured!.height;
+      wrapper.querySelector('#to')!.append(el);
+      await el.updateComplete;
+      wrapper.querySelector<HTMLElement>('#card')!.style.blockSize = '140px';
+      await waitUntil(() => (measured?.height ?? 0) >= initial + 100, 'a card resized after the move is re-measured');
+    } finally { stop(); }
+  });
+});
