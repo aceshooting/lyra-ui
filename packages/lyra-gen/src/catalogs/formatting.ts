@@ -7,6 +7,8 @@ type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';
  * Locale-aware number display, a closed subset of `Intl.NumberFormat` options. `currency` is an
  * ISO 4217 code; `currencyKey` names the row field holding each row's code, and wins over
  * `currency` when that cell holds a valid code. `percent` expects a ratio (0.25 displays as 25%).
+ * `locale` is a BCP 47 language tag that formats this column instead of the view locale; it changes
+ * the display only, never sorting or exported values.
  */
 export interface TableNumberFormat {
   readonly kind: 'number';
@@ -19,6 +21,7 @@ export interface TableNumberFormat {
   readonly notation?: 'standard' | 'compact';
   readonly minimumFractionDigits?: number;
   readonly maximumFractionDigits?: number;
+  readonly locale?: string;
 }
 
 /** Display metadata never changes the admitted numeric or ISO value. */
@@ -29,9 +32,19 @@ export type TableValueFormat =
 const CURRENCY_CODE = /^[A-Z]{3}$/u;
 const isCurrencyCode = (value: unknown): value is string => typeof value === 'string' && CURRENCY_CODE.test(value);
 
+/** The canonical form of one BCP 47 language tag, or `undefined` when it is not one. */
+function canonicalLocale(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value === '') return undefined;
+  try {
+    const locales = Intl.getCanonicalLocales(value);
+    return locales.length === 1 ? locales[0] : undefined;
+  } catch { return undefined; }
+}
+
 /** Explains why a schema-valid format's fields contradict each other, or returns `undefined`. */
 export function tableFormatProblem(format: TableValueFormat | undefined): string | undefined {
   if (format?.kind !== 'number') return undefined;
+  if (format.locale !== undefined && canonicalLocale(format.locale) === undefined) return 'A column locale is a valid BCP 47 language tag.';
   const style = format.style ?? 'decimal';
   if (style === 'currency') {
     if (format.currency === undefined && format.currencyKey === undefined) return 'Currency columns need a currency or a currencyKey.';
@@ -64,13 +77,15 @@ function numberOptions(format: TableNumberFormat, currency: string | undefined):
 }
 
 /**
- * Formatter for one number column in one locale. `rowCurrency` is the row's `currencyKey` cell;
+ * Formatter for one number column in one locale; the column's own `locale` wins over `locale`.
+ * `rowCurrency` is the row's `currencyKey` cell;
  * an invalid or missing code falls back to the column `currency`, then to a plain number.
  * Non-finite and non-numeric values display as their plain text.
  */
 export function tableNumberFormatter(format: TableNumberFormat, locale: string): (value: JsonValue | undefined, rowCurrency?: unknown) => string {
   const formatters = new Map<string, Intl.NumberFormat | undefined>();
   const broken = tableFormatProblem(format) !== undefined;
+  const displayLocale = canonicalLocale(format.locale) ?? locale;
   return (value, rowCurrency) => {
     const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
     if (broken || typeof value !== 'number' || !Number.isFinite(value)) return plain;
@@ -79,7 +94,7 @@ export function tableNumberFormatter(format: TableNumberFormat, locale: string):
     const cacheKey = currency ?? '';
     if (!formatters.has(cacheKey)) {
       let formatter: Intl.NumberFormat | undefined;
-      try { formatter = new Intl.NumberFormat(locale, numberOptions(format, currency)); } catch { formatter = undefined; }
+      try { formatter = new Intl.NumberFormat(displayLocale, numberOptions(format, currency)); } catch { formatter = undefined; }
       formatters.set(cacheKey, formatter);
     }
     return formatters.get(cacheKey)?.format(value) ?? plain;

@@ -7,7 +7,8 @@ export function verifyTableAdapter(component, validateSchema) {
   const formats = [undefined, { kind: 'number', maximumFractionDigits: 0 },
     { kind: 'number', maximumFractionDigits: 20 }, { kind: 'date', timeZone: 'UTC' },
     { kind: 'datetime', timeZone: 'UTC' }, { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: keys[1] },
-    { kind: 'number', style: 'percent', maximumFractionDigits: 1 }, { kind: 'number', style: 'unit', unit: 'kilometer' }];
+    { kind: 'number', style: 'percent', maximumFractionDigits: 1 }, { kind: 'number', style: 'unit', unit: 'kilometer' },
+    { kind: 'number', style: 'currency', currency: 'CHF', locale: 'de-CH' }];
   let cases = 0;
   for (const locale of ['en', 'fr', 'ar']) for (const format of formats) {
     const columns = keys.map((key, index) => ({ key, label: `Column ${index}`, sortable: index % 2 === 0,

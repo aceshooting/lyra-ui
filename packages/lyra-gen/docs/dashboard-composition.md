@@ -64,6 +64,11 @@ the value displays as a plain number. `currencyDisplay` is `symbol`, `narrowSymb
 `unit` from the same list the `format` objects of other roles accept, with an optional
 `unitDisplay` (`short`, `long` or `narrow`). Currency fields belong only to currency columns and
 unit fields only to unit columns; a contradictory format fails that table's preparation.
+A number format may also name its own `locale`, a BCP 47 language tag such as `de-CH` (at most 35
+characters, checked with `Intl.getCanonicalLocales` when the table is prepared), which formats that
+column instead of the view locale, for instance Swiss francs in a page shown in English. It changes
+the display only: sorting and exported values are unchanged, and an invalid tag fails that table's
+preparation.
 
 ```json
 { "key": "c1", "label": "Revenue", "sortable": true,
@@ -74,7 +79,8 @@ Formatted columns sort by the raw value, never the displayed text: numbers compa
 valid dates by their instant, so `200 €` sorts before `1 000 €`. A number column with an explicit
 `style` aligns at the inline end.
 
-Formatting uses the generated view's inherited effective locale, including host locale changes.
+Formatting uses the generated view's inherited effective locale, including host locale changes,
+except in a number column that names its own `locale`.
 Rows and saved snapshots retain the raw numbers and ISO strings. Static SSR requires an explicit
 `locale` option for formatted columns and uses the same formatter. Static Lit export currently
 rejects formatted columns because that export has no host locale parameter.

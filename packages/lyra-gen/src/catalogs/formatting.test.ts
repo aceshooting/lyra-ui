@@ -127,6 +127,8 @@ test('the table schema admits only the closed number-format vocabulary', async (
     { kind: 'number', style: 'currency', currencyKey: 'c1' },
     { kind: 'number', style: 'percent' },
     { kind: 'number', style: 'unit', unit: 'gigabyte', unitDisplay: 'narrow' },
+    { kind: 'number', locale: 'en' },
+    { kind: 'number', style: 'currency', currency: 'CHF', locale: 'de-CH' },
   ]) assert.equal(validateView(table(format), initialCatalog).ok, true, JSON.stringify(format));
   for (const format of [
     { kind: 'number', style: 'scientific' },
@@ -136,7 +138,41 @@ test('the table schema admits only the closed number-format vocabulary', async (
     { kind: 'number', style: 'unit', unit: 'parsec' },
     { kind: 'number', notation: 'engineering' },
     { kind: 'number', maximumFractionDigits: 21 },
-    { kind: 'number', locale: 'en' },
+    { kind: 'number', locale: 5 },
+    { kind: 'number', locale: '' },
+    { kind: 'number', locale: 'x'.repeat(36) },
+    { kind: 'date', timeZone: 'UTC', locale: 'en' },
     { kind: 'number', currencyDisplay: 'symbol', signDisplay: 'always' },
   ]) assert.equal(validateView(table(format), initialCatalog).ok, false, JSON.stringify(format));
+});
+
+test('a number column locale overrides the view locale for display only', async () => {
+  const swiss = (value: number, options: Intl.NumberFormatOptions = { maximumFractionDigits: 3 }) => new Intl.NumberFormat('de-CH', options).format(value);
+  for (const locale of ['en', 'fr', 'ar']) {
+    assert.equal(formatTableValue(1234567.5, { kind: 'number', locale: 'de-CH' }, locale), swiss(1234567.5));
+    assert.equal(formatTableValue(1234.5, { kind: 'number', style: 'currency', currency: 'CHF', locale: 'de-CH' }, locale), swiss(1234.5, { style: 'currency', currency: 'CHF' }));
+    // Locale tags are case-insensitive and canonicalized before use.
+    assert.equal(formatTableValue(1234.5, { kind: 'number', locale: 'DE-ch' }, locale), swiss(1234.5));
+  }
+  const { tableFormatProblem } = await import('./formatting.js');
+  for (const invalid of ['de_CH', 'not a locale', 'en-', '12', 'x']) {
+    const format = { kind: 'number', locale: invalid } as const;
+    assert.equal(typeof tableFormatProblem(format), 'string', invalid);
+    assert.equal(formatTableValue(1234.5, format, 'en'), '1234.5');
+  }
+  for (const valid of ['en', 'de-CH', 'ar-EG-u-nu-latn', 'zh-Hant-TW']) assert.equal(tableFormatProblem({ kind: 'number', locale: valid }), undefined, valid);
+
+  const { dataComponents } = await import('./data.js');
+  const prepare = dataComponents['table']!.prepareProperties!;
+  const rows = [{ c0: 1000.5 }, { c0: 200 }];
+  const prepared = prepare({ caption: 'Money', columns: [
+    { key: 'c0', label: 'Swiss', sortable: true, format: { kind: 'number', locale: 'de-CH' } },
+    { key: 'c0', label: 'View', format: { kind: 'number' } },
+  ], rows }, { locale: 'fr' });
+  const [swissColumn, viewColumn] = prepared['columns'] as readonly { cell: (row: unknown) => string; sortValue: (row: unknown) => unknown }[];
+  assert.equal(swissColumn!.cell(rows[0]), swiss(1000.5));
+  assert.equal(viewColumn!.cell(rows[0]), new Intl.NumberFormat('fr', { maximumFractionDigits: 3 }).format(1000.5));
+  assert.deepEqual(rows.map(row => swissColumn!.sortValue(row)), [1000.5, 200]);
+  assert.equal(Object.hasOwn(swissColumn!, 'format'), false);
+  assert.throws(() => prepare({ caption: 'Bad', columns: [{ key: 'c0', label: 'Bad', format: { kind: 'number', locale: 'de_CH' } }], rows }, { locale: 'en' }), TypeError);
 });
