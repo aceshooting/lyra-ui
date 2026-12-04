@@ -24,7 +24,21 @@ function series(): LyraPreparedSeriesData {
   };
 }
 
-const invalid: readonly { name: string; source(): unknown; maxRecords?: number }[] = [
+/** 600 x 2 rectangular table cells: above `lr-chart`'s 1,000-cell table budget, within `maxRecords`. */
+function raggedSeries(): LyraPreparedSeriesData {
+  return {
+    ...series(), series: [600, 1].map((count, index) => ({
+      id: `s${index}`, label: `Series ${index}`, counts: { sourceCount: count, validCount: count, invalidCount: 0 },
+      xDomain: { min: 0, max: count - 1 }, yDomain: { min: 0, max: count - 1 },
+      samples: Array.from({ length: count }, (_, sourceIndex) => ({ x: sourceIndex, y: sourceIndex, sourceIndex, breakBefore: sourceIndex === 0 })),
+    })),
+  };
+}
+
+type PreparedTag = 'lr-chart' | 'lr-lite-chart';
+
+/** `tags` limits an entry to the renderers that reject it; unset means both. */
+const invalid: readonly { name: string; source(): unknown; maxRecords?: number; tags?: readonly PreparedTag[] }[] = [
   { name: 'a non-record category', source: () => ({ ...categories(), categories: [null] }) },
   { name: 'a non-array series collection', source: () => ({ ...categories(), series: {} }) },
   { name: 'an empty series collection', source: () => ({ ...categories(), series: [] }) },
@@ -72,18 +86,14 @@ const invalid: readonly { name: string; source(): unknown; maxRecords?: number }
     const source = series();
     return { ...source, series: [{ ...source.series[0], samples: [source.series[0]!.samples[0], source.series[0]!.samples[0]] }] };
   } },
-  { name: 'a ragged series rectangle above the table budget', source: () => ({
-    ...series(), series: [600, 1].map((count, index) => ({
-      id: `s${index}`, label: `Series ${index}`, counts: { sourceCount: count, validCount: count, invalidCount: 0 },
-      xDomain: { min: 0, max: count - 1 }, yDomain: { min: 0, max: count - 1 },
-      samples: Array.from({ length: count }, (_, sourceIndex) => ({ x: sourceIndex, y: sourceIndex, sourceIndex, breakBefore: sourceIndex === 0 })),
-    })),
-  }) },
+  // lr-chart builds a rectangular table from every prepared row; lr-lite-chart bounds its
+  // accessible alternative by maxRecords alone, so it admits this source (tested below).
+  { name: 'a ragged series rectangle above the table budget', source: raggedSeries, tags: ['lr-chart'] },
 ];
 
 for (const tag of ['lr-chart', 'lr-lite-chart'] as const) {
   describe(`${tag} prepared provider admission`, () => {
-    for (const entry of invalid) {
+    for (const entry of invalid.filter(candidate => candidate.tags?.includes(tag) ?? true)) {
       it(`rejects ${entry.name} and recovers on a valid replacement`, async () => {
         const template = tag === 'lr-chart'
           ? html`<lr-chart type="bar" without-animation with-data-table style="inline-size:360px;block-size:240px"
@@ -112,3 +122,18 @@ for (const tag of ['lr-chart', 'lr-lite-chart'] as const) {
     }
   });
 }
+
+describe('lr-lite-chart prepared table budget', () => {
+  it('admits a ragged series rectangle above the table-cell budget when it fits maxRecords', async () => {
+    const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" with-data-table style="inline-size:360px"
+      .strings=${{ chartPreparedUnavailable: 'Prepared source rejected' }}
+    ></lr-lite-chart>`);
+    element.maxRecords = 1000;
+    element.preparedData = raggedSeries();
+    await element.updateComplete;
+    expect(element.shadowRoot!.textContent).not.to.include('Prepared source rejected');
+    // Every admitted observation (600 + 1) is named in the accessible list, unthinned.
+    expect(element.shadowRoot!.querySelectorAll('[part="data-list"] li').length).to.equal(601);
+    expect(element.shadowRoot!.textContent).to.include('601 displayed');
+  });
+});

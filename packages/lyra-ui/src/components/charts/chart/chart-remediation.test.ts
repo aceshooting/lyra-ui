@@ -373,7 +373,9 @@ it('logarithmic stacks map positive totals once and partition their extent by ra
   expect(marks[1]!.y + marks[1]!.height).to.be.closeTo(marks[0]!.y, 0.01);
   expect(marks[4]!.height / marks[5]!.height).to.be.closeTo(1 / 3, 0.001);
   expect(marks[5]!.y).to.be.closeTo(top, 0.01);
-  expect(marks[0]!.height + marks[1]!.height).to.be.closeTo((baseline - top) * Math.log(2) / Math.log(40), 0.01);
+  // The axis floor is the decade below the smallest positive raw value (1), so the 0.1..40 extent
+  // gives the smaller total (2) log(2 / 0.1) / log(40 / 0.1) of the plot height.
+  expect(marks[0]!.height + marks[1]!.height).to.be.closeTo((baseline - top) * Math.log(2 / 0.1) / Math.log(40 / 0.1), 0.01);
   for (const index of [2, 3, 6, 7]) expect(marks[index]!.height).to.equal(0);
 });
 for (const scale of ['linear', 'sqrt', 'logarithmic']) {
@@ -544,14 +546,21 @@ for (const direction of ['ltr', 'rtl']) {
     const ticks = (): SVGTextElement[] => [...el.shadowRoot!.querySelectorAll<SVGTextElement>(
       '[part="axis-label"][dominant-baseline="middle"]')];
     await waitUntil(() => ticks().length > 1 && el.shadowRoot!.querySelectorAll('[part="bar"]').length === 4);
-    expect(ticks().map((tick) => tick.textContent!.trim())).to.deep.equal(['1', '10', '100', '1,000']);
+    // The floor is the decade below the smallest value, so the bar for 1 keeps a visible height.
+    expect(ticks().map((tick) => tick.textContent!.trim())).to.deep.equal(['0.1', '1', '10', '100', '1,000']);
     const boxes = ticks().map((tick) => tick.getBoundingClientRect()).sort((a, b) => a.top - b.top);
     for (let index = 1; index < boxes.length; index++) {
       expect(boxes[index]!.top).to.be.greaterThan(boxes[index - 1]!.bottom);
     }
     const grids = [...el.shadowRoot!.querySelectorAll<SVGLineElement>('[part="grid-line"]')];
     const marks = [...el.shadowRoot!.querySelectorAll<SVGRectElement>('[part="bar"]')];
-    grids.forEach((grid, index) => expect(grid.y1.baseVal.value).to.be.closeTo(marks[index]!.y.baseVal.value, 0.001));
+    expect(grids.length).to.equal(marks.length + 1);
+    // The 0.1 floor grid line is the bar baseline; each bar top meets the grid line of its value.
+    for (const mark of marks) {
+      expect(mark.height.baseVal.value).to.be.greaterThan(0);
+      expect(mark.y.baseVal.value + mark.height.baseVal.value).to.be.closeTo(grids[0]!.y1.baseVal.value, 0.001);
+    }
+    marks.forEach((mark, index) => expect(grids[index + 1]!.y1.baseVal.value).to.be.closeTo(mark.y.baseVal.value, 0.001));
   });
 }
 

@@ -608,7 +608,8 @@ describe('chart synchronization', () => {
     const original = region.announce; region.announce = () => { announcements++; };
     try {
       await focusByKeyboard(owner!.shadowRoot!.querySelector('[data-mark-index="0"]') as unknown as HTMLElement);
-      await sendKeys({ press: 'ArrowLeft' }); await waitUntil(() => tooltip(peer!).includes('custom B 5'));
+      // Category plots are not mirrored under RTL, so ArrowRight reaches the mark on the right.
+      await sendKeys({ press: 'ArrowRight' }); await waitUntil(() => tooltip(peer!).includes('custom B 5'));
       expect(announcements).to.equal(0); expect(peer!.shadowRoot!.activeElement === null).to.equal(true);
     } finally { region.announce = original; }
   });
