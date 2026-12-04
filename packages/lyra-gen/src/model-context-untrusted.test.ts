@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createModelContext, parseModelContext, toPromptText } from './model-context.js';
-import { createSurfaceState } from './runtime.js';
+import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
+import { createSurfaceState, validateView } from './runtime.js';
 import type { LyraGenModelContext } from './model-context.js';
-import type { LyraGenView } from './types.js';
+import type { LyraGenCatalog, LyraGenView } from './types.js';
 
 const view: LyraGenView = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 'surface', revision: 2, root: { id: 'root', type: 'column', children: [{ id: 'name', type: 'field', props: { label: 'Name' }, bindings: { value: '/form/name' } }] } };
 const good = { surfaceId: 'surface', revision: 2, nodes: [{ id: 'root', type: 'column', children: ['name'] }, { id: 'name', type: 'field', label: 'Name' }], values: { form: { name: 'Ada' } }, dirty: ['/form/name'] };
@@ -58,4 +59,17 @@ test('parseModelContext removes private and sensitive state', () => {
   if (!result.ok) return;
   assert.deepEqual(result.value.values, { form: { password: '[redacted]', name: 'a' } });
   assert.deepEqual(result.value.dirty, ['/form/name']);
+});
+
+test('a context from a board with an isolated node parses against the accepted view and its storable form', () => {
+  const isolating: LyraGenCatalog = { id: 'c', version: '1', components: { column: { tag: 'div', properties: {}, children: true }, field: { tag: 'input', properties: { label: { type: 'string' } } } } };
+  const defective = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 'surface', revision: 2, root: { id: 'root', type: 'column', children: [{ id: 'bad', type: 'field', props: { label: 7 } }, { id: 'ok', type: 'field', props: { label: 'Ok' } }] } };
+  const result = validateView(defective, isolating, { recovery: 'isolate', keepDefective: true });
+  assert.ok(result.ok && result.storable && result.isolated?.length === 1);
+  const context = { surfaceId: 'surface', revision: 2, nodes: [{ id: 'root', type: 'column', children: ['bad', 'ok'] }, { id: 'bad', type: LYRA_GEN_ISOLATED_TYPE }, { id: 'ok', type: 'field' }] };
+  assert.equal(parseModelContext(context, { view: result.value }).ok, true);
+  assert.equal(parseModelContext(context, { view: result.storable }).ok, true);
+  // A marker still has to name a node of the view, and a real type must still match.
+  assert.equal(parseModelContext({ ...context, nodes: [{ id: 'ghost', type: LYRA_GEN_ISOLATED_TYPE }] }, { view: result.storable }).ok, false);
+  assert.equal(parseModelContext({ ...context, nodes: [{ id: 'ok', type: 'column' }] }, { view: result.storable }).ok, false);
 });

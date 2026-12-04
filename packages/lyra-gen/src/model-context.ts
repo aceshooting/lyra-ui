@@ -256,7 +256,10 @@ export function toPromptText(context: LyraGenModelContext): string {
 }
 
 export interface LyraGenParseModelContextOptions {
-  /** The server's trusted view: the context must name its surface and revision, and every node must exist with the same type and children. */
+  /**
+   * The server's trusted view: the context must name its surface and revision, and every node must exist with the same type and children.
+   * Pass the accepted view (`validateView(...).value`); the `storable` form of a `keepDefective` result is accepted too, because a node the browser reports as an isolation marker matches the same id there.
+   */
   readonly view?: LyraGenView;
   /** With `view`, `fieldPurpose` declarations redact `values` owned by password, one-time-code, payment-card and secret fields. */
   readonly catalog?: LyraGenCatalog;
@@ -267,6 +270,8 @@ export interface LyraGenParseModelContextOptions {
   readonly maxNodes?: number;
 }
 const CONTEXT_KEYS: readonly string[] = ['surfaceId', 'revision', 'nodes', 'values', 'dirty', 'selection', 'liveData', 'truncated'];
+/** Reserved type of an isolation marker (`LYRA_GEN_ISOLATED_TYPE`; kept local so this module stays free of the validator). */
+const ISOLATED_TYPE = 'lyra-gen:isolated';
 const NODE_KEYS: readonly string[] = ['id', 'type', 'label', 'children'];
 const ID_TEXT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 
@@ -334,7 +339,9 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
       if (label !== undefined && (typeof label !== 'string' || label.length > 1000)) return failure('model-context.nodes', `${at}.label must be a string of at most 1000 characters.`);
       if (children !== undefined && (!Array.isArray(children) || children.length > 256 || children.some(child => typeof child !== 'string' || !ID_TEXT.test(child)))) return failure('model-context.nodes', `${at}.children must be an array of well-formed identifiers.`);
       const trusted = known.get(id);
-      if (view && (!trusted || trusted.type !== type || (children ?? []).some(child => !(trusted.children ?? []).includes(child as string)))) return failure('model-context.nodes', `${at} does not match a node of the view.`);
+      // The browser reports a contained node as an isolation marker: it matches the same id in the accepted view and in its storable form.
+      const marker = type === ISOLATED_TYPE && children === undefined;
+      if (view && (!trusted || (!marker && trusted.type !== type) || (children ?? []).some(child => !(trusted.children ?? []).includes(child as string)))) return failure('model-context.nodes', `${at} does not match a node of the view.`);
       seen.add(id);
       parsed.push({ id, type, ...(label === undefined ? {} : { label }), ...(children === undefined ? {} : { children }) });
     }
