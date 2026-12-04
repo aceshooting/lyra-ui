@@ -54,10 +54,11 @@
   ],
   "scripts": {
     "assemble": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm assemble && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
-    "lint": "node scripts/check-package.mjs",
-    "test": "node --test scripts/package.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs",
+    "lint": "node scripts/check-package.mjs && node scripts/check-fresh.mjs",
+    "test": "node --test scripts/package.test.mjs scripts/check-package.test.mjs scripts/check-fresh.test.mjs scripts/coverage.test.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },
   "peerDependencies": {
