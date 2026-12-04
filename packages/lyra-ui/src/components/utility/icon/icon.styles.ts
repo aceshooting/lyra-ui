@@ -1,4 +1,9 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
+import { RTL_MIRRORED_BUILTIN_ICONS } from '../../../internal/builtin-icons.js';
+
+// Selector lists derived from the built-in list so the documented set cannot drift from the rule.
+const mirroredNames = unsafeCSS(RTL_MIRRORED_BUILTIN_ICONS.map(name => `[name="${name}"]`).join(', '));
+const mirroredNamesRtl = unsafeCSS(RTL_MIRRORED_BUILTIN_ICONS.map(name => `[name="${name}"]:not([flip]):dir(rtl)`).join(', '));
 
 export const styles = css`
   :host {
@@ -56,7 +61,7 @@ export const styles = css`
   /* Rotate and the axis flips are deliberately physical, not direction-relative. Directional
      glyphs are mirrored by the wrapping part of the component that owns their reading-order
      semantics; the opt-in rtl value below mirrors a standalone icon by its own resolved direction. */
-  :host(:where([rotate], [flip], [name="external-link"])) {
+  :host(:where([rotate], [flip], ${mirroredNames})) {
     transform: rotate(var(--lr-icon-rotate, 0deg))
       scale(
         var(--lr-icon-flip-x, var(--_lr-icon-flip-x, 1)),
@@ -77,7 +82,7 @@ export const styles = css`
     --_lr-icon-flip-y: -1;
   }
 
-  :host(:where([flip="rtl"]:dir(rtl), [name="external-link"]:not([flip]):dir(rtl))) {
+  :host(:where([flip="rtl"]:dir(rtl), ${mirroredNamesRtl})) {
     --_lr-icon-flip-x: -1;
   }
 

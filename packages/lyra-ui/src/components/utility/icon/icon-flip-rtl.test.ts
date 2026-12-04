@@ -121,3 +121,13 @@ describe('lr-icon external-link direction awareness', () => {
     expect(matrixOf(root.querySelector('#x')!)).to.deep.equal(IDENTITY);
   });
 });
+
+describe('lr-icon built-in glyphs under right-to-left', () => {
+  it('mirrors exactly the glyphs listed as self-mirroring and no other built-in', async () => {
+    const { BUILTIN_ICON_PATHS, RTL_MIRRORED_BUILTIN_ICONS } = await import('../../../internal/builtin-icons.js');
+    const root = await fixture<HTMLDivElement>(html`<div dir="rtl">${Object.keys(BUILTIN_ICON_PATHS).map(name => html`<lr-icon name=${name}></lr-icon>`)}</div>`);
+    const mirrored = Array.from(root.querySelectorAll<LyraIcon>('lr-icon')).filter(el => matrixOf(el)[0] === -1).map(el => el.name);
+    expect(mirrored).to.deep.equal([...RTL_MIRRORED_BUILTIN_ICONS]);
+    expect(RTL_MIRRORED_BUILTIN_ICONS).to.include('external-link');
+  });
+});

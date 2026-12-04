@@ -4,7 +4,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isAccessibilityVisible, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { REFRESH_ICON_PATH, SEARCH_ICON_PATH } from '../../../internal/icon-paths.js';
+import { BUILTIN_ICON_PATHS } from '../../../internal/builtin-icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { safeFetchUrl } from '../../../internal/safe-url.js';
 import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
@@ -27,28 +27,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEFAULT_iconTooLarge } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const PATHS: Record<string, string> = {
-  add: 'M12 5v14M5 12h14',
-  check: 'm5 13 4 4L19 7',
-  close: 'm6 6 12 12M18 6 6 18',
-  refresh: REFRESH_ICON_PATH,
-  search: SEARCH_ICON_PATH,
-  menu: 'M4 6h16M4 12h16M4 18h16',
-  'chevron-left': 'm15 18-6-6 6-6',
-  'chevron-right': 'm9 18 6-6-6-6',
-  'chevron-down': 'm6 9 6 6 6-6',
-  expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
-  collapse: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
-  'external-link': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
-  calendar: 'M6 4v3M18 4v3M4 10h16M5 6h14a1 1 0 0 1 1 1v13H4V7a1 1 0 0 1 1-1Z',
-  command: 'M6 6h4v4H6zM14 6h4v4h-4zM6 14h4v4H6zM14 14h4v4h-4z',
-  trash: 'M4 6.5h16M10 10.5v6M14 10.5v6M6 6.5l1 14h10l1-14M9 6.5V3.5h6v3',
-  sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4',
-  moon: 'M19.68 14.82A8 8 0 1 1 9.18 4.32a6.5 6.5 0 0 0 10.5 10.5Z',
-  monitor: 'M4 4h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 20h8m-4-5v5',
-  gem: 'M7 4h10l4 5-9 11L3 9ZM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5',
-  'sliders-horizontal': 'M4 7h8m4 0h4M4 17h4m4 0h8M14 4.5v5M10 14.5v5',
-};
 
 /** Which side of a remote load failed, so the alert stays localized (and re-localizes when the
  *  locale changes) instead of freezing a resolved string into component state. */
@@ -104,9 +82,12 @@ export interface LyraIconEventMap {
  * canonical node before its trusted library mutator runs, so cached state is never mutated.
  * The mirrored upstreams' icon-name vocabularies are not bundled. The default library contains
  * only `add`, `check`, `close`, `search`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`,
- * `expand`, `collapse`, `external-link` (mirrors itself under right-to-left unless `flip` is set), `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, and
+ * `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, and
  * `sliders-horizontal`; any other name renders no glyph unless a matching
  * library is registered, including through `registerIconLibrary('default', { resolver })`.
+ * Of the built-in glyphs only `external-link` mirrors itself under right-to-left (unless `flip` is set); the
+ * directional chevrons do not, so mirror them with `flip="rtl"` or through the part of the component that owns
+ * the reading direction.
  * @customElement lr-icon
  * @slot - Optional custom SVG/path content when no `name`, `path`, `library`, or `src` resolves.
  * @event lr-load - A resolved icon finished loading. `detail: { src }` uses the icon name for
@@ -531,7 +512,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
    * assignment target and `icon.styles.ts` keeps it `display: none`.
    */
   private renderBuiltIn(): TemplateResult {
-    const path = this.path || PATHS[this.name] || '';
+    const path = this.path || BUILTIN_ICON_PATHS[this.name] || '';
     return html`<svg
         part="svg"
         data-lr-stroked
