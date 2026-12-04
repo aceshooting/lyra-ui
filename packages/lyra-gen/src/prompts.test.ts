@@ -208,3 +208,30 @@ test('prompts and the JSON Schema describe literal arguments and the computation
   assert.deepEqual(entry.properties.format.required, ['style']);
   assert.ok(Object.hasOwn(entry.properties.format.properties, 'currency'));
 });
+
+test('buildCatalogPrompt lists the registered computes functions compactly and only when asked', async () => {
+  const { createDefaultFunctions, LyraGenFunctionRegistry } = await import('./functions.js');
+  const plain = buildCatalogPrompt(initialCatalog, { maxCharacters: 1e6 });
+  assert.ok(!plain.includes('Functions (computes fn):'));
+  const registry = new LyraGenFunctionRegistry(new Map([['zeta', { description: 'Doubles a value', arguments: { type: 'number' as const, minimum: 0 }, result: { type: 'number' as const }, run: (value: unknown) => (value as number) * 2 }], ['alpha', { arguments: { type: 'array' as const, items: { type: 'string' as const }, maxItems: 3 }, result: { type: 'integer' as const }, run: () => 0 }]]));
+  for (const profile of ['compact', 'signature'] as const) {
+    const lines = buildCatalogPrompt(initialCatalog, { profile, functions: registry, maxCharacters: 1e6 }).split('\n');
+    const at = lines.indexOf('Functions (computes fn):');
+    assert.deepEqual(lines.slice(at), ['Functions (computes fn):', 'alpha(str[..3]) => int', 'zeta(num(0..)) => num -- Doubles a value']);
+  }
+  const defaults = buildCatalogPrompt(initialCatalog, { functions: createDefaultFunctions(), maxCharacters: 1e6 });
+  assert.match(defaults, /\nround\(num\[1\.\.2\]\) => num -- \[value\] or \[value, digits 0\.\.12\], half up\n?/u);
+  assert.equal(buildCatalogPrompt(initialCatalog, { functions: new LyraGenFunctionRegistry(new Map()), maxCharacters: 1e6 }), plain);
+});
+
+test('the JSON Schema accepts a11y.label as the accessible name and can restrict computes.fn to a registry', async () => {
+  const { createDefaultFunctions } = await import('./functions.js');
+  const catalog = createCatalog({ id: 'n', version: '1', components: { pick: { tag: 'x-pick', properties: { title: { type: 'string', maxLength: 20 }, n: { type: 'number' } }, accessibleName: { required: true, properties: ['title'] } } } });
+  const schema = exportCatalogJsonSchema(catalog, { inline: true, functions: createDefaultFunctions() }) as unknown as { $defs: Record<string, { anyOf: { properties: Record<string, { required?: string[]; properties?: Record<string, unknown> }> }[]; properties: Record<string, { properties: Record<string, { properties: { fn: { enum: string[] } } }> }> }> };
+  const pick = schema.$defs['pick']!;
+  assert.equal(pick.anyOf.length, 2);
+  assert.deepEqual(pick.anyOf[1]!.properties['a11y']!.required, ['label']);
+  assert.deepEqual(pick.properties['computes']!.properties['n']!.properties.fn.enum, ['clamp', 'count', 'divide', 'formatNumber', 'multiply', 'percentOf', 'pluralCategory', 'round', 'sum']);
+  const open = exportCatalogJsonSchema(catalog, { inline: true }) as unknown as typeof schema;
+  assert.deepEqual(open.$defs['pick']!.properties['computes']!.properties['n']!.properties.fn, { type: 'string', maxLength: 64 });
+});

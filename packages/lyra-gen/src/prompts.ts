@@ -3,6 +3,7 @@ import { isContentUrlProperty } from './content-policy.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { DEFAULT_LIMITS } from './schema.js';
 import { numberFormat } from './catalogs/number-format.js';
+import type { LyraGenFunctionRegistry } from './functions.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
 
 function stable(value: unknown): JsonValue {
@@ -173,6 +174,8 @@ export interface LyraGenJsonSchemaOptions {
    * expands to exactly this output; use it for consumers that cannot resolve local references.
    */
   readonly inline?: boolean;
+  /** Restrict every `computes.fn` to this registry's function names instead of any string up to 64 characters. */
+  readonly functions?: LyraGenFunctionRegistry;
 }
 
 // Keywords whose values are schemas, arrays of schemas or name-to-schema maps (JSON Schema 2020-12).
@@ -231,7 +234,7 @@ function hoistRepeatedSchemas(root: JsonObject): JsonObject {
  * with `$ref`; pass `{ inline: true }` for the equivalent fully inlined schema.
  */
 export function exportCatalogJsonSchema(catalog: LyraGenCatalog, options: LyraGenJsonSchemaOptions = {}): JsonObject {
-  const inline = inlineCatalogJsonSchema(catalog);
+  const inline = inlineCatalogJsonSchema(catalog, options.functions?.describe().map(entry => entry.name));
   return options.inline ? inline : hoistRepeatedSchemas(inline);
 }
 
@@ -250,7 +253,7 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
   const extra = Object.entries(options.extraProperties ?? {});
   const required = options.extraRequired ?? [];
   if (extra.length > 16 || extra.some(([name]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/u.test(name) || name === 'root') || required.some(name => !extra.some(([key]) => key === name)) || new Set(required).size !== required.length) throw new RangeError('Extra root fields need up to 16 distinct identifier names other than root.');
-  const general = exportCatalogJsonSchema(catalog, { ...(options.inline === undefined ? {} : { inline: options.inline }) });
+  const general = exportCatalogJsonSchema(catalog, { ...(options.inline === undefined ? {} : { inline: options.inline }), ...(options.functions === undefined ? {} : { functions: options.functions }) });
   const root = (general['properties'] as JsonObject)['root']!;
   return stable({
     $schema: general['$schema'], title: 'Lyra generated root node', type: 'object', additionalProperties: false,
@@ -259,7 +262,7 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
   }) as JsonObject;
 }
 
-function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
+function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readonly string[]): JsonObject {
   const definitions: Record<string, JsonValue> = {};
   const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
   for (const [role, component] of Object.entries(catalog.components).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
@@ -287,7 +290,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
     properties['visible'] = condition;
     properties['a11y'] = { type: 'object', additionalProperties: false, properties: { label: { type: 'string', minLength: 1, maxLength: 256 }, description: { type: 'string', minLength: 1, maxLength: 1024 }, ...(component.interactive || component.events?.length || hasFieldBindings(component) ? {} : { live: { enum: ['off', 'polite'] }, hidden: { type: 'boolean' } }) } };
     properties['checks'] = { type: 'array', minItems: 1, maxItems: 16, items: condition };
-    if (readable.length) properties['computes'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn: { type: 'string', maxLength: 64 }, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } }])) } as JsonObject;
+    if (readable.length) properties['computes'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn: functionNames ? { enum: [...functionNames] } : { type: 'string', maxLength: 64 }, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } }])) } as unknown as JsonObject;
     if (readable.length) properties['itemReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, pointer])) };
     const queries = Object.entries(catalog.queries ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
     if (queries.length) properties['dataQuery'] = { anyOf: queries.map(([name, definition]): JsonObject => ({ type: 'object', additionalProperties: false, required: ['name'], properties: { name: { const: name }, params: schema(definition.params), paramReads: { type: 'object', additionalProperties: pointer } } })) };
@@ -304,6 +307,8 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
       const paths: JsonValue[] = [];
       if (component.accessibleName.text && component.text) paths.push({ required: ['text'], properties: { text: { type: 'string', pattern: '\\S' } } });
       for (const key of component.accessibleName.properties ?? []) paths.push({ required: ['props'], properties: { props: { required: [key], properties: { [key]: { type: 'string', pattern: '\\S' } } } } });
+      // The validator also accepts a non-blank a11y.label as the name when the role has name properties.
+      if (component.accessibleName.properties?.length) paths.push({ required: ['a11y'], properties: { a11y: { required: ['label'], properties: { label: { type: 'string', pattern: '\\S' } } } } });
       definition['anyOf'] = paths;
     }
     definitions[role] = definition;
@@ -346,6 +351,9 @@ export interface LyraGenPromptOptions {
    * Default `true` for `'compact'` and `false` for `'signature'`.
    */
   readonly examples?: boolean | readonly string[];
+  readonly examples?: boolean;
+  /** Also list the functions `computes.fn` may call, one `name(arguments) => result -- description` line each. */
+  readonly functions?: LyraGenFunctionRegistry;
 }
 
 const DEFAULT_PROMPT_CHARACTERS = 65536;
@@ -562,6 +570,15 @@ function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, fo
   return shown.length ? [...lines, 'Examples:', ...shown] : lines;
 }
 
+/** `Functions (computes fn):` then one signature line per registered function; nothing for an empty registry. */
+function functionLines(registry: LyraGenFunctionRegistry | undefined): string[] {
+  const entries = registry?.describe() ?? [];
+  if (!entries.length) return [];
+  const alias = new Map<string, string>();
+  const text = (value: LyraGenSchema): string => signatureOf(compactSchema(value as unknown as JsonValue), alias);
+  return ['Functions (computes fn):', ...entries.map(entry => `${entry.name}(${text(entry.arguments)}) => ${text(entry.result)}${entry.description ? ` -- ${entry.description}` : ''}`)];
+}
+
 /**
  * Deterministic catalog prompt; schemas are exported separately for constrained decoding. The prompt
  * leaves out renderer-only metadata (tags, documentation links, layout hints, optional-child lists)
@@ -572,7 +589,7 @@ export function buildCatalogPrompt(catalog: LyraGenCatalog, options: LyraGenProm
   const format = options.format ?? 'json';
   const examples = options.examples ?? profile === 'compact';
   if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Unknown prompt output.');
-  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples)], options.maxCharacters);
+  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples), ...functionLines(options.functions)], options.maxCharacters);
 }
 
 export interface LyraGenRefinementPromptOptions {

@@ -4,9 +4,13 @@ import type { JsonValue, LyraGenLimits, LyraGenResult, LyraGenSchema } from './t
 export interface LyraGenFunction {
   readonly arguments: LyraGenSchema;
   readonly result: LyraGenSchema;
+  /** One line telling a model what the function computes; `buildCatalogPrompt({ functions })` prints it. */
+  readonly description?: string;
   /** Trusted synchronous host implementation. It must be pure and terminate promptly. */
   readonly run: (argumentsValue: JsonValue, locale: string) => JsonValue;
 }
+/** What a prompt or schema may say about a registered function. */
+export interface LyraGenFunctionDescription { readonly name: string; readonly arguments: LyraGenSchema; readonly result: LyraGenSchema; readonly description?: string }
 export interface LyraGenFunctionCall { readonly name: string; readonly arguments: JsonValue; readonly locale: string }
 const failed = (code: string, message: string): LyraGenResult<JsonValue> => ({ ok: false, diagnostics: [{ code, path: '', message, severity: 'error' }] });
 
@@ -16,6 +20,11 @@ export class LyraGenFunctionRegistry {
   constructor(functions: ReadonlyMap<string, LyraGenFunction>) {
     if (functions.size > 128 || [...functions.keys()].some(name => !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(name))) throw new TypeError('Invalid function registry.');
     this.#functions = new Map([...functions].map(([name, definition]) => [name, Object.freeze({ ...definition })]));
+  }
+  /** The registered functions' contracts in name order, without their implementations. */
+  describe(): readonly LyraGenFunctionDescription[] {
+    return [...this.#functions].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([name, { arguments: args, result, description }]) => ({ name, arguments: args, result, ...(description === undefined ? {} : { description }) }));
   }
   call(input: LyraGenFunctionCall, limits?: Partial<LyraGenLimits>): LyraGenResult<JsonValue> {
     const snapshot = snapshotJson(input, limits);
@@ -51,29 +60,29 @@ const finite = (value: number): number => {
  */
 export function createDefaultFunctions(): LyraGenFunctionRegistry {
   return new LyraGenFunctionRegistry(new Map<string, LyraGenFunction>([
-    ['formatNumber', { arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => new Intl.NumberFormat(locale).format(value as number) }],
-    ['pluralCategory', { arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => new Intl.PluralRules(locale).select(value as number) }],
-    ['sum', { arguments: numericArray, result: numberArgument, run: value => (value as readonly number[]).reduce((sum, next) => sum + next, 0) }],
-    ['count', { arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
-    ['multiply', { arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2000 }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
-    ['percentOf', { arguments: numberTuple(2), result: numberArgument, run: value => {
+    ['formatNumber', { description: 'locale-formatted text of a number', arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => new Intl.NumberFormat(locale).format(value as number) }],
+    ['pluralCategory', { description: 'CLDR plural category of a number in the locale', arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => new Intl.PluralRules(locale).select(value as number) }],
+    ['sum', { description: 'sum of numbers', arguments: numericArray, result: numberArgument, run: value => (value as readonly number[]).reduce((sum, next) => sum + next, 0) }],
+    ['count', { description: 'number of items', arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
+    ['multiply', { description: 'product of 1 to 2000 numbers', arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2000 }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
+    ['percentOf', { description: '[part, whole] as part / whole * 100; a zero whole fails', arguments: numberTuple(2), result: numberArgument, run: value => {
       const [part, whole] = value as readonly [number, number];
       if (whole === 0) throw new RangeError('Zero whole.');
       return finite(part / whole * 100);
     } }],
-    ['divide', { arguments: numberTuple(2), result: numberArgument, run: value => {
+    ['divide', { description: '[dividend, divisor]; a zero divisor fails', arguments: numberTuple(2), result: numberArgument, run: value => {
       const [dividend, divisor] = value as readonly [number, number];
       if (divisor === 0) throw new RangeError('Zero divisor.');
       return finite(dividend / divisor);
     } }],
-    ['round', { arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2 }, result: numberArgument, run: value => {
+    ['round', { description: '[value] or [value, digits 0..12], half up', arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2 }, result: numberArgument, run: value => {
       const [number, digits = 0] = value as readonly number[];
       if (!Number.isInteger(digits) || digits! < 0 || digits! > 12) throw new RangeError('Invalid digits.');
       const factor = 10 ** digits!;
       // Fifteen significant digits absorb binary error, so 1.005 rounds half up to 1.01.
       return finite(Math.round(Number((number! * factor).toPrecision(15))) / factor);
     } }],
-    ['clamp', { arguments: numberTuple(3), result: numberArgument, run: value => {
+    ['clamp', { description: '[value, min, max]; min above max fails', arguments: numberTuple(3), result: numberArgument, run: value => {
       const [number, minimum, maximum] = value as readonly [number, number, number];
       if (minimum > maximum) throw new RangeError('Inverted bounds.');
       return finite(Math.min(Math.max(number, minimum), maximum));
