@@ -91,7 +91,7 @@
         "eagerJsBytes": 201841,
         "eagerJsGzipBytes": 66135,
         "lazyJsBytes": 974685,
-        "lazyJsGzipBytes": 290799,
+        "lazyJsGzipBytes": 290830,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -102,7 +102,7 @@
         "eagerJsBytes": 201856,
         "eagerJsGzipBytes": 66176,
         "lazyJsBytes": 974720,
-        "lazyJsGzipBytes": 290816,
+        "lazyJsGzipBytes": 290880,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -145,5 +145,6 @@
         "dynamic-import:shiki/themes/github-light.mjs"
       ]
     }
-  }
+  },
+  "basis": "undefined The 35.1.0 version stamp brings gen-view lazyJsGzipBytes to 290,830 bytes; only that exceeded ceiling advances to the next 64-byte boundary, 290,880."
 }
