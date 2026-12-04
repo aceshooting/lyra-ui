@@ -15,7 +15,7 @@
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 8.25,
-    "dist/components/lr-histogram-core.js": 59.625,
+    "dist/components/lr-histogram-core.js": 59.6875,
     "dist/components/lr-model-select.js": 24.5625,
     "dist/components/lr-usage-badge.js": 4.9375,
     "dist/components/lr-voice-picker.js": 25.875,
@@ -28,7 +28,7 @@
     "dist/components/lr-app-rail-item.js": 9.1875,
     "dist/components/lr-menu.js": 18.25,
     "dist/components/lr-popover.js": 19.75,
-    "dist/components/lr-tooltip.js": 18,
+    "dist/components/lr-tooltip.js": 18.0625,
     "dist/components/lr-popup.js": 4.9375,
     "dist/components/lr-citation-badge.js": 7.25,
     "dist/components/lr-entity-chip.js": 6.8125,
