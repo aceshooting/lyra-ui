@@ -4,7 +4,7 @@ import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 /** Values one series keeps: the shared collection snapshot's per-array bound. */
 const MAX_CHART_SERIES_VALUES = 10_000;
 /** Values one series keeps when the chart can zoom into a long history (`zoomable` or an overview). */
-export const MAX_LONG_CHART_SERIES_VALUES = 200_000;
+const MAX_LONG_CHART_SERIES_VALUES = 200_000;
 /** Values all series of a long-history chart keep together: about 8 MB of numbers. */
 const MAX_LONG_CHART_VALUES = 1_000_000;
 /** Snapshot ceilings that admit a long-history chart's bound, with room for the series records. */
