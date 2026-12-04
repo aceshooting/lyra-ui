@@ -2330,7 +2330,7 @@ export type { LyraInputEventMap } from './components/forms/input/input.class.js'
 export type { LyraDurationInputEventMap, LyraDurationInputFormat, LyraDurationInputUnit } from './components/forms/input/duration-input.class.js';
 export type { LyraRecurrenceInputEventMap } from './components/forms/input/recurrence-input.class.js';
 export { describeRecurrence } from './components/forms/input/recurrence.js';
-export type { LyraNumberInputEventMap } from './components/forms/input/number-input.class.js';
+export type { LyraNumberInputDecimalSeparator, LyraNumberInputEventMap } from './components/forms/input/number-input.class.js';
 export type { LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
 export type { LyraRadioEventMap } from './components/forms/radio/radio.class.js';
 export type { LyraRadioGroupEventMap } from './components/forms/radio/radio-group.class.js';

@@ -34,6 +34,17 @@ export const LocalizedEntry: StoryObj = {
   `,
 };
 
+/** `decimal-separator="any"` accepts exactly one comma or one period as the decimal mark in every
+ *  locale (`12,34` or `12.34`) and rejects grouping; `value` stays canonical (`12.34`). */
+export const EitherDecimalMark: StoryObj = {
+  render: () => html`
+    <div style="display: grid; gap: var(--lr-space-s); max-inline-size: var(--lr-size-20rem)">
+      <lr-number-input lang="fr" decimal-separator="any" label="Montant (fr)" value="1234.5" step="any" inputmode="decimal"></lr-number-input>
+      <lr-number-input lang="en" decimal-separator="any" label="Amount (en)" value="1234.5" step="any" inputmode="decimal"></lr-number-input>
+    </div>
+  `,
+};
+
 /** The stepper pair, the native spin-button fallback, and the increment/decrement icon slots. */
 export const StepperVariants: StoryObj = {
   render: () => html`

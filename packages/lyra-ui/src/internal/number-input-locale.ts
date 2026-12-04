@@ -151,3 +151,62 @@ export function formatLocaleNumber(value: string, locale: string): string {
   }
   return `${sign ? symbols.negativePrefix : ''}${wholeText}${fractionText}`;
 }
+
+/** Separators ungrouped entry reads as the decimal point, besides the locale's own. */
+const UNGROUPED_DECIMALS = new Set(['.', ',']);
+
+/**
+ * Parses ungrouped decimal text into the canonical `<input type="number">` value string, reading
+ * exactly one comma or one period (or the locale's own decimal symbol) as the fractional separator
+ * whatever `locale` is, so `12,34` and `12.34` both read `12.34` in `en` and in `fr`. A second
+ * separator, mixed or repeated, and any group separator make the text not a number (`null`),
+ * rather than a guess at which mark was meant. Digits of the locale's own numbering system are
+ * read like ASCII digits. Returns `''` for blank text.
+ */
+export function parseUngroupedDecimal(text: string, locale: string): string | null {
+  const symbols = localeNumberSymbols(locale);
+  let rest = text.replace(BIDI_MARKS, '').trim();
+  if (rest === '') return '';
+  let negative = false;
+  const first = rest[0]!;
+  if (MINUS_SIGNS.has(first) || first === '+') {
+    negative = first !== '+';
+    rest = rest.slice(1).trimStart();
+  }
+  let integer = '';
+  let fraction: string | null = null;
+  for (const char of rest) {
+    const digit = ASCII_DIGIT.test(char) ? char : symbols.digits.get(char);
+    if (digit !== undefined) {
+      if (fraction === null) integer += digit;
+      else fraction += digit;
+      continue;
+    }
+    if (fraction === null && (UNGROUPED_DECIMALS.has(char) || char === symbols.decimal)) {
+      fraction = '';
+      continue;
+    }
+    return null;
+  }
+  if (integer === '' && (fraction === null || fraction === '')) return null;
+  const whole = integer === '' ? '0' : integer;
+  const canonical = fraction ? `${whole}.${fraction}` : whole;
+  return negative ? `-${canonical}` : canonical;
+}
+
+/**
+ * Formats a canonical value string for display in `locale` without grouping, so the text always
+ * reads back through {@link parseUngroupedDecimal}: the locale's digits, minus sign and decimal
+ * symbol (`1234,5` in `fr`, `1234.5` in `en`). A value that is not a plain decimal is returned
+ * unchanged.
+ */
+export function formatUngroupedNumber(value: string, locale: string): string {
+  const match = CANONICAL_DECIMAL.exec(value);
+  if (!match || (match[2] === '' && !match[3])) return value;
+  const [, sign, integer, fraction] = match;
+  const symbols = localeNumberSymbols(locale);
+  const localDigits = new Map(Array.from(symbols.digits, ([local, ascii]) => [ascii, local]));
+  const digits = (run: string): string => Array.from(run, (digit) => localDigits.get(digit) ?? digit).join('');
+  const fractionText = fraction ? symbols.decimal + digits(fraction) : '';
+  return `${sign ? symbols.negativePrefix : ''}${digits(BigInt(integer || '0').toString())}${fractionText}`;
+}

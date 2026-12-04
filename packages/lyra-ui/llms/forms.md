@@ -3958,6 +3958,22 @@ the same `input`/`lr-input`/`change`/`lr-change` sequence as a stepper click. Th
 `inputmode="numeric"` is unchanged; set `inputmode="decimal"` when fractions are expected so touch
 keyboards offer the separator. Unset, the field is the native number input, unchanged.
 
+**Either decimal mark (`decimal-separator="any"`).** `decimalSeparator: LyraNumberInputDecimalSeparator
+= 'locale'` (attribute `decimal-separator`; `'locale' | 'any'`, unsupported values read as
+`'locale'`). `'any'` is an ungrouped entry mode for forms that promise either decimal mark: exactly
+one comma or one period is the fractional separator whatever the effective locale, so `12,34` and
+`12.34` both give `12.34` in `en` and in `fr`. A second separator, mixed (`1.234,5`) or repeated
+(`1,2,3`), and any group separator (`1 234`) report `badInput` and leave `value` empty; the typed
+text stays for correction. `value`, the submitted value, `valueAsNumber` and `required`/`min`/
+`max`/`step` validity work on the canonical value exactly as with `localized`, and the field shows
+its value ungrouped with the locale's decimal symbol (`1234567,5` in `fr`). It turns on the same
+text-field entry, `role="spinbutton"` semantics and Arrow-key stepping as `localized`. The default
+`'locale'` keeps locale-strict parsing.
+
+```html
+<lr-number-input name="amount" label="Amount" decimal-separator="any" step="any" inputmode="decimal"></lr-number-input>
+```
+
 ```html
 <lr-number-input lang="de" localized label="Betrag" name="amount" step="0.01" inputmode="decimal"
   value="25000"></lr-number-input>

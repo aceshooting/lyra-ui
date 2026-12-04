@@ -8,7 +8,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import {
-  blankNumberConverter, presenceTrueDefaultBooleanConverter,
+  blankNumberConverter, literalSetConverter, presenceTrueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { LyraInput } from './input.class.js';
 import type { LyraInputEventMap } from './input-shared.js';
@@ -20,7 +20,9 @@ import type { LyraAppearance } from '../../../internal/variants.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { formatLocaleNumber, localeNumberSymbols, parseLocaleNumber } from '../../../internal/number-input-locale.js';
+import {
+  formatLocaleNumber, formatUngroupedNumber, localeNumberSymbols, parseLocaleNumber, parseUngroupedDecimal,
+} from '../../../internal/number-input-locale.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_numberInputDecrease, LYRA_DEFAULT_numberInputIncrease, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
@@ -31,6 +33,11 @@ import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_kbdBacksp
 export interface LyraNumberInputEventMap extends LyraInputEventMap {
   beforeinput: InputEvent;
 }
+
+/** Which marks typed text may use as its decimal separator: the effective locale's own, with its
+ *  grouping (`'locale'`), or exactly one comma or one period with no grouping (`'any'`). */
+export type LyraNumberInputDecimalSeparator = 'locale' | 'any';
+const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>(['locale', 'any'], 'locale');
 
 /**
  * `<lr-number-input>` — a numeric field with the complete `lr-input` form, validation, and native
@@ -63,6 +70,13 @@ export interface LyraNumberInputEventMap extends LyraInputEventMap {
  * semantics; ArrowUp/ArrowDown step the value as the native field does. Grouping is checked, so
  * text the locale would not write (`10.24` in `de`, `10,24` in `en`) reports `badInput` instead
  * of being misread. Typed text stays as entered until `change` or blur, which re-format it.
+ *
+ * `decimal-separator="any"` opts into ungrouped decimal entry instead: exactly one comma or one
+ * period is the fractional separator in every locale, so `12,34` and `12.34` both read `12.34` in
+ * `en` and in `fr`. A second separator, mixed or repeated, and any group separator report
+ * `badInput`. `value`, the submitted value and range/step validity stay canonical (`12.34`), and a
+ * committed entry re-displays ungrouped with the locale's decimal symbol. It implies `localized`
+ * text entry; the default `'locale'` keeps locale-strict parsing.
  *
  * Inherited stepUp/stepDown use pending value, step, min, and max properties synchronously
  * and remain event-silent. Removed label/hint/help-text/error-text content is safely omitted.
@@ -122,6 +136,28 @@ export class LyraNumberInput extends LyraInput {
    *  touch keyboards offer the decimal separator. */
   @property({ type: Boolean, reflect: true }) localized = false;
 
+  /** `'any'` accepts exactly one comma or one period as the fractional separator in every locale
+   *  and rejects grouping, for forms that promise either decimal mark; the field then shows its
+   *  value ungrouped with the locale's decimal symbol. `value` stays canonical (`12.34`). The
+   *  default `'locale'` keeps the native field, or `localized`'s locale-strict parsing.
+   *  Unsupported values read as `'locale'`. */
+  @property({ attribute: 'decimal-separator', converter: DECIMAL_SEPARATOR })
+  decimalSeparator: LyraNumberInputDecimalSeparator = 'locale';
+
+  /** Whether ungrouped comma-or-period entry is on. */
+  private get anySeparator(): boolean {
+    return this.decimalSeparator === 'any';
+  }
+
+  /** Whether the native field is a text field this class parses and formats. */
+  private get textEntry(): boolean {
+    return this.localized || this.keypad || this.anySeparator;
+  }
+
+  private parseEntry(text: string): string | null {
+    return this.anySeparator ? parseUngroupedDecimal(text, this.effectiveLocale) : parseLocaleNumber(text, this.effectiveLocale);
+  }
+
   /** Displays an on-screen keypad for this field and localizes the numeric editing surface. */
   @property({ type: Boolean, reflect: true }) override keypad = false;
   /** Maximum fractional digits in keypad entries, from 0 (integers) to 150. */
@@ -177,18 +213,18 @@ export class LyraNumberInput extends LyraInput {
   }
 
   protected override get nativeInputType(): string {
-    return this.localized || this.keypad ? 'text' : super.nativeInputType;
+    return this.textEntry ? 'text' : super.nativeInputType;
   }
 
   protected override get nativeInputText(): string {
     if (this.keypad && this.keypadSession) return this.keypadText(this.keypadSession.text);
-    if (!this.localized && !this.keypad) return super.nativeInputText;
-    return this.draftText ?? formatLocaleNumber(this.value, this.effectiveLocale);
+    if (!this.textEntry) return super.nativeInputText;
+    return this.draftText ?? (this.anySeparator ? formatUngroupedNumber : formatLocaleNumber)(this.value, this.effectiveLocale);
   }
 
   protected override valueFromNativeText(text: string): string {
-    if (!this.localized && !this.keypad) return super.valueFromNativeText(text);
-    const value = parseLocaleNumber(text, this.effectiveLocale) ?? '';
+    if (!this.textEntry) return super.valueFromNativeText(text);
+    const value = this.parseEntry(text) ?? '';
     this.pendingTextEdit = { text, value };
     return value;
   }
@@ -197,7 +233,7 @@ export class LyraNumberInput extends LyraInput {
    *  the platform's own stepping, `valueAsNumber` and range/step/required validity. */
   protected override get constraintControl(): HTMLInputElement | null {
     const rendered = super.constraintControl;
-    if ((!this.localized && !this.keypad) || !rendered) return rendered;
+    if (!this.textEntry || !rendered) return rendered;
     const probe = (this.localizedProbe ??= this.ownerDocument.createElement('input'));
     probe.type = 'number';
     probe.min = this.min == null ? '' : String(this.min);
@@ -209,7 +245,7 @@ export class LyraNumberInput extends LyraInput {
 
   /** Whether the localized field holds typed text that does not parse in the effective locale. */
   private get hasUnparsedDraft(): boolean {
-    return (this.localized || this.keypad) && this.draftText !== null && parseLocaleNumber(this.draftText, this.effectiveLocale) === null;
+    return this.textEntry && this.draftText !== null && this.parseEntry(this.draftText) === null;
   }
 
   protected override updateValidity(): void {
@@ -227,7 +263,7 @@ export class LyraNumberInput extends LyraInput {
   };
 
   private onLocalizedKeyDown = (event: KeyboardEvent): void => {
-    if ((!this.localized && !this.keypad) || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+    if (!this.textEntry || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     if (event.composedPath()[0] !== this.input) return;
     event.preventDefault();
@@ -236,7 +272,7 @@ export class LyraNumberInput extends LyraInput {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('localized') || changed.has('keypad')) this.updateValidity();
+    if (changed.has('localized') || changed.has('keypad') || changed.has('decimalSeparator')) this.updateValidity();
     if (!this.keypad || this.effectiveDisabled || this.readonly) this.keypadSession = undefined;
     this.syncSpinbuttonSemantics();
   }
@@ -248,7 +284,7 @@ export class LyraNumberInput extends LyraInput {
     const native = this.input;
     if (!native) return;
     const attributes: Record<string, string | null> = { role: null, 'aria-valuenow': null, 'aria-valuetext': null, 'aria-valuemin': null, 'aria-valuemax': null };
-    if (this.localized || this.keypad) {
+    if (this.textEntry) {
       const number = this.valueAsNumber;
       const min = Number(this.min);
       const max = Number(this.max);
