@@ -113,7 +113,10 @@ export interface LyraStylePanelErrorDetail {
   readonly error: unknown;
 }
 
-/** `lr-style-error-clear`'s detail: the axes whose remembered failed pick was discarded. */
+/**
+ * `lr-style-error-clear`'s detail: the axes whose failed pick no longer applies, because the panel
+ * discarded its remembered failure or the user confirmed the current choice of that axis.
+ */
 export interface LyraStylePanelErrorClearDetail {
   readonly axes: readonly LyraStylePanelFailureAxis[];
 }
@@ -163,12 +166,13 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * @event lr-style-error - An optional look, surface, density or accent stylesheet the user picked failed
  *   to load, so the control returned to the previous choice. `detail: { axis, value, error }`, non-cancelable;
  *   `value` is the picked value (empty for a reset). Call `retry()` to try the failed picks again.
- * @event lr-style-error-clear - The panel forgot one or more failed picks, so `retry()` no longer
- *   replays them and the host can remove their error and Retry UI. `detail: { axes }`, non-cancelable.
- *   Fires when a newer pick on that axis starts, when the user activates the current choice of
- *   that axis again (an explicit choice of the fallback, which writes nothing and emits no
- *   `lr-change`), on a reset, and on `discardFailed()`. A retried pick that fails again reports a
- *   new `lr-style-error`.
+ * @event lr-style-error-clear - A failed pick on these axes no longer applies, so `retry()` no longer
+ *   replays it and the host can remove its error and Retry UI and drop any retry it keeps itself.
+ *   `detail: { axes }`, non-cancelable. Fires when a newer pick on that axis starts, on a reset and on
+ *   `discardFailed()` (each only for failures the panel remembers), and always when the user
+ *   activates the current choice of that axis again, even with no remembered failure: that confirms
+ *   the current choice, writes nothing and emits no `lr-change`. A retried pick that fails again
+ *   reports a new `lr-style-error`.
  * @event lr-locale-change - The user picked a language in the built-in launcher locale picker, which
  *   has applied it through `setLyraLocale()`. `detail: LyraLocaleChangeDetail` (`{ value, previousValue,
  *   direction }`), so the host can set the document `lang` and `dir`. A control in `slot="language"`
@@ -460,7 +464,11 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * axis's failed pick. A moving pick already did so through its change.
    */
   private onAxisActivate(axis: LyraStylePanelFailureAxis, current: string | null, event: CustomEvent<{ value: string }>): void {
-    if (!this.disabled && event.detail.value === current) this.forgetFailures([axis]);
+    // Re-picking the current choice confirms it, whoever owns a failed pick for that axis: the panel
+    // forgets its own, and the event always fires so a host can drop the retries it keeps itself.
+    if (this.disabled || event.detail.value !== current) return;
+    this.failures.delete(axis);
+    if (this.isConnected) this.emit('lr-style-error-clear', { axes: [axis] });
   }
 
   private readonly onModeChange = (event: CustomEvent<{ value: string }>): void => {

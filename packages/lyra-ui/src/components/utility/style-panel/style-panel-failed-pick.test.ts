@@ -264,16 +264,24 @@ describe('<lr-style-panel> discardFailed()', () => {
     expect(getLyraStyle().density).to.equal('comfortable');
   });
 
-  it('emits nothing without a remembered failure (unset regression)', async () => {
+  it('discardFailed() emits nothing without a remembered failure (unset regression)', async () => {
     const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface density accent look"></lr-style-panel>`);
     await settled(panel);
     const log = record(panel);
     panel.discardFailed();
     panel.discardFailed('surface');
+    await aTimeout(30);
+    expect(log).to.deep.equal({ errors: [], clears: [], changes: [] });
+  });
+
+  it('re-picking the current choice confirms it to the host even when the failure is the host\'s own', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface density accent look"></lr-style-panel>`);
+    await settled(panel);
+    const log = record(panel);
     segmentButton(part<LyraSegmented>(panel, 'surface'), 'solid').click();
     swatchButton(part<LyraSwatchPicker>(panel, 'accent-picker'), 'ruby').click();
     await pickLook(part<LyraSelect>(panel, 'look'), 'lyra');
     await aTimeout(30);
-    expect(log).to.deep.equal({ errors: [], clears: [], changes: [] });
+    expect(log).to.deep.equal({ errors: [], clears: [['surface'], ['accent'], ['look']], changes: [] });
   });
 });
