@@ -1,0 +1,87 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import type { LyraHelp } from './help.class.js';
+import type { LyraPopover } from '../../lr-popover.js';
+import type { LyraIconButton } from '../../lr-icon-button.js';
+import '../../lr-help.js';
+
+function parts(el: LyraHelp) {
+  const popover = el.shadowRoot!.querySelector<LyraPopover>('[part~="popover"]')!;
+  const trigger = el.shadowRoot!.querySelector<LyraIconButton>('[part~="trigger"]')!;
+  const control = (): HTMLButtonElement => trigger.shadowRoot!.querySelector('button')!;
+  const glyph = el.shadowRoot!.querySelector<HTMLElement>('.glyph')!;
+  const iconSlot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="icon"]')!;
+  return { popover, trigger, control, glyph, iconSlot };
+}
+
+async function settle(el: LyraHelp): Promise<LyraHelp> {
+  await el.updateComplete;
+  const { popover, trigger } = parts(el);
+  await Promise.all([popover.updateComplete, trigger.updateComplete]);
+  return el;
+}
+
+describe('lr-help top layer and trigger glyph', () => {
+  it('forwards top-layer to the popover, live and reflected, and leaves it off when unset', async () => {
+    const el = await settle(await fixture<LyraHelp>(html`<lr-help>Body</lr-help>`));
+    const { popover } = parts(el);
+    expect(el.topLayer).to.equal(false);
+    expect(popover.topLayer).to.equal(false);
+    expect(el.hasAttribute('top-layer')).to.equal(false);
+
+    el.setAttribute('top-layer', '');
+    await settle(el);
+    expect(el.topLayer).to.equal(true);
+    expect(popover.topLayer).to.equal(true);
+    expect(popover.hasAttribute('top-layer')).to.equal(true);
+
+    el.topLayer = false;
+    await settle(el);
+    expect(el.hasAttribute('top-layer')).to.equal(false);
+    expect(popover.topLayer).to.equal(false);
+  });
+
+  it('keeps the built-in "?" glyph and the localized name when no glyph is authored', async () => {
+    const el = await settle(await fixture<LyraHelp>(html`<lr-help>Body</lr-help>`));
+    const { trigger, control, glyph, iconSlot } = parts(el);
+    expect(el.icon).to.equal('');
+    expect(el.library).to.equal(undefined);
+    expect(trigger.icon).to.equal('');
+    expect(trigger.library).to.equal(undefined);
+    expect(iconSlot.assignedNodes().length).to.equal(0);
+    expect(iconSlot.querySelector('svg')).to.not.equal(null);
+    expect(glyph.getAttribute('aria-hidden')).to.equal('true');
+    expect(control().getAttribute('aria-label')).to.equal('Details');
+  });
+
+  it('replaces the glyph with slotted icon content and keeps the trigger name', async () => {
+    const el = await settle(await fixture<LyraHelp>(html`<lr-help label="About uptime"
+      ><svg slot="icon" id="custom" viewBox="0 0 24 24" width="1em" height="1em"><circle cx="12" cy="12" r="9"></circle></svg
+      >Body</lr-help
+    >`));
+    const { control, glyph, iconSlot } = parts(el);
+    expect(iconSlot.assignedElements().map(node => node.id)).to.deep.equal(['custom']);
+    expect(glyph.getAttribute('aria-hidden')).to.equal('true');
+    expect(control().getAttribute('aria-label')).to.equal('About uptime');
+    // The slotted glyph inherits the help icon size, like the built-in one.
+    el.style.setProperty('--lr-help-icon-size', '30px');
+    const custom = el.querySelector('svg')!;
+    expect(Math.round(custom.getBoundingClientRect().width)).to.equal(30);
+  });
+
+  it('forwards icon and library to the trigger, sized like the built-in glyph', async () => {
+    const el = await settle(await fixture<LyraHelp>(html`<lr-help icon="search" library="default" style="--lr-help-icon-size: 30px">Body</lr-help>`));
+    const { trigger, control, iconSlot } = parts(el);
+    expect(trigger.icon).to.equal('search');
+    expect(trigger.library).to.equal('default');
+    // The named glyph replaces the "?" rather than rendering beside it.
+    expect(iconSlot.querySelector('svg')).to.equal(null);
+    expect(control().getAttribute('aria-label')).to.equal('Details');
+    const icon = trigger.shadowRoot!.querySelector('lr-icon')!;
+    expect(Math.round(icon.getBoundingClientRect().width)).to.equal(30);
+
+    el.icon = '';
+    await settle(el);
+    expect(trigger.icon).to.equal('');
+    expect(iconSlot.querySelector('svg')).to.not.equal(null);
+  });
+});

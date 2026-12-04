@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -29,14 +29,24 @@ import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.g
  * toggle each other closed. `group` makes help bubbles sharing a name mutually exclusive, so
  * opening one closes the others.
  *
+ * The trigger glyph is a "?" by default. Name another glyph with `icon` (and `library`), or slot
+ * any decorative content into `icon`; either replaces the "?" at the same `--lr-help-icon-size`,
+ * stays hidden from assistive technology, and leaves the trigger's accessible name to `label` or
+ * the localized `details` message. `top-layer` shows the open explanation in the browser top
+ * layer, for a help inside a fixed or sticky header or toolbar whose stacking context would
+ * otherwise cover it.
+ *
  * @customElement lr-help
  * @slot - The explanation shown in the popover.
+ * @slot icon - Decorative glyph replacing the built-in "?" (and the `icon` glyph). It is hidden
+ *   from assistive technology; name the trigger with `label`.
  * @csspart trigger - The `<lr-icon-button>` trigger host.
  * @csspart trigger-control - The trigger's native button, forwarded from `<lr-icon-button>`.
  * @csspart popover - The `<lr-popover>` host.
  * @csspart popup - The positioned popup surface, forwarded from `<lr-popover>`.
  * @csspart content - The popup's content wrapper, forwarded from `<lr-popover>`.
- * @cssprop [--lr-help-icon-size=var(--lr-size-1em)] - Size of the "?" glyph inside the trigger.
+ * @cssprop [--lr-help-icon-size=var(--lr-size-1em)] - Size of the trigger glyph: the "?", a named
+ *   `icon`, or slotted `icon` content sized in `em`.
  * @cssprop [--lr-help-max-inline-size=var(--lr-size-20rem)] - Maximum inline size of the
  *   explanation popup.
  * @status experimental
@@ -85,6 +95,27 @@ export class LyraHelp extends LyraElement {
    *  the same group. Empty (the default) keeps ordinary peer behaviour. */
   @property() group = '';
 
+  /** Name of a glyph that replaces the built-in "?" in the trigger, resolved through `library`
+   *  like `<lr-icon-button>`'s `icon`. Decorative: the trigger keeps its `label` or localized
+   *  name. Empty (the default) keeps the "?". */
+  @property() icon = '';
+
+  /** Icon library that resolves `icon`, forwarded to the trigger. Unset uses the default
+   *  library. */
+  @property() library?: string;
+
+  /**
+   * Shows the open explanation in the browser top layer wherever the native Popover API exists,
+   * so it paints above every page layer whatever the stacking contexts around it. Use it for a
+   * help inside a fixed or sticky header, toolbar or rail with its own `z-index` that a sibling
+   * surface stacked higher would otherwise cover. Same contract as `<lr-popover>`'s `top-layer`,
+   * to which it is forwarded: no DOM node moves, Escape, focus return and light dismiss are
+   * unchanged, and without native Popover API support the bubble keeps its ordinary `z-index`
+   * stacking. Changes apply live while open.
+   * @default false
+   */
+  @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
+
   override render(): TemplateResult {
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
     const name = this.label || this.localize('details');
@@ -96,6 +127,7 @@ export class LyraHelp extends LyraElement {
       .hideDelay=${this.hideDelay}
       .hoverBridge=${this.hoverBridge}
       .group=${this.group}
+      .topLayer=${this.topLayer}
       placement=${this.placement}
       .accessibleLabel=${name}
       ><lr-icon-button
@@ -103,7 +135,9 @@ export class LyraHelp extends LyraElement {
         part="trigger"
         exportparts="button:trigger-control"
         aria-label=${name}
-        ><span class="glyph" aria-hidden="true">${helpIcon()}</span></lr-icon-button
+        .icon=${this.icon}
+        .library=${this.library}
+        ><span class="glyph" aria-hidden="true"><slot name="icon">${this.icon ? nothing : helpIcon()}</slot></span></lr-icon-button
       ><slot></slot
     ></lr-popover>`;
   }

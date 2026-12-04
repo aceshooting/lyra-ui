@@ -50,3 +50,17 @@ export const HoverInHeadings: StoryObj = {
     </h3>
   </div>`,
 };
+
+/** A custom trigger glyph, as a named `icon` or slotted `icon` content, keeps the localized name;
+ *  `top-layer` lifts the bubble above a sticky header's stacking context. */
+export const CustomGlyphAndTopLayer: StoryObj = {
+  render: () => html`<div style="position: sticky; inset-block-start: 0; z-index: 1; display: flex; gap: var(--lr-space-m); align-items: center">
+    Usage
+    <lr-help icon="info" top-layer>Counted per calendar month.</lr-help>
+    Quota
+    <lr-help label="About the quota" top-layer
+      ><svg slot="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 3v18M3 12h18"></path></svg
+      >Resets on the first of each month.</lr-help
+    >
+  </div>`,
+};
