@@ -1508,7 +1508,7 @@ export type {
   LyraElementPickDetail,
   LyraElementPickerEventMap,
 } from './components/utility/element-picker/element-picker.class.js';
-export type { LyraStylePanelAxis, LyraStylePanelEventMap, LyraStylePanelLayout } from './components/utility/style-panel/style-panel.class.js';
+export type { LyraStylePanelAxis, LyraStylePanelErrorDetail, LyraStylePanelEventMap, LyraStylePanelFailureAxis, LyraStylePanelLayout } from './components/utility/style-panel/style-panel.class.js';
 export { computeLineDiff } from './components/utility/diff-view/diff-line-diff.js';
 export type { LyraDiffOp } from './components/utility/diff-view/diff-line-diff.js';
 export type {

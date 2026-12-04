@@ -96,6 +96,7 @@
         failedFields.set(field, value);
         if (field === 'look') loader.failed = value;
         root.setAttribute(attribute, safeValue);
+        try { window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested: value, applied: field === 'accent' ? null : safeValue } })); } catch { /* A failed notification never blocks the fallback. */ }
       }
     }));
   }

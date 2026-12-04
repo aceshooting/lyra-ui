@@ -1387,8 +1387,20 @@ export interface LyraStyleChangeDetail {
   readonly style: Readonly<LyraStyle>;
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }
+/** An axis whose optional stylesheet failed to load, so the page runs on the axis's safe value. */
+export interface LyraStyleFallback {
+  readonly axis: 'look' | 'surface' | 'density' | 'accent';
+  /** The saved choice that could not be applied; it stays selected and can be retried. */
+  readonly requested: string;
+  /** The safe value painted instead (`null` when the axis is simply cleared, as for accent). */
+  readonly applied: string | null;
+  readonly error: Error;
+}
 declare global {
-  interface WindowEventMap { 'lr-style-change': CustomEvent<LyraStyleChangeDetail>; }
+  interface WindowEventMap {
+    'lr-style-change': CustomEvent<LyraStyleChangeDetail>;
+    'lr-style-fallback': CustomEvent<Omit<LyraStyleFallback, 'error'> & { readonly error?: Error }>;
+  }
 }
 
 // GENERATED STYLE MODEL: START
@@ -2124,7 +2136,7 @@ interface OptionalLookLoader {
   pending: string;
   ensure(look: string): Promise<boolean> | undefined;
   ensureField?(field: string, value: string): Promise<boolean> | undefined;
-  failedFields?: ReadonlyMap<string, string>;
+  failedFields?: Map<string, string>;
   lookFallback?: LyraLookId;
 }
 
@@ -2180,7 +2192,7 @@ async function loadStyleSheets(loader: OptionalLookLoader, fields: readonly Lyra
     const value = sheets[field as keyof typeof sheets];
     if (!value) return;
     const pending = loader.ensureField ? loader.ensureField(field, value) : field === 'look' ? loader.ensure(value) : undefined;
-    if (pending && !await pending && current(field)) throw new Error(`Could not load the ${field} stylesheet.`);
+    if (pending && !await pending && current(field)) throw Object.assign(new Error(`Could not load the ${field} stylesheet.`), { axis: field });
   }));
 }
 
@@ -2197,6 +2209,11 @@ export async function selectLyraStyleDefaults(fields: readonly LyraStyleField[] 
 
 /** Selects a look. When configured, loads its optional stylesheet before committing the change. */
 export function selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
+  return selectLyraLookChange(look);
+}
+
+/** @internal `selectLyraLook()` that also reports a stylesheet load failure of the current selection. */
+export function selectLyraLookChange(look: LyraLookId, onFailure?: () => void): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   markStyleFields(['look']);
   const selection = selectionVersions.get('look');
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
@@ -2209,7 +2226,11 @@ export function selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null |
     return before.look === style.look && !before.tokens && !retry ? null :
       Object.freeze({ style, changed: Object.freeze(['look'] as const) });
   };
-  return pending ? pending.then(loaded => loaded ? commit() : null) : commit();
+  return pending ? pending.then(loaded => {
+    if (loaded) return commit();
+    if (selection === selectionVersions.get('look')) onFailure?.();
+    return null;
+  }) : commit();
 }
 function commitStyle(before: StyleState, next: StyleState): LyraStyleChangeDetail {
   if (typeof document !== 'undefined') {
@@ -2313,6 +2334,67 @@ export function importLyraStyle(json: string): Readonly<LyraStyle> {
   if (typeof document === 'undefined') return styleSnapshot(next);
   markStyleFields(STYLE_FIELDS);
   return commitStyle(readStyleState(), next).style;
+}
+
+const FALLBACK_AXES = ['look', 'surface', 'density', 'accent'] as const;
+const fallbackErrors = new Map<string, Error>();
+
+function fallbackApplied(loader: OptionalLookLoader, axis: LyraStyleFallback['axis']): string | null {
+  return axis === 'look' ? loader.lookFallback ?? DEFAULT_STYLE.look : axis === 'surface' ? 'solid' : axis === 'density' ? 'comfortable' : null;
+}
+
+/**
+ * The saved axes whose optional look, surface, density or accent sheet failed to load at startup
+ * (or on a later retry), so the page is painting the axis's safe value instead. The saved choice is
+ * unchanged and `retryLyraStyle()` tries it again. Empty on the server, without the optional sheet
+ * loader, and once every sheet has loaded.
+ */
+export function getLyraStyleFallbacks(): readonly LyraStyleFallback[] {
+  if (typeof document === 'undefined') return [];
+  const loader = optionalLookLoader(document);
+  const failed = loader?.failedFields;
+  if (!loader || !failed?.size) return [];
+  const state = readStyleState();
+  const saved: Record<LyraStyleFallback['axis'], string | null> = {
+    look: state.tokens ? null : state.look, surface: state.surface, density: state.density, accent: state.accentName,
+  };
+  const result: LyraStyleFallback[] = [];
+  for (const axis of FALLBACK_AXES) {
+    const requested = failed.get(axis);
+    if (!requested || saved[axis] !== requested) continue;
+    const key = `${axis}:${requested}`;
+    let error = fallbackErrors.get(key);
+    if (!error) fallbackErrors.set(key, error = new Error(`Could not load the ${axis} stylesheet.`));
+    result.push(Object.freeze({ axis, requested, applied: fallbackApplied(loader, axis), error }));
+  }
+  return Object.freeze(result);
+}
+
+/**
+ * Tries the optional sheet of every fallen-back axis (or just `axis`) again. A sheet that loads is
+ * painted at once and announced with `lr-style-change` (`changed: [axis]`); one that fails again
+ * dispatches `lr-style-fallback` on `window`. Resolves with the axes still on a fallback, which is
+ * empty when everything applied. Never rejects and never writes storage.
+ */
+export async function retryLyraStyle(axis?: LyraStyleFallback['axis']): Promise<readonly LyraStyleFallback[]> {
+  if (typeof document === 'undefined') return [];
+  const loader = optionalLookLoader(document);
+  if (!loader?.ensureField) return getLyraStyleFallbacks();
+  const targets = getLyraStyleFallbacks().filter(fallback => axis === undefined || fallback.axis === axis);
+  await Promise.all(targets.map(async ({ axis: field, requested, applied, error }) => {
+    const loaded = await loader.ensureField!(field, requested);
+    if (loaded === false) {
+      window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested, applied, error } }));
+      return;
+    }
+    // The loader clears its own failure record on load; an unconfigured sheet has nothing to wait for.
+    loader.failedFields?.delete(field);
+    if (field === 'look' && loader.failed === requested) loader.failed = '';
+    const state = readStyleState();
+    applyRootStyle(state);
+    emitStyleChange(state, [field]);
+  }));
+  return getLyraStyleFallbacks();
 }
 
 /** Reads the persisted selection, falling back to the applied state if persistence failed. */

@@ -1460,7 +1460,12 @@ accent stylesheets. It loads only the restored values that need them before show
 To let the application supply some sheets itself, list the managed axes, for example
 `optionalSheets: ['surface', 'density']`. The available axes are `look`, `surface`, `density`
 and `accent`. An unavailable startup sheet falls back to Lyra, solid, comfortable or no
-accent for its axis. The saved choice remains available to retry.
+accent for its axis. The saved choice remains available to retry: `getLyraStyleFallbacks()` from
+`@aceshooting/lyra-ui/theme.js` lists each fallen-back axis as `{ axis, requested, applied, error }`
+(empty once everything loaded), `await retryLyraStyle(axis?)` tries those sheets again, repaints the ones
+that load (announced with `lr-style-change`) and resolves with the axes still on a fallback, and a window
+`lr-style-fallback` event (`detail: { axis, requested, applied }`) fires when the startup bootstrap or a
+retry falls back.
 
 Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from
 `@aceshooting/lyra-ui/theme.js` for selections that can require a network request. It returns

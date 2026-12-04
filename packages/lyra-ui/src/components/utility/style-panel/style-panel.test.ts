@@ -789,3 +789,61 @@ describe('optional appearance axes', () => {
     expect(((await change) as CustomEvent<LyraStyleChangeDetail>).detail.style.mode).to.equal('light');
   });
 });
+
+describe('<lr-style-panel> failed optional-sheet loads', () => {
+  it('emits lr-style-error for a failed pick and retries it through retry()', async () => {
+    const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+    const doc = document as unknown as Record<symbol, unknown>;
+    const oldLoader = doc[loaderKey];
+    let loadResult = false;
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField: (field: string) => (field === 'surface' ? Promise.resolve(loadResult) : undefined),
+    };
+    try {
+      setLyraStyle({ surface: 'solid' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface"></lr-style-panel>`);
+      await settled(panel);
+      const errors: string[] = [];
+      const changes: string[][] = [];
+      panel.addEventListener('lr-style-error', (event) => {
+        errors.push(`${event.detail.axis}:${event.detail.value}:${event.detail.error instanceof Error}`);
+      });
+      panel.addEventListener('lr-change', (event) => { changes.push([...event.detail.changed]); });
+      const surface = part<LyraSegmented>(panel, 'surface');
+      await pickSegment(surface, 'glass');
+      await waitUntil(() => errors.length === 1, 'the failure is reported');
+      expect(errors).to.deep.equal(['surface:glass:true']);
+      expect(getLyraStyle().surface).to.equal('solid');
+
+      panel.retry('density');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(errors).to.have.length(1);
+
+      loadResult = true;
+      panel.retry();
+      await waitUntil(() => changes.length === 1, 'the retried pick applies');
+      expect(getLyraStyle().surface).to.equal('glass');
+      expect(changes).to.deep.equal([['surface']]);
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+    }
+  });
+
+  it('focus() lands on the first enabled control, even before the first render', async () => {
+    const panel = document.createElement('lr-style-panel') as LyraStylePanel;
+    panel.setAttribute('axes', 'mode look');
+    document.body.append(panel);
+    try {
+      panel.focus();
+      await settled(panel);
+      await waitUntil(() => panel.shadowRoot!.activeElement !== null, 'a control takes focus');
+      expect(panel.shadowRoot!.activeElement!.getAttribute('part')).to.contain('mode');
+    } finally {
+      panel.remove();
+    }
+  });
+});

@@ -1730,6 +1730,29 @@ it('hands autofocus from a non-focusable host to its focusable shadow descendant
   }
 });
 
+it('retries a marked custom element whose controls render after the first autofocus pass', async () => {
+  const overlay = createOverlay(document, 'late-autofocus-overlay');
+  const lateHost = document.createElement('lr-late-autofocus-probe');
+  lateHost.setAttribute('autofocus', '');
+  lateHost.attachShadow({ mode: 'open' });
+  overlay.panel.prepend(lateHost);
+  const handle = activateOverlay({
+    host: overlay.host,
+    panel: () => overlay.panel,
+    modal: false,
+    onEscape: () => undefined,
+  });
+  try {
+    expect(handle.focusAutofocus()).to.equal(false);
+    const input = document.createElement('input');
+    input.id = 'late-autofocus-descendant';
+    lateHost.shadowRoot!.append(input);
+    await waitUntil(() => deepActiveElement(document)?.id === 'late-autofocus-descendant', 'late control focused');
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+  }
+});
+
 it('restores a pre-existing overlay stack style after deactivation', () => {
   const overlay = createOverlay(document, 'styled-dialog');
   overlay.host.style.setProperty('--lr-overlay-stack-index', 'custom', 'important');

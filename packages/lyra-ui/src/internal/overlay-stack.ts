@@ -234,6 +234,12 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
 
   // A just-connected custom control can have no shadow focus target on the first pass.
   // Keep the synchronous fallback, then retry once if this opening still owns that focus.
+  retryPendingAutofocus(entry, panel, candidates);
+}
+
+/** A just-connected custom control, or one whose controls render after its first update, can have
+ *  no focus target on the first pass: retry once next frame while this opening still owns focus. */
+function retryPendingAutofocus(entry: OverlayEntry, panel: HTMLElement, candidates: readonly HTMLElement[]): void {
   const pending = candidates.filter(candidate => candidate.localName.includes('-'));
   if (!pending.length) return;
   const doc = entry.state.document;
@@ -628,7 +634,10 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       if (!panel) return false;
       const active = deepActiveElement(entry.state.document);
       if (entryContainsFocus(entry, panel, active)) return false;
-      return focusAutofocusTarget(panel);
+      const candidates = collectAutofocusElements(panel);
+      if (focusAutofocusTarget(panel, candidates)) return true;
+      retryPendingAutofocus(entry, panel, candidates);
+      return false;
     },
     updateRestoreFocusTo: (target) => {
       if (entry.active) entry.restoreFocusTo = target;

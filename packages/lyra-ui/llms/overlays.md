@@ -132,7 +132,9 @@ for a stacking context outside the table or list, such as a sticky toolbar or ra
 
 **Initial focus.** An `[autofocus]` element anywhere in the slotted content takes focus when the
 overlay opens — including one inside a slotted custom element's own open shadow root, so
-`<lr-input autofocus>` behaves like `<input autofocus>`. With nothing marked, a modal (`lr-dialog`,
+`<lr-input autofocus>` behaves like `<input autofocus>`. A marked custom element whose controls render
+after the first pass (for example `<lr-style-panel autofocus>`) is retried once on the next frame while
+focus has not moved elsewhere. With nothing marked, a modal (`lr-dialog`,
 modal `lr-drawer`) prefers the first focusable body control and otherwise focuses the panel itself,
 so the default close button never wins merely because it appears first in shadow DOM. A non-modal
 `lr-popover` or `lr-dropdown` deliberately leaves focus on the trigger.

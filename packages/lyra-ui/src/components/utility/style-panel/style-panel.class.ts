@@ -14,7 +14,7 @@ import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
 import {
   LYRA_LOOKS,
   getLyraStyle,
-  selectLyraLook,
+  selectLyraLookChange,
   selectLyraStyleChange,
   setLyraStyle,
   type LyraLookEntry,
@@ -36,6 +36,9 @@ import { LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_loading, LYRA_DEFAUL
 import { LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline, LYRA_DEFAULT_styleLookData, LYRA_DEFAULT_styleLookHighContrast, LYRA_DEFAULT_styleLookLyra, LYRA_DEFAULT_styleLookMaterial, LYRA_DEFAULT_styleLookShadcn, LYRA_DEFAULT_styleLookTerminal, LYRA_DEFAULT_stylePanelAccent, LYRA_DEFAULT_stylePanelAutomatic, LYRA_DEFAULT_stylePanelChartPalette, LYRA_DEFAULT_stylePanelContrast, LYRA_DEFAULT_stylePanelContrastMore, LYRA_DEFAULT_stylePanelCustomAccent, LYRA_DEFAULT_stylePanelDensity, LYRA_DEFAULT_stylePanelDensityComfortable, LYRA_DEFAULT_stylePanelDensityCompact, LYRA_DEFAULT_stylePanelDensityTouch, LYRA_DEFAULT_stylePanelElevation, LYRA_DEFAULT_stylePanelElevationFlat, LYRA_DEFAULT_stylePanelElevationRaised, LYRA_DEFAULT_stylePanelElevationTonal, LYRA_DEFAULT_stylePanelLabel, LYRA_DEFAULT_stylePanelLook, LYRA_DEFAULT_stylePanelLookDefault, LYRA_DEFAULT_stylePanelMode, LYRA_DEFAULT_stylePanelModeDark, LYRA_DEFAULT_stylePanelModeLight, LYRA_DEFAULT_stylePanelModeSystem, LYRA_DEFAULT_stylePanelMotion, LYRA_DEFAULT_stylePanelMotionReduce, LYRA_DEFAULT_stylePanelNoAccent, LYRA_DEFAULT_stylePanelReset, LYRA_DEFAULT_stylePanelShape, LYRA_DEFAULT_stylePanelShapeRounded, LYRA_DEFAULT_stylePanelShapeSquare, LYRA_DEFAULT_stylePanelSurface, LYRA_DEFAULT_stylePanelSurfaceGlass, LYRA_DEFAULT_stylePanelSurfaceOpacity, LYRA_DEFAULT_stylePanelSurfaceSolid, LYRA_DEFAULT_stylePanelTypography, LYRA_DEFAULT_styleSelectedAccent } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+/** The axes whose optional stylesheet can fail to load. */
+export type LyraStylePanelFailureAxis = 'look' | 'surface' | 'density' | 'accent';
 
 /** Presentation of the appearance controls. */
 export type LyraStylePanelLayout = 'panel' | 'launcher';
@@ -101,8 +104,17 @@ function parseAxes(value: string): readonly LyraStylePanelAxis[] {
   return axes.length > 0 ? axes : DEFAULT_STYLE_PANEL_AXES;
 }
 
+/** `lr-style-error`'s detail: the pick whose optional stylesheet failed to load. */
+export interface LyraStylePanelErrorDetail {
+  readonly axis: LyraStylePanelFailureAxis;
+  /** The picked value (empty for a reset). */
+  readonly value: string;
+  readonly error: unknown;
+}
+
 export interface LyraStylePanelEventMap {
   'lr-change': CustomEvent<LyraStyleChangeDetail>;
+  'lr-style-error': CustomEvent<LyraStylePanelErrorDetail>;
   'lr-locale-change': CustomEvent<LyraLocaleChangeDetail>;
 }
 
@@ -134,6 +146,9 @@ export interface LyraStylePanelEventMap {
  * @customElement lr-style-panel
  * @event lr-change - The user changed the style through this panel. `detail: LyraStyleChangeDetail`
  *   (`{ style, changed }`), the same detail as the window `lr-style-change` that change caused.
+ * @event lr-style-error - An optional look, surface, density or accent stylesheet the user picked failed
+ *   to load, so the control returned to the previous choice. `detail: { axis, value, error }`, non-cancelable;
+ *   `value` is the picked value (empty for a reset). Call `retry()` to try the failed picks again.
  * @event lr-locale-change - The user picked a language in the built-in launcher locale picker, which
  *   has applied it through `setLyraLocale()`. `detail: LyraLocaleChangeDetail` (`{ value, previousValue,
  *   direction }`), so the host can set the document `lang` and `dir`. A control in `slot="language"`
@@ -304,6 +319,28 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.loadOptionalControls();
   }
 
+  /**
+   * Focuses the first enabled control in the panel's own order. Before the first render has
+   * produced controls it waits for the update and then focuses, so `[autofocus]` on the panel or a
+   * `focus()` call right after insertion still lands on a control.
+   */
+  override focus(options?: FocusOptions): void {
+    const target = this.firstControl();
+    if (target) target.focus(options);
+    else if (!this.hasUpdated || this.isUpdatePending) {
+      void this.updateComplete.then(() => this.firstControl()?.focus(options));
+    }
+  }
+
+  private firstControl(): HTMLElement | null {
+    if (this.disabled) return null;
+    const controls = this.renderRoot?.querySelectorAll<HTMLElement>('lr-segmented, lr-select, lr-slider, lr-swatch-picker, lr-button, lr-switch, lr-locale-picker');
+    for (const control of controls ?? []) {
+      if (!(control as HTMLElement & { disabled?: boolean }).disabled && !control.closest('[inert]')) return control;
+    }
+    return null;
+  }
+
   protected override async getUpdateComplete(): Promise<boolean> {
     const settled = await super.getUpdateComplete();
     await this.childRegistration;
@@ -342,13 +379,39 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   private select(selection: Parameters<typeof selectLyraStyleChange>[0]): void {
     if (this.disabled) return;
+    const axes = ('choices' in selection ? Object.keys(selection.choices) : selection.fields) as LyraStylePanelFailureAxis[];
+    for (const axis of axes) this.failures.delete(axis);
     const finish = (detail: LyraStyleChangeDetail | null): void => {
       if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
     const result = selectLyraStyleChange(selection);
-    if (result instanceof Promise) void result.then(finish, () => finish(null));
-    else finish(result);
+    if (result instanceof Promise) {
+      void result.then(finish, (error: unknown) => {
+        const axis = (error as { axis?: LyraStylePanelFailureAxis } | null)?.axis ?? axes[0];
+        const picked = 'choices' in selection && axis ? (selection.choices as Record<string, unknown>)[axis] : undefined;
+        if (axis) this.reportFailure(axis, typeof picked === 'string' ? picked : '', error, () => this.select(selection));
+        finish(null);
+      });
+    } else finish(result);
+  }
+
+  private readonly failures = new Map<LyraStylePanelFailureAxis, () => void>();
+
+  private reportFailure(axis: LyraStylePanelFailureAxis, value: string, error: unknown, retry: () => void): void {
+    this.failures.set(axis, retry);
+    if (this.isConnected) this.emit('lr-style-error', { axis, value, error });
+  }
+
+  /**
+   * Tries again the picks whose optional stylesheet failed to load (all of them, or just `axis`).
+   * A pick that now loads is applied and reported through `lr-change`; one that fails again
+   * reports `lr-style-error` again.
+   */
+  retry(axis?: LyraStylePanelFailureAxis): void {
+    for (const [failed, again] of [...this.failures]) {
+      if (axis === undefined || axis === failed) again();
+    }
   }
 
   private readonly onModeChange = (event: CustomEvent<{ value: string }>): void => {
@@ -358,15 +421,22 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private readonly onLookChange = (event: Event): void => {
     if (this.disabled) return;
     const value = (event.target as HTMLElement & { value: string }).value;
-    if (!value) return;
+    if (value) this.selectLook(value);
+  };
+
+  private selectLook(value: string): void {
+    if (this.disabled) return;
     const notify = (detail: LyraStyleChangeDetail | null) => {
       if (detail && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
-    const result = selectLyraLook(value);
+    this.failures.delete('look');
+    const result = selectLyraLookChange(value, () => {
+      this.reportFailure('look', value, new Error('Could not load the look stylesheet.'), () => this.selectLook(value));
+    });
     if (result instanceof Promise) void result.then(notify);
     else notify(result);
-  };
+  }
 
   private readonly onSurfaceChange = (event: CustomEvent<{ value: string }>): void => {
     const surface = event.detail.value as LyraStyle['surface'];

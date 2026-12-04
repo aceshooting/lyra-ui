@@ -91,9 +91,24 @@ test('generated artifact check reports missing and stale outputs', async () => {
   const { manifest, loaderLocales } = await analyzeLocaleInventory({ runtime: pinnedRuntime });
   const artifacts = renderLocaleArtifacts({ manifest, loaderLocales });
   const problems = await artifactProblems(artifacts, { read: async (file) => file.endsWith('locales.json') ? '{}' : Promise.reject(new Error('missing')) });
-  assert.equal(problems.length, 2);
+  assert.equal(problems.length, 3);
   assert.match(problems[0], /locales\.json is stale/u);
   assert.match(problems[1], /locale-loaders\.generated\.ts is missing/u);
+  assert.match(problems[2], /locale-names\.generated\.ts is missing/u);
+});
+
+test('every real locale publishes fixed names and a default region; pseudo-locales publish none', async () => {
+  const { manifest } = await analyzeLocaleInventory({ runtime: pinnedRuntime });
+  const byLocale = new Map(manifest.locales.map((entry) => [entry.locale, entry]));
+  assert.equal(byLocale.get('fr').nativeName, 'fran\u00e7ais');
+  assert.equal(byLocale.get('fr').englishName, 'French');
+  assert.equal(byLocale.get('fr').defaultRegion, 'FR');
+  assert.notEqual(byLocale.get('lah').nativeName, byLocale.get('lah').englishName);
+  for (const entry of manifest.locales.filter(({ kind }) => kind !== 'testing-only')) {
+    assert.equal(typeof entry.nativeName, 'string', entry.locale);
+    assert.equal(typeof entry.englishName, 'string', entry.locale);
+  }
+  assert.equal('nativeName' in byLocale.get('en-XA'), false);
 });
 
 test('review snapshots fail closed when a shipped catalog changes after review', async () => {
