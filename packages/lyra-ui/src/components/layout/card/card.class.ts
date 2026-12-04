@@ -56,6 +56,8 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  * @customElement lr-card
  * @slot - The card body.
  * @slot header - Header row content, rendered above the body.
+ * @slot label-end - Inline content right after the `header` content (a help icon or a badge),
+ *   before the header actions. Opens the header on its own; not shown in the horizontal orientation.
  * @slot media - Media content, rendered above the header or at logical start when horizontal.
  * @slot image - Shoelace-compatible alias for `media`.
  * @slot footer - Footer content, rendered below the body.
@@ -70,6 +72,7 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  * @csspart media - Wrapper around the `media` and `image` slots. Hidden entirely when empty.
  * @csspart image - Shoelace-compatible alias on the same wrapper as `media`.
  * @csspart header - Wrapper around the `header` slot and `actions`. Hidden entirely when both are empty.
+ * @csspart label-end - Wrapper around the `label-end` slot. Hidden entirely when empty.
  * @csspart actions - Wrapper around the `actions` and `header-actions` slots. Hidden entirely
  *   when both are empty.
  * @csspart body - Wrapper around the default slot.
@@ -93,6 +96,7 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  * @cssprop [--border-color=var(--lr-color-border-subtle)] - Shoelace-compatible border color. Also
  *   recolours the header and footer dividers, and inherits into slotted content such as a nested
  *   `lr-data-grid`; use `--lr-card-border-color` to colour the outer border alone.
+ * @cssprop [--lr-card-label-end-gap=var(--lr-space-xs)] - Gap between the header content and the `label-end` slot.
  * @cssprop [--lr-card-body-padding=var(--spacing,var(--padding,var(--lr-space-m)))] - Padding of the body
  *   only; `--spacing` also moves the header, footer and the gaps.
  * @cssprop [--lr-card-border-color=var(--border-color,var(--lr-color-border-subtle))] - Colour of the
@@ -450,7 +454,8 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     const has = (name: string): boolean => this.slotPresence.has(name);
     const hasMedia = this.withMedia || has('media') || has('image');
     const hasHeaderActions = this.withHeaderActions || has('header-actions') || has('actions');
-    const hasHeader = this.withHeader || has('header') || hasHeaderActions;
+    const hasLabelEnd = has('label-end');
+    const hasHeader = this.withHeader || has('header') || hasHeaderActions || hasLabelEnd;
     const hasFooterActions = this.withFooterActions || has('footer-actions');
     const hasFooter = this.withFooter || has('footer') || hasFooterActions;
     const href = safeLinkHref(this.href);
@@ -486,8 +491,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
         <slot name="media"></slot>
         <slot name="image"></slot>
       </div>
-      <div part="header" ?hidden=${!hasHeader}>
+      <div part="header" ?hidden=${!hasHeader} ?data-label-end=${hasLabelEnd}>
         <slot name="header"></slot>
+        <span part="label-end" ?hidden=${!hasLabelEnd}><slot name="label-end"></slot></span>
         <div part="actions" ?hidden=${!hasHeaderActions}>
           <slot name="actions"></slot>
           <slot name="header-actions"></slot>

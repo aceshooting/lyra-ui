@@ -260,6 +260,21 @@ export const styles = css`
     min-inline-size: 0;
     overflow-wrap: break-word;
   }
+  [part="label-end"] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-inline-start: calc(var(--lr-card-label-end-gap, var(--lr-space-xs)) - var(--spacing, var(--padding, var(--lr-space-m))));
+  }
+  [part="label-end"][hidden] {
+    display: none;
+  }
+  [part="header"][data-label-end] ::slotted([slot="header"]) {
+    flex: 0 1 auto;
+  }
+  :host([orientation="horizontal"]) [part="label-end"] {
+    display: none;
+  }
   [part="actions"] {
     display: flex;
     align-items: center;

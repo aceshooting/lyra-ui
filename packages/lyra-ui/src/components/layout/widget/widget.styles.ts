@@ -76,6 +76,24 @@ export const styles = css`
     flex-direction: column;
     min-inline-size: 0;
   }
+  [part="label-row"] {
+    display: flex;
+    align-items: center;
+    gap: var(--lr-widget-label-end-gap, var(--lr-space-xs));
+    min-inline-size: 0;
+  }
+  [part="label-row"] > [part="label"] {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  [part="label-end"] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+  [part="label-end"][hidden] {
+    display: none;
+  }
   [part="label"],
   [part="sublabel"] {
     overflow: hidden;

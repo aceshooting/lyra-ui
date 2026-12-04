@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import '../../lr-help.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 import type { LyraWidget } from './widget.class.js';
 
@@ -39,6 +40,17 @@ export const Default: Story = {
         <p style="margin: 0 0 0.5rem;">Panel body content — a chart, a table, anything.</p>
         <p style="margin: 0; color: var(--lr-color-text-quiet);">Click the chevron to collapse, or the expand icon to go fullscreen.</p>
       </div>
+    </lr-widget>
+  `,
+};
+
+export const LabelEnd: Story = {
+  name: 'label-end slot (help icon beside the title)',
+  render: () => html`
+    <lr-widget label="Requests by model" heading-level="2" expandable style="max-width: 28rem;">
+      <lr-help slot="label-end" label="About this panel">Requests over the last 7 days.</lr-help>
+      <button slot="actions">Refresh</button>
+      <div style="padding: 1rem;">Panel body.</div>
     </lr-widget>
   `,
 };

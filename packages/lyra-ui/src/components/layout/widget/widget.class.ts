@@ -198,6 +198,8 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @slot start - Optional decorative leading icon in the title row. Its flattened subtree is inert
  *   and hidden from assistive technology.
  * @slot label - Rich label content (overrides the `label` attribute).
+ * @slot label-end - Inline content right after the label text (a help icon or a badge), outside the
+ *   truncated label so a long title still ellipsizes on one row while this content stays whole.
  * @slot sublabel - Rich sublabel content (overrides the `sublabel` attribute).
  * @slot actions - Header action controls, rendered before the collapse/expand buttons.
  * @slot collapse-icon - Overrides the built-in chevron glyph inside the collapse/expand toggle
@@ -245,7 +247,9 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @csspart title - The wrapper around the label/sublabel.
  * @csspart icon - Wrapper around the `icon` slot. Hidden entirely when empty.
  * @csspart label-group - Wrapper around the label and sublabel.
+ * @csspart label-row - Row holding the label and the `label-end` slot.
  * @csspart label - The panel title text.
+ * @csspart label-end - Wrapper around the `label-end` slot. Hidden entirely when empty.
  * @csspart sublabel - The panel subtitle text.
  * @csspart actions - The wrapper around the `actions` slot.
  * @csspart view-toggles - The header toggle-button group, only rendered when `views` is non-empty.
@@ -272,6 +276,7 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @cssprop [--lr-widget-header-align-items=center] - Alignment of the header's title and controls across its flex line.
  * @cssprop [--lr-widget-label-font-size=inherit] - Header label font size.
  * @cssprop [--lr-widget-label-font-weight=var(--lr-font-weight-semibold)] - Header label font weight.
+ * @cssprop [--lr-widget-label-end-gap=var(--lr-space-xs)] - Gap between the label text and the `label-end` slot.
  * @cssprop [--lr-widget-label-white-space=nowrap] - Header label wrapping. Set to `normal` to allow multiple lines.
  * @cssprop [--lr-widget-header-padding=var(--lr-space-s) var(--lr-space-m)] - Header padding, defaulting to the size tier.
  * @cssprop [--lr-widget-body-padding=var(--lr-space-m)] - Body padding, defaulting to the size tier.
@@ -943,7 +948,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       : undefined;
     const hasSublabel = (this.sublabel ?? '').length > 0;
     const hasTitle = showLabel || hasSublabel ||
-      this.slotPresence.has('sublabel') || this.slotPresence.has('start');
+      this.slotPresence.has('sublabel') || this.slotPresence.has('start') ||
+      this.slotPresence.has('label-end');
     const views = this.views;
     const hasActions = this.slotPresence.has('actions') || views.length > 0;
     const fullscreenInset = sanitizeCssInset(this.fullscreenInset);
@@ -980,16 +986,21 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
               { part: 'icon', hidden: !this.slotPresence.has('start') },
             )}
             <div part="label-group">
-              <span
-                part="label"
-                role=${headingLevel ? 'heading' : nothing}
-                aria-level=${headingLevel ?? nothing}
-                title=${hasLabel ? this.label : nothing}
-                ?hidden=${!showLabel}
-                ><slot name="label" @slotchange=${this.onLabelSlotChange}
-                  >${this.label}</slot
-                ></span
-              >
+              <div part="label-row">
+                <span
+                  part="label"
+                  role=${headingLevel ? 'heading' : nothing}
+                  aria-level=${headingLevel ?? nothing}
+                  title=${hasLabel ? this.label : nothing}
+                  ?hidden=${!showLabel}
+                  ><slot name="label" @slotchange=${this.onLabelSlotChange}
+                    >${this.label}</slot
+                  ></span
+                >
+                <span part="label-end" ?hidden=${!this.slotPresence.has('label-end')}
+                  ><slot name="label-end"></slot
+                ></span>
+              </div>
               <span
                 part="sublabel"
                 ?hidden=${!hasSublabel && !this.slotPresence.has('sublabel')}

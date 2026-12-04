@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-card.js';
+import '../../lr-help.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = {
@@ -225,6 +226,18 @@ export const WithAllSlots: Story = {
       Body content describing the card in more detail — any content is accepted here.
       <span slot="footer" style="font-size:0.75rem; color:var(--lr-color-text-quiet);">Updated 2 days ago</span>
       <button slot="footer-actions" type="button">Open report</button>
+    </lr-card>
+  `,
+};
+
+export const LabelEnd: Story = {
+  name: 'label-end slot (help icon beside the title)',
+  render: () => html`
+    <lr-card style="max-inline-size:20rem;">
+      <span slot="header" style="font-weight:600;">Revenue</span>
+      <lr-help slot="label-end" label="About revenue">Net of refunds, per calendar month.</lr-help>
+      <button slot="header-actions" type="button">Edit</button>
+      Body content.
     </lr-card>
   `,
 };

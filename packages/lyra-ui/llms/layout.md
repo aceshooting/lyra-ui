@@ -694,7 +694,9 @@ this shadow root, so a retargeted `click` names no view. When an activation _doe
 **Slots:** default (the panel body, rendered only while `views` is empty), `start` (optional leading
 decorative icon in the title row; its flattened subtree is inert and aria-hidden), `label` (rich label content,
 overrides the `label` attribute), `sublabel` (rich sublabel content, overrides the `sublabel`
-attribute), `actions` (header action controls,
+attribute), `label-end` (inline content such as an `lr-help` or a badge right after the label text,
+outside the truncated label, so a long title ellipsizes while it stays whole; part `label-end`, row
+part `label-row`, token `--lr-widget-label-end-gap`), `actions` (header action controls,
 rendered before the collapse/expand buttons), `collapse-icon` (replaces the built-in chevron in the
 collapse toggle via native slot fallback; its assigned content is decorative, inert, and aria-hidden
 so the outer toggle remains the only action. The whole button rotates while expanded, so use a
@@ -4904,7 +4906,10 @@ external focus destination.
 **Slots:** default (the card body), `header` (vertical header content), `media` and `image` (aliases
 for media above the header vertically or at logical start horizontally), `footer` (vertical footer
 content), `header-actions` and `footer-actions` (controls aligned with those vertical sections), and
-`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically).
+`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically), and
+`label-end` (inline content such as an `lr-help` or a badge right after the header content, before the
+header actions; opens the header by itself; part `label-end`, token `--lr-card-label-end-gap`; hidden
+in the horizontal orientation).
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
 when `href` is set),
