@@ -15650,7 +15650,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "610ac568b72e1c7f3fae",
+      "fingerprint": "f529aa395e0826dddac4",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15784,7 +15784,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "cd5ca724123ce1128286",
+      "fingerprint": "6b3dd1145fdc5bb00a59",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16994,7 +16994,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "560683c92b7fefe41952",
+      "fingerprint": "f3bb4cbb7c51a401b4bc",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17011,7 +17011,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "b4f85a63a95c349e0ad2",
+      "fingerprint": "3eb42628e55e9216d3d0",
       "routes": [
         "src/localization.ts"
       ],
@@ -17444,7 +17444,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "ca2d45c1b6765c45c295",
+      "fingerprint": "4785b6489b09ef78c681",
       "routes": [
         "src/localization.ts"
       ],
@@ -23487,7 +23487,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "9fe26d7ddf2c6fefa995",
+      "fingerprint": "5263bd008df85448ae11",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
