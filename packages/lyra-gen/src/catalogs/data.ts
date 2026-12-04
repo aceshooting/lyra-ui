@@ -1,6 +1,6 @@
 import type { JsonObject, JsonValue, LyraGenComponent, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { formatTableValue, tableFormatProblem, tableNumberFormatter, tableSortValue, type TableValueFormat } from './formatting.js';
-import { numberFormatUnits } from './number-format.js';
+import { liteChartFormatProperties, numberFormat, numberFormatUnits } from './number-format.js';
 import { array, boolean, choice, count, documentation, label, number, object, scalar, string } from './shared.js';
 
 /** Canonical field names keep table rows closed while converters preserve caller column keys. */
@@ -140,5 +140,5 @@ export function dataGridProperties(props: Readonly<Record<string, JsonValue>>, c
 
 export const dataComponents: Readonly<Record<string, LyraGenComponent>> = {
   table: { tag: 'lr-table', prepareProperties: tableProperties, validateProperties: tableProblems, properties: { caption: label, columns: { ...array(column, 16), minItems: 1 } as LyraGenSchema, rows: array(tableRow, 200), loading: boolean, error: boolean, pageSize: count(100, 1), maxRows: count(200, 1) }, required: ['caption', 'columns', 'rows'], accessibleName: { required: true, properties: ['caption'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-table.js'), documentation: documentation('lr-table') },
-  chart: { tag: 'lr-lite-chart', properties: { label, description: string(1024), type: { ...choice('bar', 'line'), default: 'bar' }, labels: array(string(256), 200), datasets: array(object({ label, data: array(nullableNumber, 200) }, ['label', 'data']), 8), withLegend: boolean, withDataTable: boolean, dataTableToggle: boolean, xLabel: string(256), yLabel: string(256), maxRecords: count(200, 1), valueAxisGutter: { anyOf: [count(1024), choice('auto')] }, maxLabels: { anyOf: [count(200, 1), choice('auto')] } }, required: ['label', 'labels', 'datasets'], accessibleName: { required: true, properties: ['label'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-lite-chart.js'), documentation: documentation('lr-lite-chart') },
+  chart: { tag: 'lr-lite-chart', hostProperties: ['formatter'], prepareProperties: liteChartFormatProperties, properties: { label, format: numberFormat, description: string(1024), type: { ...choice('bar', 'line'), default: 'bar' }, labels: array(string(256), 200), datasets: array(object({ label, data: array(nullableNumber, 200) }, ['label', 'data']), 8), withLegend: boolean, withDataTable: boolean, dataTableToggle: boolean, xLabel: string(256), yLabel: string(256), maxRecords: count(200, 1), valueAxisGutter: { anyOf: [count(1024), choice('auto')] }, maxLabels: { anyOf: [count(200, 1), choice('auto')] } }, required: ['label', 'labels', 'datasets'], accessibleName: { required: true, properties: ['label'] }, minimumBlockSize: '12rem', load: () => import('@aceshooting/lyra-ui/components/lr-lite-chart.js'), documentation: documentation('lr-lite-chart') },
 };

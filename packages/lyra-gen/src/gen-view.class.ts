@@ -18,7 +18,7 @@ import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
-import { numberFormatOptions } from './catalogs/number-format.js';
+import { numberFormatter } from './catalogs/number-format.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
 
 export type LyraGenViewStatus = 'empty' | 'loading' | 'ready' | 'error' | 'interrupted';
@@ -187,7 +187,7 @@ const computedFormatters = new WeakMap<LyraGenNumberFormat, { readonly locale: s
 const formatComputed = (format: LyraGenNumberFormat, value: number, locale: string): string | undefined => {
   let cached = computedFormatters.get(format);
   if (cached?.locale !== locale) {
-    try { cached = { locale, format: new Intl.NumberFormat(locale, numberFormatOptions(format as unknown as Readonly<Record<string, JsonValue>>)).format }; }
+    try { cached = { locale, format: numberFormatter(format as unknown as Readonly<Record<string, JsonValue>>, locale) }; }
     catch { return undefined; }
     computedFormatters.set(format, cached);
   }

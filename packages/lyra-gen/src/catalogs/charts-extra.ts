@@ -32,6 +32,7 @@ const trackerColors: readonly string[] = Object.freeze(['brand', 'success', 'war
 
 const radialProperties = (maxSeries: number): Readonly<Record<string, LyraGenSchema>> => ({
   ...chartText,
+  format: numberFormat,
   labels: categories(50),
   datasets: minItems(array(series(50), maxSeries), 1),
   withoutLegend: boolean,
@@ -39,6 +40,7 @@ const radialProperties = (maxSeries: number): Readonly<Record<string, LyraGenSch
 });
 const barProperties: Readonly<Record<string, LyraGenSchema>> = {
   ...chartText,
+  format: numberFormat,
   labels: categories(100),
   datasets: minItems(array(series(100, { stack: string(64) }), 8), 1),
   stacked: boolean,
@@ -52,7 +54,7 @@ const barProperties: Readonly<Record<string, LyraGenSchema>> = {
 const barListItem = object({ key: identity, label: string(256), value: number, variant }, ['label', 'value']);
 const radialBarSegment = object({ label: string(256), value: number, max: quantity, variant }, ['label', 'value']);
 
-const horizontal = (props: Readonly<Record<string, JsonValue>>): Readonly<Record<string, unknown>> => ({ ...props, indexAxis: 'y' });
+const horizontal = (props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> => ({ ...numberFormatProperties(props, context), indexAxis: 'y' });
 
 const bubblePoint = object({ x: number, y: number, r: { type: 'number', minimum: 0, maximum: 100 }, label: string(256) }, ['x', 'y', 'r']);
 const trackerCategory = object({ id: identity, color: choice(...trackerColors), label }, ['id', 'color']);
@@ -64,6 +66,8 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'donut-chart': {
     tag: 'lr-doughnut-chart',
     properties: radialProperties(4),
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -75,6 +79,8 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'radial-chart': {
     tag: 'lr-polar-area-chart',
     properties: radialProperties(1),
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -85,7 +91,9 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'radial-bar': {
     tag: 'lr-radial-bar',
-    properties: { label, segments: minItems(array(radialBarSegment, 10), 1), withLegend: boolean, max: quantity },
+    properties: { label, format: numberFormat, segments: minItems(array(radialBarSegment, 10), 1), withLegend: boolean, max: quantity },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'segments'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '12rem',
@@ -96,7 +104,9 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'radar-chart': {
     tag: 'lr-radar-chart',
-    properties: { ...chartText, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean }), 8), 1), min: number, max: number, withoutLegend: boolean },
+    properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean }), 8), 1), min: number, max: number, withoutLegend: boolean },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -110,7 +120,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
     properties: barProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
-    hostProperties: ['indexAxis'],
+    hostProperties: ['indexAxis', 'valueFormatter'],
     prepareProperties: horizontal,
     minimumBlockSize: '14rem',
     useWhen: 'Compare up to 8 series across at most 100 categories with long names as horizontal bars, optionally stacked.',
@@ -146,7 +156,9 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'category-bar': {
     tag: 'lr-category-bar',
-    properties: { label, values: minItems(array(quantity, 12), 1), variants: array(variant, 12), marker: quantity, withLabels: boolean },
+    properties: { label, format: numberFormat, values: minItems(array(quantity, 12), 1), variants: array(variant, 12), marker: quantity, withLabels: boolean },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'values'],
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Show consecutive ranges of one scale (for example score bands) as a segmented bar, each range as wide as its value, with an optional marker pointing at a value on that scale.',
@@ -166,7 +178,9 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   chord: {
     tag: 'lr-chord',
-    properties: { ...chartText, entities: minItems(array(chordEntity, 32), 2), matrix: minItems(array(array(quantity, 32), 32), 2) },
+    properties: { ...chartText, format: numberFormat, entities: minItems(array(chordEntity, 32), 2), matrix: minItems(array(array(quantity, 32), 32), 2) },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'entities', 'matrix'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '16rem',

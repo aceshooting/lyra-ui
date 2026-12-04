@@ -1,4 +1,4 @@
-import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
+import { gaugeFormatProperties, numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import { columnFormat, dataGridProperties, tableProblems } from './data.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
@@ -29,11 +29,13 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   'tile-map': {
     tag: 'lr-tile-map',
     properties: {
-      label, valueLabel: string(128), layout: choice('europe', 'world', 'us-states'), withDataTable: boolean,
+      label, format: numberFormat, valueLabel: string(128), layout: choice('europe', 'world', 'us-states'), withDataTable: boolean,
       regions: array(object({ code: string(12), value: number, label: string(256) }, ['code', 'value']), 256),
       tiles: { type: 'object', properties: {}, additionalProperties: { type: 'array', items: count(63), minItems: 2, maxItems: 2 }, maxProperties: 256, propertyNames: { maxLength: 12 } },
     },
     required: ['label', 'regions'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Compare regional values on equal-sized tiles without geometry or a basemap. Supply country codes, US postal state codes, or a custom code-to-grid-position record.',
     examples: [example('regional-volume', 'tile-map', { label: 'Regional orders', regions: [{ code: 'DE', value: 32 }, { code: 'FR', value: 24 }] })],
@@ -42,8 +44,9 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   },
   gauge: {
     tag: 'lr-gauge',
-    properties: { label, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8), showThresholds: boolean, target: number, targetKind: choice('neutral', 'floor', 'ceiling') },
+    properties: { label, format: numberFormat, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8), showThresholds: boolean, target: number, targetKind: choice('neutral', 'floor', 'ceiling') },
     required: ['label', 'value'],
+    prepareProperties: gaugeFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',
     useWhen: 'Show one measured value against a known range, optionally coloured by up to 8 thresholds; target marks a goal, floor or ceiling on a linear track.',
@@ -65,8 +68,10 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   'progress-ring': progress('lr-progress-ring', 'Show completion of one bounded task compactly as a ring.', { label: 'Sync progress', value: 3, max: 4 }),
   'budget-meter': {
     tag: 'lr-budget-meter',
-    properties: { label, used: number, limit: number, unit: string(64), frame, size },
+    properties: { label, format: numberFormat, used: number, limit: number, unit: string(64), frame, size },
     required: ['label', 'used', 'limit'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Show consumption of a quota or budget against its limit.',
     examples: [example('quota', 'budget-meter', { label: 'Monthly storage', used: 42, limit: 100, unit: 'GB' })],
@@ -75,8 +80,10 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   },
   'number-ticker': {
     tag: 'lr-number-ticker',
-    properties: { value: number, startValue: number, type: choice('decimal', 'currency', 'percent'), currency: { type: 'string', minLength: 3, maxLength: 3 }, currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'), minimumFractionDigits: count(20), maximumFractionDigits: count(20), withoutGrouping: boolean, duration: count(10000) },
+    properties: { format: numberFormat, value: number, startValue: number, type: choice('decimal', 'currency', 'percent'), currency: { type: 'string', minLength: 3, maxLength: 3 }, currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'), minimumFractionDigits: count(20), maximumFractionDigits: count(20), withoutGrouping: boolean, duration: count(10000) },
     required: ['value'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     useWhen: 'Show one headline number that counts to its new value; motion stops under reduced motion.',
     examples: [example('revenue', 'number-ticker', { value: 1250000, type: 'currency', currency: 'EUR' })],
     load: () => import('@aceshooting/lyra-ui/components/lr-number-ticker.js'),
@@ -84,8 +91,10 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   },
   funnel: {
     tag: 'lr-funnel',
-    properties: { label, stages: { ...array(funnelStage, 12), minItems: 1 } as LyraGenSchema, comparison: array(funnelStage, 12), comparisonLabel: string(256), withoutDropoff: boolean, sharePrecision: count(3) },
+    properties: { label, format: numberFormat, stages: { ...array(funnelStage, 12), minItems: 1 } as LyraGenSchema, comparison: array(funnelStage, 12), comparisonLabel: string(256), withoutDropoff: boolean, sharePrecision: count(3) },
     required: ['label', 'stages'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '10rem',
     useWhen: 'Show how a count narrows across up to 12 ordered stages, optionally against a comparison period.',
@@ -119,8 +128,8 @@ const metricRowRole: LyraGenComponent = {
   children: ['stat'],
   useWhen: 'Place equally sized KPI cards across a responsive metric strip.',
   examples: [{ id: 'metrics', type: 'metric-row', children: [
-    example('requests', 'stat', { label: 'Requests', value: '1,204' }),
-    example('errors', 'stat', { label: 'Errors', value: '12' }),
+    example('requests', 'stat', { label: 'Requests', value: 1204 }),
+    example('errors', 'stat', { label: 'Error rate', value: 0.012, format: { style: 'percent', maximumFractionDigits: 1 } }),
   ] }],
 };
 
@@ -233,8 +242,10 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   },
   'series-chart': {
     tag: 'lr-chart',
-    properties: { label, description: string(1024), type: { ...choice('line', 'bar', 'pie', 'doughnut', 'radar', 'polarArea'), default: 'bar' }, labels: array(string(256), 200), datasets: { ...array(series, 8), minItems: 1 } as LyraGenSchema, stacked: boolean, area: boolean, indexAxis: choice('x', 'y'), scaleType: choice('linear', 'logarithmic'), xLabel: string(256), yLabel: string(256), y2Label: string(256), min: number, max: number, withDataTable: boolean, dataTableToggle: boolean, withoutLegend: boolean, grid: choice('x', 'y', 'both', 'none') },
+    properties: { label, format: numberFormat, description: string(1024), type: { ...choice('line', 'bar', 'pie', 'doughnut', 'radar', 'polarArea'), default: 'bar' }, labels: array(string(256), 200), datasets: { ...array(series, 8), minItems: 1 } as LyraGenSchema, stacked: boolean, area: boolean, indexAxis: choice('x', 'y'), scaleType: choice('linear', 'logarithmic'), xLabel: string(256), yLabel: string(256), y2Label: string(256), min: number, max: number, withDataTable: boolean, dataTableToggle: boolean, withoutLegend: boolean, grid: choice('x', 'y', 'both', 'none') },
     required: ['label', 'labels', 'datasets'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show up to 8 series over at most 200 categories when chart needs more: area, stacked, horizontal, pie, radar or a second axis.',
@@ -258,8 +269,10 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   },
   sankey: {
     tag: 'lr-sankey',
-    properties: { label, description: string(1024), nodes: { ...array(object({ id: identity, label }, ['id', 'label']), 50), minItems: 2 } as LyraGenSchema, links: { ...array(object({ source: identity, target: identity, value: number, label: string(256) }, ['source', 'target', 'value']), 200), minItems: 1 } as LyraGenSchema, withDataTable: boolean, dataTableToggle: boolean },
+    properties: { label, format: numberFormat, description: string(1024), nodes: { ...array(object({ id: identity, label }, ['id', 'label']), 50), minItems: 2 } as LyraGenSchema, links: { ...array(object({ source: identity, target: identity, value: number, label: string(256) }, ['source', 'target', 'value']), 200), minItems: 1 } as LyraGenSchema, withDataTable: boolean, dataTableToggle: boolean },
     required: ['label', 'nodes', 'links'],
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show weighted flows between up to 50 named stages, such as traffic sources to outcomes.',
@@ -293,6 +306,8 @@ function timeRangeProperties(props: Readonly<Record<string, JsonValue>>, context
   const { format, ...rest } = props;
   if (format === undefined) return rest;
   const kind = (format as { readonly kind?: unknown }).kind;
+  // A number format (with style) shares the numeric adapters; a date format (with kind) labels epoch milliseconds.
+  if (kind === undefined) return numberFormatProperties(props, context);
   const formatter = new Intl.DateTimeFormat(context?.locale ?? 'und', kind === 'datetime' ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' });
   return { ...rest, valueFormatter: (value: number): string => Number.isFinite(value) && Math.abs(value) <= 8.64e15 ? formatter.format(value) : '' };
 }
@@ -306,6 +321,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     tag: 'lr-heatmap',
     properties: {
       label,
+      format: numberFormat,
       description: string(1024),
       valueLabel: string(256),
       data: object({ kind: choice('matrix'), rowLabels: array(string(256), 50), colLabels: array(string(256), 50), values: array(array(number, 50), 50) }, ['kind', 'rowLabels', 'colLabels', 'values']),
@@ -323,6 +339,8 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     },
     required: ['label', 'data'],
     bindings: { selectedCell: cellSelection },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show a value over two categorical axes (at most 50 by 50), such as load by weekday and hour.',
@@ -349,7 +367,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
   'time-range': {
     tag: 'lr-time-range',
-    properties: { min: epochOrNumber, max: epochOrNumber, start: epochOrNumber, end: epochOrNumber, step: number, startLabel: label, endLabel: label, format: rangeFormat },
+    properties: { min: epochOrNumber, max: epochOrNumber, start: epochOrNumber, end: epochOrNumber, step: number, startLabel: label, endLabel: label, format: { anyOf: [rangeFormat, numberFormat] } as LyraGenSchema },
     required: ['startLabel', 'endLabel'],
     accessibleName: { required: true, properties: ['startLabel'] },
     bindings: { start: { event: 'lr-input', property: 'start' }, end: { event: 'lr-input', property: 'end' } },

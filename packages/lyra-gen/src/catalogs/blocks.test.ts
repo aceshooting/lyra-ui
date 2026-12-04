@@ -39,7 +39,7 @@ test('kpi-row expands to a row of stats with deterministic ids', () => {
   assert.equal(node.id, 'k');
   assert.equal(node.type, 'row');
   assert.deepEqual(node.children?.map(child => child.id), ['k--0', 'k--1']);
-  assert.deepEqual(node.children?.[0], { id: 'k--0', type: 'stat', props: { label: 'Revenue', value: '1200', deltaPercent: 4.5 } });
+  assert.deepEqual(node.children?.[0], { id: 'k--0', type: 'stat', props: { label: 'Revenue', value: 1200, deltaPercent: 4.5 } });
   assert.deepEqual(node.children?.[1]?.props, { label: 'Churn', value: '2.1%', caption: 'Monthly', goodDirection: 'down' });
 });
 

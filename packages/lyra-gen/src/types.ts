@@ -170,12 +170,17 @@ export interface LyraGenComputation {
   readonly format?: LyraGenNumberFormat;
 }
 /**
- * A bounded `Intl.NumberFormat` subset. `currency` (ISO 4217) belongs only to the currency style and
- * `unit`/`unitDisplay` only to the unit style; `percent` expects a ratio (0.25 shows 25%).
+ * The shared bounded number format of every numeric role, computation and `stat`: an
+ * `Intl.NumberFormat` subset plus two clock styles. `currency` (ISO 4217) and `currencyDisplay`
+ * belong only to the currency style and `unit`/`unitDisplay` to the unit style; `percent` expects a
+ * ratio (0.25 shows 25%). `time` shows a fractional `unit` (hour by default; hour, minute or second)
+ * as a locale clock time of day, and `duration` shows it as an elapsed span (unit millisecond to day)
+ * styled by `unitDisplay`.
  */
 export interface LyraGenNumberFormat {
-  readonly style: 'decimal' | 'currency' | 'percent' | 'unit';
+  readonly style: 'decimal' | 'currency' | 'percent' | 'unit' | 'time' | 'duration';
   readonly currency?: string;
+  readonly currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name';
   readonly unit?: 'percent' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year' | 'millisecond' | 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte' | 'terabyte' | 'meter' | 'kilometer' | 'mile' | 'kilogram' | 'gram' | 'celsius' | 'fahrenheit' | 'liter';
   readonly unitDisplay?: 'short' | 'long' | 'narrow';
   /** 0 to 20. */
@@ -183,6 +188,8 @@ export interface LyraGenNumberFormat {
   /** 0 to 20; a value below `minimumFractionDigits` rises to it. */
   readonly maximumFractionDigits?: number;
   readonly notation?: 'standard' | 'compact';
+  /** Time style only: 12-hour or 24-hour clock, otherwise the locale's own. */
+  readonly hourCycle?: 'h12' | 'h23';
 }
 export interface LyraGenNodeAccessibility {
   readonly label?: string;

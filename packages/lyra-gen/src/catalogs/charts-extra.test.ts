@@ -36,7 +36,7 @@ test('the roles compose into the dashboard overlay without collisions', () => {
 
 test('bar profiles pin the horizontal index axis through the trusted adapter', () => {
   const horizontal = chartExtraRoles['horizontal-bar']!;
-  assert.deepEqual(horizontal.hostProperties, ['indexAxis']);
+  assert.deepEqual(horizontal.hostProperties, ['indexAxis', 'valueFormatter']);
   assert.deepEqual(horizontal.prepareProperties!({ label: 'Load', labels: ['a'], datasets: one as JsonValue }), { label: 'Load', labels: ['a'], datasets: one, indexAxis: 'y' });
   assert.equal(chartExtraRoles['bar-list']!.tag, 'lr-bar-list');
   const listProps = { label: 'Top', items: [{ label: 'First', value: 12 }] };

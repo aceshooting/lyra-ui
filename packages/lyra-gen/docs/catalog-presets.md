@@ -180,7 +180,7 @@ use it only to compare variants of the same content). The full dashboard overlay
 
 | Role | Props | Expands to |
 | --- | --- | --- |
-| `kpi-row` | `items`: 1-6 of `label`, `value` (string or number), optional `caption`, `deltaPercent`, `goodDirection` (`up`/`down`) | `row` of `stat`, children `<id>--<index>` |
+| `kpi-row` | `items`: 1-6 of `label`, `value` (number or string), optional `format` (number format), `caption`, `deltaPercent`, `goodDirection` (`up`/`down`) | `row` of `stat`, children `<id>--<index>` |
 | `comparison` | `caption`, optional `rowLabel` (first column header, default: the `caption`), `columns`: 2-6 labels, `rows`: 1-50 of `label` and `values` (one scalar per column) | `table`; column keys `c0` (row label), `c1`... |
 | `steps` | `label`, `items`: 1-12 of `label`, optional `description`; optional zero-based `current` | read-only `stepper` (`lr-stepper`); earlier steps completed, later pending |
 
@@ -228,8 +228,8 @@ track on narrow boards. Set the span when building the document for a wide chart
 const board = {
   id: 'activity', type: 'board', children: [
     { id: 'metrics', type: 'metric-row', children: [
-      { id: 'visits', type: 'stat', props: { label: 'Visits', value: '1,204' } },
-      { id: 'alerts', type: 'stat', props: { label: 'Alerts', value: '6' } },
+      { id: 'visits', type: 'stat', props: { label: 'Visits', value: 1204 } },
+      { id: 'alerts', type: 'stat', props: { label: 'Alerts', value: 6 } },
     ] },
     { id: 'latest', type: 'panel', props: { label: 'Latest activity', span: 2 },
       children: [{ id: 'activity-note', type: 'text', text: 'Traffic increased this week.' }] },
@@ -262,13 +262,30 @@ returns the same role for a host-assembled catalog.
 | Technical answers | `code-block`, `json-viewer` (bounded JSON), `diff-view`, `test-results`, `trace-tree`, `span-waterfall` (500 spans) |
 | Structure and statistics | `accordion` with `accordion-item`, read-only `tree` (three levels), `box-plot`, `histogram` (2000 values), `scatter-chart` (1000 points per series) |
 
-The `bar-list`, `treemap` and `slider` roles accept a declarative `format` object. Set
-`style` to `decimal`, `currency`, `percent` or `unit`. For example,
-`"format": {"style":"currency","currency":"EUR","maximumFractionDigits":0}` displays
-whole euros in the view's locale. Unit formats require a supported `unit` and accept
-`unitDisplay`. Percent uses fractions (0.25 displays as 25% in English). Set
-`notation` to `compact` for abbreviated magnitudes. Numeric row values stay available for
-ranking and layout. The adapter supplies the display callback.
+One number-format vocabulary reaches every numeric role. `stat` (and the `kpi-row` items that
+expand into it), `series-chart`, `chart`, `donut-chart`, `radial-chart`, `radar-chart`,
+`horizontal-bar`, `bar-list`, `treemap`, `sankey`, `chord`, `funnel`, `tile-map`, `heatmap`,
+`radial-bar`, `category-bar`, `gauge`, `budget-meter`, `number-ticker`, `time-range`, `slider` and a
+computation's `format` all accept the same declarative `format` object, shown in the view's locale on
+axes, tooltips, legends, data tables and spoken values wherever the element has a value formatter
+(`gauge` fills `valueText` from its `value` unless the node sets its own; `chart` keeps the legend
+total the element's own). Set `style` to `decimal`, `currency`, `percent`, `unit`, `time` or
+`duration`. For example, `"format": {"style":"currency","currency":"EUR","maximumFractionDigits":0}`
+displays whole euros. Currency formats take a `currency` and optionally `currencyDisplay` (`symbol`,
+`narrowSymbol`, `code`, `name`); unit formats require a supported `unit` and accept `unitDisplay`.
+Percent uses fractions (0.25 displays as 25% in English). Set `notation` to `compact` for
+abbreviated magnitudes. `time` shows a fractional `unit` (`hour` by default, or `minute`/`second`) as a
+clock time of day (8.5 hours reads 8:30 AM in English and 08:30 in German; `hourCycle` `h12` or `h23`
+overrides the locale; values wrap every 24 hours), and `duration` shows it as an elapsed span (`unit`
+`millisecond` to `day`; 2.5 hours reads 2 hr 30 min, `unitDisplay` `short`, `long` or `narrow`), using
+`Intl.DurationFormat` where available. Numeric values stay raw for ranking and layout; the adapter
+supplies the display callback. Static Lit export keeps nodes without a format and rejects nodes
+that need the host locale.
+
+`stat` and `kpi-row` values may be numbers: the view's locale formats them (digit grouping, numerals,
+currency) with the optional `format`, and when rounding or compact notation hides digits the full
+value (to 12 places) becomes the stat's `exactValue` reveal. String values still render as written,
+so stored boards keep working.
 
 To filter a generated grid as the user types, give a `search` node
 `props: { label: 'Filter rows', withoutMode: true }` and `bindings: { query: '/filter' }`.

@@ -101,15 +101,31 @@ const adapterProperties = new Set(['map.choropleth']);
 /** Properties typed `unknown` that accept any JSON; the schema checks above already bound depth, keys, items and strings. */
 const jsonDataProperties = new Set(['json-viewer.data', 'geojson.data']);
 /** Generated-only inputs a reviewed adapter consumes and replaces with host properties; proven by running the adapter. */
-const adapterInputs = new Map(['slider', 'bar-list', 'treemap'].map(role => [`${role}.format`, component => {
+/** The element property each role's shared `format` becomes; every other role gets a host-owned `valueFormatter`. */
+const formatTargets = { chart: 'formatter', gauge: 'valueText', stat: 'value' };
+const formatRoles = ['slider', 'bar-list', 'treemap', 'stat', 'chart', 'series-chart', 'donut-chart', 'radial-chart', 'radar-chart', 'horizontal-bar', 'sankey', 'chord', 'funnel',
+  'tile-map', 'heatmap', 'radial-bar', 'category-bar', 'gauge', 'budget-meter', 'number-ticker', 'time-range'];
+const adapterInputs = new Map(formatRoles.map(role => [`${role}.format`, component => {
   const property = `${role}.format`;
-  assert.ok(component.hostProperties.includes('valueFormatter'), `${property}: formatter must be host-owned`);
-  const prepared = component.prepareProperties({ label: 'Proof', format: { style: 'unit', unit: 'percent' } }, { locale: 'en' });
+  const target = formatTargets[role] ?? 'valueFormatter';
+  const base = role === 'gauge' || role === 'stat' ? { label: 'Proof', value: 80 } : { label: 'Proof' };
+  const prepared = component.prepareProperties({ ...base, format: { style: 'unit', unit: 'percent' } }, { locale: 'en' });
   assert.equal(Object.hasOwn(prepared, 'format'), false, `${property}: adapter must consume the generated format`);
-  assert.equal(prepared.valueFormatter(80, 'value'), '80%', `${property}: adapter formats through Intl`);
-  assert.throws(() => component.prepareProperties({ label: 'Proof', format: { style: 'currency' } }, { locale: 'en' }), `${property}: currency needs a currency`);
+  const shown = prepared[target];
+  if (typeof shown === 'function') {
+    assert.ok(component.hostProperties.includes(target), `${property}: formatter must be host-owned`);
+    assert.equal(role === 'chart' ? shown({ value: 80, surface: 'tick' }) : shown(80, 'value'), '80%', `${property}: adapter formats through Intl`);
+  } else assert.equal(shown, '80%', `${property}: adapter formats through Intl`);
+  assert.throws(() => component.prepareProperties({ ...base, format: { style: 'currency' } }, { locale: 'en' }), `${property}: currency needs a currency`);
   return { property, mode: 'adapter-input' };
 }]));
+// A stat takes a number as well as stored text; its adapter shows either as the element's string value.
+adapterInputs.set('stat.value', component => {
+  assert.deepEqual(component.properties.value.anyOf.map(entry => entry.type), ['string', 'number']);
+  assert.equal(component.prepareProperties({ label: 'Proof', value: '12' }, { locale: 'en' }).value, '12');
+  assert.equal(component.prepareProperties({ label: 'Proof', value: 1234.5 }, { locale: 'en' }).value, '1,234.5');
+  return { property: 'stat.value', mode: 'adapter-input' };
+});
 // The renderer consumes this closed layout vocabulary before assigning widget properties.
 adapterInputs.set('panel.span', component => {
   assert.equal(component.tag, 'lr-widget');

@@ -2,6 +2,7 @@ import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView
 import { validateView } from './runtime.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
+import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
 
 export interface DashboardPublicComponent {
   readonly tag: string;
@@ -83,7 +84,10 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     if ((preparesTable || preparesGrid) && Array.isArray(node.props?.['columns']) && node.props['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
     // The date adapter is pure JSON in and out, so its output exports as literal properties.
     const preparesDate = component.prepareProperties === formatDateProperties;
-    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate) return error(path, 'This trusted property adapter has no qualified static export.');
+    // A number-format adapter changes nothing until a node sets a format (or gives a stat a number).
+    const preparesFormat = component.prepareProperties !== undefined && formatAdapters.has(component.prepareProperties);
+    if (preparesFormat && (node.props?.['format'] !== undefined || (component.prepareProperties === statFormatProperties && typeof node.props?.['value'] === 'number'))) return error(path, 'Number formats and numeric stat values require a host locale and cannot be statically exported.');
+    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat) return error(path, 'This trusted property adapter has no qualified static export.');
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {

@@ -102,7 +102,7 @@
     {
       "version": "v0.9.1",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v0.9.1/lyra-reviewed/1",
-      "artifactSha256": "12057a789366cacfeaea71df7e7e73a989f07416ad8d2b2754bf6045ce98a548",
+      "artifactSha256": "d58ee75a441c55bec3d8b6b48b0c435fa02f3a21829bb913d0237e1a9f5b1b24",
       "components": 28,
       "cases": [
         {
@@ -477,7 +477,7 @@
     {
       "version": "v1.0-candidate",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v1.0-candidate/lyra-reviewed/1",
-      "artifactSha256": "d221c457115812186b486731795f9581e14324692ea34260eb80b39bcb22a630",
+      "artifactSha256": "f008419b2aadc6fdd9587dcdcc8b5cde0847faf224fa2c5e251a64333ea7f48a",
       "components": 28,
       "cases": [
         {

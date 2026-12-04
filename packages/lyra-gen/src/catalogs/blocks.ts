@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { array, choice, count, deltaPercent, documentation, goodDirection, label, number, object, scalar, string } from './shared.js';
+import { numberFormat } from './number-format.js';
 
 /** Primitive roles a base catalog must already define before composite answer blocks can expand into them. */
 const expandsInto = Object.freeze(['row', 'stat', 'table'] as const);
@@ -8,6 +9,7 @@ const stepStates = ['pending', 'current', 'completed', 'error'] as const;
 const kpiItem = object({
   label,
   value: { anyOf: [string(256), number] } as LyraGenSchema,
+  format: numberFormat,
   caption: string(512),
   deltaPercent,
   goodDirection,
@@ -27,8 +29,8 @@ export function expandKpiRow(node: LyraGenNode): LyraGenNode {
     id: node.id, type: 'row', ...carry(node),
     children: items.map((entry, index): LyraGenNode => {
       const item = record(entry);
-      const props: Record<string, JsonValue> = { label: item['label'] ?? '', value: String(item['value'] ?? '') };
-      for (const key of ['caption', 'deltaPercent', 'goodDirection'] as const) if (item[key] !== undefined) props[key] = item[key]!;
+      const props: Record<string, JsonValue> = { label: item['label'] ?? '', value: typeof item['value'] === 'number' ? item['value'] : String(item['value'] ?? '') };
+      for (const key of ['format', 'caption', 'deltaPercent', 'goodDirection'] as const) if (item[key] !== undefined) props[key] = item[key]!;
       return { id: `${node.id}--${index}`, type: 'stat', props };
     }),
   };
@@ -111,8 +113,8 @@ const blocks: Readonly<Record<string, LyraGenComponent>> = {
     required: ['items'],
     expand: expandKpiRow,
     description: 'Composite block: one row of 1-6 labelled metrics. Always expanded into a row of stat roles.',
-    useWhen: 'Summarise 1-6 headline metrics, optionally with a percentage change and whether up or down is good.',
-    examples: [blockExamples('kpis', 'kpi-row', { items: [{ label: 'Revenue', value: '1.2M', deltaPercent: 4.5 }, { label: 'Churn', value: '2.1%', deltaPercent: -0.4, goodDirection: 'down', caption: 'Monthly' }] })],
+    useWhen: 'Summarise 1-6 headline metrics, optionally with a percentage change and whether up or down is good. Give each value as a number with an optional format, never pre-formatted text.',
+    examples: [blockExamples('kpis', 'kpi-row', { items: [{ label: 'Revenue', value: 1200000, format: { style: 'decimal', notation: 'compact', maximumFractionDigits: 1 }, deltaPercent: 4.5 }, { label: 'Churn', value: 0.021, format: { style: 'percent', maximumFractionDigits: 1 }, deltaPercent: -0.4, goodDirection: 'down', caption: 'Monthly' }] })],
   },
   comparison: {
     tag: 'div',

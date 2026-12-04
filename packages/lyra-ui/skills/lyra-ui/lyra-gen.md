@@ -76,7 +76,7 @@ not replay an old value over newer edits. A node's `reads` shows owned state in 
 property (slider value driving a gauge) without a new revision, and `liveReads` shows host-published
 `.liveData` (streamed metrics) the same way. For what-if math, `computes` mixes references and literal
 `{ value }` entries in one argument array (`multiply`, `divide`, `percentOf`, `round`, `clamp`, `sum`
-built-ins), and a computation `format` (number-format shape) shows the result as localized text. `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
+built-ins), and a computation `format` (number-format shape) shows the result as localized text. One number-format object (`style` decimal, currency, percent, unit, time or duration) is the `format` of `stat` and `kpi-row` values (send numbers, never formatted strings) and of every numeric role (charts, sankey, funnel, gauge, heatmap, ...). `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
 live-dashboard roles (a titled `panel` card readers can maximize and restore, its maximize and
 collapse controls set only by `dashboardCatalog(base, { panel })`; gauge, sparkline, progress, funnel, tabs, timeline, series-chart, treemap,
 sankey, heatmap, data-grid, time-range, filter-bar and more); `mapCatalog(base, { mapStyle })` adds a

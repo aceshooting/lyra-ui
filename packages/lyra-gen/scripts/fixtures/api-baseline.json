@@ -139,7 +139,6 @@
         "expandTemplate": "templates.d.ts#expandTemplate",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
-        "exportCatalogRootSchema": "prompts.d.ts#exportCatalogRootSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
         "exportExampleLibrary": "examples.d.ts#exportExampleLibrary",
         "exportLyraTemplate": "export.d.ts#exportLyraTemplate",
@@ -161,7 +160,6 @@
         "IslandProgressiveOptions": "islands.d.ts#IslandProgressiveOptions",
         "IslandResult": "islands.d.ts#IslandResult",
         "isRepairableDiagnostic": "repair.d.ts#isRepairableDiagnostic",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
         "isSafeKey": "schema.d.ts#isSafeKey",
         "JsonObject": "types.d.ts#JsonObject",
         "JsonPrimitive": "types.d.ts#JsonPrimitive",
@@ -188,11 +186,9 @@
         "LyraGenAnswerMigrationStep": "answer-migrations.d.ts#LyraGenAnswerMigrationStep",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
-        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
-        "LyraGenCatalogRoleListOptions": "prompts.d.ts#LyraGenCatalogRoleListOptions",
         "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
         "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenChatAsk": "chat.d.ts#LyraGenChatAsk",
@@ -206,7 +202,6 @@
         "LyraGenChatStatus": "chat.d.ts#LyraGenChatStatus",
         "LyraGenChatStrings": "chat.d.ts#LyraGenChatStrings",
         "LyraGenChatSuggestion": "chat.d.ts#LyraGenChatSuggestion",
-        "LyraGenChildLimit": "types.d.ts#LyraGenChildLimit",
         "LyraGenColumnType": "converters.d.ts#LyraGenColumnType",
         "LyraGenCompletedView": "recovery.d.ts#LyraGenCompletedView",
         "LyraGenCompletionOptions": "recovery.d.ts#LyraGenCompletionOptions",
@@ -237,12 +232,12 @@
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
         "LyraGenMcpAppResource": "catalogs/mcp.d.ts#LyraGenMcpAppResource",
-        "LyraGenMediaAsset": "catalogs/answers-media.d.ts#LyraGenMediaAsset",
         "LyraGenMediaOptions": "catalogs/answers-media.d.ts#LyraGenMediaOptions",
         "LyraGenMigratedAnswer": "answer-migrations.d.ts#LyraGenMigratedAnswer",
         "LyraGenModelContext": "model-context.d.ts#LyraGenModelContext",
@@ -250,6 +245,7 @@
         "LyraGenModelContextOptions": "model-context.d.ts#LyraGenModelContextOptions",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
@@ -258,7 +254,6 @@
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
-        "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
         "LyraGenQueryDefinition": "types.d.ts#LyraGenQueryDefinition",
         "LyraGenRecoveryMode": "types.d.ts#LyraGenRecoveryMode",
@@ -277,7 +272,6 @@
         "LyraGenRepairWorkflowOptions": "repair-workflow.d.ts#LyraGenRepairWorkflowOptions",
         "LyraGenRepeat": "types.d.ts#LyraGenRepeat",
         "LyraGenResult": "types.d.ts#LyraGenResult",
-        "LyraGenRootSchemaOptions": "prompts.d.ts#LyraGenRootSchemaOptions",
         "LyraGenSchema": "types.d.ts#LyraGenSchema",
         "LyraGenSchemaProfile": "prompts.d.ts#LyraGenSchemaProfile",
         "LyraGenSelectedExample": "examples.d.ts#LyraGenSelectedExample",
@@ -301,7 +295,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
-        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -566,7 +560,6 @@
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
         "LyraGenMcpAppResource": "catalogs/mcp.d.ts#LyraGenMcpAppResource",
-        "LyraGenMediaAsset": "catalogs/answers-media.d.ts#LyraGenMediaAsset",
         "LyraGenMediaOptions": "catalogs/answers-media.d.ts#LyraGenMediaOptions",
         "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
         "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
@@ -613,7 +606,6 @@
       "exports": {
         "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
         "isContentUrlProperty": "content-policy.d.ts#isContentUrlProperty",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
         "snapshotFieldPolicy": "content-policy.d.ts#snapshotFieldPolicy",
         "validateContentProperties": "content-policy.d.ts#validateContentProperties",
         "validateFieldPurpose": "content-policy.d.ts#validateFieldPurpose",
@@ -857,6 +849,7 @@
       "profile": "supported",
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
+        "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
         "LyraGenQueryProvider": "gen-view.class.d.ts#LyraGenQueryProvider",
         "LyraGenQueryRequest": "gen-view.class.d.ts#LyraGenQueryRequest",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
@@ -875,6 +868,7 @@
       "profile": "supported",
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
+        "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
         "LyraGenStateChange": "gen-view.class.d.ts#LyraGenStateChange",
         "LyraGenViewElement": "gen-view.class.d.ts#LyraGenViewElement",
@@ -1013,7 +1007,6 @@
         "expandTemplate": "templates.d.ts#expandTemplate",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
-        "exportCatalogRootSchema": "prompts.d.ts#exportCatalogRootSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
         "exportExampleLibrary": "examples.d.ts#exportExampleLibrary",
         "exportLyraTemplate": "export.d.ts#exportLyraTemplate",
@@ -1035,7 +1028,6 @@
         "IslandProgressiveOptions": "islands.d.ts#IslandProgressiveOptions",
         "IslandResult": "islands.d.ts#IslandResult",
         "isRepairableDiagnostic": "repair.d.ts#isRepairableDiagnostic",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
         "isSafeKey": "schema.d.ts#isSafeKey",
         "JsonObject": "types.d.ts#JsonObject",
         "JsonPrimitive": "types.d.ts#JsonPrimitive",
@@ -1062,11 +1054,9 @@
         "LyraGenAnswerMigrationStep": "answer-migrations.d.ts#LyraGenAnswerMigrationStep",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
-        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
-        "LyraGenCatalogRoleListOptions": "prompts.d.ts#LyraGenCatalogRoleListOptions",
         "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
         "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenChatAsk": "chat.d.ts#LyraGenChatAsk",
@@ -1080,7 +1070,6 @@
         "LyraGenChatStatus": "chat.d.ts#LyraGenChatStatus",
         "LyraGenChatStrings": "chat.d.ts#LyraGenChatStrings",
         "LyraGenChatSuggestion": "chat.d.ts#LyraGenChatSuggestion",
-        "LyraGenChildLimit": "types.d.ts#LyraGenChildLimit",
         "LyraGenColumnType": "converters.d.ts#LyraGenColumnType",
         "LyraGenCompletedView": "recovery.d.ts#LyraGenCompletedView",
         "LyraGenCompletionOptions": "recovery.d.ts#LyraGenCompletionOptions",
@@ -1111,12 +1100,12 @@
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
         "LyraGenMcpAppResource": "catalogs/mcp.d.ts#LyraGenMcpAppResource",
-        "LyraGenMediaAsset": "catalogs/answers-media.d.ts#LyraGenMediaAsset",
         "LyraGenMediaOptions": "catalogs/answers-media.d.ts#LyraGenMediaOptions",
         "LyraGenMigratedAnswer": "answer-migrations.d.ts#LyraGenMigratedAnswer",
         "LyraGenModelContext": "model-context.d.ts#LyraGenModelContext",
@@ -1124,6 +1113,7 @@
         "LyraGenModelContextOptions": "model-context.d.ts#LyraGenModelContextOptions",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
@@ -1132,7 +1122,6 @@
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
-        "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
         "LyraGenQueryDefinition": "types.d.ts#LyraGenQueryDefinition",
         "LyraGenRecoveryMode": "types.d.ts#LyraGenRecoveryMode",
@@ -1151,7 +1140,6 @@
         "LyraGenRepairWorkflowOptions": "repair-workflow.d.ts#LyraGenRepairWorkflowOptions",
         "LyraGenRepeat": "types.d.ts#LyraGenRepeat",
         "LyraGenResult": "types.d.ts#LyraGenResult",
-        "LyraGenRootSchemaOptions": "prompts.d.ts#LyraGenRootSchemaOptions",
         "LyraGenSchema": "types.d.ts#LyraGenSchema",
         "LyraGenSchemaProfile": "prompts.d.ts#LyraGenSchemaProfile",
         "LyraGenSelectedExample": "examples.d.ts#LyraGenSelectedExample",
@@ -1175,7 +1163,7 @@
         "LyraGenValueRef": "types.d.ts#LyraGenValueRef",
         "LyraGenView": "types.d.ts#LyraGenView",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
-        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "MARKUP_LIMITS": "parser.d.ts#MARKUP_LIMITS",
         "MarkupElementReader": "parser.d.ts#MarkupElementReader",
@@ -1480,19 +1468,15 @@
         "describeCatalogRole": "prompts.d.ts#describeCatalogRole",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
-        "exportCatalogRootSchema": "prompts.d.ts#exportCatalogRootSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
         "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
-        "LyraGenCatalogRoleListOptions": "prompts.d.ts#LyraGenCatalogRoleListOptions",
         "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
         "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
-        "LyraGenPromptOutput": "prompts.d.ts#LyraGenPromptOutput",
         "LyraGenPromptProfile": "prompts.d.ts#LyraGenPromptProfile",
         "LyraGenRefinementPromptOptions": "prompts.d.ts#LyraGenRefinementPromptOptions",
-        "LyraGenRootSchemaOptions": "prompts.d.ts#LyraGenRootSchemaOptions",
         "LyraGenSchemaProfile": "prompts.d.ts#LyraGenSchemaProfile"
       },
       "globals": [
@@ -1507,14 +1491,12 @@
         "createAiSdkTool": "provider-tools.d.ts#createAiSdkTool",
         "createAnthropicTool": "provider-tools.d.ts#createAnthropicTool",
         "createOpenAiTool": "provider-tools.d.ts#createOpenAiTool",
-        "createViewFromRoot": "provider-tools.d.ts#createViewFromRoot",
         "estimatePromptTokens": "provider-tools.d.ts#estimatePromptTokens",
         "LyraGenAiSdkTool": "provider-tools.d.ts#LyraGenAiSdkTool",
         "LyraGenAnthropicTool": "provider-tools.d.ts#LyraGenAnthropicTool",
         "LyraGenOpenAiTool": "provider-tools.d.ts#LyraGenOpenAiTool",
         "LyraGenOpenAiToolOptions": "provider-tools.d.ts#LyraGenOpenAiToolOptions",
-        "LyraGenProviderToolOptions": "provider-tools.d.ts#LyraGenProviderToolOptions",
-        "LyraGenViewEnvelope": "provider-tools.d.ts#LyraGenViewEnvelope"
+        "LyraGenProviderToolOptions": "provider-tools.d.ts#LyraGenProviderToolOptions"
       },
       "globals": [
         "provider-tools.d.ts#global"
@@ -1623,7 +1605,7 @@
         "LyraGenSurfaceState": "runtime.d.ts#LyraGenSurfaceState",
         "LyraGenValidationOptions": "runtime.d.ts#LyraGenValidationOptions",
         "LyraGenViewChanges": "runtime.d.ts#LyraGenViewChanges",
-        "LyraGenViewValidationOptions": "runtime.d.ts#LyraGenViewValidationOptions",
+        "LyraGenViewStateSource": "runtime.d.ts#LyraGenViewStateSource",
         "reconcileSurfaceState": "runtime.d.ts#reconcileSurfaceState",
         "REPAIRABLE_DIAGNOSTIC_CODES": "runtime.d.ts#REPAIRABLE_DIAGNOSTIC_CODES",
         "restoreSnapshot": "runtime.d.ts#restoreSnapshot",
@@ -1770,10 +1752,8 @@
         "LyraGenActionDefinition": "types.d.ts#LyraGenActionDefinition",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
-        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
-        "LyraGenChildLimit": "types.d.ts#LyraGenChildLimit",
         "LyraGenComponent": "types.d.ts#LyraGenComponent",
         "LyraGenComputation": "types.d.ts#LyraGenComputation",
         "LyraGenCondition": "types.d.ts#LyraGenCondition",
@@ -1785,9 +1765,11 @@
         "LyraGenFieldPurpose": "types.d.ts#LyraGenFieldPurpose",
         "LyraGenIsolation": "types.d.ts#LyraGenIsolation",
         "LyraGenLimits": "types.d.ts#LyraGenLimits",
+        "LyraGenLiteralArgument": "types.d.ts#LyraGenLiteralArgument",
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenQueryDefinition": "types.d.ts#LyraGenQueryDefinition",
         "LyraGenRecoveryMode": "types.d.ts#LyraGenRecoveryMode",
         "LyraGenRepeat": "types.d.ts#LyraGenRepeat",
@@ -2167,7 +2149,7 @@
       "profile": "supported"
     },
     "catalog.d.ts#global": {
-      "hash": "8430209a1b464db4b10ce8a672897de63c72416e75f4454ee62f4becf8849b52",
+      "hash": "115d7b2f90510c93c3381dd6b7c623dc6234af4f36cd01c53175bd00b87ea38c",
       "profile": "supported"
     },
     "catalog.d.ts#initialCatalog": {
@@ -2214,12 +2196,8 @@
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
     },
-    "catalogs/answers-media.d.ts#LyraGenMediaAsset": {
-      "hash": "844aa30217b6f9d1bea240f98f883e7814ad0fd331861b51f60cc50f5fef2634",
-      "profile": "supported"
-    },
     "catalogs/answers-media.d.ts#LyraGenMediaOptions": {
-      "hash": "eea41fe99b21d0c3cf7ce5246c526e53b5a047d65088799834ceecb690df2e27",
+      "hash": "808f6b16db35a76c3f459e83b36fc8bab0c4005bd0292c1bf21db7e15b11a3aa",
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#dashboardPanelRole": {
@@ -2255,11 +2233,11 @@
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#LyraGenMcpAppOptions": {
-      "hash": "e3a173a3325fe6c8630473f73a18c3d578e8437a3b59311e8a70d50869673108",
+      "hash": "a19423c605a8598e6822084e68242e979c3190c85f53bd79d59bb9796cb6bbf1",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#LyraGenMcpAppResource": {
-      "hash": "79dfd6300e523976e22225e70a7497c5ac412f7385cfd35413a94f19d353f2be",
+      "hash": "5e982077c6665b56a88eea49c9326e7ef2ad2f35aa56870888443b212daa4a54",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#mcpToolCallAction": {
@@ -2344,10 +2322,6 @@
     },
     "content-policy.d.ts#isContentUrlProperty": {
       "hash": "7ae23656450fd77f4453c290f0b4dce5d7cf8234cf42462e3a10bcd6465ffc43",
-      "profile": "supported"
-    },
-    "content-policy.d.ts#isReviewedUrl": {
-      "hash": "0905b3ae68b29ab0e79ed6efa7ff6cab0c49189dd03bee06445fa23c812c847d",
       "profile": "supported"
     },
     "content-policy.d.ts#snapshotFieldPolicy": {
@@ -2503,7 +2477,7 @@
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanWarning": {
-      "hash": "2dcc946fd2cea71673f8e06b3b054b3c526c17686f181ee02443c02d1837683f",
+      "hash": "bd03f470f56957416ddf70c59470c013d90de10d146ea3e0d3ee666c9621ad1b",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#planDashboard": {
@@ -2599,7 +2573,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#exportViewData": {
-      "hash": "cacae51221979c2046b89d6d75ea963363261e4d2ff8cc11b4fa28360aecfe17",
+      "hash": "06a2dec5c04aa6fd7eccbc7af57adf08770b307a326098ad7520a7f94ecbb9f2",
       "profile": "supported"
     },
     "data-export.d.ts#global": {
@@ -2870,6 +2844,10 @@
       "hash": "398e036434d14d46631394d029fe6b66a4c7fc8c2cc213c630d1d64198637b33",
       "profile": "supported"
     },
+    "gen-view.class.d.ts#LyraGenErrorDetail": {
+      "hash": "e3adc389a03f6bb2c7de2b86da9a62bcc33cf983634036e57744ad5ef60f9b05",
+      "profile": "supported"
+    },
     "gen-view.class.d.ts#LyraGenQueryProvider": {
       "hash": "12239d54fb743940850937e33fc3dd1f75f3d2aa096bb20369aa0922122c0673",
       "profile": "supported"
@@ -2887,11 +2865,11 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "5285eac8687b60d6e6317ef225887b797d1f36084fb34ad1f028fee4b7395a7e",
+      "hash": "ef1444dc90b4fc1982b1c9cca4c958f85230612605201c896400a4bd7d2f66d7",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
-      "hash": "c7cfc2e1a0ad671905b3472058298bddf24a52d6852a080f709732445a27019a",
+      "hash": "66f83f80c821ad3644aa2859cbcf803a910fc2cb7db3d3025d3cca6622e6fb03",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewStatus": {
@@ -2899,7 +2877,7 @@
       "profile": "supported"
     },
     "gen-view.d.ts#global": {
-      "hash": "523272246cf0358e811528b5e89768cb926c07b230e22323b2640ad4a0b5c2e7",
+      "hash": "6af18151ea59398d430204b9a8c21ea5297381d7dea8f6053f625da4b9b40c43",
       "profile": "supported"
     },
     "index.d.ts#global": {
@@ -3131,7 +3109,7 @@
       "profile": "supported"
     },
     "model-context.d.ts#createModelContext": {
-      "hash": "68db7ebdd16d4c30d0f49441a91660e2e2ec5d45bdcf2ad80b7a77cac58db8c2",
+      "hash": "5d805ca7e89b7fba20219ff4e4b8e0959c19e21569514df5702db2096ad487b1",
       "profile": "supported"
     },
     "model-context.d.ts#global": {
@@ -3398,10 +3376,6 @@
       "hash": "d57fd5fc4ff79e30c3e8087c08798189cba1d35fd76518435018ec26bf64304f",
       "profile": "supported"
     },
-    "prompts.d.ts#exportCatalogRootSchema": {
-      "hash": "6199bd0383564d49dddfefd4c4b54ec48ed77e5f96c66a5f653f4a8e87f9cfdd",
-      "profile": "supported"
-    },
     "prompts.d.ts#exportCatalogSchemaForProfile": {
       "hash": "237dab94c32e57c71b16ae144395a3a3fa54a7b1481a5f1401be2a9bbd3e317d",
       "profile": "supported"
@@ -3411,11 +3385,7 @@
       "profile": "supported"
     },
     "prompts.d.ts#listCatalogRoles": {
-      "hash": "b2af28c5ab74bfba351b07df6a14e8780c22721b1ba7c2014c49e46a6ac5e954",
-      "profile": "supported"
-    },
-    "prompts.d.ts#LyraGenCatalogRoleListOptions": {
-      "hash": "8168a7762e435c9b5ac2e92879dfc4c6fecd69dd221098fb54ca34980f7a9708",
+      "hash": "9ca37db1101721d2c81976398298da0afc197ad4e49b103f7e9b24129b46b1b2",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenCatalogRoleOptions": {
@@ -3423,7 +3393,7 @@
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenCatalogRoleSummary": {
-      "hash": "21fa77fc97a6635d8e032d572343e0f5b90c63ce415283b6efbd0e5026154c5d",
+      "hash": "8ccc4ebdba8fbc762449fcbab7aaa76fe4d8851f1d83505d56cca3a78acb17ac",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenJsonSchemaOptions": {
@@ -3435,11 +3405,7 @@
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOptions": {
-      "hash": "73ac2db519ab099e49e3b2b8b70d8667548a26dfa510d96f8a166a114f8a022e",
-      "profile": "supported"
-    },
-    "prompts.d.ts#LyraGenPromptOutput": {
-      "hash": "ac2a5097c1b0282fd95710aa15f26252ea56d9738670c1a910bf4557e6b844cf",
+      "hash": "24009d0550b43492cd2110281e0b59dfedf41d4ee5f2e0c618792efcf364bace",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptProfile": {
@@ -3448,10 +3414,6 @@
     },
     "prompts.d.ts#LyraGenRefinementPromptOptions": {
       "hash": "3a6ef531b071ac2f62d1f8381a165e01f20ea057581b82bd92efff2259c5d635",
-      "profile": "supported"
-    },
-    "prompts.d.ts#LyraGenRootSchemaOptions": {
-      "hash": "678a0ecda706a7a07e8dd67a065d0b1e853f66ffba6e10c97738b3fd51d25d15",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenSchemaProfile": {
@@ -3468,10 +3430,6 @@
     },
     "provider-tools.d.ts#createOpenAiTool": {
       "hash": "737455536529d1f0b3bbf1b09006fee9573f9919735cc26667e41bc4b3a8f44b",
-      "profile": "supported"
-    },
-    "provider-tools.d.ts#createViewFromRoot": {
-      "hash": "7d72c0b4ed5026081ad6a36830ea034221af69d7e743c1d5ea30e3b151ab834d",
       "profile": "supported"
     },
     "provider-tools.d.ts#estimatePromptTokens": {
@@ -3499,11 +3457,7 @@
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenProviderToolOptions": {
-      "hash": "2f24847f22e214b0cb2ae70a437b4e8aa2db2cb0c75cec18b12a998aa29360dd",
-      "profile": "supported"
-    },
-    "provider-tools.d.ts#LyraGenViewEnvelope": {
-      "hash": "579092271f567e692a3796a62c2d6b54c2708af8b080db94522688ea2c99e3f7",
+      "hash": "0d7b1037f1b25138324e13f9766f1cc578119d5ff34b654e1137e338a1a62717",
       "profile": "supported"
     },
     "recovery.d.ts#completeJsonView": {
@@ -3726,8 +3680,8 @@
       "hash": "71f442bb0f7ef94e3336ac0d07faf46b6d7f13378b2b575aca45225d5ad84297",
       "profile": "supported"
     },
-    "runtime.d.ts#LyraGenViewValidationOptions": {
-      "hash": "6e1ffb4f9efb6ab3c985fb6420fcae3a30da4ababb7bc706280df6f5a9f7d6ae",
+    "runtime.d.ts#LyraGenViewStateSource": {
+      "hash": "a2165b3d8c822b9a015e6801be52c8d66f12dbf155377ce0a19cf0843213cde7",
       "profile": "supported"
     },
     "runtime.d.ts#reconcileSurfaceState": {
@@ -3747,7 +3701,7 @@
       "profile": "supported"
     },
     "runtime.d.ts#validateView": {
-      "hash": "c5e28e7aeeec3d20834390bba8e286f59c6a617094cb816a3b52da051d36dc7d",
+      "hash": "83fa7132fa7782cdd6eba2bc12123cfc54b8eaeca4f01e2dc8a2ddcf4a892b49",
       "profile": "supported"
     },
     "schema.d.ts#DEFAULT_LIMITS": {
@@ -4051,7 +4005,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenAccessibleName": {
-      "hash": "8aeb958eb04ac2d2bf689fc8a8dd8e25eeabed4ba4346af16ade364f4cd35a30",
+      "hash": "14fcec6196eabde820f55756b7da556d43a518c85afac834576d666c24d62074",
       "profile": "supported"
     },
     "types.d.ts#LyraGenAction": {
@@ -4071,11 +4025,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenBindingDefinition": {
-      "hash": "77c3af7d410ca2b7cc1a08bf50f1fd9a399dce47bdbbe9a39d8159937d6c8f6d",
-      "profile": "supported"
-    },
-    "types.d.ts#LyraGenBindingKind": {
-      "hash": "4dbb53b3ab54018ac26ed5d4db8c1a1f6c1e50ddf51805ccca277177e76d4ac9",
+      "hash": "220837256427f3f26a7cf3e3e2b171821f3e465ed8c279b8e0cbcb53b01458fb",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCatalog": {
@@ -4086,16 +4036,12 @@
       "hash": "414664c1199970ce55fbb6389d52735d54c7f9c6a1830be4242d7b8b6d2d8ea7",
       "profile": "supported"
     },
-    "types.d.ts#LyraGenChildLimit": {
-      "hash": "432efb4821f3b295c54da885e9eddfcbf6d446e47fa1b17ce7101ef0b61717bf",
-      "profile": "supported"
-    },
     "types.d.ts#LyraGenComponent": {
-      "hash": "3d3ebaacff1478278d56ba039e9dce3d27a7ed3ced2c0436c55c37688a1813ad",
+      "hash": "a6180f65cced0849da4f94474e154bb021ef5b394ddd5a06377c33da731c94d0",
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {
-      "hash": "505818ab06e05b7d62dd77fce1174079c4a2048ebb54b4fad916284b6da958fe",
+      "hash": "7394ca9265726e8350d3af775dd7f06c927a9d51c2121902ca6afab025a9893a",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCondition": {
@@ -4134,6 +4080,10 @@
       "hash": "d5ad738d1e8bac2cd98cff72a08cc2fdf03d1953c55fe09b192c64b553190ef9",
       "profile": "supported"
     },
+    "types.d.ts#LyraGenLiteralArgument": {
+      "hash": "181e0e36ffca36c3666247e45d33dcbc79024d324605636afb50314e793b3151",
+      "profile": "supported"
+    },
     "types.d.ts#LyraGenMapSchema": {
       "hash": "6e34bda9cbb517e517a073eb30e1cbbeb0fdf13fa01d3f8a0c9161c4b728bbaa",
       "profile": "supported"
@@ -4144,6 +4094,10 @@
     },
     "types.d.ts#LyraGenNodeAccessibility": {
       "hash": "1899a0947d42170e350ba8f50d3b1ebd54e9da41642896e5c4979aaba727ed1e",
+      "profile": "supported"
+    },
+    "types.d.ts#LyraGenNumberFormat": {
+      "hash": "0698b4bcbde5199e11d8a8f64db1406c721c7a7dbfa9d1fd213ff0872905a858",
       "profile": "supported"
     },
     "types.d.ts#LyraGenQueryDefinition": {
@@ -4175,11 +4129,11 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenUrlSink": {
-      "hash": "61ba70c6f2c6126ac3c70b66df6e0bedb08d8de8dd966e35ec0cccd0eb1e0db2",
+      "hash": "15275ac474399b86e07be0967824c9bff9ce51cc148a596cfabdd9936ed67d84",
       "profile": "supported"
     },
     "types.d.ts#LyraGenValidationResult": {
-      "hash": "60c0319bf087e8b43387cb1d249064764f4572c4cf4a2bdad2946185d417fee7",
+      "hash": "fb7a0b39dc558bb38818010c24066b570c3eee75dfb799a6e8d4c0f7e6d5d8af",
       "profile": "supported"
     },
     "types.d.ts#LyraGenValueRef": {

@@ -5,28 +5,52 @@ export const numberFormatUnits = ['percent', 'second', 'minute', 'hour', 'day', 
   'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'meter', 'kilometer', 'mile', 'kilogram', 'gram',
   'celsius', 'fahrenheit', 'liter'] as const;
 
+/** The `unit` of a `time` format: what one step of the numeric value means. */
+const clockUnits: ReadonlySet<string> = new Set(['hour', 'minute', 'second']);
+/** The `unit` of a `duration` format. */
+const durationUnits: ReadonlySet<string> = new Set(['millisecond', 'second', 'minute', 'hour', 'day']);
+const unitMilliseconds: Readonly<Record<string, number>> = { millisecond: 1, second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000 };
+
+/**
+ * The one number-format vocabulary every numeric role, computation and `stat` shares. `time` shows a
+ * fractional `unit` (hour by default) as a clock time of day; `duration` shows it as an elapsed span.
+ */
 export const numberFormat: LyraGenSchema = object({
-  style: choice('decimal', 'currency', 'percent', 'unit'),
+  style: choice('decimal', 'currency', 'percent', 'unit', 'time', 'duration'),
   currency: { type: 'string', minLength: 3, maxLength: 3 },
+  currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'),
   unit: choice(...numberFormatUnits),
   unitDisplay: choice('short', 'long', 'narrow'),
   minimumFractionDigits: count(20),
   maximumFractionDigits: count(20),
   notation: choice('standard', 'compact'),
+  hourCycle: choice('h12', 'h23'),
 }, ['style']);
 
 /** Why a schema-valid number format contradicts itself, or `undefined`. */
 export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>): string | undefined {
-  if ((format['style'] === 'currency') !== (format['currency'] !== undefined)) return 'Currency formats need a currency, and only currency formats take one.';
+  const style = format['style'];
+  if ((style === 'currency') !== (format['currency'] !== undefined)) return 'Currency formats need a currency, and only currency formats take one.';
   if (typeof format['currency'] === 'string' && !/^[A-Za-z]{3}$/u.test(format['currency'])) return 'A currency is a three-letter ISO 4217 code.';
-  if ((format['style'] === 'unit') !== (format['unit'] !== undefined) || (format['unitDisplay'] !== undefined && format['style'] !== 'unit')) return 'Unit formats need a unit, and only unit formats take unit or unitDisplay.';
+  if (format['currencyDisplay'] !== undefined && style !== 'currency') return 'Only currency formats take currencyDisplay.';
+  const clock = style === 'time';
+  const duration = style === 'duration';
+  if (clock || duration) {
+    const unit = format['unit'];
+    if (unit !== undefined && !(clock ? clockUnits : durationUnits).has(unit as string)) return clock ? 'Time formats take unit hour, minute or second.' : 'Duration formats take unit millisecond, second, minute, hour or day.';
+    if (format['unitDisplay'] !== undefined && clock) return 'Time formats take no unitDisplay.';
+  } else if ((style === 'unit') !== (format['unit'] !== undefined) || (format['unitDisplay'] !== undefined && style !== 'unit')) {
+    return 'Unit formats need a unit, and only unit formats take unit or unitDisplay.';
+  }
+  if (format['hourCycle'] !== undefined && !clock) return 'Only time formats take hourCycle.';
   return undefined;
 }
 
 /** `Intl.NumberFormat` options of a validated number format; a maximum below the minimum rises to it. */
 export function numberFormatOptions(format: Readonly<Record<string, JsonValue>>): Intl.NumberFormatOptions {
-  const options = format as Intl.NumberFormatOptions;
-  return { ...options, ...(options.maximumFractionDigits === undefined ? {} : {
+  const { hourCycle: _hourCycle, ...rest } = format;
+  const options = rest as Intl.NumberFormatOptions;
+  return { ...options, ...(options.currency === undefined ? {} : { currency: options.currency.toUpperCase() }), ...(options.maximumFractionDigits === undefined ? {} : {
     maximumFractionDigits: Math.max(options.maximumFractionDigits, options.minimumFractionDigits ?? 0),
   }) };
 }
@@ -42,26 +66,136 @@ export function numberFormatProblems(props: Readonly<Record<string, JsonValue>>)
   if (options['style'] === 'currency' && options['currency'] === undefined) return [{ path: '/format', message: 'A currency format needs a currency.', hint: 'Add "currency" with a three-letter ISO 4217 code such as "EUR", or use another style.' }];
   if (options['style'] !== 'currency' && options['currency'] !== undefined) return [{ path: '/format/currency', message: 'Only a currency format accepts a currency.', hint: 'Set "style": "currency", or remove "currency".' }];
   if (options['currency'] !== undefined && !isCurrencyCode(options['currency'])) return [{ path: '/format/currency', message: 'A currency is a three-letter ISO 4217 code.', hint: 'Use a code such as "EUR", "USD" or "JPY".' }];
+  if (options['style'] === 'time' || options['style'] === 'duration') {
+    const problem = numberFormatProblem(options);
+    return problem === undefined ? [] : [{ path: '/format', message: problem }];
+  }
   if (options['style'] === 'unit' && options['unit'] === undefined) return [{ path: '/format', message: 'A unit format needs a unit.', hint: 'Add "unit", such as "kilometer" or "percent", or use another style.' }];
   if (options['style'] !== 'unit' && options['unit'] !== undefined) return [{ path: '/format/unit', message: 'Only a unit format accepts a unit.', hint: 'Set "style": "unit", or remove "unit".' }];
-  return [];
+  const problem = numberFormatProblem(options);
+  return problem === undefined ? [] : [{ path: '/format', message: problem }];
 }
 
-/** Convert validated JSON into a host-owned formatter in the generated view's locale. */
+interface DurationFormatLike { format(duration: Readonly<Record<string, number>>): string }
+type DurationFormatConstructor = new (locale: string, options: { readonly style: string }) => DurationFormatLike;
+
+/** The fields a duration of each input unit shows, largest first and ending at its precision: 2.5 hours reads 2 hr 30 min. */
+const durationFields: Readonly<Record<string, readonly string[]>> = {
+  day: ['day', 'hour'],
+  hour: ['hour', 'minute'],
+  minute: ['hour', 'minute', 'second'],
+  second: ['hour', 'minute', 'second'],
+  millisecond: ['hour', 'minute', 'second', 'millisecond'],
+};
+
+function clockFormatter(format: Readonly<Record<string, JsonValue>>, locale: string): (value: number) => string {
+  const unit = (format['unit'] as string | undefined) ?? 'hour';
+  const step = unit === 'second' ? 1000 : 60_000;
+  const intl = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', ...(unit === 'second' ? { second: '2-digit' } : {}),
+    ...(format['hourCycle'] === undefined ? {} : { hourCycle: format['hourCycle'] as 'h12' | 'h23' }) });
+  return value => {
+    if (!Number.isFinite(value)) return String(value);
+    const day = unitMilliseconds['day']!;
+    // A clock repeats every day, so 25 reads as 01:00 and -1 as 23:00.
+    const milliseconds = (((Math.round(value * unitMilliseconds[unit]! / step) * step) % day) + day) % day;
+    return intl.format(new Date(milliseconds));
+  };
+}
+
+function durationFormatter(format: Readonly<Record<string, JsonValue>>, locale: string): (value: number) => string {
+  const unit = (format['unit'] as string | undefined) ?? 'hour';
+  const display = (format['unitDisplay'] as 'short' | 'long' | 'narrow' | undefined) ?? 'short';
+  const fields = durationFields[unit]!;
+  const smallest = fields[fields.length - 1]!;
+  const step = unitMilliseconds[smallest]!;
+  const spans = fields.map(field => ({ field, size: unitMilliseconds[field]! }));
+  const DurationFormat = (Intl as unknown as { readonly DurationFormat?: DurationFormatConstructor }).DurationFormat;
+  const native = DurationFormat ? new DurationFormat(locale, { style: display }) : undefined;
+  const list = new Intl.ListFormat(locale, { type: 'unit', style: display });
+  const minus = new Intl.NumberFormat(locale).formatToParts(-1).find(part => part.type === 'minusSign')?.value ?? '-';
+  return value => {
+    if (!Number.isFinite(value)) return String(value);
+    let remainder = Math.round(Math.abs(value) * unitMilliseconds[unit]! / step) * step;
+    const parts: Record<string, number> = {};
+    for (const { field, size } of spans) { parts[`${field}s`] = Math.floor(remainder / size); remainder -= (parts[`${field}s`] as number) * size; }
+    const present = spans.filter(({ field }) => parts[`${field}s`] !== 0);
+    const shown = present.length ? present : [spans[spans.length - 1]!];
+    const sign = value < 0 && present.length ? minus : '';
+    if (native && present.length) return sign + native.format(parts);
+    const unitFormats = shown.map(({ field }) => new Intl.NumberFormat(locale, { style: 'unit', unit: field, unitDisplay: display }).format(parts[`${field}s`] as number));
+    return sign + list.format(unitFormats);
+  };
+}
+
+/**
+ * Locale-bound formatter of a validated number format. It throws a `TypeError` for a format whose
+ * fields contradict each other, so a bad format fails the view instead of showing wrong text.
+ */
+export function numberFormatter(format: Readonly<Record<string, JsonValue>>, locale: string): (value: number) => string {
+  const problem = numberFormatProblem(format);
+  if (problem !== undefined) throw new TypeError(problem);
+  if (format['style'] === 'time') return clockFormatter(format, locale);
+  if (format['style'] === 'duration') return durationFormatter(format, locale);
+  return new Intl.NumberFormat(locale, numberFormatOptions(format)).format;
+}
+
+/** A number's display text with every digit kept (to 12 places) so a rounded or compact display can reveal its exact value. */
+export function exactNumberText(format: Readonly<Record<string, JsonValue>> | undefined, value: number, locale: string): string {
+  const options = format === undefined ? {} : numberFormatOptions(format);
+  return new Intl.NumberFormat(locale, { ...options, notation: 'standard', minimumFractionDigits: undefined, maximumFractionDigits: 12 }).format(value);
+}
+
+/** The view locale a role adapter formats in; `und` keeps an unlocalized context deterministic. */
+const localeOf = (context?: { readonly locale: string }): string => context?.locale ?? 'und';
+
+/** Convert a validated `format` into the element's host-owned `valueFormatter` in the generated view's locale. */
 export function numberFormatProperties(
   props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string },
 ): Readonly<Record<string, unknown>> {
   const { format, ...rest } = props;
   if (format === undefined) return rest;
-  const problem = numberFormatProblems(props)[0];
-  if (problem) throw new TypeError(problem.message);
-  const options = format as Intl.NumberFormatOptions;
-  const formatter = new Intl.NumberFormat(context?.locale ?? 'und', {
-    ...options,
-    ...(options.currency === undefined ? {} : { currency: options.currency.toUpperCase() }),
-    ...(options.maximumFractionDigits === undefined ? {} : {
-      maximumFractionDigits: Math.max(options.maximumFractionDigits, options.minimumFractionDigits ?? 0),
-    }),
-  });
-  return { ...rest, valueFormatter: formatter.format };
+  return { ...rest, valueFormatter: numberFormatter(format as Readonly<Record<string, JsonValue>>, localeOf(context)) };
 }
+
+/** `lr-lite-chart` takes one context formatter; the legend total stays the element's own. */
+export function liteChartFormatProperties(
+  props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string },
+): Readonly<Record<string, unknown>> {
+  const { format, ...rest } = props;
+  if (format === undefined) return rest;
+  const display = numberFormatter(format as Readonly<Record<string, JsonValue>>, localeOf(context));
+  return { ...rest, formatter: (shown: { readonly value: number; readonly surface: string }): string | undefined => shown.surface === 'legend' ? undefined : display(shown.value) };
+}
+
+/** `lr-gauge` shows `valueText` verbatim: a format fills it from `value` unless the node sets its own text. */
+export function gaugeFormatProperties(
+  props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string },
+): Readonly<Record<string, unknown>> {
+  const { format, ...rest } = props;
+  if (format === undefined) return rest;
+  const display = numberFormatter(format as Readonly<Record<string, JsonValue>>, localeOf(context));
+  return typeof rest['valueText'] === 'string' || typeof rest['value'] !== 'number' ? rest : { ...rest, valueText: display(rest['value']) };
+}
+
+/**
+ * `lr-stat` shows `value` as text: a numeric value (with or without a `format`) becomes localized
+ * text and, when rounding or compact notation hides digits, its exact value joins as `exactValue`.
+ * String values pass through as written.
+ */
+export function statFormatProperties(
+  props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string },
+): Readonly<Record<string, unknown>> {
+  const { format, value, ...rest } = props;
+  const spec = format as Readonly<Record<string, JsonValue>> | undefined;
+  if (typeof value !== 'number') {
+    if (spec !== undefined) numberFormatter(spec, localeOf(context));
+    return { ...rest, ...(value === undefined ? {} : { value }) };
+  }
+  const locale = localeOf(context);
+  const text = spec === undefined ? new Intl.NumberFormat(locale).format(value) : numberFormatter(spec, locale)(value);
+  const exact = spec === undefined || (spec['style'] !== 'time' && spec['style'] !== 'duration') ? exactNumberText(spec, value, locale) : undefined;
+  return { ...rest, value: text, ...(exact !== undefined && exact !== text && Number.isFinite(value) ? { exactValue: exact } : {}) };
+}
+
+/** Adapters that leave a node unchanged without a `format`, so static export keeps those nodes. */
+export const formatAdapters: ReadonlySet<unknown> = new Set([numberFormatProperties, liteChartFormatProperties, gaugeFormatProperties, statFormatProperties]);

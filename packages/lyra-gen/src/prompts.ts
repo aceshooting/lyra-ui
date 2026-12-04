@@ -354,7 +354,7 @@ const DEFAULT_NUMBER_BOUND = 1e12;
 const RENDERER_ONLY_MEMBERS = new Set(['documentation', 'tag', 'minimumBlockSize', 'optionalChildren']);
 const NODE_MEMBERS = 'id,type,props?,text?,children?,slot?,bindings?,reads?,liveReads?,dataQuery?,repeat?,itemReads?,visible?,checks?,computes?,a11y?,action?';
 const CONTENT_RULES = 'Use plain text. Never emit HTML, URLs, JavaScript, CSS, imports, handlers or invented component roles. Actions use host-declared names and payloads; bindings write and reads display local-state JSON Pointers (a bound selection prop writes what the reader picked, for other nodes to filter by); a read must address a path some binding in the view owns; liveReads shows a host-published live-data pointer the host documents; dataQuery names a declared query (paramReads take owned state) and liveReads then read its result; repeat renders its one child per item of an array with itemReads relative to the item; visible and checks are conditions {source: state|live|item, pointer, op, value}; computes {fn, arg, format?} calls a host function by name on references and {value} literals; format (a number format with style) displays a numeric result.';
-const VALUE_RULES = 'Keep source numbers as finite JSON numbers and dates as unambiguous ISO 8601 strings; the host locale formats display values. Never replace source numbers with locale-formatted strings. Write prose in the requested content language, which can differ from the host locale.';
+const VALUE_RULES = 'Keep source numbers as finite JSON numbers and dates as unambiguous ISO 8601 strings; the host locale formats display values. Never replace source numbers with locale-formatted strings: give a role its format property (numberFormat, as {$ref} or in the shared listing) to show currency, percent, unit, time or duration. Write prose in the requested content language, which can differ from the host locale.';
 const BOUND_RULES = 'Respect every schema bound. Objects accept only their listed properties unless additionalProperties gives a value schema; a number with no minimum or maximum stays within -1e12..1e12. Request a supported subset when this catalog cannot express the task. Runtime validation remains required.';
 const SIGNATURE_LEGEND = 'Notation: role(prop:type, ...) lists the props a node may set. ! required, @ supplies the accessible name (one @ source is required), ~ bindable, key? optional object member; str(min..max) length, num and int(min..max) range (a missing side is -1e12 or 1e12), T[min..max] item count, a|b enum, A | B alternatives, {k:T} closed object, {[key str(..n) xmin..max]:T} open map, =v default, "..." note. Flags: text (text content, text@ names it), children:roles or any, slots:names, events:names, purpose:field purpose; -- when to use. En names a repeated enum.';
 
@@ -408,6 +408,28 @@ function compactArtifact(artifact: JsonObject, examples: boolean | ReadonlySet<s
   return result;
 }
 
+/**
+ * Spell the shared number format once. Every role property whose schema is that format becomes
+ * `{"$ref":"numberFormat"}` and the schema moves to a top-level `shared` member, as long as at least
+ * two properties use it.
+ */
+function shareNumberFormat(artifact: JsonObject): JsonObject {
+  const shared = compactSchema(stable(numberFormat));
+  const text = JSON.stringify(shared);
+  const components = artifact['components'] as JsonObject;
+  let uses = 0;
+  const swapped = Object.fromEntries(Object.entries(components).map(([role, value]) => {
+    const component = value as JsonObject;
+    const properties = (component['properties'] ?? {}) as JsonObject;
+    return [role, { ...component, properties: Object.fromEntries(Object.entries(properties).map(([name, property]) => {
+      if (JSON.stringify(property) !== text) return [name, property];
+      uses += 1;
+      return [name, { $ref: 'numberFormat' }];
+    })) }];
+  }));
+  return uses < 2 ? artifact : { ...artifact, components: swapped, shared: { numberFormat: shared } };
+}
+
 const bareWord = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 const enumText = (values: readonly JsonValue[]): string => values.map(entry => typeof entry === 'string' && bareWord.test(entry) && !['true', 'false', 'null'].includes(entry) ? entry : JSON.stringify(entry)).join('|');
 const bound = (value: JsonValue | undefined): string => typeof value === 'number' ? String(value) : '';
@@ -423,6 +445,7 @@ function signatureOf(value: JsonValue, alias: ReadonlyMap<string, string>): stri
 function signatureType(schema: JsonObject, alias: ReadonlyMap<string, string>): string {
   if (Array.isArray(schema['anyOf'])) return schema['anyOf'].map(entry => signatureOf(entry, alias)).join(' | ');
   if (Array.isArray(schema['enum'])) { const text = enumText(schema['enum']); return alias.get(text) ?? text; }
+  if (typeof schema['$ref'] === 'string') return schema['$ref'];
   switch (schema['type']) {
     case 'string': return `str${range(schema['minLength'], schema['maxLength'])}`;
     case 'number': return `num${range(schema['minimum'], schema['maximum'])}`;
@@ -485,7 +508,8 @@ function exampleLines(artifact: JsonObject, catalog: LyraGenCatalog, format: Lyr
 
 function signatureLines(artifact: JsonObject): string[] {
   const alias = enumAliases(artifact);
-  const lines = [SIGNATURE_LEGEND, `catalog ${String(artifact['id'])}@${String(artifact['version'])}`, ...[...alias].map(([text, name]) => `${name}=${text}`)];
+  const lines = [SIGNATURE_LEGEND, `catalog ${String(artifact['id'])}@${String(artifact['version'])}`, ...[...alias].map(([text, name]) => `${name}=${text}`),
+    ...Object.entries((artifact['shared'] ?? {}) as JsonObject).map(([name, value]) => `${name}=${signatureOf(value, alias)}`)];
   const components = Object.values(artifact['components'] as JsonObject) as JsonObject[];
   if (components.some(component => Array.isArray((component['accessibleName'] as JsonObject | undefined)?.['fromAncestor']))) lines[0] += ' name-from:roles = a named nearest ancestor of one of those roles supplies the accessible name.';
   if (components.some(component => component['minChildren'] !== undefined || component['maxChildren'] !== undefined || component['childLimits'] !== undefined)) lines[0] += ' count:min..max and role[min..max] bound the number of children and of that role.';
@@ -531,7 +555,7 @@ function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, fo
     roles = new Set(examples);
   }
   const enabled = roles ? roles.size > 0 : examples === true;
-  const artifact = compactArtifact(exportCatalogArtifact(catalog), true);
+  const artifact = shareNumberFormat(compactArtifact(exportCatalogArtifact(catalog), true));
   const separate = enabled && (profile === 'signature' || format === 'markup');
   const lines = profile === 'signature' ? signatureLines(artifact) : [JSON.stringify(compactArtifact(artifact, enabled && format === 'json' ? roles ?? true : false))];
   const shown = separate ? exampleLines(artifact, catalog, format, roles) : [];
