@@ -181,4 +181,16 @@ jobs:
           WTR_COVERAGE: '0'
           WTR_SHARD_INDEX: ${{ matrix.shard }}
           WTR_SHARD_TOTAL: ${{ matrix.total }}
+          # Per-file seconds for this engine (Firefox runs one page at a time, so each line is that
+          # file's own wall time). Retained so engine-specific shard costs can be measured with
+          # scripts/ci-costs.mjs; it adds a reporter beside the default one and changes no test.
+          WTR_TIMING_REPORT: test-results/full-engine-timing.jsonl
         run: pnpm --filter @aceshooting/lyra-ui test:full-engine-shard
+      - name: Archive per-file timing
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-engine-timing-${{ matrix.browser }}-${{ matrix.shard }}
+          path: packages/lyra-ui/test-results/full-engine-timing.jsonl
+          if-no-files-found: warn
+          retention-days: 14

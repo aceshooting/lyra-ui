@@ -1480,11 +1480,15 @@ jobs:
       max-parallel: 2
       matrix:
         package: [lyra-3d, lyra-map, lyra-flags, lyra-ide, lyra-translations]
+    # Only the Map and 3D reports drive a browser, so only they run in the Playwright image. The
+    # flags, IDE and translations reports are Node-only: on the hosted VM they skip the image pull
+    # and container create/teardown, which measured 20-30 s and occasionally over five minutes for
+    # about a minute of work. An empty image means no job container, as in test-all-browsers.yml.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && 'mcr.microsoft.com/playwright:v1.65.2-noble' || '' }}
       options: --shm-size=2g
     env:
-      HOME: /root
+      HOME: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && '/root' || '/home/runner' }}
       COVERAGE_PACKAGE: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

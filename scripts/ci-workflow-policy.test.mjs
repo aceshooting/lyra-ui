@@ -734,7 +734,22 @@ test('each of the seven coverage flags owns one complete package report and a sc
   assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
   assert.match(producer, /fail-fast: false/u);
   assert.match(producer, /node-version-file: \.nvmrc/u);
-  assert.match(producer, /image: mcr\.microsoft\.com\/playwright:v[\d.]+-noble/u);
+  // The browser-driving Map and 3D reports run in the pinned Playwright image as root; the Node-only
+  // reports run on the hosted VM with its own home, so they pay no container pull or teardown.
+  const expression = (pattern) => producer.match(pattern)?.[1];
+  const image = expression(/^ {6}image: \$\{\{ (.+) \}\}$/mu);
+  const home = expression(/^ {6}HOME: \$\{\{ (.+) \}\}$/mu);
+  assert.ok(image && home, 'companion coverage selects its container and home per package');
+  const functions = { contains: (list, value) => list.includes(value), fromJSON: JSON.parse };
+  for (const name of matrix) {
+    const browser = ['lyra-3d', 'lyra-map'].includes(name);
+    const context = { ...functions, matrix: { package: name } };
+    const selected = runInNewContext(image, context);
+    if (browser) assert.match(selected, /^mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble$/u, `${name} container`);
+    else assert.equal(selected, '', `${name} runs without a container`);
+    assert.equal(runInNewContext(home, context), browser ? '/root' : '/home/runner', `${name} home`);
+  }
+  assert.match(producer, /^ {6}options: --shm-size=2g$/mu);
   assert.match(producer, /pnpm --filter "@aceshooting\/\$COVERAGE_PACKAGE" test:coverage/u);
   assert.match(producer, /node scripts\/prepare-codecov-lcov\.mjs "\$COVERAGE_PACKAGE"/u);
   assert.doesNotMatch(producer, /continue-on-error|COVERAGE_BROWSER: ['"]?0|test:coverage --/u, 'the existing complete browser and 100% floor commands stay enabled');

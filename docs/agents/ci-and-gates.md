@@ -318,8 +318,9 @@ Node 22 uses `package.json#packageManager` (`pnpm@12.26.0`).
 
 `companion_coverage` is a release-required five-leg matrix for lyra-3d, lyra-map, lyra-flags,
 lyra-ide and lyra-translations. Each runs its existing complete `test:coverage` command and its
-whole-source floors; the Map and 3D commands include their Chromium portions. The Chromium DOCX
-platform leg owns the sixth companion report. Ordinary companion tests and package checks remain
+whole-source floors; the Map and 3D commands include their Chromium portions, so only those two legs
+run in the Playwright image; the Node-only flags, IDE and translations legs run on the hosted VM and
+pay no container pull or teardown. The Chromium DOCX platform leg owns the sixth companion report. Ordinary companion tests and package checks remain
 separate gates. Reports and metadata are retained per package, and missing report artifacts fail.
 
 Each of the seven packages has one explicit Codecov flag in `codecov.yml`. UI's flag covers its
@@ -391,14 +392,20 @@ offline unit test, `test:upstream-drift`, is a `contract-policy` member. Details
 ## Scheduled full Firefox/WebKit suite
 
 `.github/workflows/full-engine.yml` runs the complete non-coverage `src/**/*.test.ts` suite in
-Firefox and WebKit weekly and on `workflow_dispatch`, each browser in eight cost-balanced shards
-under Node 22. The runner discovers and lexically sorts the live inventory, so every file runs
+Firefox and WebKit weekly and on `workflow_dispatch`, Firefox in ten and WebKit in six cost-balanced
+shards under Node 22. The runner discovers and lexically sorts the live inventory, so every file runs
 exactly once without a second allowlist. Shards (these and the eight coverage shards) are packed
 longest-first onto the least-loaded shard from the committed per-file seconds in
 `scripts/fixtures/test-file-costs.json`; a file it does not list costs the table's median. Regenerate
 the table from several runs' `lyra-ui-test-timing` artifacts (median per file, so one slow runner
 never dominates): `node packages/lyra-ui/scripts/ci-costs.mjs tests <timing.jsonl>...`, and refresh
-it whenever the unlisted share grows (a tooling test fails below 85% listed). The assignment depends
+it whenever the unlisted share grows (a tooling test fails below 85% listed). Each coverage shard runs
+its files in sessions of at most 140, and the last file of every session also absorbs about 10 s of
+session teardown; drop those observations (the last line of each consecutive session-sized slice of a
+shard's sorted `timing.jsonl`) before regenerating, or the table charges that overhead to whichever
+files happened to end a session. Full-engine shards keep a `full-engine-timing-<browser>-<shard>`
+artifact (Firefox runs one page at a time, so its lines are exact per-file seconds) for measuring
+engine-specific costs. The assignment depends
 only on the inventory and the table, so a failing CI shard reproduces as the same-numbered local
 shard. Every shard builds first (`package-entrypoints.test.ts` imports `dist/`; the package's
 `pretest` gives a clean `pnpm test` the same guarantee) and runs with strict browser-console handling.
