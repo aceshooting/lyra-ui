@@ -54,7 +54,7 @@ test('mutually exclusive alternatives share one slot, so the what-if pattern is 
   assert.deepEqual(layout(panel('control'), panel('other'), when(panel('on'), '/x', 'truthy'), when(panel('off'), '/x', 'falsy')), []);
   // A genuinely unfilled row still warns, and names the state that leaves it.
   assert.deepEqual(layout(panel('control'), eq('week', 'week'), eq('year', 'year')), ['week']);
-  assert.match(messages(panel('control'), eq('week', 'week'), eq('year', 'year'))[0]!, /when \/range = week.*also when \/range = year/u);
+  assert.match(messages(panel('control'), eq('week', 'week'), eq('year', 'year'))[0]!, /in 2 of 2 states, e\.g\. when \/range = week/u);
 });
 
 test('alternatives with different spans are each planned', () => {
@@ -69,6 +69,19 @@ test('conditions that can both hold are not alternatives', () => {
   // Two truthy conditions, or equals + notEquals, may both show: each is planned shown and hidden.
   assert.deepEqual(layout(panel('a'), panel('b'), when(panel('c'), '/x', 'truthy'), when(panel('d'), '/x', 'truthy')), ['d']);
   assert.deepEqual(layout(panel('a'), panel('b'), eq('week', 'week'), when(panel('year'), '/range', 'notEquals', 'year')), ['year']);
+});
+
+test('children sharing one predicate share one truth value, and labels never contradict themselves', () => {
+  const on = (id: string): LyraGenNode => when(panel(id), '/on', 'truthy');
+  // Set: control + A + B fill the row; unset: only the control stays.
+  const found = messages(panel('control'), on('a'), on('b'));
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /fills 1 of 3 desktop columns when not \(\/on is set\)/u);
+  assert.ok(!/ and /u.test(found[0]!));
+  // Two panels on /period = week and one on /period = year, inside one exclusive group.
+  assert.deepEqual(layout(panel('control'), eq('w1', 'week'), eq('w2', 'week'), eq('y', 'year')), ['y']);
+  assert.match(messages(panel('control'), eq('w1', 'week'), eq('w2', 'week'), eq('y', 'year'))[0]!, /fills 2 of 3 desktop columns when \/range = year/u);
+  assert.deepEqual(layout(panel('control'), eq('w1', 'week'), eq('w2', 'week'), eq('y1', 'year'), eq('y2', 'year')), []);
 });
 
 test('a lone conditional panel takes no slot while hidden', () => {

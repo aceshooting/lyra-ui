@@ -117,7 +117,9 @@ function exclusive(a: BoardCondition, b: BoardCondition): boolean {
   if (a.op === 'equals' && b.op === 'equals') return JSON.stringify(a.value) !== JSON.stringify(b.value);
   return (a.op === 'truthy' && b.op === 'falsy') || (a.op === 'falsy' && b.op === 'truthy');
 }
-interface LayoutChoice { readonly shown: ReadonlySet<string>; readonly description: string }
+/** One value of a layout variable: the predicates it makes true, and how to name it. */
+interface LayoutChoice { readonly holds: ReadonlySet<string>; readonly description: string }
+const predicateKey = (condition: BoardCondition): string => `${condition.source}|${condition.pointer}|${condition.op}|${JSON.stringify(condition.value ?? null)}`;
 
 /**
  * Flow one set of shown board children through the desktop grid the way CSS auto-placement does (a
@@ -147,29 +149,33 @@ function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarnin
   walk(root, node => {
     if (node.type !== 'board' || !node.children?.length) return;
     const children = node.children;
-    const byState = new Map<string, LyraGenNode[]>();
-    for (const child of children) if (child.visible) { const key = `${child.visible.source}:${child.visible.pointer}`; byState.set(key, [...(byState.get(key) ?? []), child]); }
+    // Children with an identical predicate share one truth value; predicates on one state that are
+    // provably mutually exclusive are the values of one variable; every other predicate is its own.
+    const predicates = new Map<string, BoardCondition>();
+    for (const child of children) if (child.visible) predicates.set(predicateKey(child.visible), child.visible);
+    const byState = new Map<string, BoardCondition[]>();
+    for (const condition of predicates.values()) { const key = `${condition.source}:${condition.pointer}`; byState.set(key, [...(byState.get(key) ?? []), condition]); }
     const units: LayoutChoice[][] = [];
     for (const group of byState.values()) {
-      const alternatives = group.length > 1 && group.every((one, index) => group.every((other, at) => index === at || exclusive(one.visible!, other.visible!)));
-      if (alternatives) units.push(group.map(child => ({ shown: new Set([child.id]), description: `when ${describeCondition(child.visible!)}` })));
-      else for (const child of group) units.push([{ shown: new Set([child.id]), description: `when ${describeCondition(child.visible!)}` }, { shown: new Set<string>(), description: `when not (${describeCondition(child.visible!)})` }]);
+      const alternatives = group.length > 1 && group.every((one, index) => group.every((other, at) => index === at || exclusive(one, other)));
+      if (alternatives) units.push(group.map(condition => ({ holds: new Set([predicateKey(condition)]), description: `when ${describeCondition(condition)}` })));
+      else for (const condition of group) units.push([{ holds: new Set([predicateKey(condition)]), description: `when ${describeCondition(condition)}` }, { holds: new Set<string>(), description: `when not (${describeCondition(condition)})` }]);
     }
     const count = units.reduce((product, unit) => product * unit.length, 1);
     let states: LayoutChoice[][] = [[]];
     if (count <= MAX_LAYOUT_STATES) for (const unit of units) states = states.flatMap(state => unit.map(choice => [...state, choice]));
-    else states = [[{ shown: new Set(children.map(child => child.id)), description: '' }]];
+    else states = [[{ holds: new Set(predicates.keys()), description: '' }]];
     const failing: { last: LyraGenNode; used: number; rows: number; description: string }[] = [];
     for (const state of states) {
-      const shown = children.filter(child => !child.visible || state.some(choice => choice.shown.has(child.id)));
+      const shown = children.filter(child => !child.visible || state.some(choice => choice.holds.has(predicateKey(child.visible!))));
       if (!shown.length) continue;
       const { used, rows } = flowRows(shown);
       if (used !== 0) failing.push({ last: shown.at(-1)!, used, rows, description: state.map(choice => choice.description).filter(Boolean).join(' and ') });
     }
     const first = failing[0];
     if (first && !warnings.has(first.last.id)) {
-      const others = failing.length > 1 ? ` (also ${failing.slice(1).map(item => item.description || 'by default').join('; ')})` : '';
-      warnings.set(first.last.id, freeze({ nodeId: first.last.id, code: 'layout.last-row', message: `The last row of board ${node.id} (row ${first.rows}) fills ${first.used} of ${BOARD_DESKTOP_COLUMNS} desktop columns${first.description ? ` ${first.description}` : ''}${others}; give panels span 2 or "full", or add a panel, so no cell stays empty.` }));
+      const where = failing.length > 1 && states.length > 1 ? ` in ${failing.length} of ${states.length} states, e.g. ${first.description}` : first.description ? ` ${first.description}` : '';
+      warnings.set(first.last.id, freeze({ nodeId: first.last.id, code: 'layout.last-row', message: `The last row of board ${node.id} (row ${first.rows}) fills ${first.used} of ${BOARD_DESKTOP_COLUMNS} desktop columns${where}; give panels span 2 or "full", or add a panel, so no cell stays empty.` }));
     }
   });
   return warnings;
