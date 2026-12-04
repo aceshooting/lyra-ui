@@ -186,6 +186,19 @@ declaring one never makes a role a collecting field. Host catalogs declare their
 element reports the pick in an event instead of writing the property. These helpers alone do not supply an automatic dashboard
 grid editor or complete large-data backend.
 
+The overlay also carries `period-picker` (a reporting-period navigator; bind `value` for the
+canonical period string and `period` for its `{ granularity, start, end }` ISO days, which queries
+and conditions can read), `description-list` (label/value facts, such as a panel's data sources),
+`format-duration` (elapsed seconds) and `histogram-core` (a histogram without the chart engine).
+These four are not in the live preset; select them with `subsetCatalog()`. Existing roles expose
+more of their elements: `stat` takes `sub`, `exactValue`, up to 12 `rows` and an optional
+`sparkline` child in slot `spark`; `scatter-chart` takes `colorScale`, `colorMin`, `colorMax`,
+`colorLabel` and a point `colorValue`; `histogram` takes `zones` (theme-token colours) and
+`binEdges`; `gauge` takes `target`, `targetKind` and `showThresholds`; `panel` takes `sublabel`;
+`box-plot` takes `dataTableToggle` and `withLegend`. `time-range` accepts epoch milliseconds (its
+axis bounds are ±9e12) and `format: { kind: 'date' | 'datetime', timeZone: 'UTC' }` names its
+handles as dates in the reader locale.
+
 `dashboard-binding.js` is the browser integration entry. `DashboardGridBinding` connects keyed
 `lr-gen-view` panels to the existing controlled `lr-dashboard-grid`, preserves those view elements
 during panel updates, and accepts host conditional layout persistence. Rejected saves retain the

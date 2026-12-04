@@ -23,7 +23,9 @@ test('the dashboard overlay adds reviewed roles without changing the base catalo
       assert.ok(checked.ok, `${role}: ${JSON.stringify(checked.diagnostics)}`);
     }
   }
-  for (const [role, component] of Object.entries(initialCatalog.components)) assert.equal(overlay.components[role], component);
+  // Every base role is kept as is, except the reviewed stat, which gains dashboard-only members.
+  for (const [role, component] of Object.entries(initialCatalog.components)) if (role !== 'stat') assert.equal(overlay.components[role], component);
+  assert.deepEqual(Object.keys(overlay.components['stat']!.properties), [...Object.keys(initialCatalog.components['stat']!.properties), 'sub', 'exactValue', 'rows']);
   const custom = createCatalog({ id: 'host', version: '2', components: { gauge: initialCatalog.components['text']! } });
   assert.throws(() => dashboardCatalog(custom), /already defines gauge/u);
 });
@@ -164,12 +166,12 @@ test('panel cards keep their maximize and collapse controls under host policy', 
   const overlay = dashboardCatalog();
   const panel = overlay.components['panel']!;
   assert.equal(panel.tag, 'lr-widget');
-  assert.deepEqual(Object.keys(panel.properties).sort(), ['label', 'span']);
+  assert.deepEqual(Object.keys(panel.properties).sort(), ['label', 'span', 'sublabel']);
   assert.deepEqual(panel.prepareProperties!({ label: 'Revenue' }), { label: 'Revenue', expandable: true, collapsible: false });
   const checked = (catalog: LyraGenCatalog, props: Record<string, unknown>) => validateView(view(catalog, { id: 'p', type: 'panel', props, children: [{ id: 't', type: 'text', text: 'Body' }] } as LyraGenNode), catalog).ok;
   assert.equal(checked(overlay, { label: 'Revenue' }), true);
   assert.equal(checked(overlay, {}), false, 'a panel needs its title');
-  assert.equal(checked(overlay, { label: 'Revenue', sublabel: 'Last 30 days' }), false, 'a panel header is one title line');
+  assert.equal(checked(overlay, { label: 'Revenue', sublabel: 'Last 30 days' }), true, 'a panel header may carry a sublabel such as its period or source');
   assert.equal(checked(overlay, { label: 'Revenue', expandable: false }), false, 'generated content cannot remove maximize');
   assert.equal(checked(overlay, { label: 'Revenue', collapsible: true }), false, 'generated content cannot add collapse');
   const custom = dashboardCatalog(initialCatalog, { panel: { expandable: false, collapsible: true } }).components['panel']!;

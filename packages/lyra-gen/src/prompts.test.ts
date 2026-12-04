@@ -170,7 +170,7 @@ test('one role reference preserves generation limits and examples without invoki
   assert.equal(panel['children'], true);
   assert.deepEqual(panel['required'], ['label']);
   assert.deepEqual(panel['examples'], catalog.components['panel']?.examples);
-  assert.deepEqual(Object.keys(panel['properties'] as JsonObject), ['label', 'span']);
+  assert.deepEqual(Object.keys(panel['properties'] as JsonObject), ['label', 'span', 'sublabel']);
   const encoded = JSON.stringify(panel);
   for (const name of ['lr-widget', 'expandable', 'collapsible', 'hostProperties', 'load', 'prepareProperties']) {
     assert.equal(encoded.includes(`"${name}"`), false, name);

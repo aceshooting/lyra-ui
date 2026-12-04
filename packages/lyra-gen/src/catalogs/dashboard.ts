@@ -1,9 +1,10 @@
 import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import { columnFormat, dataGridProperties, tableProblems } from './data.js';
-import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
 import { cellSelection, selectedCell, selectionKeys } from './selection.js';
+import { dashboardExtraRoles } from './dashboard-extras.js';
 import { chartExtraRoles } from './charts-extra.js';
 import { technicalAnswerRoles } from './answers-technical.js';
 import { richAnswerRoles } from './answers-rich.js';
@@ -41,11 +42,11 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   },
   gauge: {
     tag: 'lr-gauge',
-    properties: { label, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8) },
+    properties: { label, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8), showThresholds: boolean, target: number, targetKind: choice('neutral', 'floor', 'ceiling') },
     required: ['label', 'value'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',
-    useWhen: 'Show one measured value against a known range, optionally coloured by up to 8 thresholds.',
+    useWhen: 'Show one measured value against a known range, optionally coloured by up to 8 thresholds; target marks a goal, floor or ceiling on a linear track.',
     examples: [example('utilisation', 'gauge', { label: 'CPU utilisation', value: 72, min: 0, max: 100, valueText: '72%', thresholds: [{ at: 0, variant: 'success' }, { at: 80, variant: 'danger' }] })],
     load: () => import('@aceshooting/lyra-ui/components/lr-gauge.js'),
     documentation: documentation('lr-gauge'),
@@ -147,13 +148,13 @@ export function dashboardPanelRole(options: LyraGenDashboardPanelOptions = {}): 
   const controls = Object.freeze({ expandable: options.expandable ?? true, collapsible: options.collapsible ?? false });
   return {
     tag: 'lr-widget',
-    properties: { label, span: panelSpan },
+    properties: { label, sublabel: string(256), span: panelSpan },
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
     children: true,
     hostProperties: ['expandable', 'collapsible'],
     prepareProperties: props => ({ ...props, ...controls }),
-    useWhen: 'Frame one dashboard visual or a small group of them as a titled card; the host decides whether readers can maximize or collapse it.',
+    useWhen: 'Frame one dashboard visual or a small group of them as a titled card, with an optional sublabel such as the period or data source; the host decides whether readers can maximize or collapse it.',
     examples: [{ id: 'revenue-panel', type: 'panel', props: { label: 'Revenue' }, children: [{ id: 'revenue-text', type: 'text', text: 'Revenue grew 4% over the previous period.' }] }],
     load: () => import('@aceshooting/lyra-ui/components/lr-widget.js'),
     documentation: documentation('lr-widget'),
@@ -284,6 +285,17 @@ const gridRow = object(Object.fromEntries(gridFields.map(key => [key, scalar])))
 const gridColumn = object({ field: choice(...gridFields), label, sortable: boolean, align: choice('start', 'center', 'end'), format: columnFormat, width: count(960, 48), minWidth: count(960, 48) }, ['field', 'label']);
 /** Row selection by a unique key column; `selectedKeys` holds the picked rows' key values. */
 const gridSelection = { rowKey: choice(...gridFields), selectable: choice('none', 'single', 'multiple'), selectedKeys: selectionKeys } as const;
+/** Epoch milliseconds (through the year 2255) fit the time-range axis; the shared default bound (1e12) stops in 2001. */
+const epochOrNumber: LyraGenSchema = { type: 'number', minimum: -9e12, maximum: 9e12 };
+/** Label the handles of an epoch-millisecond range as UTC dates or date-times. */
+const rangeFormat = object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']);
+function timeRangeProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
+  const { format, ...rest } = props;
+  if (format === undefined) return rest;
+  const kind = (format as { readonly kind?: unknown }).kind;
+  const formatter = new Intl.DateTimeFormat(context?.locale ?? 'und', kind === 'datetime' ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' });
+  return { ...rest, valueFormatter: (value: number): string => Number.isFinite(value) && Math.abs(value) <= 8.64e15 ? formatter.format(value) : '' };
+}
 const filterOption = object({ value: string(256), label }, ['value', 'label']);
 const selectFilter = object({ filterId: identity, label, type: choice('select'), options: { ...array(filterOption, 50), minItems: 1 } as LyraGenSchema, clearable: boolean }, ['filterId', 'label', 'type', 'options']);
 const filterValue: LyraGenSchema = { type: 'object', properties: {}, additionalProperties: string(256), maxProperties: 12, propertyNames: { maxLength: 128 } };
@@ -337,12 +349,14 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
   'time-range': {
     tag: 'lr-time-range',
-    properties: { min: number, max: number, start: number, end: number, step: number, startLabel: label, endLabel: label },
+    properties: { min: epochOrNumber, max: epochOrNumber, start: epochOrNumber, end: epochOrNumber, step: number, startLabel: label, endLabel: label, format: rangeFormat },
     required: ['startLabel', 'endLabel'],
     accessibleName: { required: true, properties: ['startLabel'] },
     bindings: { start: { event: 'lr-input', property: 'start' }, end: { event: 'lr-input', property: 'end' } },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: timeRangeProperties,
     fieldPurpose: 'general',
-    useWhen: 'Let the user choose a numeric range (such as hours or days on a shared axis) that other panels read through reads.',
+    useWhen: 'Let the user choose a numeric range (such as hours or days on a shared axis) that other panels read through reads; for dates use epoch milliseconds with format {kind:date|datetime,timeZone:UTC}.',
     examples: [{ id: 'window', type: 'time-range', props: { min: 0, max: 24, start: 8, end: 18, step: 1, startLabel: 'From hour', endLabel: 'To hour' } }],
     load: () => import('@aceshooting/lyra-ui/components/lr-time-range.js'),
     documentation: documentation('lr-time-range'),
@@ -361,15 +375,33 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
 };
 
-const roles: Readonly<Record<string, LyraGenComponent>> = { board: boardRole, 'metric-row': metricRowRole, panel: dashboardPanelRole(), ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles };
+const roles: Readonly<Record<string, LyraGenComponent>> = { board: boardRole, 'metric-row': metricRowRole, panel: dashboardPanelRole(), ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles, ...dashboardExtraRoles };
 
 /** Roles added by the dashboard overlay, in a stable order. */
 export const dashboardRoleNames: readonly string[] = Object.freeze(Object.keys(roles));
+
+/** `lr-stat` breakdown members a dashboard stat may also set. */
+const statRow = object({ label, value: string(256), exactValue: string(256) }, ['label', 'value']);
+/**
+ * The base `lr-stat` role extended for dashboards: a `sub` line, an `exactValue` title, up to 12
+ * breakdown `rows`, and an optional `sparkline` child in slot `spark`.
+ */
+function dashboardStat(stat: LyraGenComponent): LyraGenComponent {
+  return {
+    ...stat,
+    properties: { ...stat.properties, sub: string(512), exactValue: string(256), rows: array(statRow, 12) },
+    children: ['sparkline'],
+    optionalChildren: ['sparkline'],
+    slots: [...new Set([...(stat.slots ?? []), 'spark'])],
+    useWhen: `${stat.useWhen ?? 'Highlight one named metric.'} A sparkline child in slot spark shows its trend.`,
+  };
+}
 
 /** Overlay role definitions; throws when the base already defines one of them. */
 export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions } = {}): Readonly<Record<string, LyraGenComponent>> {
   for (const role of dashboardRoleNames) if (Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
   const configured = options.panel ? { ...roles, panel: dashboardPanelRole(options.panel) } : roles;
-  if (Object.hasOwn(base.components, 'stat')) return configured;
+  const stat = base.components['stat'];
+  if (stat) return stat.tag === 'lr-stat' ? { ...configured, stat: dashboardStat(stat) } : configured;
   return { ...configured, 'metric-row': { ...metricRowRole, children: [], examples: [] } };
 }

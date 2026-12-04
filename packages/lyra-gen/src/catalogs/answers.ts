@@ -2,6 +2,7 @@ import type { JsonValue, LyraGenComponent, LyraGenNode } from '../types.js';
 import type { LyraGenSchema } from '../types.js';
 import { appearance, array, boolean, choice, count, documentation, label, number, object, size, string, variant } from './shared.js';
 import { pointSelection, selectionKey, selectionKeys } from './selection.js';
+import { histogramShape } from './dashboard-extras.js';
 
 /**
  * Answer and analytics roles. Values stay raw (numbers, ISO dates) and the component
@@ -152,7 +153,7 @@ const treeLeaf = object({ id: string(128), label, description: string(256) }, ['
 const treeBranch = object({ id: string(128), label, description: string(256), expanded: boolean, children: array(treeLeaf, 50) }, ['id', 'label']);
 const treeRoot = object({ id: string(128), label, description: string(256), expanded: boolean, children: array(treeBranch, 50) }, ['id', 'label']);
 const summary = object({ min: number, q1: number, median: number, q3: number, max: number }, ['min', 'q1', 'median', 'q3', 'max']);
-const point = object({ x: number, y: number, id: selectionKey }, ['x', 'y']);
+const point = object({ x: number, y: number, id: selectionKey, colorValue: number }, ['x', 'y']);
 const chartText = { description: string(1024), xLabel: string(256), yLabel: string(256), withDataTable: boolean } as const;
 
 const structure: Readonly<Record<string, LyraGenComponent>> = {
@@ -191,7 +192,7 @@ const structure: Readonly<Record<string, LyraGenComponent>> = {
 const statistics: Readonly<Record<string, LyraGenComponent>> = {
   'box-plot': {
     tag: 'lr-box-plot',
-    properties: { label, ...chartText, labels: array(string(256), 50), datasets: { ...array(object({ label, data: array(summary, 50) }, ['label', 'data']), 8), minItems: 1 } as LyraGenSchema },
+    properties: { label, ...chartText, labels: array(string(256), 50), datasets: { ...array(object({ label, data: array(summary, 50) }, ['label', 'data']), 8), minItems: 1 } as LyraGenSchema, dataTableToggle: boolean, withLegend: boolean },
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -202,7 +203,7 @@ const statistics: Readonly<Record<string, LyraGenComponent>> = {
   },
   histogram: {
     tag: 'lr-histogram',
-    properties: { label, ...chartText, values: { ...array(number, 2000), minItems: 1 } as LyraGenSchema, bins: count(100, 1), seriesLabel: string(256) },
+    properties: { label, ...chartText, values: { ...array(number, 2000), minItems: 1 } as LyraGenSchema, bins: count(100, 1), seriesLabel: string(256), ...histogramShape },
     required: ['label', 'values'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -213,12 +214,12 @@ const statistics: Readonly<Record<string, LyraGenComponent>> = {
   },
   'scatter-chart': {
     tag: 'lr-scatter-chart',
-    properties: { label, ...chartText, datasets: { ...array(object({ label, points: array(point, 1000) }, ['label', 'points']), 8), minItems: 1 } as LyraGenSchema, selectedPoints: selectionKeys },
+    properties: { label, ...chartText, datasets: { ...array(object({ label, points: array(point, 1000) }, ['label', 'points']), 8), minItems: 1 } as LyraGenSchema, selectedPoints: selectionKeys, colorScale: choice('none', 'sequential', 'diverging'), colorMin: number, colorMax: number, colorLabel: string(256) },
     required: ['label', 'datasets'],
     bindings: { selectedPoints: pointSelection },
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
-    useWhen: 'Show the relationship between two numeric measures for at most 1000 points per series.',
+    useWhen: 'Show the relationship between two numeric measures for at most 1000 points per series; colorScale colours points by their colorValue.',
     examples: [example('cost', 'scatter-chart', { label: 'Cost against latency', xLabel: 'Latency (ms)', yLabel: 'Cost', datasets: [{ label: 'Endpoints', points: [{ x: 40, y: 2.1 }, { x: 90, y: 1.2 }] }] })],
     load: () => import('@aceshooting/lyra-ui/components/lr-scatter-chart.js'),
     documentation: documentation('lr-scatter-chart'),

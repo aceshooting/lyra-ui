@@ -80,6 +80,10 @@ const scenarios: Readonly<Record<string, LyraGenNode>> = {
   'box-plot': { id: 'subject', type: 'box-plot', props: { label: 'Build time by runner (min)', labels: ['Small', 'Large'], datasets: [{ label: 'Builds', data: [{ min: 4, q1: 6, median: 7, q3: 9, max: 15 }, { min: 2, q1: 3, median: 4, q3: 5, max: 8 }] }], withDataTable: true } },
   histogram: { id: 'subject', type: 'histogram', props: { label: 'Response sizes (KB)', values: [2, 3, 3, 4, 8, 9, 9, 10, 15, 22], bins: 5, xLabel: 'KB', yLabel: 'Responses' } },
   'scatter-chart': { id: 'subject', type: 'scatter-chart', props: { label: 'Queue depth against wait time', xLabel: 'Depth', yLabel: 'Wait (s)', datasets: [{ label: 'Workers', points: [{ x: 1, y: 0.5 }, { x: 4, y: 2.2 }, { x: 9, y: 6.1 }] }] } },
+  'period-picker': { id: 'subject', type: 'period-picker', props: { ariaLabel: 'Reporting period', value: 'month:2026-11', min: '2025-01-01', granularities: 'year month week' } },
+  'description-list': { id: 'subject', type: 'description-list', props: { items: [{ label: 'Owner', value: 'Platform team' }, { label: 'Hosts', value: 42 }, { label: 'Source', value: 'Billing export', align: 'end' }] } },
+  'format-duration': { id: 'subject', type: 'format-duration', props: { value: 93784, display: 'long', maxUnits: 2 } },
+  'histogram-core': { id: 'subject', type: 'histogram-core', props: { label: 'Response times (ms)', values: [80, 95, 120, 130, 180, 240, 410], bins: 4, zones: [{ from: 0, color: 'var(--lr-color-success)' }, { from: 200, color: 'var(--lr-color-danger)' }], withDataTable: true } },
   'word-cloud': { id: 'subject', type: 'word-cloud', props: { words: [{ text: 'timeout', weight: 9 }, { text: 'billing', weight: 5 }, { text: 'login', weight: 3 }] } },
 };
 
