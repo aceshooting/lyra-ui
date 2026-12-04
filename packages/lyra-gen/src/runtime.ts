@@ -3,6 +3,7 @@ import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveL
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
 import { parsePointer, readPointer } from './references.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
+import { repairSeriesKey, seriesKeyWarnings } from './series-key.js';
 import type { JsonObject, JsonValue, LyraGenAction, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
 
 export interface LyraGenValidationOptions {
@@ -26,7 +27,7 @@ export interface LyraGenValidationOptions {
 export const REPAIRABLE_DIAGNOSTIC_CODES: readonly string[] = repairableCodes;
 
 /** Normalize only bounded plain JSON, then pass the canonical shape through full admission again. */
-function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, warn: (path: string, target: string) => void): JsonValue {
+function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, warn: (path: string, target: string) => void, report: (diagnostic: LyraGenDiagnostic) => void): JsonValue {
   if (!object(value) || typeof value['type'] !== 'string' || !Object.hasOwn(catalog.components, value['type'])) return value;
   const role = catalog.components[value['type']]!;
   const node = { ...value };
@@ -47,8 +48,14 @@ function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, 
       if (target) move('text', target);
     }
   }
+  // A chart with several datasets keeps the legend that tells its series apart.
+  const props = node['props'];
+  if (object(props)) {
+    const repaired = repairSeriesKey(role, props, path);
+    if (repaired.warning) { node['props'] = repaired.props as JsonValue; report(repaired.warning); }
+  }
   if (Array.isArray(node['children'])) {
-    node['children'] = node['children'].map((child, index) => normalizeNode(child, catalog, path + '/children/' + index, warn));
+    node['children'] = node['children'].map((child, index) => normalizeNode(child, catalog, path + '/children/' + index, warn, report));
   }
   return node;
 }
@@ -101,7 +108,7 @@ function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, par
  * `storable`, the replayable input form of the accepted view.
  */
 export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenViewValidationOptions = {}): LyraGenValidationResult {
-  if (!options.normalize && !options.legacy && !options.keepDefective) return validateCanonicalView(input, catalog, options);
+  if (!options.normalize && !options.legacy && !options.keepDefective) return withSeriesKeyWarnings(validateCanonicalView(input, catalog, options), catalog, options);
   const snapshot = snapshotJson(input, options.limits);
   if (!snapshot.ok) return snapshot;
   let source = snapshot.value;
@@ -116,10 +123,20 @@ export function validateView(input: unknown, catalog: LyraGenCatalog, options: L
     ...source,
     root: normalizeNode(source['root'], catalog, '/root', (path, target) => {
       if (warnings.length < limit) warnings.push({ code: 'node.normalized', path, severity: 'warning', message: `Moved member into props.${target}.` });
-    })
+    }, diagnostic => { if (warnings.length < limit) warnings.push(diagnostic); })
   } : source;
   const result = validateCanonicalView(normalized, catalog, options, input);
-  return keepDefective({ ...result, diagnostics: [...result.diagnostics, ...warnings].slice(0, limit) }, normalized, options);
+  const merged: LyraGenValidationResult = { ...result, diagnostics: [...result.diagnostics, ...warnings].slice(0, limit) };
+  // Normalization repairs a series key itself; otherwise report where the renderer keeps the legend.
+  return keepDefective(options.normalize ? merged : withSeriesKeyWarnings(merged, catalog, options), normalized, options);
+}
+
+/** The renderer keeps the legend of a multi-dataset chart; saying so here lets a host fix the source. */
+function withSeriesKeyWarnings(result: LyraGenValidationResult, catalog: LyraGenCatalog, options: LyraGenValidationOptions): LyraGenValidationResult {
+  if (!result.ok) return result;
+  const limit = resolveLimits(options.limits).maxDiagnostics;
+  const kept = seriesKeyWarnings(result.value.root, catalog.components, '/root', limit);
+  return kept.length ? { ...result, diagnostics: [...result.diagnostics, ...kept].slice(0, limit) } : result;
 }
 
 /** Attach the replayable input form of a successful result when `keepDefective` asked for it. */

@@ -65,6 +65,7 @@ const chordEntity = object({ id: identity, label }, ['id', 'label']);
 export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Object.freeze({
   'donut-chart': {
     tag: 'lr-doughnut-chart',
+    seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
     properties: radialProperties(4),
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
@@ -104,6 +105,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'radar-chart': {
     tag: 'lr-radar-chart',
+    seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
     properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean }), 8), 1), min: number, max: number, withoutLegend: boolean },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
@@ -117,6 +119,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'horizontal-bar': {
     tag: 'lr-bar-chart',
+    seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
     properties: barProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
@@ -145,6 +148,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'bubble-chart': {
     tag: 'lr-bubble-chart',
+    seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
     properties: { ...chartText, datasets: minItems(array(object({ label, points: minItems(array(bubblePoint, 500), 1) }, ['label', 'points']), 8), 1), xLabel: string(256), yLabel: string(256), withoutLegend: boolean },
     required: ['label', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },

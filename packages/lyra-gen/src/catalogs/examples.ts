@@ -120,6 +120,10 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     admitChildBounds(role, component);
     const from = component.accessibleName?.fromAncestor;
     if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);
+    if (component.seriesKey !== undefined) {
+      const { property, keep, collection } = component.seriesKey;
+      if (typeof property !== 'string' || typeof collection !== 'string' || typeof keep !== 'boolean' || (component.properties[property] as { type?: string } | undefined)?.type !== 'boolean' || (component.properties[collection] as { type?: string } | undefined)?.type !== 'array') throw new TypeError(`Invalid series key for ${role}`);
+    }
     if (component.initialProperties !== undefined) {
       const initial = component.initialProperties;
       if (!Array.isArray(initial) || initial.length > 16 || new Set(initial).size !== initial.length) throw new TypeError(`Invalid initial properties for ${role}`);

@@ -279,6 +279,13 @@ export interface LyraGenUrlSink extends LyraGenUrlPolicy {
   readonly urls?: readonly string[];
 }
 
+/** A role's rule that several datasets keep their legend; see `LyraGenComponent.seriesKey`. */
+export interface LyraGenSeriesKey {
+  readonly property: string;
+  readonly keep: boolean;
+  readonly collection: string;
+}
+
 export interface LyraGenComponent {
   /** Trusted custom-element or structural tag, never supplied by generated content. */
   readonly tag: string;
@@ -360,6 +367,14 @@ export interface LyraGenComponent {
    * describe only the current shape.
    */
   readonly legacy?: (node: JsonObject, context: LyraGenLegacyContext) => JsonObject | undefined;
+  /**
+   * For a role that plots several series: while `collection` (a property holding the datasets)
+   * has more than one entry, `property` is kept at `keep` (`true` for a `with...` flag, `false`
+   * for a `without...` flag), so readers can always tell the series apart. The renderer applies it
+   * to every view, `validateView()` reports a `props.series-key` warning where it applies, and
+   * `validateView(..., { normalize: true })` also repairs the value.
+   */
+  readonly seriesKey?: LyraGenSeriesKey;
   /**
    * Properties (generated or host-only) the renderer assigns when the node is created or their
    * authored value changes, then leaves to the control, so a reader's own change (for example a

@@ -17,6 +17,7 @@ import { ancestorAccessibleName, ownAccessibleName } from './accessible-name.js'
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
+import { keepSeriesKey } from './series-key.js';
 import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
 import { numberFormatter } from './catalogs/number-format.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
@@ -1065,6 +1066,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const shown = result.ok && computation.format && typeof result.value === 'number' ? formatComputed(computation.format, result.value, this.effectiveLocale) : result.ok ? result.value : undefined;
       if (shown !== undefined && schema && validateSchema(shown, schema, this.resolvedLimits).ok) values[propertyName] = shown;
     }
+    // Several datasets always keep the legend that tells them apart.
+    Object.assign(values, keepSeriesKey(definition, values));
     const locale = this.effectiveLocale;
     if (next.preparedInputs?.locale !== locale || !jsonEqual(next.preparedInputs.values, values)) {
       for (const [propertyName, value] of Object.entries(values)) {
