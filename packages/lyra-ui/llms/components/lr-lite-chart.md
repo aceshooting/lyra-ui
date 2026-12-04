@@ -66,7 +66,9 @@ rendered category at a time (Shift+Home/End reach the window's ends) and Enter a
 cancels a pending selection. The arrows follow the painted order: category plots keep
 left-to-right order under RTL, so ArrowRight always moves right. Double-click on the plot, Escape,
 the `reset-zoom-button` part or `resetZoom()` restore the full range; a mouse release that ends a
-drag never activates the mark under it.
+drag never activates the mark under it. A `zoomable` or `with-overview` chart reserves a row of
+`--lr-icon-button-size` above the plot, where the `reset-zoom-button` sits at the plot's inline end
+(one line, ellipsized), so the control never covers marks and showing it never moves the plot.
 
 `xRange: LyraChartCategoryRange | null = null` (property only) is the applied window in inclusive
 original category indexes, `{ startIndex, endIndex }`. Assign it to set or restore a window; the
@@ -114,7 +116,9 @@ narrower resting window, widening to everything stores the explicit full range i
 
 `followLatest: boolean = false` (attribute `follow-latest`) slides an `xRange` that ends on the
 newest category with appended data, from `appendData()` or longer `labels`/`datasets`, keeping its
-width; the move is silent like a programmatic write. Without it a window stays on its indexes. When
+width; the move is silent like a programmatic write. Without it a window stays on its indexes. It
+also makes the input bound keep the newest entries of an over-long `labels`/`datasets` array
+instead of the first ones. When
 `appendData(label, values, maxPoints)` drops the oldest categories, a window that is not following
 moves down with its categories (and clears once they all leave).
 
@@ -128,7 +132,10 @@ line category plots, aligned with the plot area and kept left-to-right under RTL
 `aria-valuetext` is the category label and the window's is the `liteChartZoomRange` sentence.
 ArrowLeft/ArrowRight (and Up/Down) move by one category, PageUp/PageDown by a tenth of the range,
 Home/End to the limits; the window slider pans with a fixed width. Drag a handle to resize, drag the
-window to pan, or press the track to centre the window there. It works without `zoomable` (which
+window to pan, or press the track to centre the window there. A window narrower than one and a
+half hit targets pushes the two handles apart around its middle (inside the strip), so each handle
+and the window body stay separately grabbable; the window, slider values and keys keep the exact
+categories, and a handle drag moves relative to the press. It works without `zoomable` (which
 gates only the plot gestures), never animates, and paints in system colors under forced colors.
 Theme it with `--lr-lite-chart-overview-window-fill`, `--lr-lite-chart-overview-window-border-color`
 and `--lr-lite-chart-overview-line-color`.
@@ -147,6 +154,29 @@ chart.addEventListener('lr-zoom', async (event) => {
   chart.datasets = [{ label: 'Load', data }];
   chart.xRange = { startIndex, endIndex };               // the spliced fine categories
 });
+```
+
+**Long histories.** A `zoomable` or `with-overview` chart admits up to 200,000 `labels` and 200,000
+values per series (1,000,000 values across all series, about 8 MB of numbers plus the labels)
+instead of 10,000, because the overview is bucketed and the plot and table sample only the shown
+window; `appendData()` uses the same bound. Past it, and on charts that cannot zoom, the `limit`
+notice says which end was dropped: `liteChartInputLimitFirst` ("...the last entries were dropped")
+normally, `liteChartInputLimitLast` ("...the earliest entries were dropped") under
+`follow-latest`, which keeps the newest. Turning `zoomable`, `with-overview` or `follow-latest` on
+or off re-admits the last assigned arrays while the host still holds them. While the chart can
+zoom, a sampled window's `data-truncation` notice is the quiet hint `liteChartZoomSampled` ("The
+chart and its data table show a sample of this range. Zoom in to see every point.", marked
+`data-hint` and not announced) instead of the sampling warning; it disappears once the window fits
+`maxRecords`. `maxRecords` does not scale with the plot width.
+
+```html
+<lr-lite-chart zoomable with-overview follow-latest type="line"></lr-lite-chart>
+<script type="module">
+  const chart = document.querySelector('lr-lite-chart');
+  chart.defaultWindow = { last: 720 };
+  chart.labels = hourLabels;                 // 8,760 hourly buckets fit without trimming
+  chart.datasets = [{ label: 'Load', data: hourly }];
+</script>
 ```
 
 A live dashboard replaces a host slider and "Latest" button with
@@ -500,8 +530,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   a previously assigned array or nested series data has no effect; create and reassign a new
   collection. `labels` keeps its first 10,000 entries; each series keeps its first 10,000 values,
   fewer when more than four series share the 45,000-value bound, so a long series is shortened
-  rather than dropped. A localized `limit` notice discloses input loss separately from the
-  `data-truncation` rendering notice.
+  rather than dropped (200,000 per array while `zoomable` or `with-overview`, and the newest
+  entries under `follow-latest`; see Long histories). A localized `limit` notice says which end was
+  dropped, separately from the `data-truncation` rendering notice.
 - `minBarHeight?: number` (attribute `min-bar-height`) — optional minimum visible bar height for
   small non-zero values; finite input is capped at 1,000,000px before derived SVG geometry is
   calculated. Authored floors can exceed the available plot height. Linear and logarithmic stacks
@@ -663,7 +694,8 @@ sample, further thinned to the measured width in fit layouts. When `maxRecords` 
 a localized `data-truncation` notice is shown and announced; provide `slot="data-table"` for a
 complete paginated, virtualized, or application-owned alternative, which suppresses the generated
 sample; the notice then says only the plot is sampled. A plot thinned only by its width shows the
-plot-only notice too, since the generated alternative is still complete. Legend `formatter` totals
+plot-only notice too, since the generated alternative is still complete. A chart that can zoom
+shows the unannounced `liteChartZoomSampled` hint instead of the sampled-table warning. Legend `formatter` totals
 (`surface: 'legend'`) sum every finite value of the series, never only the plotted sample.
 
 **Themeable custom properties:** `--lr-chart-height` (same public host-level property and precedence
