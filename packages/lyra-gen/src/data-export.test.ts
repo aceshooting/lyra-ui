@@ -118,3 +118,8 @@ test('a view state source exports its accepted view with its current state, and 
   assert.equal(empty.ok, false);
   assert.equal(empty.diagnostics[0]!.code, 'export.state');
 });
+
+test('formatted data-grid columns export their raw numbers', () => {
+  const tables = ok(exportViewData(view({ id: 'g', type: 'data-grid', props: { label: 'Prices', columns: [{ field: 'c0', label: 'Country', width: 200 }, { field: 'c1', label: 'Price', format: { kind: 'number', style: 'currency', currency: 'EUR' } }], data: [{ c0: 'France', c1: 1234.5 }] } })));
+  assert.deepEqual(tables[0]!.rows, [['France', 1234.5]]);
+});

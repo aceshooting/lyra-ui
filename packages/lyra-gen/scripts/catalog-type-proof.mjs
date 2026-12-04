@@ -84,7 +84,14 @@ export function createCatalogPropertyProof(project, source) {
     if (property === 'select.value') return assignment(schema, get('CatalogSelectValue'), source);
     if (property === 'table.rows') return assignment(schema, get('CatalogTableRows'), source);
     if (property === 'data-grid.data') return assignment(schema, get('CatalogGridData'), source);
-    if (property === 'data-grid.columns') return assignment(schema, get('CatalogGridColumns'), source);
+    if (property === 'data-grid.columns') {
+      // A formatted grid column is serialized metadata the adapter replaces with a formatter and sort mode.
+      const { format, ...properties } = schema.items.properties;
+      assert.ok(format, 'Grid format metadata must remain an explicit serialized field.');
+      assert.ok(checker.isTypeAssignableTo(get('CatalogPreparedGridColumns'), get('CatalogGridColumns')),
+        'Prepared grid column shape and formatter must be assignable to the actual component columns.');
+      return assignment({ ...schema, items: { ...schema.items, properties } }, get('CatalogGridColumns'), source);
+    }
     if (property === 'filter-bar.value') return assignment(schema, get('CatalogFilterValue'), source);
     assert.equal(property, 'table.columns', 'Only the declared concrete/adapter properties use this proof.');
     assert.equal(schema.type, 'array');

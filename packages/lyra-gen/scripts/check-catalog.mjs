@@ -180,7 +180,7 @@ for (const [role, component, catalog] of proven) {
     const proof = concreteProperties.has(property) ? concreteProof(property, schema) : checkedType;
     assert.equal(proof.status, 'verified', `${property}: ${proof.status}: ${proof.reason}`);
     if (concreteProperties.has(property)) typeProofs.push({ property,
-      mode: property === 'table.columns' ? 'adapter-shape-and-concrete-component' : 'concrete-component',
+      mode: property === 'table.columns' || property === 'data-grid.columns' ? 'adapter-shape-and-concrete-component' : 'concrete-component',
       rawGenericStatus: checkedType.status,
     });
     verifiedTypes++;

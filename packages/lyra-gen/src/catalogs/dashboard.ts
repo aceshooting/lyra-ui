@@ -1,4 +1,5 @@
 import { numberFormat, numberFormatProperties } from './number-format.js';
+import { columnFormat, dataGridProperties } from './data.js';
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
@@ -278,7 +279,7 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
 /** Canonical grid fields keep generated rows closed, like the reviewed table role. */
 const gridFields = Object.freeze(Array.from({ length: 16 }, (_, index) => `c${index}`));
 const gridRow = object(Object.fromEntries(gridFields.map(key => [key, scalar])));
-const gridColumn = object({ field: choice(...gridFields), label, sortable: boolean, align: choice('start', 'center', 'end') }, ['field', 'label']);
+const gridColumn = object({ field: choice(...gridFields), label, sortable: boolean, align: choice('start', 'center', 'end'), format: columnFormat, width: count(960, 48), minWidth: count(960, 48) }, ['field', 'label']);
 const filterOption = object({ value: string(256), label }, ['value', 'label']);
 const selectFilter = object({ filterId: identity, label, type: choice('select'), options: { ...array(filterOption, 50), minItems: 1 } as LyraGenSchema, clearable: boolean }, ['filterId', 'label', 'type', 'options']);
 const filterValue: LyraGenSchema = { type: 'object', properties: {}, additionalProperties: string(256), maxProperties: 12, propertyNames: { maxLength: 128 } };
@@ -313,12 +314,16 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
   'data-grid': {
     tag: 'lr-data-grid',
+    prepareProperties: dataGridProperties,
     properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean },
     required: ['label', 'columns', 'data'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '16rem',
-    useWhen: 'Show up to 500 rows of up to 16 columns the user may sort, search or page; prefer table for short lists.',
-    examples: [{ id: 'hosts', type: 'data-grid', props: { label: 'Hosts', columns: [{ field: 'c0', label: 'Host', sortable: true }, { field: 'c1', label: 'CPU %', sortable: true, align: 'end' }], data: [{ c0: 'web-1', c1: 63 }, { c0: 'web-2', c1: 41 }], paginate: true, pageSize: 20 } }],
+    useWhen: 'Show up to 500 rows of up to 16 columns the user may sort, search or page; prefer table for short lists. Keep numbers raw and give a column a format (as in table) to display currency, percent or unit values in the reader\'s locale; such columns sort by the number. width and minWidth are column widths in CSS pixels (48 to 960).',
+    examples: [
+      { id: 'hosts', type: 'data-grid', props: { label: 'Hosts', columns: [{ field: 'c0', label: 'Host', sortable: true }, { field: 'c1', label: 'CPU %', sortable: true, align: 'end' }], data: [{ c0: 'web-1', c1: 63 }, { c0: 'web-2', c1: 41 }], paginate: true, pageSize: 20 } },
+      { id: 'orders', type: 'data-grid', props: { label: 'Orders', columns: [{ field: 'c0', label: 'Customer', width: 240 }, { field: 'c1', label: 'Total', sortable: true, format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c2' } }, { field: 'c3', label: 'Margin', sortable: true, format: { kind: 'number', style: 'percent', maximumFractionDigits: 1 } }], data: [{ c0: 'Acme', c1: 1250, c2: 'USD', c3: 0.183 }, { c0: 'Globex', c1: 980.5, c3: 0.241 }] } },
+    ],
     load: () => import('@aceshooting/lyra-ui/components/lr-data-grid.js'),
     documentation: documentation('lr-data-grid'),
   },

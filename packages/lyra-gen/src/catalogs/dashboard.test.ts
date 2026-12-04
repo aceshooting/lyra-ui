@@ -212,3 +212,52 @@ test('ranking and treemap roles prepare bounded numeric formats in the supplied 
     assert.throws(() => role.prepareProperties!({ ...sample.props, format: { style: 'currency' } }));
   }
 });
+
+test('data-grid columns take the table number and date formats through a host-owned formatter', () => {
+  const catalog = dashboardCatalog();
+  const role = catalog.components['data-grid']!;
+  const grid = (columns: JsonObject[]): LyraGenNode => ({ id: 'grid', type: 'data-grid', props: { label: 'Orders', columns, data: [{ c0: 'A', c1: 1234.5, c2: 'USD', c3: '2026-02-01' }] } } as LyraGenNode);
+  const columns: JsonObject[] = [
+    { field: 'c0', label: 'Order', width: 160 },
+    { field: 'c1', label: 'Total', sortable: true, format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c2', currencyDisplay: 'code' } },
+    { field: 'c1', label: 'Share', align: 'center', format: { kind: 'number', style: 'percent', maximumFractionDigits: 1 } },
+    { field: 'c1', label: 'Distance', format: { kind: 'number', style: 'unit', unit: 'kilometer', unitDisplay: 'long' } },
+    { field: 'c1', label: 'Plain', format: { kind: 'number' } },
+    { field: 'c3', label: 'Placed', format: { kind: 'date', timeZone: 'UTC' } },
+  ];
+  assert.equal(validateView(view(catalog, grid(columns)), catalog).ok, true);
+  for (const locale of ['en-US', 'de-DE', 'ar']) {
+    const prepared = role.prepareProperties!(grid(columns).props!, { locale })['columns'] as readonly Record<string, unknown>[];
+    const intl = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options).format(value);
+    const format = (index: number, value: unknown, row: unknown): unknown => (prepared[index]!['formatter'] as (value: unknown, row: unknown) => unknown)(value, row);
+    // An unformatted column passes through unchanged, width included.
+    assert.deepEqual(prepared[0], { field: 'c0', label: 'Order', width: 160 });
+    for (const column of prepared.slice(1)) assert.equal(Object.hasOwn(column, 'format'), false);
+    assert.equal(format(1, 1234.5, { c2: 'USD' }), intl(1234.5, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }));
+    assert.equal(format(1, 1234.5, { c2: 'bad' }), intl(1234.5, { style: 'currency', currency: 'EUR', currencyDisplay: 'code' }));
+    assert.equal(format(2, 0.256, {}), intl(0.256, { style: 'percent', maximumFractionDigits: 1 }));
+    assert.equal(format(3, 12, {}), intl(12, { style: 'unit', unit: 'kilometer', unitDisplay: 'long' }));
+    assert.equal(format(4, 1234.5, {}), intl(1234.5, { maximumFractionDigits: 3 }));
+    assert.equal(format(5, '2026-02-01', {}), new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date('2026-02-01T00:00:00Z')));
+    // Strings, null and missing cells are never parsed as numbers.
+    assert.equal(format(1, '12', {}), '12');
+    assert.equal(format(1, null, {}), '');
+    assert.equal(format(1, undefined, null), '');
+    // Styled numbers align at the end unless the column says otherwise; numbers and dates sort by their raw value.
+    assert.deepEqual(prepared.slice(1).map(column => [column['align'], column['sortFn']]), [['end', 'basic'], ['center', 'basic'], ['end', 'basic'], [undefined, 'basic'], [undefined, 'datetime']]);
+  }
+  assert.throws(() => role.prepareProperties!(grid([{ field: 'c1', label: 'Total', format: { kind: 'number', style: 'currency' } }]).props!, { locale: 'en' }));
+  assert.throws(() => role.prepareProperties!(grid([columns[1]!]).props!), /locale/u);
+  assert.deepEqual(role.prepareProperties!(grid([columns[0]!]).props!), grid([columns[0]!]).props);
+  for (const invalid of [
+    { field: 'c1', label: 'x', format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c99' } },
+    { field: 'c1', label: 'x', format: { kind: 'number', unit: 'parsec' } },
+    { field: 'c1', label: 'x', format: { kind: 'text' } },
+    { field: 'c1', label: 'x', formatter: 'x => x' },
+    { field: 'c1', label: 'x', width: 47 },
+    { field: 'c1', label: 'x', width: 961 },
+    { field: 'c1', label: 'x', width: 120.5 },
+  ] as JsonObject[]) assert.equal(validateView(view(catalog, grid([invalid])), catalog).ok, false, JSON.stringify(invalid));
+  for (const width of [48, 960]) assert.equal(validateView(view(catalog, grid([{ field: 'c1', label: 'x', width, minWidth: width }])), catalog).ok, true);
+  for (const minWidth of [47, 961, 60.5]) assert.equal(validateView(view(catalog, grid([{ field: 'c1', label: 'x', minWidth }])), catalog).ok, false);
+});

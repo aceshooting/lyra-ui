@@ -1,6 +1,6 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
-import { tableProperties } from './catalogs/data.js';
+import { dataGridProperties, tableProperties } from './catalogs/data.js';
 
 export interface DashboardPublicComponent {
   readonly tag: string;
@@ -77,8 +77,10 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     const approved = policy.components[node.type];
     if (!component || !approved || approved.tag !== component.tag) return error(path, 'Component is not approved for public export.');
     const preparesTable = component.tag === 'lr-table' && component.prepareProperties === tableProperties;
-    if (preparesTable && Array.isArray(node.props?.['columns']) && node.props['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table columns require a host locale and cannot be statically exported.');
-    if (component.prepareProperties && !preparesTable) return error(path, 'This trusted property adapter has no qualified static export.');
+    // The grid adapter changes only formatted columns, so an unformatted grid exports as written.
+    const preparesGrid = component.tag === 'lr-data-grid' && component.prepareProperties === dataGridProperties;
+    if ((preparesTable || preparesGrid) && Array.isArray(node.props?.['columns']) && node.props['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
+    if (component.prepareProperties && !preparesTable && !preparesGrid) return error(path, 'This trusted property adapter has no qualified static export.');
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {

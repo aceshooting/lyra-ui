@@ -18,6 +18,16 @@ export type CatalogPreparedColumns = readonly {
 }[];
 export type CatalogGridData = LyraDataGrid<CatalogTableRow>['data'];
 export type CatalogGridColumns = LyraDataGrid<CatalogTableRow>['columns'];
+export type CatalogPreparedGridColumns = readonly {
+  field: CatalogColumnKey;
+  label: string;
+  sortable?: boolean;
+  align?: 'start' | 'center' | 'end';
+  width?: number;
+  minWidth?: number;
+  sortFn: 'basic' | 'datetime';
+  formatter: (value: unknown, row: unknown) => string;
+}[];
 export type CatalogFilterValue = LyraFilterBar['value'];
 
 export type CatalogAutoGutter = number | 'auto' | undefined;

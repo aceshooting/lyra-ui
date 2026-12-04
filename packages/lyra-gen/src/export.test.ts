@@ -71,3 +71,15 @@ test('formatted table export refuses silently different locale presentation', as
   assert.equal(result.ok, false);
   assert.ok(result.diagnostics.some(diagnostic => diagnostic.message.includes('host locale')));
 });
+
+test('data-grid export keeps unformatted columns and refuses formatted ones', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const grid = (column: Record<string, unknown>): LyraGenView => ({ version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'grid', revision: 0, root: { id: 'orders', type: 'data-grid', props: { label: 'Orders', columns: [column], data: [{ c0: 1234.5 }] } } } as LyraGenView);
+  const gridPolicy: DashboardExportPolicy = { components: { 'data-grid': { tag: 'lr-data-grid', import: '@aceshooting/lyra-ui/components/lr-data-grid.js', properties: ['label', 'columns', 'data'] } }, allowText: () => true, allowProperty: () => true };
+  const plain = exportLyraTemplate(grid({ field: 'c0', label: 'Total', width: 120 }), overlay, gridPolicy);
+  assert.equal(plain.ok, true, JSON.stringify(plain.diagnostics));
+  const formatted = exportLyraTemplate(grid({ field: 'c0', label: 'Total', format: { kind: 'number', style: 'currency', currency: 'EUR' } }), overlay, gridPolicy);
+  assert.equal(formatted.ok, false);
+  assert.ok(formatted.diagnostics.some(diagnostic => diagnostic.message.includes('host locale')));
+});

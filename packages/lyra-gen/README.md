@@ -246,7 +246,7 @@ if (!chart.ok) throw new Error('Chart data was rejected.');
 optional `nullable`. Its result is an artifact containing `.view` plus preserved column metadata;
 `viewToTable(artifact)` restores the typed source shape. Keep that metadata beside the view if a
 round trip is needed. Limits include 16 table columns, 200 rows/categories and 8 chart series. For locale-aware numeric,
-currency, percent, unit and ISO-date column display, see [typed values](docs/dashboard-composition.md#typed-values-and-source-details);
+currency, percent, unit and ISO-date column display in `table` and `data-grid`, see [typed values](docs/dashboard-composition.md#typed-values-and-source-details);
 formatting keeps raw source values intact and formatted columns sort by those raw values.
 
 ## Browser contract

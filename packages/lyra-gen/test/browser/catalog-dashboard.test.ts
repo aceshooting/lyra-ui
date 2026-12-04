@@ -215,6 +215,30 @@ describe('dashboard overlay rendered qualification', () => {
       'The input filters the rendered rows');
   });
 
+  it('formats generated grid number columns in the view locale and sorts them by the raw value', async () => {
+    const document: LyraGenView = { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'grid-format', revision: 0, root: { id: 'orders', type: 'data-grid', props: {
+      label: 'Orders',
+      columns: [{ field: 'c0', label: 'Order', width: 200 }, { field: 'c1', label: 'Total', sortable: true, format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c2' } }],
+      data: [{ c0: 'B', c1: 10, c2: 'USD' }, { c0: 'A', c1: 9.5 }, { c0: 'C', c1: -2.25 }, { c0: 'D', c1: 100 }],
+    } } };
+    const parent = await fixture<HTMLElement>(html`<section lang="de-DE"><lr-gen-view .catalog=${overlay} .document=${document}></lr-gen-view></section>`);
+    const host = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+    await waitUntil(() => host.status === 'ready', 'Grid rendered', { timeout: 5000 });
+    type Grid = UpdatingElement & { sort: readonly { id: string; desc: boolean }[]; getProcessedRows(): readonly Record<string, unknown>[] };
+    const grid = host.elementForNode('orders') as Grid;
+    await grid.updateComplete;
+    const currency = (value: number, code: string): string => new Intl.NumberFormat('de-DE', { style: 'currency', currency: code }).format(value);
+    await waitUntil(() => grid.shadowRoot!.querySelectorAll('[part~="row"]').length === 4, 'Rows rendered');
+    const text = grid.shadowRoot!.textContent!.replace(/\s+/gu, ' ');
+    for (const expected of [currency(10, 'USD'), currency(9.5, 'EUR'), currency(-2.25, 'EUR'), currency(100, 'EUR')]) expect(text).to.include(expected.replace(/\s+/gu, ' '));
+    grid.sort = [{ id: 'c1', desc: false }];
+    await grid.updateComplete;
+    expect(grid.getProcessedRows().map(row => row['c0'])).to.deep.equal(['C', 'A', 'B', 'D']);
+    grid.sort = [{ id: 'c1', desc: true }];
+    await grid.updateComplete;
+    expect(grid.getProcessedRows().map(row => row['c0'])).to.deep.equal(['D', 'B', 'A', 'C']);
+  });
+
   it('forwards matrix label widths while preserving the default gutter', async () => {
     const data = { kind: 'matrix', rowLabels: ['Luxembourg and surrounding towns'], colLabels: ['Mon'], values: [[9]] };
     for (const width of [undefined, 'auto', 96.5] as const) {

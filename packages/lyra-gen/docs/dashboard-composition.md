@@ -79,11 +79,24 @@ Formatted columns sort by the raw value, never the displayed text: numbers compa
 valid dates by their instant, so `200 €` sorts before `1 000 €`. A number column with an explicit
 `style` aligns at the inline end.
 
+`data-grid` columns (from `dashboardCatalog()`) accept the same `format` object, keyed by their
+`field`, plus optional integer `width` and `minWidth` in CSS pixels (48 to 960). The host maps each formatted
+column to an `lr-data-grid` `formatter` in the view's locale, so the grid still searches, exports
+and sorts the raw value (numbers numerically, dates chronologically), and a styled number column
+aligns at the end unless the column sets its own `align`:
+
+```json
+{ "label": "Orders", "searchTerm": "", "data": [{ "c0": "Acme", "c1": 1250, "c2": "USD" }],
+  "columns": [{ "field": "c0", "label": "Customer", "width": 240 },
+    { "field": "c1", "label": "Total", "sortable": true,
+      "format": { "kind": "number", "style": "currency", "currency": "EUR", "currencyKey": "c2" } }] }
+```
+
 Formatting uses the generated view's inherited effective locale, including host locale changes,
 except in a number column that names its own `locale`.
 Rows and saved snapshots retain the raw numbers and ISO strings. Static SSR requires an explicit
 `locale` option for formatted columns and uses the same formatter. Static Lit export currently
-rejects formatted columns because that export has no host locale parameter.
+rejects formatted table and grid columns because that export has no host locale parameter.
 
 Supply the example's `sources` option to render a source detail for each current numeric value.
 It requires translated `label`, `unverified` and `citation(source)` strings, an

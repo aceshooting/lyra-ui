@@ -23,6 +23,8 @@ const format: LyraGenSchema = { anyOf: [
   }, ['kind']),
   object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']),
 ] };
+/** The bounded column `format`, shared by the table and data-grid roles. */
+export const columnFormat: LyraGenSchema = format;
 const column = object({ key: choice(...tableFields), label, sortable: boolean, format }, ['key', 'label']);
 const nullableNumber: LyraGenSchema = { anyOf: [number, { type: 'null' }] };
 
@@ -33,6 +35,22 @@ function field(row: unknown, key: string): JsonValue | undefined {
   return descriptor && 'value' in descriptor ? descriptor.value as JsonValue : null;
 }
 
+/**
+ * Host-owned display of one formatted column's cell value in the view's locale, shared by the table
+ * and data-grid roles; `row` supplies a per-row `currencyKey`. `styled` marks a number column with a
+ * `style`, whose digits align at the inline end.
+ */
+function formattedColumn(format: TableValueFormat, context: { readonly locale: string } | undefined): { readonly display: (value: JsonValue | undefined, row: unknown) => string; readonly styled: boolean } {
+  if (!context) throw new TypeError('Formatted columns require a host locale.');
+  const problem = tableFormatProblem(format);
+  if (problem) throw new TypeError(problem);
+  const locale = context.locale;
+  if (format.kind !== 'number') return { styled: false, display: value => formatTableValue(value ?? null, format, locale) };
+  const display = tableNumberFormatter(format, locale);
+  const currencyKey = format.currencyKey;
+  return { styled: format.style !== undefined, display: (value, row) => display(value ?? null, currencyKey === undefined ? undefined : field(row, currencyKey)) };
+}
+
 export function tableProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
   const columns = props['columns'];
   if (!Array.isArray(columns)) throw new TypeError('Validated table columns are required.');
@@ -41,21 +59,37 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
     const key = column['key'] as string;
     const { format: rawFormat, ...properties } = column;
     const format = rawFormat as TableValueFormat | undefined;
-    if (format && !context) throw new TypeError('Formatted columns require a host locale.');
-    const problem = tableFormatProblem(format);
-    if (problem) throw new TypeError(problem);
-    const locale = context?.locale ?? 'und';
-    if (format?.kind !== 'number') return { ...properties,
-      cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, format, locale),
-      ...(format ? { sortValue: (row: unknown) => tableSortValue(field(row, key), format) } : {}),
-    };
-    const display = tableNumberFormatter(format, locale);
-    const currencyKey = format.currencyKey;
+    if (!format) return { ...properties, cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, undefined, 'und') };
+    const { display, styled } = formattedColumn(format, context);
     return { ...properties,
       // A styled number column aligns its digits at the inline end.
-      ...(format.style === undefined ? {} : { align: 'end' }),
-      cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : display(field(row, key) ?? null, currencyKey === undefined ? undefined : field(row, currencyKey)),
+      ...(styled ? { align: 'end' } : {}),
+      cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : display(field(row, key), row),
       sortValue: (row: unknown) => tableSortValue(field(row, key), format),
+    };
+  }) };
+}
+
+/**
+ * Maps data-grid column formats to a host-owned `formatter` in the view's locale. The grid keeps
+ * sorting, searching and exporting the raw cell value: number formats sort numerically and date
+ * formats chronologically, and a styled number column aligns at the end unless it sets `align`.
+ * Views without formatted columns pass through unchanged.
+ */
+export function dataGridProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
+  const columns = props['columns'];
+  if (!Array.isArray(columns)) throw new TypeError('Validated grid columns are required.');
+  if (!columns.some(value => (value as JsonObject)['format'] !== undefined)) return props;
+  return { ...props, columns: columns.map(value => {
+    const { format: rawFormat, ...properties } = value as JsonObject;
+    if (rawFormat === undefined) return value;
+    const format = rawFormat as TableValueFormat;
+    const { display, styled } = formattedColumn(format, context);
+    return { ...properties,
+      ...(styled && properties['align'] === undefined ? { align: 'end' } : {}),
+      sortFn: format.kind === 'number' ? 'basic' : 'datetime',
+      // The grid passes the raw cell value it also sorts, searches and exports.
+      formatter: (value: unknown, row: unknown): string => display(value as JsonValue | undefined, row),
     };
   }) };
 }
