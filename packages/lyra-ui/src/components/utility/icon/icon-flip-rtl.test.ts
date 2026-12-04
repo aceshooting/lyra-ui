@@ -107,3 +107,17 @@ describe('lr-icon flip="rtl"', () => {
     expect(matrixOf(root.querySelector('#x')!)).to.deep.equal(MIRRORED);
   });
 });
+
+describe('lr-icon external-link direction awareness', () => {
+  it('mirrors itself under rtl, stays put under ltr, and yields to an explicit flip', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div>
+      <div dir="ltr"><lr-icon id="l" name="external-link"></lr-icon></div>
+      <div dir="rtl"><lr-icon id="r" name="external-link"></lr-icon><lr-icon id="f" name="external-link" flip="y"></lr-icon><lr-icon id="x" name="expand"></lr-icon></div>
+    </div>`);
+    await Promise.all([...root.querySelectorAll<LyraIcon>('lr-icon')].map((i) => i.updateComplete));
+    expect(matrixOf(root.querySelector('#l')!)).to.deep.equal(IDENTITY);
+    expect(matrixOf(root.querySelector('#r')!)).to.deep.equal(MIRRORED);
+    expect(matrixOf(root.querySelector('#f')!)).to.deep.equal([1, 0, 0, -1, 0, 0]);
+    expect(matrixOf(root.querySelector('#x')!)).to.deep.equal(IDENTITY);
+  });
+});

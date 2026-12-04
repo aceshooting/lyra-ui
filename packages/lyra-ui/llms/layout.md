@@ -1473,6 +1473,8 @@ var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 inline fallback, so a wrapper can retheme the interaction state without affecting ordinary tabs,
 selection, or the other control state.
 
+`--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
+
 Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
 block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts
 `0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.

@@ -355,7 +355,7 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
     min-block-size: 0;
-    overflow: auto;
+    overflow: var(--lr-tab-group-body-overflow, auto);
   }
   :host([fill-body]) [part="body"] {
     overflow: clip;

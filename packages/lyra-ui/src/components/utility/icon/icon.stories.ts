@@ -16,6 +16,9 @@ export const AppearanceIcons: Story = {
       <lr-icon name="monitor"></lr-icon>
       <lr-icon name="gem"></lr-icon>
       <lr-icon name="sliders-horizontal"></lr-icon>
+      <lr-icon name="expand"></lr-icon>
+      <lr-icon name="collapse"></lr-icon>
+      <lr-icon name="external-link"></lr-icon>
     </div>
   `,
 };

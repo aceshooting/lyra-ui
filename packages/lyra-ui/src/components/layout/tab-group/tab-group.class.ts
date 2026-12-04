@@ -300,6 +300,7 @@ export interface LyraTabGroupEventMap {
  * @cssprop [--lr-tab-group-vertical-nav-max-inline-size=var(--lr-size-12rem)] - Maximum logical
  *   inline size of a vertical `start`/`end` nav. Long labels ellipsize inside that bound so the
  *   panel remains usable at narrow allocations.
+ * @cssprop [--lr-tab-group-body-overflow=auto] - `overflow` of the body part. Set `visible` or `clip` where content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) would otherwise show a scrollbar. `fill-body` keeps its own `clip`.
  * @cssprop [--lr-tab-group-panel-padding-block-start=var(--lr-space-xs)] - Block-start padding of the panel wrapper.
  * @cssprop [--lr-tab-group-panel-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] - Outline width
  *   of the mouse-hover preview on `[part="panel"]`.

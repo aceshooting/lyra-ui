@@ -37,6 +37,9 @@ const PATHS: Record<string, string> = {
   'chevron-left': 'm15 18-6-6 6-6',
   'chevron-right': 'm9 18 6-6-6-6',
   'chevron-down': 'm6 9 6 6 6-6',
+  expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
+  collapse: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
+  'external-link': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   calendar: 'M6 4v3M18 4v3M4 10h16M5 6h14a1 1 0 0 1 1 1v13H4V7a1 1 0 0 1 1-1Z',
   command: 'M6 6h4v4H6zM14 6h4v4h-4zM6 14h4v4H6zM14 14h4v4h-4z',
   trash: 'M4 6.5h16M10 10.5v6M14 10.5v6M6 6.5l1 14h10l1-14M9 6.5V3.5h6v3',
@@ -101,7 +104,7 @@ export interface LyraIconEventMap {
  * canonical node before its trusted library mutator runs, so cached state is never mutated.
  * The mirrored upstreams' icon-name vocabularies are not bundled. The default library contains
  * only `add`, `check`, `close`, `search`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`,
- * `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, and
+ * `expand`, `collapse`, `external-link` (mirrors itself under right-to-left unless `flip` is set), `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, and
  * `sliders-horizontal`; any other name renders no glyph unless a matching
  * library is registered, including through `registerIconLibrary('default', { resolver })`.
  * @customElement lr-icon
