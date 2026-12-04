@@ -6,6 +6,7 @@ import { dataComponents } from './data.js';
 import { retrievalComponents } from './retrieval.js';
 import { appearance, boolean, choice, deltaPercent, documentation, frame, goodDirection, label, size, string, variant } from './shared.js';
 import type { LyraGenNode } from '../types.js';
+import { validateSchema } from '../schema.js';
 import { markCreatedCatalog } from '../catalog-trust.js';
 import { hasFieldBindings } from '../binding-kinds.js';
 
@@ -62,6 +63,20 @@ function freezeSchema(value: unknown, seen: WeakSet<object>): void {
   Object.freeze(value);
 }
 
+/** Defaults and host-owned keys must name declared properties, satisfy their schemas and stay out of required and bindings. */
+function admitDefaults(role: string, component: LyraGenComponent): void {
+  if (component.defaults === undefined && component.hostOwned === undefined) return;
+  const defaults = component.defaults ?? {};
+  if (component.defaults !== undefined && (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults))) throw new TypeError(`Invalid defaults for ${role}`);
+  for (const [key, value] of Object.entries(defaults)) {
+    const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
+    if (!schema || !validateSchema(value, schema).ok || isContentUrlProperty(key, component)) throw new TypeError(`Invalid default ${role}.${key}`);
+  }
+  const owned = component.hostOwned ?? [];
+  if (!Array.isArray(owned) || new Set(owned).size !== owned.length) throw new TypeError(`Invalid host-owned properties for ${role}`);
+  for (const key of owned) if (typeof key !== 'string' || !Object.hasOwn(defaults, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key)) throw new TypeError(`Host-owned property ${role}.${String(key)} needs a default and must not be required or bound`);
+}
+
 /** Create a trusted host catalog. Generated content must never construct this definition. */
 export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
   if (!definition.id.trim() || !definition.version.trim()) throw new TypeError('Catalog id and version are required.');
@@ -85,6 +100,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
         if (Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || (isContentUrlProperty(key, component) && !component.urlSinks?.[key]?.urls)) throw new TypeError(`Host property ${role}.${key} must not be a generated, bound or URL property`);
       }
     }
+    admitDefaults(role, component);
     for (const [key, binding] of Object.entries(component.bindings ?? {})) {
       if (!(key in component.properties) || !(binding.property in component.properties)) throw new TypeError(`Unknown binding property ${role}.${key}`);
       if ((binding.kind !== undefined && binding.kind !== 'value' && binding.kind !== 'selection') || (binding.fromEvent !== undefined && typeof binding.fromEvent !== 'function')) throw new TypeError(`Invalid binding ${role}.${key}`);

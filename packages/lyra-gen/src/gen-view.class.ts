@@ -97,6 +97,9 @@ const compare = (left: JsonValue | undefined, condition: LyraGenCondition): bool
 /** `data` marks an error caused by property preparation, which a later document may repair; module failures stay sticky. */
 interface LoadState { status: 'loading' | 'ready' | 'error'; generation: number; data?: boolean }
 /** A failed component load, as opposed to data the component could not accept. */
+/** Host-owned default values, which win over the node's own props. */
+const hostOwnedDefaults = (definition: LyraGenComponent): Record<string, JsonValue> =>
+  Object.fromEntries((definition.hostOwned ?? []).map(key => [key, definition.defaults![key]!]));
 const failedLoad = (state: LoadState): boolean => state.status === 'error' && !state.data;
 /** Longest a visible page waits for a paint before rendering anyway. */
 const FRAME_FALLBACK = 1_000;
@@ -999,7 +1002,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       return prepared;
     }
     const target = record.element as unknown as Record<string, unknown>;
-    const values: Record<string, JsonValue> = { ...node.props };
+    const values: Record<string, JsonValue> = { ...definition.defaults, ...node.props, ...hostOwnedDefaults(definition) };
     for (const propertyName of Object.keys(node.bindings ?? {})) if (!next.defaults.has(propertyName)) next.defaults.set(propertyName, target[propertyName]);
     for (const [propertyName, pointer] of Object.entries(node.bindings ?? {})) {
       const value = readPointer(this.localState?.values ?? {}, pointer);

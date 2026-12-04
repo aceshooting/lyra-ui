@@ -16,6 +16,17 @@ function stable(value: unknown): JsonValue {
   throw new TypeError('Artifact contains a non-JSON value.');
 }
 
+/**
+ * The properties a model may set: host-owned defaults leave out, and a remaining default becomes the
+ * schema's `default` annotation unless the schema already carries one.
+ */
+function modelProperties(component: LyraGenComponent): Readonly<Record<string, LyraGenSchema>> {
+  const owned = new Set(component.hostOwned);
+  const defaults = component.defaults ?? {};
+  return Object.fromEntries(Object.entries(component.properties).filter(([key]) => !owned.has(key)).map(([key, value]) =>
+    [key, Object.hasOwn(defaults, key) && value.default === undefined ? { ...value, default: defaults[key]! } as LyraGenSchema : value]));
+}
+
 /** Reviewed asset URLs are host data the model never needs; sink origins stay. */
 function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): JsonObject {
   return Object.fromEntries(Object.entries(sinks).map(([key, { urls: _urls, ...sink }]) => [key, sink])) as JsonObject;
@@ -25,7 +36,7 @@ function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): 
 export function exportCatalogArtifact(catalog: LyraGenCatalog): JsonObject {
   // Host-only properties are adapter output, never generated content, so prompts never name them.
   const components = Object.fromEntries(Object.entries(catalog.components).map(([role, component]) =>
-    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : value]))]));
+    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'defaults' && key !== 'hostOwned').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
   return stable({ format: 'lyra-gen-catalog', formatVersion: '1', id: catalog.id, version: catalog.version, components, actions: catalog.actions ?? {}, ...(catalog.queries ? { queries: catalog.queries } : {}) }) as JsonObject;
 }
 
@@ -81,7 +92,7 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     role,
     description: component.description,
     useWhen: component.useWhen,
-    properties: Object.fromEntries(Object.entries(component.properties).map(([name, value]) => [name, schema(value)])),
+    properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([name, value]) => [name, schema(value)])),
     required: component.required ?? [],
     children: component.children ?? false,
     slots: component.slots ?? [],
@@ -169,7 +180,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
     const properties: Record<string, JsonValue> = {
       id: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$' },
       type: { const: role },
-      props: { type: 'object', properties: Object.fromEntries(Object.entries(component.properties).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
+      props: { type: 'object', properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
       slot: { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength },
     };
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
@@ -180,7 +191,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
     const bindings = Object.keys(component.bindings ?? {});
     if (bindings.length) properties['bindings'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(bindings.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
-    const readable = Object.keys(component.properties).filter(key => !isContentUrlProperty(key, component));
+    const readable = Object.keys(modelProperties(component)).filter(key => !isContentUrlProperty(key, component));
     const pointer = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)*$' };
     if (component.children) properties['repeat'] = { type: 'object', additionalProperties: false, required: ['items', 'key'], properties: { items: pointer, key: pointer, from: { enum: ['live', 'state'] }, max: { type: 'integer', minimum: 1, maximum: 200 } } };
     const ref = { type: 'object', additionalProperties: false, required: ['source', 'pointer'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer } };

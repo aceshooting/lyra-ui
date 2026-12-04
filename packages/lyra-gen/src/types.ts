@@ -258,6 +258,20 @@ export interface LyraGenComponent {
   readonly tag: string;
   readonly properties: Readonly<Record<string, LyraGenSchema>>;
   readonly required?: readonly string[];
+  /**
+   * Host-owned default property values, applied under the node's `props` before bindings, reads and
+   * `prepareProperties` (the node wins), so a prop the model omits still reaches the element. Each
+   * key is a declared property and each value satisfies its schema. A default also appears as the
+   * property's `default` annotation in prompts and the JSON Schema unless it is listed in `hostOwned`.
+   */
+  readonly defaults?: Readonly<Record<string, JsonValue>>;
+  /**
+   * Keys of `defaults` the host owns outright: the value always wins over the node's own, and the
+   * property is left out of prompts, `describeCatalogRole()` and the exported JSON Schema so it costs
+   * no tokens. Stored views that still set one keep validating. A hostOwned property must not be
+   * required or bound.
+   */
+  readonly hostOwned?: readonly string[];
   readonly slots?: readonly string[];
   /** Allowed child catalog types; true allows all types in the active catalog. */
   readonly children?: boolean | readonly string[];
