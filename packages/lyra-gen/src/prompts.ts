@@ -3,6 +3,7 @@ import { isContentUrlProperty } from './content-policy.js';
 import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { DEFAULT_LIMITS } from './schema.js';
+import { columnFormat } from './catalogs/column-format.js';
 import { numberFormat } from './catalogs/number-format.js';
 import type { LyraGenFunctionRegistry } from './functions.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
@@ -448,25 +449,36 @@ function compactArtifact(artifact: JsonObject, examples: boolean | ReadonlySet<s
 }
 
 /**
- * Spell the shared number format once. Every role property whose schema is that format becomes
- * `{"$ref":"numberFormat"}` and the schema moves to a top-level `shared` member, as long as at least
- * two properties use it.
+ * Spell the shared number format and the table column format once. Every role property, at any depth,
+ * whose schema is one of them becomes `{"$ref":"<name>"}` and the schema moves to a top-level
+ * `shared` member, as long as at least two places use it.
  */
 function shareNumberFormat(artifact: JsonObject): JsonObject {
-  const shared = compactSchema(stable(numberFormat));
-  const text = JSON.stringify(shared);
-  const components = artifact['components'] as JsonObject;
-  let uses = 0;
-  const swapped = Object.fromEntries(Object.entries(components).map(([role, value]) => {
+  const candidates = [['numberFormat', numberFormat], ['columnFormat', columnFormat]].map(([name, schema]) => {
+    const compact = compactSchema(stable(schema as LyraGenSchema)) as JsonValue;
+    return { name: name as string, schema: compact, text: JSON.stringify(compact) };
+  });
+  const walk = (value: JsonValue, visit: (match: { readonly name: string; readonly schema: JsonValue }) => JsonValue | undefined): JsonValue => {
+    if (value === null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(entry => walk(entry, visit));
+    const text = JSON.stringify(value);
+    const hit = candidates.find(candidate => candidate.text === text);
+    const replaced = hit ? visit(hit) : undefined;
+    if (replaced !== undefined) return replaced;
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, walk(entry as JsonValue, visit)]));
+  };
+  const propertiesOf = (transform: (property: JsonValue) => JsonValue): JsonObject => Object.fromEntries(Object.entries(artifact['components'] as JsonObject).map(([role, value]) => {
     const component = value as JsonObject;
     const properties = (component['properties'] ?? {}) as JsonObject;
-    return [role, { ...component, properties: Object.fromEntries(Object.entries(properties).map(([name, property]) => {
-      if (JSON.stringify(property) !== text) return [name, property];
-      uses += 1;
-      return [name, { $ref: 'numberFormat' }];
-    })) }];
+    return [role, { ...component, properties: Object.fromEntries(Object.entries(properties).map(([name, property]) => [name, transform(property as JsonValue)])) }];
   }));
-  return uses < 2 ? artifact : { ...artifact, components: swapped, shared: { numberFormat: shared } };
+  const uses = new Map<string, number>();
+  propertiesOf(property => walk(property, match => { uses.set(match.name, (uses.get(match.name) ?? 0) + 1); return { $ref: match.name }; }));
+  const shared = candidates.filter(candidate => (uses.get(candidate.name) ?? 0) >= 2);
+  if (!shared.length) return artifact;
+  const names = new Set(shared.map(candidate => candidate.name));
+  const components = propertiesOf(property => walk(property, match => names.has(match.name) ? { $ref: match.name } : undefined));
+  return { ...artifact, components, shared: Object.fromEntries(shared.map(candidate => [candidate.name, candidate.schema])) };
 }
 
 const bareWord = /^[A-Za-z_][A-Za-z0-9_.-]*$/;

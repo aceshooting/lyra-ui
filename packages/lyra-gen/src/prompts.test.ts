@@ -246,3 +246,13 @@ test('the prompt warns against hiding a control that writes its own state only w
   assert.ok(display.ok);
   assert.ok(!buildCatalogPrompt(display.value).includes(rule));
 });
+
+test('the shared number format and the table column format are each spelled once in the dashboard prompt', () => {
+  const prompt = buildCatalogPrompt(dashboardCatalog(), { maxCharacters: 1_000_000 });
+  const artifact = JSON.parse(prompt.split('\n').find(line => line.startsWith('{"actions"'))!) as { components: Record<string, { properties: Record<string, unknown> }>; shared: Record<string, unknown> };
+  assert.deepEqual(Object.keys(artifact.shared).sort(), ['columnFormat', 'numberFormat']);
+  const columns = (role: string): { items: { properties: { format: unknown } } } => artifact.components[role]!.properties['columns'] as never;
+  assert.deepEqual(columns('table').items.properties.format, { $ref: 'columnFormat' });
+  assert.deepEqual(columns('data-grid').items.properties.format, { $ref: 'columnFormat' });
+  for (const role of ['stat', 'series-chart', 'chart', 'gauge', 'bar-list']) assert.deepEqual(artifact.components[role]!.properties['format'], { $ref: 'numberFormat' }, role);
+});

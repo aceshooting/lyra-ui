@@ -1,31 +1,13 @@
 import type { JsonObject, JsonValue, LyraGenComponent, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { formatTableValue, tableFormatProblem, tableNumberFormatter, tableSortValue, type TableValueFormat } from './formatting.js';
-import { numberFormat, numberFormatUnits } from './number-format.js';
+import { columnFormat, tableFields } from './column-format.js';
+import { numberFormat } from './number-format.js';
 import { array, boolean, choice, count, documentation, label, number, object, scalar, string, variant } from './shared.js';
 import { formattedLiteChartProperties } from './formatted-series.js';
 
-/** Canonical field names keep table rows closed while converters preserve caller column keys. */
-const tableFields = Object.freeze(Array.from({ length: 16 }, (_, i) => `c${i}`));
 const tableRow = object(Object.fromEntries(tableFields.map(key => [key, scalar])));
-const format: LyraGenSchema = { anyOf: [
-  object({
-    kind: choice('number'),
-    style: choice('decimal', 'currency', 'percent', 'unit'),
-    currency: { type: 'string', minLength: 3, maxLength: 3 },
-    currencyKey: choice(...tableFields),
-    currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'),
-    unit: choice(...numberFormatUnits),
-    unitDisplay: choice('short', 'long', 'narrow'),
-    notation: choice('standard', 'compact'),
-    minimumFractionDigits: count(20),
-    maximumFractionDigits: count(20),
-    // A BCP 47 tag (validated with Intl.getCanonicalLocales when the table is prepared).
-    locale: { type: 'string', minLength: 1, maxLength: 35 },
-  }, ['kind']),
-  object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']),
-] };
-/** The bounded column `format`, shared by the table and data-grid roles. */
-export const columnFormat: LyraGenSchema = format;
+const format = columnFormat;
+export { columnFormat };
 const column = object({ key: choice(...tableFields), label, sortable: boolean, align: choice('start', 'end'), priority: choice('medium', 'low'), wrap: choice('wrap', 'nowrap'), format }, ['key', 'label']);
 const nullableNumber: LyraGenSchema = { anyOf: [number, { type: 'null' }] };
 
