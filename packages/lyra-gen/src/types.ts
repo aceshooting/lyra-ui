@@ -130,6 +130,7 @@ export interface LyraGenNode {
    * Per-node accessibility: `label` fills the role's own accessible-name property when the node does
    * not set it, `description` becomes `aria-description`, and on non-interactive roles `live` sets a
    * polite or off live region and `hidden` removes decorative content from the accessibility tree.
+   * Validation drops `hidden` (warning `a11y.hidden-focus`) from a node that is or holds focusable content.
    */
   readonly a11y?: LyraGenNodeAccessibility;
   readonly action?: LyraGenActionBinding;

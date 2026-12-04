@@ -152,7 +152,8 @@ type ValidationEvent =
   | { readonly kind: 'read'; readonly read: StateRead }
   | { readonly kind: 'query-read'; readonly read: StateRead }
   | { readonly kind: 'template'; readonly path: string }
-  | { readonly kind: 'expansion'; readonly path: string };
+  | { readonly kind: 'expansion'; readonly path: string }
+  | { readonly kind: 'warning'; readonly diagnostic: LyraGenDiagnostic };
 interface StateRead { readonly pointer: string; readonly path: string; readonly code?: string }
 interface VisitRecord {
   readonly key: string;
@@ -267,6 +268,9 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (!unique) raise('identity.binding', path, 'State paths must have exactly one nonoverlapping owner.', overlapHint(pointer, path));
     return unique;
   };
+  /** Non-blocking findings of an accepted view, such as a removed unsafe member. */
+  const warnings: LyraGenDiagnostic[] = [];
+  const addWarning = (diagnostic: LyraGenDiagnostic): void => { log?.push({ kind: 'warning', diagnostic }); if (warnings.length < limits.maxDiagnostics) warnings.push(diagnostic); };
   const addRead = (read: StateRead): void => { log?.push({ kind: 'read', read }); reads.push(read); };
   const addQueryRead = (read: StateRead): void => { log?.push({ kind: 'query-read', read }); queryReads.push(read); };
   const addTemplate = (path: string): void => { log?.push({ kind: 'template', path }); repeatTemplates.add(path); };
@@ -341,6 +345,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         case 'query-read': addQueryRead(event.read); break;
         case 'template': addTemplate(event.path); break;
         case 'expansion': addExpansion(event.path); break;
+        case 'warning': addWarning(event.diagnostic); break;
       }
     }
     if (differs && record.expanded) throw ABORT;
@@ -363,8 +368,29 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (records) records.push(record); else cache.visits.set(value, [record]);
     return result;
   };
-  /** Validate one node; returns the node to keep (the block's expansion, a rebuilt parent, or the input). `expanded` skips identity registration for a block's own replacement. */
+  /** Paths of nodes whose `a11y.hidden` is removed because they hold focusable content. */
+  const unhidden = new Set<string>();
+  /** Validate one node, then drop an `a11y.hidden` that would hide focusable content from assistive technology. */
   const visitNode = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
+    const result = visitMembers(value, path, depth, parent, inForm, expanded);
+    if (!unhidden.has(path) || !object(result) || !object(result['a11y'])) return result;
+    const { hidden: _hidden, ...a11y } = result['a11y'];
+    const { a11y: _a11y, ...rest } = result;
+    return Object.freeze(Object.keys(a11y).length ? { ...rest, a11y: Object.freeze(a11y) } : rest);
+  };
+  /** Whether a node or any descendant can take keyboard focus: an interactive role, an action or binding, or a role whose element renders its own controls. */
+  const holdsFocusable = (root: JsonValue): boolean => {
+    const pending: JsonValue[] = [root];
+    for (let seen = 0; pending.length && seen < limits.maxNodes; seen++) {
+      const node = pending.pop()!;
+      if (!object(node)) continue;
+      const role = typeof node['type'] === 'string' && Object.hasOwn(catalog.components, node['type']) ? catalog.components[node['type']] : undefined;
+      if (node['action'] !== undefined || node['bindings'] !== undefined || (role && (role.interactive || role.events?.length || Object.keys(role.bindings ?? {}).length || FOCUSABLE_TAGS.has(role.tag)))) return true;
+      if (Array.isArray(node['children'])) pending.push(...node['children']);
+    }
+    return false;
+  };
+  const visitMembers = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
     if (!expanded) countComponent(path, depth);
     if (!object(value)) { issue('node.invalid', path, 'Expected a node object.', 'Each node is an object with at least an id and a catalog type.'); return value; }
     const startErrors = errorCount;
@@ -519,6 +545,11 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!object(a11y) || Object.keys(a11y).some(key => !['label', 'description', 'live', 'hidden'].includes(key)) || !text(a11y['label'], 256) || !text(a11y['description'], 1024) || (a11y['live'] !== undefined && !['off', 'polite'].includes(a11y['live'] as string)) || (a11y['hidden'] !== undefined && typeof a11y['hidden'] !== 'boolean')) issue('a11y.invalid', `${path}/a11y`, 'Accessibility needs a bounded label or description, live off or polite, and a boolean hidden.', 'Use {"label": 1 to 256 characters, "description": 1 to 1024 characters, "live": "off" or "polite", "hidden": true or false} with no other members.');
       else if ((a11y['live'] !== undefined || a11y['hidden'] === true) && (component.interactive || component.events?.length || Object.keys(component.bindings ?? {}).length)) issue('a11y.interactive', `${path}/a11y`, 'Interactive roles cannot be hidden or turned into live regions.', 'Remove a11y.live and a11y.hidden from this interactive component.');
       else if (a11y['label'] !== undefined && !component.accessibleName?.properties?.length) issue('a11y.invalid', `${path}/a11y/label`, 'This role has no accessible-name property for a label.', 'Remove a11y.label; use a11y.description or visible text instead.');
+      else if (a11y['hidden'] === true && !component.expand && holdsFocusable(value)) {
+        // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.
+        addWarning({ code: 'a11y.hidden-focus', path: `${path}/a11y/hidden`, message: 'Content holding focusable controls cannot be hidden from assistive technology; a11y.hidden was removed.', severity: 'warning', hint: 'Remove a11y.hidden, or hide only decorative content that holds no controls.' });
+        unhidden.add(path);
+      }
     }
     if (component.accessibleName?.required) {
       const named = (object(props) && component.accessibleName.properties?.some(key => typeof props[key] === 'string' && (props[key] as string).trim().length > 0)) || (object(a11y) && typeof a11y['label'] === 'string' && a11y['label'].trim().length > 0 && !!component.accessibleName.properties?.length);
@@ -582,7 +613,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     else if (!rewritten) rememberValid(final, catalog, limits);
     return isolated.length ? { ok: true, value: final, diagnostics: warnings, isolated: Object.freeze(isolated) } : { ok: true, value: final, diagnostics: warnings };
   };
-  if (!diagnostics.length) return finish(root, [], new Map());
+  if (!diagnostics.length) return finish(root, warnings, new Map());
   if (options.recovery !== 'isolate' || overflowed) return { ok: false, diagnostics };
   // Group every error under its nearest enclosing node; any boundary error rejects as strict does.
   const owners: { readonly diagnostic: LyraGenDiagnostic; readonly path: string }[] = [];
@@ -605,10 +636,12 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const kids = record['children'].map((child, index) => replace(child, `${path}/children/${index}`) ?? child);
     return kids.some((child, index) => child !== (record['children'] as JsonValue[])[index]) ? Object.freeze({ ...record, children: Object.freeze(kids) }) : node;
   };
-  const warnings = diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const }));
-  return finish(replace(root, '/root'), warnings, contained);
+  const isolationWarnings = [...diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })), ...warnings].slice(0, limits.maxDiagnostics);
+  return finish(replace(root, '/root'), isolationWarnings, contained);
 }
 
+/** Tags whose elements render their own focusable controls (toggles, tabs, sort headers, expanders, canvases). */
+const FOCUSABLE_TAGS: ReadonlySet<string> = new Set(['lr-widget', 'lr-tab-group', 'lr-tab', 'lr-details', 'lr-accordion', 'lr-accordion-item', 'lr-data-grid', 'lr-table', 'lr-tree', 'lr-trace-tree', 'lr-map', 'lr-geojson-viewer', 'lr-graph', 'lr-mind-map', 'lr-json-viewer', 'lr-code-block', 'lr-calendar-viewer', 'lr-mcp-app']);
 const PROPERTY_PROBLEM_LIMIT = 16;
 const GENERIC_PROBLEM = Object.freeze({ path: '', message: 'The component cannot accept these properties.', hint: 'Check that the properties agree with each other, then return the node again.' });
 /**
