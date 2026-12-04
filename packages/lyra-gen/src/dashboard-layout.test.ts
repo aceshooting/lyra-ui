@@ -44,15 +44,48 @@ test('a nested board reports at plan level even when its child is not a plan pan
   assert.deepEqual(plan.warnings.filter(item => item.code === 'layout.last-row').map(item => item.nodeId), ['b']);
 });
 
-const when = (node: LyraGenNode, pointer: string, value: string): LyraGenNode => ({ ...node, visible: { source: 'state', pointer, op: 'equals', value } });
+const when = (node: LyraGenNode, pointer: string, op: 'equals' | 'notEquals' | 'truthy' | 'falsy', value?: string): LyraGenNode => ({ ...node, visible: { source: 'state', pointer, op, ...(value === undefined ? {} : { value }) } });
+const eq = (id: string, value: string, span?: 1 | 2 | 'full'): LyraGenNode => when(panel(id, span), '/range', 'equals', value);
+const messages = (...children: LyraGenNode[]): string[] => planDashboard(view(...children), catalog).warnings.filter(warning => warning.code === 'layout.last-row').map(warning => warning.message);
 
-test('alternative panels switched by the same state share one cell', () => {
-  // A control panel plus week/year alternatives sharing a slot fills a complete row of three.
-  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year'), panel('other')), []);
-  assert.deepEqual(layout(panel('control'), panel('other'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year')), []);
-  // Conditions on different state are not alternatives, and a genuinely unfilled row still warns.
-  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/other', 'year')), []);
-  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year')), ['year']);
+test('mutually exclusive alternatives share one slot, so the what-if pattern is not flagged', () => {
+  assert.deepEqual(layout(panel('control'), eq('week', 'week'), eq('year', 'year'), panel('other')), []);
+  assert.deepEqual(layout(panel('control'), panel('other'), eq('week', 'week'), eq('year', 'year')), []);
+  assert.deepEqual(layout(panel('control'), panel('other'), when(panel('on'), '/x', 'truthy'), when(panel('off'), '/x', 'falsy')), []);
+  // A genuinely unfilled row still warns, and names the state that leaves it.
+  assert.deepEqual(layout(panel('control'), eq('week', 'week'), eq('year', 'year')), ['week']);
+  assert.match(messages(panel('control'), eq('week', 'week'), eq('year', 'year'))[0]!, /when \/range = week.*also when \/range = year/u);
+});
+
+test('alternatives with different spans are each planned', () => {
+  // week (span 2) completes the row with the control; year (span 1) leaves a gap.
+  const found = messages(panel('control'), eq('week', 'week', 2), eq('year', 'year'));
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /fills 2 of 3 desktop columns when \/range = year/u);
+  assert.deepEqual(layout(panel('control'), eq('week', 'week', 2), eq('year', 'year', 2)), []);
+});
+
+test('conditions that can both hold are not alternatives', () => {
+  // Two truthy conditions, or equals + notEquals, may both show: each is planned shown and hidden.
+  assert.deepEqual(layout(panel('a'), panel('b'), when(panel('c'), '/x', 'truthy'), when(panel('d'), '/x', 'truthy')), ['d']);
+  assert.deepEqual(layout(panel('a'), panel('b'), eq('week', 'week'), when(panel('year'), '/range', 'notEquals', 'year')), ['year']);
+});
+
+test('a lone conditional panel takes no slot while hidden', () => {
+  assert.deepEqual(layout(panel('a'), panel('b'), when(panel('c'), '/x', 'truthy')), ['b']);
+  assert.match(messages(panel('a'), panel('b'), when(panel('c'), '/x', 'truthy'))[0]!, /when not \(\/x is set\)/u);
+  assert.deepEqual(layout(panel('a'), panel('b', 'full'), when(panel('c'), '/x', 'truthy')), ['c']);
+});
+
+test('non-adjacent alternatives land where the shown one sits', () => {
+  assert.deepEqual(layout(eq('week', 'week', 2), panel('a'), panel('b', 2), panel('c'), eq('year', 'year')), ['year']);
+  assert.deepEqual(layout(eq('week', 'week', 2), panel('a'), panel('b', 2), panel('c'), eq('year', 'year', 2)), []);
+});
+
+test('a board with too many conditional panels is planned once with everything shown', () => {
+  const many = Array.from({ length: 6 }, (_, index) => when(panel(`p${index}`), `/s${index}`, 'truthy'));
+  assert.deepEqual(layout(...many), []);
+  assert.deepEqual(layout(...many, panel('last')), ['last']);
 });
 
 test('the board role documents the grid in its prompt text', () => {

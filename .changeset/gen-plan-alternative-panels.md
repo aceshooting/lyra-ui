@@ -2,4 +2,4 @@
 '@aceshooting/lyra-gen': patch
 ---
 
-`planDashboard` no longer raises a false `layout.last-row` for the what-if pattern: board children whose `visible` conditions read the same state are alternatives that share one grid cell, as `lr-gen-view` hides all but one of them.
+`planDashboard` plans a board's desktop rows per state of its `visible` conditions: a conditional panel takes no slot while hidden, children whose conditions on one state are provably exclusive (`equals` with distinct literals, or a truthy/falsy pair) share one slot, and a `layout.last-row` warning names the state that leaves the last row unfilled (for example "when /range = year"). The what-if pattern with week and year alternatives no longer gets a false warning.

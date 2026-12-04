@@ -98,32 +98,79 @@ function boardSpan(child: LyraGenNode): number {
   return span === 'full' ? BOARD_DESKTOP_COLUMNS : span === 2 ? 2 : 1;
 }
 
+type BoardCondition = NonNullable<LyraGenNode['visible']>;
+/** Most shown/hidden combinations planned per board; a board with more is planned once with every conditional child shown. */
+const MAX_LAYOUT_STATES = 32;
+
+const describeCondition = (condition: BoardCondition): string => {
+  const value = condition.value === undefined ? '' : ` ${typeof condition.value === 'string' ? condition.value : JSON.stringify(condition.value)}`;
+  switch (condition.op) {
+    case 'truthy': return `${condition.pointer} is set`;
+    case 'falsy': return `${condition.pointer} is unset`;
+    case 'equals': return `${condition.pointer} = ${value.trim()}`;
+    case 'notEquals': return `${condition.pointer} != ${value.trim()}`;
+    default: return `${condition.pointer} ${condition.op}${value}`;
+  }
+};
+/** Two conditions on the same state that can never hold together: `equals` with distinct literals, or a truthy/falsy pair. */
+function exclusive(a: BoardCondition, b: BoardCondition): boolean {
+  if (a.op === 'equals' && b.op === 'equals') return JSON.stringify(a.value) !== JSON.stringify(b.value);
+  return (a.op === 'truthy' && b.op === 'falsy') || (a.op === 'falsy' && b.op === 'truthy');
+}
+interface LayoutChoice { readonly shown: ReadonlySet<string>; readonly description: string }
+
 /**
- * Flow a board's children through the desktop grid the way CSS auto-placement does (a child that does
- * not fit the rest of its row starts the next one; children whose `visible` reads the same state are
- * alternatives sharing one cell) and warn at the last child when the final row stays
- * partly empty. One warning per board, keyed by that child's id.
+ * Flow one set of shown board children through the desktop grid the way CSS auto-placement does (a
+ * child that does not fit the rest of its row starts the next one); report the last row's fill.
+ */
+function flowRows(children: readonly LyraGenNode[]): { used: number; rows: number } {
+  let used = 0;
+  let rows = 0;
+  for (const child of children) {
+    const width = boardSpan(child);
+    if (used === 0 || used + width > BOARD_DESKTOP_COLUMNS) { rows++; used = 0; }
+    used = (used + width) % BOARD_DESKTOP_COLUMNS;
+  }
+  return { used, rows };
+}
+
+/**
+ * Plan each board's desktop rows once per state its `visible` conditions allow, and warn at the last
+ * shown child of the first state whose final row stays partly empty (naming every failing state).
+ * `lr-gen-view` hides a conditional child, so it takes no slot: children whose conditions on one
+ * state are provably mutually exclusive are alternatives (one shown per state), every other
+ * conditional child is shown or hidden on its own. More than 32 states plan the all-shown board only.
+ * One warning per board, keyed by that child's id.
  */
 function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarning> {
   const warnings = new Map<string, LyraDashboardPlanWarning>();
   walk(root, node => {
     if (node.type !== 'board' || !node.children?.length) return;
-    let used = 0;
-    let rows = 0;
-    // Children hidden by a condition on the same state are alternatives: they share one slot, so only the first takes a cell.
-    const alternatives = new Set<string>();
-    for (const child of node.children) {
-      if (child.visible) {
-        const key = `${child.visible.source}:${child.visible.pointer}`;
-        if (alternatives.has(key)) continue;
-        alternatives.add(key);
-      }
-      const width = boardSpan(child);
-      if (used === 0 || used + width > BOARD_DESKTOP_COLUMNS) { rows++; used = 0; }
-      used = (used + width) % BOARD_DESKTOP_COLUMNS;
+    const children = node.children;
+    const byState = new Map<string, LyraGenNode[]>();
+    for (const child of children) if (child.visible) { const key = `${child.visible.source}:${child.visible.pointer}`; byState.set(key, [...(byState.get(key) ?? []), child]); }
+    const units: LayoutChoice[][] = [];
+    for (const group of byState.values()) {
+      const alternatives = group.length > 1 && group.every((one, index) => group.every((other, at) => index === at || exclusive(one.visible!, other.visible!)));
+      if (alternatives) units.push(group.map(child => ({ shown: new Set([child.id]), description: `when ${describeCondition(child.visible!)}` })));
+      else for (const child of group) units.push([{ shown: new Set([child.id]), description: `when ${describeCondition(child.visible!)}` }, { shown: new Set<string>(), description: `when not (${describeCondition(child.visible!)})` }]);
     }
-    const last = node.children.at(-1)!;
-    if (used !== 0 && !warnings.has(last.id)) warnings.set(last.id, freeze({ nodeId: last.id, code: 'layout.last-row', message: `The last row of board ${node.id} (row ${rows}) fills ${used} of ${BOARD_DESKTOP_COLUMNS} desktop columns; give panels span 2 or "full", or add a panel, so no cell stays empty.` }));
+    const count = units.reduce((product, unit) => product * unit.length, 1);
+    let states: LayoutChoice[][] = [[]];
+    if (count <= MAX_LAYOUT_STATES) for (const unit of units) states = states.flatMap(state => unit.map(choice => [...state, choice]));
+    else states = [[{ shown: new Set(children.map(child => child.id)), description: '' }]];
+    const failing: { last: LyraGenNode; used: number; rows: number; description: string }[] = [];
+    for (const state of states) {
+      const shown = children.filter(child => !child.visible || state.some(choice => choice.shown.has(child.id)));
+      if (!shown.length) continue;
+      const { used, rows } = flowRows(shown);
+      if (used !== 0) failing.push({ last: shown.at(-1)!, used, rows, description: state.map(choice => choice.description).filter(Boolean).join(' and ') });
+    }
+    const first = failing[0];
+    if (first && !warnings.has(first.last.id)) {
+      const others = failing.length > 1 ? ` (also ${failing.slice(1).map(item => item.description || 'by default').join('; ')})` : '';
+      warnings.set(first.last.id, freeze({ nodeId: first.last.id, code: 'layout.last-row', message: `The last row of board ${node.id} (row ${first.rows}) fills ${first.used} of ${BOARD_DESKTOP_COLUMNS} desktop columns${first.description ? ` ${first.description}` : ''}${others}; give panels span 2 or "full", or add a panel, so no cell stays empty.` }));
+    }
   });
   return warnings;
 }
