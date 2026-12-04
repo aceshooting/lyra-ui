@@ -1,15 +1,15 @@
 // The registry lives in src/internal so every component that renders an icon can share it; this
 // public route re-exports each name explicitly so subpath consumers and tooling see the contract.
 export {
-  ICON_DEFAULTS_CHANGED,
   getDefaultIconFamily,
   getDefaultIconVariant,
   getIconLibrary,
   registerIconLibrary,
   setDefaultIconFamily,
-  subscribeIconLibrary,
   unregisterIconLibrary,
 } from '../../../internal/icon-library.js';
+/** @internal Runtime-only, as before the move; the declarations stay stripped. */
+export { ICON_DEFAULTS_CHANGED, subscribeIconLibrary } from '../../../internal/icon-library.js';
 import type { LyraIconLibrary } from '../../../internal/icon-library.js';
 
 export type {
