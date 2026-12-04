@@ -3783,8 +3783,10 @@ catalog inventory, so they do not vary with the running browser's `Intl.DisplayN
 locales and read aliases and case as the shipped tag (`tl` as `fil`, `pnb` as `lah`); any other tag answers
 `undefined`. The names are the CLDR/ICU display names (for example `British English` for `en-GB`,
 `français canadien` for `fr-CA`, `español latinoamericano` for `es-419`, `Indonesia` for `id`, `Jawa` for `jv`),
-the picker's fallback uses the same table, and `lah` has an authored native name because ICU lacks one. The module
-loads no catalog and changes no locale.
+the picker's fallback uses the same table, and `lah` has an authored native name because ICU lacks one.
+`localeDefaultRegion()` usually answers an ISO 3166-1 alpha-2 code, but a locale tagged with a UN M.49 area
+answers that numeric code (`419` for `es-419`), so check for two letters before treating it as a country. The
+module loads no catalog and changes no locale.
 
 For a fixed set of offered languages, import `createLocaleLoader` from
 `@aceshooting/lyra-ui/localization.js` and supply only those catalogs. This entry has no
@@ -38255,7 +38257,8 @@ button around a popover.
   in the same named group.
 - `icon: string = ''` and `library?: string` — a named glyph (resolved like `<lr-icon-button>`'s
   `icon`) that replaces the built-in "?". Decorative; the trigger keeps its `label` or localized
-  name.
+  name. A name that resolves in no library keeps the "?", and a development build warns once per
+  name. `lr-help.js` registers `<lr-icon>`, so a built-in name renders without another import.
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
   top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
   header or toolbar whose stacking context would otherwise cover the bubble.

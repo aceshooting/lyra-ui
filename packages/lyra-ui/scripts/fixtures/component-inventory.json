@@ -82257,7 +82257,9 @@
           "lr-icon-button",
           "lr-popover"
         ],
-        "transitive": [],
+        "transitive": [
+          "lr-icon"
+        ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [],

@@ -29,7 +29,12 @@ export function localeEnglishName(id: string): string | undefined {
   return lookup(LOCALE_ENGLISH_NAMES, id);
 }
 
-/** The region the locale's language most likely belongs to, such as `CA` for `fr-CA` or `ID` for `jv`. */
+/**
+ * The region the locale's language most likely belongs to, such as `CA` for `fr-CA` or `ID` for `jv`.
+ * Usually an ISO 3166-1 alpha-2 code, but a locale tagged with a UN M.49 area answers that numeric
+ * code: `419` (Latin America and the Caribbean) for `es-419`. Check for a two-letter answer before
+ * using it as a country, for example to pick a flag.
+ */
 export function localeDefaultRegion(id: string): string | undefined {
   return lookup(LOCALE_DEFAULT_REGIONS, id);
 }

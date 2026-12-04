@@ -186,7 +186,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-alert` · lr-alert.js · `stable` since `8.0.0` · ~52 KiB gzip — a closed-by-default inline alert that can also move into the shared toast stack.
 - `lr-callout` · lr-callout.js · `stable` since `4.0.0` · ~48 KiB gzip — an inline message surface for status, warning, and error content.
 - `lr-rating` · lr-rating.js · `stable` since `4.0.0` · ~37 KiB gzip — a keyboard-accessible star rating control.
-- `lr-help` · lr-help.js · `experimental` since `32.0.0` · ~72 KiB gzip — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens an `<lr-popover>` holding the slotted explanation.
+- `lr-help` · lr-help.js · `experimental` since `32.0.0` · ~81 KiB gzip — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens an `<lr-popover>` holding the slotted explanation.
 - `lr-notification-list` · lr-notification-list.js · `experimental` since `35.0.0` · ~52 KiB gzip — Displays an inbox of controlled notification records in their supplied order.
 
 ## Utilities, formatting & observers — `components/utility/` (26)

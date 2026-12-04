@@ -30087,6 +30087,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/help/help-entry.test.ts",
           "src/components/overlays/help/help-glyph.test.ts",
           "src/components/overlays/help/help-trigger.test.ts",
           "src/components/overlays/help/help.test.ts"

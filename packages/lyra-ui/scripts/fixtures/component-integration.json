@@ -3429,13 +3429,15 @@
           "lr-icon-button",
           "lr-popover"
         ],
-        "transitive": []
+        "transitive": [
+          "lr-icon"
+        ]
       },
       "gzip": {
         "status": "measured",
-        "bytes": 73218,
-        "kib": 71.5,
-        "bundleSha256": "e4ad30b80b1e7101377d4e77ac76169275c2767ee7a45101870ea2c2fb5d0566",
+        "bytes": 82470,
+        "kib": 80.5,
+        "bundleSha256": "fcd1f2666c79fd124da2bcc864c6f6adae53761c4c0e9c873a416f7c1c0b928d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
