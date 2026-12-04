@@ -1,3 +1,4 @@
+import { exportableRoles } from './data-export.js';
 import { readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
 import { snapshotJson, validateSchema } from './schema.js';
@@ -64,6 +65,18 @@ function labelOf(node: LyraGenNode, catalog: LyraGenCatalog): string | undefined
   return nonEmpty(node.text) ? node.text : undefined;
 }
 const hasText = (node: LyraGenNode): boolean => nonEmpty(node.text) || (node.children?.some(hasText) ?? false);
+/** A node whose own props carry data: a role that exports tabular data with any props set, or a non-empty array/object of a declared array/object property (bar-list `items`, table `rows`). */
+const carriesData = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => {
+  const props = node.props ?? {};
+  if (exportableRoles.has(node.type) && Object.keys(props).length > 0) return true;
+  const declared = catalog.components[node.type]?.properties ?? {};
+  return Object.entries(props).some(([name, value]) => {
+    const schema = declared[name];
+    const type = schema && 'type' in schema ? schema.type : undefined;
+    return (type === 'array' || type === 'object') && value !== null && typeof value === 'object' && Object.keys(value).length > 0;
+  });
+};
+const hasData = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => carriesData(node, catalog) || (node.children?.some(child => hasData(child, catalog)) ?? false);
 const isControl = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => Object.keys(node.bindings ?? {}).length > 0 || node.action !== undefined || catalog.components[node.type]?.interactive === true;
 const isPanelNode = (node: LyraGenNode): boolean => node.dataQuery !== undefined || node.repeat !== undefined || Object.keys(node.liveReads ?? {}).length > 0;
 
@@ -166,7 +179,7 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
     const inside: LyraDashboardPlanControl[] = [];
     walk(node, child => { if (isControl(child, catalog)) inside.push(controlOf(child, catalog)); });
     const isTop = topLevel.has(node.id);
-    if (isTop && !query && !node.repeat && sources.live.length === 0 && inside.length === 0 && !hasText(node)) warn('panel.empty', 'Panel has no data, controls or text.');
+    if (isTop && !query && !node.repeat && sources.live.length === 0 && inside.length === 0 && !hasText(node) && !hasData(node, catalog)) warn('panel.empty', 'Panel has no data, controls or text.');
     const label = labelOf(node, catalog);
     panels.push(freeze({
       nodeId: node.id, role: node.type, ...(label !== undefined ? { label } : {}), topLevel: isTop,

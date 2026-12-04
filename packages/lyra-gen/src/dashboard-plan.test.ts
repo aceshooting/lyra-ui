@@ -10,6 +10,7 @@ const catalog: LyraGenCatalog = {
     card: { tag: 'section', properties: { title: { type: 'string', maxLength: 64 } }, children: true, text: true },
     picker: { tag: 'select', properties: { value: { type: 'string', maxLength: 32 }, label: { type: 'string', maxLength: 64 } }, accessibleName: { required: true, properties: ['label'] }, bindings: { value: { event: 'change', property: 'value' } }, interactive: true },
     total: { tag: 'output', properties: { value: { type: 'number', minimum: 0, maximum: 1e9 }, label: { type: 'string', maxLength: 64 } } },
+    bars: { tag: 'div', properties: { items: { type: 'array', items: { type: 'object', properties: { label: { type: 'string', maxLength: 32 }, value: { type: 'number', minimum: 0, maximum: 1e9 } } }, maxItems: 20 } } },
     list: { tag: 'ul', properties: {}, children: true },
     row: { tag: 'li', properties: { value: { type: 'number', minimum: 0, maximum: 1e9 } } },
   },
@@ -158,4 +159,10 @@ test('an invalid view is not run', async () => {
   assert.equal(run.valid, false);
   assert.equal(run.publishable, false);
   assert.equal(calls, 0);
+});
+
+test('a panel whose only child carries data in its props is not empty', () => {
+  const inline = { id: 'b', type: 'bars', props: { items: [{ label: 'A', value: 1 }] } };
+  assert.deepEqual(planDashboard(view([{ id: 'p', type: 'card', children: [inline] }]), catalog).warnings, []);
+  assert.deepEqual(planDashboard(view([{ id: 'p', type: 'card', children: [{ ...inline, props: { items: [] } }] }]), catalog).warnings.map(item => item.code), ['panel.empty']);
 });
