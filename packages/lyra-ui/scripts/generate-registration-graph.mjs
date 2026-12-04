@@ -127,7 +127,7 @@ function resolveRelativeSpecifier(files, fromFile, specifier) {
  * registration specifier that is not itself one of the inventory's per-tag components (an
  * integration bridge such as an optional-peer resolver or a lazy document-format registrar).
  */
-function registeredTagsFrom(entryFile, { files, registrationByModule, knownTags, eagerOnly = false }) {
+function registeredTagsFrom(entryFile, { files, registrationByModule, knownTags, eagerOnly = false, scans = new Map() }) {
   const seen = new Set([entryFile]);
   const queue = [entryFile];
   const registered = new Set();
@@ -137,10 +137,21 @@ function registeredTagsFrom(entryFile, { files, registrationByModule, knownTags,
     invariant(source !== undefined, `${entryFile}: ${file} is not part of the shipped source tree`);
     const tag = registrationByModule.get(file);
     if (tag) registered.add(tag);
-    for (const local of locallyRegisteredTags(source, file)) {
+    // Every entry walks a large slice of the same module graph; parse each module once per derivation.
+    let scan = scans.get(file);
+    if (!scan) {
+      const program = parseModule(file, source);
+      scan = {
+        localTags: locallyRegisteredTags(source, file),
+        eager: importedSpecifiers(program, { eagerOnly: true }),
+        all: importedSpecifiers(program),
+      };
+      scans.set(file, scan);
+    }
+    for (const local of scan.localTags) {
       if (knownTags.has(local)) registered.add(local);
     }
-    for (const specifier of importedSpecifiers(parseModule(file, source), { eagerOnly })) {
+    for (const specifier of eagerOnly ? scan.eager : scan.all) {
       const resolved = resolveRelativeSpecifier(files, file, specifier);
       if (!resolved || seen.has(resolved)) continue;
       seen.add(resolved);
@@ -176,6 +187,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
 
   const registrationByModule = new Map(components.map((component) => [component.registrationModule, component.tag]));
   const knownTags = new Set(components.map((component) => component.tag));
+  const scans = new Map();
   const classModuleByTag = new Map(components.map((component) => [component.tag, component.classModule]));
   const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
 
@@ -219,7 +231,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   // format's viewer loaded once a matching file appears). Everything else in `registers` is
   // defined by the time the import settles.
   function lazyRegistersFrom(registrationModule, registers) {
-    const context = { files, registrationByModule, knownTags };
+    const context = { files, registrationByModule, knownTags, scans };
     const eager = new Set(registeredTagsFrom(registrationModule, { ...context, eagerOnly: true }));
     const reachable = new Set(registeredTagsFrom(registrationModule, context));
     return registers.filter((tag) => reachable.has(tag) && !eager.has(tag));
@@ -261,7 +273,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
       invariant(files.has(registrationModule), `${registrationModule}: missing from the shipped source tree`);
       const distModule = publishedSpecifierFor(registrationModule);
       assertPublished(distModule);
-      const registers = registeredTagsFrom(registrationModule, { files, registrationByModule, knownTags });
+      const registers = registeredTagsFrom(registrationModule, { files, registrationByModule, knownTags, scans });
       invariant(registers.length > 0, `${registrationModule}: registers nothing -- confirm it is really a registration bridge`);
       const localeKeys = await localeKeysForRegisters(registers);
       return {

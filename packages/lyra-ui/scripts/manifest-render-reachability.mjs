@@ -148,29 +148,74 @@ function bodyShadows(body, name) {
     node.type === "UpdateExpression" && patternBinds(node.argument, name)).length > 0;
 }
 
-function callsImportedIdentifier(program, name) {
-  let found = false;
-  const visit = (node, shadowed = false) => {
-    if (!node || typeof node !== "object" || found) return;
+/** Every name `pattern` binds, by the same rules as `patternBinds`. */
+function patternNames(pattern, names) {
+  if (!pattern) return names;
+  if (pattern.type === "Identifier") names.add(pattern.name);
+  else if (pattern.type === "RestElement") patternNames(pattern.argument, names);
+  else if (pattern.type === "AssignmentPattern") patternNames(pattern.left, names);
+  else if (pattern.type === "ArrayPattern") for (const item of pattern.elements) patternNames(item, names);
+  else if (pattern.type === "ObjectPattern") {
+    for (const item of pattern.properties) patternNames(item.type === "RestElement" ? item.argument : item.value, names);
+  }
+  return names;
+}
+
+const boundNameCache = new WeakMap();
+/** Every name `bodyShadows(body, name)` would report, from one lexical walk (memoized per node). */
+function boundNames(body) {
+  if (!body || typeof body !== "object") return new Set();
+  let names = boundNameCache.get(body);
+  if (names) return names;
+  names = new Set();
+  for (const node of lexicalNodes(body, () => true)) {
+    if (node.type === "VariableDeclarator") patternNames(node.id, names);
+    else if (["FunctionDeclaration", "ClassDeclaration"].includes(node.type) && node.id?.name) names.add(node.id.name);
+    else if (node.type === "CatchClause") patternNames(node.param, names);
+    else if (node.type === "AssignmentExpression") patternNames(node.left, names);
+    else if (node.type === "UpdateExpression") patternNames(node.argument, names);
+  }
+  boundNameCache.set(body, names);
+  return names;
+}
+
+const unshadowedCallCache = new WeakMap();
+/**
+ * The identifiers `program` calls somewhere no enclosing scope rebinds them. One walk answers
+ * `callsImportedIdentifier` for every imported name: a scope shadows exactly the names its
+ * function id, parameters, block body, catch parameter or loop head bind.
+ */
+function unshadowedCalls(program) {
+  let calls = unshadowedCallCache.get(program);
+  if (calls) return calls;
+  calls = new Set();
+  const visit = (node, shadowed) => {
+    if (!node || typeof node !== "object") return;
+    let scope;
     if (["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(node.type)) {
-      shadowed ||= node.id?.name === name || node.params.some(parameter => patternBinds(parameter, name)) || bodyShadows(node.body, name);
+      scope = new Set(boundNames(node.body));
+      if (node.id?.name) scope.add(node.id.name);
+      for (const parameter of node.params) patternNames(parameter, scope);
     }
-    if (["BlockStatement", "SwitchStatement"].includes(node.type)) {
-      shadowed ||= bodyShadows(node, name);
-    }
-    if (node.type === "CatchClause") shadowed ||= patternBinds(node.param, name);
-    if (["ForStatement", "ForInStatement", "ForOfStatement"].includes(node.type)) {
-      shadowed ||= bodyShadows(node.init ?? node.left, name);
-    }
-    if (!shadowed && node.type === "CallExpression" && node.callee?.type === "Identifier" && node.callee.name === name) found = true;
+    if (["BlockStatement", "SwitchStatement"].includes(node.type)) scope = boundNames(node);
+    if (node.type === "CatchClause") scope = patternNames(node.param, new Set());
+    if (["ForStatement", "ForInStatement", "ForOfStatement"].includes(node.type)) scope = boundNames(node.init ?? node.left);
+    const inner = scope && scope.size > 0 ? [...shadowed, scope] : shadowed;
+    if (node.type === "CallExpression" && node.callee?.type === "Identifier" &&
+      !inner.some(names => names.has(node.callee.name))) calls.add(node.callee.name);
     for (const [key, value] of Object.entries(node)) {
       if (key === "parent") continue;
-      if (Array.isArray(value)) for (const child of value) visit(child, shadowed);
-      else if (value && typeof value === "object") visit(value, shadowed);
+      if (Array.isArray(value)) for (const child of value) visit(child, inner);
+      else if (value && typeof value === "object") visit(value, inner);
     }
   };
-  visit(program);
-  return found;
+  visit(program, []);
+  unshadowedCallCache.set(program, calls);
+  return calls;
+}
+
+function callsImportedIdentifier(program, name) {
+  return unshadowedCalls(program).has(name);
 }
 
 function hasTemplateExport(modulePath, source, importedName) {
@@ -308,6 +353,19 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports) {
  * classes, and unrelated siblings are deliberately excluded so selector text cannot satisfy a
  * documented `@csspart` contract.
  */
+const moduleEdgeCache = new WeakMap();
+/** `moduleEdges`, parsed once per module, mode and source text for a given `sources` map. */
+function cachedModuleEdges(modulePath, source, sources, allowDynamicImports) {
+  let cache = moduleEdgeCache.get(sources);
+  if (!cache) moduleEdgeCache.set(sources, cache = new Map());
+  const key = `${modulePath}\0${allowDynamicImports}`;
+  const hit = cache.get(key);
+  if (hit && hit.source === source) return hit.targets;
+  const targets = moduleEdges(modulePath, source, sources, allowDynamicImports);
+  cache.set(key, { source, targets });
+  return targets;
+}
+
 export function renderSurfaceFor(modulePath, sources) {
   const seen = new Set();
   const addedSources = new Set();
@@ -323,7 +381,7 @@ export function renderSurfaceFor(modulePath, sources) {
       addedSources.add(currentPath);
       reachableSources.push(source);
     }
-    for (const [target, isRenderController] of moduleEdges(currentPath, source, sources, allowDynamicImports))
+    for (const [target, isRenderController] of cachedModuleEdges(currentPath, source, sources, allowDynamicImports))
       visit(target, isRenderController);
   };
 

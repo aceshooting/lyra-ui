@@ -26,6 +26,29 @@ function parseProgram(file, source) {
   return result.program;
 }
 
+// The registration graph and the slice generator walk every component's import graph, revisiting
+// the same helper modules hundreds of times. A module's parse and its catalog-independent facts are
+// cached per process by file and exact (generated-block-free) source text; nothing mutates an AST.
+const moduleScans = new Map();
+function scanModule(file, clean) {
+  const cached = moduleScans.get(file);
+  if (cached?.clean === clean) return cached;
+  const scan = { clean, program: parseProgram(file, clean), byCatalog: new WeakMap() };
+  moduleScans.set(file, scan);
+  return scan;
+}
+
+function cachedProgram(file, clean) {
+  return scanModule(file, clean).program;
+}
+
+/** Per-catalog facts of one scanned module, computed at most once. */
+function catalogFacts(scan, catalogKeys) {
+  let facts = scan.byCatalog.get(catalogKeys);
+  if (!facts) scan.byCatalog.set(catalogKeys, facts = {});
+  return facts;
+}
+
 function visitAst(node, visitor) {
   if (!node || typeof node !== 'object') return;
   if (typeof node.type === 'string') visitor(node);
@@ -759,7 +782,7 @@ function createModuleLinker(sourceRoot, sourceCache, catalogKeys) {
           if (error?.code !== 'ENOENT') throw error;
         }
       }
-      if (source !== undefined) parsed = parseProgram(file, withoutGeneratedBlocks(source));
+      if (source !== undefined) parsed = cachedProgram(file, withoutGeneratedBlocks(source));
     }
     programs.set(file, parsed);
     return parsed;
@@ -1000,14 +1023,17 @@ export async function reachableCatalogKeys(rootFile, catalogKeys, sourceRoot, so
     }
     sourceCache.set(file, source);
     const clean = withoutGeneratedBlocks(source);
-    const program = parseProgram(file, clean);
-    const dynamic = hasDynamicLocalizeKey(program, file);
+    const scan = scanModule(file, clean);
+    const { program } = scan;
+    scan.dynamic ??= hasDynamicLocalizeKey(program, file);
+    scan.imports ??= runtimeImports(program);
+    const dynamic = scan.dynamic;
     // A dynamic key that resolves entirely to literals (module-local or through linked imports)
     // needs no whole-graph walk.
     const resolved = dynamic ? resolveDynamicLocalizeKeys(program, catalogKeys, file, linker) : undefined;
-    programs.push({ file, program, dynamicKeys: resolved?.found });
+    programs.push({ file, program, scan, dynamicKeys: resolved?.found });
     if (resolved && !resolved.closed) graphHasDynamicKey = true;
-    for (const specifier of runtimeImports(program)) {
+    for (const specifier of scan.imports) {
       for (const candidate of dependencyCandidates(file, specifier)) {
         await visitFile(candidate);
       }
@@ -1020,19 +1046,25 @@ export async function reachableCatalogKeys(rootFile, catalogKeys, sourceRoot, so
   // A nested class file contributes nothing either way: it may be traversed because it re-exports a
   // runtime key map (attachment-chip.class.ts does this for file-size units), but its own message
   // literals belong to its own generated slice, never to this one.
-  for (const { file, program, dynamicKeys } of programs) {
+  for (const { file, program, scan, dynamicKeys } of programs) {
     if (file !== rootFile && (file.endsWith('.class.ts') || isSharedClassSource(file, program))) continue;
+    const facts = catalogFacts(scan, catalogKeys);
     if (graphHasDynamicKey) {
       // The broad walk covers the ROOT class file too, not just helpers: a key map feeding a
       // dynamic call frequently lives in the class file itself (lr-citation-badge's
       // `STATUS_MESSAGE_KEY` -> `this.localize(key)`), and skipping the root there silently drops
       // every one of those messages, which surfaces as the raw key name rendering in the UI.
-      visitAst(program, (node) => {
-        const value = literalString(node);
-        if (value !== undefined && catalogKeys.has(value)) found.add(value);
-      });
+      if (!facts.broad) {
+        facts.broad = new Set();
+        visitAst(program, (node) => {
+          const value = literalString(node);
+          if (value !== undefined && catalogKeys.has(value)) facts.broad.add(value);
+        });
+      }
+      for (const key of facts.broad) found.add(key);
     } else {
-      collectLocalizeCallKeys(program, catalogKeys, found);
+      facts.literal ??= literalLocalizeCallKeys(program, catalogKeys);
+      for (const key of facts.literal) found.add(key);
       for (const key of dynamicKeys ?? []) found.add(key);
     }
   }

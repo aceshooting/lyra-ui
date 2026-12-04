@@ -45,6 +45,18 @@ function runtimeModuleSpecifiersFromProgram(program) {
   return runtimeModuleEdges(program).map(({ specifier }) => specifier);
 }
 
+// Every component's walk revisits the same shared modules; parse each source text once per process.
+const optionalPeerScans = new Map();
+function optionalPeerScan(file) {
+  const source = fs.readFileSync(file, 'utf8');
+  const cached = optionalPeerScans.get(file);
+  if (cached?.source === source) return cached;
+  const program = parseOptionalPeerProgram(source, file);
+  const scan = { source, program, specifiers: runtimeModuleSpecifiersFromProgram(program) };
+  optionalPeerScans.set(file, scan);
+  return scan;
+}
+
 /** Runtime module specifiers only; comments, examples, strings and type-only edges never count. */
 export function runtimeModuleSpecifiers(source, file = 'component.ts') {
   return runtimeModuleSpecifiersFromProgram(parseOptionalPeerProgram(source, file));
@@ -412,11 +424,12 @@ export function optionalPeersForComponent(component, packageJson) {
     if (!entry || !fs.existsSync(entry.file)) continue;
     const { file } = entry;
     let { rootOwned } = entry;
-    let program = programs.get(file);
-    if (!program) {
-      program = parseOptionalPeerProgram(fs.readFileSync(file, 'utf8'), file);
-      programs.set(file, program);
+    let scan = programs.get(file);
+    if (!scan) {
+      scan = optionalPeerScan(file);
+      programs.set(file, scan);
     }
+    const { program } = scan;
 
     if (rootOwned && file !== rootFile && programDefinesComponent(program)) {
       rootOwned = false;
@@ -442,7 +455,7 @@ export function optionalPeersForComponent(component, packageJson) {
       for (const state of gates) settle(state, [program]);
     }
 
-    for (const specifier of runtimeModuleSpecifiersFromProgram(program)) {
+    for (const specifier of scan.specifiers) {
       for (const peer of peers) {
         if (specifier === peer || specifier.startsWith(`${peer}/`)) found.add(peer);
       }
