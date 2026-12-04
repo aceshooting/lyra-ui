@@ -778,7 +778,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
     for (const prepared of plan.commits) {
       this.applyPrepared(prepared);
-      if (prepared.record.ready) this.placeChildren(prepared.record.childMount ?? prepared.record.element, [
+      // An isolation marker owns its localized text and has no generated children.
+      if (prepared.record.ready && prepared.record.node.type !== LYRA_GEN_ISOLATED_TYPE) this.placeChildren(prepared.record.childMount ?? prepared.record.element, [
         ...(prepared.record.text && prepared.record.node.text !== undefined ? [prepared.record.text] : []),
         ...prepared.children.map(child => child.record.element),
       ]);
@@ -963,7 +964,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     }
     const next: RenderedNode = { ...record, node, defaults: new Map(record.defaults), assigned: new Set(record.assigned) };
     const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
-    if (isolated) { if (fresh) this.applyPrepared(prepared); return prepared; }
+    if (isolated) { if (fresh || record.element.textContent !== this.message('genViewInvalid')) this.applyPrepared(prepared); return prepared; }
     if (!ready) {
       // A retried load turns a failure placeholder back into a loading one.
       if (fresh || record.element.getAttribute('part') !== (loading.status === 'error' ? 'error' : 'loading')) this.applyPrepared(prepared);
@@ -1067,6 +1068,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       element.dataset['genType'] = node.type;
       const text = this.message('genViewInvalid');
       if (element.textContent !== text) element.textContent = text;
+      // The group is named by its own visible text.
+      if (element.getAttribute('aria-label') !== text) element.setAttribute('aria-label', text);
       return;
     }
     if (!record.ready) {

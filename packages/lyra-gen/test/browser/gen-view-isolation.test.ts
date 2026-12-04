@@ -63,6 +63,7 @@ describe('generated view error isolation', () => {
     await settled(host);
     const fallback = fallbacks(host)[0]!;
     expect(fallback.textContent).to.equal('Cette vue générée ne peut pas être affichée.');
+    expect(fallback.getAttribute('aria-label')).to.equal('Cette vue générée ne peut pas être affichée.');
     expect(getComputedStyle(host).direction).to.equal('rtl');
     expect(host.hasAttribute('dir')).to.equal(false);
     expect(getComputedStyle(fallback).textAlign === 'right' || getComputedStyle(fallback).textAlign === 'start').to.equal(true);
@@ -87,6 +88,29 @@ describe('generated view error isolation', () => {
     fallbacks(host)[0]!.click();
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(actions.length).to.equal(1);
+  });
+
+  it('keeps the localized fallback text and accessible name across revisions and locale changes', async () => {
+    const parent = await fixture<HTMLElement>(html`<section lang="en"><lr-gen-view .catalog=${catalog} .document=${view(0)} recovery="isolate"></lr-gen-view></section>`);
+    const host = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+    await settled(host);
+    const named = (expected: string): void => {
+      const fallback = fallbacks(host)[0]!;
+      expect(fallback.textContent).to.equal(expected);
+      expect(fallback.getAttribute('aria-label')).to.equal(expected);
+    };
+    named(LYRA_GEN_STRINGS.genViewInvalid);
+    // A later revision that keeps the same defect re-prepares the marker in place.
+    host.document = view(1);
+    await settled(host);
+    named(LYRA_GEN_STRINGS.genViewInvalid);
+    host.document = view(2, 'another-missing-role');
+    await settled(host);
+    named(LYRA_GEN_STRINGS.genViewInvalid);
+    parent.lang = 'fr';
+    await waitUntil(() => fallbacks(host)[0]?.textContent === 'Cette vue générée ne peut pas être affichée.', 'The marker follows the locale', { timeout: 5000 });
+    named('Cette vue générée ne peut pas être affichée.');
+    await expect(host).to.be.accessible();
   });
 
   it('renders an isolated document that a host persisted and re-validated, even under strict recovery', async () => {

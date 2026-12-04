@@ -107,7 +107,8 @@ action, URL and sink policy, nesting and resource-limit failures, and any failur
 reject the whole document exactly as strict mode does.
 
 `<lr-gen-view>` renders each marker as a non-interactive element with part `isolated`,
-`role="group"` and the localized `genViewInvalid` text; unaffected nodes keep their state, focus and
+`role="group"` and the localized `genViewInvalid` text, which also names the group (`aria-label`)
+and follows later revisions and locale changes; unaffected nodes keep their state, focus and
 actions, and no action is emitted for a marker. A chat island whose defects were contained stays
 `ready` and lists them in `LyraGenChatIsland.isolated`.
 
