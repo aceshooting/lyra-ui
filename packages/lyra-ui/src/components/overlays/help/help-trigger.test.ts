@@ -1,5 +1,5 @@
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { sendKeys, sendMouse } from '@web/test-runner-commands';
 import type { LyraHelp } from './help.class.js';
 import type { LyraPopover } from '../../lr-popover.js';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -108,7 +108,14 @@ describe('lr-help trigger, delays, hover bridge and group', () => {
     await popover.updateComplete;
     const popup = popover.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
     await waitUntil(() => popover.shadowRoot!.querySelector('[part~="hover-bridge"]') !== null, 'bridge renders while open');
-    await hoverUntilMatched(popup, 'pointer reaches the popup');
+    // Travel from the trigger over the bridge onto the bubble without leaving both, as a real
+    // pointer does; resetting the mouse first would start the hide delay away from either.
+    const triggerRect = trigger.getBoundingClientRect();
+    const popupRect = popup.getBoundingClientRect();
+    const x = Math.round(triggerRect.left + triggerRect.width / 2);
+    await sendMouse({ type: 'move', position: [x, Math.round((triggerRect.bottom + popupRect.top) / 2)] });
+    await sendMouse({ type: 'move', position: [Math.round(popupRect.left + popupRect.width / 2), Math.round(popupRect.top + popupRect.height / 2)] });
+    await waitUntil(() => popup.matches(':hover'), 'pointer reaches the popup');
     // wait-reason: outlast the 60 ms hide delay with margin; a bubble the pointer reached stays open.
     await aTimeout(150);
     expect(popover.open, 'the bubble stays open under the pointer').to.equal(true);

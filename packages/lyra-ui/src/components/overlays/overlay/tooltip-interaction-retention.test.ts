@@ -155,6 +155,7 @@ describe('hoverable plain-text content', () => {
 
   it('stays open while the pointer rests on the bubble past the hide delay', async () => {
     const { el } = await hoverOpened();
+    // wait-reason: proving the tooltip stays open needs real time past its hide delay
     await settle(500);
     expect(el.open).to.be.true;
   });
@@ -170,6 +171,7 @@ describe('hoverable plain-text content', () => {
     const rect = trigger.getBoundingClientRect();
     await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
     await waitUntil(() => trigger.matches(':hover'), 'trigger is hovered again');
+    // wait-reason: proving the tooltip stays open needs real time past its hide delay
     await settle(450);
     expect(el.open).to.be.true;
   });

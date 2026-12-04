@@ -3464,7 +3464,8 @@ describe("goToPage", () => {
       try {
         const started = Date.now();
         const pending = el.goToPage(20);
-        // Progress events every 300ms keep the wait alive well past the 500ms idle window.
+        // A progress event every 300ms (inside the 500ms PAGE_MOUNT_IDLE_MS window) keeps the wait alive.
+        // wait-reason: real time must outlast the idle window several times over before the page mounts.
         for (let i = 0; i < 4; i++) {
           await new Promise((r) => setTimeout(r, 300));
           list.dispatchEvent(new CustomEvent("lr-visible-range-change", { detail: { start: 19, end: 19 } }));

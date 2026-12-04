@@ -13,6 +13,11 @@ const LOCAL_STYLE = {
 /** The selection and focus rings paint up to this far outside the marker's own box. */
 const RING = 4;
 
+/** The one engine-only member this test reaches: MapLibre's event emitter. */
+interface MaplibreEvented {
+  fire(type: string): unknown;
+}
+
 afterEach(() => fixtureCleanup());
 
 describe('lr-map marker popups', () => {
@@ -34,7 +39,8 @@ describe('lr-map marker popups', () => {
       document.body.append(el);
       try {
         await waitUntil(() => el.map != null, 'map never initialized', { timeout: 4000 });
-        el.map!.fire('load');
+        // `fire()` is MapLibre's own evented API; the public `LyraMapInstance` type stays engine-neutral.
+        (el.map as unknown as MaplibreEvented).fire('load');
         el.markers = [{ id: 'station', lngLat: [lngLat[0], lngLat[1]], label: 'Station A' }];
         await el.updateComplete;
         const marker = el.shadowRoot!.querySelector('.maplibregl-marker') as HTMLElement;

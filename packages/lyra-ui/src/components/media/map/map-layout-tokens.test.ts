@@ -335,7 +335,12 @@ describe('lr-map layout tokens', () => {
     const style = getComputedStyle(scale), bar = px(getComputedStyle(scale, '::after').blockSize);
     expect([rgb(style.backgroundColor), style.borderTopLeftRadius, style.borderTopStyle, style.borderTopColor, style.paddingTop, style.paddingLeft, style.fontSize, style.color])
       .to.deep.equal(['rgb(10, 20, 30)', '999px', 'solid', 'rgb(4, 4, 4)', '3px', '9px', '15px', 'rgb(40, 50, 60)']);
-    expect(px(style.paddingBottom), 'the block end still reserves the bar').to.be.closeTo(3 + bar, 0.5);
+    // The ruler sits in flow below the label, so it adds exactly its own height to the pill
+    // whatever the padding token, and hiding it gives that room back.
+    const withBar = scale.getBoundingClientRect().height;
+    element.style.setProperty('--lr-map-scale-bar-display', 'none');
+    expect(withBar - scale.getBoundingClientRect().height, 'the block end still reserves the bar').to.be.closeTo(bar, 0.5);
+    element.style.removeProperty('--lr-map-scale-bar-display');
     element.style.setProperty('--lr-map-control-bg', 'rgb(1, 1, 1)');
     expect(rgb(getComputedStyle(scale).backgroundColor), 'the scale token wins over the shared control fill').to.equal('rgb(10, 20, 30)');
     for (const name of [...Object.keys(tokens), '--lr-map-control-bg']) element.style.removeProperty(name);
