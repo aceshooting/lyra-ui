@@ -411,6 +411,7 @@ export interface HistogramBuiltinFormatters {
   point: (label: string, value: number, index: number) => string;
 }
 
+/** @internal Shared by `<lr-histogram>` and `<lr-histogram-core>`; returns the internal adapter type above. */
 export function histogramBuiltinFormatters(
   previous: HistogramBuiltinFormatters | undefined,
   source: LyraChartValueFormatter | undefined,
@@ -433,6 +434,7 @@ export interface HistogramBuiltinSeries {
   series: LyraLiteChartSeries[];
 }
 
+/** @internal Shared by `<lr-histogram>` and `<lr-histogram-core>`; returns the internal adapter type above. */
 export function histogramBuiltinSeries(
   previous: HistogramBuiltinSeries | undefined, datasets: readonly LyraChartSeries[], colors: readonly string[] | undefined,
 ): HistogramBuiltinSeries {
