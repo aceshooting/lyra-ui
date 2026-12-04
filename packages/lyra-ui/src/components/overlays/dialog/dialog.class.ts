@@ -303,6 +303,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  *   dividing rules. Left unset they follow the panel edge colour.
  * @cssprop [--lr-dialog-heading-font-family=var(--lr-font-heading)] - Font family of the visible
  *   header title.
+ * @cssprop [--lr-dialog-heading-color=inherit] - Text color of the visible header title.
  * @cssprop [--lr-dialog-heading-font-size=inherit] - Font size of the visible header title.
  * @cssprop [--lr-dialog-heading-font-weight=var(--lr-font-weight-semibold)] - Font weight of the
  *   visible header title.

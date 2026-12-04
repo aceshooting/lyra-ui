@@ -74,6 +74,6 @@ export const styles = css`
   }
   [part="base"][aria-current="page"] {
     color: var(--lr-breadcrumb-current-color, var(--lr-color-text-quiet));
-    font-weight: var(--lr-font-weight-semibold);
+    font-weight: var(--lr-breadcrumb-current-font-weight, var(--lr-font-weight-semibold));
   }
 `;

@@ -1011,7 +1011,7 @@ whose slotted children grow into that remaining space (`min-block-size: 0`), so 
 preview or editor fills the dialog without a `::part(body)` rule; light-DOM rules on a slotted child
 still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<lr-drawer>`,
 `fill-body` also restores the body growth the drawer otherwise opts out of.
-`--lr-dialog-heading-font-size` (default `inherit`), `--lr-dialog-heading-font-weight` (default
+`--lr-dialog-heading-color` (default `inherit`), `--lr-dialog-heading-font-size` (default `inherit`), `--lr-dialog-heading-font-weight` (default
 `var(--lr-font-weight-semibold)`), `--lr-dialog-heading-letter-spacing` (default `normal`) and
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.

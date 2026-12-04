@@ -203,6 +203,12 @@ export const styles = css`
     }
   }
 
+  /* Opt-in at any width: long labels wrap instead of truncating. */
+  :host([label-wrap]) [part='label'] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   @media (forced-colors: active) {
     [part='label'] bdi, [part='label'] ::slotted(*) {
       color: CanvasText;

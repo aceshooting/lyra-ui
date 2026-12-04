@@ -180,6 +180,7 @@ export const styles = css`
     min-inline-size: 0;
     margin: 0;
     font-family: var(--lr-dialog-heading-font-family, var(--lr-font-heading));
+    color: var(--lr-dialog-heading-color, inherit);
     font-size: var(--lr-dialog-heading-font-size, inherit);
     font-weight: var(--lr-dialog-heading-font-weight, var(--lr-font-weight-semibold));
     letter-spacing: var(--lr-dialog-heading-letter-spacing, normal);

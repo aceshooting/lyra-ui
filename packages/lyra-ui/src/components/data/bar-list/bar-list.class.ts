@@ -200,6 +200,9 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   /** Enable native toggle buttons for rows with a nonblank, unique key. */
   @property({ type: Boolean, reflect: true }) selectable = false;
+  /** Wraps a long row label onto several lines at any width instead of truncating it with an
+   *  ellipsis (a narrow allocation already wraps). Off by default. */
+  @property({ type: Boolean, reflect: true, attribute: 'label-wrap' }) labelWrap = false;
 
   /** Present row hints in a disclosure (default) or in a hover- and keyboard-focus tooltip on the label. */
   @property({ attribute: 'hint-mode' }) hintMode: LyraBarListHintMode = 'disclosure';

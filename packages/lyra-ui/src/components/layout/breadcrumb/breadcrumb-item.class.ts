@@ -39,6 +39,8 @@ export type LyraBreadcrumbItemTarget = '_blank' | '_parent' | '_self' | '_top';
  *   current-page item (`current`/`aria-current="page"`). Declared as an inline `var()` fallback
  *   (never on `:host`), so setting it on the element or an ancestor recolors only the current item
  *   without hijacking the library-wide `--lr-color-text-quiet` token.
+ * @cssprop [--lr-breadcrumb-current-font-weight=var(--lr-font-weight-semibold)] - Font weight of the
+ *   current-page item; `inherit` makes it match its siblings.
  * @cssprop [--lr-breadcrumb-item-color=var(--lr-color-text)] - Text color of a link or button; the
  *   current-page item keeps `--lr-breadcrumb-current-color`.
  * @cssprop --lr-breadcrumb-item-active-bg - Link/button pressed background; defaults to the

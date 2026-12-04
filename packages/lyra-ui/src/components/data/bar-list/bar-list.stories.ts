@@ -71,6 +71,12 @@ export const SelectableWithMarkers: StoryObj = {
     ]}><em slot="secondary-postal">Two responses await confirmation.</em></lr-bar-list>`,
 };
 
+/** `label-wrap` wraps long labels instead of truncating them. */
+export const WrappedLabels: StoryObj = {
+  render: () => html`<div style="inline-size: 18rem"><lr-bar-list label="Queries" label-wrap
+    .items=${[{ label: 'Average end-to-end latency of the checkout request path in production', value: 82 }, { label: 'Errors', value: 12 }]}></lr-bar-list></div>`,
+};
+
 /** Label links can be activated independently of the row selection. */
 export const RichLabelsAndHintTooltips: StoryObj = {
   render: () => html`<lr-bar-list label="Survey responses" selectable hint-mode="tooltip"
