@@ -89,6 +89,14 @@ its `inputSchema` with the SDK's `jsonSchema()` helper. The tool call's input is
 validate it with `validateView()` as for any other model output. `estimatePromptTokens()` is an approximation for
 comparing prompt variants, not a provider tokenizer.
 
+Some models send an object-typed tool argument as a JSON string, sometimes with a stray trailing
+bracket. `parseToolInput(input, { member?, maxLength? })` from `provider-tools.js` is the opt-in
+tolerance: it parses a bounded string (or the named string member of the input) with `JSON.parse`,
+drops at most four trailing `}`/`]` characters, requires an object, and returns the value with a
+`tool-input.stringified` or `tool-input.trimmed` warning. Failures are `tool-input.too-large` and
+`tool-input.invalid` errors; other input passes through unchanged. Nothing is evaluated, and the
+result still goes through `validateView()`.
+
 ## Repair messages
 
 Validation diagnostics a model can fix carry a short `hint`: the allowed values of an enum, the
