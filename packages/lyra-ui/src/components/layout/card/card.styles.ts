@@ -109,6 +109,17 @@ export const styles = css`
   .linked-content [title] {
     pointer-events: auto;
   }
+  /* A tinted ground is darker (light) or lighter (dark) than the surface the quiet text token was
+     tuned against, so its descendants fell below AA. The filled appearances re-scope the token for
+     their own ground by mixing it toward the body text colour. The host keeps an unmixed alias
+     because a property cannot be defined from itself on one element; the rule sits on the base so
+     slotted and composed descendants inherit it through the flat tree. */
+  :host {
+    --_lr-card-quiet-text: var(--lr-color-text-quiet);
+  }
+  :host(:is([appearance="filled"], [appearance="filled-outlined"])) [part="base"] {
+    --lr-color-text-quiet: color-mix(in srgb, var(--_lr-card-quiet-text), var(--lr-color-text) var(--lr-card-filled-quiet-text-mix, 40%));
+  }
   :host([appearance="filled"]) [part="base"] {
     border-color: transparent;
     background: var(--lr-card-filled-bg, var(--lr-color-brand-quiet));

@@ -402,6 +402,14 @@ export const OutlinedBackgroundToken: Story = {
   `,
 };
 
+/** Quiet text keeps AA contrast on the tinted ground of the filled appearances. */
+export const FilledQuietText: Story = {
+  render: () => html`<div style="display:grid; gap:var(--lr-space-m)">
+    <lr-card appearance="filled"><span style="color: var(--lr-color-text-quiet)">Quiet caption on a filled card</span></lr-card>
+    <lr-card appearance="filled-outlined"><span style="color: var(--lr-color-text-quiet)">Quiet caption on a filled-outlined card</span></lr-card>
+  </div>`,
+};
+
 export const DisabledActionable: Story = {
   name: 'Disabled actionable and linked cards',
   parameters: {

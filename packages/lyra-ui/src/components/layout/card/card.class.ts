@@ -111,6 +111,7 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  *   an app-wide `--lr-color-surface` change. Mirrors `<lr-details>`'s `--lr-details-outlined-bg`.
  * @cssprop [--lr-card-filled-bg=var(--lr-color-brand-quiet)] - Filled appearance background.
  * @cssprop [--lr-card-filled-outlined-bg=var(--lr-color-brand-quiet)] - Filled-outlined background.
+ * @cssprop [--lr-card-filled-quiet-text-mix=40%] - How far `--lr-color-text-quiet` is mixed toward the body text colour inside `filled` and `filled-outlined` cards, so quiet text keeps AA on the tinted ground.
  * @cssprop [--lr-card-accent-border-color=var(--lr-color-brand)] - Accent stripe color.
  * @cssprop [--lr-card-interactive-hover-border-color=var(--lr-color-brand)] - Interactive hover border.
  * @cssprop [--lr-card-interactive-active-border-color=var(--lr-color-brand)] - Interactive pressed border.
