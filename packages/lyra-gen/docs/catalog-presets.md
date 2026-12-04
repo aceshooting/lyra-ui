@@ -112,6 +112,13 @@ and authored examples. Renderer tags, callbacks and adapter properties stay priv
 An unknown role or a reference longer than the character budget throws a `RangeError`. The
 default budget is 16,384 characters of compact JSON.
 
+`describeCatalogRole(catalog, 'donut')` also takes a `type` alias, case-insensitively (a role name
+wins over an alias): the reference of the canonical role comes back with `requestedType: 'donut'`.
+An alias several roles accept returns `{ requestedType, ambiguous: true, candidates: [...] }` instead
+of a guess. `listCatalogRoles(catalog, { query: 'calendar heat', limit: 5 })` ranks roles by name,
+alias and summary matches (adding `matchedBy`) and omits non-matches, so a "look up a component" tool
+needs no host-written search; without options the list is the alphabetical index above.
+
 ## Prompt profiles and size
 
 `buildCatalogPrompt()` sends only what a model must respect. It leaves out renderer-only metadata
@@ -130,6 +137,10 @@ const signature = buildCatalogPrompt(liveDashboardCatalog, { profile: 'signature
 const withExamples = buildCatalogPrompt(liveDashboardCatalog, { profile: 'signature', examples: true });
 const markup = buildCatalogPrompt(liveDashboardCatalog, { format: 'markup' });
 ```
+
+`examples` takes a role list as well as a boolean: `examples: ['board', 'panel', 'series-chart']`
+keeps the examples of those roles only (an unknown role throws a `RangeError`, an empty list means
+none), so a large catalog can show the shape of its complex roles without paying for every example.
 
 `profile: 'signature'` (opt in) writes one line per role after a notation legend, for example
 `gauge(label!@:str(1..256), value!:num, thresholds:{at:num, variant:E0}[..8]) -- Show one measured value...`,
@@ -182,6 +193,28 @@ import { buildCatalogPrompt } from '@aceshooting/lyra-gen/prompts.js';
 const catalog = answerBlocksCatalog();
 const prompt = buildCatalogPrompt(catalog);
 ```
+
+## Host-owned defaults, child bounds and ancestor names
+
+Three role members let a host move rules out of prompt prose. All are opt in per role; roles that set
+none behave as before and stored views keep validating.
+
+- `defaults: { rowLabelWidth: 'auto' }` fills a property the model omitted, under the node's own
+  `props` and before bindings, reads and `prepareProperties`; each value must satisfy its property
+  schema. A default shows as the property's `default` in prompts and the JSON Schema.
+  `hostOwned: ['withDataTable', 'dataTableToggle']` (a subset of `defaults`, never required or bound)
+  makes the host value always win and removes those properties from prompts, `describeCatalogRole()`
+  and the exported schema, so they cost no tokens.
+- `minChildren`, `maxChildren` and `childLimits: { panel: { min: 1, max: 5 } }` bound how many
+  children a node has and how many of one role. `validateView()` reports `children.min`,
+  `children.max`, `children.role-min` and `children.role-max` at `/children` (repairable), the JSON
+  Schema gets `minItems`/`maxItems` and `contains` with `minContains`/`maxContains`, and prompts show
+  the bounds (signature profile: `children:panel[1..5] count:1..6`). A repeat's template child is not
+  counted.
+- `accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] }` accepts a
+  node without its own name when its nearest `panel` ancestor is named, and `lr-gen-view` assigns that
+  name to the node's first name property. Outside a named listed ancestor the usual `a11y.name` error
+  stands, and static export still needs the node's own name.
 
 ## Live dashboard roles (opt-in overlay)
 

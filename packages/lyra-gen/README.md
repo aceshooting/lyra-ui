@@ -338,8 +338,12 @@ time ranges, filter bars, value formatting, callouts, tags, statistics charts an
 overlay is a reviewed pool, so prompt with a preset or a `subsetCatalog()` of it. `mapCatalog(base,
 { mapStyle, mapStyleDark?, regions? })` adds markers and choropleth regions over a host-owned basemap, and
 `mcpAppCatalog(base, { resources, tools })` embeds a sandboxed MCP App whose tool requests surface as
-a confirmed `mcp-tool-call` action for the host to authorize and run. `mediaCatalog(base, { origins })`
-adds a `media-card` whose `src` may only use the exact HTTPS origins you approve. See
+a confirmed `mcp-tool-call` action for the host to authorize and run (`input: false` drops the generated
+`input` object when no app reads it). `mediaCatalog(base, { origins })`
+adds a `media-card` whose `src` may only use the exact HTTPS origins you approve, and `mediaCatalog(base,
+{ assets: { logo: { src: '/media/logo.png', kind: 'image', alt: 'Logo' } } })` lets the model pick a reviewed
+asset id instead of writing an address. The `board` role plans a 3-column desktop grid and `planDashboard()`
+reports `layout.last-row` when the final row stays partly empty. See
 [catalog presets](docs/catalog-presets.md).
 
 Streams render progressively: with `progressive: true` the JSON stream and `createProgressiveMarkupParser()` yield validated, growing partial views, which `lr-gen-view.partial` previews (inert, open nodes marked `partial`) until the commit arrives. Data reaches panels without a new revision. A catalog declares host `queries`; a node names one in

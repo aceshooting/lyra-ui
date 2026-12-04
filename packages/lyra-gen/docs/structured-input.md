@@ -97,6 +97,31 @@ drops at most four trailing `}`/`]` characters, requires an object, and returns 
 `tool-input.invalid` errors; other input passes through unchanged. Nothing is evaluated, and the
 result still goes through `validateView()`.
 
+### Root-only output for hosts that own the envelope
+
+A host that already knows the catalog, surface and revision can ask for the root node alone:
+
+```ts
+import { createAnthropicTool, createViewFromRoot } from '@aceshooting/lyra-gen/provider-tools.js';
+import { validateView } from '@aceshooting/lyra-gen/runtime.js';
+
+const tool = createAnthropicTool(catalog, {
+  output: 'root',
+  extraProperties: { title: { type: 'string', minLength: 1, maxLength: 80 } },
+  extraRequired: ['title'],
+  prompt: { examples: ['board', 'panel'] },
+});
+// The tool input is { root, title }; wrap the root and validate it as usual.
+const view = createViewFromRoot(catalog, input.root, { surfaceId: 'board-1', revision: 3 });
+const checked = validateView(view, catalog);
+```
+
+`output: 'root'` makes `buildCatalogPrompt()` ask for the root node only (`buildCatalogPrompt(catalog,
+{ output: 'root' })`), exports `{ root, ...extraProperties }` over the same node definitions
+(`exportCatalogRootSchema()`), and applies to `createOpenAiTool()` and `createAiSdkTool()` too. Pass
+`description` to keep the prompt in a cached system message instead of the tool description. The default
+`output: 'view'` is unchanged.
+
 ## Repair messages
 
 Validation diagnostics a model can fix carry a short `hint`: the allowed values of an enum, the
