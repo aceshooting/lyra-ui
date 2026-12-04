@@ -26173,8 +26173,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flow-canvas/flow-canvas-source-scale.test.ts",
-              "test": "provides localized source controls at a narrow RTL allocation",
+              "file": "src/components/data/flow-canvas/flow-canvas-coverage.test.ts",
+              "test": "keeps measuring node cards after the canvas is moved to another container",
               "kind": "320px allocation test signal"
             }
           ]
@@ -40904,8 +40904,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/multi-split/multi-split-panel-collapse.test.ts",
-              "test": "leaves the split unchanged while collapsedPanels is unset",
+              "file": "src/components/layout/multi-split/multi-split-coverage.test.ts",
+              "test": "leaves divider keys and drags inert while disabled, and resizes again once enabled",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -64622,7 +64622,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2300,
+              "line": 2305,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -64822,7 +64822,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2300,
+              "line": 2305,
               "kind": "rendered RTL test signal"
             }
           ]
