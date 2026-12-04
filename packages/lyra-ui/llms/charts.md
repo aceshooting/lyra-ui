@@ -1271,7 +1271,11 @@ window; `appendData()` uses the same bound. Past it, and on charts that cannot z
 notice says which end was dropped: `liteChartInputLimitFirst` ("...the last entries were dropped")
 normally, `liteChartInputLimitLast` ("...the earliest entries were dropped") under
 `follow-latest`, which keeps the newest. Turning `zoomable`, `with-overview` or `follow-latest` on
-or off re-admits the last assigned arrays while the host still holds them.
+or off re-admits the last assigned arrays while the host still holds them. While the chart can
+zoom, a sampled window's `data-truncation` notice is the quiet hint `liteChartZoomSampled` ("The
+chart and its data table show a sample of this range. Zoom in to see every point.", marked
+`data-hint` and not announced) instead of the sampling warning; it disappears once the window fits
+`maxRecords`. `maxRecords` does not scale with the plot width.
 
 ```html
 <lr-lite-chart zoomable with-overview follow-latest type="line"></lr-lite-chart>
@@ -1798,7 +1802,8 @@ sample, further thinned to the measured width in fit layouts. When `maxRecords` 
 a localized `data-truncation` notice is shown and announced; provide `slot="data-table"` for a
 complete paginated, virtualized, or application-owned alternative, which suppresses the generated
 sample; the notice then says only the plot is sampled. A plot thinned only by its width shows the
-plot-only notice too, since the generated alternative is still complete. Legend `formatter` totals
+plot-only notice too, since the generated alternative is still complete. A chart that can zoom
+shows the unannounced `liteChartZoomSampled` hint instead of the sampled-table warning. Legend `formatter` totals
 (`surface: 'legend'`) sum every finite value of the series, never only the plotted sample.
 
 **Themeable custom properties:** `--lr-chart-height` (same public host-level property and precedence

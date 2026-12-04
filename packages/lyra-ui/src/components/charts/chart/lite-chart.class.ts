@@ -583,7 +583,8 @@ export interface LyraLiteChartEventMap {
  * range) that `xRange = null`, reset, double-click and Escape show; `follow-latest` slides a window
  * ending on the newest category along with appended data. `with-overview` adds a strip under the
  * plot with a whole-range sparkline and start, window and end sliders. Either mode admits a long
- * history (200,000 labels and values per series; see `datasets`).
+ * history (200,000 labels and values per series; see `datasets`) and phrases a sampled window's
+ * notice as a zoom hint.
  *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category. Detail carries
@@ -681,7 +682,8 @@ export interface LyraLiteChartEventMap {
  * @csspart limit - Explanation shown when admission retains only part of the supplied input; it says
  *   which end was dropped.
  * @csspart data-truncation - Explanation shown when built-in marks/data alternatives sample
- *   the retained input within the record and width budgets.
+ *   the retained input within the record and width budgets; a quiet, unannounced zoom hint
+ *   (`data-hint`) while the chart can zoom.
  * @slot data-table - An optional consumer-provided complete/paginated accessible data alternative.
  * @cssprop [--lr-chart-height=var(--lr-size-280px)] - Consumer-owned chart height. The `height`
  *   property supplies only a private fallback, so this public token always wins when set.
@@ -2410,7 +2412,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       syncChartHeight(this, this.height);
     }
     const inputLimit = this.inputLimitMessage();
-    const sampling = this.dataTruncationMessage();
+    // The zoom hint is a standing affordance of the resting view, so zooming never re-announces it.
+    const sampling = this.zoomSamplingHint() ? '' : this.dataTruncationMessage();
     const dataTruncation = inputLimit && sampling ? [inputLimit, sampling].join(this.localize('chartSummarySeparator')) : inputLimit || sampling;
     if (wasMounting) {
       this.lastDataTruncationAnnouncement = dataTruncation;
@@ -2954,7 +2957,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.localize(this.inputAdmission.endsWith(':newest') ? 'liteChartInputLimitLast' : 'liteChartInputLimitFirst');
   }
 
+  /** Whether the sampling notice is the zoom hint: the chart can zoom (`zoomable` or
+   *  `with-overview`) and its generated table samples the shown window. */
+  private zoomSamplingHint(): boolean {
+    return (this.zoomable || this.withOverview) && this.zoomSupported && !this.hasCustomDataTable() &&
+      this.generatedDataIsSampled();
+  }
+
   private dataTruncationMessage(): string {
+    // A chart that can zoom samples its resting window by design; zooming in reaches every point.
+    if (this.zoomSamplingHint()) return this.localize('liteChartZoomSampled');
     // The generated table is sampled only by maxRecords. A plot thinned to its pixel width alone
     // still has a complete table, which the plot-only notice says.
     if (this.generatedDataIsSampled()) {
@@ -4820,7 +4832,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ${this.preparedRequestFailed ? html`<p part="description">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
         ${inputLimit || dataTruncation ? html`<div class="notices">
           ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
-          ${dataTruncation ? html`<p part="data-truncation">${dataTruncation}</p>` : nothing}
+          ${dataTruncation ? html`<p part="data-truncation" ?data-hint=${this.zoomSamplingHint()}>${dataTruncation}</p>` : nothing}
         </div>` : nothing}
         ${this.dataTableToggle
           ? html`<button

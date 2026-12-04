@@ -17,6 +17,7 @@ const text = (node: Element | null) => node?.textContent?.trim() ?? '';
 
 const FIRST_KEPT = 'Some chart data was omitted because an input limit was reached: the last entries were dropped. Provide a smaller or pre-aggregated dataset to represent the omitted values.';
 const NEWEST_KEPT = 'Some chart data was omitted because an input limit was reached: the earliest entries were dropped. Provide a smaller or pre-aggregated dataset to represent the omitted values.';
+const ZOOM_HINT = 'The chart and its data table show a sample of this range. Zoom in to see every point.';
 
 before(() => {
   expectDevWarning('lr-chart-series-cap');
@@ -94,5 +95,33 @@ describe('lr-lite-chart long histories', () => {
     await chart.updateComplete;
     expect(chart.datasets[0]!.data.length).to.equal(10_000);
     expect(text(part(chart, 'limit'))).to.equal(FIRST_KEPT);
+  });
+});
+
+describe('lr-lite-chart sampling notice while zoomable', () => {
+  const data = [series(2_000, 'A'), series(2_000, 'B')];
+
+  it('phrases a sampled resting window as a zoom hint and drops it once every point shows', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:900px"
+      .labels=${categories(2_000)} .datasets=${data} .defaultWindow=${{ last: 720 }}></lr-lite-chart>`);
+    await waitUntil(() => part(chart, 'data-truncation') !== null);
+    const notice = part(chart, 'data-truncation')!;
+    expect(text(notice)).to.equal(ZOOM_HINT);
+    expect(notice.hasAttribute('data-hint')).to.equal(true);
+    chart.strings = { liteChartZoomSampled: 'Zoomez pour tout voir' };
+    await chart.updateComplete;
+    expect(text(part(chart, 'data-truncation'))).to.equal('Zoomez pour tout voir');
+    chart.xRange = { startIndex: 100, endIndex: 199 };
+    await chart.updateComplete;
+    expect(part(chart, 'data-truncation') === null).to.equal(true);
+  });
+
+  it('keeps the sampling warning on a chart that cannot zoom', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" style="width:900px"
+      .labels=${categories(2_000)} .datasets=${data}></lr-lite-chart>`);
+    await waitUntil(() => part(chart, 'data-truncation') !== null);
+    const notice = part(chart, 'data-truncation')!;
+    expect(text(notice)).to.equal('The chart and its generated data table show a sample of up to 1,000 records. Provide a custom data table to access all chart data.');
+    expect(notice.hasAttribute('data-hint')).to.equal(false);
   });
 });

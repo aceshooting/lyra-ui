@@ -297,6 +297,10 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     overflow-wrap: anywhere;
   }
+  /* The zoom hint of a sampled resting window is guidance, not a warning. */
+  [part='data-truncation']:where([data-hint]) {
+    color: var(--lr-color-text-quiet);
+  }
   [part='base']:where([data-table-toggle]) {
     grid-template-areas:
       'plot'
