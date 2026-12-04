@@ -59,11 +59,40 @@ export interface LyraGenCatalogRoleSummary {
   readonly summary: string;
   /** String values accepted by this role's `type` property, such as `pie` for `series-chart`. */
   readonly aliases: readonly string[];
+  /** With a `query`: which fields matched, best first. */
+  readonly matchedBy?: readonly ('role' | 'alias' | 'summary')[];
 }
 
-/** List enabled roles without embedding their schemas or examples in a model prompt. */
-export function listCatalogRoles(catalog: LyraGenCatalog): readonly LyraGenCatalogRoleSummary[] {
-  return Object.keys(catalog.components).sort().map(role => {
+export interface LyraGenCatalogRoleListOptions {
+  /**
+   * Case-insensitive search words. Entries are ranked by role name, alias and summary matches and
+   * entries with no match are left out; without a query every role is listed alphabetically.
+   */
+  readonly query?: string;
+  /** Keep at most this many entries (a positive integer). */
+  readonly limit?: number;
+}
+
+/** Roles by `type` alias (lower case), in role order. */
+function aliasIndex(catalog: LyraGenCatalog): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const role of Object.keys(catalog.components).sort()) {
+    for (const value of catalog.components[role]!.properties['type']?.enum ?? []) {
+      if (typeof value !== 'string') continue;
+      const key = value.toLowerCase();
+      const roles = index.get(key) ?? [];
+      if (!roles.includes(role)) roles.push(role);
+      index.set(key, roles);
+    }
+  }
+  return index;
+}
+
+/** List enabled roles without embedding their schemas or examples in a model prompt; `options.query` ranks by role, alias and summary. */
+export function listCatalogRoles(catalog: LyraGenCatalog, options: LyraGenCatalogRoleListOptions = {}): readonly LyraGenCatalogRoleSummary[] {
+  const { query, limit } = options;
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new RangeError('The role list limit must be a positive integer.');
+  const entries = Object.keys(catalog.components).sort().map((role): LyraGenCatalogRoleSummary => {
     const component = catalog.components[role]!;
     return {
       role,
@@ -71,6 +100,23 @@ export function listCatalogRoles(catalog: LyraGenCatalog): readonly LyraGenCatal
       aliases: (component.properties['type']?.enum ?? []).filter((value): value is string => typeof value === 'string'),
     };
   });
+  const words = typeof query === 'string' ? query.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean) : [];
+  if (!words.length) return limit === undefined ? entries : entries.slice(0, limit);
+  const ranked = entries.map(entry => {
+    const role = entry.role, aliases = entry.aliases.map(alias => alias.toLowerCase()), summary = entry.summary.toLowerCase();
+    let score = 0;
+    const by = new Set<'role' | 'alias' | 'summary'>();
+    for (const word of words) {
+      const hits: [number, 'role' | 'alias' | 'summary'][] = [];
+      if (role === word) hits.push([100, 'role']); else if (role.startsWith(word)) hits.push([60, 'role']); else if (role.includes(word)) hits.push([40, 'role']);
+      if (aliases.includes(word)) hits.push([80, 'alias']); else if (aliases.some(alias => alias.includes(word))) hits.push([30, 'alias']);
+      if (summary.includes(word)) hits.push([10, 'summary']);
+      for (const [points, field] of hits) { score += points; by.add(field); }
+    }
+    return { entry, score, by: (['role', 'alias', 'summary'] as const).filter(field => by.has(field)) };
+  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || (a.entry.role < b.entry.role ? -1 : 1));
+  const result = ranked.map(item => ({ ...item.entry, matchedBy: item.by }));
+  return limit === undefined ? result : result.slice(0, limit);
 }
 
 export interface LyraGenCatalogRoleOptions {
@@ -79,17 +125,30 @@ export interface LyraGenCatalogRoleOptions {
 }
 
 /**
- * Describe one exact role from the supplied catalog. The reference keeps generation property
- * schemas, child rules and authored examples without renderer tags, callbacks or adapter properties.
- * Unknown roles and references exceeding the character ceiling throw a `RangeError`.
+ * Describe one role from the supplied catalog by its name or by a `type` alias such as `pie`
+ * (case-insensitive; a role name wins over an alias). An alias that resolves to one role returns that
+ * role's reference plus `requestedType` echoing the input; one that several roles share returns
+ * `{ requestedType, ambiguous: true, candidates }` with the roles that accept it. The reference keeps
+ * generation property schemas, child rules and authored examples without renderer tags, callbacks or
+ * adapter properties. Unknown names and references exceeding the character ceiling throw a `RangeError`.
  */
 export function describeCatalogRole(catalog: LyraGenCatalog, role: string, options: LyraGenCatalogRoleOptions = {}): JsonObject {
-  if (!Object.hasOwn(catalog.components, role)) throw new RangeError('The role is not in the supplied catalog.');
   const maxCharacters = options.maxCharacters ?? 16_384;
   if (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1) throw new RangeError('The role reference needs a positive character budget.');
+  let requestedType: string | undefined;
+  if (!Object.hasOwn(catalog.components, role)) {
+    const key = typeof role === 'string' ? role.trim().toLowerCase() : '';
+    const named = Object.hasOwn(catalog.components, key) ? key : undefined;
+    const roles = named === undefined ? aliasIndex(catalog).get(key) : undefined;
+    if (named !== undefined) role = named;
+    else if (roles?.length === 1) { requestedType = role; role = roles[0]!; }
+    else if (roles && roles.length > 1) return stable({ requestedType: role, ambiguous: true, candidates: roles }) as JsonObject;
+    else throw new RangeError('The role is not in the supplied catalog.');
+  }
   const component = catalog.components[role]!;
   const reference = stable({
     role,
+    requestedType,
     description: component.description,
     useWhen: component.useWhen,
     properties: Object.fromEntries(Object.entries(modelProperties(component)).map(([name, value]) => [name, schema(value)])),
