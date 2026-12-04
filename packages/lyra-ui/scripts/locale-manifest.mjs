@@ -289,7 +289,7 @@ export function renderLocaleLoaderMap(locales) {
 }
 
 /** Name tables behind `<lr-locale-picker>`'s fallback and the `locale-names.js` helpers; every real shipped locale has one row. */
-export function renderLocaleNames(manifest) {
+function renderLocaleNames(manifest) {
   const quote = (value) => `'${String(value).replace(/\\/gu, '\\\\').replace(/'/gu, "\\'")}'`;
   const rowsOf = (field) => manifest.locales
     .filter((entry) => typeof entry[field] === 'string')
