@@ -122,7 +122,7 @@ function formatSuffix(format: unknown): string {
  */
 export const exportableRoles: ReadonlySet<string> = Object.freeze(new Set([
   'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comparison', 'context-meter', 'data-grid', 'donut-chart',
-  'funnel', 'gauge', 'graph', 'heatmap', 'histogram', 'horizontal-bar', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'radar-chart', 'radial-bar', 'radial-chart',
+  'funnel', 'gauge', 'graph', 'heatmap', 'histogram', 'histogram-core', 'horizontal-bar', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'radar-chart', 'radial-bar', 'radial-chart',
   'sankey', 'scatter-chart', 'series-chart', 'span-waterfall', 'sparkline', 'stat', 'table', 'test-results', 'tile-map', 'timeline', 'trace-tree', 'tracker', 'tree',
   'treemap', 'word-cloud',
 ])) as ReadonlySet<string>;
@@ -182,7 +182,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
     case 'radial-bar': return { columns: [h.label, h.value, h.max], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['max'])]) };
     case 'context-meter': return { columns: [h.label, h.value], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
     case 'tile-map': return { columns: [h.id, h.label, text(props['valueLabel']) || h.value], rows: list(props['regions']).filter(isBag).map(item => [cell(item['code']), cell(item['label']), cell(item['value'])]) };
-    case 'histogram': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+    case 'histogram': case 'histogram-core': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
     case 'category-bar': {
       const variants = list(props['variants']);
       return variants.length ? { columns: [h.index, h.value, h.group], rows: list(props['values']).map((value, index) => [index, cell(value), cell(variants[index])]) } : { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
@@ -279,7 +279,8 @@ export function exportViewData(input: ExportSource | LyraGenViewStateSource, sec
   if (isElement(input as ExportSource)) {
     const element = input as ExportableViewElement;
     const view = element.exportSnapshot();
-    if (!view) return failure('export.state', 'The source has no accepted view and state.');
+    // A view element with nothing accepted fails like any state source; a bare snapshot source exports nothing.
+    if (!view) return 'acceptedView' in element ? failure('export.state', 'The source has no accepted view and state.') : { ok: true, value: [], diagnostics: [] };
     const options = (second as DataExportOptions | undefined) ?? third;
     return exportTables(view, undefined, { ...options, headings: { ...element.exportHeadings?.(), ...options.headings } });
   }

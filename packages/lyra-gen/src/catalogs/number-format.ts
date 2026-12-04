@@ -39,8 +39,9 @@ export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>)
     const unit = format['unit'];
     if (unit !== undefined && !(clock ? clockUnits : durationUnits).has(unit as string)) return clock ? 'Time formats take unit hour, minute or second.' : 'Duration formats take unit millisecond, second, minute, hour or day.';
     if (format['unitDisplay'] !== undefined && clock) return 'Time formats take no unitDisplay.';
-  } else if ((style === 'unit') !== (format['unit'] !== undefined) || (format['unitDisplay'] !== undefined && style !== 'unit')) {
-    return 'Unit formats need a unit, and only unit formats take unit or unitDisplay.';
+  } else if ((style === 'unit') !== (format['unit'] !== undefined)) {
+    // unitDisplay only affects unit styles; Intl ignores it elsewhere, so it is accepted there.
+    return 'Unit formats need a unit, and only unit formats take a unit.';
   }
   if (format['hourCycle'] !== undefined && !clock) return 'Only time formats take hourCycle.';
   return undefined;

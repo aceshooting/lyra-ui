@@ -63,7 +63,7 @@ test('series-chart takes the bounded valueAxisGutter and maxLabels the chart rol
   const wide = { width: 20 }; scales['y']!.afterFit!(wide); assert.equal(wide.width, 64);
   const narrow = { width: 90 }; scales['y']!.afterFit!(narrow); assert.equal(narrow.width, 90, 'a wider axis keeps its own width');
   assert.deepEqual(scales['x']!.ticks, { autoSkip: true, maxTicksLimit: 4 });
-  assert.deepEqual(catalog.components['series-chart']!.hostProperties, ['config']);
+  assert.deepEqual(catalog.components['series-chart']!.hostProperties, ['config', 'valueFormatter']);
   // Nothing to adapt, nothing assigned; radial charts and horizontal charts have no such axis.
   assert.equal(Object.hasOwn(prepare({ label: 'x', ...props } as never), 'config'), false);
   assert.equal(seriesAxisConfig({ ...props, type: 'pie', valueAxisGutter: 64, maxLabels: 4 } as never), undefined);

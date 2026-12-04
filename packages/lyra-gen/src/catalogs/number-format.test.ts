@@ -28,7 +28,8 @@ test('every numeric role takes the one shared format and maps it to its element 
     const sample = definition.examples?.[0] ?? initialCatalog.components[role]!.examples![0]!;
     const props = { ...sample.props, format: euro };
     assert.equal(validateView(view(catalog, { ...sample, props } as LyraGenNode), catalog).ok, true, role);
-    assert.equal(validateView(view(catalog, { ...sample, props: { ...sample.props, format: { style: 'currency' } } } as LyraGenNode), catalog).ok, true, `${role}: contradictions fail at preparation`);
+    // A role with cross-field checks rejects a contradiction at validation; the others fail at preparation.
+    assert.equal(validateView(view(catalog, { ...sample, props: { ...sample.props, format: { style: 'currency' } } } as LyraGenNode), catalog).ok, !definition.validateProperties, `${role}: contradictions fail at validation or preparation`);
     assert.throws(() => definition.prepareProperties!({ ...sample.props, format: { style: 'currency' } } as never), TypeError, role);
     for (const locale of ['en-US', 'de-DE']) {
       const prepared = definition.prepareProperties!(props as never, { locale });

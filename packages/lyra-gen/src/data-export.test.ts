@@ -170,6 +170,7 @@ const notTabular: Readonly<Record<string, string>> = {
   stepper: 'workflow navigation state', steps: 'procedural prose', 'filter-bar': 'filter controls', segmented: 'control options', 'toggle-group': 'control value',
   'checkbox-group': 'control value', geojson: 'geometry, not rows', 'entity-card': 'single entity description', 'source-list': 'children carry citations',
   'avatar-group': 'presentation grouping', slider: 'scale marks, not data', 'json-viewer': 'arbitrary document, not rows',
+  'time-range': 'range control; format is display options', 'period-picker': 'control options', 'description-list': 'term and description prose',
 };
 const hasCollection = (schema: unknown): boolean => {
   if (!schema || typeof schema !== 'object') return false;
@@ -257,6 +258,7 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   graph: sample('graph', { nodes: [{ id: 'a', label: evil }, { id: 'b', label: evil }], edges: [{ source: 'a', target: 'b', label: evil }] }),
   heatmap: sample('heatmap', { data: { rowLabels: [evil], colLabels: [evil], values: [[1]] } }),
   histogram: sample('histogram', { label: evil, values: [1] }),
+  'histogram-core': sample('histogram-core', { label: evil, values: [1] }),
   'horizontal-bar': sample('horizontal-bar', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   'kpi-row': sample('kpi-row', { items: [{ label: evil, value: evil }] }),
   map: sample('map', { markers: [{ id: evil, label: evil, lngLat: [1, 2] }], choropleth: { values: { [evil]: 1 } } }),
@@ -287,7 +289,7 @@ test('every exportable role round-trips through toCsv with formula neutralizatio
   for (const [role, node] of Object.entries(evilSamples)) {
     const table = ok(exportViewData({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: node } as LyraGenView))[0]!;
     assert.ok(table.rows.length > 0, role);
-    if (!['histogram', 'sparkline', 'number-ticker'].includes(role)) assert.ok([...table.columns, ...table.rows.flat()].some(value => typeof value === 'string' && value.startsWith('=')), `${role} carries an evil cell`);
+    if (!['histogram', 'histogram-core', 'sparkline', 'number-ticker'].includes(role)) assert.ok([...table.columns, ...table.rows.flat()].some(value => typeof value === 'string' && value.startsWith('=')), `${role} carries an evil cell`);
     const csv = ok(toCsv(table, { locale: 'ar' }));
     assert.doesNotMatch(csv, /(^|,|\r\n)"?=/u, role);
   }
