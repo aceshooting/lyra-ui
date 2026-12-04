@@ -505,9 +505,13 @@ export const styles = css`
     box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
+    /* Contained to the cell: a native select keeps its min-content width otherwise and spills
+       over the neighbouring cell at narrow widths. */
+    max-inline-size: 100%;
+    text-overflow: ellipsis;
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-table-cell-editor-border-color, var(--lr-color-border));
-    border-radius: var(--lr-radius-xs);
+    border-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
@@ -543,6 +547,21 @@ export const styles = css`
     appearance: none;
     padding-inline-end: calc(var(--lr-space-s) + var(--lr-size-0-75rem));
     cursor: pointer;
+  }
+  /* Hidden sizer (renderEditSizer): zero height, never painted, but its widest label sets the
+     column's intrinsic width. Padding mirrors select[part='cell-editor'] plus its borders. */
+  [data-edit-sizer] {
+    display: grid;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+    padding-inline: var(--lr-space-s) calc(var(--lr-space-s) + var(--lr-size-0-75rem));
+    border-inline: var(--lr-border-width-thin) solid transparent;
+  }
+  [data-edit-sizer] > span {
+    grid-area: 1 / 1;
   }
   select[part='cell-editor'] option {
     background: var(--lr-color-surface);

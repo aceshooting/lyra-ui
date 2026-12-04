@@ -266,6 +266,7 @@ const DEFAULT_PAGE_SIZE = 100;
  *   fallback content.
  * @cssprop [--lr-table-cell-editor-border-color=var(--lr-color-border)] - Resting border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-focus-border-color=var(--lr-color-brand)] - Border color of an inline editor with visible focus.
+ * @cssprop [--lr-table-cell-editor-radius=var(--lr-radius-xs)] - Corner radius of inline cell editors.
  * @cssprop --lr-table-row-hover-bg - Hover background of the row.
  * @cssprop --lr-table-row-activation-bg - Hover and keyboard-focus background when row-activation is enabled. Falls back to the row hover background.
  * @cssprop --lr-table-row-active-bg - Active background of the row.
@@ -568,8 +569,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  Two consequences of the fixed algorithm are worth knowing before opting in: with no declared
    *  widths the *first* row (header row included) determines every column's width, so revealing a
    *  `priority`-hidden column via `[part='reveal-columns-button']` re-measures and changes all of
-   *  them; and `columns[].minWidth`/`maxWidth` are silently ignored by `table-layout: fixed`
-   *  (declare `width` instead when you need a specific column sized). */
+   *  them; and `columns[].minWidth`/`maxWidth` are applied to the `<col>`, which
+   *  `table-layout: fixed` ignores (declare `width` instead when you need a specific column sized).
+   *  Under `auto`, `minWidth` is honoured through the header cell. */
   @property({ reflect: true, converter: TABLE_LAYOUT })
   get layout(): 'auto' | 'fixed' {
     return this._layout;
@@ -2846,6 +2848,18 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (isTransient) this.editingCell = null;
   }
 
+  /** Hidden, inert sizer that makes an auto-layout `editType: 'select'` column at least as wide as
+   *  its widest `editOptions` label (plus the editor's own padding), so entering edit mode or a
+   *  longer translation does not shift the layout. Overlaid in one grid cell: width is the max. */
+  private renderEditSizer(col: TableColumn<T>) {
+    if (col.editType !== 'select' || !col.editTrigger || col.reserveEditWidth === false) return nothing;
+    const options = col.editOptions;
+    if (!options || options.length === 0) return nothing;
+    return html`<span data-edit-sizer aria-hidden="true" inert
+      >${options.map((option) => html`<span>${option.label}</span>`)}</span
+    >`;
+  }
+
   /** The `[part='cell-editor']` rendered in one specific body cell, or `null` when that row/column
    *  is not currently rendered (paginated away, filtered out, column removed) or holds no editor.
    *  Matched by walking `data-row-key`/`data-col-key` rather than by interpolating them into a
@@ -3831,8 +3845,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                     aria-sort=${col.sortable ? ariaSort : nothing}
                     aria-label=${headerAriaLabel ?? nothing}
                     tabindex=${col.key === focusedCol ? '0' : '-1'}
+                    style=${styleMap({
+                      // Auto layout ignores <col> min sizes; a header cell's own min-inline-size is honoured.
+                      'min-inline-size': effectiveLayout === 'auto' ? sanitizeCssLength(col.minWidth, 'height') : undefined,
+                    })}
                   >
-                    ${typeof col.headerCell === 'function' ? col.headerCell(col) : col.label} ${this.renderResizeHandle(col)}
+                    ${typeof col.headerCell === 'function' ? col.headerCell(col) : col.label} ${effectiveLayout === 'auto' ? this.renderEditSizer(col) : nothing} ${this.renderResizeHandle(col)}
                     ${active || (col.sortable && this.sortIndicators === 'all')
                       ? html`<span part=${active ? 'sort-icon sort-icon-active' : 'sort-icon sort-icon-inactive'}
                           data-dir=${active ? this.sortDir : nothing} aria-hidden="true">${active ? chevronIcon() : sortIcon()}</span>`

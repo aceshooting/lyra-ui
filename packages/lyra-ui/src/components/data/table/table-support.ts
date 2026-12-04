@@ -361,8 +361,9 @@ interface TableColumnCommon<T> {
   /** CSS length (e.g. '120px', '20%') for this column's width. Omit for intrinsic/auto sizing. When any column defines `width`, the table switches to
    *  `table-layout: fixed` so declared widths are authoritative rather than advisory. */
   width?: string;
-  /** CSS length for this column's minimum width (e.g. '80px'). Has no effect unless at least one
-   *  column in the table also defines `width` (see `width`'s own doc). */
+  /** CSS length for this column's minimum width (e.g. '80px'). Honoured in both layouts: under
+   *  `table-layout: fixed` through the `<col>`, and under `auto` through the column's header cell
+   *  (so a `withoutHeaderRow` table still needs a `width` somewhere to pin it). */
   minWidth?: string;
   /** CSS length for this column's maximum width (e.g. '320px'). Pixel values also bound pointer
    *  and keyboard resizing; other CSS lengths still constrain the rendered column. */
@@ -517,6 +518,11 @@ interface TableColumnCommon<T> {
   /** Choices offered by an `editType: 'select'` column's editor. Ignored for every other
    *  `editType`. */
   editOptions?: TableColumnEditOption[];
+  /** `editType: 'select'` columns reserve room for their widest `editOptions` label in auto layout
+   *  (a hidden, inert sizer in the header cell), so a short resting value or a longer translation
+   *  neither clips the editor nor shifts the layout when editing starts. Set `false` to size the
+   *  column from its resting cell text alone. Ignored under fixed layout, where `width` rules. */
+  reserveEditWidth?: boolean;
 }
 
 /** One column definition. `cell` is required for every `editTrigger` except `'always'` -- the

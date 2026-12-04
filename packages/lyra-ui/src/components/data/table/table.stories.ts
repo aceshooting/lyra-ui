@@ -1265,6 +1265,16 @@ export const RowHeadersWithoutHeaderRow: Story = {
     .rowAttributes=${(r: DemoRow) => ({ 'data-tier': r.score >= 80 ? 'high' : 'standard' })}></lr-table>`,
 };
 
+/** Auto layout: `minWidth` is honoured, and a select-editor column reserves its widest option label (`reserveEditWidth`), so the editor never clips or shifts the layout. */
+export const SelectEditorColumnSizing: Story = {
+  render: () => html`<lr-table caption="Status editing" style="--lr-table-cell-editor-radius: var(--lr-radius-pill)"
+    .columns=${[
+      { key: 'name', label: 'Name', minWidth: '10rem', cell: (r: DemoRow) => r.name },
+      { key: 'id', label: 'Status', editTrigger: 'double-click', editType: 'select', editValue: () => 'on', cell: () => 'On',
+        editOptions: [{ value: 'on', label: 'On' }, { value: 'paused', label: 'Paused until further notice' }] },
+    ] as TableColumn<DemoRow>[]} .rows=${rows} .rowKey=${(r: DemoRow) => r.id}></lr-table>`,
+};
+
 const wrapColumns: TableColumn<DemoRow>[] = [
   { key: 'id', label: 'Reference', wrap: 'nowrap', cell: (r) => `ACC-2026-${r.id.toUpperCase()}-0001` },
   { key: 'name', label: 'Notes', wrap: 'wrap', width: '8rem', cell: (r) => `${r.name}-account-review-notes-without-spaces` },

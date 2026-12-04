@@ -752,7 +752,7 @@ resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, 
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
-editOptions?: { value: string; label: string }[], footer?, cellStyle?, cellPart?, heatValue?,
+editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?,
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
@@ -1324,7 +1324,14 @@ handler to `lr-column-resize-request`.
 
 Inline text, number, and select editors use `--lr-table-cell-editor-border-color` at rest (default
 `var(--lr-color-border)`). On `:focus-visible` they use `--lr-table-cell-editor-focus-border-color`
-(default `var(--lr-color-brand)`) alongside the table’s focus ring.
+(default `var(--lr-color-brand)`) alongside the table’s focus ring. `--lr-table-cell-editor-radius`
+(default `var(--lr-radius-xs)`) rounds them. An editor never exceeds its cell (`max-inline-size: 100%`;
+a select ellipsizes its selected label), so a narrow column cannot spill it onto the next cell.
+
+In auto layout, `columns[].minWidth` is honoured through the header cell, and an `editType: 'select'`
+column reserves room for its widest `editOptions` label through a hidden, inert sizer in the header
+cell, so entering edit mode or a longer translation does not shift the layout. Set
+`reserveEditWidth: false` to size from the resting text only. Fixed layout ignores both; declare `width`.
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
@@ -1573,7 +1580,7 @@ declaration to retheme every internal scroll container in the library, including
 - Fixed layout (explicit or resolved from `'auto'`) uses the first row, including headers, to
   determine widths when none are declared. Revealing priority columns through
   `[part='reveal-columns-button']` can therefore resize every column. Fixed layout ignores
-  `columns[].minWidth`/`maxWidth`; declare `width` for a specific size.
+  `columns[].minWidth`/`maxWidth` (auto layout honours `minWidth` via the header cell); declare `width` for a specific size.
 - Skeletons cannot stabilize content-sized columns: default `table-layout: auto` placeholders
   lack intrinsic width, so arriving data re-measures columns as any data change can. Declare
   `columns[].width` or `layout="fixed"` for identical loading/loaded widths. Initial declarative
