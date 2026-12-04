@@ -387,8 +387,9 @@ const bundleEntries = {
     // the same 35-file graph to 2,835,345 raw bytes. The next 64-byte boundary is 2,835,392.
     // The MapLibre 6.20 renderer update brings the same 35-file graph to 2,835,820 raw bytes.
     // Basemap-swap error recovery, anchored marker popups and the shared tooltip and popover
-    // changes bring the same 35-file graph to 2,837,298 raw bytes.
-    maxRawBytes: 2_837_312,
+    // changes bring the same 35-file graph to 2,837,298 raw bytes. The 35.2 shared tooltip,
+    // icon registry and localization changes bring it to 2,837,588 raw bytes.
+    maxRawBytes: 2_837_632,
   },
   graph: {
     fixture: 'optional',
