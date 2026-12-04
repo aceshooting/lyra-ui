@@ -281,7 +281,11 @@ The view emits `lr-gen-action` with `{ surfaceId, nodeId, revision, name, payloa
 with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for an accepted view whose
 `isolated` node ids were contained by `recovery="isolate"` (warnings), so check it before treating
 the event as a failure. Rendering never performs the application's action. `reset()` resets the
-rendered native form state. Preserve surface and node identities when replacing a view so retained
+rendered native forms and every bound control outside them (filters, sliders, ranges, selections)
+to their accepted defaults: the host `bindingState` value, else the node's `props` value, else the
+element's initial value. `resetState(pointers?)` resets only the named owned state paths, or all
+of them, and publishes one `lr-gen-state-change` proposal, so a "Reset filters" button needs no
+host bookkeeping. Preserve surface and node identities when replacing a view so retained
 state belongs to the same logical controls.
 
 Read-only `.status` is `empty`, `loading`, `ready`, `error` or `interrupted`; `.busy` is true during

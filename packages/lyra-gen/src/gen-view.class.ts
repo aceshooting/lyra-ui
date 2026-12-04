@@ -1196,7 +1196,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         queueMicrotask(() => {
           if (!event.defaultPrevented && this.generation === generation && this.viewSource === source &&
             this.bindingState === bindings && this.catalog === this.acceptedCatalog && this.controlled === controlled) {
-            this.resetState(record.node.id);
+            this.resetForm(record.node.id);
           }
         });
         return;
@@ -1296,19 +1296,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.confirmations.clear();
   }
 
-  private resetState(nodeId: string): void {
-    if (!this.accepted || !this.isConnected) return;
+  /** Reset the owned state paths `include` selects to their accepted defaults and publish one proposal from `nodeId` (also when none matched, if `always`). */
+  private resetOwned(nodeId: string, include: (pointer: string, ownerId: string) => boolean, always = false): void {
+    if (!this.accepted || !this.isConnected || !this.localState) return;
     try {
       const fresh = createSurfaceState(this.accepted, this.bindingState);
-      const form = this.nodes.get(nodeId);
-      if (!form || !this.localState) return;
-      const resetIds = new Set<string>();
-      const visit = (node: LyraGenNode): void => { resetIds.add(node.id); node.children?.forEach(visit); };
-      visit(form.node);
       let next = this.localState;
       const paths = new Set<string>();
       for (const [pointer, owner] of Object.entries(fresh.owners)) {
-        if (!resetIds.has(owner.nodeId)) continue;
+        if (!include(pointer, owner.nodeId)) continue;
         paths.add(pointer);
         const value = readPointer(fresh.values, pointer);
         const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property));
@@ -1316,11 +1312,22 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const changed = setSurfaceState(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null);
         if (changed.ok) next = changed.value;
       }
+      if (!paths.size && !always) return;
       next = Object.freeze({ ...next, dirty: Object.freeze(next.dirty.filter(pointer => !paths.has(pointer))) });
       if (!this.controlled) { this.localState = next; this.cancelConfirmations(); }
       this.emitState(nodeId, next);
       this.requestUpdate();
     } catch { this.report('genViewInvalidState', 'state.invalid'); }
+  }
+
+  /** Native form reset: every binding owned inside the form's subtree. */
+  private resetForm(nodeId: string): void {
+    const form = this.nodes.get(nodeId);
+    if (!form) return;
+    const resetIds = new Set<string>();
+    const visit = (node: LyraGenNode): void => { resetIds.add(node.id); node.children?.forEach(visit); };
+    visit(form.node);
+    this.resetOwned(nodeId, (_pointer, ownerId) => resetIds.has(ownerId), true);
   }
 
   /** Restore a validated view and its dirty binding ownership silently; no action is replayed. */
@@ -1379,9 +1386,37 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return Object.fromEntries(EXPORT_HEADING_KEYS.map(key => [key, this.localize(`genExport${key[0]!.toUpperCase()}${key.slice(1)}` as keyof typeof LYRA_GEN_STRINGS)])) as unknown as DataExportHeadings;
   }
 
-  /** Reset generated native forms to their accepted defaults and publish state proposals. */
+  /**
+   * Reset bound state to its accepted defaults: the host `bindingState` value when it supplies one,
+   * otherwise the node's own `props` value, otherwise the element's initial value. `pointers` limits
+   * the reset to those owned state paths (unknown paths are ignored); omitted, every owned binding is
+   * reset, including dashboard controls such as filters, sliders, ranges and selections outside any
+   * form. The reset paths are no longer dirty. Publishes one `lr-gen-state-change` proposal from the
+   * root node when any owned path is reset; a `controlled` view keeps showing `bindingState` until
+   * the host accepts it.
+   */
+  resetState(pointers?: readonly string[]): void {
+    if (this.invalid || !this.accepted) return;
+    const selected = pointers === undefined ? undefined : new Set(pointers);
+    this.resetOwned(this.accepted.root.id, pointer => !selected || selected.has(pointer));
+  }
+
+  /**
+   * Reset generated native forms through their native reset, then every bound control outside a
+   * form, to their accepted defaults, and publish state proposals (one per form, then one for the
+   * remaining controls). Use `resetState()` to reset chosen state paths only.
+   */
   reset(): void {
+    if (this.invalid || !this.accepted) return;
+    const inForm = new Set<string>();
+    const visit = (node: LyraGenNode, form: boolean): void => {
+      const isForm = form || this.catalog.components[node.type]?.tag === 'form';
+      if (isForm) inForm.add(node.id);
+      node.children?.forEach(child => visit(child, isForm));
+    };
+    visit(this.accepted.root, false);
     for (const record of this.nodes.values()) if (record.ready && record.definition.tag === 'form') (record.element as HTMLFormElement).reset();
+    this.resetOwned(this.accepted.root.id, (_pointer, ownerId) => !inForm.has(ownerId));
   }
 }
 
