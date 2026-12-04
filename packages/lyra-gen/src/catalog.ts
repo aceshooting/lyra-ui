@@ -110,7 +110,7 @@ export interface LyraGenDashboardOptions {
   readonly panel?: LyraGenDashboardPanelOptions;
   /**
    * Set `false` to leave out `period-picker`, `description-list`, `format-duration` and `histogram-core`, which
-   * otherwise add about 1.3K characters to the prompt. Default `true`.
+   * otherwise add about 4.1K characters to the JSON catalog prompt. Default `true`.
    */
   readonly extras?: boolean;
 }
