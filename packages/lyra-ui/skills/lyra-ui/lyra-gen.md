@@ -107,7 +107,9 @@ requested prose language and display locale separately and applies `lang`/`dir`.
 JSON numbers and ISO dates where the schema admits them; format display values through the
 component/host locale rather than replacing source data with localized strings. Table columns take
 `format: { kind: 'number', style: 'currency' | 'percent' | 'unit', ... }` (per-row currency via
-`currencyKey`, a sibling row field) and sort by the raw number; see `docs/dashboard-composition.md`.
+`currencyKey`, a sibling row field) and sort by the raw number; an optional BCP 47 `locale` on a
+number format overrides the view locale for that column's display only; see
+`docs/dashboard-composition.md`.
 
 ## Read the guide for the task
 

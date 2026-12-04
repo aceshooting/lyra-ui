@@ -9267,6 +9267,26 @@ have no `readonly`, matching their native counterparts, which have none either; 
 as text, with a hidden input when it must still submit, rather than `disabled`, which also removes
 the value from submission.
 
+## External descriptions
+
+Text-like and native-control wrappers (`lr-input`, `lr-number-input`, `lr-textarea`, `lr-select`,
+`lr-combobox` and the other controls that project a host `aria-describedby`) accept an external
+description two ways, and place it ahead of their own error, hint and required descriptions:
+
+- A host `aria-describedby` IDREF list, resolved in the host's own root node.
+- Host `ariaDescribedByElements`, where the browser supports ARIA element reflection. Setting it
+  leaves the attribute empty, and its elements may sit in an enclosing shadow-including tree that
+  an IDREF cannot reach, such as page-level guidance for a field inside an application shell.
+
+```ts
+const field = shell.shadowRoot!.querySelector('lr-input')!;
+field.ariaDescribedByElements = [document.querySelector('#password-policy')!];
+```
+
+Replacing or clearing the array updates the inner control; writing an IDREF list replaces the
+element references, as on any element. Without element reflection only the control's own
+hint/error descriptions apply, so keep essential guidance in `hint`.
+
 ## Forms guide index
 
 This index links to detailed contracts below and the shared form/accessibility foundations; each
@@ -11673,8 +11693,9 @@ Two behaviors are worth knowing, both inherited from the platform and both share
 The visible label, hint, and error live in the same shadow tree as the native control, so their
 generated ids safely drive the native `<label>`/`aria-describedby` relationships. Name precedence
 is `accessibleLabel`/host `aria-label`, visible `label`, `placeholder`, then the localized
-`textareaLabel` message. External `aria-labelledby`/`aria-describedby` idrefs are not copied across
-the shadow boundary.
+`textareaLabel` message. External `aria-labelledby` idrefs are not copied across the shadow
+boundary; a host `aria-describedby` or `ariaDescribedByElements` describes the native textarea ahead
+of its own hint and error ([external descriptions](#external-descriptions)).
 
 ### Getters and selection properties
 
@@ -38147,6 +38168,12 @@ button around a popover.
   the gap so a pointer travelling onto the bubble keeps it open.
 - `group: string = ''` — opening one explanation closes any other open popover or help
   in the same named group.
+- `icon: string = ''` and `library?: string` — a named glyph (resolved like `<lr-icon-button>`'s
+  `icon`) that replaces the built-in "?". Decorative; the trigger keeps its `label` or localized
+  name.
+- `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
+  top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
+  header or toolbar whose stacking context would otherwise cover the bubble.
 
 **Behavior:** a click or Enter/Space opens the explanation and pins it until a second activation,
 Escape, or a click outside. Keyboard focus alone reveals it without moving focus (tooltip rules);
@@ -38156,7 +38183,9 @@ trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap 
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
 is not announced twice.
 
-**Slots:** default — the explanation.
+**Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
+`icon` glyph), hidden from assistive technology and sized by `--lr-help-icon-size` when it uses
+`em` units.
 
 **CSS parts:** `trigger` (the `<lr-icon-button>` host), `trigger-control` (its native button),
 `popover` (the `<lr-popover>` host), `popup` and `content` (forwarded from the popover).
@@ -38173,6 +38202,10 @@ is not announced twice.
 <h3>Monthly active users <lr-help label="About monthly active users">Distinct accounts that signed in during the last 30 days.</lr-help></h3>
 
 <h3>Revenue <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help">Invoiced amounts net of refunds.</lr-help></h3>
+
+<header class="sticky-toolbar">
+  Usage <lr-help icon="info" top-layer>Counted per calendar month.</lr-help>
+</header>
 
 <lr-stat label="Uptime" value="99.95" unit="%">
   <lr-help slot="actions">Share of one-minute probes that succeeded this month.</lr-help>

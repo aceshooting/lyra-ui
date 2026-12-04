@@ -30062,6 +30062,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/help/help-glyph.test.ts",
           "src/components/overlays/help/help-trigger.test.ts",
           "src/components/overlays/help/help.test.ts"
         ],
@@ -62555,7 +62556,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 739,
+              "line": 740,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

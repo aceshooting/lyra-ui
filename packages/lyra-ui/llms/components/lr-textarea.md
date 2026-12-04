@@ -139,8 +139,9 @@ Two behaviors are worth knowing, both inherited from the platform and both share
 The visible label, hint, and error live in the same shadow tree as the native control, so their
 generated ids safely drive the native `<label>`/`aria-describedby` relationships. Name precedence
 is `accessibleLabel`/host `aria-label`, visible `label`, `placeholder`, then the localized
-`textareaLabel` message. External `aria-labelledby`/`aria-describedby` idrefs are not copied across
-the shadow boundary.
+`textareaLabel` message. External `aria-labelledby` idrefs are not copied across the shadow
+boundary; a host `aria-describedby` or `ariaDescribedByElements` describes the native textarea ahead
+of its own hint and error ([external descriptions](#external-descriptions)).
 
 ### Getters and selection properties
 

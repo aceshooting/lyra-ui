@@ -7675,11 +7675,14 @@ export interface LyraComponentTypeMap {
       | 'group'
       | 'hideDelay'
       | 'hoverBridge'
+      | 'icon'
       | 'label'
+      | 'library'
       | 'locale'
       | 'placement'
       | 'showDelay'
       | 'strings'
+      | 'topLayer'
       | 'trigger',
       {}
     >;
@@ -7691,6 +7694,7 @@ export interface LyraComponentTypeMap {
       'hide-delay'?: LyraHelp['hideDelay'];
       'hover-bridge'?: LyraHelp['hoverBridge'];
       'show-delay'?: LyraHelp['showDelay'];
+      'top-layer'?: LyraHelp['topLayer'];
     };
   };
   'lr-highlight-layer': {

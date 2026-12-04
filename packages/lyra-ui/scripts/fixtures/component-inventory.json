@@ -82166,6 +82166,16 @@
             "default": false
           },
           {
+            "name": "icon",
+            "property": "icon",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -82174,6 +82184,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "library",
+            "property": "library",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -82204,6 +82223,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "top-layer",
+            "property": "topLayer",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "trigger",
@@ -82248,6 +82277,16 @@
             "default": false
           },
           {
+            "name": "icon",
+            "attribute": "icon",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "label",
             "attribute": "label",
             "type": "string",
@@ -82256,6 +82295,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "library",
+            "attribute": "library",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -82288,6 +82336,16 @@
             "default": 0
           },
           {
+            "name": "topLayer",
+            "attribute": "top-layer",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "trigger",
             "attribute": "trigger",
             "type": "string",
@@ -82301,6 +82359,10 @@
         "slots": [
           {
             "name": "",
+            "deprecated": null
+          },
+          {
+            "name": "icon",
             "deprecated": null
           }
         ],

@@ -35,6 +35,12 @@ button around a popover.
   the gap so a pointer travelling onto the bubble keeps it open.
 - `group: string = ''` — opening one explanation closes any other open popover or help
   in the same named group.
+- `icon: string = ''` and `library?: string` — a named glyph (resolved like `<lr-icon-button>`'s
+  `icon`) that replaces the built-in "?". Decorative; the trigger keeps its `label` or localized
+  name.
+- `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
+  top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
+  header or toolbar whose stacking context would otherwise cover the bubble.
 
 **Behavior:** a click or Enter/Space opens the explanation and pins it until a second activation,
 Escape, or a click outside. Keyboard focus alone reveals it without moving focus (tooltip rules);
@@ -44,7 +50,9 @@ trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap 
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
 is not announced twice.
 
-**Slots:** default — the explanation.
+**Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
+`icon` glyph), hidden from assistive technology and sized by `--lr-help-icon-size` when it uses
+`em` units.
 
 **CSS parts:** `trigger` (the `<lr-icon-button>` host), `trigger-control` (its native button),
 `popover` (the `<lr-popover>` host), `popup` and `content` (forwarded from the popover).
@@ -61,6 +69,10 @@ is not announced twice.
 <h3>Monthly active users <lr-help label="About monthly active users">Distinct accounts that signed in during the last 30 days.</lr-help></h3>
 
 <h3>Revenue <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help">Invoiced amounts net of refunds.</lr-help></h3>
+
+<header class="sticky-toolbar">
+  Usage <lr-help icon="info" top-layer>Counted per calendar month.</lr-help>
+</header>
 
 <lr-stat label="Uptime" value="99.95" unit="%">
   <lr-help slot="actions">Share of one-minute probes that succeeded this month.</lr-help>

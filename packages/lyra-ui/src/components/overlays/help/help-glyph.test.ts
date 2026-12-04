@@ -48,7 +48,7 @@ describe('lr-help top layer and trigger glyph', () => {
     expect(trigger.icon).to.equal('');
     expect(trigger.library).to.equal(undefined);
     expect(iconSlot.assignedNodes().length).to.equal(0);
-    expect(iconSlot.querySelector('svg')).to.not.equal(null);
+    expect(iconSlot.querySelector('svg') !== null).to.equal(true);
     expect(glyph.getAttribute('aria-hidden')).to.equal('true');
     expect(control().getAttribute('aria-label')).to.equal('Details');
   });
@@ -74,7 +74,7 @@ describe('lr-help top layer and trigger glyph', () => {
     expect(trigger.icon).to.equal('search');
     expect(trigger.library).to.equal('default');
     // The named glyph replaces the "?" rather than rendering beside it.
-    expect(iconSlot.querySelector('svg')).to.equal(null);
+    expect(iconSlot.querySelector('svg') === null).to.equal(true);
     expect(control().getAttribute('aria-label')).to.equal('Details');
     const icon = trigger.shadowRoot!.querySelector('lr-icon')!;
     expect(Math.round(icon.getBoundingClientRect().width)).to.equal(30);
@@ -82,6 +82,6 @@ describe('lr-help top layer and trigger glyph', () => {
     el.icon = '';
     await settle(el);
     expect(trigger.icon).to.equal('');
-    expect(iconSlot.querySelector('svg')).to.not.equal(null);
+    expect(iconSlot.querySelector('svg') !== null).to.equal(true);
   });
 });
