@@ -25,7 +25,7 @@ describe('lr-context-meter legend item tokens', () => {
   });
 
   it('paints a selected interactive row from the selected tokens without disturbing unselected rows', async () => {
-    const el = await make('--lr-context-meter-legend-item-selected-background: rgb(1, 2, 3); --lr-context-meter-legend-item-selected-color: rgb(4, 5, 6); --lr-context-meter-legend-item-padding: 5px');
+    const el = await make('--lr-context-meter-legend-item-selected-bg: rgb(1, 2, 3); --lr-context-meter-legend-item-selected-color: rgb(4, 5, 6); --lr-context-meter-legend-item-padding: 5px');
     el.interactive = true;
     el.selectedIndices = [1];
     await el.updateComplete;

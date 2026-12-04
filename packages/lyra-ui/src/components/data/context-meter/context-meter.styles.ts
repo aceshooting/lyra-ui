@@ -217,8 +217,8 @@ export const styles = css`
      background-image) cannot erase it and an unset token computes to none. */
   button[part~='legend-item-selected'] {
     background-image: linear-gradient(
-      var(--lr-context-meter-legend-item-selected-background),
-      var(--lr-context-meter-legend-item-selected-background)
+      var(--lr-context-meter-legend-item-selected-bg),
+      var(--lr-context-meter-legend-item-selected-bg)
     );
   }
   /* Selected bands and rows. The state lives in the part NAME because nothing but a pseudo-class

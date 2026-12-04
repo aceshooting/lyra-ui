@@ -644,8 +644,8 @@ export const styles = css`
   }
   [part='bar'] {
     flex: 1 1 0;
-    min-inline-size: var(--lr-table-bar-min-inline-size, 2rem);
-    block-size: var(--lr-table-bar-thickness, 0.5rem);
+    min-inline-size: var(--lr-table-bar-min-inline-size, var(--lr-space-2xl));
+    block-size: var(--lr-table-bar-thickness, var(--lr-space-s));
     border-radius: var(--lr-table-bar-radius, var(--lr-radius-pill));
     background: var(--lr-table-bar-track-color, var(--lr-color-surface-container));
     overflow: hidden;

@@ -5052,7 +5052,7 @@ absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,
-`--lr-context-meter-legend-item-selected-background` (a colour; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-bg` (a colour; unset leaves it unfilled) and
 `--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
 styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the

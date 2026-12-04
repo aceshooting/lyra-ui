@@ -679,6 +679,7 @@ export type {
   LyraLiteChartTableCellContext,
   LyraLiteChartTableCellFormatter,
   LyraLiteChartSeriesColors,
+  LyraLiteChartZoomDetail,
 } from './components/charts/chart/lite-chart.class.js';
 export type { LyraHistogramBinLabelFormatter, LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone } from './components/charts/chart/histogram.class.js';
 export { binValues } from './components/charts/chart/histogram-bin.js';

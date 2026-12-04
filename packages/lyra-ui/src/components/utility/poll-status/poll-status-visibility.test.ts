@@ -16,7 +16,7 @@ beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
 });
 afterEach(() => {
-  delete (document as unknown as Record<string, unknown>).visibilityState;
+  delete (document as unknown as Record<string, unknown>)['visibilityState'];
   if (original) Object.defineProperty(Document.prototype, 'visibilityState', original);
 });
 

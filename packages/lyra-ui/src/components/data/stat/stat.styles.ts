@@ -180,7 +180,7 @@ export const styles = css`
   /* The preformatted strings are first-strong bidi runs, so 2.4 MiB/s and -3.2% keep their
      order under an RTL base direction. */
   [part='value-skeleton'] {
-    inline-size: var(--lr-stat-skeleton-width, 5ch);
+    inline-size: var(--lr-stat-skeleton-width, calc(var(--lr-size-2-5ch) * 2));
     block-size: 1lh;
     max-inline-size: 100%;
   }

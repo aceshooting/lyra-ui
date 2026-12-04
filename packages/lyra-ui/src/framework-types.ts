@@ -4165,7 +4165,7 @@ export interface LyraComponentTypeMap {
       | '--lr-context-meter-legend-gap'
       | '--lr-context-meter-legend-item-padding'
       | '--lr-context-meter-legend-item-radius'
-      | '--lr-context-meter-legend-item-selected-background'
+      | '--lr-context-meter-legend-item-selected-bg'
       | '--lr-context-meter-legend-item-selected-color'
       | '--lr-context-meter-legend-swatch-radius'
       | '--lr-context-meter-legend-swatch-size'

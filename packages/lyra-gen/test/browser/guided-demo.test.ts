@@ -164,7 +164,7 @@ it('submits form-associated travel edits, updates visible totals and replays wit
   let rendered = await loaded(app);
   expect(tableRows(rendered.table).map(row => row.c1)).to.deep.equal([190, 252, 72, 135, 649, -148.75]);
   expect(rendered.table.shadowRoot!.textContent).to.contain('649');
-  expect(rendered.table.shadowRoot!.textContent).to.contain('-148.75');
+  expect(rendered.table.shadowRoot!.textContent).to.contain(new Intl.NumberFormat('fr').format(-148.75));
   expect(rendered.chart.datasets[0]?.data).to.deep.equal([190, 252, 72, 135]);
   const source = app.controller.snapshot.source;
   await activate(button(root, 'replay')); rendered = await loaded(app);

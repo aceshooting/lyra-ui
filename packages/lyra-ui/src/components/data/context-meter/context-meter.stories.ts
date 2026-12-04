@@ -284,7 +284,7 @@ export const FormattedCounts: Story = {
 export const PillLegend: Story = {
   render: () => html`<lr-context-meter total="131072" label="Context window" with-legend interactive
     .selectedIndices=${[0]}
-    style="--lr-context-meter-legend-item-padding: var(--lr-space-2xs) var(--lr-space-s); --lr-context-meter-legend-item-radius: var(--lr-radius-pill); --lr-context-meter-legend-item-selected-background: var(--lr-color-brand-quiet)"></lr-context-meter>`,
+    style="--lr-context-meter-legend-item-padding: var(--lr-space-2xs) var(--lr-space-s); --lr-context-meter-legend-item-radius: var(--lr-radius-pill); --lr-context-meter-legend-item-selected-bg: var(--lr-color-brand-quiet)"></lr-context-meter>`,
   play: async ({ canvasElement }) => {
     withSegments(canvasElement.querySelector('lr-context-meter')!, CONTEXT_SEGMENTS);
   },

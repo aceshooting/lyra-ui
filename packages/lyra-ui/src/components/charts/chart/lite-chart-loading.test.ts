@@ -11,7 +11,7 @@ describe('lr-lite-chart loading', () => {
     expect(el.getAttribute('aria-busy')).to.equal('true');
     const block = el.shadowRoot!.querySelector<HTMLElement>('[part="loading"]')!;
     expect(block.getAttribute('aria-hidden')).to.equal('true');
-    expect(el.shadowRoot!.querySelector('svg')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('svg') === null).to.equal(true);
     expect(block.getBoundingClientRect().height).to.be.at.least(199);
   });
 

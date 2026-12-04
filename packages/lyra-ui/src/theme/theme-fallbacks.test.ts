@@ -58,7 +58,7 @@ describe('startup style fallbacks', () => {
     setLyraStyle({ surface: 'glass' });
     const loader = install([['surface', 'glass']], true);
     const changes: string[][] = [];
-    const listener = (event: CustomEvent<{ changed: readonly string[] }>) => changes.push([...event.detail.changed]);
+    const listener = (event: CustomEvent<{ changed: readonly string[] }>): void => { changes.push([...event.detail.changed]); };
     window.addEventListener('lr-style-change', listener as EventListener);
     try {
       const remaining = await retryLyraStyle('surface');
@@ -75,7 +75,7 @@ describe('startup style fallbacks', () => {
     setLyraStyle({ density: 'touch' });
     install([['density', 'touch']], false);
     const seen: string[] = [];
-    const listener = (event: CustomEvent<{ axis: string; requested: string }>) => seen.push(`${event.detail.axis}:${event.detail.requested}`);
+    const listener = (event: CustomEvent<{ axis: string; requested: string }>): void => { seen.push(`${event.detail.axis}:${event.detail.requested}`); };
     window.addEventListener('lr-style-fallback', listener as EventListener);
     try {
       const remaining = await retryLyraStyle();

@@ -50,8 +50,8 @@
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
-        "packedBytes": 2120832,
-        "unpackedBytes": 11269376,
+        "packedBytes": 2125184,
+        "unpackedBytes": 11287680,
         "fileCount": 10
       },
       "$comment": "The 35.0.0 ide archive measures 2,100,375 packed and 11,166,177 unpacked bytes in 8 files. Its release notes add 4,221 bytes. The lite-chart, app-rail, input keypad, theme-color, description-list, map and tooltip surfaces bring it to 2,104,071 packed and 11,183,305 unpacked bytes; the ceilings round up to 64-byte boundaries. The lr-histogram-core, scatter, split-panel, details, help, period-picker and tooltip surfaces bring it to 2,115,669 packed and 11,248,218 unpacked bytes; the ceilings round up to 64-byte boundaries. The segmented and number-input surfaces bring it to 2,116,715 packed and 11,251,016 unpacked bytes; the ceilings round up to 64-byte boundaries."

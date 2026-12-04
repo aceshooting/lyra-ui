@@ -23,7 +23,7 @@ describe('lr-stat loading', () => {
     expect(el.hasAttribute('aria-busy')).to.equal(false);
     expect(Math.abs(el.getBoundingClientRect().height - loadingHeight)).to.be.lessThan(2);
     expect(part(el, 'value')!.textContent).to.contain('12345');
-    expect(part(el, 'value-skeleton')).to.equal(null);
+    expect(part(el, 'value-skeleton') === null).to.equal(true);
   });
 
   it('sizes the skeleton from --lr-stat-skeleton-width and stops pulsing under reduced motion', async () => {
@@ -38,6 +38,6 @@ describe('lr-stat loading', () => {
     const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="9"></lr-stat>`);
     expect(el.loading).to.equal(false);
     expect(el.hasAttribute('aria-busy')).to.equal(false);
-    expect(part(el, 'value-skeleton')).to.equal(null);
+    expect(part(el, 'value-skeleton') === null).to.equal(true);
   });
 });

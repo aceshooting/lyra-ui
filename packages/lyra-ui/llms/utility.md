@@ -2864,7 +2864,10 @@ that changes nothing emits nothing. The child controls' own `lr-change`, `lr-inp
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
-from it. A control in `slot="language"` keeps its own events instead.
+from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail: LyraStylePanelErrorDetail`,
+`{ axis, value, error }`, non-cancelable) — an optional look, surface, density or accent stylesheet
+the user picked failed to load, so the control returned to the previous choice; `value` is the
+picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 

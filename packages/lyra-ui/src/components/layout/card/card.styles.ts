@@ -111,14 +111,11 @@ export const styles = css`
   }
   /* A tinted ground is darker (light) or lighter (dark) than the surface the quiet text token was
      tuned against, so its descendants fell below AA. The filled appearances re-scope the token for
-     their own ground by mixing it toward the body text colour. The host keeps an unmixed alias
-     because a property cannot be defined from itself on one element; the rule sits on the base so
-     slotted and composed descendants inherit it through the flat tree. */
-  :host {
-    --_lr-card-quiet-text: var(--lr-color-text-quiet);
-  }
+     their own ground by mixing its source (glass-qualified when glass is active) toward the body
+     text colour; reading the source rather than the token itself keeps the declaration acyclic.
+     The rule sits on the base so slotted and composed descendants inherit it through the flat tree. */
   :host(:is([appearance="filled"], [appearance="filled-outlined"])) [part="base"] {
-    --lr-color-text-quiet: color-mix(in srgb, var(--_lr-card-quiet-text), var(--lr-color-text) var(--lr-card-filled-quiet-text-mix, 40%));
+    --lr-color-text-quiet: color-mix(in srgb, var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet)), var(--lr-color-text) var(--lr-card-filled-quiet-text-mix, 40%));
   }
   :host([appearance="filled"]) [part="base"] {
     border-color: transparent;
