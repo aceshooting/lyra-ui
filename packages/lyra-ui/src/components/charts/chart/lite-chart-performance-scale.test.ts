@@ -69,7 +69,7 @@ it('writes all interior tick candidates before measuring their lengths', async (
 it('discloses admission loss separately from sampling and clears it on replacement', async () => {
   expectDevWarning('lr-chart-series-cap');
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
-    .strings=${{ chartInputLimit: 'Input was limited.' }}
+    .strings=${{ liteChartInputLimitFirst: 'Input was limited.' }}
     .datasets=${[{label:'S',data:Array.from({length:10_001},()=>1)}]}></lr-lite-chart>`);
   expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.include('Input was limited.');
   el.datasets = [{label:'S',data:[1]}];

@@ -84,6 +84,14 @@ export interface PublicCollectionSnapshotOptions {
   readonly retain?: CollectionRetention;
   /** Called once when the snapshot retains fewer root entries than the source holds. */
   readonly onTruncate?: (truncation: CollectionTruncation) => void;
+  /**
+   * Raised maximums for a domain that documents its own memory budget (for example a zoomable
+   * chart's long series). `limits` still lowers them. Values below the shared defaults are ignored.
+   */
+  readonly ceilings?: {
+    readonly entries?: number;
+    readonly nodes?: number;
+  };
   /** Optional lower ceilings for a schema with a smaller accepted input shape. */
   readonly limits?: {
     readonly entries?: number;
@@ -120,6 +128,10 @@ function boundedSnapshotLimit(value: number | undefined, maximum: number): numbe
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
     ? Math.min(value, maximum)
     : maximum;
+}
+
+function raisedSnapshotCeiling(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > fallback ? value : fallback;
 }
 
 function recordRootLoss(
@@ -534,14 +546,14 @@ export function snapshotPublicCollection(
     return value;
   }
   const realm = snapshotRealm(view);
-  const nodeLimit = boundedSnapshotLimit(options.limits?.nodes, PUBLIC_COLLECTION_NODE_LIMIT);
+  const nodeLimit = boundedSnapshotLimit(options.limits?.nodes, raisedSnapshotCeiling(options.ceilings?.nodes, PUBLIC_COLLECTION_NODE_LIMIT));
   const budget: CollectionSnapshotBudget = {
     remaining: nodeLimit,
     remainingWork: nodeLimit * 2,
     seen: new WeakMap(),
     additions: [],
     realm,
-    entryLimit: boundedSnapshotLimit(options.limits?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT),
+    entryLimit: boundedSnapshotLimit(options.limits?.entries, raisedSnapshotCeiling(options.ceilings?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)),
     depthLimit: boundedSnapshotLimit(options.limits?.depth, PUBLIC_COLLECTION_DEPTH_LIMIT),
     nestedArrayPrefix: options.nestedArrayPrefix ?? false,
     recordKey: options.recordKey,

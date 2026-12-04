@@ -730,3 +730,17 @@ export const OverviewRangeControl: Story = {
       .defaultWindow=${{ last: 24 }} .labels=${labels} .datasets=${[{ label: 'Load', data: load }]}></lr-lite-chart>`;
   },
 };
+
+/** A year of hourly buckets (8,760) behind a 30-day resting window: a zoomable chart admits the
+ *  whole history, the overview reaches either end, the sampled window shows a quiet zoom hint, and
+ *  the reset control sits in its own row above the plot. */
+export const LongHistory: Story = {
+  render: () => {
+    const labels = Array.from({ length: 8_760 }, (_, hour) => `Day ${Math.floor(hour / 24) + 1} ${String(hour % 24).padStart(2, '0')}:00`);
+    const demand = labels.map((_, hour) => Math.round(50 + 20 * Math.sin(hour / 12) + 10 * Math.sin(hour / 700)));
+    const supply = labels.map((_, hour) => Math.round(55 + 15 * Math.cos(hour / 15)));
+    return html`<lr-lite-chart zoomable with-overview follow-latest type="line" label="Demand and supply" with-legend height="16rem"
+      .defaultWindow=${{ last: 720 }} .labels=${labels}
+      .datasets=${[{ label: 'Demand', data: demand }, { label: 'Supply', data: supply }]}></lr-lite-chart>`;
+  },
+};

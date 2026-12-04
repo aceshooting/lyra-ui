@@ -1,0 +1,5 @@
+---
+'@aceshooting/lyra-ui': minor
+---
+
+`lr-lite-chart` holds long histories while `zoomable` or `with-overview`: `labels` and each series admit up to 200,000 entries (1,000,000 values across series) instead of 10,000, and `appendData()` uses the same bound. Wherever a bound still applies, `follow-latest` keeps the newest entries, and the `limit` notice says which end was dropped (new keys `liteChartInputLimitFirst`, `liteChartInputLimitLast`).

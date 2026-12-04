@@ -28,8 +28,11 @@ import { CollectionSourceTracker } from '../../../internal/collection-source-tra
 import type { ChartSyncPresentation } from './chart-sync.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable, hasArraySeriesData } from './chart-data-table.js';
-import { collectionSupport, snapshotPublicCollection, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { boundChartSeriesValues, chartSeriesValueLimit } from './chart-series-bounds.js';
+import { collectionSupport, collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { boundChartSeriesValues, chartSeriesValueLimit, LONG_CHART_SNAPSHOT_CEILINGS } from './chart-series-bounds.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import {
   html,
@@ -95,8 +98,8 @@ import type {
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const markKeys = ['xRange', 'defaultWindow', 'timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
@@ -152,6 +155,27 @@ export interface LyraLiteChartSeries {
 
 function isLiteChartSeries(value: unknown): value is LyraLiteChartSeries {
   return hasArraySeriesData(value);
+}
+
+/** Labels a chart keeps outside the long-history modes: the shared collection entry bound. */
+const MAX_SHORT_LABELS = PUBLIC_COLLECTION_ENTRY_LIMIT;
+
+/** Whether the short (non-zoomable) bound would trim `value`; reads lengths only. */
+function exceedsShortSeriesBound(value: unknown): boolean {
+  try {
+    if (!Array.isArray(value)) return false;
+    const count = readOwnArrayLength(value) ?? 0;
+    if (count > PUBLIC_COLLECTION_ENTRY_LIMIT) return true;
+    const limit = chartSeriesValueLimit(count);
+    for (let index = 0; index < count; index += 1) {
+      const series = readOwnDataValue(value, String(index));
+      const data = typeof series === 'object' && series ? readOwnDataValue(series, 'data') : undefined;
+      if (Array.isArray(data) && (readOwnArrayLength(data) ?? 0) > limit) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 function normalizeLiteChartSeries(value: unknown): readonly LyraLiteChartSeries[] {
@@ -558,7 +582,8 @@ export interface LyraLiteChartEventMap {
  * `+` narrows it by a factor of two. `defaultWindow` sets the resting window (`{ last: n }` or a
  * range) that `xRange = null`, reset, double-click and Escape show; `follow-latest` slides a window
  * ending on the newest category along with appended data. `with-overview` adds a strip under the
- * plot with a whole-range sparkline and start, window and end sliders.
+ * plot with a whole-range sparkline and start, window and end sliders. Either mode admits a long
+ * history (200,000 labels and values per series; see `datasets`).
  *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category. Detail carries
@@ -653,7 +678,8 @@ export interface LyraLiteChartEventMap {
  *   active mix partner.
  * @csspart data-table - Container for the accessible data alternative. Pie and doughnut always use a category table.
  * @csspart table - The generated semantic table inside the `data-table` container.
- * @csspart limit - Explanation shown when admission retains only part of the supplied input.
+ * @csspart limit - Explanation shown when admission retains only part of the supplied input; it says
+ *   which end was dropped.
  * @csspart data-truncation - Explanation shown when built-in marks/data alternatives sample
  *   the retained input within the record and width budgets.
  * @slot data-table - An optional consumer-provided complete/paginated accessible data alternative.
@@ -717,7 +743,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     chartCategory: LYRA_DEFAULT_chartCategory,
     chartData: LYRA_DEFAULT_chartData,
     chartDataSampled: LYRA_DEFAULT_chartDataSampled,
-    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartLegend: LYRA_DEFAULT_chartLegend,
     chartPlotSampled: LYRA_DEFAULT_chartPlotSampled,
     chartPointCoordinates: LYRA_DEFAULT_chartPointCoordinates,
@@ -733,12 +758,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     chartTrendIncreasing: LYRA_DEFAULT_chartTrendIncreasing,
     liteChartBarLabel: LYRA_DEFAULT_liteChartBarLabel,
     liteChartCustomMarkSummary: LYRA_DEFAULT_liteChartCustomMarkSummary,
+    liteChartInputLimitFirst: LYRA_DEFAULT_liteChartInputLimitFirst,
+    liteChartInputLimitLast: LYRA_DEFAULT_liteChartInputLimitLast,
     liteChartMarkSummary: LYRA_DEFAULT_liteChartMarkSummary,
     liteChartOverviewEnd: LYRA_DEFAULT_liteChartOverviewEnd,
     liteChartOverviewStart: LYRA_DEFAULT_liteChartOverviewStart,
     liteChartOverviewWindow: LYRA_DEFAULT_liteChartOverviewWindow,
     liteChartZoomRange: LYRA_DEFAULT_liteChartZoomRange,
     liteChartZoomReset: LYRA_DEFAULT_liteChartZoomReset,
+    liteChartZoomSampled: LYRA_DEFAULT_liteChartZoomSampled,
     liteChartZoomSelection: LYRA_DEFAULT_liteChartZoomSelection,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
@@ -753,8 +781,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   ]);
 
   // `datasets` snapshots in its own setter, after trimming any series past the shared bound.
+  // `labels` too: its admission bound follows `zoomable`/`with-overview`/`follow-latest`.
   protected static override readonly ownedCollectionProperties = Object.freeze([
-    'labels',
     'categoryBands',
     'annotations',
     'missingCategories',
@@ -1032,8 +1060,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * observations keep their data. Ordered numeric series have no categories. */
   @property({ attribute: false }) missingCategories: readonly (number | string)[] = [];
 
-  /** Category labels for the x axis, aligned by index with each series' `data`. Property-only; assign a new array after changes. */
-  @property({ attribute: false }) labels: readonly string[] = [];
+  private _labels: readonly string[] = Object.freeze([]);
+  private labelsTruncated = false;
+  /**
+   * Category labels for the x axis, aligned by index with each series' `data`. Property-only; assign
+   * a new array after changes. A bounded, clone-owned readonly snapshot of at most 10,000 labels, or
+   * 200,000 while the chart is `zoomable` or `with-overview` (see `datasets`); `follow-latest`
+   * keeps the newest labels of a longer array instead of the first ones.
+   */
+  @property({ attribute: false })
+  get labels(): readonly string[] {
+    return this._labels;
+  }
+  set labels(value: readonly string[]) {
+    if (this.datasetsSources.isRebind('labels', value, this._labels)) return;
+    const previous = this._labels;
+    this.admitLabels(value);
+    this.requestUpdate('labels', previous);
+  }
   /** Maximum sampled records across all series, bounded to 2–1,000 (default 1,000).
    * Fit layouts also thin the plotted marks to the measured width; the generated data table and
    * data list are bounded by this budget alone. Sampling retains endpoints and bucket extrema;
@@ -1047,6 +1091,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * Series with an array `data` payload. Malformed entries are dropped without hiding siblings.
    * A bounded, clone-owned readonly snapshot: each series keeps its first 10,000 values (fewer
    * when more than four series share the 45,000-value bound) rather than being dropped.
+   *
+   * A `zoomable` or `with-overview` chart holds a long history instead: up to 200,000 values per
+   * series and 1,000,000 across all series (about 8 MB of numbers, plus the labels), because its
+   * overview is bucketed and its plot and table sample only the shown window. Wherever a bound
+   * still applies, `follow-latest` keeps the newest values instead of the first ones, and the
+   * `limit` notice says which end was dropped. Turning these modes on or off re-admits the last
+   * assigned arrays while the host still holds them.
    */
   @property({ attribute: false })
   get datasets(): readonly LyraLiteChartSeries[] {
@@ -1055,15 +1106,77 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   set datasets(value: readonly LyraLiteChartSeries[]) {
     if (this.datasetsSources.isRebind('datasets', value, this._datasets)) return;
     const previous = this._datasets;
-    const bounded = boundChartSeriesValues(value);
+    this.admitDatasets(value);
+    this.requestUpdate('datasets', previous);
+  }
+
+  /** The bound and retained end that `labels` and `datasets` were last admitted with. */
+  private inputAdmission = '';
+  /** Over-long caller arrays, kept weakly so a mode change can admit them again. */
+  private readonly oversizedInputs = new Map<'labels' | 'datasets', WeakRef<object>>();
+
+  /** Whether the current modes admit a long history, and which end of a longer input they keep. */
+  private inputAdmissionMode(): { long: boolean; retain: 'oldest' | 'newest'; key: string } {
+    const long = this.zoomable || this.withOverview;
+    const retain = this.followLatest ? 'newest' : 'oldest';
+    return { long, retain, key: `${long}:${retain}` };
+  }
+
+  private rememberOversized(name: 'labels' | 'datasets', value: unknown, oversized: boolean): void {
+    if (oversized && typeof value === 'object' && value !== null && typeof WeakRef === 'function') {
+      this.oversizedInputs.set(name, new WeakRef(value));
+    } else {
+      this.oversizedInputs.delete(name);
+    }
+  }
+
+  private snapshotInputOptions(onTruncate?: PublicCollectionSnapshotOptions['onTruncate']): PublicCollectionSnapshotOptions {
+    const mode = this.inputAdmissionMode();
+    this.inputAdmission = mode.key;
+    return { retain: mode.retain, ...(mode.long ? { ceilings: LONG_CHART_SNAPSHOT_CEILINGS } : {}), ...(onTruncate ? { onTruncate } : {}) };
+  }
+
+  private admitLabels(value: unknown): void {
+    let truncated = false;
+    const snapshot = snapshotPublicCollection(value, this.ownerDocument?.defaultView, this.snapshotInputOptions(() => { truncated = true; }));
+    this.labelsTruncated = truncated;
+    if (truncated && DEV_DIAGNOSTICS) {
+      devWarnOnce(collectionTruncationWarningKey(this.localName, 'labels'),
+        `<${this.localName}>: 'labels' exceeded its entry bound and kept only its ${this.inputAdmissionMode().retain} entries.`);
+    }
+    this._labels = Array.isArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
+    this.rememberOversized('labels', value, (Array.isArray(value) ? readOwnArrayLength(value) ?? 0 : 0) > MAX_SHORT_LABELS);
+  }
+
+  private admitDatasets(value: unknown): void {
+    const mode = this.inputAdmissionMode();
+    const bounded = boundChartSeriesValues(value, 1, mode);
     this.datasetsTruncated = bounded !== undefined;
     this.polarScale = undefined;
     this._datasets = normalizeLiteChartSeries(snapshotPublicCollection(
       bounded ?? value,
       this.ownerDocument?.defaultView,
-      { onResult: result => { this.datasetsTruncated ||= result.truncated; } },
+      { ...this.snapshotInputOptions(), onResult: result => { this.datasetsTruncated ||= result.truncated; } },
     ));
-    this.requestUpdate('datasets', previous);
+    this.rememberOversized('datasets', value, exceedsShortSeriesBound(value));
+  }
+
+  /** Re-admits over-long inputs after `zoomable`, `with-overview` or `follow-latest` changed their bound. */
+  private readmitInputs(): void {
+    if (!this.oversizedInputs.size || this.inputAdmissionMode().key === this.inputAdmission) return;
+    for (const name of ['labels', 'datasets'] as const) {
+      const source = this.oversizedInputs.get(name)?.deref();
+      if (!source) continue;
+      if (name === 'labels') {
+        const previous = this._labels;
+        this.admitLabels(source);
+        this.requestUpdate('labels', previous);
+      } else {
+        const previous = this._datasets;
+        this.admitDatasets(source);
+        this.requestUpdate('datasets', previous);
+      }
+    }
   }
   /**
    * Deliberately opt-in (default `false`), unlike `lr-chart`'s negative-polarity `withoutLegend`
@@ -1381,7 +1494,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Slides an applied `xRange` that ends on the newest category along with appended data
    *  (`appendData()` or longer `labels`/`datasets`), keeping its width, so a live chart keeps
    *  showing the latest stretch. The move is silent, like a programmatic write. Without it a
-   *  window stays on its categories. */
+   *  window stays on its categories. It also keeps the newest entries of an over-long
+   *  `labels`/`datasets` array instead of the first ones. */
   @property({ type: Boolean, attribute: 'follow-latest' }) followLatest = false;
 
   /** Shows an overview strip under bar and line category plots: a sparkline of the whole range with
@@ -1920,7 +2034,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /**
    * Appends one streamed category to every series and keeps a rolling window of the newest
    * `maxPoints` categories. The window never exceeds the `datasets` bound (10,000 values per
-   * series, fewer when more than four series share 45,000 values), which is also the default.
+   * series, fewer when more than four series share 45,000 values; 200,000 per series and
+   * 1,000,000 in all while `zoomable` or `with-overview`), which is also the default.
    * This is a controlled convenience method: it replaces `labels`/`datasets` with new arrays, so a
    * host can listen for the property update or continue treating the chart as a normal controlled
    * component. Work is O(retained window). Missing series values become `null` rather than shifting alignment.
@@ -1937,9 +2052,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.streamingTableUpdate = true;
     const priorCount = this.recordCount();
     try {
-      // The snapshots keep the FIRST entries of an over-long assignment, so streaming past the bound
-      // would freeze on the oldest categories; the window drops the oldest instead.
-      const bound = chartSeriesValueLimit(this.datasets.length);
+      // Without follow-latest the snapshots keep the FIRST entries of an over-long assignment, so
+      // streaming past the bound would freeze on the oldest categories; the window drops the oldest.
+      const bound = chartSeriesValueLimit(this.datasets.length, 1, this.inputAdmissionMode().long);
       const requested = Math.max(0, finiteCount(maxPoints, 0));
       const limit = requested > 0 ? Math.min(requested, bound) : bound;
       let domainLength = this.labels.length;
@@ -1961,6 +2076,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       }));
       this.datasetsSources.isRebind('datasets', this._datasets, previous);
       this.datasetsTruncated = false;
+      this.oversizedInputs.delete('datasets');
       this.requestUpdate('datasets', previous);
       if (start > 0) this.shiftIndexedProperties(start);
       // The x window follows its categories here, where the dropped count is known.
@@ -2235,6 +2351,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest')) this.readmitInputs();
     this.refreshPreparedModel();
     // Native SVG titles depend on subscription state. Prepare transitions before rendering so
     // the controller's synchronous notification joins this update; geometry refresh stays below
@@ -2832,8 +2949,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   private inputLimitMessage(): string {
     if (this.preparedActive) return '';
-    return this.datasetsTruncated || publicCollectionTruncation(this, 'labels')
-      ? this.localize('chartInputLimit') : '';
+    if (!this.datasetsTruncated && !this.labelsTruncated) return '';
+    // Say which end of the input was dropped: the trailing entries, or the oldest under follow-latest.
+    return this.localize(this.inputAdmission.endsWith(':newest') ? 'liteChartInputLimitLast' : 'liteChartInputLimitFirst');
   }
 
   private dataTruncationMessage(): string {

@@ -1227,7 +1227,9 @@ narrower resting window, widening to everything stores the explicit full range i
 
 `followLatest: boolean = false` (attribute `follow-latest`) slides an `xRange` that ends on the
 newest category with appended data, from `appendData()` or longer `labels`/`datasets`, keeping its
-width; the move is silent like a programmatic write. Without it a window stays on its indexes. When
+width; the move is silent like a programmatic write. Without it a window stays on its indexes. It
+also makes the input bound keep the newest entries of an over-long `labels`/`datasets` array
+instead of the first ones. When
 `appendData(label, values, maxPoints)` drops the oldest categories, a window that is not following
 moves down with its categories (and clears once they all leave).
 
@@ -1260,6 +1262,25 @@ chart.addEventListener('lr-zoom', async (event) => {
   chart.datasets = [{ label: 'Load', data }];
   chart.xRange = { startIndex, endIndex };               // the spliced fine categories
 });
+```
+
+**Long histories.** A `zoomable` or `with-overview` chart admits up to 200,000 `labels` and 200,000
+values per series (1,000,000 values across all series, about 8 MB of numbers plus the labels)
+instead of 10,000, because the overview is bucketed and the plot and table sample only the shown
+window; `appendData()` uses the same bound. Past it, and on charts that cannot zoom, the `limit`
+notice says which end was dropped: `liteChartInputLimitFirst` ("...the last entries were dropped")
+normally, `liteChartInputLimitLast` ("...the earliest entries were dropped") under
+`follow-latest`, which keeps the newest. Turning `zoomable`, `with-overview` or `follow-latest` on
+or off re-admits the last assigned arrays while the host still holds them.
+
+```html
+<lr-lite-chart zoomable with-overview follow-latest type="line"></lr-lite-chart>
+<script type="module">
+  const chart = document.querySelector('lr-lite-chart');
+  chart.defaultWindow = { last: 720 };
+  chart.labels = hourLabels;                 // 8,760 hourly buckets fit without trimming
+  chart.datasets = [{ label: 'Load', data: hourly }];
+</script>
 ```
 
 A live dashboard replaces a host slider and "Latest" button with
@@ -1613,8 +1634,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   a previously assigned array or nested series data has no effect; create and reassign a new
   collection. `labels` keeps its first 10,000 entries; each series keeps its first 10,000 values,
   fewer when more than four series share the 45,000-value bound, so a long series is shortened
-  rather than dropped. A localized `limit` notice discloses input loss separately from the
-  `data-truncation` rendering notice.
+  rather than dropped (200,000 per array while `zoomable` or `with-overview`, and the newest
+  entries under `follow-latest`; see Long histories). A localized `limit` notice says which end was
+  dropped, separately from the `data-truncation` rendering notice.
 - `minBarHeight?: number` (attribute `min-bar-height`) — optional minimum visible bar height for
   small non-zero values; finite input is capped at 1,000,000px before derived SVG geometry is
   calculated. Authored floors can exceed the available plot height. Linear and logarithmic stacks
