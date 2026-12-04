@@ -180,6 +180,8 @@ export interface LyraWidgetEventMap {
   'lr-widget-view-change': CustomEvent<{ viewId: string }>;
   'lr-activate': CustomEvent<{ value: string }>;
 }
+type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number, number]> };
+
 /**
  * `<lr-widget>` — a titled panel shell with an optional collapse toggle and
  * an optional fullscreen-expand toggle. Fullscreen promotes the same host
@@ -545,6 +547,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     }
     if (changed.has('fullscreen')) {
       if (this.fullscreen) {
+        if (this.hasUpdated) this.savedScroll = this.captureScrollPositions();
         this.activateFullscreenOverlay();
       } else {
         this.deactivateFullscreenOverlay();
@@ -639,6 +642,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         this.overlayHandle?.focusInitial();
       }
     }
+    if (changed.has('fullscreen') && !this.fullscreen && this.savedScroll) {
+      const saved = this.savedScroll;
+      this.savedScroll = undefined;
+      this.restoreScrollPositions(saved);
+      this.ownerDocument.defaultView?.requestAnimationFrame(() => this.restoreScrollPositions(saved));
+    }
     if (changed.has('views') || changed.has('activeViewId')) {
       const focusedId = this.focusedViewIdBeforeUpdate;
       this.focusedViewIdBeforeUpdate = undefined;
@@ -720,6 +729,36 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       }
       callback();
     });
+  }
+
+  /** Document and scrolling-ancestor positions recorded when fullscreen was entered. */
+  private savedScroll?: ScrollSnapshot;
+
+  private captureScrollPositions(): ScrollSnapshot {
+    const view = this.ownerDocument.defaultView;
+    const elements: Array<[Element, number, number]> = [];
+    let node: Node | null = this.parentNode;
+    while (node) {
+      if (node instanceof ShadowRoot) {
+        node = node.host;
+        continue;
+      }
+      if (node instanceof Element && (node.scrollTop !== 0 || node.scrollLeft !== 0)) {
+        elements.push([node, node.scrollTop, node.scrollLeft]);
+      }
+      node = node.parentNode;
+    }
+    return { doc: [view?.scrollX ?? 0, view?.scrollY ?? 0], elements };
+  }
+
+  private restoreScrollPositions(saved: ScrollSnapshot): void {
+    for (const [element, top, left] of saved.elements) {
+      if (element.isConnected) element.scrollTo({ top, left, behavior: 'instant' });
+    }
+    const view = this.ownerDocument.defaultView;
+    if (view && (view.scrollX !== saved.doc[0] || view.scrollY !== saved.doc[1])) {
+      view.scrollTo({ left: saved.doc[0], top: saved.doc[1], behavior: 'instant' });
+    }
   }
 
   private activateFullscreenOverlay(): void {

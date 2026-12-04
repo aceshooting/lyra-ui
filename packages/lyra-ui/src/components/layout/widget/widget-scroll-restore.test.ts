@@ -1,0 +1,74 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-widget.js';
+import type { LyraWidget } from '../../lr-widget.js';
+
+/** A page taller than the viewport holding a scrolling container that holds the widget. */
+async function mountScrolledPage(): Promise<{ page: HTMLElement; container: HTMLElement; widget: LyraWidget }> {
+  const page = await fixture<HTMLElement>(html`<div>
+    <div class="lead" style="block-size: 3000px"></div>
+    <div class="container" style="block-size: 200px; overflow: auto">
+      <div style="block-size: 600px"></div>
+      <lr-widget label="Revenue" expandable><p>Body</p></lr-widget>
+      <div style="block-size: 600px"></div>
+    </div>
+    <div style="block-size: 3000px"></div>
+  </div>`);
+  const container = page.querySelector<HTMLElement>('.container')!;
+  const widget = page.querySelector<LyraWidget>('lr-widget')!;
+  await widget.updateComplete;
+  return { page, container, widget };
+}
+
+const settle = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+describe('lr-widget fullscreen scroll restoration', () => {
+  afterEach(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  });
+
+  it('restores the document and scrolling-ancestor positions when fullscreen exits', async () => {
+    const { container, widget } = await mountScrolledPage();
+    window.scrollTo({ top: 2900, left: 0, behavior: 'instant' });
+    container.scrollTop = 550;
+    await settle();
+    const pageTop = window.scrollY;
+    const containerTop = container.scrollTop;
+    expect(pageTop > 0).to.equal(true);
+    expect(containerTop > 0).to.equal(true);
+
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    await settle();
+    // The page behind the top layer reflows or is scrolled away while the widget is fullscreen.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    container.scrollTop = 0;
+    await settle();
+
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await waitUntil(() => window.scrollY === pageTop && container.scrollTop === containerTop, 'positions restored');
+    expect(window.scrollY).to.equal(pageTop);
+    expect(container.scrollTop).to.equal(containerTop);
+  });
+
+  it('records the positions again on each entry rather than replaying the first one', async () => {
+    const { container, widget } = await mountScrolledPage();
+    container.scrollTop = 100;
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await settle();
+
+    container.scrollTop = 300;
+    await settle();
+    const second = container.scrollTop;
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    container.scrollTop = 0;
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await waitUntil(() => container.scrollTop === second, 'second entry position restored');
+    expect(container.scrollTop).to.equal(second);
+  });
+});

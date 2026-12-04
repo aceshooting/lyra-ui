@@ -12662,8 +12662,10 @@ shared hit target (42px including the row border at the default theme); `l` and 
 - `debounce?: number` (attribute `debounce`, ms) — how long to wait after the last keystroke
   before emitting one `lr-input-settled`, while `input`/`lr-input` keep firing per keystroke as
   before. Omitted, `0`, or a non-finite value means no debounce at all: `lr-input-settled` never
-  fires. A pending debounce is flushed immediately by `change`/Enter/blur (so a blur never drops
-  the last keystroke) and cancelled with no stray settle by disconnection, the built-in clear
+  fires. A pending debounce is flushed immediately by a native commit — the native `change`,
+  Enter or blur (so a blur never drops the last keystroke). Each on-screen `keypad` tap instead
+  feeds it like a keystroke: taps `4` then `2` settle once with `'42'` after the debounce, even
+  though every tap also fires `change`. It is cancelled with no stray settle by disconnection, the built-in clear
   button, and a programmatic `value` write that changes the value. A write of the value already
   held leaves it pending, so a framework binding that writes the just-typed value back on each
   render (the controlled-input pattern) still settles. Shares its `DebounceController` primitive with
