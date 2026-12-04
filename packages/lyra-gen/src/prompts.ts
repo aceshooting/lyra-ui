@@ -235,6 +235,30 @@ export function exportCatalogJsonSchema(catalog: LyraGenCatalog, options: LyraGe
   return options.inline ? inline : hoistRepeatedSchemas(inline);
 }
 
+export interface LyraGenRootSchemaOptions extends LyraGenJsonSchemaOptions {
+  /** Host fields next to `root` (for example a `title`), each a bounded schema. At most 16; `root` is reserved. */
+  readonly extraProperties?: Readonly<Record<string, LyraGenSchema>>;
+  /** Names from `extraProperties` the model must supply. */
+  readonly extraRequired?: readonly string[];
+}
+
+/**
+ * JSON Schema for a host that owns the view envelope: an object whose `root` is the generated root
+ * node, plus any `extraProperties`. The catalog id, surface id and revision are not part of it.
+ */
+export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGenRootSchemaOptions = {}): JsonObject {
+  const extra = Object.entries(options.extraProperties ?? {});
+  const required = options.extraRequired ?? [];
+  if (extra.length > 16 || extra.some(([name]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/u.test(name) || name === 'root') || required.some(name => !extra.some(([key]) => key === name)) || new Set(required).size !== required.length) throw new RangeError('Extra root fields need up to 16 distinct identifier names other than root.');
+  const general = exportCatalogJsonSchema(catalog, { ...(options.inline === undefined ? {} : { inline: options.inline }) });
+  const root = (general['properties'] as JsonObject)['root']!;
+  return stable({
+    $schema: general['$schema'], title: 'Lyra generated root node', type: 'object', additionalProperties: false,
+    properties: { root, ...Object.fromEntries(extra.map(([name, value]) => [name, schema(value)])) },
+    required: ['root', ...required], $defs: general['$defs'],
+  }) as JsonObject;
+}
+
 function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
   const definitions: Record<string, JsonValue> = {};
   const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
@@ -295,6 +319,8 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
 
 /** `'compact'` embeds the catalog as compact JSON; `'signature'` writes one typed line per role. */
 export type LyraGenPromptProfile = 'compact' | 'signature';
+/** Whether a JSON prompt asks for a whole view or only its root node. */
+export type LyraGenPromptOutput = 'view' | 'root';
 /** The syntax a prompt asks the model to return. */
 export type LyraGenPromptFormat = 'json' | 'markup';
 
@@ -308,6 +334,12 @@ export interface LyraGenPromptOptions {
   readonly profile?: LyraGenPromptProfile;
   /** Default `'json'` (a `LyraGenView`); `'markup'` asks for one Lyra Markup root and renders examples in Markup. */
   readonly format?: LyraGenPromptFormat;
+  /**
+   * What a JSON prompt asks for: `'view'` (default) a whole `LyraGenView`, or `'root'` only its root
+   * node, for hosts that own the envelope (`catalog`, `surfaceId`, `revision`) and wrap the node
+   * themselves. Markup prompts already ask for a root only, so they ignore it.
+   */
+  readonly output?: LyraGenPromptOutput;
   /**
    * Include each role's examples: `true` or `false` for every role, or a list of the roles whose
    * examples are included (an unknown role throws a `RangeError`; an empty list means none).
@@ -329,6 +361,10 @@ const SIGNATURE_LEGEND = 'Notation: role(prop:type, ...) lists the props a node 
 const JSON_HEAD = [
   'Return one JSON LyraGenView: {version:"1",catalog:{id,version},surfaceId,revision,root}.',
   `A node is {${NODE_MEMBERS}}. Use unique ids, explicit accessible names, approved properties and declared child slots only.`,
+];
+const ROOT_HEAD = [
+  'Return the root JSON node of the view, one {id,type,props?,...} object and nothing around it; the host supplies the catalog, surface and revision.',
+  JSON_HEAD[1]!,
 ];
 const MARKUP_HEAD = [
   'Return one restricted Lyra Markup root. Tag names are catalog roles, never arbitrary HTML; the host supplies the catalog, surface and revision.',
@@ -511,7 +547,8 @@ export function buildCatalogPrompt(catalog: LyraGenCatalog, options: LyraGenProm
   const profile = options.profile ?? 'compact';
   const format = options.format ?? 'json';
   const examples = options.examples ?? profile === 'compact';
-  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples)], options.maxCharacters);
+  if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Unknown prompt output.');
+  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), CONTENT_RULES, VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples)], options.maxCharacters);
 }
 
 export interface LyraGenRefinementPromptOptions {

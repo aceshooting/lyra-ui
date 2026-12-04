@@ -1,6 +1,6 @@
-import { buildCatalogPrompt, exportCatalogJsonSchema } from './prompts.js';
+import { buildCatalogPrompt, exportCatalogJsonSchema, exportCatalogRootSchema } from './prompts.js';
 import type { LyraGenJsonSchemaOptions, LyraGenPromptOptions } from './prompts.js';
-import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenResult } from './types.js';
+import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
 
 export interface LyraGenProviderToolOptions {
   /** Tool or function name; 1-64 ASCII letters, digits, `_` or `-`. Default `render_view`. */
@@ -11,6 +11,16 @@ export interface LyraGenProviderToolOptions {
   readonly prompt?: LyraGenPromptOptions;
   /** Options for the input schema built by `exportCatalogJsonSchema()`. */
   readonly schema?: LyraGenJsonSchemaOptions;
+  /**
+   * `'view'` (default): the tool input is the whole generated `LyraGenView`. `'root'`: the host owns
+   * the envelope, so the input is `{ root, ...extraProperties }` and the default description asks for
+   * the root node only; wrap the result with `createViewFromRoot()`.
+   */
+  readonly output?: 'view' | 'root';
+  /** With `output: 'root'`: host fields next to `root` (for example a `title`), each a bounded schema; at most 16. */
+  readonly extraProperties?: Readonly<Record<string, LyraGenSchema>>;
+  /** With `output: 'root'`: the `extraProperties` names the model must supply. */
+  readonly extraRequired?: readonly string[];
 }
 
 export interface LyraGenOpenAiToolOptions extends LyraGenProviderToolOptions {
@@ -37,8 +47,31 @@ const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 function parts(catalog: LyraGenCatalog, options: LyraGenProviderToolOptions): { name: string; description: string; schema: JsonObject } {
   const name = options.name ?? 'render_view';
   if (!TOOL_NAME.test(name)) throw new RangeError('Tool names use 1 to 64 ASCII letters, digits, underscores or hyphens.');
-  const description = options.description ?? buildCatalogPrompt(catalog, options.prompt);
-  return { name, description, schema: exportCatalogJsonSchema(catalog, options.schema) };
+  if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Tool output is view or root.');
+  if (options.output !== 'root') {
+    if (options.extraProperties !== undefined || options.extraRequired !== undefined) throw new RangeError('Extra fields need output root.');
+    return { name, description: options.description ?? buildCatalogPrompt(catalog, options.prompt), schema: exportCatalogJsonSchema(catalog, options.schema) };
+  }
+  const schema = exportCatalogRootSchema(catalog, { ...options.schema, ...(options.extraProperties ? { extraProperties: options.extraProperties } : {}), ...(options.extraRequired ? { extraRequired: options.extraRequired } : {}) });
+  return { name, description: options.description ?? buildCatalogPrompt(catalog, { output: 'root', ...options.prompt }), schema };
+}
+
+/** The identity a host wraps around a generated root node. */
+export interface LyraGenViewEnvelope {
+  readonly surfaceId: string;
+  /** Defaults to 0. */
+  readonly revision?: number;
+}
+
+/**
+ * Wrap a root node generated with `output: 'root'` into a `LyraGenView` for the catalog; the result
+ * still goes through `validateView()`. Pass `input.root` of the tool call as `root`.
+ */
+export function createViewFromRoot(catalog: LyraGenCatalog, root: LyraGenNode, envelope: LyraGenViewEnvelope): LyraGenView {
+  const revision = envelope.revision ?? 0;
+  if (!root || typeof root !== 'object' || Array.isArray(root)) throw new TypeError('A view root is a node object.');
+  if (typeof envelope.surfaceId !== 'string' || !envelope.surfaceId || !Number.isSafeInteger(revision) || revision < 0) throw new RangeError('A view needs a surface id and a non-negative integer revision.');
+  return { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: envelope.surfaceId, revision, root };
 }
 
 /** The catalog prompt and view schema as an Anthropic tool; the tool input is the generated view. */
