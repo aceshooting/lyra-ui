@@ -108,12 +108,13 @@ test('prompt and JSON Schema include the overlay roles', () => {
   assert.ok(!buildCatalogPrompt(initialCatalog).includes('"kpi-row"'));
 });
 
-test('a mismatched comparison row is a block.invalid failure, contained in isolate mode', () => {
+test('a mismatched comparison row is reported at its own values path, contained in isolate mode', () => {
   const mismatched = { ...comparison, props: { ...comparison.props!, rows: [{ label: 'A', values: [1, 2] }, { label: 'B', values: [1] }] } };
   const strict = validateView(view(mismatched), blocks);
   assert.ok(!strict.ok);
-  assert.deepEqual(strict.diagnostics.map(d => [d.code, d.path]), [['block.invalid', '/root']]);
+  assert.deepEqual(strict.diagnostics.map(d => [d.code, d.path]), [['props.invalid', '/root/props/rows/1/values']]);
   assert.match(strict.diagnostics[0]!.message, /Row 1 has 1 values for 2 columns/);
+  assert.ok(strict.diagnostics[0]!.hint);
   const isolated = validateView(view({ id: 'root', type: 'stack', children: [kpi, mismatched] }), blocks, { recovery: 'isolate' });
   assert.ok(isolated.ok, JSON.stringify(isolated.diagnostics));
   assert.deepEqual(isolated.isolated?.map(entry => entry.nodeId), [mismatched.id]);

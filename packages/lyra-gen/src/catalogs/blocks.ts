@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { array, choice, count, deltaPercent, documentation, goodDirection, label, number, object, scalar, string } from './shared.js';
 
 /** Primitive roles a base catalog must already define before composite answer blocks can expand into them. */
@@ -35,9 +35,21 @@ export function expandKpiRow(node: LyraGenNode): LyraGenNode {
 }
 
 /**
+ * Rows whose `values` length differs from `columns`. Validation runs this before expanding, so each
+ * mismatch is a `props.invalid` at `/props/rows/<index>/values` of the comparison node.
+ */
+export function comparisonProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
+  const columns = list(props['columns']).length;
+  return list(props['rows']).flatMap((entry, index) => {
+    const values = list(record(entry)['values']).length;
+    return values === columns ? [] : [{ path: `/rows/${index}/values`, message: `Row ${index} has ${values} values for ${columns} columns.`, hint: 'Give every row exactly one value per column, using null for a missing value.' }];
+  });
+}
+
+/**
  * Expand `comparison` into a `table`: column `c0` holds the row label, `c1`... the compared values.
- * A row whose `values` length differs from `columns` yields a table row carrying an undeclared
- * field, so validation rejects exactly that row (`/props/rows/<index>`) with a descriptive key.
+ * Throws on a row whose `values` length differs from `columns`; validation reports those rows first
+ * through `comparisonProblems`.
  */
 export function expandComparison(node: LyraGenNode): LyraGenNode {
   const props = node.props ?? {};
@@ -107,6 +119,7 @@ const blocks: Readonly<Record<string, LyraGenComponent>> = {
     properties: { caption: label, rowLabel: label, columns: { ...array(label, 6), minItems: 2 } as LyraGenSchema, rows: { ...array(comparisonRow, 50), minItems: 1 } as LyraGenSchema },
     required: ['caption', 'columns', 'rows'],
     accessibleName: { required: true, properties: ['caption'] },
+    validateProperties: comparisonProblems,
     expand: expandComparison,
     description: 'Composite block: 2-6 compared options (columns) across up to 50 labelled rows; each row supplies exactly one value per column. Always expanded into a table role.',
     useWhen: 'Compare 2-6 options across named criteria; rowLabel names the first column (default: the caption).',
