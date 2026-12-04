@@ -246,6 +246,23 @@ assertIsolatedNodeImport(
     assert.equal(Object.hasOwn(attributes, 'data-theme'), false);
     assert.deepEqual(resetLyraStyle(), initial);
     assert.deepEqual(startLyraStyle(), initial);
+    // A request-scoped adapter starts from its own record, receives the selection and never
+    // becomes the store a later document-less call reads.
+    const requestRecords = new Map([['request-style', JSON.stringify({ mode: 'light', density: 'touch' })]]);
+    const requestStorage = {
+      get: name => requestRecords.get(name) ?? null,
+      set: (name, value) => { requestRecords.set(name, value); },
+    };
+    const requested = setLyraStyle({ mode: 'dark' }, { storageKey: 'request-style', storage: requestStorage });
+    assert.equal(requested.mode, 'dark');
+    assert.equal(requested.density, 'touch');
+    assert.ok(Object.isFrozen(requested));
+    assert.equal(JSON.parse(requestRecords.get('request-style')).mode, 'dark');
+    assert.deepEqual(getLyraStyle(), initial);
+    const failingStorage = { get: () => null, set: () => { throw new Error('quota'); } };
+    assert.equal(setLyraStyle({ density: 'compact' }, { storage: failingStorage }).density, 'compact');
+    assert.equal(setLyraStyle({ mode: 'light' }, { storage: { get: () => null } }).mode, 'light');
+    assert.deepEqual(getLyraStyle(), initial);
     ${noBrowserGlobals}
   `
 );
