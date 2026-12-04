@@ -55,6 +55,20 @@ test('computation argument arrays mix state, live and literal entries under the 
   assert.equal(typeof invalid.diagnostics[0]!.hint, 'string');
 });
 
+test('a computation may format its numeric result with the bounded number format', () => {
+  const compute = (format: unknown) => code({ computes: { value: { fn: 'multiply', arg: [{ source: 'state', pointer: '/mode' }, { value: 12.5 }], format } } });
+  assert.equal(compute({ style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 }), undefined);
+  assert.equal(compute({ style: 'percent', maximumFractionDigits: 1 }), undefined);
+  assert.equal(compute({ style: 'unit', unit: 'kilometer', unitDisplay: 'long' }), undefined);
+  assert.equal(compute({ style: 'decimal', minimumFractionDigits: 2 }), undefined);
+  for (const invalid of [{ style: 'currency' }, { style: 'decimal', currency: 'EUR' }, { style: 'unit' }, { style: 'percent', unit: 'meter' }, { style: 'bogus' }, { style: 'currency', currency: 'E1R' }, { style: 'decimal', maximumFractionDigits: 21 }, { style: 'decimal', locale: 'fr' }, 'currency', null]) {
+    const result = validateView(view({ computes: { value: { fn: 'multiply', arg: { value: 1 }, format: invalid } } }), catalog);
+    assert.equal(result.ok, false, JSON.stringify(invalid));
+    assert.deepEqual(result.diagnostics.map(item => [item.code, item.path]), [['compute.format', '/root/children/1/computes/value/format']], JSON.stringify(invalid));
+    assert.match(result.diagnostics[0]!.hint ?? '', /style/u);
+  }
+});
+
 test('per-node accessibility is bounded, names roles through their own property and never hides interactive roles', () => {
   const named: LyraGenCatalog = { ...catalog, components: { ...catalog.components, chart: { tag: 'figure', properties: { label: { type: 'string', maxLength: 64 } }, accessibleName: { required: true, properties: ['label'] } } } };
   const check = (node: Record<string, unknown>): string | undefined => { const result = validateView(view(node), named); return result.ok ? undefined : result.diagnostics[0]!.code; };

@@ -150,6 +150,33 @@ describe('generated what-if computations', () => {
   });
 });
 
+describe('generated formatted what-if computations', () => {
+  it('shows units × a literal price as compact currency that follows the bound value', async () => {
+    const formattedCatalog = createCatalog({ id: 'what-if-format', version: '1', components: {
+      stack: { tag: 'div', properties: {}, children: true },
+      picker: { tag: 'gen-query-picker', properties: { value: { type: 'number' }, label: { type: 'string', maxLength: 64 } }, accessibleName: { required: true, properties: ['label'] }, bindings: { value: { event: 'change', property: 'value' } } },
+      stat: { tag: 'gen-query-total', properties: { value: { type: 'string', maxLength: 64 } } },
+    } });
+    const document = { version: '1', catalog: { id: 'what-if-format', version: '1' }, surfaceId: 'what-if-format', revision: 0, root: { id: 'root', type: 'stack', children: [
+      { id: 'units', type: 'picker', props: { label: 'Units', value: 112000 }, bindings: { value: '/units' } },
+      { id: 'revenue', type: 'stat', props: { value: '-' }, computes: { value: { fn: 'multiply', arg: [{ source: 'state', pointer: '/units' }, { value: 12.5 }], format: { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 } } } },
+    ] } } as LyraGenView;
+    const parent = await fixture<HTMLElement>(html`<section lang="en"><lr-gen-view .catalog=${formattedCatalog} .document=${document}></lr-gen-view></section>`);
+    const element = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+    await waitUntil(() => element.status === 'ready');
+    const value = (): unknown => (element.elementForNode('revenue') as Total).value;
+    const compact = (amount: number, locale: string): string => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 }).format(amount);
+    expect(value()).to.equal(compact(1400000, 'en'));
+    expect(value()).to.equal('€1.4M');
+    const picker = element.elementForNode('units') as unknown as { value: unknown } & HTMLElement;
+    picker.value = 200000;
+    picker.dispatchEvent(new Event('change'));
+    await waitUntil(() => value() === compact(2500000, 'en'), 'reformatted from the edited state');
+    parent.lang = 'de-DE';
+    await waitUntil(() => value() === compact(2500000, 'de-DE'), 'reformatted in the new locale');
+  });
+});
+
 describe('generated view per-node accessibility', () => {
   it('maps label, description, live and hidden onto the rendered element', async () => {
     const a11yCatalog = createCatalog({ id: 'a11y', version: '1', components: {

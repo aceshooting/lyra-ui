@@ -65,14 +65,18 @@ view, and isolate again on load.
 ## Preserve state and host authority
 
 Bind `.document`, `.catalog` and JSON-valued `.bindingState` as properties. For `.controlled`
-edits, handle `lr-gen-state-change` and supply the accepted values. Keep a generated element stable
+edits, handle `lr-gen-state-change` and supply the accepted values. Read the current state from
+the frozen `.surfaceState` (with `.acceptedView`) instead of rebuilding it from events, and pass the
+element itself to `exportViewData(view)` or `createModelContext(view, options)`. Keep a generated element stable
 across sibling prose updates; refinements retain logical ids and advance the same surface's
 revision. `applyViewPatch()` checks the expected revision; its operations are `replace`, `remove`
 and `insert` (`{ op: 'insert', parentId, node, before? | after? }`, appended when no anchor), so
 adding a panel never restates its siblings. Reassigning `.bindingState` replaces local state, so do
 not replay an old value over newer edits. A node's `reads` shows owned state in another node's
 property (slider value driving a gauge) without a new revision, and `liveReads` shows host-published
-`.liveData` (streamed metrics) the same way. `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
+`.liveData` (streamed metrics) the same way. For what-if math, `computes` mixes references and literal
+`{ value }` entries in one argument array (`multiply`, `divide`, `percentOf`, `round`, `clamp`, `sum`
+built-ins), and a computation `format` (number-format shape) shows the result as localized text. `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
 live-dashboard roles (a titled `panel` card readers can maximize and restore, its maximize and
 collapse controls set only by `dashboardCatalog(base, { panel })`; gauge, sparkline, progress, funnel, tabs, timeline, series-chart, treemap,
 sankey, heatmap, data-grid, time-range, filter-bar and more); `mapCatalog(base, { mapStyle })` adds a
@@ -107,9 +111,8 @@ requested prose language and display locale separately and applies `lang`/`dir`.
 JSON numbers and ISO dates where the schema admits them; format display values through the
 component/host locale rather than replacing source data with localized strings. Table columns take
 `format: { kind: 'number', style: 'currency' | 'percent' | 'unit', ... }` (per-row currency via
-`currencyKey`, a sibling row field) and sort by the raw number; an optional BCP 47 `locale` on a
-number format overrides the view locale for that column's display only; see
-`docs/dashboard-composition.md`.
+`currencyKey`, a sibling row field) and sort by the raw number; `data-grid` columns accept the same
+`format` (plus `width`/`minWidth` of 48-960 px); see `docs/dashboard-composition.md`.
 
 ## Read the guide for the task
 

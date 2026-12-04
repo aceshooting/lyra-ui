@@ -245,6 +245,7 @@
         "LyraGenModelContextOptions": "model-context.d.ts#LyraGenModelContextOptions",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
@@ -1112,6 +1113,7 @@
         "LyraGenModelContextOptions": "model-context.d.ts#LyraGenModelContextOptions",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
@@ -1767,6 +1769,7 @@
         "LyraGenMapSchema": "types.d.ts#LyraGenMapSchema",
         "LyraGenNode": "types.d.ts#LyraGenNode",
         "LyraGenNodeAccessibility": "types.d.ts#LyraGenNodeAccessibility",
+        "LyraGenNumberFormat": "types.d.ts#LyraGenNumberFormat",
         "LyraGenQueryDefinition": "types.d.ts#LyraGenQueryDefinition",
         "LyraGenRecoveryMode": "types.d.ts#LyraGenRecoveryMode",
         "LyraGenRepeat": "types.d.ts#LyraGenRepeat",
@@ -4038,7 +4041,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {
-      "hash": "53b08e83553edeae1884bb4cc69f74ebc243f18a5de9652933f13a101189a49c",
+      "hash": "7394ca9265726e8350d3af775dd7f06c927a9d51c2121902ca6afab025a9893a",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCondition": {
@@ -4091,6 +4094,10 @@
     },
     "types.d.ts#LyraGenNodeAccessibility": {
       "hash": "1899a0947d42170e350ba8f50d3b1ebd54e9da41642896e5c4979aaba727ed1e",
+      "profile": "supported"
+    },
+    "types.d.ts#LyraGenNumberFormat": {
+      "hash": "81ec50b5aceff3712b28a8d028dcf523c7e40c0848021a5f594b2a05d732e498",
       "profile": "supported"
     },
     "types.d.ts#LyraGenQueryDefinition": {

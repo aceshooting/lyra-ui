@@ -5,6 +5,7 @@ import { admitJson, limitsKey, resolveLimitValues, validateAdmittedValue, type N
 import { isCreatedCatalog } from './catalog-trust.js';
 import { isContentUrlProperty, validateContentProperties, validateFieldPurpose } from './content-policy.js';
 import { parsePointer } from './references.js';
+import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { listNames, nearestName, requiredHint, schemaHint, unknownNameHint } from './diagnostic-hints.js';
 /**
  * Error isolation policy: which validation failures a view may contain in place and which must reject
@@ -27,7 +28,7 @@ export const ISOLATABLE_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
   'live.invalid', 'live.unknown', 'live.pointer', 'live.conflict',
   'query.invalid', 'query.unknown', 'query.param', 'query.pointer', 'query.unowned',
   'repeat.invalid', 'repeat.pointer', 'repeat.unowned', 'repeat.template', 'item.invalid', 'item.unknown', 'item.pointer', 'item.outside',
-  'condition.invalid', 'condition.unowned', 'compute.invalid', 'compute.unknown', 'a11y.invalid', 'a11y.interactive'
+  'condition.invalid', 'condition.unowned', 'compute.invalid', 'compute.unknown', 'compute.format', 'a11y.invalid', 'a11y.interactive'
 ]);
 
 /**
@@ -500,7 +501,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         // A literal entry is exactly {"value": ...}; every other entry must be a complete reference.
         const literal = (entry: JsonValue | undefined): boolean => object(entry) && Object.keys(entry).length === 1 && Object.hasOwn(entry, 'value');
         const entries = Array.isArray(arg) ? arg : [arg];
-        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || entries.length > 32 || !entries.every((item, index) => literal(item) || ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or literal values.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, {"value": <literal>}, or an array of up to 32 entries mixing references and {"value": <literal>} entries.');
+        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg', 'format'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || entries.length > 32 || !entries.every((item, index) => literal(item) || ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or literal values.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, {"value": <literal>}, or an array of up to 32 entries mixing references and {"value": <literal>} entries.');
+        else if (computation['format'] !== undefined && (!object(computation['format']) || validateAdmittedValue(computation['format'], numberFormat, limits) || numberFormatProblem(computation['format']) !== undefined)) issue('compute.format', `${computePath}/format`, 'A computation format must be a valid number format.', 'Use {"style": "decimal", "currency", "percent" or "unit"} with "currency": "EUR" only for currency, "unit" (and "unitDisplay") only for unit, optional "notation": "standard" or "compact" and fraction digits 0 to 20.');
       }
     }
     if (value['action'] !== undefined) {

@@ -44,9 +44,10 @@ const finite = (value: number): number => {
 };
 /**
  * Built-ins have finite input/output limits and never evaluate generated expressions. Arguments are
- * finite JSON numbers; `multiply` takes 1 to 2000 factors, `percentOf` takes `[part, whole]` and returns
- * `part / whole * 100`, and `clamp` takes `[value, min, max]`. Overflow, a zero `whole` and `min > max`
- * fail the call.
+ * finite JSON numbers; `multiply` takes 1 to 2000 factors, `divide` takes `[dividend, divisor]`,
+ * `percentOf` takes `[part, whole]` and returns `part / whole * 100`, `round` takes `[value]` or
+ * `[value, digits]` (0 to 12 decimal places, half up), and `clamp` takes `[value, min, max]`. Overflow,
+ * a zero divisor or whole, invalid digits and `min > max` fail the call.
  */
 export function createDefaultFunctions(): LyraGenFunctionRegistry {
   return new LyraGenFunctionRegistry(new Map<string, LyraGenFunction>([
@@ -59,6 +60,18 @@ export function createDefaultFunctions(): LyraGenFunctionRegistry {
       const [part, whole] = value as readonly [number, number];
       if (whole === 0) throw new RangeError('Zero whole.');
       return finite(part / whole * 100);
+    } }],
+    ['divide', { arguments: numberTuple(2), result: numberArgument, run: value => {
+      const [dividend, divisor] = value as readonly [number, number];
+      if (divisor === 0) throw new RangeError('Zero divisor.');
+      return finite(dividend / divisor);
+    } }],
+    ['round', { arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2 }, result: numberArgument, run: value => {
+      const [number, digits = 0] = value as readonly number[];
+      if (!Number.isInteger(digits) || digits! < 0 || digits! > 12) throw new RangeError('Invalid digits.');
+      const factor = 10 ** digits!;
+      // Fifteen significant digits absorb binary error, so 1.005 rounds half up to 1.01.
+      return finite(Math.round(Number((number! * factor).toPrecision(15))) / factor);
     } }],
     ['clamp', { arguments: numberTuple(3), result: numberArgument, run: value => {
       const [number, minimum, maximum] = value as readonly [number, number, number];

@@ -197,3 +197,14 @@ test('the JSON Schema lets a computation argument array mix references and liter
   assert.equal(list.maxItems, 32);
   assert.deepEqual(list.items.anyOf.map(option => option.required), [['source', 'pointer'], ['value']]);
 });
+
+test('prompts and the JSON Schema describe literal arguments and the computation result format', () => {
+  const prompt = buildCatalogPrompt(initialCatalog, { maxCharacters: 1e6 });
+  assert.match(prompt, /computes \{fn, arg, format\?\} calls a host function by name on references and \{value\} literals; format \(a number format with style\) displays a numeric result\./u);
+  const inline = exportCatalogJsonSchema(initialCatalog, { inline: true }) as { $defs: Record<string, { properties?: Record<string, JsonValue> }> };
+  const computes = Object.values(inline.$defs).map(definition => definition.properties?.['computes']).find(member => member !== undefined) as { properties: Record<string, { required: string[]; properties: { format: { required: string[]; properties: Record<string, unknown> } } }> };
+  const entry = Object.values(computes.properties)[0]!;
+  assert.deepEqual(entry.required, ['fn', 'arg']);
+  assert.deepEqual(entry.properties.format.required, ['style']);
+  assert.ok(Object.hasOwn(entry.properties.format.properties, 'currency'));
+});

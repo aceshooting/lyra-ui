@@ -153,6 +153,23 @@ export interface LyraGenComputation {
    * entry becomes `null`.
    */
   readonly arg: LyraGenValueRef | LyraGenLiteralArgument | readonly (LyraGenValueRef | LyraGenLiteralArgument)[];
+  /** Displays a finite numeric result as localized text in the view's locale; other results pass unchanged. */
+  readonly format?: LyraGenNumberFormat;
+}
+/**
+ * A bounded `Intl.NumberFormat` subset. `currency` (ISO 4217) belongs only to the currency style and
+ * `unit`/`unitDisplay` only to the unit style; `percent` expects a ratio (0.25 shows 25%).
+ */
+export interface LyraGenNumberFormat {
+  readonly style: 'decimal' | 'currency' | 'percent' | 'unit';
+  readonly currency?: string;
+  readonly unit?: 'percent' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year' | 'millisecond' | 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte' | 'terabyte' | 'meter' | 'kilometer' | 'mile' | 'kilogram' | 'gram' | 'celsius' | 'fahrenheit' | 'liter';
+  readonly unitDisplay?: 'short' | 'long' | 'narrow';
+  /** 0 to 20. */
+  readonly minimumFractionDigits?: number;
+  /** 0 to 20; a value below `minimumFractionDigits` rises to it. */
+  readonly maximumFractionDigits?: number;
+  readonly notation?: 'standard' | 'compact';
 }
 export interface LyraGenNodeAccessibility {
   readonly label?: string;

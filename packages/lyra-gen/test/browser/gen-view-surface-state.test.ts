@@ -72,6 +72,19 @@ describe('lr-gen-view surfaceState', () => {
     expect(element.surfaceState!.dirty).to.deep.equal([]);
   });
 
+  it('is already current inside lr-gen-state-change and lr-gen-ready handlers', async () => {
+    const element = await mounted(form(field('name', 'Default')));
+    const seen: (JsonValue | undefined)[] = [];
+    element.addEventListener('lr-gen-state-change', () => seen.push(values(element)));
+    element.addEventListener('lr-gen-ready', () => seen.push(element.surfaceState?.revision));
+    await edit(element, 'name', 'Ada');
+    expect(seen).to.deep.equal([{ name: 'Ada' }]);
+    element.document = view(form(field('name', 'Model')), 3);
+    await waitUntil(() => seen.length === 2, 'Ready for the new revision');
+    expect(seen[1]).to.equal(3);
+    expect(values(element)).to.deep.equal({ name: 'Ada' });
+  });
+
   it('reports the authoritative host values in controlled mode, never an unaccepted proposal', async () => {
     const element = await mounted(form(field('name', 'Default')));
     element.controlled = true;

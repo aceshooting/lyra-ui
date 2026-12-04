@@ -10,3 +10,6 @@ registry adds bounded `multiply` (1 to 2000 factors), `percentOf` (`[part, whole
 and `clamp` (`[value, min, max]`). They take finite numbers only and fail with a structured
 `function.failure` diagnostic on overflow, a zero whole or `min > max`, so the node keeps its own
 `props` and no NaN or Infinity reaches a component.
+
+`exportCatalogJsonSchema()` changes for every role with `computes`: an argument array's items are now
+`{ anyOf: [reference, literal] }`. `buildCatalogPrompt()` text is unchanged by this entry.

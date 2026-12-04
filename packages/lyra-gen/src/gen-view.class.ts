@@ -15,7 +15,8 @@ import { loadCatalogComponent } from './preload.js';
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
-import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
+import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
+import { numberFormatOptions } from './catalogs/number-format.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
 
 export type LyraGenViewStatus = 'empty' | 'loading' | 'ready' | 'error' | 'interrupted';
@@ -176,6 +177,17 @@ const hasEntries = (record: Readonly<Record<string, string>> | undefined): boole
   for (const key in record) if (Object.hasOwn(record, key)) return true;
   return false;
 };
+const computedFormatters = new WeakMap<LyraGenNumberFormat, { readonly locale: string; readonly format: (value: number) => string }>();
+/** A validated computation `format` shows a finite numeric result as text; an unsupported option keeps the node's props. */
+const formatComputed = (format: LyraGenNumberFormat, value: number, locale: string): string | undefined => {
+  let cached = computedFormatters.get(format);
+  if (cached?.locale !== locale) {
+    try { cached = { locale, format: new Intl.NumberFormat(locale, numberFormatOptions(format as unknown as Readonly<Record<string, JsonValue>>)).format }; }
+    catch { return undefined; }
+    computedFormatters.set(format, cached);
+  }
+  return cached.format(value);
+};
 /** A validated computation argument entry without a `source` is a literal `{ value }`. */
 type ComputationEntry = LyraGenValueRef | LyraGenLiteralArgument;
 const literalArgument = (entry: ComputationEntry): entry is LyraGenLiteralArgument => !('source' in entry);
@@ -297,7 +309,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * part. Without a provider, query nodes show their own props.
    */
   @property({ attribute: false }) queryProvider?: LyraGenQueryProvider;
-  /** Host pure-function registry for generated `computes`; defaults to the built-in bounded functions (formatNumber, pluralCategory, sum, count, multiply, percentOf, clamp). */
+  /** Host pure-function registry for generated `computes`; defaults to the built-in bounded functions (formatNumber, pluralCategory, sum, count, multiply, divide, percentOf, round, clamp). */
   @property({ attribute: false }) functions?: LyraGenFunctionRegistry;
   /**
    * A streaming preview from a progressive parser. It renders until the committed `document` for the
@@ -1030,7 +1042,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (argument === undefined) continue;
       const result = (this.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: this.effectiveLocale }, this.resolvedLimits);
       const schema = definition.properties[propertyName];
-      if (result.ok && schema && validateSchema(result.value, schema, this.resolvedLimits).ok) values[propertyName] = result.value;
+      const shown = result.ok && computation.format && typeof result.value === 'number' ? formatComputed(computation.format, result.value, this.effectiveLocale) : result.ok ? result.value : undefined;
+      if (shown !== undefined && schema && validateSchema(shown, schema, this.resolvedLimits).ok) values[propertyName] = shown;
     }
     const locale = this.effectiveLocale;
     if (next.preparedInputs?.locale !== locale || !jsonEqual(next.preparedInputs.values, values)) {

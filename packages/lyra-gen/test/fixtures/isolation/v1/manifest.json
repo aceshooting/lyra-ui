@@ -581,6 +581,17 @@
       "note": ""
     },
     {
+      "name": "compute-format",
+      "file": "compute-format.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "compute.format",
+      "note": ""
+    },
+    {
       "name": "compute-unknown",
       "file": "compute-unknown.json",
       "strict": "reject",

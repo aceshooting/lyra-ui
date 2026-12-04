@@ -41,3 +41,23 @@ test('multiply, percentOf and clamp are bounded, finite-number built-ins', () =>
   const signed = call('multiply', [-0, 5]);
   assert.equal(signed.ok && Object.is(signed.value, 0), true);
 });
+
+test('divide and round are bounded, finite-number built-ins', () => {
+  const functions = createDefaultFunctions();
+  const call = (name: string, value: unknown) => functions.call({ name, arguments: value as never, locale: 'en' });
+  assert.deepEqual(call('divide', [10, 4]), { ok: true, value: 2.5, diagnostics: [] });
+  assert.deepEqual(call('divide', [-9, 3]), { ok: true, value: -3, diagnostics: [] });
+  assert.deepEqual(call('round', [2.345]), { ok: true, value: 2, diagnostics: [] });
+  assert.deepEqual(call('round', [2.345, 2]), { ok: true, value: 2.35, diagnostics: [] });
+  assert.deepEqual(call('round', [1.005, 2]), { ok: true, value: 1.01, diagnostics: [] });
+  assert.deepEqual(call('round', [-2.5]), { ok: true, value: -2, diagnostics: [] });
+  assert.deepEqual(call('round', [1234, 0]), { ok: true, value: 1234, diagnostics: [] });
+  for (const [name, value] of [
+    ['divide', [1, 0]], ['divide', [0, 0]], ['divide', [Number.MAX_VALUE, 0.5]], ['divide', [1]], ['divide', [1, 2, 3]], ['divide', [1, null]],
+    ['round', []], ['round', [1, 2, 3]], ['round', [1.5, -1]], ['round', [1.5, 13]], ['round', [1.5, 1.5]], ['round', [Number.MAX_VALUE, 12]], ['round', ['1']],
+  ] as const) {
+    const result = call(name, value);
+    assert.equal(result.ok, false, `${name} ${JSON.stringify(value)}`);
+    assert.equal(result.diagnostics[0]!.severity, 'error');
+  }
+});
