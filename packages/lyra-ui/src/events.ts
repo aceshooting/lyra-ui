@@ -3674,6 +3674,12 @@ export type LyraStopEvent =
 export type LyraStyleErrorEvent = LyraStylePanelEventMap['lr-style-error'];
 
 /**
+ * `lr-style-error-clear` — dispatched by `<lr-style-panel>`; detail
+ * `LyraStylePanelEventMap['lr-style-error-clear']`.
+ */
+export type LyraStyleErrorClearEvent = LyraStylePanelEventMap['lr-style-error-clear'];
+
+/**
  * `lr-submit` — dispatched by 4 components: `<lr-agent-workspace>`, `<lr-chat-composer>`,
  * `<lr-prompt-input>`, `<lr-rubric-form>`; detail union of 4, e.g.
  * `LyraAgentWorkspaceEventMap['lr-submit']`.
@@ -4635,6 +4641,7 @@ export interface LyraGlobalEventMap {
   'lr-stepper-orientation-change': LyraStepperOrientationChangeEvent;
   'lr-stop': LyraStopEvent;
   'lr-style-error': LyraStyleErrorEvent;
+  'lr-style-error-clear': LyraStyleErrorClearEvent;
   'lr-submit': LyraSubmitEvent;
   'lr-suggestion-select': LyraSuggestionSelectEvent;
   'lr-switch-toggle-request': LyraSwitchToggleRequestEvent;

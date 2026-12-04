@@ -2824,6 +2824,11 @@ applies. A failed load keeps the previous choice, returns the control to it and 
 (`detail: { axis, value, error }`, `axis` one of `look`, `surface`, `density`, `accent`) instead of `lr-change`;
 `panel.retry(axis?)` tries the failed picks again (a pick that now loads is applied and reported through
 `lr-change`). The panel renders no error text of its own, so the host shows its own message and a Retry control.
+A failed pick is forgotten, so `retry()` no longer replays it, when the user picks that axis again,
+including re-picking the current choice with a click, Enter or Space (focus alone does not count), on a
+reset, and on `panel.discardFailed(axis?)`. Each time the panel emits `lr-style-error-clear`
+(`detail: { axes }`), so the host removes its message and Retry control for those axes, for example
+`panel.addEventListener('lr-style-error-clear', (e) => e.detail.axes.forEach(hideRetry))`.
 `panel.focus()` focuses the first enabled control, waiting for the first render when needed, so
 `<lr-style-panel autofocus>` in a keyboard-opened `lr-popover` takes focus. When
 several picks overlap, the newest one wins. The reset button goes through `selectLyraStyleDefaults()`
@@ -2869,6 +2874,15 @@ from it. A control in `slot="language"` keeps its own events instead. `lr-style-
 LyraStylePanelErrorDetail`, `LyraStylePanelErrorDetail { readonly axis: LyraStylePanelFailureAxis; readonly value: string; readonly error: unknown }`, non-cancelable) — an optional look, surface, density or accent stylesheet
 the user picked failed to load, so the control returned to the previous choice; `value` is the
 picked value (empty for a reset). Call `retry()` to try the failed picks again.
+`lr-style-error-clear` (`detail: LyraStylePanelErrorClearDetail`, `{ readonly axes: readonly
+LyraStylePanelFailureAxis[] }`, non-cancelable) — the panel forgot the failed picks of `axes`: a newer
+pick on that axis started, the user re-picked its current choice, a reset ran, or `discardFailed()` was
+called. A re-picked current choice writes nothing, so no `lr-change` accompanies it.
+
+**Methods:** `focus(options?)` focuses the first enabled control. `retry(axis?:
+LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
+LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
+and emits `lr-style-error-clear` for the axes it forgot; with none remembered it does nothing.
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 

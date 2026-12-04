@@ -59257,8 +59257,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
-              "test": "preserves application activation and skips disabled launcher contents in keyboard order",
+              "file": "src/components/utility/style-panel/style-panel-failed-pick.test.ts",
+              "test": "keyboard activation of the current segment is equivalent, and focus alone does nothing",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -59379,6 +59379,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/style-panel/style-panel-failed-pick.test.ts",
           "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
           "src/components/utility/style-panel/style-panel-lazy-launcher.test.ts",
           "src/components/utility/style-panel/style-panel.test.ts"

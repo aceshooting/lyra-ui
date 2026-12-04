@@ -15165,7 +15165,8 @@ export interface LyraComponentTypeMap {
     events: LyraStylePanelEventMap;
     eventNames:       | 'lr-change'
       | 'lr-locale-change'
-      | 'lr-style-error';
+      | 'lr-style-error'
+      | 'lr-style-error-clear';
     cssNames:       | '--lr-icon-size'
       | '--lr-style-panel-gap';
     attributeAliases: {

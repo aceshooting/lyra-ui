@@ -4680,6 +4680,17 @@ export class LyraStyleErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
+ * Class of every `lr-style-error-clear` event; `event instanceof LyraStyleErrorClearEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraStyleErrorClearEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-style-error-clear']>> {
+  static override readonly eventName = 'lr-style-error-clear';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-style-error-clear']>, options?: LyraEventOptions) {
+    super('lr-style-error-clear', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-submit` event; `event instanceof LyraSubmitEvent` is true for the events
  * components dispatch and narrows `detail`.
  */

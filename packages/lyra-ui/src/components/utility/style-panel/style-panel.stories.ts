@@ -99,3 +99,36 @@ export const GlassOpacityProfile: StoryObj = {
   },
   render: () => html`<lr-style-panel axes="surface surface-opacity"></lr-style-panel>`,
 };
+
+export const FailedPickRetry: StoryObj = {
+  name: 'Retry or discard a failed stylesheet pick',
+  parameters: {
+    docs: {
+      description: {
+        story: 'A host keeps one Retry control per failed axis: it adds one on `lr-style-error` and removes it on `lr-style-error-clear`, which fires when the user picks that axis again (re-picking the current choice included), on reset and on `discardFailed()`. Without an optional-sheet loader every pick applies, so this story shows only the wiring.',
+      },
+    },
+  },
+  render: () => {
+    type Panel = HTMLElement & { retry(axis?: string): void; discardFailed(axis?: string): void };
+    const host = (event: Event) => (event.currentTarget as HTMLElement).parentElement!;
+    const add = (event: CustomEvent<{ axis: string }>) => {
+      const panel = event.currentTarget as Panel;
+      const actions = host(event).querySelector('.failed-picks')!;
+      if (actions.querySelector(`[data-axis="${event.detail.axis}"]`)) return;
+      const retry = document.createElement('lr-button');
+      retry.dataset.axis = event.detail.axis;
+      retry.textContent = `Retry ${event.detail.axis}`;
+      retry.addEventListener('click', () => panel.retry(event.detail.axis));
+      actions.append(retry);
+    };
+    const remove = (event: CustomEvent<{ axes: readonly string[] }>) => {
+      for (const axis of event.detail.axes) host(event).querySelector(`.failed-picks [data-axis="${axis}"]`)?.remove();
+    };
+    return html`<div>
+      <lr-style-panel axes="look surface density accent" style="max-inline-size: 24rem;"
+        @lr-style-error=${add} @lr-style-error-clear=${remove}></lr-style-panel>
+      <div class="failed-picks" role="group" aria-label="Failed picks"></div>
+    </div>`;
+  },
+};

@@ -113,9 +113,15 @@ export interface LyraStylePanelErrorDetail {
   readonly error: unknown;
 }
 
+/** `lr-style-error-clear`'s detail: the axes whose remembered failed pick was discarded. */
+export interface LyraStylePanelErrorClearDetail {
+  readonly axes: readonly LyraStylePanelFailureAxis[];
+}
+
 export interface LyraStylePanelEventMap {
   'lr-change': CustomEvent<LyraStyleChangeDetail>;
   'lr-style-error': CustomEvent<LyraStylePanelErrorDetail>;
+  'lr-style-error-clear': CustomEvent<LyraStylePanelErrorClearDetail>;
   'lr-locale-change': CustomEvent<LyraLocaleChangeDetail>;
 }
 
@@ -137,7 +143,8 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * slider is disabled while the surface is solid. Look, surface, density and named accent choices go
  * through `selectLyraLook()`/`selectLyraStyle()`, and reset through `selectLyraStyleDefaults()`, so
  * a page using the theme bootstrap's optional sheets loads the needed stylesheet first; a failed
- * load keeps the previous choice and the newest pick wins.
+ * load keeps the previous choice and the newest pick wins. Picking an axis again, including
+ * re-picking its current choice, discards that axis's failed pick, as does `discardFailed()`.
  * The accessibility and design presets are opt-in axes. Typographic presets use the locale to
  * name their writing systems. Select a chart palette to preview the current series colors.
  *
@@ -156,6 +163,12 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * @event lr-style-error - An optional look, surface, density or accent stylesheet the user picked failed
  *   to load, so the control returned to the previous choice. `detail: { axis, value, error }`, non-cancelable;
  *   `value` is the picked value (empty for a reset). Call `retry()` to try the failed picks again.
+ * @event lr-style-error-clear - The panel forgot one or more failed picks, so `retry()` no longer
+ *   replays them and the host can remove their error and Retry UI. `detail: { axes }`, non-cancelable.
+ *   Fires when a newer pick on that axis starts, when the user activates the current choice of
+ *   that axis again (an explicit choice of the fallback, which writes nothing and emits no
+ *   `lr-change`), on a reset, and on `discardFailed()`. A retried pick that fails again reports a
+ *   new `lr-style-error`.
  * @event lr-locale-change - The user picked a language in the built-in launcher locale picker, which
  *   has applied it through `setLyraLocale()`. `detail: LyraLocaleChangeDetail` (`{ value, previousValue,
  *   direction }`), so the host can set the document `lang` and `dir`. A control in `slot="language"`
@@ -250,7 +263,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   protected static override collectionSupport = eventCollectionSupport;
 
   /** Event details (including the `changed` list) are detached and frozen before dispatch. */
-  protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change']);
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change', 'lr-style-error-clear']);
 
   static override styles = [LyraElement.styles, styles];
 
@@ -379,6 +392,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   private set(choices: LyraStyleChoices): void {
+    if (this.disabled) return;
+    // A direct write (the custom accent controls) is a newer pick of the failure axes it names.
+    this.forgetFailures(Object.keys(choices));
     this.commit(() => setLyraStyle(choices));
   }
 
@@ -389,7 +405,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private select(selection: Parameters<typeof selectLyraStyleChange>[0]): void {
     if (this.disabled) return;
     const axes = ('choices' in selection ? Object.keys(selection.choices) : selection.fields) as LyraStylePanelFailureAxis[];
-    for (const axis of axes) this.failures.delete(axis);
+    this.forgetFailures(axes);
     const finish = (detail: LyraStyleChangeDetail | null): void => {
       if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
@@ -423,6 +439,30 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     }
   }
 
+  /**
+   * Forgets the picks whose optional stylesheet failed to load (all of them, or just `axis`), so
+   * `retry()` no longer replays them, and reports the forgotten axes through `lr-style-error-clear`.
+   * The current style is left as it is. Does nothing when no such pick is remembered.
+   */
+  discardFailed(axis?: LyraStylePanelFailureAxis): void {
+    this.forgetFailures(axis === undefined ? [...this.failures.keys()] : [axis]);
+  }
+
+  /** Drops the remembered failures of `axes` (other names are ignored) and reports the ones it dropped. */
+  private forgetFailures(axes: readonly string[]): void {
+    const cleared = axes.filter((axis) => this.failures.delete(axis as LyraStylePanelFailureAxis)) as LyraStylePanelFailureAxis[];
+    if (cleared.length > 0 && this.isConnected) this.emit('lr-style-error-clear', { axes: cleared });
+  }
+
+  /**
+   * An activation of `value` on an axis control that leaves the selection where it was (a click,
+   * or Enter/Space, on the current choice) is an explicit pick of that choice, so it discards the
+   * axis's failed pick. A moving pick already did so through its change.
+   */
+  private onAxisActivate(axis: LyraStylePanelFailureAxis, current: string | null, event: CustomEvent<{ value: string }>): void {
+    if (!this.disabled && event.detail.value === current) this.forgetFailures([axis]);
+  }
+
   private readonly onModeChange = (event: CustomEvent<{ value: string }>): void => {
     this.set({ mode: event.detail.value as LyraStyle['mode'] });
   };
@@ -439,7 +479,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       if (detail && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
-    this.failures.delete('look');
+    this.forgetFailures(['look']);
     const result = selectLyraLookChange(value, () => {
       this.reportFailure('look', value, new Error('Could not load the look stylesheet.'), () => this.selectLook(value));
     });
@@ -529,7 +569,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       }
       case 'look':
         return html`<lr-select .strings=${this.strings} part="look" .label=${this.localize('stylePanelLook')} .value=${live(style.look)}
-          .disabled=${this.disabled} @lr-change=${this.onLookChange}>
+          .disabled=${this.disabled} @lr-change=${this.onLookChange}
+          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('look', this.current.look, event)}>
           ${(Array.isArray(this.looks) ? this.looks : LYRA_LOOKS).map((entry) => html`<lr-option value=${entry.id}>${this.lookLabel(entry)}</lr-option>`)}
         </lr-select>`;
       case 'surface': {
@@ -539,7 +580,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         ];
         return html`<lr-segmented .strings=${this.strings} part="surface" label-display="visible" .label=${this.localize('stylePanelSurface')}
           .items=${items} .value=${live(style.surface)} .disabled=${this.disabled}
-          @lr-change=${this.onSurfaceChange}></lr-segmented>`;
+          @lr-change=${this.onSurfaceChange}
+          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('surface', this.current.surface, event)}></lr-segmented>`;
       }
       case 'surface-opacity':
         return html`<lr-slider .strings=${this.strings} part="surface-opacity" .label=${this.localize('stylePanelSurfaceOpacity')}
@@ -555,7 +597,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         ];
         return html`<lr-segmented .strings=${this.strings} part="density" label-display="visible" .label=${this.localize('stylePanelDensity')}
           .items=${items} .value=${live(style.density)} .disabled=${this.disabled}
-          @lr-change=${this.onDensityChange}></lr-segmented>`;
+          @lr-change=${this.onDensityChange}
+          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('density', this.current.density, event)}></lr-segmented>`;
       }
       case 'accent': {
         const label = this.accentLabel();
@@ -566,7 +609,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           <span part="accent-label" aria-hidden="true">${label}</span>
           <lr-swatch-picker .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
             .value=${live(style.accentName)} .disabled=${this.disabled}
-            @lr-change=${this.onAccentChange}></lr-swatch-picker>
+            @lr-change=${this.onAccentChange}
+            @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('accent', this.current.accentName, event)}></lr-swatch-picker>
         </div>`;
       }
       case 'contrast':

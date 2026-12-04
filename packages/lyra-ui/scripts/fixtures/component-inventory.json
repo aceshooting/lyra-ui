@@ -164729,6 +164729,12 @@
             "type": "CustomEvent<LyraStylePanelErrorDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-style-error-clear",
+            "type": "CustomEvent<LyraStylePanelErrorClearDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           }
         ],
         "parts": [
@@ -164824,6 +164830,22 @@
         ],
         "cssStates": [],
         "methods": [
+          {
+            "name": "discardFailed",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "axis",
+                    "type": "LyraStylePanelFailureAxis",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
           {
             "name": "focus",
             "overloads": [
