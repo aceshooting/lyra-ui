@@ -1080,6 +1080,31 @@ const pivotRows: PivotRow[] = [
   { id: 'c', project: 'Gamma', mon: 0, tue: 3, wed: 7 },
 ];
 
+interface BarRow { id: string; model: string; requests: number | null }
+
+// A `barValue` column draws an inline data bar sized by each value's share of the column maximum.
+export const DataBarColumn: Story = {
+  render: () => html`
+    <lr-table
+      aria-label="Requests per model"
+      style="max-inline-size: 32rem"
+      .rowKey=${(r: BarRow) => r.id}
+      .columns=${[
+        { key: 'model', label: 'Model', cell: (r: BarRow) => r.model },
+        { key: 'requests', label: 'Requests', barValue: (r: BarRow) => r.requests, cell: (r: BarRow) => r.requests ?? '-' },
+      ] as TableColumn<BarRow>[]}
+      .rows=${[
+        { id: 'a', model: 'Sonnet', requests: 1355 },
+        { id: 'b', model: 'Opus', requests: 476 },
+        { id: 'c', model: 'Haiku', requests: 37 },
+        { id: 'd', model: 'Fable', requests: 30 },
+        { id: 'e', model: 'Tiny', requests: 1 },
+        { id: 'f', model: 'Unknown', requests: null },
+      ] as BarRow[]}
+    ></lr-table>
+  `,
+};
+
 // Demonstrates heat-tint mode (a shared scale across every hour-bucket column) and rowTotal/grandTotal
 // together on a small project-by-day table.
 export const PivotWithTotalsAndHeatTint: Story = {

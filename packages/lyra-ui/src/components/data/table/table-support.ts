@@ -491,6 +491,14 @@ interface TableColumnCommon<T> {
    *  that returns `background`/`backgroundColor` silently wins over this tint -- see `cellStyle`'s
    *  own doc for why. */
   heatValue?(row: T): number | null | undefined;
+  /** Numeric accessor that draws a decorative inline data bar after the cell's content, sized by the
+   *  value's share of this column's own maximum across every matching row (post-filter,
+   *  pre-pagination). Values at or below zero draw an empty track. Returns `null`/`undefined` for
+   *  no bar. The bar is `aria-hidden`: the cell's formatted text stays its accessible value, and
+   *  sorting is unchanged. Mirrors under RTL and follows `align`; tune with `--lr-table-bar-color`,
+   *  `--lr-table-bar-track-color`, `--lr-table-bar-thickness`, `--lr-table-bar-radius` and
+   *  `--lr-table-bar-min-inline-size`. Composes with `heatValue` (both apply). */
+  barValue?(row: T): number | null | undefined;
   /** Reads the value shown in the inline editor. When omitted, `row[key]` is
    *  used for record-like rows. For `editType: 'select'`, this is the selected option's
    *  `value` -- match one entry of `editOptions`, or none of them renders selected. */

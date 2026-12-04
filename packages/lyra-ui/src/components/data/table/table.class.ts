@@ -129,6 +129,15 @@ const DEFAULT_PAGE_SIZE = 100;
  *   bubbling and composed (unlike the native event, which is neither).
  * @event {FocusEvent} blur - Re-dispatched from the internal filter/cell-editor native inputs' own `blur`, for
  *   the same reason as `focus`.
+ * @csspart bar-cell - Flex wrapper of a `barValue` cell's content and bar.
+ * @csspart bar-value - The cell's own content inside a `barValue` cell.
+ * @csspart bar - The decorative `aria-hidden` bar track of a `barValue` column.
+ * @csspart bar-fill - The bar's filled portion, sized by the value's share of the column maximum.
+ * @cssprop [--lr-table-bar-color=var(--lr-color-brand)] - Bar fill colour.
+ * @cssprop [--lr-table-bar-track-color=var(--lr-color-surface-container)] - Bar track colour.
+ * @cssprop [--lr-table-bar-thickness=0.5rem] - Bar thickness.
+ * @cssprop [--lr-table-bar-radius=var(--lr-radius-pill)] - Bar corner radius.
+ * @cssprop [--lr-table-bar-min-inline-size=2rem] - Minimum bar track length.
  * @csspart base - The root wrapper around the `<table>` and its footer controls.
  * @csspart table - The `<table role="grid">` element.
  * @csspart caption - The `<caption>` element, rendered only when `caption` is set.
@@ -2568,6 +2577,56 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return `${(t * 100).toFixed(2)}%`;
   }
 
+  private barMaxCache?: {
+    readonly entries: readonly TableRowEntry<T>[];
+    readonly columns: readonly TableColumn<T>[];
+    readonly maxima: ReadonlyMap<string, number>;
+  };
+
+  private readBar(col: TableColumn<T>, row: T): number | null | undefined {
+    try {
+      const v = col.barValue?.(row);
+      return typeof v === 'number' ? v : undefined;
+    } catch {
+      return undefined; // a throwing accessor means no bar, never a failed render
+    }
+  }
+
+  /** Per-column maximum of every finite positive `barValue` across the matching rows. */
+  private barMaxima(): ReadonlyMap<string, number> | null {
+    if (!this.columns.some((col) => col.barValue !== undefined)) return null;
+    const entries = this.matchingEntries();
+    const cached = this.barMaxCache;
+    if (cached && cached.entries === entries && cached.columns === this.columns) return cached.maxima;
+    const maxima = new Map<string, number>();
+    for (const col of this.columns) {
+      if (!col.barValue) continue;
+      let max = 0;
+      for (const entry of entries) {
+        const v = this.readBar(col, entry.row);
+        if (v != null && Number.isFinite(v) && v > max) max = v;
+      }
+      maxima.set(col.key, max);
+    }
+    this.barMaxCache = { entries, columns: this.columns, maxima };
+    return maxima;
+  }
+
+  /** The bar's fill share as a CSS percentage for this cell, or `null` for no bar. */
+  private barShare(col: TableColumn<T>, row: T, maxima: ReadonlyMap<string, number> | null): string | null {
+    if (!col.barValue || !maxima) return null;
+    const v = this.readBar(col, row);
+    if (v == null || !Number.isFinite(v)) return null;
+    const max = maxima.get(col.key) ?? 0;
+    const t = max > 0 && v > 0 ? Math.min(1, v / max) : 0;
+    return `${(t * 100).toFixed(2)}%`;
+  }
+
+  private renderBarCell(body: unknown, share: string | null): unknown {
+    if (share === null) return body;
+    return html`<span part="bar-cell"><span part="bar-value">${body}</span><span part="bar" aria-hidden="true"><span part="bar-fill" data-fill style=${styleMap({ '--_lr-table-bar-share': share })}></span></span></span>`;
+  }
+
   private applyStickyOffsets(writes: (() => void)[]): void {
     if (!this.columns.some((c) => c.sticky)) return;
     const offsets = this.stickyOffsets();
@@ -3748,6 +3807,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const hasExpand = Boolean(this.expandedContent);
     const hasHeatTint = this.columns.some((col) => col.heatValue !== undefined);
     const heatDomain = this.computeHeatDomain(hasHeatTint);
+    const barMaxima = this.barMaxima();
     const hasRowTotal = Boolean(this.rowTotal);
     // Computed once and reused at both full-width call sites below (the group-header row and the
     // expanded-row panel) rather than hand-duplicated -- a future new leading/trailing structural
@@ -3953,9 +4013,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                             // Bound flush to the cell: a cellStyle white-space that preserves breaks
                             // would otherwise paint the template's indentation as a blank line.
                             const label = stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
-                            const body = editing
+                            const rawBody = editing
                               ? this.renderCellEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, renderedEntries.length > 1 ? rowName : undefined)
                               : this.renderCellContent(col, row);
+                            const body = editing ? rawBody : this.renderBarCell(rawBody, this.barShare(col, row, barMaxima));
                             // A `rowHeader` column's cell is a real row header; every other attribute
                             // matches the gridcell template below.
                             if (col.rowHeader === true) {

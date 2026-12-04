@@ -754,7 +754,7 @@ resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, 
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
-editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?,
+editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?, barValue?,
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
@@ -833,6 +833,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
   `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer`;
+  `barValue(row) => number | null | undefined` adds a decorative `aria-hidden` inline data bar after the
+  cell content, sized by the value's share of that column's own maximum across the matching rows (zero or
+  negative draws an empty track; `null`/`undefined` draws no bar). The formatted text stays the cell's
+  accessible value, sorting is unchanged, `align: 'end'` and RTL mirror it, and it composes with
+  `heatValue`. Parts `bar-cell`, `bar-value`, `bar`, `bar-fill`; tokens `--lr-table-bar-color`,
+  `--lr-table-bar-track-color`, `--lr-table-bar-thickness`, `--lr-table-bar-radius`,
+  `--lr-table-bar-min-inline-size`; visible under forced colors;
   `heatValue(row) => number | null | undefined` opts a column into heat-tint mode: its presence on
   any column is the opt-in signal (no separate boolean), a `null`/`undefined` return excludes that
   cell from both the domain and the tint ("no data", not "zero"), and every `heatValue`-defining
@@ -6787,6 +6794,7 @@ These named interfaces and helper signatures are available to typed integrations
     target?: string;
     rel?: string;
     heatValue?(row: T): number | null | undefined;
+    barValue?(row: T): number | null | undefined;
     editTrigger?: TableColumnEditTrigger;
     editValue?: (row: T) => string | number;
     editLabel?: (row: T) => string;

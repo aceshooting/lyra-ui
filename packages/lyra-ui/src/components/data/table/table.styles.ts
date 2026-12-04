@@ -1,4 +1,4 @@
-import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsDataFill, forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -630,6 +630,40 @@ export const styles = css`
       var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) / 1);
     background: var(--_lr-table-cell-bg);
   }
+  [part='bar-cell'] {
+    display: flex;
+    align-items: center;
+    gap: var(--lr-space-s);
+    min-inline-size: 0;
+  }
+  [part='cell'][data-align='end'] [part='bar-cell'] {
+    flex-direction: row-reverse;
+  }
+  [part='bar-value'] {
+    flex: 0 0 auto;
+  }
+  [part='bar'] {
+    flex: 1 1 0;
+    min-inline-size: var(--lr-table-bar-min-inline-size, 2rem);
+    block-size: var(--lr-table-bar-thickness, 0.5rem);
+    border-radius: var(--lr-table-bar-radius, var(--lr-radius-pill));
+    background: var(--lr-table-bar-track-color, var(--lr-color-surface-container));
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  [part='bar-fill'] {
+    display: block;
+    block-size: 100%;
+    inline-size: var(--_lr-table-bar-share, 0%);
+    border-radius: inherit;
+    background: var(--lr-table-bar-color, var(--lr-color-brand));
+    box-sizing: border-box;
+  }
+  @media (forced-colors: active) {
+    [part='bar'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
   [part='expand-toggle-cell'] {
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
@@ -937,6 +971,7 @@ export const styles = css`
   }
   ${dataStateSurfaceStyles('error')}
   ${dataStateRetryStyles}
+  ${forcedColorsDataFill}
   ${forcedColorsDivider('', "[part='resize-handle']:is(:hover, :focus-visible, :active, [data-resizing])")}
   ${formControlTouchFontFloor(css`[part='filter'], [part='cell-editor']`)}
 `;
