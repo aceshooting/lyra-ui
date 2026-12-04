@@ -1051,6 +1051,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * a new array after changes. A bounded, clone-owned readonly snapshot of at most 10,000 labels, or
    * 200,000 while the chart is `zoomable` or `with-overview` (see `datasets`); `follow-latest` or
    * `time-axis` keeps the newest labels of a longer array instead of the first ones.
+   * @default []
    */
   @property({ attribute: false })
   get labels(): readonly string[] {
