@@ -87,7 +87,8 @@ function boardSpan(child: LyraGenNode): number {
 
 /**
  * Flow a board's children through the desktop grid the way CSS auto-placement does (a child that does
- * not fit the rest of its row starts the next one) and warn at the last child when the final row stays
+ * not fit the rest of its row starts the next one; children whose `visible` reads the same state are
+ * alternatives sharing one cell) and warn at the last child when the final row stays
  * partly empty. One warning per board, keyed by that child's id.
  */
 function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarning> {
@@ -96,7 +97,14 @@ function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarnin
     if (node.type !== 'board' || !node.children?.length) return;
     let used = 0;
     let rows = 0;
+    // Children hidden by a condition on the same state are alternatives: they share one slot, so only the first takes a cell.
+    const alternatives = new Set<string>();
     for (const child of node.children) {
+      if (child.visible) {
+        const key = `${child.visible.source}:${child.visible.pointer}`;
+        if (alternatives.has(key)) continue;
+        alternatives.add(key);
+      }
       const width = boardSpan(child);
       if (used === 0 || used + width > BOARD_DESKTOP_COLUMNS) { rows++; used = 0; }
       used = (used + width) % BOARD_DESKTOP_COLUMNS;

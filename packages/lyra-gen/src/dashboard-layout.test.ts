@@ -44,6 +44,17 @@ test('a nested board reports at plan level even when its child is not a plan pan
   assert.deepEqual(plan.warnings.filter(item => item.code === 'layout.last-row').map(item => item.nodeId), ['b']);
 });
 
+const when = (node: LyraGenNode, pointer: string, value: string): LyraGenNode => ({ ...node, visible: { source: 'state', pointer, op: 'equals', value } });
+
+test('alternative panels switched by the same state share one cell', () => {
+  // A control panel plus week/year alternatives sharing a slot fills a complete row of three.
+  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year'), panel('other')), []);
+  assert.deepEqual(layout(panel('control'), panel('other'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year')), []);
+  // Conditions on different state are not alternatives, and a genuinely unfilled row still warns.
+  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/other', 'year')), []);
+  assert.deepEqual(layout(panel('control'), when(panel('week'), '/range', 'week'), when(panel('year'), '/range', 'year')), ['year']);
+});
+
 test('the board role documents the grid in its prompt text', () => {
   const description = catalog.components['board']!.useWhen!;
   for (const fact of ['3 columns on desktop', '2 on medium', '1 on narrow', 'span 2', 'span full', 'metric-row', '1+1+1']) assert.ok(description.includes(fact), fact);
