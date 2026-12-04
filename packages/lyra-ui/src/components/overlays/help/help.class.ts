@@ -1,9 +1,12 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { helpIcon } from '../../../internal/icons.js';
+import { isBuiltInIconName } from '../../../internal/builtin-icons.js';
+import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { getIconLibrary } from '../../../internal/icon-library.js';
 import { styles } from './help.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -97,7 +100,8 @@ export class LyraHelp extends LyraElement {
 
   /** Name of a glyph that replaces the built-in "?" in the trigger, resolved through `library`
    *  like `<lr-icon-button>`'s `icon`. Decorative: the trigger keeps its `label` or localized
-   *  name. Empty (the default) keeps the "?". */
+   *  name. Empty (the default) keeps the "?", and so does a name that no
+   *  library resolves (a development build warns). */
   @property() icon = '';
 
   /** Icon library that resolves `icon`, forwarded to the trigger. Unset uses the default
@@ -116,7 +120,22 @@ export class LyraHelp extends LyraElement {
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
+  /** Whether the named `icon` can resolve: a default-library glyph, or a registered library. An unknown name keeps the "?". */
+  private get iconResolves(): boolean {
+    if (!this.icon) return false;
+    const library = this.library || 'default';
+    return isBuiltInIconName(this.icon) || getIconLibrary(library) !== undefined;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (this.icon && !this.iconResolves && (changed.has('icon') || changed.has('library'))) {
+      devWarnOnce(`lr-help-icon:${this.library || 'default'}:${this.icon}`, `<lr-help icon="${this.icon}"> names no glyph in the ${this.library || 'default'} icon library; the default "?" is shown instead.`);
+    }
+  }
+
   override render(): TemplateResult {
+    const named = this.iconResolves;
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
     const name = this.label || this.localize('details');
     return html`<lr-popover
@@ -135,9 +154,9 @@ export class LyraHelp extends LyraElement {
         part="trigger"
         exportparts="button:trigger-control"
         aria-label=${name}
-        .icon=${this.icon}
+        .icon=${named ? this.icon : ''}
         .library=${this.library}
-        ><span class="glyph" aria-hidden="true"><slot name="icon">${this.icon ? nothing : helpIcon()}</slot></span></lr-icon-button
+        ><span class="glyph" aria-hidden="true"><slot name="icon">${named ? nothing : helpIcon()}</slot></span></lr-icon-button
       ><slot></slot
     ></lr-popover>`;
   }

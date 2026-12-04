@@ -84,4 +84,31 @@ describe('lr-help top layer and trigger glyph', () => {
     expect(trigger.icon).to.equal('');
     expect(iconSlot.querySelector('svg') !== null).to.equal(true);
   });
+
+  it('falls back to the "?" glyph when the named icon resolves in no library, and shows a built-in name', async () => {
+    const previousWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => { warnings.push(String(args[0])); };
+    let unknown: LyraHelp;
+    try {
+      unknown = await settle(await fixture<LyraHelp>(html`<lr-help icon="info">Body</lr-help>`));
+    } finally {
+      console.warn = previousWarn;
+    }
+    // Development builds name the unresolved icon; production builds stay silent.
+    for (const message of warnings) expect(message).to.contain('icon="info"');
+    const unknownParts = parts(unknown);
+    expect(unknownParts.trigger.icon).to.equal('');
+    expect(unknownParts.glyph.querySelector('svg')).to.not.equal(null);
+    expect(unknownParts.glyph.getBoundingClientRect().width).to.be.greaterThan(4);
+
+    const known = await settle(await fixture<LyraHelp>(html`<lr-help icon="calendar">Body</lr-help>`));
+    const knownParts = parts(known);
+    expect(knownParts.trigger.icon).to.equal('calendar');
+    expect(knownParts.glyph.querySelector('svg')).to.equal(null);
+
+    unknown.icon = 'calendar';
+    await settle(unknown);
+    expect(parts(unknown).trigger.icon).to.equal('calendar');
+  });
 });

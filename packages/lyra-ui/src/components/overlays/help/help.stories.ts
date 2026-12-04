@@ -56,7 +56,7 @@ export const HoverInHeadings: StoryObj = {
 export const CustomGlyphAndTopLayer: StoryObj = {
   render: () => html`<div style="position: sticky; inset-block-start: 0; z-index: 1; display: flex; gap: var(--lr-space-m); align-items: center">
     Usage
-    <lr-help icon="info" top-layer>Counted per calendar month.</lr-help>
+    <lr-help icon="calendar" top-layer>Counted per calendar month.</lr-help>
     Quota
     <lr-help label="About the quota" top-layer
       ><svg slot="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 3v18M3 12h18"></path></svg
