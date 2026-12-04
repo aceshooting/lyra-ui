@@ -121,6 +121,8 @@ describe('lr-scatter-chart color scale', () => {
     const el = await scatter('color-scale="sequential" color-label="Score"');
     const afterLabel = runtime(el)!.options.plugins.tooltip.callbacks!.afterLabel!;
     expect(afterLabel({ raw: points[1] })).to.equal('Score: 5');
+    // A raw value that is not a coordinate point carries no per-point detail line.
+    expect(afterLabel({ raw: 7 })).to.equal(undefined);
     const csv = el.exportData('csv').split(/\r?\n/);
     expect(csv[0]).to.equal('label,Runs x,Runs y,Runs color');
     expect(csv[2]).to.equal(',2,2,5');

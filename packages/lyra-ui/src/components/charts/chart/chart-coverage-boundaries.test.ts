@@ -6,6 +6,7 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import type { LyraPreparedSeriesData, LyraSeriesPointRef, LyraSeriesSample } from '../../../utilities/data-preparation.js';
 import type { LyraSpatialChartPoint, LyraSpatialChartSource, LyraSpatialQuery } from '../../../utilities/data-spatial.js';
 import type { LyraChart, LyraChartFormatterContext, LyraChartSeries } from './chart.class.js';
+import { LyraChart as LyraChartClass } from './chart.class.js';
 import '../../lr-chart.js';
 
 const bounds = { minX: 0, maxX: 12, minY: 0, maxY: 12 };
@@ -467,5 +468,50 @@ describe('chart spatial activation authority', () => {
     element.remove();
     control.click();
     expect(events).to.deep.equal([]);
+  });
+});
+
+describe('chart subclass configuration hook merge boundary', () => {
+  it('skips prototype-polluting keys, accessors and hidden members a subclass hook hands the deep merge', async () => {
+    const tagName = 'lr-chart-raw-normalized-config-boundary';
+    let reads = 0;
+    // A subclass hook may return an unprojected record, such as a parsed JSON payload.
+    const options = JSON.parse(
+      '{"__proto__":{"polluted":true},"constructor":{"polluted":true},"prototype":{"polluted":true},' +
+      '"plugins":{"title":{"display":true,"text":"Merged title"}}}'
+    ) as Record<string, unknown>;
+    Object.defineProperty(options, 'layout', { enumerable: true, get() { reads++; return { padding: 99 }; } });
+    Object.defineProperty(options, 'aspectRatio', { enumerable: false, value: 9 });
+    if (!customElements.get(tagName)) {
+      customElements.define(tagName, class extends LyraChartClass {
+        protected override normalizeEffectiveConfig(): LyraChart['config'] {
+          return { options } as unknown as LyraChart['config'];
+        }
+      });
+    }
+    const element = document.createElement(tagName) as LyraChart;
+    element.setAttribute('without-animation', '');
+    element.labels = ['A', 'B'];
+    element.datasets = [{ label: 'Series', data: [1, 2] }];
+    document.body.append(element);
+    try {
+      await ready(element);
+      const merged = element.chart!.options as unknown as Record<string, unknown> & {
+        plugins: { title: { display: boolean; text: string } };
+      };
+      expect(merged.plugins.title.text).to.equal('Merged title');
+      expect(merged.plugins.title.display).to.equal(true);
+      expect(reads).to.equal(0);
+      expect(merged['aspectRatio']).not.to.equal(9);
+      expect(({} as Record<string, unknown>)['polluted']).to.equal(undefined);
+      expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'polluted')).to.equal(false);
+      const built = (element as unknown as { buildConfig(): { options: Record<string, unknown> } }).buildConfig().options;
+      expect(Object.keys(built).filter(key => ['__proto__', 'constructor', 'prototype', 'aspectRatio'].includes(key))).to.deep.equal([]);
+      expect((built['layout'] as { padding?: unknown } | undefined)?.padding).not.to.equal(99);
+      expect(built['polluted']).to.equal(undefined);
+      expect(element.exportData('csv').split('\r\n')).to.deep.equal(['label,Series', 'A,1', 'B,2']);
+    } finally {
+      element.remove();
+    }
   });
 });

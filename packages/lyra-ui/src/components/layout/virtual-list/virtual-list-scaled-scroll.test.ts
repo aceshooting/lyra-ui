@@ -107,6 +107,16 @@ it('accounts for the individual scale property inside the scroller', async () =>
   expect(row.getBoundingClientRect().top).to.be.closeTo(renderedContentEdges(scroller).top, 1);
 });
 
+it('reads a uniform single-value scale property as the block scale inside the scroller', async () => {
+  const { scroller, list } = await scaledList('', 4, ROW_HEIGHT);
+  list.style.scale = '1.25';
+  list.style.transformOrigin = 'top left';
+  expect(getComputedStyle(list).scale).to.equal('1.25');
+  list.scrollToIndex(TARGET, { align: 'start', behavior: 'auto' });
+  const row = await targetRow(list);
+  expect(row.getBoundingClientRect().top).to.be.closeTo(renderedContentEdges(scroller).top, 1);
+});
+
 it('uses live scale geometry after a transform changes', async () => {
   const { scroller, list } = await scaledList('', 4, ROW_HEIGHT);
   list.scrollToIndex(TARGET, { align: 'start', behavior: 'auto' });
