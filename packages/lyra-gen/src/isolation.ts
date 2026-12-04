@@ -7,7 +7,7 @@ import { isContentUrlProperty, validateContentProperties, validateFieldPurpose }
 import { parsePointer } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { hasFieldBindings } from './binding-kinds.js';
-import { ownAccessibleName } from './accessible-name.js';
+import { conditionallyRequiredName, ownAccessibleName } from './accessible-name.js';
 import { listNames, nearestName, requiredHint, schemaHint, unknownNameHint } from './diagnostic-hints.js';
 /**
  * Error isolation policy: which validation failures a view may contain in place and which must reject
@@ -429,7 +429,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const checked = validateAdmittedValue(prop, schema, limits);
         if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/props/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, schema, diagnostic.path));
       }
-      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key))) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
+      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key)) && !(conditionallyRequiredName(component, key) && [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.named === true)) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
       if (component.validateProperties && errorCount === startErrors) for (const problem of propertyProblems(component, props)) issue('props.invalid', `${path}/props${problem.path}`, problem.message, problem.hint);
     }
     if (value['text'] !== undefined && (typeof value['text'] !== 'string' || !component.text)) issue('node.text', `${path}/text`, 'This component does not accept this text value.', component.text ? 'Text must be a string.' : `This component takes no text${Object.keys(component.properties).length ? `; use a declared property (${listNames(Object.keys(component.properties))})` : ''}.`);

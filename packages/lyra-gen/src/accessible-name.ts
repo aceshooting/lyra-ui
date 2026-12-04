@@ -2,6 +2,10 @@ import type { LyraGenCatalog, LyraGenComponent, LyraGenNode } from './types.js';
 
 const filled = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
+/** Whether `key` is the accessible-name property of a role that may take its name from an ancestor, and so is required only outside a named ancestor of those roles. */
+export const conditionallyRequiredName = (component: Pick<LyraGenComponent, 'accessibleName'>, key: string): boolean =>
+  component.accessibleName?.required === true && (component.accessibleName.fromAncestor?.length ?? 0) > 0 && component.accessibleName.properties?.includes(key) === true;
+
 /** The node's own accessible name, by the same sources validation accepts, or undefined. */
 export function ownAccessibleName(component: LyraGenComponent | undefined, node: Pick<LyraGenNode, 'props' | 'text' | 'a11y'>): string | undefined {
   const name = component?.accessibleName;

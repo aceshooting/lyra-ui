@@ -61,3 +61,27 @@ test('ancestorAccessibleName finds the nearest listed ancestor name by label, a1
   assert.equal(ancestorAccessibleName(tree, 'missing', ['panel'], catalog), undefined);
   assert.equal(ancestorAccessibleName({ id: 'p', type: 'panel', a11y: { label: 'From a11y' }, children: [map()] }, 'h', ['panel'], catalog), 'From a11y');
 });
+
+const required = createCatalog({ id: 'ancestor-required', version: '1', components: {
+  stack: { tag: 'div', properties: {}, children: true },
+  panel: { tag: 'section', properties: { label }, accessibleName: { required: true, properties: ['label'] }, children: true },
+  heatmap: { tag: 'div', properties: { label }, required: ['label'], accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] } },
+} });
+const errors = (root: LyraGenNode): string[] => validateView({ version: '1', catalog: { id: required.id, version: required.version }, surfaceId: 's', revision: 0, root }, required).diagnostics.filter(item => item.severity === 'error').map(item => `${item.code}@${item.path}`);
+
+test('a required name property is required only outside a named ancestor of a listed role', () => {
+  assert.deepEqual(errors(panel('Load', map())), []);
+  assert.deepEqual(errors(panel('Load', map({ label: 'Own' }))), []);
+  assert.ok(errors(map()).includes('props.required@/root/props/label'));
+  assert.ok(errors({ id: 'root', type: 'stack', children: [map()] }).includes('props.required@/root/children/0/props/label'));
+  assert.ok(errors(panel(undefined, map())).includes('props.required@/root/children/0/props/label'));
+});
+
+test('the prompt and schema mark that name conditionally required, only when a role needs it', () => {
+  const prompt = buildCatalogPrompt(required, { maxCharacters: 1_000_000, profile: 'signature' });
+  assert.match(prompt, /heatmap\(label@\^:/u);
+  assert.equal(prompt.split('@^ = required unless an enclosing name-from role is named.').length, 2);
+  assert.ok(!buildCatalogPrompt(catalog, { maxCharacters: 1_000_000, profile: 'signature' }).includes('@^'));
+  const defs = (exportCatalogJsonSchema(required) as { $defs: Record<string, { allOf?: unknown }> }).$defs;
+  assert.equal(defs['heatmap']!.allOf, undefined);
+});

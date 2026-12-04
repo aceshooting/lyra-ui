@@ -1,5 +1,6 @@
 import { emitMarkup } from './authoring.js';
 import { isContentUrlProperty } from './content-policy.js';
+import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { DEFAULT_LIMITS } from './schema.js';
 import { numberFormat } from './catalogs/number-format.js';
@@ -306,7 +307,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     if (readable.length) properties['reads'] = properties['liveReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
     if (component.events?.length && action.length) properties['action'] = { anyOf: action };
     const definition: Record<string, JsonValue> = { type: 'object', additionalProperties: false, properties, required: ['id', 'type'] };
-    if (component.required?.length) definition['allOf'] = component.required.map((key): JsonObject => {
+    if (component.required?.some(key => !conditionallyRequiredName(component, key))) definition['allOf'] = component.required.filter(key => !conditionallyRequiredName(component, key)).map((key): JsonObject => {
       const sources: JsonObject[] = [{ required: ['props'], properties: { props: { required: [key] } } }];
       if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
       return { anyOf: sources };
@@ -550,15 +551,17 @@ function signatureLines(artifact: JsonObject): string[] {
     ...Object.entries((artifact['shared'] ?? {}) as JsonObject).map(([name, value]) => `${name}=${signatureOf(value, alias)}`)];
   const components = Object.values(artifact['components'] as JsonObject) as JsonObject[];
   if (components.some(component => Array.isArray((component['accessibleName'] as JsonObject | undefined)?.['fromAncestor']))) lines[0] += ' name-from:roles = a named nearest ancestor of one of those roles supplies the accessible name.';
+  if (components.some(component => [...((component['required'] ?? []) as readonly string[])].some(key => conditionallyRequiredName(component as unknown as LyraGenComponent, key)))) lines[0] += ' @^ = required unless an enclosing name-from role is named.';
   if (components.some(component => component['minChildren'] !== undefined || component['maxChildren'] !== undefined || component['childLimits'] !== undefined)) lines[0] += ' count:min..max and role[min..max] bound the number of children and of that role.';
   for (const [role, value] of Object.entries(artifact['components'] as JsonObject)) {
     const component = value as JsonObject;
     const required = new Set((component['required'] ?? []) as readonly string[]);
     const bindable = (component['bindings'] ?? {}) as JsonObject;
+    const conditional = (key: string): boolean => conditionallyRequiredName(component as unknown as LyraGenComponent, key);
     const accessible = (component['accessibleName'] ?? {}) as JsonObject;
     const naming = accessible['required'] === true ? new Set((accessible['properties'] ?? []) as readonly string[]) : new Set<string>();
     const props = Object.entries((component['properties'] ?? {}) as JsonObject).map(([key, schema]) =>
-      `${key}${required.has(key) ? '!' : ''}${naming.has(key) ? '@' : ''}${Object.hasOwn(bindable, key) ? '~' : ''}:${signatureOf(schema, alias)}`);
+      `${key}${required.has(key) && !conditional(key) ? '!' : ''}${naming.has(key) ? '@' : ''}${required.has(key) && conditional(key) ? '^' : ''}${Object.hasOwn(bindable, key) ? '~' : ''}:${signatureOf(schema, alias)}`);
     const children = component['children'];
     const flags = [
       component['text'] === true ? (accessible['required'] === true && accessible['text'] === true ? 'text@' : 'text') : '',
