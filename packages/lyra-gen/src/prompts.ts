@@ -308,8 +308,12 @@ export interface LyraGenPromptOptions {
   readonly profile?: LyraGenPromptProfile;
   /** Default `'json'` (a `LyraGenView`); `'markup'` asks for one Lyra Markup root and renders examples in Markup. */
   readonly format?: LyraGenPromptFormat;
-  /** Include each role's examples. Default `true` for `'compact'` and `false` for `'signature'`. */
-  readonly examples?: boolean;
+  /**
+   * Include each role's examples: `true` or `false` for every role, or a list of the roles whose
+   * examples are included (an unknown role throws a `RangeError`; an empty list means none).
+   * Default `true` for `'compact'` and `false` for `'signature'`.
+   */
+  readonly examples?: boolean | readonly string[];
 }
 
 const DEFAULT_PROMPT_CHARACTERS = 65536;
@@ -356,11 +360,12 @@ function compactSchema(value: JsonValue): JsonValue {
   return result;
 }
 
-function compactArtifact(artifact: JsonObject, examples: boolean): JsonObject {
+function compactArtifact(artifact: JsonObject, examples: boolean | ReadonlySet<string>): JsonObject {
   const mapValues = (record: JsonValue | undefined, map: (entry: JsonObject) => JsonObject): JsonObject => Object.fromEntries(Object.entries((record ?? {}) as JsonObject).map(([name, entry]) => [name, map(entry as JsonObject)]));
-  const components = mapValues(artifact['components'], component => Object.fromEntries(Object.entries(component)
-    .filter(([key]) => !RENDERER_ONLY_MEMBERS.has(key) && (examples || key !== 'examples'))
-    .map(([key, entry]) => [key, key === 'properties' ? mapValues(entry, compactSchema as (schema: JsonObject) => JsonObject) : entry])));
+  const withExamples = (role: string): boolean => examples === true || (typeof examples === 'object' && examples.has(role));
+  const components = Object.fromEntries(Object.entries((artifact['components'] ?? {}) as JsonObject).map(([role, component]) => [role, Object.fromEntries(Object.entries(component as JsonObject)
+    .filter(([key]) => !RENDERER_ONLY_MEMBERS.has(key) && (key !== 'examples' || withExamples(role)))
+    .map(([key, entry]) => [key, key === 'properties' ? mapValues(entry, compactSchema as (schema: JsonObject) => JsonObject) : entry]))]));
   const actions = mapValues(artifact['actions'], action => ({ ...action, payload: compactSchema(action['payload']!) }));
   const result: Record<string, JsonValue> = { ...artifact, components, actions };
   if (artifact['queries']) result['queries'] = mapValues(artifact['queries'], query => ({ ...query, params: compactSchema(query['params']!), ...(query['result'] ? { result: compactSchema(query['result']) } : {}) }));
@@ -425,9 +430,10 @@ function enumAliases(artifact: JsonObject): Map<string, string> {
   return new Map(chosen.map(([text], index) => [text, `E${index}`]));
 }
 
-function exampleLines(artifact: JsonObject, catalog: LyraGenCatalog, format: LyraGenPromptFormat): string[] {
+function exampleLines(artifact: JsonObject, catalog: LyraGenCatalog, format: LyraGenPromptFormat, only?: ReadonlySet<string>): string[] {
   const lines: string[] = [];
   for (const [role, component] of Object.entries(artifact['components'] as JsonObject)) {
+    if (only && !only.has(role)) continue;
     for (const example of ((component as JsonObject)['examples'] ?? []) as readonly JsonValue[]) {
       let text = JSON.stringify(example);
       if (format === 'markup') {
@@ -480,13 +486,19 @@ function signatureLines(artifact: JsonObject): string[] {
 }
 
 /** The catalog part of a prompt: compact JSON or role signatures, then any examples outside the JSON. */
-function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean): string[] {
+function catalogLines(catalog: LyraGenCatalog, profile: LyraGenPromptProfile, format: LyraGenPromptFormat, examples: boolean | readonly string[]): string[] {
   if (profile !== 'compact' && profile !== 'signature') throw new RangeError('Unknown prompt profile.');
   if (format !== 'json' && format !== 'markup') throw new RangeError('Unknown prompt format.');
+  let roles: ReadonlySet<string> | undefined;
+  if (Array.isArray(examples)) {
+    for (const role of examples) if (typeof role !== 'string' || !Object.hasOwn(catalog.components, role)) throw new RangeError('An example role is not in the catalog.');
+    roles = new Set(examples);
+  }
+  const enabled = roles ? roles.size > 0 : examples === true;
   const artifact = compactArtifact(exportCatalogArtifact(catalog), true);
-  const separate = examples && (profile === 'signature' || format === 'markup');
-  const lines = profile === 'signature' ? signatureLines(artifact) : [JSON.stringify(compactArtifact(artifact, examples && format === 'json'))];
-  const shown = separate ? exampleLines(artifact, catalog, format) : [];
+  const separate = enabled && (profile === 'signature' || format === 'markup');
+  const lines = profile === 'signature' ? signatureLines(artifact) : [JSON.stringify(compactArtifact(artifact, enabled && format === 'json' ? roles ?? true : false))];
+  const shown = separate ? exampleLines(artifact, catalog, format, roles) : [];
   return shown.length ? [...lines, 'Examples:', ...shown] : lines;
 }
 
