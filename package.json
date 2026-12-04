@@ -62,6 +62,7 @@
     "migrate-wa": "pnpm --filter @aceshooting/lyra-ui run migrate-wa",
     "test:migrate-wa": "pnpm --filter @aceshooting/lyra-ui run test:migrate-wa",
     "lint:parallel": "pnpm --filter @aceshooting/lyra-ui run lint:parallel",
+    "ci:local": "node scripts/ci-local.mjs",
     "test:theme-builder": "node --test scripts/theme-builder-model.test.mjs scripts/theme-builder-option-data.test.mjs scripts/theme-builder-recovery.test.mjs scripts/docs-load-boundaries.test.mjs",
     "check:theme-builder": "node scripts/theme-builder-browser.mjs",
     "test:coverage-tooling:unit": "node --test scripts/lib/coverage/node-coverage.test.mjs",

@@ -532,6 +532,28 @@ Codecov reports to check source ownership; it does not upload them.
 - `ci.sh` is Chromium-only and cannot see a contract absent on another engine; see
   [testing.md](testing.md#pointer-driven-state) for when a `WTR_BROWSER=firefox|webkit` run is required.
 
+## One scheduled pool on a big host: `pnpm ci:local`
+
+`pnpm ci:local` (`scripts/ci-local.mjs`) runs `ci.yml`'s workload as one job pool sized to the host
+(the cgroup CPU quota, else every core but two; `CI_LOCAL_CORES` overrides): the lint inventory,
+static checks, coverage shards and merge, platform browser legs, companion suites, docs/Storybook
+and visual checks, and the packed-consumer contracts. Ready jobs start longest critical path first
+whenever their cores fit (two cores per browser page), so a large host stays busy until the last
+job. The main checkout builds once and runs only read-only suites; four detached worktree
+snapshots of the same content (HEAD plus uncommitted changes) under
+`../<checkout>_worktrees/ci-local-<stamp>/` hold the lint lanes (no library build, as in CI), the
+regenerate-and-diff writers, the real prepack tarball with the jobs that rebuild packages, and the
+companion tarballs (packed from the main build, as CI's job downloads it). Browser jobs need
+sans-serif to resolve to DejaVu, as CI pins it; the run refuses to start otherwise. A job
+that exceeds three times its cost or whose process tree uses no CPU for two minutes is killed and
+reported by name; every job log, `timings.jsonl` and a failure summary stay in that directory.
+`--list` prints the plan, `--only <regex>` runs matching jobs plus their dependencies,
+`--fail-fast` stops scheduling at the first failure. On hosts of 48 or more cores coverage shards
+run four pages each and Firefox's platform suite six shards (`CI_LOCAL_COVERAGE_PAGES`,
+`CI_LOCAL_FIREFOX_SHARDS`), so shard numbers differ from CI's there. It needs the Playwright
+browsers plus Chrome and Edge, as `ci.yml`'s platform matrix does; it is not a substitute for the
+release workflows.
+
 ## Full local test sweep: `scripts/test.sh`
 
 `./scripts/test.sh` runs the complete discovered suite (not the `test:platform` subset, which is a

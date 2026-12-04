@@ -142,7 +142,7 @@ jobs:
       - run: pnpm check:release-qualification
       - run: pnpm check:release-tooling
       - run: pnpm check:dependency-security
-      - run: node --test scripts/ci-change-scope.test.mjs
+      - run: node --test scripts/ci-change-scope.test.mjs scripts/ci-local.test.mjs
       - run: pnpm test:coverage-tooling
       - run: pnpm test:benchmarks
       # test:public-api and test:pinned-upstream-manifests are contract-policy members (lint).

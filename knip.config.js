@@ -16,7 +16,8 @@ export default {
       project: ['scripts/**/*.mjs', '.storybook/**/*.{js,mdx,css}'],
       // The hosted regression helper invokes wtr in packages/lyra-ui, which declares it. The
       // workflow policy test runs the docs deploy's badge steps with the runner's preinstalled jq.
-      ignoreBinaries: ['wtr', 'jq'],
+      // ci-local.mjs probes the host's fontconfig with fc-match, as CI's font step does.
+      ignoreBinaries: ['wtr', 'jq', 'fc-match'],
       ignoreDependencies: [
         // Spawned by name or referenced as string data in packed-consumer checks.
         'publint',

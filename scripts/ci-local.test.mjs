@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  blockedJobs, ciJobs, criticalPathRanks, hostCores, parseCpuMax, pickReady, selectJobs, treePids, validateJobs,
+} from './ci-local.mjs';
+import { buildLintInventory, readPackageScripts } from '../packages/lyra-ui/scripts/lint-ci-shard.mjs';
+
+const job = (id, extra = {}) => ({ id, cost: 10, cores: 1, needs: [], mutex: [], order: 0, ...extra });
+
+test('cgroup quotas cap the core budget, keeping two cores back', () => {
+  assert.equal(parseCpuMax('max 100000'), undefined);
+  assert.equal(parseCpuMax('1600000 100000'), 16);
+  assert.equal(parseCpuMax(''), undefined);
+  assert.equal(hostCores({ cpuMax: '1600000 100000', cores: 128 }), 14);
+  assert.equal(hostCores({ cpuMax: 'max 100000', cores: 128 }), 126);
+  assert.equal(hostCores({ cpuMax: undefined, cores: 2 }), 1);
+});
+
+test('critical-path ranks add the longest dependent chain', () => {
+  const jobs = [job('a', { cost: 5 }), job('b', { cost: 7, needs: ['a'] }), job('c', { cost: 1, needs: ['a'] }), job('d', { cost: 3, needs: ['b'] })];
+  const ranks = criticalPathRanks(jobs);
+  assert.deepEqual([...ranks].sort(), [['a', 15], ['b', 10], ['c', 1], ['d', 3]]);
+  assert.throws(() => criticalPathRanks([job('x', { needs: ['y'] }), job('y', { needs: ['x'] })]), /cycle/u);
+});
+
+test('validation rejects duplicate ids, unknown needs and non-positive weights', () => {
+  assert.throws(() => validateJobs([job('a'), job('a')]), /duplicate/u);
+  assert.throws(() => validateJobs([job('a', { needs: ['missing'] })]), /unknown job/u);
+  assert.throws(() => validateJobs([job('a', { cores: 0 })]), /positive/u);
+});
+
+test('ready jobs start highest rank first while their cores and mutexes fit', () => {
+  const jobs = [
+    job('wide', { cores: 8, order: 0 }), job('long', { cores: 4, order: 1 }), job('small', { cores: 2, order: 2 }),
+    job('locked', { cores: 1, order: 3, mutex: ['tree'] }), job('waiting', { needs: ['wide'], order: 4 }),
+  ];
+  const ranks = new Map([['wide', 50], ['long', 90], ['small', 10], ['locked', 5], ['waiting', 1]]);
+  const state = new Map(jobs.map(({ id }) => [id, 'pending']));
+  const picked = pickReady({ pending: jobs, state, ranks, freeCores: 7, budget: 16, heldMutexes: ['tree'], running: 1 });
+  assert.deepEqual(picked.map(({ id }) => id), ['long', 'small']);
+  // A job wider than the budget still runs alone on an idle pool.
+  const alone = pickReady({ pending: [job('huge', { cores: 64 })], state: new Map(), ranks: new Map([['huge', 1]]), freeCores: 16, budget: 16, heldMutexes: [], running: 0 });
+  assert.deepEqual(alone.map(({ id }) => id), ['huge']);
+});
+
+test('two jobs sharing a mutex never start together', () => {
+  const jobs = [job('a', { mutex: ['pkg'] }), job('b', { mutex: ['pkg'], order: 1 })];
+  const picked = pickReady({ pending: jobs, state: new Map(), ranks: new Map([['a', 2], ['b', 1]]), freeCores: 10, budget: 10, heldMutexes: [], running: 0 });
+  assert.deepEqual(picked.map(({ id }) => id), ['a']);
+});
+
+test('dependents of a failed or skipped job are blocked', () => {
+  const pending = [job('x', { needs: ['a'] }), job('y', { needs: ['b'] }), job('z', { needs: ['c'] })];
+  const state = new Map([['a', 'failed'], ['b', 'skipped'], ['c', 'passed']]);
+  assert.deepEqual(blockedJobs(pending, state).map(({ id }) => id), ['x', 'y']);
+});
+
+test('process trees follow parent links, including detached descendants', () => {
+  const table = new Map([[1, { ppid: 0 }], [10, { ppid: 1 }], [11, { ppid: 10 }], [12, { ppid: 11 }], [20, { ppid: 1 }]]);
+  assert.deepEqual(treePids(table, 10).sort(), [10, 11, 12]);
+  assert.deepEqual(treePids(table, 99), []);
+});
+
+test('selection keeps the dependencies of every selected job', () => {
+  const jobs = [job('build'), job('coverage:1', { needs: ['build'] }), job('lint:1', { needs: ['snapshot'] }), job('snapshot')];
+  assert.deepEqual(selectJobs(jobs, /^coverage/u).map(({ id }) => id), ['build', 'coverage:1']);
+});
+
+test('the catalogue is a valid graph that schedules every lint inventory command', async () => {
+  const jobs = validateJobs(await ciJobs({ coveragePages: 4, firefoxShards: 6, platformPages: 4 }));
+  const commands = new Set(jobs.filter(({ workspace }) => workspace === 'lint').map(({ command }) => command));
+  for (const item of buildLintInventory(readPackageScripts())) {
+    assert.ok([...commands].some((command) => command.endsWith(` && ${item.command}`)), item.command);
+  }
+  for (const shard of [1, 2, 3, 4, 5, 6, 7, 8]) assert.ok(jobs.some(({ id }) => id === `coverage:${shard}`));
+  assert.equal(jobs.filter(({ id }) => id.startsWith('platform:firefox:')).length, 6);
+  assert.ok(jobs.every((entry) => entry.workspace === 'main' || entry.workspace === 'host' || entry.needs.length > 0));
+});
+
+test('idle detection counts per-process progress, so a reaped subtree never reads as idleness', async () => {
+  const { cpuProgress } = await import('./ci-local.mjs');
+  const before = new Map([[1, 100], [2, 5000]]);
+  // Process 2 (a browser with a large total) is gone; 1 advanced by 3 ticks; 3 is new.
+  const table = new Map([[1, { ticks: 103 }], [3, { ticks: 7 }]]);
+  assert.equal(cpuProgress(before, table, [1, 3]), 10);
+  assert.equal(cpuProgress(new Map([[1, 103]]), new Map([[1, { ticks: 103 }]]), [1]), 0);
+});
