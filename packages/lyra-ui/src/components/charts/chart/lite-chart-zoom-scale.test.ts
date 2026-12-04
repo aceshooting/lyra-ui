@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 
@@ -72,6 +73,25 @@ describe('lr-lite-chart long histories', () => {
     expect(text(part(chart, 'limit'))).to.equal(NEWEST_KEPT);
   });
 
+  it('keeps labels and every series on the same newest categories under follow-latest', async () => {
+    // Five series share the 45,000-value bound (9,000 each), below the 10,000-label bound.
+    const labels = categories(10_003);
+    const datasets = [series(10_003, 'A'), series(10_003, 'B'), series(10_003, 'C'), series(10_003, 'D'),
+      { label: 'Ragged', data: Array.from({ length: 10_001 }, (_, index) => index) }];
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart follow-latest type="line" style="width:400px"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    expect(chart.labels.length).to.equal(9_000);
+    expect(chart.labels[0]).to.equal('C1003');
+    expect(chart.datasets.map(entry => entry.data[0])).to.deep.equal([1_003, 1_003, 1_003, 1_003, 1_003]);
+    expect(chart.datasets.map(entry => entry.data.length)).to.deep.equal([9_000, 9_000, 9_000, 9_000, 8_998]);
+    expect(text(part(chart, 'limit'))).to.equal(NEWEST_KEPT);
+    // Fewer series raise the series bound; the labels follow the new shared offset.
+    chart.datasets = [series(10_003, 'A')];
+    await chart.updateComplete;
+    expect(chart.labels[0]).to.equal('C3');
+    expect(chart.datasets[0]!.data[0]).to.equal(3);
+  });
+
   it('keeps the newest entries of an over-long input on a time axis', async () => {
     const labels = categories(10_003);
     const datasets = [series(10_003)];
@@ -97,6 +117,28 @@ describe('lr-lite-chart long histories', () => {
     chart.strings = { liteChartInputLimitFirst: 'Limite atteinte' };
     await chart.updateComplete;
     expect(text(part(chart, 'limit'))).to.equal('Limite atteinte');
+  });
+
+  it('still shows a host override of the shared chartInputLimit key for either end', async () => {
+    const labels = categories(10_003);
+    const datasets = [series(10_003)];
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" style="width:400px"
+      .strings=${{ chartInputLimit: 'Shared limit text' }} .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    expect(text(part(chart, 'limit'))).to.equal('Shared limit text');
+    chart.followLatest = true;
+    await chart.updateComplete;
+    expect(text(part(chart, 'limit'))).to.equal('Shared limit text');
+    // The end-specific key wins once the host overrides it too.
+    chart.strings = { chartInputLimit: 'Shared limit text', liteChartInputLimitLast: 'Oldest dropped' };
+    await chart.updateComplete;
+    expect(text(part(chart, 'limit'))).to.equal('Oldest dropped');
+    // A catalog the host registered with only the shared key keeps it as well.
+    const { liteChartInputLimitFirst: _first, liteChartInputLimitLast: _last, ...catalog } = LYRA_DEFAULT_STRINGS;
+    registerLyraLocale('fr-x-lite-limit', { ...catalog, chartInputLimit: 'Registered limit text' });
+    chart.strings = {};
+    chart.locale = 'fr-x-lite-limit';
+    await chart.updateComplete;
+    expect(text(part(chart, 'limit'))).to.equal('Registered limit text');
   });
 
   it('admits the held arrays again when zoom turns on or off', async () => {

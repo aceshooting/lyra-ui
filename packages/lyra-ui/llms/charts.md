@@ -1275,11 +1275,14 @@ instead of 10,000, because the overview is bucketed and the plot and table sampl
 window; `appendData()` uses the same bound. Past it, and on charts that cannot zoom, the `limit`
 notice says which end was dropped: `liteChartInputLimitFirst` ("...the last entries were dropped")
 normally, `liteChartInputLimitLast` ("...the earliest entries were dropped") under
-`follow-latest` or `time-axis`, which keep the newest. Turning `zoomable`, `with-overview`,
+`follow-latest` or `time-axis`, which keep the newest; `labels` and every series then drop the
+same leading categories, so they stay aligned. A host override of the shared `chartInputLimit`
+key (in `strings`, or in the catalog registered for the locale) still shows for either end until
+the end-specific key is overridden too. Turning `zoomable`, `with-overview`,
 `follow-latest` or `time-axis` on or off re-admits the last assigned arrays while the host still
-holds them. While the chart can zoom, a sampled window's `data-truncation` notice is the quiet hint `liteChartZoomSampled` ("The
-chart and its data table show a sample of this range. Zoom in to see every point.", marked
-`data-hint` and not announced) instead of the sampling warning; it disappears once the window fits
+holds them. While the chart can zoom, a sampled window's `data-truncation` notice is the quiet
+hint `liteChartZoomSampled` ("The chart and its data table show a sample of this range. Zoom in to
+see every point.", marked `data-hint` and not announced) instead of the sampling warning; it disappears once the window fits
 `maxRecords`. `maxRecords` does not scale with the plot width.
 
 ```html

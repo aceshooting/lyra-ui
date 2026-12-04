@@ -19,6 +19,29 @@ export interface ChartSeriesBoundOptions {
   readonly long?: boolean;
   /** Keep the newest (trailing) values of an over-long series instead of the first ones. */
   readonly retain?: 'oldest' | 'newest';
+  /**
+   * With `retain: 'newest'`, the leading categories every series drops, so the series stay aligned
+   * with each other and with labels trimmed by the same count. Defaults to the longest series'
+   * length minus the bound.
+   */
+  readonly offset?: number;
+}
+
+/** Series count and longest `data` length of a `datasets` value; reads own data properties only. */
+export function chartSeriesExtent(value: unknown): { count: number; domain: number } {
+  try {
+    if (!Array.isArray(value)) return { count: 0, domain: 0 };
+    const count = Math.min(readOwnArrayLength(value) ?? 0, MAX_CHART_SERIES_VALUES);
+    let domain = 0;
+    for (let index = 0; index < count; index += 1) {
+      const series = readOwnDataValue(value, String(index));
+      const data = typeof series === 'object' && series ? readOwnDataValue(series, 'data') : undefined;
+      if (Array.isArray(data)) domain = Math.max(domain, readOwnArrayLength(data) ?? 0);
+    }
+    return { count, domain };
+  } catch {
+    return { count: 0, domain: 0 };
+  }
 }
 
 /** Longest `data` that keeps `seriesCount` series, at `weight` snapshot nodes per value, inside the
@@ -36,10 +59,11 @@ function alignedTail(values: readonly unknown[], offset: number, limit: number):
 }
 
 /**
- * Keeps each series' first (or, with `retain: 'newest'`, last) `chartSeriesValueLimit()` values
- * before the shared collection snapshot sees `value`, which otherwise drops a series whose `data`
- * outgrows it -- and every later series with it. Returns `undefined` when nothing needed trimming.
- * Reads own data properties only.
+ * Keeps each series' first `chartSeriesValueLimit()` values before the shared collection snapshot
+ * sees `value`, which otherwise drops a series whose `data` outgrows it -- and every later series
+ * with it. With `retain: 'newest'` every series instead drops the same leading `offset` categories,
+ * which keeps the newest stretch and the series aligned by category. Returns `undefined` when
+ * nothing needed trimming. Reads own data properties only.
  */
 export function boundChartSeriesValues(value: unknown, weight = 1, options: ChartSeriesBoundOptions = {}): unknown[] | undefined {
   try {
@@ -47,6 +71,9 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
     const count = Math.min(readOwnArrayLength(value) ?? 0, MAX_CHART_SERIES_VALUES);
     const limit = chartSeriesValueLimit(count, weight, options.long);
     const newest = options.retain === 'newest';
+    const common = newest
+      ? Math.max(0, Math.floor(options.offset ?? chartSeriesExtent(value).domain - limit))
+      : 0;
     let bounded: unknown[] | undefined;
     for (let index = 0; index < count; index += 1) {
       const series = readOwnDataValue(value, String(index));
@@ -54,8 +81,9 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
       const data = readOwnDataValue(series, 'data');
       if (!Array.isArray(data)) continue;
       const length = readOwnArrayLength(data) ?? 0;
-      if (length <= limit) continue;
-      const offset = newest ? length - limit : 0;
+      if (newest ? common === 0 || length === 0 : length <= limit) continue;
+      const offset = newest ? Math.min(common, length) : 0;
+      const kept = Math.min(limit, length - offset);
       bounded ??= Array.from({ length: count }, (_, entry) => readOwnDataValue(value, String(entry)));
       const copy = {};
       for (const key of Object.keys(series)) {
@@ -63,10 +91,10 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
         if (typeof descriptor === 'object')
           Object.defineProperty(copy, key, {
             value: key === 'data'
-              ? Array.from({ length: limit }, (_, entry) => readOwnDataValue(data, String(entry + offset)))
+              ? Array.from({ length: kept }, (_, entry) => readOwnDataValue(data, String(entry + offset)))
               // Per-category colours stay aligned with the values that remain.
               : key === 'colors' && offset > 0 && Array.isArray(descriptor.value)
-                ? alignedTail(descriptor.value, offset, limit)
+                ? alignedTail(descriptor.value, offset, kept)
                 : descriptor.value,
             enumerable: true,
             writable: true,
