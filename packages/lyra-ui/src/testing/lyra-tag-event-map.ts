@@ -645,7 +645,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-known-date': { 'lr-invalid': true },
   'lr-lightbox': { 'lr-close-request': true, 'lr-hide': true, 'lr-show': true },
   'lr-line-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
-  'lr-lite-chart': { 'lr-legend-visibility-change-request': true },
+  'lr-lite-chart': { 'lr-legend-visibility-change-request': true, 'lr-zoom': true },
   'lr-locale-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-map': { 'lr-map-anchor-close-request': true, 'lr-map-contextmenu': true, 'lr-map-legend-panel-toggle-request': true, 'lr-map-legend-toggle-request': true, 'lr-map-marker-activate': true, 'lr-map-pick-cancel-request': true, 'lr-map-projection-change-request': true, 'lr-map-terrain-change-request': true },
   'lr-map-anchor': { 'lr-map-anchor-dismiss-request': true },

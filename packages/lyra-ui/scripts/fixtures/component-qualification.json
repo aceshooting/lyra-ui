@@ -5419,6 +5419,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -5436,6 +5437,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -5974,6 +5976,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -5991,6 +5994,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -7080,6 +7084,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -7097,6 +7102,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -8534,8 +8540,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/card/card.test.ts",
-              "test": "mirrors the accent leading stripe to the physically opposite edge under dir=\"rtl\"",
+              "file": "src/components/layout/card/card-label-end.test.ts",
+              "test": "is hidden while empty and mirrors under rtl",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -8658,6 +8664,7 @@
         "tests": [
           "src/components/layout/card/card-filled-quiet-contrast.test.ts",
           "src/components/layout/card/card-interaction.test.ts",
+          "src/components/layout/card/card-label-end.test.ts",
           "src/components/layout/card/card-min-size-body-align.test.ts",
           "src/components/layout/card/card-w13-border-color.test.ts",
           "src/components/layout/card/card-w13b-body-padding.test.ts",
@@ -9797,6 +9804,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -9814,6 +9822,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -21152,6 +21161,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -21169,6 +21179,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -30580,6 +30591,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -30597,6 +30609,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -30901,6 +30914,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -30918,6 +30932,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -35008,6 +35023,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -35025,6 +35041,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -35120,6 +35137,18 @@
               "file": "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
               "test": "waits for a replacement descriptor and does not activate the revealed point",
               "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-zoom.test.ts",
+              "test": "windows bars, the y domain and the data list for a single series",
+              "target": "chart",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-zoom.test.ts",
+              "test": "zooms the category window to a pointer drag and restores it on double-click",
+              "target": "chart",
               "state": "populated"
             },
             {
@@ -35441,6 +35470,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -35458,6 +35488,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -45888,6 +45919,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -45905,6 +45937,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -46231,6 +46264,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -46248,6 +46282,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -49111,6 +49146,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -49128,6 +49164,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -54068,6 +54105,7 @@
           "src/components/charts/chart/lite-chart-label-room.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-loading.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -54085,6 +54123,7 @@
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
+          "src/components/charts/chart/lite-chart-zoom.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
@@ -57971,7 +58010,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -58041,9 +58079,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/stat/stat-loading.test.ts",
+              "test": "sizes the skeleton from --lr-stat-skeleton-width and stops pulsing under reduced motion",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -58132,7 +58175,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -58148,6 +58190,7 @@
           "src/components/data/stat/stat-align-truncate-border.test.ts",
           "src/components/data/stat/stat-boundaries.test.ts",
           "src/components/data/stat/stat-focus.test.ts",
+          "src/components/data/stat/stat-loading.test.ts",
           "src/components/data/stat/stat-remediation-b09.test.ts",
           "src/components/data/stat/stat-remediation.test.ts",
           "src/components/data/stat/stat-value-font.test.ts",
@@ -61254,6 +61297,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/table/table-bar-value.test.ts",
+              "test": "keeps the number as the cell text and hides the bar from assistive technology",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/table/table-cell-link.test.ts",
               "test": "renders a real anchor per row with the content inside and no rel for a same-tab link",
               "target": "el",
@@ -61578,6 +61627,7 @@
           "src/components/data/table/table-accessibility.test.ts",
           "src/components/data/table/table-admission.test.ts",
           "src/components/data/table/table-auto-sizing.test.ts",
+          "src/components/data/table/table-bar-value.test.ts",
           "src/components/data/table/table-boundaries.test.ts",
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
@@ -70606,8 +70656,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "contains unbroken title, view-label, and action content at an exact 320px allocation in LTR and RTL",
+              "file": "src/components/layout/widget/widget-label-end.test.ts",
+              "test": "mirrors under rtl",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -70723,6 +70773,7 @@
         "tests": [
           "src/components/layout/widget/viewport-modal-layering.test.ts",
           "src/components/layout/widget/widget-interaction.test.ts",
+          "src/components/layout/widget/widget-label-end.test.ts",
           "src/components/layout/widget/widget-panel-geometry.test.ts",
           "src/components/layout/widget/widget-remediation.test.ts",
           "src/components/layout/widget/widget-scroll-restore.test.ts",

@@ -21838,6 +21838,10 @@
             "deprecated": null
           },
           {
+            "name": "label-end",
+            "deprecated": null
+          },
+          {
             "name": "media",
             "deprecated": null
           }
@@ -21877,6 +21881,10 @@
           },
           {
             "name": "image",
+            "deprecated": null
+          },
+          {
+            "name": "label-end",
             "deprecated": null
           },
           {
@@ -21985,6 +21993,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "--lr-card-label-end-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-card-min-block-size",
@@ -97342,6 +97356,16 @@
             "default": "bottom"
           },
           {
+            "name": "loading",
+            "property": "loading",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -97566,6 +97590,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "zoomable",
+            "property": "zoomable",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -97788,6 +97822,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "loading",
+            "attribute": "loading",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -98082,6 +98126,16 @@
             "default": ""
           },
           {
+            "name": "xRange",
+            "attribute": null,
+            "type": "LyraChartCategoryRange | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "yLabel",
             "attribute": "y-label",
             "type": "string",
@@ -98090,6 +98144,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "zoomable",
+            "attribute": "zoomable",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -98143,6 +98207,12 @@
             "name": "lr-source-point-select",
             "type": "CustomEvent<LyraChartSourcePointSelectDetail>",
             "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-zoom",
+            "type": "CustomEvent<LyraLiteChartZoomDetail>",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           }
         ],
@@ -98256,7 +98326,15 @@
             "deprecated": null
           },
           {
+            "name": "loading",
+            "deprecated": null
+          },
+          {
             "name": "point",
+            "deprecated": null
+          },
+          {
+            "name": "reset-zoom-button",
             "deprecated": null
           },
           {
@@ -98281,6 +98359,14 @@
           },
           {
             "name": "time-readout",
+            "deprecated": null
+          },
+          {
+            "name": "zoom-range",
+            "deprecated": null
+          },
+          {
+            "name": "zoom-selection",
             "deprecated": null
           }
         ],
@@ -98441,6 +98527,17 @@
             "default": "var(--lr-space-2xs)"
           },
           {
+            "name": "--lr-chart-reset-zoom-button-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-chart-reset-zoom-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
             "name": "--lr-chart-sync-crosshair-color",
             "deprecated": null,
             "hasDefault": true,
@@ -98544,6 +98641,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-2px)"
+          },
+          {
+            "name": "--lr-lite-chart-zoom-selection-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-lite-chart-zoom-selection-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in srgb, var(--lr-color-brand) 18%, transparent)"
           }
         ],
         "cssStates": [],
@@ -98597,6 +98706,15 @@
                   }
                 ],
                 "returnType": "string"
+              }
+            ]
+          },
+          {
+            "name": "resetZoom",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
               }
             ]
           },
@@ -160879,6 +160997,16 @@
             "default": ""
           },
           {
+            "name": "loading",
+            "property": "loading",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -161087,6 +161215,16 @@
             "default": ""
           },
           {
+            "name": "loading",
+            "attribute": "loading",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -161291,6 +161429,10 @@
           {
             "name": "value-row",
             "deprecated": null
+          },
+          {
+            "name": "value-skeleton",
+            "deprecated": null
           }
         ],
         "cssProperties": [
@@ -161478,6 +161620,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "--lr-stat-skeleton-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "5ch"
           },
           {
             "name": "--lr-stat-spark-margin",
@@ -164477,6 +164625,12 @@
             "type": "CustomEvent<LyraLocaleChangeDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-style-error",
+            "type": "CustomEvent<LyraStylePanelErrorDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           }
         ],
         "parts": [
@@ -164566,7 +164720,40 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "retry",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "axis",
+                    "type": "LyraStylePanelFailureAxis",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -164579,7 +164766,9 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "focus"
+          ]
         }
       }
     },
@@ -169361,6 +169550,22 @@
         ],
         "parts": [
           {
+            "name": "bar",
+            "deprecated": null
+          },
+          {
+            "name": "bar-cell",
+            "deprecated": null
+          },
+          {
+            "name": "bar-fill",
+            "deprecated": null
+          },
+          {
+            "name": "bar-value",
+            "deprecated": null
+          },
+          {
             "name": "base",
             "deprecated": null
           },
@@ -169614,6 +169819,36 @@
             "name": "--lr-form-control-touch-font-size-min",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-table-bar-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-table-bar-min-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "2rem"
+          },
+          {
+            "name": "--lr-table-bar-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius-pill)"
+          },
+          {
+            "name": "--lr-table-bar-thickness",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0.5rem"
+          },
+          {
+            "name": "--lr-table-bar-track-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container)"
           },
           {
             "name": "--lr-table-border",
@@ -196106,6 +196341,10 @@
             "deprecated": null
           },
           {
+            "name": "label-end",
+            "deprecated": null
+          },
+          {
             "name": "start",
             "deprecated": null
           },
@@ -196202,7 +196441,15 @@
             "deprecated": null
           },
           {
+            "name": "label-end",
+            "deprecated": null
+          },
+          {
             "name": "label-group",
+            "deprecated": null
+          },
+          {
+            "name": "label-row",
             "deprecated": null
           },
           {
@@ -196355,6 +196602,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-s) var(--lr-space-m)"
+          },
+          {
+            "name": "--lr-widget-label-end-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-widget-label-font-size",

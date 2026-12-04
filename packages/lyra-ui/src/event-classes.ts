@@ -4669,6 +4669,17 @@ export class LyraStopEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-style-error` event; `event instanceof LyraStyleErrorEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraStyleErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-style-error']>> {
+  static override readonly eventName = 'lr-style-error';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-style-error']>, options?: LyraEventOptions) {
+    super('lr-style-error', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-submit` event; `event instanceof LyraSubmitEvent` is true for the events
  * components dispatch and narrows `detail`.
  */

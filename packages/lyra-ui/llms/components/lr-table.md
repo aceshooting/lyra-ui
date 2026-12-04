@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 62 parts, 85 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 66 parts, 90 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -51,7 +51,7 @@ resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, 
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
-editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?,
+editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?, barValue?,
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
@@ -130,6 +130,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
   `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer`;
+  `barValue(row) => number | null | undefined` adds a decorative `aria-hidden` inline data bar after the
+  cell content, sized by the value's share of that column's own maximum across the matching rows (zero or
+  negative draws an empty track; `null`/`undefined` draws no bar). The formatted text stays the cell's
+  accessible value, sorting is unchanged, `align: 'end'` and RTL mirror it, and it composes with
+  `heatValue`. Parts `bar-cell`, `bar-value`, `bar`, `bar-fill`; tokens `--lr-table-bar-color`,
+  `--lr-table-bar-track-color`, `--lr-table-bar-thickness`, `--lr-table-bar-radius`,
+  `--lr-table-bar-min-inline-size`; visible under forced colors;
   `heatValue(row) => number | null | undefined` opts a column into heat-tint mode: its presence on
   any column is the opt-in signal (no separate boolean), a `null`/`undefined` return excludes that
   cell from both the domain and the tint ("no data", not "zero"), and every `heatValue`-defining

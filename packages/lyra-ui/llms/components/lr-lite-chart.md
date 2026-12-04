@@ -9,13 +9,15 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 34 parts, 44 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 38 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-lite-chart`
+
+`loading: boolean = false` (reflected) swaps the plot for a plot-sized, decorative skeleton (`[part="loading"]`) and sets `aria-busy="true"` on the host, so the chart keeps its height when data arrives; it holds still under reduced motion.
 
 Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
 `start`, `end` and a `label`. Endpoints accept zero-based indices or exact category keys
@@ -51,6 +53,48 @@ chart.categoryBands = [
   { start: 'April', end: 'June', label: 'Spring', placement: 'strip' },
   { start: 3, end: 5, label: 'Counts collected by hand', labelVisible: false, edge: 'dashed', fill: 'none' },
 ];
+```
+
+### Category x zoom
+
+`zoomable: boolean = false` opts bar and line charts with a category x axis (raw `labels`/`datasets`
+or prepared categories) into x zoom with no peer dependency. Drag across the plot to draw the
+`zoom-selection` band and release to zoom to the categories it covers. Touch drags horizontally
+(the plot sets `touch-action: pan-y`, so vertical page scrolling still works), and `pointercancel`
+drops an interrupted drag. From a focused mark, Shift+ArrowLeft/ArrowRight extend a selection one
+rendered category at a time (Shift+Home/End reach the window's ends) and Enter applies it; Escape
+cancels a pending selection. The arrows follow the painted order: category plots keep
+left-to-right order under RTL, so ArrowRight always moves right. Double-click on the plot, Escape,
+the `reset-zoom-button` part or `resetZoom()` restore the full range; a mouse release that ends a
+drag never activates the mark under it.
+
+`xRange: LyraChartCategoryRange | null = null` (property only) is the applied window in inclusive
+original category indexes, `{ startIndex, endIndex }`. Assign it to set or restore a window; the
+write is silent. Endpoints clamp to the data, and a window covering every category is the
+unzoomed view. A user zoom or reset emits cancelable `lr-zoom` with
+`LyraLiteChartZoomDetail { zoomed: boolean; range?: LyraChartCategoryRange }` (the same shape as
+`lr-chart`'s category zoom) and then updates `xRange`, unless the listener calls
+`preventDefault()` to apply the window itself. Events, `selectedIndices`, `categoryBands`,
+`annotations` and callbacks keep original indexes.
+
+While zoomed, the marks, x labels, value-axis domain, bands, annotations and the generated data
+table or list cover only the window; the `zoom-range` part states it ("Showing {start} to {end}",
+key `liteChartZoomRange`), and zoom and reset are announced politely (`liteChartZoomRange`,
+`liteChartZoomReset`; keyboard selection uses `liteChartZoomSelection`). The reset control reads
+`resetZoom`. `barX` and `barSlotWidth` position the whole category run, so a zoomed window uses
+its own evenly divided slots. CSV export keeps every category. Pie, doughnut and prepared ordered
+series ignore zoom. Theme the band with `--lr-lite-chart-zoom-selection-fill` (default
+`color-mix(in srgb, var(--lr-color-brand) 18%, transparent)`) and
+`--lr-lite-chart-zoom-selection-border-color` (default `var(--lr-color-brand)`); forced colors
+paint it in `Highlight`, and it never animates. The reset button shares `lr-chart`'s
+`--lr-chart-reset-zoom-button-hover-bg` and `--lr-chart-reset-zoom-button-active-bg`.
+
+```js
+import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+const chart = document.querySelector('lr-lite-chart');
+chart.zoomable = true;
+chart.addEventListener('lr-zoom', (event) => loadFinerBuckets(event.detail.range ?? null));
+chart.xRange = { startIndex: 24, endIndex: 47 }; // restore a saved window
 ```
 
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
@@ -451,7 +495,8 @@ source index. It may refine a bounded source-index neighborhood through an optio
 `queryRange`; it never guesses an index from x or scans the full source. The component retains one
 bounded overview and one current refinement/overlay. Pending work exposes busy/loading state;
 invalid replies retain the completed view and show a localized failure. Revealing does not select
-or activate a point. There is no zoom API on this component.
+or activate a point. The `zoomable` x zoom below applies to category axes, not to prepared
+ordered series.
 
 **Events:** Prepared point activation additionally emits noncancelable `lr-source-point-select` with
 `LyraChartSourcePointSelectDetail { revision, seriesId, sourceIndex, point: { x, y } }`, or
@@ -532,7 +577,9 @@ announcement for keyboard users), `data-list` (a visually hidden sampled list of
 points — single-series legacy/category input or any prepared ordered series), `data-table` (the generated/slotted alternative container),
 `data-table-toggle` (the `dataTableToggle` disclosure button), `table`
 (the generated semantic category×series table for multi-series legacy/category input), and
-`data-truncation` (the visible/announced sampling notice), and `limit` (the input-admission notice).
+`data-truncation` (the visible/announced sampling notice), `limit` (the input-admission notice),
+`reset-zoom-button` (restores the full x range while zoomed), `zoom-selection` (the decorative band
+over a zoom selection in progress), and `zoom-range` (the sentence stating the zoomed window).
 
 **Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
 uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and

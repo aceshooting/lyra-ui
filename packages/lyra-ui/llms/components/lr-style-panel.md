@@ -45,7 +45,12 @@ Each control writes its own axis through `setLyraStyle()`, which persists and ap
 other caller. Look, surface, density and named-accent choices go through `selectLyraLook()` and
 `selectLyraStyle()` instead, so a page whose theme bootstrap loads optional stylesheets on demand
 (`optionalSheets`) fetches `surfaces/glass.css`, `density.css` or `accents.css` before the choice
-applies. A failed load keeps the previous choice, returns the control to it and emits nothing; when
+applies. A failed load keeps the previous choice, returns the control to it and emits `lr-style-error`
+(`detail: { axis, value, error }`, `axis` one of `look`, `surface`, `density`, `accent`) instead of `lr-change`;
+`panel.retry(axis?)` tries the failed picks again (a pick that now loads is applied and reported through
+`lr-change`). The panel renders no error text of its own, so the host shows its own message and a Retry control.
+`panel.focus()` focuses the first enabled control, waiting for the first render when needed, so
+`<lr-style-panel autofocus>` in a keyboard-opened `lr-popover` takes focus. When
 several picks overlap, the newest one wins. The reset button goes through `selectLyraStyleDefaults()`
 the same way, so profile defaults that need a sheet load it first, and a failed load leaves the
 displayed axes as they were. The panel re-reads the style on every window `lr-style-change`, so another panel, an

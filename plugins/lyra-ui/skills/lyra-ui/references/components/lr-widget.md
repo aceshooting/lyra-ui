@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
+- **Themeable via** 18 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `label-end`: `--lr-widget-label-end-gap`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -115,7 +115,9 @@ this shadow root, so a retargeted `click` names no view. When an activation _doe
 **Slots:** default (the panel body, rendered only while `views` is empty), `start` (optional leading
 decorative icon in the title row; its flattened subtree is inert and aria-hidden), `label` (rich label content,
 overrides the `label` attribute), `sublabel` (rich sublabel content, overrides the `sublabel`
-attribute), `actions` (header action controls,
+attribute), `label-end` (inline content such as an `lr-help` or a badge right after the label text,
+outside the truncated label, so a long title ellipsizes while it stays whole; part `label-end`, row
+part `label-row`, token `--lr-widget-label-end-gap`), `actions` (header action controls,
 rendered before the collapse/expand buttons), `collapse-icon` (replaces the built-in chevron in the
 collapse toggle via native slot fallback; its assigned content is decorative, inert, and aria-hidden
 so the outer toggle remains the only action. The whole button rotates while expanded, so use a
@@ -226,6 +228,9 @@ widgets on one dashboard expose distinguishable controls.
 
 **Known gotchas:**
 
+- entering fullscreen records the document and every scrolling ancestor's position (shadow roots
+  included); leaving restores them with `behavior: 'instant'`, so a page that reflows behind the
+  top layer does not strand the reader elsewhere. The slotted content's own scroll is untouched.
 - a reconnect that preserves the same element instance (e.g. a drag-and-drop reparent) resumes its
   shared overlay registration and re-acquires the scroll lock if `fullscreen` was still `true`
   across the move — `disconnectedCallback`/`connectedCallback` fire back-to-back with no update in

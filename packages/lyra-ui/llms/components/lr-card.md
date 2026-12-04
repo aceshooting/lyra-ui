@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-card-outlined-bg`, `--lr-card-shadow`
+- **Themeable via** 9 parts, 24 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-card-outlined-bg`, `--lr-card-shadow`; `label-end`: `--lr-card-label-end-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -101,7 +101,10 @@ external focus destination.
 **Slots:** default (the card body), `header` (vertical header content), `media` and `image` (aliases
 for media above the header vertically or at logical start horizontally), `footer` (vertical footer
 content), `header-actions` and `footer-actions` (controls aligned with those vertical sections), and
-`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically).
+`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically), and
+`label-end` (inline content such as an `lr-help` or a badge right after the header content, before the
+header actions; opens the header by itself; part `label-end`, token `--lr-card-label-end-gap`; hidden
+in the horizontal orientation).
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
 when `href` is set),

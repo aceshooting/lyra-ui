@@ -2793,7 +2793,12 @@ accent stylesheets. It loads only the restored values that need them before show
 To let the application supply some sheets itself, list the managed axes, for example
 `optionalSheets: ['surface', 'density']`. The available axes are `look`, `surface`, `density`
 and `accent`. An unavailable startup sheet falls back to Lyra, solid, comfortable or no
-accent for its axis. The saved choice remains available to retry.
+accent for its axis. The saved choice remains available to retry: `getLyraStyleFallbacks()` from
+`@aceshooting/lyra-ui/theme.js` lists each fallen-back axis as `{ axis, requested, applied, error }`
+(empty once everything loaded), `await retryLyraStyle(axis?)` tries those sheets again, repaints the ones
+that load (announced with `lr-style-change`) and resolves with the axes still on a fallback, and a window
+`lr-style-fallback` event (`detail: { axis, requested, applied }`) fires when the startup bootstrap or a
+retry falls back.
 
 Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from
 `@aceshooting/lyra-ui/theme.js` for selections that can require a network request. It returns
@@ -11698,7 +11703,7 @@ generated ids safely drive the native `<label>`/`aria-describedby` relationships
 is `accessibleLabel`/host `aria-label`, visible `label`, `placeholder`, then the localized
 `textareaLabel` message. External `aria-labelledby` idrefs are not copied across the shadow
 boundary; a host `aria-describedby` or `ariaDescribedByElements` describes the native textarea ahead
-of its own hint and error ([external descriptions](#external-descriptions)).
+of its own hint and error (see External descriptions in the forms guide).
 
 ### Getters and selection properties
 
@@ -19231,7 +19236,9 @@ Removing `caption` or `sub` omits the attribute fallback without hiding assigned
 Removal retains `null` property readback; explicit empty strings remain empty and later supplied
 values render normally.
 
-`truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
+`loading: boolean = false` (reflected) replaces the value and unit with a size-stable, decorative skeleton
+(`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets `aria-busy="true"` on the host and
+holds still under reduced motion, so the tile does not jump when the real value arrives. `truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
 fit; unset, a long value wraps. `--lr-stat-align` (default `normal`) aligns the vertical tile's
 stacked content: `center` centres the label, value row, icon and trend chips and their text, and
 `start`/`end` work too. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or
@@ -19850,7 +19857,7 @@ resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, 
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
-editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?,
+editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, footer?, cellStyle?, cellPart?, heatValue?, barValue?,
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
@@ -19929,6 +19936,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
   `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer`;
+  `barValue(row) => number | null | undefined` adds a decorative `aria-hidden` inline data bar after the
+  cell content, sized by the value's share of that column's own maximum across the matching rows (zero or
+  negative draws an empty track; `null`/`undefined` draws no bar). The formatted text stays the cell's
+  accessible value, sorting is unchanged, `align: 'end'` and RTL mirror it, and it composes with
+  `heatValue`. Parts `bar-cell`, `bar-value`, `bar`, `bar-fill`; tokens `--lr-table-bar-color`,
+  `--lr-table-bar-track-color`, `--lr-table-bar-thickness`, `--lr-table-bar-radius`,
+  `--lr-table-bar-min-inline-size`; visible under forced colors;
   `heatValue(row) => number | null | undefined` opts a column into heat-tint mode: its presence on
   any column is the opt-in signal (no separate boolean), a `null`/`undefined` return excludes that
   cell from both the domain and the tint ("no data", not "zero"), and every `heatValue`-defining
@@ -25883,6 +25897,7 @@ These named interfaces and helper signatures are available to typed integrations
     target?: string;
     rel?: string;
     heatValue?(row: T): number | null | undefined;
+    barValue?(row: T): number | null | undefined;
     editTrigger?: TableColumnEditTrigger;
     editValue?: (row: T) => string | number;
     editLabel?: (row: T) => string;
@@ -27534,7 +27549,9 @@ this shadow root, so a retargeted `click` names no view. When an activation _doe
 **Slots:** default (the panel body, rendered only while `views` is empty), `start` (optional leading
 decorative icon in the title row; its flattened subtree is inert and aria-hidden), `label` (rich label content,
 overrides the `label` attribute), `sublabel` (rich sublabel content, overrides the `sublabel`
-attribute), `actions` (header action controls,
+attribute), `label-end` (inline content such as an `lr-help` or a badge right after the label text,
+outside the truncated label, so a long title ellipsizes while it stays whole; part `label-end`, row
+part `label-row`, token `--lr-widget-label-end-gap`), `actions` (header action controls,
 rendered before the collapse/expand buttons), `collapse-icon` (replaces the built-in chevron in the
 collapse toggle via native slot fallback; its assigned content is decorative, inert, and aria-hidden
 so the outer toggle remains the only action. The whole button rotates while expanded, so use a
@@ -31743,7 +31760,10 @@ external focus destination.
 **Slots:** default (the card body), `header` (vertical header content), `media` and `image` (aliases
 for media above the header vertically or at logical start horizontally), `footer` (vertical footer
 content), `header-actions` and `footer-actions` (controls aligned with those vertical sections), and
-`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically).
+`actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically), and
+`label-end` (inline content such as an `lr-help` or a badge right after the header content, before the
+header actions; opens the header by itself; part `label-end`, token `--lr-card-label-end-gap`; hidden
+in the horizontal orientation).
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
 when `href` is set),
@@ -34528,7 +34548,9 @@ for a stacking context outside the table or list, such as a sticky toolbar or ra
 
 **Initial focus.** An `[autofocus]` element anywhere in the slotted content takes focus when the
 overlay opens — including one inside a slotted custom element's own open shadow root, so
-`<lr-input autofocus>` behaves like `<input autofocus>`. With nothing marked, a modal (`lr-dialog`,
+`<lr-input autofocus>` behaves like `<input autofocus>`. A marked custom element whose controls render
+after the first pass (for example `<lr-style-panel autofocus>`) is retried once on the next frame while
+focus has not moved elsewhere. With nothing marked, a modal (`lr-dialog`,
 modal `lr-drawer`) prefers the first focusable body control and otherwise focuses the panel itself,
 so the default close button never wins merely because it appears first in shadow DOM. A non-modal
 `lr-popover` or `lr-dropdown` deliberately leaves focus on the trigger.
@@ -41113,7 +41135,12 @@ Each control writes its own axis through `setLyraStyle()`, which persists and ap
 other caller. Look, surface, density and named-accent choices go through `selectLyraLook()` and
 `selectLyraStyle()` instead, so a page whose theme bootstrap loads optional stylesheets on demand
 (`optionalSheets`) fetches `surfaces/glass.css`, `density.css` or `accents.css` before the choice
-applies. A failed load keeps the previous choice, returns the control to it and emits nothing; when
+applies. A failed load keeps the previous choice, returns the control to it and emits `lr-style-error`
+(`detail: { axis, value, error }`, `axis` one of `look`, `surface`, `density`, `accent`) instead of `lr-change`;
+`panel.retry(axis?)` tries the failed picks again (a pick that now loads is applied and reported through
+`lr-change`). The panel renders no error text of its own, so the host shows its own message and a Retry control.
+`panel.focus()` focuses the first enabled control, waiting for the first render when needed, so
+`<lr-style-panel autofocus>` in a keyboard-opened `lr-popover` takes focus. When
 several picks overlap, the newest one wins. The reset button goes through `selectLyraStyleDefaults()`
 the same way, so profile defaults that need a sheet load it first, and a failed load leaves the
 displayed axes as they were. The panel re-reads the style on every window `lr-style-change`, so another panel, an
@@ -50668,6 +50695,8 @@ announced. In particular, unavailable data labels do not remove generated table 
 
 ## `lr-lite-chart`
 
+`loading: boolean = false` (reflected) swaps the plot for a plot-sized, decorative skeleton (`[part="loading"]`) and sets `aria-busy="true"` on the host, so the chart keeps its height when data arrives; it holds still under reduced motion.
+
 Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
 `start`, `end` and a `label`. Endpoints accept zero-based indices or exact category keys
 (the first matching label for raw data, the category ID for prepared categories). Invalid or
@@ -50702,6 +50731,48 @@ chart.categoryBands = [
   { start: 'April', end: 'June', label: 'Spring', placement: 'strip' },
   { start: 3, end: 5, label: 'Counts collected by hand', labelVisible: false, edge: 'dashed', fill: 'none' },
 ];
+```
+
+### Category x zoom
+
+`zoomable: boolean = false` opts bar and line charts with a category x axis (raw `labels`/`datasets`
+or prepared categories) into x zoom with no peer dependency. Drag across the plot to draw the
+`zoom-selection` band and release to zoom to the categories it covers. Touch drags horizontally
+(the plot sets `touch-action: pan-y`, so vertical page scrolling still works), and `pointercancel`
+drops an interrupted drag. From a focused mark, Shift+ArrowLeft/ArrowRight extend a selection one
+rendered category at a time (Shift+Home/End reach the window's ends) and Enter applies it; Escape
+cancels a pending selection. The arrows follow the painted order: category plots keep
+left-to-right order under RTL, so ArrowRight always moves right. Double-click on the plot, Escape,
+the `reset-zoom-button` part or `resetZoom()` restore the full range; a mouse release that ends a
+drag never activates the mark under it.
+
+`xRange: LyraChartCategoryRange | null = null` (property only) is the applied window in inclusive
+original category indexes, `{ startIndex, endIndex }`. Assign it to set or restore a window; the
+write is silent. Endpoints clamp to the data, and a window covering every category is the
+unzoomed view. A user zoom or reset emits cancelable `lr-zoom` with
+`LyraLiteChartZoomDetail { zoomed: boolean; range?: LyraChartCategoryRange }` (the same shape as
+`lr-chart`'s category zoom) and then updates `xRange`, unless the listener calls
+`preventDefault()` to apply the window itself. Events, `selectedIndices`, `categoryBands`,
+`annotations` and callbacks keep original indexes.
+
+While zoomed, the marks, x labels, value-axis domain, bands, annotations and the generated data
+table or list cover only the window; the `zoom-range` part states it ("Showing {start} to {end}",
+key `liteChartZoomRange`), and zoom and reset are announced politely (`liteChartZoomRange`,
+`liteChartZoomReset`; keyboard selection uses `liteChartZoomSelection`). The reset control reads
+`resetZoom`. `barX` and `barSlotWidth` position the whole category run, so a zoomed window uses
+its own evenly divided slots. CSV export keeps every category. Pie, doughnut and prepared ordered
+series ignore zoom. Theme the band with `--lr-lite-chart-zoom-selection-fill` (default
+`color-mix(in srgb, var(--lr-color-brand) 18%, transparent)`) and
+`--lr-lite-chart-zoom-selection-border-color` (default `var(--lr-color-brand)`); forced colors
+paint it in `Highlight`, and it never animates. The reset button shares `lr-chart`'s
+`--lr-chart-reset-zoom-button-hover-bg` and `--lr-chart-reset-zoom-button-active-bg`.
+
+```js
+import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+const chart = document.querySelector('lr-lite-chart');
+chart.zoomable = true;
+chart.addEventListener('lr-zoom', (event) => loadFinerBuckets(event.detail.range ?? null));
+chart.xRange = { startIndex: 24, endIndex: 47 }; // restore a saved window
 ```
 
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
@@ -51102,7 +51173,8 @@ source index. It may refine a bounded source-index neighborhood through an optio
 `queryRange`; it never guesses an index from x or scans the full source. The component retains one
 bounded overview and one current refinement/overlay. Pending work exposes busy/loading state;
 invalid replies retain the completed view and show a localized failure. Revealing does not select
-or activate a point. There is no zoom API on this component.
+or activate a point. The `zoomable` x zoom below applies to category axes, not to prepared
+ordered series.
 
 **Events:** Prepared point activation additionally emits noncancelable `lr-source-point-select` with
 `LyraChartSourcePointSelectDetail { revision, seriesId, sourceIndex, point: { x, y } }`, or
@@ -51183,7 +51255,9 @@ announcement for keyboard users), `data-list` (a visually hidden sampled list of
 points — single-series legacy/category input or any prepared ordered series), `data-table` (the generated/slotted alternative container),
 `data-table-toggle` (the `dataTableToggle` disclosure button), `table`
 (the generated semantic category×series table for multi-series legacy/category input), and
-`data-truncation` (the visible/announced sampling notice), and `limit` (the input-admission notice).
+`data-truncation` (the visible/announced sampling notice), `limit` (the input-admission notice),
+`reset-zoom-button` (restores the full x range while zoomed), `zoom-selection` (the decorative band
+over a zoom selection in progress), and `zoom-range` (the sentence stating the zoomed window).
 
 **Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
 uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and
@@ -52688,6 +52762,10 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;
     readonly label: string;
+  }`
+  `LyraLiteChartZoomDetail {
+    readonly zoomed: boolean;
+    readonly range?: LyraChartCategoryRange;
   }`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;

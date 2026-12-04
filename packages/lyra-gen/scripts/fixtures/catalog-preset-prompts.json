@@ -45,14 +45,14 @@
         "textarea"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 24889,
-      "unicodeCodePoints": 24889,
-      "utf8Bytes": 24889,
+      "utf16CodeUnits": 24175,
+      "unicodeCodePoints": 24175,
+      "utf8Bytes": 24175,
       "bytesRemovedFromFull": 0,
-      "promptSha256": "7ba17d76cb94a38408d257c23e0d67a67b5a38643f8990595a131f26b89e89d3",
-      "schemaUtf8Bytes": 51203,
-      "schemaSha256": "7a87dd2e598614f932af371323aa5e472bfda07de483e154e5e501b5fbd307af",
-      "promptAndSchemaUtf8Bytes": 76092
+      "promptSha256": "b451a1b858208fc186aad6f2d2c4732702f60e9e9658cb002cd477669f10eeee",
+      "schemaUtf8Bytes": 52745,
+      "schemaSha256": "fca22391d21cdb842bab8af3a537916458b6926b8e43ebab69809d9ad7280003",
+      "promptAndSchemaUtf8Bytes": 76920
     },
     "chat": {
       "catalog": {
@@ -78,14 +78,14 @@
         "text"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 9664,
-      "unicodeCodePoints": 9664,
-      "utf8Bytes": 9664,
-      "bytesRemovedFromFull": 15225,
-      "promptSha256": "aaad9b33dcd1654c9a8482ce8d3c8fdb1138403ca29374c161069fbb3b29d0ce",
-      "schemaUtf8Bytes": 23997,
-      "schemaSha256": "a340a8e633fdf4076b0c6bd275ce93e6e7dcf20cbe2b5b650e2b6a3b6ac3525e",
-      "promptAndSchemaUtf8Bytes": 33661
+      "utf16CodeUnits": 9749,
+      "unicodeCodePoints": 9749,
+      "utf8Bytes": 9749,
+      "bytesRemovedFromFull": 14426,
+      "promptSha256": "93c7503d9facb0c6e59b0f330a0f9c8dfb7139dbec9368c18b1d8b6fcafb126b",
+      "schemaUtf8Bytes": 24214,
+      "schemaSha256": "9a1406547d222ff4845e2df6596b836e5c127f325acebb137c02158ecde9b184",
+      "promptAndSchemaUtf8Bytes": 33963
     },
     "forms": {
       "catalog": {
@@ -113,14 +113,14 @@
         "textarea"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 12368,
-      "unicodeCodePoints": 12368,
-      "utf8Bytes": 12368,
-      "bytesRemovedFromFull": 12521,
-      "promptSha256": "c30c0072a1e59d3c33ff817d36ff6e602b5a9ccef821c14ebe7b5f9bc7b2481e",
-      "schemaUtf8Bytes": 29938,
-      "schemaSha256": "548e6534ee48bc783820cc7df57515872feaa1993fa562ac22f00e320b53736a",
-      "promptAndSchemaUtf8Bytes": 42306
+      "utf16CodeUnits": 12453,
+      "unicodeCodePoints": 12453,
+      "utf8Bytes": 12453,
+      "bytesRemovedFromFull": 11722,
+      "promptSha256": "4281f4ed01d12b6e8a50bab9429cbdad3824725a82ebcedc335dcedc5299e389",
+      "schemaUtf8Bytes": 30149,
+      "schemaSha256": "aee68991aa710fb76a7bb016ad840d2b2e60c98f02c5d506a4697441907bd1ef",
+      "promptAndSchemaUtf8Bytes": 42602
     },
     "data": {
       "catalog": {
@@ -143,14 +143,14 @@
         "text"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 13457,
-      "unicodeCodePoints": 13457,
-      "utf8Bytes": 13457,
-      "bytesRemovedFromFull": 11432,
-      "promptSha256": "1ff4afca0c347ba9536ab4004f09b030947c4241032aa6efde90b37ad6b9bf14",
-      "schemaUtf8Bytes": 23082,
-      "schemaSha256": "eee897ff73f687145a09957ff3d2d317525aa62b7ccbcb7ce8a5c7df943be789",
-      "promptAndSchemaUtf8Bytes": 36539
+      "utf16CodeUnits": 13553,
+      "unicodeCodePoints": 13553,
+      "utf8Bytes": 13553,
+      "bytesRemovedFromFull": 10622,
+      "promptSha256": "c2efb5102096ca0c4dd15d39602a712473c99cb2eba9c11e0b450114e008e71b",
+      "schemaUtf8Bytes": 24423,
+      "schemaSha256": "9f343c6dc1b3e0236cf3d25b707f15de10d05127ffa8aa840aa76e601328d8ea",
+      "promptAndSchemaUtf8Bytes": 37976
     },
     "retrieval": {
       "catalog": {
@@ -174,14 +174,14 @@
         "text"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 8344,
-      "unicodeCodePoints": 8344,
-      "utf8Bytes": 8344,
-      "bytesRemovedFromFull": 16545,
-      "promptSha256": "2e03bb9ddde65e432afe04ce1cb9ceb3a1ec3b8285916e0b9f405f4df15e7489",
-      "schemaUtf8Bytes": 20793,
-      "schemaSha256": "be7e7cbe327a940262275a51d48726c7626e074989a55280170b0eb24249d2dc",
-      "promptAndSchemaUtf8Bytes": 29137
+      "utf16CodeUnits": 8429,
+      "unicodeCodePoints": 8429,
+      "utf8Bytes": 8429,
+      "bytesRemovedFromFull": 15746,
+      "promptSha256": "294eb3ef7f14286bf794d48b2fbbcdad453c8b4c51b7a9232e9d1c319687a1d7",
+      "schemaUtf8Bytes": 20958,
+      "schemaSha256": "217d67c37ada3703855e0521d2cc1175a541a58a66e3f69a20451f67da10d485",
+      "promptAndSchemaUtf8Bytes": 29387
     },
     "agent-ops": {
       "catalog": {
@@ -205,14 +205,14 @@
         "text"
       ],
       "actionNames": [],
-      "utf16CodeUnits": 14107,
-      "unicodeCodePoints": 14107,
-      "utf8Bytes": 14107,
-      "bytesRemovedFromFull": 10782,
-      "promptSha256": "cd55c112cea600879930812b4ac052e7eb5415b1616fc5d561792b4627a97bcc",
-      "schemaUtf8Bytes": 24850,
-      "schemaSha256": "eea5746723d673ee75d8fadb0178fa03a8061a5ffb6096c4fd225a63e340a993",
-      "promptAndSchemaUtf8Bytes": 38957
+      "utf16CodeUnits": 14203,
+      "unicodeCodePoints": 14203,
+      "utf8Bytes": 14203,
+      "bytesRemovedFromFull": 9972,
+      "promptSha256": "4989e09403006402f33115b7b9198e3fd86f59c5d91086859bba1211d9df7bbe",
+      "schemaUtf8Bytes": 26191,
+      "schemaSha256": "49cca01f8f0bce6cdecf1e341ca30fad45a0a31eea1dfbd15c84e6135cc74046",
+      "promptAndSchemaUtf8Bytes": 40394
     }
   }
 }

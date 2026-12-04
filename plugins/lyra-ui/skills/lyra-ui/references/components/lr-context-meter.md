@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 19 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-context-meter-segment-color`; `segment`: `--lr-context-meter-segment-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -157,7 +157,12 @@ two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap
 style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
 the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
 absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
-sizes a legend chip on both axes. The `bar`-shape track is independently retunable:
+sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
+(default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
+`var(--lr-radius-xs)` interactive), and, for a selected interactive row,
+`--lr-context-meter-legend-item-selected-background` (a colour; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
+styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default
 `calc(var(--lr-radius) * 0.5)`) its corner radius, `--lr-context-meter-track-bg` (default

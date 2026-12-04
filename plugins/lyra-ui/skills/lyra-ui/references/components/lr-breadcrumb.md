@@ -68,7 +68,8 @@ its label; `start`/`prefix` and `end`/`suffix` are the two upstream adornment vo
 Interactive link/button bases retain a 24px minimum target in both axes even with empty content;
 the inert current-page label remains content-sized.
 
-**Themeable custom properties:** `--lr-breadcrumb-current-color` (default
+**Themeable custom properties:** `--lr-breadcrumb-current-font-weight` (default `var(--lr-font-weight-semibold)`;
+`inherit` matches the siblings) — font weight of the current-page item. `--lr-breadcrumb-current-color` (default
 `var(--lr-color-text-quiet)`) — text color of the current-page item (`current`/`aria-current="page"`).
 It is an inline `var()` fallback at the point of use rather than a `:host` declaration, so it can be
 set on the item, on `<lr-breadcrumb>`, or on any ancestor above the trail:

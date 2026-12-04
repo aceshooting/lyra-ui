@@ -10,7 +10,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -331,6 +331,8 @@ var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-tab-group-scroll-button-active-color` (default `var(--lr-color-text)`). Each is an
 inline fallback, so a wrapper can retheme the interaction state without affecting ordinary tabs,
 selection, or the other control state.
+
+`--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
 
 Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
 block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts

@@ -141,7 +141,7 @@ generated ids safely drive the native `<label>`/`aria-describedby` relationships
 is `accessibleLabel`/host `aria-label`, visible `label`, `placeholder`, then the localized
 `textareaLabel` message. External `aria-labelledby` idrefs are not copied across the shadow
 boundary; a host `aria-describedby` or `ariaDescribedByElements` describes the native textarea ahead
-of its own hint and error ([external descriptions](#external-descriptions)).
+of its own hint and error (see External descriptions in the forms guide).
 
 ### Getters and selection properties
 

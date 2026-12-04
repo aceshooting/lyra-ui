@@ -3668,6 +3668,12 @@ export type LyraStopEvent =
   | LyraPromptInputEventMap['lr-stop'];
 
 /**
+ * `lr-style-error` — dispatched by `<lr-style-panel>`; detail
+ * `LyraStylePanelEventMap['lr-style-error']`.
+ */
+export type LyraStyleErrorEvent = LyraStylePanelEventMap['lr-style-error'];
+
+/**
  * `lr-submit` — dispatched by 4 components: `<lr-agent-workspace>`, `<lr-chat-composer>`,
  * `<lr-prompt-input>`, `<lr-rubric-form>`; detail union of 4, e.g.
  * `LyraAgentWorkspaceEventMap['lr-submit']`.
@@ -4159,12 +4165,14 @@ export type LyraWordActivateEvent = LyraWordCloudEventMap['lr-word-activate'];
 export type LyraYearChangeEvent = LyraCalendarEventMap['lr-year-change'];
 
 /**
- * `lr-zoom` — dispatched by 10 components: `<lr-bar-chart>`, `<lr-bubble-chart>`, `<lr-chart>`,
- * `<lr-doughnut-chart>`, `<lr-histogram>`, `<lr-line-chart>`, `<lr-pie-chart>`,
- * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail
+ * `lr-zoom` — dispatched by 11 components: `<lr-bar-chart>`, `<lr-bubble-chart>`, `<lr-chart>`,
+ * `<lr-doughnut-chart>`, `<lr-histogram>`, `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`,
+ * `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 2, e.g.
  * `LyraChartEventMap['lr-zoom']`.
  */
-export type LyraZoomEvent = LyraChartEventMap['lr-zoom'];
+export type LyraZoomEvent =
+  | LyraChartEventMap['lr-zoom']
+  | LyraLiteChartEventMap['lr-zoom'];
 
 /**
  * `lr-zoom-change` — dispatched by 6 components: `<lr-document-viewer>`, `<lr-image-viewer>`,
@@ -4626,6 +4634,7 @@ export interface LyraGlobalEventMap {
   'lr-step-select': LyraStepSelectEvent;
   'lr-stepper-orientation-change': LyraStepperOrientationChangeEvent;
   'lr-stop': LyraStopEvent;
+  'lr-style-error': LyraStyleErrorEvent;
   'lr-submit': LyraSubmitEvent;
   'lr-suggestion-select': LyraSuggestionSelectEvent;
   'lr-switch-toggle-request': LyraSwitchToggleRequestEvent;
