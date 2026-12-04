@@ -129,7 +129,7 @@ const boardRole: LyraGenComponent = {
   properties: {},
   children: ['metric-row', 'panel'],
   optionalChildren: ['metric-row'],
-  useWhen: 'Arrange a full-width metric strip and titled panels in a responsive dashboard. Use panel span 2 for a wide visual or table, or full for an entire row.',
+  useWhen: 'Arrange a full-width metric strip and titled panels in a responsive dashboard grid of 3 columns on desktop (2 on medium, 1 on narrow). A panel takes 1 column; span 2 takes 2 for a wide visual or table; span full takes a whole row, as does metric-row. Plan rows that add up to 3 columns (1+1+1, 2+1, full) so no cell stays empty.',
   examples: [{ id: 'board', type: 'board', children: [
     { id: 'incidents', type: 'panel', props: { label: 'Recent incidents', span: 2 } },
   ] }],

@@ -6,7 +6,7 @@ import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView
 /** A static finding about a panel; `nodeId` names the panel it belongs to. */
 export interface LyraDashboardPlanWarning {
   readonly nodeId: string;
-  readonly code: 'param.unowned' | 'live.undeclared' | 'repeat.template' | 'panel.empty' | 'query.unknown';
+  readonly code: 'param.unowned' | 'live.undeclared' | 'repeat.template' | 'panel.empty' | 'query.unknown' | 'layout.last-row';
   /** English explanation for developer review; localize user-facing text from `code`. */
   readonly message: string;
 }
@@ -75,6 +75,37 @@ function controlOf(node: LyraGenNode, catalog: LyraGenCatalog): LyraDashboardPla
   const label = labelOf(node, catalog);
   return freeze({ nodeId: node.id, role: node.type, ...(label !== undefined ? { label } : {}), statePaths: freeze([...new Set(Object.values(node.bindings ?? {}))]) });
 }
+/** Columns of the desktop board grid (from 54rem); narrower boards use 2 and then 1. */
+const BOARD_DESKTOP_COLUMNS = 3;
+
+/** Grid columns a board child takes on the desktop grid: `metric-row` and `span: 'full'` take the row, `span: 2` two columns, anything else one. */
+function boardSpan(child: LyraGenNode): number {
+  if (child.type === 'metric-row') return BOARD_DESKTOP_COLUMNS;
+  const span = child.props?.['span'];
+  return span === 'full' ? BOARD_DESKTOP_COLUMNS : span === 2 ? 2 : 1;
+}
+
+/**
+ * Flow a board's children through the desktop grid the way CSS auto-placement does (a child that does
+ * not fit the rest of its row starts the next one) and warn at the last child when the final row stays
+ * partly empty. One warning per board, keyed by that child's id.
+ */
+function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarning> {
+  const warnings = new Map<string, LyraDashboardPlanWarning>();
+  walk(root, node => {
+    if (node.type !== 'board' || !node.children?.length) return;
+    let used = 0;
+    let rows = 0;
+    for (const child of node.children) {
+      const width = boardSpan(child);
+      if (used === 0 || used + width > BOARD_DESKTOP_COLUMNS) { rows++; used = 0; }
+      used = (used + width) % BOARD_DESKTOP_COLUMNS;
+    }
+    const last = node.children.at(-1)!;
+    if (used !== 0 && !warnings.has(last.id)) warnings.set(last.id, freeze({ nodeId: last.id, code: 'layout.last-row', message: `The last row of board ${node.id} (row ${rows}) fills ${used} of ${BOARD_DESKTOP_COLUMNS} desktop columns; give panels span 2 or "full", or add a panel, so no cell stays empty.` }));
+  });
+  return warnings;
+}
 const covers = (owned: ReadonlySet<string>, pointer: string): boolean => {
   for (const path of owned) if (pointer === path || pointer.startsWith(`${path}/`)) return true;
   return false;
@@ -92,6 +123,7 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
     Object.values(node.bindings ?? {}).forEach(pointer => owned.add(pointer));
     if (isControl(node, catalog)) controls.push(controlOf(node, catalog));
   });
+  const layout = lastRowWarnings(view.root);
   const topLevel = new Set((view.root.children ?? []).map(child => child.id));
   const panels: LyraDashboardPlanPanel[] = [];
   const seen = new Set<string>();
@@ -121,6 +153,8 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
       sources.repeat = freeze({ items: node.repeat.items, key: node.repeat.key, from, max: node.repeat.max ?? 200 });
       if (node.children?.length !== 1) warn('repeat.template', 'A repeat needs exactly one item template child.');
     }
+    const placed = layout.get(node.id);
+    if (placed) warnings.push(placed);
     const inside: LyraDashboardPlanControl[] = [];
     walk(node, child => { if (isControl(child, catalog)) inside.push(controlOf(child, catalog)); });
     const isTop = topLevel.has(node.id);
@@ -133,7 +167,10 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
     }));
   };
   walk(view.root, node => { if (node !== view.root && (topLevel.has(node.id) || isPanelNode(node))) build(node); });
-  return freeze({ surfaceId: view.surfaceId, revision: view.revision, panels: freeze(panels), controls: freeze(controls), warnings: freeze(panels.flatMap(panel => panel.warnings)) });
+  const reported = new Set(panels.flatMap(panel => panel.warnings));
+  // A board child that is not itself a plan panel still reports its layout warning at plan level.
+  const layoutOnly = [...layout.values()].filter(warning => !reported.has(warning));
+  return freeze({ surfaceId: view.surfaceId, revision: view.revision, panels: freeze(panels), controls: freeze(controls), warnings: freeze([...panels.flatMap(panel => panel.warnings), ...layoutOnly]) });
 }
 
 /** One query execution, as the host runs it for `lr-gen-view`. */
