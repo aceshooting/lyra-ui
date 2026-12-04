@@ -1,5 +1,0 @@
----
-'@aceshooting/lyra-ui': minor
----
-
-`lr-lite-chart` zoom works as a host range control: Shift+drag pans a zoomed window, the arrows and Home/End at the first or last rendered mark pan it, and `-`/`+` widen or narrow it, each through the cancelable `lr-zoom`. The new `defaultWindow` property (`{ last: n }` or a `{ startIndex, endIndex }` range) is the resting window that `xRange = null`, `resetZoom()`, double-click and Escape return to; `follow-latest` slides a window ending on the newest category along with `appendData()` or longer data; and `appendData()` keeps a window on its categories when it drops old ones. `with-overview` adds a strip under the plot with a whole-range sparkline and keyboard-operable start, window and end sliders (`role="slider"`, category value text, localized names `liteChartOverviewStart`, `liteChartOverviewEnd` and `liteChartOverviewWindow`), parts `overview`, `overview-track`, `overview-line`, `overview-window`, `overview-handle`, `overview-handle-start`, `overview-handle-end`, and tokens `--lr-lite-chart-overview-window-fill`, `--lr-lite-chart-overview-window-border-color` and `--lr-lite-chart-overview-line-color`.

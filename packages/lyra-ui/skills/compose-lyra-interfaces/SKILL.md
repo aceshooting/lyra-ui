@@ -12,7 +12,7 @@ routes cover the experimental DOCX editor, generated views, flag assets, locale 
 
 Appearance defaults, style controls and persistence are owned by the sibling `lyra-ui` skill
 ("Appearance defaults") and the
-[Lyra signature starter](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@35.1.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter);
+[Lyra signature starter](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@35.2.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter);
 read the installed `llms/shared/styles-and-tokens.md` for older releases. Language menus keep flags
 and readable localized names. Preserve saved preferences and branding; retheme an existing app only
 within an authorized migration or redesign.

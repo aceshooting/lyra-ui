@@ -1,5 +1,313 @@
 # Changelog
 
+## 1.9.0
+
+### Minor Changes
+
+- 3982671: Validation no longer lets `a11y.hidden` hide keyboard-focusable content from assistive technology.
+  When a node is, or contains, an interactive role, an action or binding, or a role whose element
+  renders its own controls (`panel`, `tabs`, `tab`, `details`, `accordion`, `data-grid`, `table`,
+  `tree`, `map` and similar), the accepted view drops `a11y.hidden` from that node and reports an
+  `a11y.hidden-focus` warning. Stored views that set it keep validating; decorative content without
+  controls stays hidden.
+- c50073e: `LyraGenAccessibleName.fromAncestor` lets a role take its accessible name from the nearest labelled ancestor of a listed role, for example `fromAncestor: ['panel']` on a heatmap or chart inside a titled panel. `validateView()` accepts the node when that ancestor is named (own name property, `a11y.label` or text) and otherwise still reports `a11y.name` with a hint naming the role; a role outside the list lends nothing, and an unlabelled node outside any such panel still fails. `lr-gen-view` assigns the ancestor's name to the node's first name property unless the node named itself. The exported JSON Schema leaves the cross-node rule to runtime validation, the signature prompt adds `name-from:` only for roles that use it, and static export still requires the node's own name. Roles that do not set it behave as before.
+- cba7c40: The `bar-list` role accepts an optional boolean `labelWrap` (off by default) that sets the element's `label-wrap`, so long labels such as ids wrap instead of truncating. Stored boards without it are unchanged.
+- 4c32244: The `board` role states its column grid and `planDashboard()` warns about an unfilled last row. The role description now says the grid has 3 columns on desktop (2 on medium, 1 on narrow), that a panel takes one column, `span: 2` two and `span: 'full'` or a `metric-row` a whole row, and asks for rows that add up to 3. `planDashboard()` flows a board's children through that grid like CSS auto-placement and reports `layout.last-row` at the last child (also on its panel entry) when the final row is partly empty; it is a warning, so stored boards keep validating. The opt-in fill mode that stretches the last row is not included.
+- f02e929: `LyraGenComponent` gains `minChildren`, `maxChildren` and per-role `childLimits`. `validateView()` reports `children.min`, `children.max`, `children.role-min` and `children.role-max` at the node's `/children` path (isolatable and repairable, so repair rounds see them), `exportCatalogJsonSchema()` emits `minItems`/`maxItems` and `contains` with `minContains`/`maxContains`, and `buildCatalogPrompt()` and `describeCatalogRole()` show the bounds (signature profile: `children:panel[1..5] count:1..6`, its legend line added only when used). Roles that declare nothing are unchanged; a repeat's single template child is not counted.
+- eb1adc1: Table number column formats accept an optional `locale`, a BCP 47 language tag validated with `Intl.getCanonicalLocales`, that formats the column instead of the view locale. Sorting and exported values are unchanged.
+- 1d74320: A `comparison` row whose `values` do not match its `columns` is now reported as `props.invalid` at
+  that row's own path (`/props/rows/<index>/values`) with a repair hint, as the role's documentation
+  described, instead of a block-level `block.invalid` at the node.
+- c41cac5: A `computes` entry takes an optional `format` (the new `LyraGenNumberFormat`: `style` `decimal`,
+  `currency`, `percent` or `unit`, with `currency`, `unit`, `unitDisplay`, `notation` and fraction
+  digits, the same bounded shape as the `format` of slider, bar-list and treemap) that shows a finite
+  numeric result as localized text in the view's locale, following locale changes; a contradictory
+  format fails validation with `compute.format` and a repair hint, and is isolatable. The default
+  function registry adds `divide` (`[dividend, divisor]`; a zero divisor fails the call) and `round`
+  (`[value]` or `[value, digits]`, 0 to 12 places, half up). For example
+  `{ "fn": "multiply", "arg": [{ "source": "state", "pointer": "/units" }, { "value": 12.5 }], "format": { "style": "currency", "currency": "EUR", "notation": "compact", "maximumFractionDigits": 1 } }`
+  shows `€1.4M` for 112,000 units.
+
+  Prompt and schema changes (they invalidate cached prompts): `buildCatalogPrompt()` now ends its content
+  rules with "computes {fn, arg, format?} calls a host function by name on references and {value}
+  literals; format (a number format with style) displays a numeric result." instead of "computes calls
+  a host function by name on referenced values."; `exportCatalogJsonSchema()` adds the `format` member
+  to every `computes` entry.
+- d905de6: A `computes` argument array may mix value references with literal `{ value }` entries (at most 32
+  entries, each literal exactly one `value` member, like a single literal argument), so a generated
+  what-if control can compute "slider × 1250" without host code. The new `LyraGenLiteralArgument` type
+  names a literal entry, and the catalog JSON Schema admits the mixed array. The default function
+  registry adds bounded `multiply` (1 to 2000 factors), `percentOf` (`[part, whole]`, `part / whole × 100`)
+  and `clamp` (`[value, min, max]`). They take finite numbers only and fail with a structured
+  `function.failure` diagnostic on overflow, a zero whole or `min > max`, so the node keeps its own
+  `props` and no NaN or Infinity reaches a component.
+
+  `exportCatalogJsonSchema()` changes for every role with `computes`: an argument array's items are now
+  `{ anyOf: [reference, literal] }`. `buildCatalogPrompt()` text is unchanged by this entry.
+- 2641bd5: `dashboardCatalog()` accepts `{ extras: false }` to leave out `period-picker`, `description-list`, `format-duration` and `histogram-core` and the prompt text they add; the default is unchanged.
+- 491c5b4: The dashboard overlay reaches more of Lyra UI 35. New roles `period-picker` (bind `value` and the resolved `period` `{ granularity, start, end }`), `description-list`, `format-duration` and `histogram-core`, outside the live preset. Added optional members: `stat` `sub`, `exactValue`, `rows` and a `sparkline` child in slot `spark` (dashboard overlay only; the reviewed base `stat` is unchanged); `scatter-chart` `colorScale`, `colorMin`, `colorMax`, `colorLabel` and point `colorValue`; `histogram` `zones` (theme-token colours) and `binEdges`; `gauge` `target`, `targetKind`, `showThresholds`; `panel` `sublabel`; `box-plot` `dataTableToggle`, `withLegend`. `time-range` bounds widen to ±9e12 so epoch milliseconds validate, and its new `format: { kind: 'date' | 'datetime', timeZone: 'UTC' }` labels the handles as dates. No published role gains a required property.
+- 3a69b75: The `data-grid` dashboard role's columns accept the same bounded `format` object as the `table`
+  role (`kind` `number` with `style` `decimal`, `currency`, `percent` or `unit`, `currency`,
+  `currencyKey`, `currencyDisplay`, `unit`, `unitDisplay`, `notation` and fraction digits, or a UTC
+  `date`/`datetime`), and optional integer `width` and `minWidth` in CSS pixels (48 to 960). A formatted column
+  becomes a host-owned `lr-data-grid` `formatter` in the view's locale, sharing the table's formatter;
+  the grid still sorts, searches and exports the raw value (numbers numerically, dates
+  chronologically), and a styled number column aligns at the end unless the column sets `align`.
+  Static Lit export keeps unformatted grids and rejects formatted ones, as it does for tables.
+
+  Prompt changes for catalogs with the dashboard roles (they invalidate cached prompts): the
+  `data-grid` role's column schema gains `format`, `width` and `minWidth`, its `useWhen` adds "Keep
+  numbers raw and give a column a format (as in table) to display currency, percent or unit values in
+  the reader's locale; such columns sort by the number. width and minWidth are column widths in CSS
+  pixels (48 to 960).", and it gains a second example (`orders`, a currency and a percent column).
+- f48c4b2: `lr-gen-error` details carry `rejected` and `isolated` (typed as the new exported
+  `LyraGenErrorDetail`). An accepted view whose component-local defects were contained by
+  `recovery="isolate"` still emits the event with its warnings, now with `rejected: false` and the
+  replaced node ids in `isolated`; a rejected view or state, a failed load or a refused action carries
+  `rejected: true` and an empty `isolated`. Hosts should check `rejected` (or `status`) before treating
+  `lr-gen-error` as a failure. Failure-category callbacks fire as before.
+- cbb7447: Data export and printing now follow what the reader sees.
+
+  - `exportViewData()` accepts a live `lr-gen-view` element in place of a view: `exportViewData(element)` exports its displayed snapshot (live data, query results, repeats, computes and state resolved; hidden nodes omitted). The two-argument `(view, state)` form is unchanged. The new `lr-gen-view.exportSnapshot()` returns that snapshot.
+  - `exportableNodes(viewOrElement, state?)` lists `{ nodeId, role, label, suggestedFilename }` for each node that yields rows.
+  - Default column headings are localized: `lr-gen-view.exportHeadings()` reads `genExport<Name>` strings (overridable through `.strings` or a registered locale), `exportViewData(element)` uses them, and `options.headings` still wins per key.
+  - Formatted table and data-grid columns carry their currency or unit in the header (`Price (EUR)`); cells stay raw numbers. The `map` export is one table with a `kind` column (`marker` or `region`).
+  - `exportPrintableHtml(element)` builds the printable page from a live view in the browser, with the same allowlist sanitization and no scripts, images or links; charts print as data tables.
+  - `toCsv({ locale })` no longer writes native digits, U+2212 or bidi marks: digits and sign are always ASCII and only the locale decimal comma is kept.
+- 7358e08: `exportViewData()` now exports every role whose props carry tabular data, not just the original fourteen: bar-list, box-plot, bubble-chart, calendar, category-bar, chord, comparison, context-meter, donut-chart, graph, histogram, horizontal-bar, kpi-row, map (markers and choropleth values), mind-map, radar-chart, radial-bar, radial-chart, scatter-chart, span-waterfall, test-results, tile-map, timeline, trace-tree, tracker and tree. Numbers stay raw. `exportableRoles` lists the exportable roles and `canExportNode(node, state?)` tells a host whether a node yields at least one row, so empty menu entries can be hidden. `DataExportHeadings` gains translatable keys `q1`, `median`, `q3`, `x`, `y`, `radius`, `status`, `kind`, `start`, `end`, `duration`, `time`, `location`, `longitude` and `latitude`; existing keys are reused where they apply, and hosts that omit the new keys get English defaults.
+- 25528cf: Export titles and role filters.
+
+  - A table with no label, caption or summary is now titled by the nearest labelled ancestor's `label` or `heading` (for example its panel) before falling back to its node id, in `exportViewData()` and the `exportableNodes()` label and file name.
+  - `DataExportOptions.roles` and `excludeRoles` choose which roles export (for example `excludeRoles: ['stat', 'gauge']` drops single-value tables); excluded nodes' children are still visited.
+  - `DataExportOptions.untitled: 'empty'` leaves such a title empty, so a host can show its own localized name; the default keeps the node id.
+- 2c7a560: The `format-date` role shows a date-only value (`YYYY-MM-DD`) as that calendar day: it now formats
+  in UTC, like a table date column, instead of showing the previous day for readers west of UTC. A new
+  optional `timeZone` property (`'UTC'` or `'local'`) chooses the zone explicitly; `'local'` keeps the
+  reader's zone. Static template export still accepts `format-date` nodes and writes the chosen zone
+  as a literal property.
+- b15c149: `LyraGenComponent` gains `hostState`: declared properties that carry host runtime state (a loading flag, a failed-load message, a server validation error) are left out of `buildCatalogPrompt()`, `buildRefinementPrompt()`, `describeCatalogRole()`, `exportCatalogArtifact()`, `exportCatalogJsonSchema()`, `exportCatalogRootSchema()` and the provider tools unless called with the new `includeHostState: true`; validation is unchanged, so stored views that set them stay valid. A host-state property must be declared and not required, bound or `hostOwned`. The published roles now mark `table` and `data-grid` `loading`, `error`, `errorHeading` and `errorDescription`, `button` `loading`, `input`, `textarea` and `select` `errorText`, and `search` `loading`, `empty` and `errorText`, so prompts and model-facing schemas for those roles shrink by default; the `data-grid` purpose line and the `search` example no longer mention them.
+- 6b25a02: `validateView(..., { recovery: 'isolate' })` takes opt-in budgets.
+  `maxIsolated` rejects once more components are isolated than allowed (`isolation.limit`), and
+  `requireIntactSection` rejects when every top-level section holds an isolated component
+  (`isolation.no-intact-section`), each as an error so the repair loop runs. Without them isolation
+  behaves as before.
+- 6b25a02: A role may carry a trusted `legacy(node, { parent })` normalizer that
+  `validateView(view, catalog, { legacy: true })` applies to stored nodes before validation, so views
+  written against an earlier role shape (a renamed property, a value a later release requires) stay
+  replayable without re-declaring the published role. Each rewrite is a `node.legacy` warning; the
+  normalizer keeps the node's `id`, never reaches `buildCatalogPrompt()` or the exported schemas, and
+  nothing changes unless `legacy: true` is passed. Hosts that re-declare roles in their own catalog
+  can replace those overrides with `legacy` normalizers on the published roles.
+- ab46866: `mcpAppCatalog()` can omit the `input` object: set `input: false` on the options, or on every resource, and the `mcp-app` role no longer offers or accepts `input` and the prompt drops its mention. The default is unchanged, so existing catalogs and stored views keep validating.
+- dd9f373: `mediaCatalog(base, { assets })` offers a host-reviewed asset map. Each asset is `{ src, kind, alt?, filename? }` under a lowercase id; the `media-card` role then takes an `asset` id enum (plus optional `alt` and `frame`) and the trusted adapter supplies `src`, `kind` and `filename`, so `src` may be a same-origin path or any reviewed canonical HTTPS URL and the model never writes an address. `LyraGenUrlSink` gains `urls` (exact reviewed URLs, usable on a `hostProperties` entry with empty `origins`); the asset URLs stay out of the prompt and JSON Schema. `{ origins }` behaves as before and is exclusive with `assets`.
+- 5154db0: Security fix: `parseModelContext()` (`model-context.js`) validates a model
+  context received from an untrusted client before `toPromptText()`: bounded plain JSON, known members
+  only, well-formed ids and JSON Pointers, agreement with the server's view (surface, revision, node ids,
+  types and children), and removal of private and sensitive-field state; failures are `model-context.*`
+  diagnostics. `toPromptText()` now writes the surface id, node ids, types, child ids and edited paths
+  as escaped JSON strings unless they are plain (letters, digits and `_ . : / ~ -`, output unchanged for
+  those), and escapes `<`, `>`, `&` and line separators in every embedded JSON value, so newlines or
+  markup in an id or path cannot start a new prompt line or tag.
+- 5e6b8a8: the shared number format adds `style: 'time'` and `style: 'duration'`.
+  `time` shows a fractional `unit` (`hour` by default, or `minute` or `second`) as a locale clock
+  time of day through `Intl.DateTimeFormat` (8.5 hours reads `8:30 AM` in English and `08:30` in
+  German; `hourCycle` `h12` or `h23` overrides the locale; values wrap every 24 hours). `duration` shows
+  it as an elapsed span (`unit` `millisecond`, `second`, `minute`, `hour` or `day`; 2.5 hours reads
+  `2 hr 30 min`) through `Intl.DurationFormat` where the engine has it, otherwise a localized unit list
+  of the same fields; `unitDisplay` picks `short`, `long` or `narrow`. Slider labels, tooltips and
+  `aria-valuetext`, every other role that takes `format`, `stat` values and computation results all use
+  it, so a what-if slider over opening hours needs no custom prop or `prepareProperties` override.
+  A format that mixes fields (`hourCycle` outside `time`, `unit` `day` for `time`) fails validation with
+  `compute.format` for computations and fails the node otherwise.
+
+  Prompt and schema changes (they invalidate cached prompts): the number-format schema's `style` gains
+  `time` and `duration`, and the schema gains `hourCycle` (`h12`, `h23`); the computation format repair
+  hint lists the new styles.
+- 5e6b8a8: one number-format vocabulary reaches every numeric role. `series-chart`,
+  `chart`, `donut-chart`, `radial-chart`, `radar-chart`, `horizontal-bar`, `sankey`, `chord`,
+  `funnel`, `tile-map`, `heatmap`, `radial-bar`, `category-bar`, `budget-meter`, `number-ticker`,
+  `time-range` and `gauge` gain the `format` object that `slider`, `bar-list` and `treemap` already
+  took, now with `currencyDisplay` (`symbol`, `narrowSymbol`, `code`, `name`); a trusted adapter maps it
+  to the element's host-owned value formatter in the view's locale (`valueFormatter`, `formatter` for
+  `chart`, `valueText` for `gauge` unless the node sets its own), so axes, tooltips, legends, data
+  tables and spoken values follow it. A contradictory format fails the node like the existing
+  formats do. `lr-bubble-chart` keeps no format because its x, y and radius axes are different
+  quantities. Static Lit export still exports these roles without a `format` (previously every role with an
+  adapter was rejected) and rejects a node that sets one. `numberFormatter()` in the catalog internals is
+  the one builder used by every role and by computations.
+
+  Prompt and schema changes (they invalidate cached prompts): the number-format schema gains
+  `currencyDisplay`, `hourCycle` and the styles `time` and `duration` (see the time-of-day entry);
+  `buildCatalogPrompt()` now spells the number format once under a top-level `shared.numberFormat`
+  member (a `numberFormat=` line in the signature profile) and each role property that takes it reads
+  `{"$ref":"numberFormat"}`; its value rules end "Never replace source numbers with locale-formatted
+  strings: give a role its format property (numberFormat, as {$ref} or in the shared listing) to show
+  currency, percent, unit, time or duration." instead of "Never replace source numbers with
+  locale-formatted strings."; the roles above gain a `format` property in their schemas and JSON schema.
+- 03c24c0: Table columns without a `format` now display finite numbers in the view's locale with the plain
+  number format's three-digit default (`1234567.891` reads "1.234.567,891" in German, and `0.1 + 0.2`
+  reads "0.3") instead of their raw JavaScript text, and sort by value; strings, booleans and dates are
+  unchanged. Server snapshots without a host locale keep the plain text. A `comparison` block without
+  `rowLabel` now heads its first column with its own caption instead of the English word "Item".
+- 3b7b715: `buildCatalogPrompt({ examples })` accepts a role list as well as a boolean: `examples: ['board', 'panel', 'series-chart']` includes only those roles' examples in the JSON, Markup and signature prompts, an empty list means none, and an unknown role throws a `RangeError`. `true`, `false` and the profile defaults are unchanged, and naming every role equals `true`. `createAnthropicTool`, `createOpenAiTool` and `createAiSdkTool` pass it through `prompt.examples`.
+- 9f6c533: `LyraGenFunction` takes an optional `description` (the built-ins have one) and the registry
+  exposes `describe()`. `buildCatalogPrompt(catalog, { functions })` appends `Functions (computes fn):` and one compact
+  `name(arguments) => result -- description` line per function in name order, for both profiles; without the option the
+  prompt is unchanged. `exportCatalogJsonSchema(catalog, { functions })` restricts `computes.fn` to the registry names
+  (otherwise any string up to 64 characters, as before). The exported schema's accessible-name alternatives now include a
+  non-blank `a11y.label` for roles with name properties, matching the validator, so constrained decoding no longer rejects
+  views the runtime accepts. This changes the exported schema for such roles (it invalidates cached schemas).
+- 084a74e: `buildCatalogPrompt()` gains `fullRoles`: the listed roles are described in full (signature or compact JSON, plus their examples) and every other catalog role moves to a compact index under `Also available (valid roles; read a role's full description before using it):`, so a large catalog prompt shrinks while every role stays valid output. Index roles that share the new role member `family` share one line (`Charts: bar-list (ranked bars), box-plot, ...`, with the new `indexHint` gloss on non-obvious names); other roles get one `role -- summary` line from the new one-line `summary` or the shortened first sentence of `useWhen`, and `indexStyle: 'summaries'` lists every index role that way. Every published role carries a family and a summary. Required child roles of a full role and roles named in `examples` are promoted to full, and an unknown role throws a `RangeError` that names it. Validation, `exportCatalogJsonSchema()` and the default prompt (option absent) are unchanged.
+- 6852b3a: Catalog roles can declare a trusted `validateProperties(props)` check for rules the bounded schema
+  cannot express. Validation reports each problem as an isolatable `props.invalid` at the node's own
+  property path, with a repair hint. The table, shared number `format` (bar-list, treemap, slider)
+  and map choropleth roles use it: a currency format without a currency, a unit format without a
+  unit, a currency code that is not three letters, or an undeclared region id now fails validation at
+  that node instead of throwing while rendering. Table and number-format currency codes are accepted
+  in either case and displayed uppercase.
+
+  A node whose values cannot be prepared at render time no longer puts every node of its role into
+  the error state: only that node renders a fallback, the `lr-gen-error` diagnostic names its path,
+  and under `recovery="isolate"` it is isolated while the rest of the view becomes ready.
+- fef9334: `lr-gen-view` resets bound dashboard controls, not only native forms. New `resetState(pointers?)` resets every owned binding, or only the named state paths, to its accepted default (host `bindingState`, else the node's `props`, else the element's initial value), clears their dirty flags and publishes one `lr-gen-state-change` proposal; `reset()` now also resets bound controls outside any form after the native form resets. Controlled views still only propose.
+- e9c0782: Catalog roles accept host-owned `defaults` and `hostOwned`. `defaults: { rowLabelWidth: 'auto' }` is applied under the node's props before bindings, reads and `prepareProperties`, and shows as the property's `default` in prompts and the JSON Schema; `hostOwned: ['withDataTable']` (a subset of `defaults`) always wins over generated values and drops the property from prompts, `describeCatalogRole()` and the exported schema. `createCatalog()` validates each default against its schema and refuses a host-owned property that is required, bound or a URL sink. Stored views keep validating.
+- fde9f7a: `describeCatalogRole()` and `listCatalogRoles()` resolve aliases and take a text query. `describeCatalogRole(catalog, 'donut')` accepts a `type` alias (case-insensitive; a role name wins) and returns the canonical role's reference with `requestedType` echoing the input; an alias shared by several roles returns `{ requestedType, ambiguous: true, candidates }`; unknown names still throw `RangeError`. `listCatalogRoles(catalog, { query, limit })` ranks by role, alias and summary matches (adding `matchedBy`) and drops non-matches; without options it is unchanged.
+- 718eb2e: Root-only generation for hosts that own the view envelope. `buildCatalogPrompt({ output: 'root' })` asks for the root node only; `exportCatalogRootSchema(catalog, { extraProperties, extraRequired, inline })` exports `{ root, ...extra }` over the same node definitions; `createAnthropicTool`, `createOpenAiTool` and `createAiSdkTool` take `output: 'root'`, `extraProperties` and `extraRequired` (a host `title`, say) and default their description to the root-only prompt, with `description` still replacing it for hosts that keep the prompt in a cached system message; `createViewFromRoot(catalog, root, { surfaceId, revision? })` wraps the result into a `LyraGenView` to validate. The default output is unchanged.
+- ea43159: Generated dashboards can cross-filter. `bar-list` binds `selected` (new `selectable` and item `key`), `data-grid` binds `selectedKeys` (new `rowKey`, `selectable`), `heatmap` binds `selectedCell`, and `scatter-chart` binds `selectedPoints` (new point `id`), so the reader's pick writes owned state that other nodes `reads`, show by or pass to a query. Binding definitions take an optional `kind: 'selection'`, which never makes a role a collecting field or interactive unless a node binds it, and a trusted `fromEvent(event, current)` adapter for elements that keep selection controlled. Nodes that bind nothing validate as before. The catalog prompt marks these properties bindable and adds one clause to its content rules.
+- 2cc5014: The `series-chart` role takes the same optional `valueAxisGutter` and `maxLabels` (a number or `auto`)
+  as the `chart` role, so a prompt that asks for them no longer fails
+  validation. `lr-chart` has no such properties, so the host maps them to a host-only `config` axis
+  setting (`hostProperties: ['config']`): a number `valueAxisGutter` is the least width of the value axis
+  and a number `maxLabels` caps the category labels with even thinning; `auto`, radial and slice chart
+  types and the value axis of a horizontal chart keep the chart's own sizing. Static Lit export keeps
+  series charts that do not use them and refuses the ones that do.
+
+  `buildCatalogPrompt()` text changes: the `series-chart` signature gains
+  `valueAxisGutter?:int(0..1024)|auto` and `maxLabels?:int(1..200)|auto`, and its `useWhen` gains "valueAxisGutter
+  (value-axis width in pixels) and maxLabels (category labels shown) take a number or auto."
+- 2cc5014: One colour vocabulary across roles. `tracker` categories take `variant`
+  (`neutral`, `brand`, `success`, `warning` or `danger`), which the host maps to the matching theme
+  colour token; the raw `color` token strings stay accepted as a deprecated alias (`variant` wins when both
+  are set, and a category with neither is neutral), so `color` is no longer required. Datasets of
+  `series-chart`, `chart`, `radar-chart`, `horizontal-bar` and `bubble-chart` take the same bounded
+  `variant`, which becomes the series colour, so one entity keeps one colour across a board; slice
+  charts (`pie`, `doughnut`, `polarArea`) colour per category and ignore it, and a dataset without one keeps the
+  automatic palette. Stored boards stay valid. Static Lit export keeps nodes that use neither a variant
+  nor a missing tracker colour and refuses the others.
+
+  `buildCatalogPrompt()` text changes: a `tracker` category's signature gains `variant?` (the `variant`
+  enum) and `color` becomes optional; the `tracker` `useWhen` now ends "each category picks a variant
+  (neutral, brand, success, warning or danger)" instead of "each category picks a theme colour token", and its example
+  uses `variant`; dataset objects of the roles above gain `variant?`; the `series-chart` `useWhen` gains
+  "A dataset variant colours a line, bar or radar series with a theme colour so one entity keeps one colour
+  across charts".
+- 863c691: A chart role that plots several datasets always keeps its legend. A role
+  declares the rule with the new `LyraGenComponent.seriesKey` (`{ property, keep, collection }`, validated
+  by `createCatalog()`), and the `series-chart`, `chart`, `donut-chart`, `radar-chart`, `horizontal-bar`
+  and `bubble-chart` roles do: with more than one dataset, `withoutLegend: true` (or a missing or false
+  `withLegend` on `chart`) is ignored at render time, so stored boards and every host show the key.
+  `validateView()` now accepts such a view with a `props.series-key` warning at the property's path, and
+  `validateView(view, catalog, { normalize: true })` repairs the value and reports the same warning. A
+  single dataset may still hide its legend, and `scatter-chart` has no legend switch, so it always
+  shows its key. A host that rewrites `withoutLegend` before validation can drop that rewrite.
+
+  `buildCatalogPrompt()` text changes for `series-chart` only: its `useWhen` gains "Several datasets
+  always keep their legend."
+- 5e6b8a8: `stat`, `kpi-row` items and `metric-row` stats accept `value` as a number
+  plus the shared `format` object, formatted in the view's locale (digit grouping, numerals, currency,
+  percent, compact, time, duration). A numeric value without a format shows as a localized decimal
+  (up to three fraction digits, so 0.1 + 0.2 reads 0.3 instead of 0.30000000000000004). When rounding
+  or compact notation hides digits, the full-precision localized value (to 12 places) fills the stat's
+  `exactValue` reveal. String values are still accepted and render as written, so stored boards keep
+  validating and rendering. `kpi-row` forwards the number and `format` to its `stat` nodes instead of
+  `String(value)`. A numeric kpi value now shows localized (`1,204,000.5`) where it showed the raw
+  number string before. Static Lit export keeps string-valued stats and rejects numeric ones, which need
+  the host locale.
+
+  Prompt changes (they invalidate cached prompts): `stat`'s `useWhen` is now "Highlight one named
+  metric with a value, unit and optional trend delta. Give value as a number (with an optional
+  format) and the reader's locale formats it; text only for values that are not numbers." (was
+  "Highlight one named metric with a readable value, unit and optional trend delta."), and its
+  example is `{"label":"Open tasks","value":12,...}` (was the string `"12"`); `kpi-row`'s `useWhen`
+  appends "Give each value as a number with an optional format, never pre-formatted text." and its
+  items gain `format`; its example now uses `1200000` with a compact format and `0.021` as a percent
+  instead of `"1.2M"` and `"2.1%"`; the `metric-row` example uses `1204` and `0.012` with a percent format
+  instead of `"1,204"` and `"12"`; `stat` gains a `format` property and `value` is `string | number`.
+- 06f5357: `validateView()` takes `keepDefective: true` and then returns `storable`: the admitted, normalized input view before block expansion, with defective subtrees kept in place, as frozen plain JSON. Validating it again with `recovery: 'isolate'` (or rendering it with `recovery="isolate"`) yields the same accepted view and `isolated` list, so server-validating hosts store and transport it instead of re-inserting isolated subtrees by hand. Its options are now named `LyraGenViewValidationOptions`.
+- 2047b4f: `lr-gen-view` exposes the read-only `acceptedView` and `surfaceState` getters: the accepted view of
+  the current surface and revision and its frozen current binding state (surface id, revision, values,
+  dirty pointers and owners). The state follows edits, resets and revision reconciliation, reflects the
+  host's `bindingState` in controlled mode, and is `undefined` while the view is empty, rejected or only
+  a streaming preview. `exportViewData()` and `createModelContext()` also accept the element (or any
+  `LyraGenViewStateSource`) alone; `createModelContext()` then defaults `catalog` to the element's, and
+  both fail with `export.state` or `model-context.state` while nothing is accepted.
+- da8f461: The `table` role's columns accept a bounded `wrap` of `wrap` or `nowrap` (the `lr-table` column
+  `wrap`), fixing. A column without its own `wrap` now keeps each value on one line
+  (`nowrap`) when it has a `format` or its rows hold only numbers (and null), so generated figures such as
+  `1 234` no longer break mid-value in a narrow panel; text and mixed columns keep the table's own
+  wrapping and an explicit `wrap` always wins. Stored boards stay valid; only the default presentation
+  of numeric and formatted columns changes. A host `prepareProperties` override that forces `nowrap`
+  on every column can be removed. The `data-grid` role is unchanged: `lr-data-grid` has no column
+  `wrap`. Static Lit export keeps the authored `wrap` but does not apply the numeric default.
+
+  `buildCatalogPrompt()` text changes for the `table` role only: its column signature gains
+  `wrap?:wrap|nowrap`.
+- 5774022: The `table` and `data-grid` roles gain the bounded members a generated panel needs.
+  `table` columns take `align` (`start` or `end`) and `priority` (`medium`
+  or `low`); the table takes `sortKey` (a column key) and `sortDir` (`asc` or `desc`) as an initial
+  sort, `emptyHeading` and `emptyDescription` for the no-rows state, and `errorHeading` and
+  `errorDescription` for the failed-load state (labels up to 256 and descriptions up to 512 characters).
+  An explicit column `align` now wins over the end alignment a styled number column gets.
+  `data-grid` takes `sortKey` (a column `field`) and `sortDir`, which the host maps to the grid's
+  controlled `sort` (an unknown column is ignored), and `errorHeading` and `errorDescription`. The
+  grid has no column `priority` or `wrap` and its empty text is slot-only, so those are not exposed.
+  All new members are optional, so stored boards stay valid.
+
+  `LyraGenComponent` gains `initialProperties`, a list of generated or host-only properties the
+  renderer assigns when the node is created or their authored value changes (all of them together),
+  then leaves to the control, so a column the reader sorts survives later renders of the view. The
+  roles above declare their sort that way; other roles keep re-applying every property on each
+  render. `createCatalog()` rejects an `initialProperties` entry that is neither a property nor a host
+  property, and `exportCatalogArtifact()` omits the member.
+
+  `buildCatalogPrompt()` text changes: the `table` role's column signature gains `align?:start|end`
+  and `priority?:medium|low`, and its props gain `sortKey?`, `sortDir?`, `emptyHeading?`,
+  `emptyDescription?`, `errorHeading?` and `errorDescription?`; the `data-grid` role's props gain
+  `sortKey?`, `sortDir?`, `errorHeading?` and `errorDescription?`, and its `useWhen` gains the
+  sentence "sortKey (a column field) and sortDir set the initial sort the reader may change;
+  errorHeading and errorDescription replace the failed-load text shown while error is true."
+- 0c27060: `formatRepairMessage()` opens a `tool-input.*`-only repair with the neutral preamble "The tool input could not be read as the expected JSON object." instead of the node-replacement one, since no node is involved. `parseToolInput()` diagnostics now carry a `hint` naming the action: send the object itself, send a smaller object within the stated limit, or send a JSON object for the member.
+- 9c05c2e: `parseToolInput()` (`provider-tools.js`) is an opt-in, bounded parser
+  for a tool-call argument that a model sent as a JSON string, optionally with up to four stray
+  trailing brackets. It never evaluates anything, requires an object, and reports
+  `tool-input.stringified` / `tool-input.trimmed` warnings or `tool-input.too-large` /
+  `tool-input.invalid` errors; validation stays strict. Hosts can drop their own detect-and-parse
+  step before `validateView()`.
+- 06adfe5: `lr-gen-view` gains a `legacy` property and attribute that brings a stored document up to today's contract before validation, like `validateView(view, catalog, { legacy: true, normalize: true })`: each role's `legacy` normalizer rewrites retired props and the normalize repairs apply (such as a hidden legend on a multi-dataset chart), so an older stored document renders instead of having those nodes isolated or rejected. It is off by default.
+- 7c19948: `lr-gen-view` fires `lr-gen-settled` (new `LyraGenSettled` detail `{ surfaceId, revision,
+  outcome }`, `LyraGenSettledOutcome`) once per committed document revision when it ends: `ready` (after `lr-gen-ready`),
+  `error` (rejected, or a load or child update failed), `interrupted` (the element was disconnected first) or `superseded`
+  (another document replaced it first). `await view.whenSettled(revision?)` resolves with the same detail, immediately for a
+  revision that already ended, and `superseded` for a lower revision that never rendered; it never rejects. Replaces polling
+  `status` and `document.revision`. Streaming `partial` previews do not settle. Existing events are unchanged.
+- a01e8e8: `validateView()` warns `visible.self-owned` (at the node's `visible`
+  path, naming the control) when a `visible` state condition reads a state path owned by a binding on
+  that node or inside its subtree, a dead end once the condition turns false. It is a warning only;
+  accepted views stay accepted.
+
+### Patch Changes
+
+- 4e9a2e4: A role whose accessible-name property is listed in `required` and that sets `accessibleName.fromAncestor` no longer fails `props.required` when a named ancestor of a listed role supplies the name; the property stays required at the root or outside such an ancestor. The signature prompt profile marks that property `@^` with one legend sentence (only when a role uses it) instead of `!`, and the exported JSON schema no longer lists it in `required`.
+- 8ed230e: `lr-gen-error` for a property-preparation failure contained by `recovery="isolate"` now reports `{ rejected: false, isolated: [nodeId] }`, matching validation-time isolation and the view's ready status, instead of `{ rejected: true, isolated: [] }`.
+- d69f5ff: With `recovery="isolate"`, the `lr-gen-view` isolation marker keeps its localized "cannot be
+  displayed" text after render; child placement no longer empties it. The text follows later revisions
+  and locale changes, and also names the marker's `group` role through `aria-label`.
+- bde834e: `parseModelContext` now accepts the `storable` form of a `keepDefective` validation result as `view`, besides the accepted view: a node the browser reports as an isolation marker matches the same id in either. The option documents that the accepted view (`validateView(...).value`) is the one to pass.
+- faf3335: `planDashboard` plans a board's desktop rows per state of its `visible` conditions: a conditional panel takes no slot while hidden, children whose conditions on one state are provably exclusive (`equals` with distinct literals, or a truthy/falsy pair) share one slot, and a `layout.last-row` warning names the state that leaves the last row unfilled (for example "when /range = year"). The what-if pattern with week and year alternatives no longer gets a false warning.
+- bb71aaa: `planDashboard` no longer reports `panel.empty` for a panel whose content carries its data in props (a bar list's `items`, a table's `rows`, any exportable data role, or a non-empty array or object property declared by the catalog).
+- b05d35f: The JSON catalog prompt spells the table and data-grid column `format` once in `shared.columnFormat` and references it with `{"$ref":"columnFormat"}`, as it already does for the shared number format; a prompt that includes both roles is about 1.9K characters shorter. Validation is unchanged.
+- 5aee4e5: `buildCatalogPrompt` and `buildRefinementPrompt` now state, for a catalog with bindable roles, that a visible condition must never hide the control that writes its state (the rule the `visible.self-owned` warning enforces). The preset prompt fixtures grow by 70 characters for the presets that include a bindable role.
+
 ## 1.8.0
 
 ### Minor Changes

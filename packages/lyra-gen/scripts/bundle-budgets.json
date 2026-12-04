@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "1.8.0",
-  "uiVersion": "35.1.0",
+  "packageVersion": "1.9.0",
+  "uiVersion": "35.2.0",
   "nodeVersion": "22.23.5",
   "esbuildVersion": "0.28.2",
   "policy": {
@@ -116,7 +116,7 @@
         "eagerJsBytes": 594628,
         "eagerJsGzipBytes": 197546,
         "lazyJsBytes": 1206098,
-        "lazyJsGzipBytes": 350838,
+        "lazyJsGzipBytes": 350864,
         "eagerCssBytes": 119209,
         "eagerCssGzipBytes": 15374,
         "lazyCssBytes": 0,
@@ -127,7 +127,7 @@
         "eagerJsBytes": 594688,
         "eagerJsGzipBytes": 197568,
         "lazyJsBytes": 1206144,
-        "lazyJsGzipBytes": 350848,
+        "lazyJsGzipBytes": 350912,
         "eagerCssBytes": 119232,
         "eagerCssGzipBytes": 15424,
         "lazyCssBytes": 0,
@@ -146,5 +146,5 @@
       ]
     }
   },
-  "basis": "undefined The 35.1.0 version stamp brings gen-view lazyJsGzipBytes to 290,830 bytes; only that exceeded ceiling advances to the next 64-byte boundary, 290,880. The lite-chart long-history input, the help icon registration and the style panel re-pick confirmation bring gen-view eagerJsBytes 236,704, gen-view eagerJsGzipBytes 77,856, gen-view lazyJsBytes 1,007,649, gen-view lazyJsGzipBytes 299,848, chat-composition eagerJsBytes 594,628, chat-composition eagerJsGzipBytes 197,546, chat-composition lazyJsBytes 1,206,098, chat-composition lazyJsGzipBytes 350,838 bytes; only these exceeded ceilings advance to the next 64-byte boundary."
+  "basis": "undefined The 35.1.0 version stamp brings gen-view lazyJsGzipBytes to 290,830 bytes; only that exceeded ceiling advances to the next 64-byte boundary, 290,880. The lite-chart long-history input, the help icon registration and the style panel re-pick confirmation bring gen-view eagerJsBytes 236,704, gen-view eagerJsGzipBytes 77,856, gen-view lazyJsBytes 1,007,649, gen-view lazyJsGzipBytes 299,848, chat-composition eagerJsBytes 594,628, chat-composition eagerJsGzipBytes 197,546, chat-composition lazyJsBytes 1,206,098, chat-composition lazyJsGzipBytes 350,838 bytes; only these exceeded ceilings advance to the next 64-byte boundary. The 35.2.0 version stamp brings chat-composition lazyJsGzipBytes 350,864 bytes; only these exceeded ceilings advance to the next 64-byte boundary."
 }
