@@ -24155,7 +24155,7 @@ absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,
-`--lr-context-meter-legend-item-selected-background` (a colour; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-bg` (a colour; unset leaves it unfilled) and
 `--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
 styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
@@ -41180,7 +41180,10 @@ that changes nothing emits nothing. The child controls' own `lr-change`, `lr-inp
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
-from it. A control in `slot="language"` keeps its own events instead.
+from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail: LyraStylePanelErrorDetail`,
+`{ axis, value, error }`, non-cancelable) — an optional look, surface, density or accent stylesheet
+the user picked failed to load, so the control returned to the previous choice; `value` is the
+picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 
@@ -51193,6 +51196,10 @@ rendered point in two-dimensional screen space; an exact distance tie retains th
 target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
+- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, `{ zoomed, range? }`) — a user zoom or reset
+  proposes a new x window while `zoomable` is set; `range: { startIndex, endIndex }` holds inclusive
+  original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
+  a controlling host can apply the window itself.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
   `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
   and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.

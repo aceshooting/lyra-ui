@@ -42899,7 +42899,7 @@
             "default": 0
           },
           {
-            "name": "--lr-context-meter-legend-item-selected-background",
+            "name": "--lr-context-meter-legend-item-selected-bg",
             "deprecated": null,
             "hasDefault": false
           },
