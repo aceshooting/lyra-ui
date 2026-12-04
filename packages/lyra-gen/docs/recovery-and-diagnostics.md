@@ -112,6 +112,19 @@ and follows later revisions and locale changes; unaffected nodes keep their stat
 actions, and no action is emitted for a marker. A chat island whose defects were contained stays
 `ready` and lists them in `LyraGenChatIsland.isolated`.
 
+An accepted view with contained components still emits `lr-gen-error` with the warnings, so
+failure-category callbacks keep firing. Its detail tells it apart from a failure: `rejected` is
+`false` and `isolated` lists the replaced node ids, while a rejected view or state, a failed load or a
+refused action carries `rejected: true` and an empty `isolated`. Check `detail.rejected` (or
+`status`) before treating `lr-gen-error` as a failure:
+
+```ts
+view.addEventListener('lr-gen-error', event => {
+  if (!event.detail.rejected) reportContained(event.detail.isolated);
+  else showFailure(event.detail.diagnostics);
+});
+```
+
 An isolated view is accepted again only as the very object that was returned; a JSON copy carries the
 reserved type and is rejected. Persist the original input and isolate again when loading.
 

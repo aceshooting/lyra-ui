@@ -848,6 +848,7 @@
       "profile": "supported",
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
+        "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
         "LyraGenQueryProvider": "gen-view.class.d.ts#LyraGenQueryProvider",
         "LyraGenQueryRequest": "gen-view.class.d.ts#LyraGenQueryRequest",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
@@ -866,6 +867,7 @@
       "profile": "supported",
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
+        "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
         "LyraGenStateChange": "gen-view.class.d.ts#LyraGenStateChange",
         "LyraGenViewElement": "gen-view.class.d.ts#LyraGenViewElement",
@@ -2839,6 +2841,10 @@
       "hash": "398e036434d14d46631394d029fe6b66a4c7fc8c2cc213c630d1d64198637b33",
       "profile": "supported"
     },
+    "gen-view.class.d.ts#LyraGenErrorDetail": {
+      "hash": "e3adc389a03f6bb2c7de2b86da9a62bcc33cf983634036e57744ad5ef60f9b05",
+      "profile": "supported"
+    },
     "gen-view.class.d.ts#LyraGenQueryProvider": {
       "hash": "12239d54fb743940850937e33fc3dd1f75f3d2aa096bb20369aa0922122c0673",
       "profile": "supported"
@@ -2860,7 +2866,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
-      "hash": "c7cfc2e1a0ad671905b3472058298bddf24a52d6852a080f709732445a27019a",
+      "hash": "66f83f80c821ad3644aa2859cbcf803a910fc2cb7db3d3025d3cca6622e6fb03",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewStatus": {
@@ -2868,7 +2874,7 @@
       "profile": "supported"
     },
     "gen-view.d.ts#global": {
-      "hash": "523272246cf0358e811528b5e89768cb926c07b230e22323b2640ad4a0b5c2e7",
+      "hash": "6af18151ea59398d430204b9a8c21ea5297381d7dea8f6053f625da4b9b40c43",
       "profile": "supported"
     },
     "index.d.ts#global": {

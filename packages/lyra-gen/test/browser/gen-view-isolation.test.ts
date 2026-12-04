@@ -113,6 +113,34 @@ describe('generated view error isolation', () => {
     await expect(host).to.be.accessible();
   });
 
+  it('marks lr-gen-error for an accepted view with isolated components apart from a rejection', async () => {
+    type ErrorDetail = { diagnostics: readonly { severity: string }[]; rejected: boolean; isolated: readonly string[] };
+    const details: ErrorDetail[] = [];
+    const host = document.createElement('lr-gen-view') as LyraGenViewElement;
+    host.addEventListener('lr-gen-error', event => details.push((event as CustomEvent<ErrorDetail>).detail));
+    const categories: string[] = [];
+    host.failureCategories = found => { categories.push(...found); };
+    host.catalog = catalog;
+    host.recovery = 'isolate';
+    host.document = view(0);
+    const parent = await fixture<HTMLElement>(html`<div></div>`);
+    parent.append(host);
+    await settled(host);
+    expect(host.status).to.equal('ready');
+    expect(details.length).to.equal(1);
+    expect(details[0]!.rejected).to.equal(false);
+    expect(details[0]!.isolated).to.deep.equal(['broken']);
+    expect(details[0]!.diagnostics.every(diagnostic => diagnostic.severity === 'warning')).to.equal(true);
+    expect(categories.length > 0).to.equal(true);
+    host.recovery = 'strict';
+    host.document = view(1);
+    await settled(host);
+    expect(host.status).to.equal('error');
+    expect(details.length).to.equal(2);
+    expect(details[1]!.rejected).to.equal(true);
+    expect(details[1]!.isolated).to.deep.equal([]);
+  });
+
   it('renders an isolated document that a host persisted and re-validated, even under strict recovery', async () => {
     const checked = validateView(view(0), catalog, { recovery: 'isolate' });
     expect(checked.ok && checked.isolated?.length).to.equal(1);

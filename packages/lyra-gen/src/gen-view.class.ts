@@ -50,7 +50,19 @@ export interface LyraGenViewEventMap {
   'lr-gen-action': CustomEvent<LyraGenAction>;
   'lr-gen-ready': CustomEvent<LyraGenReady>;
   'lr-gen-state-change': CustomEvent<LyraGenStateChange>;
-  'lr-gen-error': CustomEvent<{ readonly diagnostics: readonly LyraGenDiagnostic[] }>;
+  'lr-gen-error': CustomEvent<LyraGenErrorDetail>;
+}
+/**
+ * `lr-gen-error` detail. `rejected` is `false` only for an accepted view whose component-local defects
+ * were contained by `recovery="isolate"`: it renders, `isolated` lists the replaced node ids and the
+ * diagnostics are warnings. Check `rejected` (or `status`) before treating the event as a failure.
+ */
+export interface LyraGenErrorDetail {
+  readonly diagnostics: readonly LyraGenDiagnostic[];
+  /** `true` for a rejected view or state, a failed load or a refused action. */
+  readonly rejected: boolean;
+  /** Ids of the nodes replaced by isolation markers; empty when `rejected` is `true`. */
+  readonly isolated: readonly string[];
 }
 interface RenderedNode {
   node: LyraGenNode;
@@ -211,7 +223,7 @@ const RENDER_SLICE_MS = 4;
  * @event {CustomEvent<LyraGenReady>} lr-gen-ready - Once per successfully rendered surface revision, after child updates settle; `changes` lists the node ids added, changed or removed since the previous ready revision of the same surface.
  * @event {CustomEvent<LyraGenAction>} lr-gen-action - A validated host action request; no work is executed.
  * @event {CustomEvent<LyraGenStateChange>} lr-gen-state-change - User edit or reset proposal, including complete bound values.
- * @event {CustomEvent<{diagnostics: readonly LyraGenDiagnostic[]}>} lr-gen-error - Validation, loading, or action failure.
+ * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for an accepted view whose `isolated` node ids were contained by `recovery="isolate"` (`rejected: false`); check `rejected` before treating it as a failure.
  * @cssprop [--lr-gen-heading-font-size=var(--lr-font-size-lg)] - Generated heading size.
  * @cssprop [--lr-gen-heading-font-weight=var(--lr-font-weight-semibold)] - Generated heading weight.
  * @cssprop [--lr-gen-heading-margin=0] - Generated heading margin.
@@ -461,7 +473,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.invalid = false; return; }
       const result = validateCanonicalView(this.viewSource, this.catalog, { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' : 'strict' });
       if (!result.ok) { this.rejectView(result.diagnostics); return; }
-      if (result.isolated?.length && result.diagnostics.length) this.emitError(result.diagnostics);
+      if (result.isolated?.length && result.diagnostics.length) this.emitError(result.diagnostics, Object.freeze(result.isolated.map(isolation => isolation.nodeId)));
       const previous = this.accepted;
       const preview = this.previewing;
       this.previewNodes = new Set(preview ? this.partial!.partialNodes : []);
@@ -886,9 +898,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     }
   }
 
-  private emitError(diagnostics: readonly LyraGenDiagnostic[]): void {
+  /** `isolated` is given only for an accepted view with contained components, which is not a rejection. */
+  private emitError(diagnostics: readonly LyraGenDiagnostic[], isolated?: readonly string[]): void {
     notifyFailureCategories(diagnostics, this.failureCategories);
-    this.emit('lr-gen-error', { diagnostics });
+    this.emit('lr-gen-error', { diagnostics, rejected: isolated === undefined, isolated: isolated ?? Object.freeze([]) });
   }
 
   private rejectView(diagnostics: readonly LyraGenDiagnostic[]): void {

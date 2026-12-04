@@ -270,7 +270,9 @@ runtime hard limits.
 
 The view emits `lr-gen-action` with `{ surfaceId, nodeId, revision, name, payload }`,
 `lr-gen-state-change` with `{ surfaceId, revision, nodeId, values, dirty }`, and `lr-gen-error`
-with `{ diagnostics }`. Rendering never performs the application's action. `reset()` resets the
+with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for an accepted view whose
+`isolated` node ids were contained by `recovery="isolate"` (warnings), so check it before treating
+the event as a failure. Rendering never performs the application's action. `reset()` resets the
 rendered native form state. Preserve surface and node identities when replacing a view so retained
 state belongs to the same logical controls.
 
