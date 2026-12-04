@@ -132,9 +132,11 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  * @event lr-clear - The built-in clear button cleared a text/search value, after the input/change events.
  * @event lr-input-settled - Fires once, `debounce` ms after the last keystroke, alongside the
  *   per-keystroke `input`/`lr-input` pair (which keep firing on every edit). `detail: { value }`,
- *   non-cancelable. A pending debounce is flushed immediately on `change`/Enter/blur, and cancelled
- *   with no stray settle on disconnect, the built-in clear button, and a programmatic `value`
- *   write that actually changes the value -- a same-value write (e.g. the controlled-input pattern
+ *   non-cancelable. A pending debounce is flushed immediately by a native commit (the native
+ *   `change`, Enter or blur), while each on-screen `keypad` tap feeds it like a keystroke and
+ *   settles after the debounce, though the tap also fires `change`. It is cancelled with no stray
+ *   settle on disconnect, the built-in clear button, and a programmatic `value` write that actually
+ *   changes the value -- a same-value write (e.g. the controlled-input pattern
  *   of a framework re-binding `value` from the state its own handler just set) leaves the pending
  *   debounce armed instead of silently defeating it. Never fires while `debounce` is unset, `0`, or
  *   non-finite.
@@ -358,7 +360,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  coalescing a burst of rapid edits into a single downstream commit -- the same predicate and
    *  `DebounceController` primitive `<lr-filter-bar>`'s own per-filter `debounce` uses. Omitted,
    *  `0`, or a non-finite value means no debounce at all: `input`/`lr-input` keep firing per keystroke, and `lr-input-settled` never fires. A pending debounce is
-   *  flushed immediately by `change`/Enter/blur (so a blur never drops the last keystroke) and
+   *  flushed immediately by a native commit -- the native `change`, Enter or blur (so a blur never
+   *  drops the last keystroke) -- while each on-screen `keypad` tap feeds it like a keystroke, so
+   *  rapid taps settle once after the debounce even though every tap also fires `change`. It is
    *  cancelled with no stray settle by disconnection, the built-in clear button, and a
    *  programmatic `value` write that changes the value -- a same-value write does not disturb it. */
   @property({ converter: blankNumberConverter(undefined) }) debounce?: number;
