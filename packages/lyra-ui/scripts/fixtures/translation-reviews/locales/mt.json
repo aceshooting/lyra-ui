@@ -2,12 +2,12 @@
   "locale": "mt",
   "direction": "ltr",
   "source": {
-    "keyCount": 1953,
-    "sha256": "sha256:1d4d84868a481bd2bca5d97e8b915e25526aaf72bf4881bdbc5ea1dd99c11c8f"
+    "keyCount": 1956,
+    "sha256": "sha256:9f9454c825e05e9b60750450efc82b12b4f7bc380fc41d2539939761b48706c3"
   },
   "catalog": {
-    "keyCount": 1953,
-    "sha256": "sha256:128765347c17bc9471d14669c66510c236e5854f1cbde95843b32410dfb8022a"
+    "keyCount": 1956,
+    "sha256": "sha256:2e6ac547193765878325fff4429dfdac256cbe372b8effda3841e4cd80349fe1"
   },
   "translator": {
     "status": "complete-original",

@@ -2,12 +2,12 @@
   "locale": "sd",
   "direction": "rtl",
   "source": {
-    "keyCount": 1953,
-    "sha256": "sha256:1d4d84868a481bd2bca5d97e8b915e25526aaf72bf4881bdbc5ea1dd99c11c8f"
+    "keyCount": 1956,
+    "sha256": "sha256:9f9454c825e05e9b60750450efc82b12b4f7bc380fc41d2539939761b48706c3"
   },
   "catalog": {
-    "keyCount": 1953,
-    "sha256": "sha256:c1b35db72b39fe1e2d65e1a9366338e3f2cbe7448e171021fd88cdc91b650efa"
+    "keyCount": 1956,
+    "sha256": "sha256:c18cd9163b319fcd9d03676ccebbbf910122522fd2dde830fc3a00469298614c"
   },
   "translator": {
     "status": "complete-original",
