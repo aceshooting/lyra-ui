@@ -1179,7 +1179,9 @@ rendered category at a time (Shift+Home/End reach the window's ends) and Enter a
 cancels a pending selection. The arrows follow the painted order: category plots keep
 left-to-right order under RTL, so ArrowRight always moves right. Double-click on the plot, Escape,
 the `reset-zoom-button` part or `resetZoom()` restore the full range; a mouse release that ends a
-drag never activates the mark under it.
+drag never activates the mark under it. A `zoomable` or `with-overview` chart reserves a row of
+`--lr-icon-button-size` above the plot, where the `reset-zoom-button` sits at the plot's inline end
+(one line, ellipsized), so the control never covers marks and showing it never moves the plot.
 
 `xRange: LyraChartCategoryRange | null = null` (property only) is the applied window in inclusive
 original category indexes, `{ startIndex, endIndex }`. Assign it to set or restore a window; the
@@ -1243,7 +1245,10 @@ line category plots, aligned with the plot area and kept left-to-right under RTL
 `aria-valuetext` is the category label and the window's is the `liteChartZoomRange` sentence.
 ArrowLeft/ArrowRight (and Up/Down) move by one category, PageUp/PageDown by a tenth of the range,
 Home/End to the limits; the window slider pans with a fixed width. Drag a handle to resize, drag the
-window to pan, or press the track to centre the window there. It works without `zoomable` (which
+window to pan, or press the track to centre the window there. A window narrower than one and a
+half hit targets pushes the two handles apart around its middle (inside the strip), so each handle
+and the window body stay separately grabbable; the window, slider values and keys keep the exact
+categories, and a handle drag moves relative to the press. It works without `zoomable` (which
 gates only the plot gestures), never animates, and paints in system colors under forced colors.
 Theme it with `--lr-lite-chart-overview-window-fill`, `--lr-lite-chart-overview-window-border-color`
 and `--lr-lite-chart-overview-line-color`.

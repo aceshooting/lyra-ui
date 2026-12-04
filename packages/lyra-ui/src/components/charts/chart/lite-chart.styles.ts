@@ -357,10 +357,15 @@ export const styles = css`
     stroke-width: var(--lr-border-width-medium);
     forced-color-adjust: none;
   }
+  /* The reset control sits in a row the plot reserves above itself (see data-zoom-chrome below), at
+     the plot's inline end, so it never covers a mark. One line; a long label ellipsizes. */
   [part='reset-zoom-button'] {
-    position: absolute;
-    inset-block-start: var(--lr-space-xs);
-    inset-inline-end: var(--lr-space-xs);
+    grid-area: plot;
+    align-self: start;
+    justify-self: end;
+    position: relative;
+    box-sizing: border-box;
+    block-size: var(--lr-icon-button-size);
     font: inherit;
     font-size: var(--lr-font-size-xs);
     padding: var(--lr-size-0-15rem) var(--lr-size-0-5rem);
@@ -372,11 +377,15 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    max-inline-size: calc(100% - var(--lr-space-xs) - var(--lr-space-xs));
-    white-space: normal;
-    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+    white-space: nowrap;
     cursor: pointer;
     transition: var(--lr-transition-interactive);
+  }
+  [part='reset-zoom-button'] > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   [part='reset-zoom-button']:hover {
     background: var(--lr-chart-reset-zoom-button-hover-bg, var(--lr-color-brand-quiet));
@@ -394,13 +403,23 @@ export const styles = css`
      reserves for it, so it sits below the plot in every legend layout without a new grid row. It is
      sized and offset in plot pixels and painted left-to-right like the category plot, so it keeps
      the plot's order under RTL. Nothing in it animates. */
+  [part='base'] {
+    --_lr-lite-chart-overview-space: calc(0px);
+    --_lr-lite-chart-reset-space: calc(0px);
+  }
   [part='base'][data-overview] {
     --_lr-lite-chart-overview-space: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
   }
-  [part='base'][data-overview] > svg {
-    margin-block-end: var(--_lr-lite-chart-overview-space);
-    /* A filled chart hands the strip its room instead of overflowing; elsewhere this nets to zero. */
-    block-size: calc(var(--_lr-fill-stretch, calc(var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))) + var(--_lr-lite-chart-overview-space))) - var(--_lr-lite-chart-overview-space));
+  /* A chart that can zoom reserves the reset control's row above the plot whether or not it is
+     zoomed, so showing the control never moves the plot. */
+  [part='base'][data-zoom-chrome] {
+    --_lr-lite-chart-reset-space: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
+  }
+  [part='base']:is([data-overview], [data-zoom-chrome]) > svg {
+    margin-block: var(--_lr-lite-chart-reset-space) var(--_lr-lite-chart-overview-space);
+    /* A filled chart hands the strip and the row their room instead of overflowing; elsewhere this
+       nets to zero. */
+    block-size: calc(var(--_lr-fill-stretch, calc(var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))) + var(--_lr-lite-chart-overview-space) + var(--_lr-lite-chart-reset-space))) - var(--_lr-lite-chart-overview-space) - var(--_lr-lite-chart-reset-space));
   }
   [part='overview'] {
     grid-area: plot;

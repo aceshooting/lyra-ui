@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { sendKeys, setViewport } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-lite-chart.js';
@@ -14,6 +15,10 @@ const range = (chart: LyraLiteChart) => chart.xRange ? [chart.xRange.startIndex,
 const categories = (count: number) => Array.from({ length: count }, (_, index) => `C${index}`);
 const series = (count: number, label = 'Load'): LyraLiteChartSeries => ({ label, data: Array.from({ length: count }, (_, index) => index) });
 const text = (node: Element | null) => node?.textContent?.trim() ?? '';
+const centre = (node: Element): [number, number] => {
+  const rect = node.getBoundingClientRect();
+  return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+};
 
 const FIRST_KEPT = 'Some chart data was omitted because an input limit was reached: the last entries were dropped. Provide a smaller or pre-aggregated dataset to represent the omitted values.';
 const NEWEST_KEPT = 'Some chart data was omitted because an input limit was reached: the earliest entries were dropped. Provide a smaller or pre-aggregated dataset to represent the omitted values.';
@@ -123,5 +128,92 @@ describe('lr-lite-chart sampling notice while zoomable', () => {
     const notice = part(chart, 'data-truncation')!;
     expect(text(notice)).to.equal('The chart and its generated data table show a sample of up to 1,000 records. Provide a custom data table to access all chart data.');
     expect(notice.hasAttribute('data-hint')).to.equal(false);
+  });
+});
+
+describe('lr-lite-chart zoom chrome layout', () => {
+  // The consumer layout is 1440px wide; hit tests and pointer input need it inside the viewport.
+  before(async () => setViewport({ width: 1600, height: 1000 }));
+  const overlaps = (a: DOMRect, b: DOMRect) =>
+    a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`keeps the reset control out of the plot area (${dir})`, async () => {
+      const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart dir=${dir} zoomable with-overview type="bar" style="width:1440px"
+        .labels=${categories(2_000)} .datasets=${[series(2_000)]} .defaultWindow=${{ last: 720 }}></lr-lite-chart>`);
+      const svg = root(chart).querySelector('svg')!;
+      const before = svg.getBoundingClientRect();
+      chart.xRange = { startIndex: 1_000, endIndex: 1_047 };
+      await chart.updateComplete;
+      await waitUntil(() => part(chart, 'reset-zoom-button') !== null);
+      const button = part(chart, 'reset-zoom-button')!.getBoundingClientRect();
+      const plot = svg.getBoundingClientRect();
+      // Showing the control does not move or shrink the plot.
+      expect(plot.top).to.be.closeTo(before.top, 0.5);
+      expect(plot.height).to.be.closeTo(before.height, 0.5);
+      expect(overlaps(button, plot)).to.equal(false);
+      for (const bar of [...root(chart).querySelectorAll('[part~="bar"]')].slice(-3)) {
+        expect(overlaps(button, bar.getBoundingClientRect())).to.equal(false);
+      }
+      expect(button.height).to.be.at.least(24);
+      const host = chart.getBoundingClientRect();
+      if (dir === 'ltr') expect(button.right).to.be.closeTo(Math.min(host.right, plot.right), 1);
+      else expect(button.left).to.be.closeTo(Math.max(host.left, plot.left), 1);
+    });
+  }
+
+  it('reserves no row on a chart that cannot zoom', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" style="width:400px"
+      .labels=${categories(10)} .datasets=${[series(10)]}></lr-lite-chart>`);
+    const base = part(chart, 'base')!;
+    const svg = root(chart).querySelector('svg')!;
+    expect(svg.getBoundingClientRect().top).to.be.closeTo(base.getBoundingClientRect().top, 0.5);
+  });
+
+  it('keeps both overview handles and the window separately grabbable on a narrow window', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart with-overview type="line" style="width:1440px"
+      .labels=${categories(6_000)} .datasets=${[series(6_000)]} .xRange=${{ startIndex: 3_000, endIndex: 3_059 }}></lr-lite-chart>`);
+    // Wait for the measured plot width, not the pre-measurement geometry.
+    await waitUntil(() => (part(chart, 'overview')?.getBoundingClientRect().width ?? 0) > 1_000);
+    const start = part(chart, 'overview-handle-start')!;
+    const end = part(chart, 'overview-handle-end')!;
+    const band = root(chart).querySelector<HTMLElement>('[part="overview-window"]')!;
+    for (const node of [start, end, band]) {
+      const [x, y] = centre(node);
+      expect(root(chart).elementFromPoint(x, y) === node, node.getAttribute('part')!).to.equal(true);
+    }
+    const [sx, sy] = centre(start);
+    const strip = part(chart, 'overview')!.getBoundingClientRect();
+    try {
+      await sendMouse({ type: 'move', position: [Math.round(sx), Math.round(sy)] });
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'move', position: [Math.round(sx - strip.width * 0.05), Math.round(sy)] });
+      await sendMouse({ type: 'move', position: [Math.round(sx - strip.width * 0.1), Math.round(sy)] });
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+    }
+    await waitUntil(() => (range(chart)?.[0] ?? 3_000) < 2_500);
+    expect(range(chart)?.[1]).to.equal(3_059);
+    expect(range(chart)?.[0]).to.be.closeTo(2_400, 10);
+    await focusByKeyboard(end);
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => range(chart)?.[1] === 3_060);
+  });
+
+  it('keeps the handles apart at either end of the strip', async () => {
+    for (const window of [{ startIndex: 0, endIndex: 59 }, { startIndex: 5_940, endIndex: 5_999 }]) {
+      const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart with-overview type="line" style="width:1440px"
+        .labels=${categories(6_000)} .datasets=${[series(6_000)]} .xRange=${window}></lr-lite-chart>`);
+      // Wait for the measured plot width, not the pre-measurement geometry.
+    await waitUntil(() => (part(chart, 'overview')?.getBoundingClientRect().width ?? 0) > 1_000);
+      const strip = part(chart, 'overview')!.getBoundingClientRect();
+      for (const name of ['overview-handle-start', 'overview-handle-end']) {
+        const node = part(chart, name)!;
+        const [x, y] = centre(node);
+        expect(x).to.be.within(strip.left - 0.5, strip.right + 0.5);
+        expect(root(chart).elementFromPoint(x, y) === node, name).to.equal(true);
+      }
+    }
   });
 });

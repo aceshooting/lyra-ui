@@ -583,8 +583,8 @@ export interface LyraLiteChartEventMap {
  * range) that `xRange = null`, reset, double-click and Escape show; `follow-latest` slides a window
  * ending on the newest category along with appended data. `with-overview` adds a strip under the
  * plot with a whole-range sparkline and start, window and end sliders. Either mode admits a long
- * history (200,000 labels and values per series; see `datasets`) and phrases a sampled window's
- * notice as a zoom hint.
+ * history (200,000 labels and values per series; see `datasets`), reserves a row above the plot for
+ * the reset control, and phrases a sampled window's notice as a zoom hint.
  *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category. Detail carries
@@ -606,7 +606,8 @@ export interface LyraLiteChartEventMap {
  *   `range: { startIndex, endIndex }` in inclusive original category indexes while zoomed (the
  *   same shape as `lr-chart`'s category zoom). Cancelable: `preventDefault()` keeps `xRange`
  *   unchanged so a controlling host can apply the window itself.
- * @csspart reset-zoom-button - The control that restores the full x range, shown while zoomed.
+ * @csspart reset-zoom-button - The control that restores the full x range, shown while zoomed, in
+ *   the row reserved above the plot.
  * @csspart zoom-selection - The decorative band over the category range being selected.
  * @csspart zoom-range - The sentence stating the zoomed window, in the data alternative.
  * @csspart overview - The `with-overview` strip under the plot.
@@ -1883,14 +1884,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!drag || event.pointerId !== drag.pointerId) return;
     event.preventDefault();
     const count = this.recordCount();
-    const at = Math.round((event.clientX - drag.rect.left) / drag.rect.width * count);
+    // Relative to the press, so a handle pushed out beside a narrow window does not jump to the pointer.
+    const shift = Math.round((event.clientX - drag.clientX) / drag.rect.width * count);
     if (drag.control === 'start') {
-      this.proposeZoomWindow(Math.min(drag.end - 1, Math.max(0, at)), drag.end, false);
+      this.proposeZoomWindow(Math.min(drag.end - 1, Math.max(0, drag.start + shift)), drag.end, false);
     } else if (drag.control === 'end') {
-      this.proposeZoomWindow(drag.start, Math.min(count - 1, Math.max(drag.start + 1, at - 1)), false);
+      this.proposeZoomWindow(drag.start, Math.min(count - 1, Math.max(drag.start + 1, drag.end + shift)), false);
     } else {
       const width = drag.end - drag.start;
-      const shift = Math.round((event.clientX - drag.clientX) / drag.rect.width * count);
       const start = Math.min(count - 1 - width, Math.max(0, drag.start + shift));
       this.proposeZoomWindow(start, start + width, false);
     }
@@ -1906,6 +1907,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
     const width = shown.end - shown.start;
     const percent = (value: number) => `${(value / count) * 100}%`;
+    // The handles keep one and a half hit targets between their centres: a narrower window pushes
+    // them apart around its middle (inside the strip), so each stays separately grabbable and the
+    // window's own middle stays free to drag. The window itself, the slider values and the keyboard
+    // keep the exact categories.
+    const middle = percent((shown.start + shown.end + 1) / 2);
+    const startLeft = `clamp(0%, min(${percent(shown.start)}, ${middle} - var(--lr-icon-button-size) * 0.75), 100% - var(--lr-icon-button-size) * 1.5)`;
+    const endLeft = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(shown.end + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
     const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
     const series = this.recordSample().seriesIndexes.map(index => this.displayDatasets[index]?.data ?? []);
     let lo = Number.POSITIVE_INFINITY;
@@ -1958,7 +1966,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         aria-valuemax=${shown.end - 1}
         aria-valuenow=${shown.start}
         aria-valuetext=${this.zoomLabel(shown.start)}
-        style=${styleMap({ left: percent(shown.start) })}
+        style=${styleMap({ left: startLeft })}
         @keydown=${(event: KeyboardEvent) => this.overviewKeyDown(event, 'start')}
       ></div>
       <!-- hit-area-exempt: the window's painted width is the data window it represents; the two
@@ -1984,7 +1992,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         aria-valuemax=${count - 1}
         aria-valuenow=${shown.end}
         aria-valuetext=${this.zoomLabel(shown.end)}
-        style=${styleMap({ left: percent(shown.end + 1) })}
+        style=${styleMap({ left: endLeft })}
         @keydown=${(event: KeyboardEvent) => this.overviewKeyDown(event, 'end')}
       ></div>
     </div>`;
@@ -4798,6 +4806,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           : nothing}
         ?data-table-toggle=${this.dataTableToggle}
         ?data-overview=${overview !== nothing}
+        ?data-zoom-chrome=${(this.zoomable || this.withOverview) && this.zoomSupported}
         @keydown=${this.onZoomKeyDown}
       >
         <svg
@@ -4822,7 +4831,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${plot.content}
         </svg>
         ${overview}
-        ${resettable ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>${this.localize('resetZoom')}</button>` : nothing}
+        ${resettable ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}><span>${this.localize('resetZoom')}</span></button>` : nothing}
         ${this.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.comparisonOutputId}></output>` : nothing}
         <lr-live-region part="live-region"></lr-live-region>
         ${this.preparedDescription()
