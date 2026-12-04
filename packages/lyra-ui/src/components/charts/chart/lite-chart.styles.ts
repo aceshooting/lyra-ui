@@ -1,4 +1,4 @@
-import { activeFill, focusRing, focusRingShorthand, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingShorthand, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { chartDataTableStyles, chartLegendButtonStyles, chartLegendPositionStyles } from './chart-surface.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
@@ -331,5 +331,65 @@ export const styles = css`
   }
   [part='data-table-toggle']:focus-visible {
     ${focusRingShorthand}
+  }
+  /* Zoom: horizontal touch drags select a range while vertical drags keep scrolling the page. */
+  svg[data-zoomable] {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* The selection band follows the pointer or keys directly, so it never animates. */
+  [part='zoom-selection'] {
+    fill: var(--lr-lite-chart-zoom-selection-fill, color-mix(in srgb, var(--lr-color-brand) 18%, transparent));
+    stroke: var(--lr-lite-chart-zoom-selection-border-color, var(--lr-color-brand));
+    stroke-width: var(--lr-border-width-thin);
+    pointer-events: none;
+    transition: none;
+  }
+  :where(svg[data-forced-colors]) [part='zoom-selection'] {
+    fill: Highlight;
+    fill-opacity: 0.25;
+    stroke: Highlight;
+    stroke-width: var(--lr-border-width-medium);
+    forced-color-adjust: none;
+  }
+  [part='reset-zoom-button'] {
+    position: absolute;
+    inset-block-start: var(--lr-space-xs);
+    inset-inline-end: var(--lr-space-xs);
+    font: inherit;
+    font-size: var(--lr-font-size-xs);
+    padding: var(--lr-size-0-15rem) var(--lr-size-0-5rem);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    ${iconHitTarget}
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-inline-size: calc(100% - var(--lr-space-xs) - var(--lr-space-xs));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: var(--lr-transition-interactive);
+  }
+  [part='reset-zoom-button']:hover {
+    background: var(--lr-chart-reset-zoom-button-hover-bg, var(--lr-color-brand-quiet));
+  }
+  [part='reset-zoom-button']:active {
+    background: var(
+      --lr-chart-reset-zoom-button-active-bg,
+      ${activeFill('var(--lr-color-brand-quiet)')}
+    );
+  }
+  [part='reset-zoom-button']:focus-visible {
+    ${focusRing}
+  }
+  [part='zoom-range'] {
+    margin: 0;
+    padding-block: var(--lr-space-2xs);
+    font-size: var(--lr-font-size-sm);
+    color: var(--lr-color-text-quiet);
   }
 `;

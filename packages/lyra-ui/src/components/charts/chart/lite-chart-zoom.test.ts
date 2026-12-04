@@ -1,0 +1,294 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
+import '../../lr-lite-chart.js';
+import type { LyraLiteChart, LyraLiteChartZoomDetail } from './lite-chart.class.js';
+
+const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon 2', 'Tue 2', 'Wed 2'];
+const datasets = [
+  { label: 'Intake', data: [4, 6, 3, 9, 30, 7, 5, 6, 4, 2] },
+  { label: 'Resolved', data: [3, 5, 4, 7, 12, 8, 6, 5, 3, 2] },
+];
+
+function root(chart: LyraLiteChart): ShadowRoot {
+  return chart.shadowRoot!;
+}
+
+function pointIndexes(chart: LyraLiteChart): number[] {
+  return [...new Set([...root(chart).querySelectorAll('[part="point"]')].map(node => Number(node.getAttribute('data-index'))))];
+}
+
+function centerOfIndex(chart: LyraLiteChart, index: number): [number, number] {
+  const point = root(chart).querySelector(`[part="point"][data-dataset-index="0"][data-index="${index}"]`)!;
+  const rect = point.getBoundingClientRect();
+  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
+}
+
+function tableRowLabels(chart: LyraLiteChart): string[] {
+  return [...root(chart).querySelectorAll('[part="table"] tbody tr')].map(row => row.querySelector('th, td')?.textContent?.trim() ?? '');
+}
+
+async function drag(chart: LyraLiteChart, from: number, to: number): Promise<void> {
+  const [x0, y] = centerOfIndex(chart, from);
+  const [x1] = centerOfIndex(chart, to);
+  try {
+    await sendMouse({ type: 'move', position: [x0, y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [Math.round((x0 + x1) / 2), y] });
+    await sendMouse({ type: 'move', position: [x1, y] });
+    await sendMouse({ type: 'up' });
+  } finally {
+    await resetMouse();
+  }
+}
+
+async function lineChart(template = html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+  .labels=${labels} .datasets=${datasets}></lr-lite-chart>`): Promise<LyraLiteChart> {
+  const chart = await fixture<LyraLiteChart>(template);
+  await waitUntil(() => pointIndexes(chart).length === labels.length);
+  return chart;
+}
+
+describe('lr-lite-chart x zoom', () => {
+  it('leaves drags inert and renders no zoom chrome while zoomable is unset', async () => {
+    const events: Event[] = [];
+    const chart = await lineChart(html`<lr-lite-chart type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: Event) => events.push(event)}></lr-lite-chart>`);
+    await drag(chart, 2, 5);
+    expect(events.length).to.equal(0);
+    expect(chart.xRange).to.equal(null);
+    expect(pointIndexes(chart).length).to.equal(labels.length);
+    expect(root(chart).querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+    expect(root(chart).querySelector('[part="zoom-range"]') === null).to.equal(true);
+  });
+
+  it('zooms the category window to a pointer drag and restores it on double-click', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    const activations: Event[] = [];
+    chart.addEventListener('lr-point-activate', event => activations.push(event));
+    await drag(chart, 2, 5);
+    await waitUntil(() => details.length === 1);
+    expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 2, endIndex: 5 } });
+    expect(chart.xRange).to.deep.equal({ startIndex: 2, endIndex: 5 });
+    await chart.updateComplete;
+    expect(pointIndexes(chart)).to.deep.equal([2, 3, 4, 5]);
+    // The drag ended on a mark, but the gesture is a selection and never activates that mark.
+    expect(activations.length).to.equal(0);
+    // The zoomed window spans the whole plot instead of a quarter of it.
+    const left = centerOfIndex(chart, 2)[0];
+    const right = centerOfIndex(chart, 5)[0];
+    expect(right - left).to.be.greaterThan(400);
+    expect(tableRowLabels(chart)).to.deep.equal(['Wed', 'Thu', 'Fri', 'Sat']);
+    expect(root(chart).querySelector('[part="zoom-range"]')?.textContent?.trim()).to.equal('Showing Wed to Sat');
+    expect(root(chart).querySelector('[part="reset-zoom-button"]')?.textContent?.trim()).to.equal('Reset zoom');
+    await waitUntil(() => sinkTexts().includes('Showing Wed to Sat'));
+    await expect(chart).to.be.accessible();
+
+    const [x, y] = centerOfIndex(chart, 3);
+    try {
+      await sendMouse({ type: 'move', position: [x + 20, y - 30] });
+      await sendMouse({ type: 'click', position: [x + 20, y - 30] });
+      await sendMouse({ type: 'click', position: [x + 20, y - 30] });
+    } finally {
+      await resetMouse();
+    }
+    // Two clicks are not a double-click unless the browser fires one, so dispatch it directly too.
+    if (details.length === 1) root(chart).querySelector('svg')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    await waitUntil(() => details.length === 2);
+    expect(details[1]).to.deep.equal({ zoomed: false });
+    expect(chart.xRange).to.equal(null);
+    await chart.updateComplete;
+    expect(pointIndexes(chart).length).to.equal(labels.length);
+    expect(root(chart).querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+    await waitUntil(() => sinkTexts().includes('Showing all data'));
+  });
+
+  it('restores the full range from the reset control and Escape, keeping focus in the chart', async () => {
+    const chart = await lineChart();
+    chart.xRange = { startIndex: 1, endIndex: 4 };
+    await chart.updateComplete;
+    const button = root(chart).querySelector<HTMLButtonElement>('[part="reset-zoom-button"]')!;
+    const rect = button.getBoundingClientRect();
+    expect(rect.width).to.be.at.least(24);
+    expect(rect.height).to.be.at.least(24);
+    await focusByKeyboard(button);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => chart.xRange === null);
+    await chart.updateComplete;
+    expect(root(chart).activeElement?.getAttribute('part')).to.equal('point');
+
+    chart.xRange = { startIndex: 3, endIndex: 6 };
+    await chart.updateComplete;
+    const point = root(chart).querySelector<SVGElement>('[part="point"][tabindex="0"]')!;
+    await focusByKeyboard(point);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => chart.xRange === null);
+    expect(pointIndexes(chart).length).to.equal(labels.length);
+  });
+
+  it('selects with Shift+arrows from the focused mark, applies on Enter and cancels on Escape', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const activations: Event[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-point-activate=${(event: Event) => activations.push(event)}
+      @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    const start = root(chart).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="1"]')!;
+    await focusByKeyboard(start);
+    await sendKeys({ down: 'Shift' });
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ up: 'Shift' });
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(false);
+    await waitUntil(() => sinkTexts().some(text => text.startsWith('Selected Tue to Thu')));
+    await sendKeys({ press: 'Escape' });
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+    expect(details.length).to.equal(0);
+
+    await sendKeys({ down: 'Shift' });
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ up: 'Shift' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => details.length === 1);
+    expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 1, endIndex: 3 } });
+    expect(activations.length).to.equal(0);
+    await chart.updateComplete;
+    expect(pointIndexes(chart)).to.deep.equal([1, 2, 3]);
+    expect(root(chart).activeElement?.getAttribute('part')).to.equal('point');
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+    // Plain Enter still activates the focused mark once no selection is pending.
+    await sendKeys({ press: 'Enter' });
+    expect(activations.length).to.equal(1);
+  });
+
+  it('keeps visual arrow order and pointer ranges under RTL, where category plots do not mirror', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart dir="rtl" zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    expect(centerOfIndex(chart, 0)[0]).to.be.lessThan(centerOfIndex(chart, 9)[0]);
+    await drag(chart, 6, 3);
+    await waitUntil(() => details.length === 1);
+    expect(details[0]!.range).to.deep.equal({ startIndex: 3, endIndex: 6 });
+    const point = root(chart).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="4"]')!;
+    await focusByKeyboard(point);
+    await sendKeys({ down: 'Shift' });
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ up: 'Shift' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => details.length === 2);
+    expect(details[1]!.range).to.deep.equal({ startIndex: 4, endIndex: 5 });
+  });
+
+  it('lets a host veto the zoom and control xRange silently', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets}
+      @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => { details.push(event.detail); event.preventDefault(); }}></lr-lite-chart>`);
+    await drag(chart, 2, 5);
+    await waitUntil(() => details.length === 1);
+    await chart.updateComplete;
+    expect(chart.xRange).to.equal(null);
+    expect(pointIndexes(chart).length).to.equal(labels.length);
+    chart.xRange = { startIndex: 7, endIndex: 30 };
+    await chart.updateComplete;
+    expect(pointIndexes(chart)).to.deep.equal([7, 8, 9]);
+    expect(details.length).to.equal(1);
+    // A window covering every category is the unzoomed view.
+    chart.xRange = { startIndex: 0, endIndex: labels.length - 1 };
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+    expect(root(chart).querySelector('[part="zoom-range"]') === null).to.equal(true);
+  });
+
+  it('drops an interrupted drag on pointercancel', async () => {
+    const details: LyraLiteChartZoomDetail[] = [];
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
+    const svg = root(chart).querySelector('svg')!;
+    const [x0, y] = centerOfIndex(chart, 2);
+    const [x1] = centerOfIndex(chart, 6);
+    const init = { bubbles: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientY: y };
+    svg.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: x0 }));
+    svg.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: x1 }));
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(false);
+    svg.dispatchEvent(new PointerEvent('pointercancel', { ...init, clientX: x1 }));
+    svg.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: x1 }));
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+    expect(details.length).to.equal(0);
+    expect(getComputedStyle(svg).touchAction).to.equal('pan-y');
+  });
+
+  it('windows bars, the y domain and the data list for a single series', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${[datasets[0]!]} .xRange=${{ startIndex: 5, endIndex: 9 }}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelectorAll('[part="bar"]').length === 5);
+    const indexes = [...root(chart).querySelectorAll('[part="bar"]')].map(bar => Number(bar.getAttribute('data-index')));
+    expect(indexes).to.deep.equal([5, 6, 7, 8, 9]);
+    // The value axis rescales to the window, so the 30 spike outside it no longer sets the top.
+    const ticks = [...root(chart).querySelectorAll('[part="axis-label"]:not([data-axis="x"])')].map(tick => Number(tick.textContent));
+    expect(Math.max(...ticks)).to.be.lessThan(30);
+    expect(root(chart).querySelectorAll('[part="data-list"] li').length).to.equal(5);
+    expect(root(chart).querySelector('[part="zoom-range"]')?.textContent?.trim()).to.equal('Showing Sat to Wed 2');
+    await expect(chart).to.be.accessible();
+  });
+
+  it('localizes the reset control and announcements and falls back to English', async () => {
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .strings=${{ resetZoom: 'Tout afficher', liteChartZoomRange: 'Vue {start} – {end}' }}
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    await drag(chart, 1, 3);
+    await waitUntil(() => chart.xRange !== null);
+    await chart.updateComplete;
+    expect(root(chart).querySelector('[part="reset-zoom-button"]')?.textContent?.trim()).to.equal('Tout afficher');
+    expect(root(chart).querySelector('[part="zoom-range"]')?.textContent?.trim()).to.equal('Vue Tue – Thu');
+  });
+
+  it('paints the selection band from its token, in system colors under forced colors, without motion', async () => {
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px; --lr-lite-chart-zoom-selection-fill: rgb(1, 2, 3)" height="16rem"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    const start = root(chart).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="2"]')!;
+    await focusByKeyboard(start);
+    await sendKeys({ press: 'Shift+ArrowRight' });
+    await chart.updateComplete;
+    const band = root(chart).querySelector('[part="zoom-selection"]')!;
+    expect(getComputedStyle(band).fill).to.equal('rgb(1, 2, 3)');
+    expect(getComputedStyle(band).transitionDuration).to.equal('0s');
+    expect(band.getAttribute('aria-hidden')).to.equal('true');
+
+    const original = window.matchMedia;
+    try {
+      window.matchMedia = forcedColorsMatchMedia(original);
+      const forced = await lineChart();
+      const point = root(forced).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="2"]')!;
+      await focusByKeyboard(point);
+      await sendKeys({ press: 'Shift+ArrowRight' });
+      await forced.updateComplete;
+      const forcedBand = root(forced).querySelector('[part="zoom-selection"]')!;
+      const probe = document.createElement('span');
+      probe.style.color = 'Highlight';
+      document.body.append(probe);
+      const highlight = getComputedStyle(probe).color;
+      probe.remove();
+      expect(getComputedStyle(forcedBand).stroke).to.equal(highlight);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('ignores zoom on pie charts', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="pie" style="width:300px"
+      .labels=${['A', 'B', 'C']} .datasets=${[{ label: 'Share', data: [1, 2, 3] }]} .xRange=${{ startIndex: 0, endIndex: 1 }}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelectorAll('[part="slice"]').length === 3);
+    expect(root(chart).querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+  });
+});

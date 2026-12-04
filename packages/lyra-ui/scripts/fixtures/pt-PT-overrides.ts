@@ -4,6 +4,9 @@ import type { LyraLocaleStrings } from '../../src/internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   connectorManagerEmpty: 'Não existem conectores disponíveis.',
+  liteChartZoomRange: 'A mostrar de {start} a {end}',
+  liteChartZoomReset: 'A mostrar todos os dados',
+  liteChartZoomSelection: 'Selecionado de {start} a {end}. Prima Enter para ampliar ou Esc para cancelar.',
   connectorManagerLimit: 'A mostrar os primeiros {count} conectores.',
   connectorManagerStatusDisconnected: 'Desligado',
   connectorManagerStatusConnecting: 'A ligar',

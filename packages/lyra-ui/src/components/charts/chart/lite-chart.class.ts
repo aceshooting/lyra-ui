@@ -6,6 +6,7 @@ import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js'
 import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { projectChartAnnotations } from './chart-input-projection.js';
 import type { LyraChartAnnotation } from './chart-types.js';
+import type { LyraChartCategoryRange } from './chart-category-zoom.js';
 import { polarBoundaries, polarSampleRows, polarSector } from './lite-chart-polar.js';
 import { categoryBandLabelPrefix, categoryBandLabelX, categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, sampledPosition, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 export type { LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
@@ -94,15 +95,15 @@ import type {
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const markKeys = ['timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
-const syncKeys = ['withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
-const nonGeometryKeys = new Set<PropertyKey>(['selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
+const markKeys = ['xRange', 'timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
+const syncKeys = ['xRange', 'withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
+const nonGeometryKeys = new Set<PropertyKey>(['pendingZoom', 'selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecords', 'stacked']);
-const liteTableKeys = new Set<PropertyKey>(['missingCategories', 'categoryBands', 'hiddenDatasets',
+const liteTableKeys = new Set<PropertyKey>(['xRange', 'missingCategories', 'categoryBands', 'hiddenDatasets',
       'preparedData', 'preparedView', 'labels', 'datasets', 'type', 'stacked', 'tableTotals', 'formatter', 'tableCellFormatter',
       'pointText', 'skipZero', 'nullStyle', 'maxRecords', 'plotWidth', 'layout', 'locale', 'lang', 'dir', 'strings',
       'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
@@ -110,6 +111,16 @@ const liteTableKeys = new Set<PropertyKey>(['missingCategories', 'categoryBands'
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 export type LyraLiteChartNullStyle = 'skip' | 'gap-mark';
+
+/** Detail of `lr-zoom`: whether a category window is applied and, when it is, its inclusive original
+ *  category indexes. Same shape as `lr-chart`'s category zoom detail. */
+export interface LyraLiteChartZoomDetail {
+  readonly zoomed: boolean;
+  readonly range?: LyraChartCategoryRange;
+}
+
+/** Horizontal pointer travel, in CSS pixels, before a press on the plot becomes a zoom selection. */
+const ZOOM_DRAG_THRESHOLD = 4;
 
 /** `[seriesId, color]` pairs for prepared series. */
 export type LyraLiteChartSeriesColors = readonly (readonly [seriesId: string, color: string])[];
@@ -451,6 +462,8 @@ export interface LyraLiteChartEventMap {
     label: string | undefined;
     value: number | null;
   }>;
+  /** Cancelable: a user zoom or reset proposes a new category window. */
+  'lr-zoom': CustomEvent<LyraLiteChartZoomDetail>;
 }
 /**
  * `<lr-lite-chart>` renders grouped or stacked bars, multi-series lines, and single-series
@@ -518,6 +531,16 @@ export interface LyraLiteChartEventMap {
  * label/series columns and writes each independently indexed observation on its own row, with
  * original index and coordinates in the label. barX/barSlotWidth apply only to legacy/categories.
  *
+ * `zoomable` opts bar and line charts with a category x axis into x zoom: drag across the plot
+ * (touch drags horizontally, so vertical page scrolling keeps working) to select a category range
+ * and release to zoom to it; or, from a focused mark, extend a selection with Shift+ArrowLeft/
+ * ArrowRight (Shift+Home/End reach the window's ends) and press Enter to apply it. Double-click on
+ * the plot, Escape or the `reset-zoom-button` restore the full range. The arrows follow the painted
+ * order, which category plots keep left-to-right under RTL. `xRange` is the applied window in
+ * original category indexes; assign it to set or restore the window programmatically (silently).
+ * The marks, x labels, value axis, bands and the generated data table or list all follow the
+ * window, and `zoom-range` states it. Pie, doughnut and prepared ordered series ignore zoom.
+ *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category. Detail carries
  * its data index and original label. The application controls selection through selectedIndices.
@@ -534,6 +557,21 @@ export interface LyraLiteChartEventMap {
  *   Enter/Space while focused). `detail: { datasetIndex: number, index:
  *   number, label: string | undefined, value: number | null }` — same shape
  *   as `lr-chart`'s `lr-point-activate`.
+ * @event lr-zoom - A user zoom or reset proposes a new x window. `detail: { zoomed, range? }`, with
+ *   `range: { startIndex, endIndex }` in inclusive original category indexes while zoomed (the
+ *   same shape as `lr-chart`'s category zoom). Cancelable: `preventDefault()` keeps `xRange`
+ *   unchanged so a controlling host can apply the window itself.
+ * @csspart reset-zoom-button - The control that restores the full x range, shown while zoomed.
+ * @csspart zoom-selection - The decorative band over the category range being selected.
+ * @csspart zoom-range - The sentence stating the zoomed window, in the data alternative.
+ * @cssprop [--lr-chart-reset-zoom-button-hover-bg=var(--lr-color-brand-quiet)] - Hover background
+ *   of the reset-zoom button; shared with `lr-chart`.
+ * @cssprop --lr-chart-reset-zoom-button-active-bg - Pressed background of the reset-zoom button;
+ *   shared with `lr-chart`.
+ * @cssprop [--lr-lite-chart-zoom-selection-fill=color-mix(in srgb, var(--lr-color-brand) 18%, transparent)] -
+ *   Fill of the zoom selection band.
+ * @cssprop [--lr-lite-chart-zoom-selection-border-color=var(--lr-color-brand)] - Edge of the zoom
+ *   selection band.
  * @csspart base - The host's flex layout wrapper.
  * @cssprop --lr-lite-chart-point-radius - Resting line point radius as a CSS length. Defaults to 4px.
  * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused or selected point radius. Defaults to the resting radius.
@@ -665,8 +703,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     liteChartBarLabel: LYRA_DEFAULT_liteChartBarLabel,
     liteChartCustomMarkSummary: LYRA_DEFAULT_liteChartCustomMarkSummary,
     liteChartMarkSummary: LYRA_DEFAULT_liteChartMarkSummary,
+    liteChartZoomRange: LYRA_DEFAULT_liteChartZoomRange,
+    liteChartZoomReset: LYRA_DEFAULT_liteChartZoomReset,
+    liteChartZoomSelection: LYRA_DEFAULT_liteChartZoomSelection,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
+    resetZoom: LYRA_DEFAULT_resetZoom,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -1285,6 +1327,202 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Optional accessible chart description. */
   @property() description: string | null = null;
 
+  /** Enables drag, keyboard and reset gestures that zoom the category x axis of bar and line charts.
+   *  Same name as `lr-chart`'s `zoomable`; this chart needs no peer dependency for it. */
+  @property({ type: Boolean }) zoomable = false;
+
+  /** The zoomed x window in inclusive original category indexes, or `null` for the full range. A
+   *  user zoom or reset updates it unless the cancelable `lr-zoom` is prevented, so a host can treat
+   *  it as controlled or uncontrolled. Programmatic writes are silent; endpoints clamp to the data,
+   *  and a window covering every category is the unzoomed view. Pie, doughnut and prepared ordered
+   *  series ignore it. */
+  @property({ attribute: false }) xRange: LyraChartCategoryRange | null = null;
+
+  /** Anchor and moving end of a zoom selection in progress, as original category indexes. */
+  @state() private pendingZoom: { anchor: number; focus: number } | null = null;
+  private zoomDrag?: { pointerId: number; clientX: number; anchor: number; active: boolean };
+  /** Rendered category centres, in source order, for mapping a pointer to a category. */
+  private zoomHitRows: readonly (readonly [index: number, x: number])[] = [];
+  private zoomPlot = { x: 0, y: 0, width: 0, height: 0 };
+  private suppressZoomClick = false;
+  private refocusAfterZoomReset = false;
+
+  /** Whether the current chart shape can zoom its x axis at all. */
+  private get zoomSupported(): boolean {
+    return !this.polar && this.preparedModel?.kind !== 'series' && this.recordCount() > 1;
+  }
+
+  /** The applied window, clamped to the data; `null` when unzoomed or unsupported. */
+  private zoomWindow(): { start: number; end: number } | null {
+    const range = this.xRange;
+    if (!range || typeof range !== 'object' || this.polar || this.preparedModel?.kind === 'series') return null;
+    const count = this.recordCount();
+    if (count < 2) return null;
+    const a = Math.trunc(finiteRange(Number(range.startIndex), 0, 0, count - 1));
+    const b = Math.trunc(finiteRange(Number(range.endIndex), count - 1, 0, count - 1));
+    const start = Math.min(a, b);
+    const end = Math.max(a, b);
+    return start === 0 && end === count - 1 ? null : { start, end };
+  }
+
+  private zoomLabel(index: number): string {
+    const label = this.displayLabels[index];
+    return typeof label === 'string' && label.trim() ? label : formatChartValue(index + 1, this.effectiveLocale);
+  }
+
+  private zoomRangeText(start: number, end: number): string {
+    return this.localize('liteChartZoomRange', undefined, { start: this.zoomLabel(start), end: this.zoomLabel(end) });
+  }
+
+  /** Proposes a window through the cancelable `lr-zoom`, then applies it unless vetoed. */
+  private requestZoom(range: LyraChartCategoryRange | null): void {
+    this.pendingZoom = null;
+    const detail: LyraLiteChartZoomDetail = range
+      ? { zoomed: true, range: { startIndex: range.startIndex, endIndex: range.endIndex } }
+      : { zoomed: false };
+    const event = this.emit('lr-zoom', detail, { cancelable: true });
+    if (event.defaultPrevented) return;
+    this.xRange = range ? Object.freeze({ startIndex: range.startIndex, endIndex: range.endIndex }) : null;
+    this.announcements.announcePolite(range
+      ? this.zoomRangeText(range.startIndex, range.endIndex)
+      : this.localize('liteChartZoomReset'));
+  }
+
+  private applyPendingZoom(): void {
+    const pending = this.pendingZoom;
+    this.pendingZoom = null;
+    if (!pending || pending.anchor === pending.focus) return;
+    const start = Math.min(pending.anchor, pending.focus);
+    const end = Math.max(pending.anchor, pending.focus);
+    const count = this.recordCount();
+    if (start === 0 && end === count - 1 && !this.zoomWindow()) return;
+    this.requestZoom({ startIndex: start, endIndex: end });
+  }
+
+  /** Restores the full x range. Emits `lr-zoom` with `{ zoomed: false }` when a window was applied. */
+  resetZoom(): void {
+    this.pendingZoom = null;
+    if (!this.zoomWindow()) return;
+    // The reset control unmounts once the window clears; keep focus inside the chart instead of body.
+    this.refocusAfterZoomReset = (this.renderRoot as ShadowRoot | undefined)?.activeElement?.getAttribute('part') === 'reset-zoom-button';
+    this.requestZoom(null);
+  }
+
+  private setPendingZoom(anchor: number, focus: number): void {
+    if (this.pendingZoom?.anchor === anchor && this.pendingZoom.focus === focus) return;
+    this.pendingZoom = { anchor, focus };
+  }
+
+  /** The nearest rendered category to a pointer, or undefined outside the plot when `inside`. */
+  private zoomIndexAt(event: PointerEvent | MouseEvent, inside: boolean): number | undefined {
+    const matrix = this.svgEl?.getScreenCTM();
+    if (!matrix || !this.zoomHitRows.length) return undefined;
+    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const plot = this.zoomPlot;
+    if (inside && (position.x < plot.x || position.x > plot.x + plot.width ||
+      position.y < plot.y || position.y > plot.y + plot.height)) return undefined;
+    let best = this.zoomHitRows[0]!;
+    for (const row of this.zoomHitRows) {
+      if (Math.abs(row[1] - position.x) < Math.abs(best[1] - position.x)) best = row;
+    }
+    return best[0];
+  }
+
+  private onZoomPointerDown(event: PointerEvent): void {
+    if (!this.zoomable || !this.zoomSupported || event.button !== 0 || !event.isPrimary) return;
+    const anchor = this.zoomIndexAt(event, true);
+    if (anchor === undefined) return;
+    this.zoomDrag = { pointerId: event.pointerId, clientX: event.clientX, anchor, active: false };
+  }
+
+  private onZoomPointerMove(event: PointerEvent): void {
+    const drag = this.zoomDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientX - drag.clientX) < ZOOM_DRAG_THRESHOLD) return;
+      drag.active = true;
+      try { this.svgEl?.setPointerCapture(event.pointerId); } catch { /* the pointer already ended */ }
+    }
+    event.preventDefault();
+    const focus = this.zoomIndexAt(event, false);
+    if (focus !== undefined) this.setPendingZoom(drag.anchor, focus);
+  }
+
+  private onZoomPointerUp(event: PointerEvent): void {
+    const drag = this.zoomDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.zoomDrag = undefined;
+    if (!drag.active) return;
+    // The release over a mark would otherwise activate it as a click.
+    this.suppressZoomClick = true;
+    this.ownerDocument.defaultView?.setTimeout(() => { this.suppressZoomClick = false; }, 0);
+    this.applyPendingZoom();
+  }
+
+  private onZoomPointerCancel(event: PointerEvent): void {
+    if (!this.zoomDrag || event.pointerId !== this.zoomDrag.pointerId) return;
+    this.zoomDrag = undefined;
+    this.pendingZoom = null;
+  }
+
+  private onZoomClickCapture(event: MouseEvent): void {
+    if (!this.suppressZoomClick) return;
+    this.suppressZoomClick = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
+  private onZoomDoubleClick(event: MouseEvent): void {
+    if (!this.zoomable || !this.zoomWindow()) return;
+    event.preventDefault();
+    this.resetZoom();
+  }
+
+  private onZoomKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented || !this.zoomable) return;
+    if (this.pendingZoom) {
+      event.preventDefault();
+      this.pendingZoom = null;
+    } else if (this.zoomWindow()) {
+      event.preventDefault();
+      this.refocusMarkAfterUpdate = shadowFocusTarget(this)?.hasAttribute('data-mark-index') ?? false;
+      this.resetZoom();
+    }
+  }
+
+  /** Shift+arrows extend a selection from the focused category; Enter applies it. */
+  private zoomKeyboard(event: KeyboardEvent, index: number): boolean {
+    if (!this.zoomable || !this.zoomSupported || event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (!event.shiftKey) {
+      if (event.key === 'Enter' && this.pendingZoom) {
+        event.preventDefault();
+        this.refocusMarkAfterUpdate = true;
+        this.applyPendingZoom();
+        return true;
+      }
+      if (this.pendingZoom && event.key !== 'Escape') this.pendingZoom = null;
+      return false;
+    }
+    const rows = this.recordSample().rowIndexes;
+    if (!rows.length) return false;
+    const pending = this.pendingZoom ?? { anchor: index, focus: index };
+    const position = Math.max(0, rows.indexOf(pending.focus));
+    // Category plots keep left-to-right order in every direction, so the arrows stay visual.
+    let next: number;
+    if (event.key === 'ArrowRight') next = rows[Math.min(rows.length - 1, position + 1)]!;
+    else if (event.key === 'ArrowLeft') next = rows[Math.max(0, position - 1)]!;
+    else if (event.key === 'Home') next = rows[0]!;
+    else if (event.key === 'End') next = rows[rows.length - 1]!;
+    else return false;
+    event.preventDefault();
+    this.setPendingZoom(pending.anchor, next);
+    const start = Math.min(pending.anchor, next);
+    const end = Math.max(pending.anchor, next);
+    this.announcements.announcePolite(this.localize('liteChartZoomSelection', undefined,
+      { start: this.zoomLabel(start), end: this.zoomLabel(end) }));
+    return true;
+  }
+
   /** Instance-unique prefix for the forced-colors `<pattern>` ids this chart's marks reference. */
   private forcedColorPatternId = nextId('lite-chart-pattern');
   private descriptionId = nextId('lite-chart-description');
@@ -1576,6 +1814,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   private teardownConnection(): void {
     if (this.comparisonBounds) this.showTimeReading();
+    this.zoomDrag = undefined;
+    this.pendingZoom = null;
     this.preparedRequests.refresh();
     this.preparedModel = this.preparedBaseModel = undefined;
     this.preparedEffective = undefined;
@@ -1652,6 +1892,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.refreshFitMeasurementAvailability();
     });
     const marksChanged = this.preparedChanged || markKeys.some(name => changed.has(name));
+    // A selection in progress names categories of the previous data or window.
+    if ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom') && this.pendingZoom) this.pendingZoom = null;
     if (!marksChanged) return;
     const active = shadowFocusTarget(this) ?? null;
     const hadFocusedMark = active?.hasAttribute('data-mark-index') ?? false;
@@ -1704,6 +1946,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.refocusChartAfterUpdate) {
       this.refocusChartAfterUpdate = false;
       this.svgEl?.focus();
+    }
+    if (this.refocusAfterZoomReset) {
+      this.refocusAfterZoomReset = false;
+      const mark = this.renderRoot.querySelector<SVGGraphicsElement>(`[data-mark-index="${this.normalizedMarkIndex()}"]`);
+      if (mark) mark.focus();
+      else this.svgEl?.focus();
     }
     // An arrow key changes only the active mark, so skip the per-tick text measurements.
     let fitLabels = changed.size === 0;
@@ -2140,14 +2388,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const visibility = this.seriesVisibility();
     const polar = this.polar;
     const missingCategories = polar ? undefined : this.missingCategories;
-    if (memo?.labels === this.displayLabels && memo.missingCategories === missingCategories && memo.polar === polar && memo.visibility === visibility && memo.limit === limit && memo.width === width) return memo.value;
-    const rowCount = this.recordCount();
+    // A zoomed x window samples only its own categories; every index stays an original one.
+    const zoom = this.zoomWindow();
+    const windowStart = zoom?.start ?? 0;
+    const windowEnd = zoom?.end ?? -1;
+    if (memo?.labels === this.displayLabels && memo.missingCategories === missingCategories && memo.polar === polar && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
+      memo.windowStart === windowStart && memo.windowEnd === windowEnd) return memo.value;
+    const rowCount = zoom ? zoom.end - zoom.start + 1 : this.recordCount();
     const seriesCount = visibility.indexes.length;
-    const sample = this.preparedActive
+    const windowed = this.preparedActive
       ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: visibility.indexes }
       : sampleChartTableIndexes(rowCount, seriesCount, {
-          maxRecords: limit, width, valueAt: (row, series) => visibility.visible[series]?.data[row],
+          maxRecords: limit, width, valueAt: (row, series) => visibility.visible[series]?.data[row + windowStart],
         });
+    const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
     const rowIndexes = polar && seriesCount === 1 && this.displayDatasets.length === 1 && sample.rowIndexes.length < rowCount
       ? polarSampleRows(sample.rowIndexes, this.sliceBoundaries(this.displayDatasets[0]!)) : sample.rowIndexes;
     const seriesIndexes = this.preparedActive || !visibility.hidden.size ? sample.seriesIndexes
@@ -2161,7 +2415,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       index => !this.displayDatasets.some(series => Number.isFinite(series.data[index])),
     );
     const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
-    const next = { labels: this.displayLabels, visibility, limit, width, missingCategories, polar, value };
+    const next = { labels: this.displayLabels, visibility, limit, width, missingCategories, polar, windowStart, windowEnd, value };
     if (table) this.tableSampleMemo = next;
     else this.recordSampleMemo = next;
     return value;
@@ -2176,6 +2430,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     visibility: ReturnType<LyraLiteChart['seriesVisibility']>;
     polar: boolean;
     missingCategories: readonly (number | string)[] | undefined;
+    windowStart: number;
+    windowEnd: number;
     value: { missing: ReadonlySet<number>; rowCount: number; seriesCount: number; legendIndexes: readonly number[] } & ReturnType<typeof sampleChartTableIndexes>;
   };
 
@@ -2707,8 +2963,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     } else if (this.effectiveType === 'bar' && this.stacked) {
       // Stacked bars: each category's extent is the sum of its (signed)
       // positive/negative segments, not the max single value.
-      const count = this.recordCount();
-      for (let i = 0; i < count; i++) {
+      const zoom = this.zoomWindow();
+      const count = zoom ? zoom.end + 1 : this.recordCount();
+      for (let i = zoom?.start ?? 0; i < count; i++) {
         let pos = 0;
         let neg = 0;
         for (const s of visibility.visible) {
@@ -2721,8 +2978,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         hi = Math.max(hi, pos);
       }
     } else {
+      const zoom = this.zoomWindow();
       for (const s of visibility.visible) {
-        for (const v of s.data) {
+        const values = zoom ? s.data.slice(zoom.start, zoom.end + 1) : s.data;
+        for (const v of values) {
           if (v == null || !Number.isFinite(v)) continue;
           lo = Math.min(lo, v);
           hi = Math.max(hi, v);
@@ -2941,8 +3200,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private onPointKeyDown(e: KeyboardEvent, datasetIndex: number, index: number, markIndex: number, category?: InteractiveMark): void {
-    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 ||
-      e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (this.zoomKeyboard(e, category?.index ?? index)) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
@@ -3680,7 +3940,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private renderCartesianPlot(measuredWidth: number, h: number, awaitingFitMeasurement: boolean) {
-    const n = this.recordCount();
+    const zoom = this.zoomWindow();
+    const totalCount = this.recordCount();
+    // Plot geometry spans the zoomed window; `offset` maps an original index onto it.
+    const offset = zoom?.start ?? 0;
+    const n = zoom ? zoom.end - zoom.start + 1 : totalCount;
     const recordSample = this.recordSample();
     const scrollCount = recordSample.rowIndexes.length;
     const { lo, hi, ticks } = this.domain();
@@ -3713,8 +3977,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const bandCentered = this.effectiveType === 'bar' || (this.preparedModel?.kind !== 'series' &&
       (this.categoryAlignment === 'band' || (this.categoryAlignment !== 'edge' && syncedCategories)));
     const bands = this.bandRanges = this.preparedModel?.kind === 'series' ? [] : resolveCategoryBands(
-      this.categoryBands, this.preparedModel?.categoryIds ?? this.displayLabels, n,
-      bandCentered && (this.layout === 'scroll' || (this.effectiveType === 'bar' && this.barX)) ? recordSample.rowIndexes : undefined,
+      this.categoryBands, this.preparedModel?.categoryIds ?? this.displayLabels, totalCount,
+      zoom || (bandCentered && (this.layout === 'scroll' || (this.effectiveType === 'bar' && this.barX))) ? recordSample.rowIndexes : undefined,
     );
 
     let w: number;
@@ -3740,7 +4004,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       // the derived per-category slot; the SVG keeps the measured width so nothing overflows.
       w = measuredWidth;
       plotW = Math.max(0, w - axisGutter - PAD_RIGHT);
-      fixedSlot = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' ? this.fixedBarSlotWidth(n) : undefined;
+      // A fixed pitch aligns the whole category run with a sibling; a zoomed window spans the plot.
+      fixedSlot = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' && !zoom ? this.fixedBarSlotWidth(n) : undefined;
       slot = fixedSlot ?? (n > 0 ? plotW / n : 0);
     }
     const selectedIndices = new Set<number>();
@@ -3760,8 +4025,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // drifting those surfaces apart and keeping hostile values out of SVG geometry.
     const barOrigins = bandCentered && !awaitingFitMeasurement
       ? new Map(recordSample.rowIndexes.map((index, ordinal) => {
-          const fallback = plotX + (this.layout === 'scroll' ? ordinal : index) * slot;
-          const candidate = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' && typeof this.barX === 'function' ? this.barX(index) : fallback;
+          const fallback = plotX + (this.layout === 'scroll' ? ordinal : index - offset) * slot;
+          // barX positions the whole category run, so a zoomed window uses its own slots instead.
+          const candidate = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' && !zoom && typeof this.barX === 'function' ? this.barX(index) : fallback;
           return [
             index,
             finiteRange(candidate, fallback, -MAX_SCROLL_CONTENT_WIDTH, MAX_SCROLL_CONTENT_WIDTH),
@@ -3771,8 +4037,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
     const categoryLabelX = (i: number): number =>
       bandCentered && n > 0
-        ? (barOrigins.get(i) ?? plotX + i * slot) + slot / 2
-        : plotX + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+        ? (barOrigins.get(i) ?? plotX + (i - offset) * slot) + slot / 2
+        : plotX + (n > 1 ? ((i - offset) / (n - 1)) * plotW : plotW / 2);
     const categoryPitch = bandCentered ? slot : n > 1 ? plotW / (n - 1) : plotW;
     // In scroll layout only sampled rows own a slot, so an unsampled index (an annotation between
     // two sampled rows) interpolates between its sampled neighbours instead of falling back to
@@ -3789,7 +4055,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       return from + (categoryLabelX(upper) - from) * (index - lower) / (upper - lower);
     };
     const xAnnotationAxis = this.preparedModel?.kind === 'series' || n === 0 ? undefined : {
-      min: 0, max: n - 1,
+      min: offset, max: offset + n - 1,
       ...(bandCentered ? { band: slot / 2 } : {}),
       position: (value: number) => {
         const index = Math.floor(value);
@@ -3902,7 +4168,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       // between the small `PAD_RIGHT` pad and the wide `axisGutter` reserve, so rtl moves the
       // small-clearance boundary from the last tick onto the first one -- the anchor keyword for
       // each boundary index has to swap with direction too, or the fix just relocates the clip.
-      const growth = categoryLabelGrowth(i, n);
+      const growth = categoryLabelGrowth(i - offset, n);
       const textAnchor = growth === 'middle'
         ? 'middle'
         : growth === 'right'
@@ -3944,6 +4210,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       const [left, right] = categoryBounds(index, index);
       return this.renderCategoryGap(index, left, right, plotY, plotH);
     });
+    const zoomable = this.zoomable && !awaitingFitMeasurement && this.preparedModel?.kind !== 'series';
+    this.zoomHitRows = zoomable ? recordSample.rowIndexes.map(index => [index, categoryLabelX(index)] as const) : [];
+    this.zoomPlot = { x: plotX, y: plotY, width: plotW, height: plotH };
+    const pending = zoomable ? this.pendingZoom : null;
+    const zoomSelection = pending ? (() => {
+      const [left, right] = categoryBounds(Math.min(pending.anchor, pending.focus), Math.max(pending.anchor, pending.focus));
+      return svg`<rect part="zoom-selection" aria-hidden="true" x=${left} y=${plotY}
+        width=${Math.max(0, right - left)} height=${plotH}></rect>`;
+    })() : nothing;
     return { width: w, content: svg`
           ${bandLayers}
           ${missingLayers}
@@ -3953,6 +4228,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${!awaitingFitMeasurement && showX ? this.renderCalendarTicks(plotX, plotW, plotY + plotH + tickOffset) : nothing}
           ${marks}
           ${annotations}
+          ${zoomSelection}
           ${!awaitingFitMeasurement && showY && this.yLabel
             ? svg`<text
                 part="axis-title"
@@ -4001,6 +4277,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const dataTruncation = this.dataTruncationMessage();
     const inputLimit = this.inputLimitMessage();
     const hasCustomDataTable = this.hasCustomDataTable();
+    const zoomEnabled = this.zoomable && this.zoomSupported;
+    const zoom = zoomEnabled ? this.zoomWindow() : null;
+    // The data alternative follows the window, so it says which window it lists.
+    const zoomRange = this.zoomWindow();
 
     return html`
       <div
@@ -4009,11 +4289,18 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ? chartChromeLegendPlacement(this.legendPosition)
           : nothing}
         ?data-table-toggle=${this.dataTableToggle}
+        @keydown=${this.onZoomKeyDown}
       >
         <svg
-          @pointermove=${this.comparisonBounds ? this.comparisonPointer : nothing}
+          @pointerdown=${zoomEnabled ? this.onZoomPointerDown : nothing}
+          @pointermove=${this.comparisonBounds ? this.comparisonPointer : zoomEnabled ? this.onZoomPointerMove : nothing}
+          @pointerup=${zoomEnabled ? this.onZoomPointerUp : nothing}
+          @pointercancel=${zoomEnabled ? this.onZoomPointerCancel : nothing}
+          @click=${zoomEnabled ? { handleEvent: (event: MouseEvent) => this.onZoomClickCapture(event), capture: true } : nothing}
+          @dblclick=${zoomEnabled ? this.onZoomDoubleClick : nothing}
           @pointerleave=${this.comparisonBounds ? () => this.showTimeReading() : nothing}
           @focusout=${this.comparisonBounds ? () => this.showTimeReading() : nothing}
+          ?data-zoomable=${zoomEnabled}
           ?data-forced-colors=${this.forcedColors()}
           viewBox="0 0 ${plot.width} ${h}"
           style=${styleMap(!this.polar && this.layout === 'scroll' ? { 'inline-size': `${plot.width}px` } : {})}
@@ -4025,6 +4312,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${this.renderForcedColorPatterns()}
           ${plot.content}
         </svg>
+        ${zoom ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>${this.localize('resetZoom')}</button>` : nothing}
         ${this.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.comparisonOutputId}></output>` : nothing}
         <lr-live-region part="live-region"></lr-live-region>
         ${this.preparedDescription()
@@ -4053,6 +4341,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ?data-visually-hidden=${!this.dataTableVisible}
         >
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
+          ${zoomRange && !hasCustomDataTable ? html`<p part="zoom-range" class=${this.dataTableVisible ? nothing : 'sr-only'}
+            >${this.zoomRangeText(zoomRange.start, zoomRange.end)}</p>` : nothing}
           ${hasCustomDataTable ? nothing : this.preparedModel?.kind !== 'series' &&
               (this.polar || recordSample.missing.size > 0 || this.displayDatasets.length > 1 || this.displayDatasets.some(series => this.displaysGaps(series)))
           ? html`<table part="table" class=${this.dataTableVisible ? nothing : 'sr-only'}>

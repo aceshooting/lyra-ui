@@ -706,3 +706,15 @@ export const ManyPreparedSeriesColors: Story = {
       .preparedData=${prepared}></lr-lite-chart>`;
   },
 };
+
+/** Drag across the plot, or Shift+arrows then Enter from a focused point, to zoom the category axis.
+ *  Double-click, Escape or the reset control restore the full range. */
+export const DragToZoom: Story = {
+  render: () => {
+    const labels = Array.from({ length: 48 }, (_, hour) => `${String(hour % 24).padStart(2, '0')}:00${hour < 24 ? '' : ' +1'}`);
+    const intake = labels.map((_, hour) => Math.round(8 + 6 * Math.sin(hour / 4) + (hour === 30 ? 24 : 0)));
+    const resolved = intake.map((value, hour) => Math.max(0, value - 2 - (hour % 3)));
+    return html`<lr-lite-chart zoomable type="line" label="Intake and resolutions" with-legend height="16rem"
+      .labels=${labels} .datasets=${[{ label: 'Intake', data: intake }, { label: 'Resolved', data: resolved }]}></lr-lite-chart>`;
+  },
+};
