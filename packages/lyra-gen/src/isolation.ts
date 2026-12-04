@@ -392,6 +392,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/props/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, schema, diagnostic.path));
       }
       for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key))) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
+      if (component.validateProperties && errorCount === startErrors) for (const problem of propertyProblems(component, props)) issue('props.invalid', `${path}/props${problem.path}`, problem.message, problem.hint);
     }
     if (value['text'] !== undefined && (typeof value['text'] !== 'string' || !component.text)) issue('node.text', `${path}/text`, 'This component does not accept this text value.', component.text ? 'Text must be a string.' : `This component takes no text${Object.keys(component.properties).length ? `; use a declared property (${listNames(Object.keys(component.properties))})` : ''}.`);
     if (value['slot'] !== undefined && (typeof value['slot'] !== 'string' || !parent || !(catalog.components[parent.type]?.slots ?? []).includes(value['slot']))) issue('node.slot', `${path}/slot`, 'Slot is not declared by the parent.', unknownNameHint(value['slot'], (parent && catalog.components[parent.type]?.slots) || [], 'Declared slots', 'The parent declares no slots; omit slot.'));
@@ -606,6 +607,26 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   };
   const warnings = diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const }));
   return finish(replace(root, '/root'), warnings, contained);
+}
+
+const PROPERTY_PROBLEM_LIMIT = 16;
+const GENERIC_PROBLEM = Object.freeze({ path: '', message: 'The component cannot accept these properties.', hint: 'Check that the properties agree with each other, then return the node again.' });
+/**
+ * Run a role's trusted cross-field check; a throw or malformed result is one generic problem, and
+ * paths are kept only when they are JSON Pointers ('' or starting with '/').
+ */
+export function propertyProblems(component: import('./types.js').LyraGenComponent, props: Readonly<Record<string, JsonValue>>): readonly import('./types.js').LyraGenPropertyProblem[] {
+  if (!component.validateProperties) return [];
+  let problems: unknown;
+  try { problems = component.validateProperties(props); } catch { return [GENERIC_PROBLEM]; }
+  if (!Array.isArray(problems)) return [GENERIC_PROBLEM];
+  return problems.slice(0, PROPERTY_PROBLEM_LIMIT).map((problem: unknown) => {
+    const entry = problem !== null && typeof problem === 'object' ? problem as Record<string, unknown> : {};
+    const path = typeof entry['path'] === 'string' && (entry['path'] === '' || entry['path'].startsWith('/')) && entry['path'].length <= 512 ? entry['path'] : '';
+    const message = typeof entry['message'] === 'string' && entry['message'].trim() ? entry['message'].slice(0, 320) : GENERIC_PROBLEM.message;
+    const hint = typeof entry['hint'] === 'string' && entry['hint'].trim() ? entry['hint'].slice(0, 320) : undefined;
+    return hint === undefined ? { path, message } : { path, message, hint };
+  });
 }
 
 /** Record a pointer and its proper prefixes; an existing ancestor, descendant or exact owner conflicts. */

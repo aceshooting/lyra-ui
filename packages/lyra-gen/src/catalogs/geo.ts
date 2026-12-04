@@ -1,5 +1,6 @@
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenSchema } from '../types.js';
 import { array, documentation, label, object, string } from './shared.js';
+import { escapePointerSegment } from '../schema.js';
 
 /** A host-reviewed region set generated content may colour by id; geometry never comes from content. */
 export interface LyraGenMapRegions {
@@ -90,6 +91,16 @@ function mapComponent(options: LyraGenMapOptions): LyraGenComponent {
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
     hostProperties: mapStyleDark === undefined ? ['mapStyle'] : ['mapStyle', 'mapStyleDark'],
+    validateProperties: (props: Readonly<Record<string, JsonValue>>) => {
+      const values = (props['choropleth'] as { readonly values?: Readonly<Record<string, JsonValue>> } | undefined)?.values;
+      if (!regions || !values || typeof values !== 'object') return [];
+      const declared = [...regions.ids.keys()];
+      return Object.keys(values).filter(id => !regions.ids.has(id)).slice(0, 8).map(id => ({
+        path: `/choropleth/values/${escapePointerSegment(id)}`,
+        message: 'Choropleth values must name declared regions.',
+        hint: `Use a declared region id (${declared.slice(0, 20).join(', ')}${declared.length > 20 ? ', ...' : ''}) or remove this entry.`,
+      }));
+    },
     prepareProperties: (props: Readonly<Record<string, JsonValue>>) => {
       const generated = props['choropleth'] as { readonly values: Readonly<Record<string, number>>; readonly interpolation?: string } | undefined;
       const { choropleth: _omitted, ...rest } = props;

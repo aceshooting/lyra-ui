@@ -125,6 +125,14 @@ view.addEventListener('lr-gen-error', event => {
 });
 ```
 
+A node whose values pass validation but still cannot be prepared at render time, such as a value
+read from state or live data that a role's `validateProperties` refuses or a trusted adapter that
+throws, fails alone: only that node renders a fallback, and the `lr-gen-error` diagnostic carries
+its path in the accepted view (for example `/root/children/1/props`). In strict mode the fallback
+has part `error` and readiness becomes `error`; under `recovery="isolate"` it renders like an
+isolation marker, the diagnostics are warnings, and the view still becomes `ready`. The failure
+clears when the document, catalog, limits or recovery change.
+
 An isolated view is accepted again only as the very object that was returned; a JSON copy carries the
 reserved type and is rejected. Persist the original input and isolate again when loading.
 

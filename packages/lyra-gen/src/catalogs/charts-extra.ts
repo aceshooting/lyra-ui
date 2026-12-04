@@ -1,4 +1,4 @@
-import { numberFormat, numberFormatProperties } from './number-format.js';
+import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import type { JsonValue, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, documentation, label, number, object, string, variant } from './shared.js';
 
@@ -123,6 +123,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
     properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none') },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     required: ['label', 'items'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',

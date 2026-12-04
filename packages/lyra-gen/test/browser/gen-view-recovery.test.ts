@@ -32,6 +32,32 @@ describe('generated view recovery and preparation caching', () => {
     }
   });
 
+  it('contains a property preparation failure to its own node and names the node path', async () => {
+    const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
+    const errors: { code: string; path: string }[][] = [];
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    element.addEventListener('lr-gen-error', event => errors.push((event as CustomEvent<{ diagnostics: { code: string; path: string }[] }>).detail.diagnostics.map(({ code, path }) => ({ code, path }))));
+    element.catalog = catalog;
+    element.document = view(catalog, 0, [item('a', 'good'), item('b', 'bad'), item('c', 'good')]);
+    await fixture(html`<div>${element}</div>`);
+    await settled(element, 'error');
+    const part = (id: string): string | null => element.shadowRoot!.querySelector(`[data-gen-id="${id}"]`)!.getAttribute('part');
+    expect(part('a')).to.equal(null);
+    expect(part('c')).to.equal(null);
+    expect(part('b')).to.equal('error');
+    expect(errors.flat()).to.deep.include({ code: 'component.properties', path: '/root/children/1/props' });
+  });
+
+  it('isolates only the failing node at render under recovery="isolate" and stays ready', async () => {
+    const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${catalog} .document=${view(catalog, 0, [item('a', 'good'), item('b', 'bad')])}></lr-gen-view>`);
+    await settled(element, 'ready');
+    expect(element.shadowRoot!.querySelector('[data-gen-id="a"]')!.getAttribute('data-gen-type')).to.equal('item');
+    const isolated = element.shadowRoot!.querySelector('[data-gen-id="b"]')!;
+    expect(isolated.getAttribute('part')).to.equal('isolated');
+    expect(isolated.getAttribute('role')).to.equal('group');
+  });
+
   it('recovers after a lowered limit is restored when a data failure preceded it', async () => {
     let fail = true;
     const catalog = catalogWith(() => { if (fail) throw new Error('Adapter failure'); });

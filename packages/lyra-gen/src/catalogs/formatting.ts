@@ -31,6 +31,8 @@ export type TableValueFormat =
 
 const CURRENCY_CODE = /^[A-Z]{3}$/u;
 const isCurrencyCode = (value: unknown): value is string => typeof value === 'string' && CURRENCY_CODE.test(value);
+/** A column `currency` is accepted in either case and displayed as its uppercase code. */
+const columnCurrency = (value: string | undefined): string | undefined => value?.toUpperCase();
 
 /** The canonical form of one BCP 47 language tag, or `undefined` when it is not one. */
 function canonicalLocale(value: unknown): string | undefined {
@@ -48,7 +50,7 @@ export function tableFormatProblem(format: TableValueFormat | undefined): string
   const style = format.style ?? 'decimal';
   if (style === 'currency') {
     if (format.currency === undefined && format.currencyKey === undefined) return 'Currency columns need a currency or a currencyKey.';
-    if (format.currency !== undefined && !isCurrencyCode(format.currency)) return 'A currency is a three-letter uppercase ISO 4217 code.';
+    if (format.currency !== undefined && !isCurrencyCode(columnCurrency(format.currency))) return 'A currency is a three-letter ISO 4217 code.';
   } else if (format.currency !== undefined || format.currencyKey !== undefined || format.currencyDisplay !== undefined) {
     return 'Only currency columns accept currency, currencyKey or currencyDisplay.';
   }
@@ -90,7 +92,7 @@ export function tableNumberFormatter(format: TableNumberFormat, locale: string):
     const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
     if (broken || typeof value !== 'number' || !Number.isFinite(value)) return plain;
     const currency = format.style !== 'currency' ? undefined
-      : format.currencyKey !== undefined && isCurrencyCode(rowCurrency) ? rowCurrency : format.currency;
+      : format.currencyKey !== undefined && isCurrencyCode(rowCurrency) ? rowCurrency : columnCurrency(format.currency);
     const cacheKey = currency ?? '';
     if (!formatters.has(cacheKey)) {
       let formatter: Intl.NumberFormat | undefined;

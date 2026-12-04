@@ -271,6 +271,15 @@ export interface LyraGenComponent {
    * `prepareProperties`; names must not overlap `properties` or be URL/navigation sinks.
    */
   readonly hostProperties?: readonly string[];
+  /**
+   * Trusted cross-field checks the bounded schema cannot express, such as a currency format that
+   * needs a currency code or a region id the host declared. Runs during validation once the node's
+   * properties satisfy their schemas, and again on the values a node renders; every problem is
+   * reported as an isolatable `props.invalid` at the node's `props` path plus the problem's
+   * `path`, so a repair or `recovery="isolate"` addresses exactly that node. Values this check
+   * accepts must not make `prepareProperties` throw.
+   */
+  readonly validateProperties?: (props: Readonly<Record<string, JsonValue>>) => readonly LyraGenPropertyProblem[];
   /** Trusted host-only adaptation after JSON validation; never supplied by generated content. */
   readonly prepareProperties?: (props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }) => Readonly<Record<string, unknown>>;
   readonly load?: () => Promise<unknown>;
@@ -285,6 +294,14 @@ export interface LyraGenComponent {
   readonly useWhen?: string;
   readonly examples?: readonly LyraGenNode[];
   readonly documentation?: string;
+}
+/** One cross-field property problem found by `LyraGenComponent.validateProperties`. */
+export interface LyraGenPropertyProblem {
+  /** JSON Pointer relative to the node's `props`, for example `/columns/0/format`; `''` is `props` itself. */
+  readonly path: string;
+  readonly message: string;
+  /** A short repair instruction for a model, shown by `formatRepairMessage()`. */
+  readonly hint?: string;
 }
 export interface LyraGenActionDefinition {
   readonly payload: LyraGenSchema;

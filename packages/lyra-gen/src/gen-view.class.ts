@@ -5,9 +5,9 @@ import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyr
 import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
 import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, setSurfaceState, restoreSnapshot as validateSnapshot, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
-import { validateCanonicalView } from './isolation.js';
+import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
-import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
+import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import { notifyFailureCategories, type LyraGenFailureCallback } from './diagnostics.js';
 import { LYRA_GEN_STRINGS } from './localization.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
@@ -404,6 +404,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private renderComplete: Promise<void> = Promise.resolve();
   private committedSource?: LyraGenView;
   private readonly loads = new Map<LyraGenComponent, LoadState>();
+  /** Nodes whose own values could not be prepared in this generation; each renders its own fallback. */
+  private readonly failedNodes = new Set<string>();
   private readonly confirmations = new Map<string, AbortController>();
   private generation = 0;
   private announcement?: AnnouncementSink;
@@ -479,6 +481,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.generation++;
       this.cancelConfirmations();
       for (const state of this.loads.values()) if (state.status === 'error' && state.data) { state.status = 'ready'; state.data = false; }
+      this.failedNodes.clear();
       // A new document retries components whose earlier load failed, such as after a network blip.
       if (changed.has('document')) for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
@@ -825,11 +828,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   private checkReadiness(): void {
     if (!this.accepted || this.invalid || !this.isConnected) return;
-    if (this.readinessErrorGeneration === this.generation || [...this.loads.values()].some(state => state.status === 'error')) {
+    if (this.readinessErrorGeneration === this.generation || [...this.loads.values()].some(state => state.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
       this.setReadiness('error');
       return;
     }
-    if ([...this.nodes.values()].some(record => !record.ready)) {
+    if ([...this.nodes.values()].some(record => !record.ready && !this.failedNodes.has(record.node.id))) {
       this.setReadiness('loading');
       return;
     }
@@ -973,7 +976,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const definition = this.definitionOf(node);
     const loading = this.load(definition);
     const previous = this.nodes.get(node.id);
-    const ready = loading.status === 'ready';
+    const ready = loading.status === 'ready' && !this.failedNodes.has(node.id);
     const fresh = !previous || previous.node.type !== node.type || previous.definition !== definition || previous.ready !== ready;
     const record: RenderedNode = fresh
       ? { node, definition, element: this.ownerDocument.createElement(ready ? definition.tag : 'p'), ready, defaults: new Map(), assigned: new Set() }
@@ -992,7 +995,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (isolated) { if (fresh || record.element.textContent !== this.message('genViewInvalid')) this.applyPrepared(prepared); return prepared; }
     if (!ready) {
       // A retried load turns a failure placeholder back into a loading one.
-      if (fresh || record.element.getAttribute('part') !== (loading.status === 'error' ? 'error' : 'loading')) this.applyPrepared(prepared);
+      if (fresh || record.element.getAttribute('part') !== this.fallbackPart(node, loading)) this.applyPrepared(prepared);
       return prepared;
     }
     const target = record.element as unknown as Record<string, unknown>;
@@ -1050,32 +1053,22 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       for (const [propertyName, value] of Object.entries(values)) {
         const schema = definition.properties[propertyName];
         if (!schema || !validateSchema(value, schema, this.resolvedLimits).ok) {
-          loading.status = 'error';
-          loading.data = true;
-          this.setReadiness('error');
-          this.report('genViewInvalidState', 'state.schema');
-          return this.prepareNode(node);
+          return this.failNode(node, 'genViewInvalidState', at => [{ code: 'state.schema', path: `${at}/props/${escapePointerSegment(propertyName)}`, message: this.message('genViewInvalidState'), severity: 'error' }]);
         }
+      }
+      // Cross-field checks run on the values this node renders, which state, live data or computes may supply.
+      const problems = propertyProblems(definition, values);
+      if (problems.length) {
+        return this.failNode(node, 'genViewLoadFailed', at => problems.map(problem => ({ code: 'props.invalid', path: `${at}/props${problem.path}`, message: problem.message, severity: 'error' as const, ...(problem.hint ? { hint: problem.hint } : {}) })));
       }
       try {
         const adapted = definition.prepareProperties ? definition.prepareProperties(Object.freeze(values), { locale: this.effectiveLocale }) : values;
         next.prepared = Object.freeze({ ...adapted });
         const diagnostics = validateContentProperties(next.prepared, definition);
-        if (diagnostics.length) {
-          loading.status = 'error';
-          loading.data = true;
-          this.setReadiness('error');
-          this.emitError(diagnostics);
-          if (this.mounted) this.announcement?.announce(this.message('genViewInvalidState'));
-          return this.prepareNode(node);
-        }
+        if (diagnostics.length) return this.failNode(node, 'genViewInvalidState', at => diagnostics.map(diagnostic => ({ ...diagnostic, path: at + diagnostic.path })));
         next.preparedInputs = { locale, values };
       } catch {
-        loading.status = 'error';
-        loading.data = true;
-        this.setReadiness('error');
-        this.report('genViewLoadFailed', 'component.properties');
-        return this.prepareNode(node);
+        return this.failNode(node, 'genViewLoadFailed', at => [{ code: 'component.properties', path: `${at}/props`, message: this.message('genViewLoadFailed'), severity: 'error', hint: 'The component rejected these property values; check that they agree with each other.' }]);
       }
     }
     if (node.text !== undefined) next.text ??= this.ownerDocument.createTextNode(node.text);
@@ -1083,12 +1076,43 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return prepared;
   }
 
+  /**
+   * Contain a node whose own values cannot be prepared: only this node renders a fallback (part
+   * `error`, or `isolated` under `recovery="isolate"`, which keeps the view ready), and the
+   * diagnostics carry the node's path in the accepted view.
+   */
+  private failNode(node: LyraGenNode, key: keyof typeof LYRA_GEN_STRINGS, diagnose: (nodePath: string) => readonly LyraGenDiagnostic[]): PreparedNode {
+    this.failedNodes.add(node.id);
+    const isolate = this.recovery === 'isolate';
+    if (!isolate) this.setReadiness('error');
+    const diagnostics = diagnose(this.nodePath(node.id));
+    this.emitError(isolate ? diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })) : diagnostics);
+    if (this.mounted) this.announcement?.announce(this.message(key));
+    return this.prepareNode(node);
+  }
+
+  /** JSON Pointer of a node in the accepted view, or '' for a node only a repeat renders. */
+  private nodePath(id: string): string {
+    const pending: { node: LyraGenNode; path: string }[] = this.accepted ? [{ node: this.accepted.root, path: '/root' }] : [];
+    while (pending.length) {
+      const { node, path } = pending.pop()!;
+      if (node.id === id) return path;
+      node.children?.forEach((child, index) => pending.push({ node: child, path: `${path}/children/${index}` }));
+    }
+    return '';
+  }
+
+  private fallbackPart(node: LyraGenNode, loading: LoadState): string {
+    if (this.failedNodes.has(node.id)) return this.recovery === 'isolate' ? 'isolated' : 'error';
+    return loading.status === 'error' ? 'error' : 'loading';
+  }
+
   private applyPrepared(prepared: PreparedNode): void {
     const { record, next, loading } = prepared;
     Object.assign(record, next);
     const { element, node, definition } = record;
     element.slot = node.slot ?? '';
-    if (node.type === LYRA_GEN_ISOLATED_TYPE) {
+    if (node.type === LYRA_GEN_ISOLATED_TYPE || (!record.ready && this.fallbackPart(node, loading) === 'isolated')) {
       element.setAttribute('part', 'isolated');
       element.setAttribute('role', 'group');
       element.dataset['genType'] = node.type;
@@ -1099,9 +1123,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       return;
     }
     if (!record.ready) {
-      element.setAttribute('part', loading.status === 'error' ? 'error' : 'loading');
-      element.setAttribute('aria-busy', loading.status === 'loading' ? 'true' : 'false');
-      element.textContent = this.message(loading.status === 'error' ? 'genViewLoadFailed' : 'genViewLoading');
+      const part = this.fallbackPart(node, loading);
+      element.setAttribute('part', part);
+      element.setAttribute('aria-busy', part === 'loading' ? 'true' : 'false');
+      element.textContent = this.message(part === 'error' ? 'genViewLoadFailed' : 'genViewLoading');
       if (definition.minimumBlockSize) element.style.minBlockSize = definition.minimumBlockSize;
       return;
     }

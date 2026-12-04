@@ -1,5 +1,5 @@
-import { numberFormat, numberFormatProperties } from './number-format.js';
-import { columnFormat, dataGridProperties } from './data.js';
+import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
+import { columnFormat, dataGridProperties, tableProblems } from './data.js';
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
@@ -245,6 +245,7 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
     properties: { label, format: numberFormat, description: string(1024), nodes: { ...array(treemapRoot, 50), minItems: 1 } as LyraGenSchema, withDataTable: boolean, dataTableToggle: boolean },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     required: ['label', 'nodes'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -315,6 +316,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   'data-grid': {
     tag: 'lr-data-grid',
     prepareProperties: dataGridProperties,
+    validateProperties: tableProblems,
     properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean },
     required: ['label', 'columns', 'data'],
     accessibleName: { required: true, properties: ['label'] },

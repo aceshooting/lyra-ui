@@ -140,6 +140,14 @@ const metric = { tag: 'lr-stat', properties: { label, value }, hostProperties: [
   prepareProperties: (props) => ({ ...props, valueFormatter: formatHostValue }) };
 ```
 
+Rules the bounded schema cannot express, such as one property depending on another, belong in the
+role's trusted `validateProperties(props)`. It returns `{ path, message, hint? }` problems with
+`path` relative to `props`; validation reports each as `props.invalid` at the node, so
+`formatRepairMessage()` names the node and `recovery: 'isolate'` contains only that node. The
+view runs it again on the values a node renders. The table, shared number `format`, and map
+choropleth roles use it, so a currency format without a currency or an undeclared region id fails
+validation instead of rendering.
+
 `exportCatalogSchemaForProfile(catalog, 'closed-json-v1')` returns a diagnosed result for a narrow
 closed, single-leaf profile. Unsupported unions, open maps, bindings and actions are rejected by that profile.
 The `json-schema-2020-12` profile preserves the full structural artifact. These names describe
