@@ -42,7 +42,8 @@ import {
   setLyraLocale,
 } from '../../../internal/localization-runtime.js';
 import type { LyraLocaleDirection } from '../../../internal/localization.js';
-import { localeNativeName } from '../../media/flag/language-map.js';
+import { localeNativeName as intlNativeName } from '../../media/flag/language-map.js';
+import { LOCALE_ENDONYMS } from '../../../internal/locale-names.generated.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
 import { styles } from './locale-picker.styles.js';
@@ -138,6 +139,13 @@ interface NormalizedLocaleEntry {
   /** The caller's non-blank label, else the tag's endonym -- resolved on first read, then kept. */
   readonly label: string;
   readonly country?: string;
+}
+
+/** The tag's endonym from the running Intl, falling back to the library's pinned table when that
+ *  Intl has no display name (it then returns the bare tag). */
+function localeNativeName(tag: string): string {
+  const name = intlNativeName(tag);
+  return name === tag ? (LOCALE_ENDONYMS[tag] ?? name) : name;
 }
 
 /** A row whose derived endonym is resolved only when something reads `label`. Constructing a

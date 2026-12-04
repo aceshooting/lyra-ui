@@ -293,7 +293,10 @@ silently defeats a registered catalog — omit it, or pass `undefined`.
 Eighty catalogs ship in the companion package `@aceshooting/lyra-translations` (`pnpm add @aceshooting/lyra-translations`, same version as `@aceshooting/lyra-ui`), each covering every key in `LYRA_DEFAULT_STRINGS`.
 The public `@aceshooting/lyra-ui/locales.json` manifest lists their canonical identities, authored
 source spellings, import paths, and structural coverage. It also distinguishes translation
-coverage from linguistic review tier. The catalogs are **side-effect-only modules**: import one
+coverage from linguistic review tier. Each entry also carries a fixed `nativeName` (endonym), an
+`englishName` and the tag's likely `defaultRegion` (an ISO 3166 region usable for a flag), generated from the
+pinned ICU so an application need not keep its own copy; `<lr-locale-picker>` falls back to the same endonyms when
+the running browser has no display name for a tag. Pseudo-locales carry no names. The catalogs are **side-effect-only modules**: import one
 bare, read nothing from it, and it calls `registerLyraLocale()` for you.
 
 ```ts
