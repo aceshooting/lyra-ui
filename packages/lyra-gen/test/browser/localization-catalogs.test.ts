@@ -24,7 +24,12 @@ it('keeps English fallbacks without registering an English locale and honors per
 });
 
 it('loads generated-view messages from the real French conversation slice and Arabic full catalog', async () => {
-  for (const locale of ['fr', 'ar']) for (const key of Object.keys(LYRA_GEN_STRINGS)) expect(getRegisteredLyraLocaleKeys(locale).includes(key), `${locale} includes ${key}`).to.equal(true);
+  // Published slices omit a message that equals its English source (French shares these export headings).
+  const englishIdentical: Record<string, readonly string[]> = { fr: ['genExportMin', 'genExportMax', 'genExportSource', 'genExportX', 'genExportY', 'genExportLongitude', 'genExportLatitude'], ar: ['genExportX', 'genExportY'] };
+  for (const locale of ['fr', 'ar']) for (const key of Object.keys(LYRA_GEN_STRINGS)) {
+    if (englishIdentical[locale]!.includes(key)) continue;
+    expect(getRegisteredLyraLocaleKeys(locale).includes(key), `${locale} includes ${key}`).to.equal(true);
+  }
   const parent = await fixture<HTMLElement>(html`<section lang="fr"><lr-gen-view></lr-gen-view></section>`);
   const host = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
   await host.updateComplete;

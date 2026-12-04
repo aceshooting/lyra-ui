@@ -45,6 +45,8 @@ const strings: LyraLocaleStrings = {
   genViewLoading: 'A carregar componente…',
   genViewInvalidState: 'O valor deste campo não pode ser utilizado.',
   genViewConfirmationRequired: 'Esta ação necessita de confirmação da aplicação.',
+  genExportUsed: 'Utilizado',
+  genExportStatus: 'Estado',
   legendTypeShown: '{label} apresentado',
   terminalDownload: 'Transferir o registo',
   sequenceStripSourceRangeDetails: '{label}, itens {start} a {end}; {enabled} de {total} ativados; {markers} marcados.',
