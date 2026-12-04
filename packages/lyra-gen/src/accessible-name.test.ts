@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createCatalog } from './catalog.js';
+import { buildCatalogPrompt, exportCatalogJsonSchema } from './prompts.js';
+import { validateView } from './runtime.js';
+import { ancestorAccessibleName } from './accessible-name.js';
+import type { LyraGenCatalog, LyraGenNode } from './types.js';
+
+const label = { type: 'string', minLength: 1, maxLength: 64 } as const;
+const catalog: LyraGenCatalog = createCatalog({ id: 'ancestor', version: '1', components: {
+  stack: { tag: 'div', properties: {}, children: true },
+  panel: { tag: 'section', properties: { label }, accessibleName: { required: true, properties: ['label'] }, children: true },
+  tabs: { tag: 'section', properties: { label }, accessibleName: { required: true, properties: ['label'] }, children: true },
+  heatmap: { tag: 'div', properties: { label }, accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] } },
+  headline: { tag: 'h2', properties: {}, text: true, accessibleName: { required: true, text: true } },
+} });
+const view = (root: LyraGenNode) => ({ version: '1' as const, catalog: { id: catalog.id, version: catalog.version }, surfaceId: 's', revision: 0, root });
+const codes = (root: LyraGenNode): string[] => { const result = validateView(view(root), catalog); return result.diagnostics.filter(item => item.severity === 'error').map(item => `${item.code}@${item.path}`); };
+const map = (props?: Record<string, string>): LyraGenNode => ({ id: 'h', type: 'heatmap', ...(props ? { props } : {}) });
+const panel = (name: string | undefined, ...children: LyraGenNode[]): LyraGenNode => ({ id: 'p', type: 'panel', ...(name === undefined ? {} : { props: { label: name } }), children });
+
+test('a node may take its accessible name from the nearest labelled ancestor of a listed role', () => {
+  assert.deepEqual(codes(panel('Load', map())), []);
+  assert.deepEqual(codes({ id: 'root', type: 'stack', children: [panel('Load', { id: 's', type: 'stack', children: [map()] })] }), []);
+  assert.deepEqual(codes(panel('Load', map({ label: 'Own' }))), []);
+});
+
+test('the requirement still holds without a named ancestor of a listed role', () => {
+  assert.deepEqual(codes(map()), ['a11y.name@/root']);
+  assert.deepEqual(codes({ id: 'root', type: 'stack', children: [map()] }), ['a11y.name@/root/children/0']);
+  assert.deepEqual(codes(panel(undefined, map())).filter(code => code.startsWith('a11y.name@/root/children')), ['a11y.name@/root/children/0']);
+  // A closer unnamed listed ancestor is the nearest one, even when a farther panel is named.
+  assert.deepEqual(codes(panel('Outer', { id: 'inner', type: 'panel', props: { label: ' ' }, children: [map()] })).filter(code => code.includes('children/0/children/0')), ['a11y.name@/root/children/0/children/0']);
+  // A role outside the list does not lend its name.
+  assert.deepEqual(codes({ id: 't', type: 'tabs', props: { label: 'Tabs' }, children: [map()] }), ['a11y.name@/root/children/0']);
+  assert.match(validateView(view(map()), catalog).diagnostics[0]!.hint ?? '', /named panel/u);
+});
+
+test('an incremental validation cache never reuses a result across a different ancestor name', () => {
+  const shared = map();
+  assert.deepEqual(codes(panel('Load', shared)), []);
+  assert.deepEqual(codes(panel(undefined, shared)).filter(code => code.startsWith('a11y.name@/root/children')), ['a11y.name@/root/children/0']);
+});
+
+test('the declaration is validated and appears in prompts and the schema without a structural name rule', () => {
+  const component = (fromAncestor: unknown) => () => createCatalog({ id: 'x', version: '1', components: { heatmap: { tag: 'div', properties: { label }, accessibleName: { required: true, properties: ['label'], fromAncestor: fromAncestor as string[] } } } });
+  for (const bad of [[], ['Panel'], [1], 'panel', Array.from({ length: 17 }, (_, i) => `r${i}`)]) assert.throws(component(bad), TypeError, JSON.stringify(bad));
+  assert.throws(() => createCatalog({ id: 'x', version: '1', components: { heatmap: { tag: 'div', properties: { label }, accessibleName: { required: false, properties: ['label'], fromAncestor: ['panel'] } } } }), TypeError);
+  assert.ok(buildCatalogPrompt(catalog).includes('"fromAncestor":["panel"]'));
+  assert.ok(buildCatalogPrompt(catalog, { profile: 'signature' }).includes('name-from:panel'));
+  assert.equal(buildCatalogPrompt(createCatalog({ id: 'plain', version: '1', components: { headline: catalog.components['headline']! } }), { profile: 'signature' }).includes('name-from'), false);
+  const definitions = exportCatalogJsonSchema(catalog, { inline: true })['$defs'] as Record<string, Record<string, unknown>>;
+  assert.equal('anyOf' in definitions['heatmap']!, false);
+  assert.equal('anyOf' in definitions['panel']!, true);
+});
+
+test('ancestorAccessibleName finds the nearest listed ancestor name by label, a11y label or text', () => {
+  const tree = panel('Outer', { id: 'x', type: 'stack', children: [map()] });
+  assert.equal(ancestorAccessibleName(tree, 'h', ['panel'], catalog), 'Outer');
+  assert.equal(ancestorAccessibleName(tree, 'h', ['tabs'], catalog), undefined);
+  assert.equal(ancestorAccessibleName(tree, 'missing', ['panel'], catalog), undefined);
+  assert.equal(ancestorAccessibleName({ id: 'p', type: 'panel', a11y: { label: 'From a11y' }, children: [map()] }, 'h', ['panel'], catalog), 'From a11y');
+});

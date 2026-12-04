@@ -13,6 +13,7 @@ import { EXPORT_HEADING_KEYS, LYRA_GEN_STRINGS } from './localization.js';
 import type { DataExportHeadings } from './data-export.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { loadCatalogComponent } from './preload.js';
+import { ancestorAccessibleName, ownAccessibleName } from './accessible-name.js';
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
@@ -1044,6 +1045,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     next.hidden = node.visible ? !compare(resolve(node.visible), node.visible) : false;
     const nameProperty = node.a11y?.label !== undefined ? definition.accessibleName?.properties?.[0] : undefined;
     if (nameProperty && (values[nameProperty] === undefined || values[nameProperty] === '')) values[nameProperty] = node.a11y!.label!;
+    // A role that takes its name from a labelled ancestor (a panel title) gets it unless the node named itself.
+    const ancestorRoles = definition.accessibleName?.fromAncestor;
+    const ancestorProperty = definition.accessibleName?.properties?.[0];
+    if (ancestorRoles?.length && ancestorProperty && this.accepted && (values[ancestorProperty] === undefined || values[ancestorProperty] === '') && !ownAccessibleName(definition, node)) {
+      const inherited = ancestorAccessibleName(this.accepted.root, node.id, ancestorRoles, this.catalog!);
+      if (inherited !== undefined) values[ancestorProperty] = inherited;
+    }
     if (node.checks?.some(check => !compare(resolve(check), check)) && Object.hasOwn(definition.properties, 'disabled')) values['disabled'] = true;
     for (const [propertyName, computation] of Object.entries(node.computes ?? {})) {
       const arg = computation.arg;

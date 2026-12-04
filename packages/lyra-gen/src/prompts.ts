@@ -212,7 +212,8 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog): JsonObject {
       if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
       return { anyOf: sources };
     });
-    if (component.accessibleName?.required) {
+    // An ancestor-supplied name is a cross-node rule that runtime validation checks.
+    if (component.accessibleName?.required && !component.accessibleName.fromAncestor?.length) {
       const paths: JsonValue[] = [];
       if (component.accessibleName.text && component.text) paths.push({ required: ['text'], properties: { text: { type: 'string', pattern: '\\S' } } });
       for (const key of component.accessibleName.properties ?? []) paths.push({ required: ['props'], properties: { props: { required: [key], properties: { [key]: { type: 'string', pattern: '\\S' } } } } });
@@ -380,6 +381,9 @@ function exampleLines(artifact: JsonObject, catalog: LyraGenCatalog, format: Lyr
 function signatureLines(artifact: JsonObject): string[] {
   const alias = enumAliases(artifact);
   const lines = [SIGNATURE_LEGEND, `catalog ${String(artifact['id'])}@${String(artifact['version'])}`, ...[...alias].map(([text, name]) => `${name}=${text}`)];
+  const components = Object.values(artifact['components'] as JsonObject) as JsonObject[];
+  if (components.some(component => Array.isArray((component['accessibleName'] as JsonObject | undefined)?.['fromAncestor']))) lines[0] += ' name-from:roles = a named nearest ancestor of one of those roles supplies the accessible name.';
+  if (components.some(component => component['minChildren'] !== undefined || component['maxChildren'] !== undefined || component['childLimits'] !== undefined)) lines[0] += ' count:min..max and role[min..max] bound the number of children and of that role.';
   for (const [role, value] of Object.entries(artifact['components'] as JsonObject)) {
     const component = value as JsonObject;
     const required = new Set((component['required'] ?? []) as readonly string[]);
@@ -395,6 +399,7 @@ function signatureLines(artifact: JsonObject): string[] {
       Array.isArray(component['slots']) && component['slots'].length ? `slots:${enumText(component['slots'])}` : '',
       Array.isArray(component['events']) && component['events'].length ? `events:${component['events'].join('|')}` : '',
       typeof component['fieldPurpose'] === 'string' ? `purpose:${component['fieldPurpose']}` : '',
+      Array.isArray(accessible['fromAncestor']) && accessible['fromAncestor'].length ? `name-from:${accessible['fromAncestor'].join('|')}` : '',
     ].filter(Boolean);
     const notes = [component['useWhen'], component['description']].filter((note, index, all): note is string => typeof note === 'string' && all.indexOf(note) === index);
     lines.push(`${role}(${props.join(', ')})${flags.length ? ` ${flags.join(' ')}` : ''}${notes.length ? ` -- ${notes.join(' ')}` : ''}`);

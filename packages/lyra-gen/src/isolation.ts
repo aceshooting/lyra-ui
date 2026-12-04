@@ -7,6 +7,7 @@ import { isContentUrlProperty, validateContentProperties, validateFieldPurpose }
 import { parsePointer } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { hasFieldBindings } from './binding-kinds.js';
+import { ownAccessibleName } from './accessible-name.js';
 import { listNames, nearestName, requiredHint, schemaHint, unknownNameHint } from './diagnostic-hints.js';
 /**
  * Error isolation policy: which validation failures a view may contain in place and which must reject
@@ -355,10 +356,20 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     record.end = log!.length;
     return record.result;
   };
+  /** Ancestors of the node being validated that a role may take its accessible name from. */
+  const lineage: { readonly type: string; readonly named: boolean }[] = [];
+  const ancestorRoles = new Set(Object.values(catalog.components).flatMap(component => component.accessibleName?.fromAncestor ?? []));
+  /** Whether the nearest ancestor of each relevant role is named; part of the replay context. */
+  const nameContext = (): string => {
+    if (ancestorRoles.size === 0) return '';
+    const seen = new Map<string, boolean>();
+    for (let index = lineage.length - 1; index >= 0; index--) { const entry = lineage[index]!; if (ancestorRoles.has(entry.type) && !seen.has(entry.type)) seen.set(entry.type, entry.named); }
+    return [...seen].map(([type, named]) => `${type}${named ? '+' : '-'}`).sort().join(',');
+  };
   /** Validate one node, replaying a recorded subtree validated in the same context. */
   const visit = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
     if (!cache || expanded || !object(value) || (parent !== undefined && typeof parent.type !== 'string')) return visitNode(value, path, depth, parent, inForm, expanded);
-    const key = `${path}\u0000${parent === undefined ? '' : `:${parent.type}`}\u0000${inForm ? 1 : 0}${inTemplateAt(path) ? 1 : 0}\u0000${view['surfaceId'] as string}`;
+    const key = `${path}\u0000${parent === undefined ? '' : `:${parent.type}`}\u0000${inForm ? 1 : 0}${inTemplateAt(path) ? 1 : 0}\u0000${view['surfaceId'] as string}\u0000${nameContext()}`;
     const records = cache.visits.get(value);
     const found = records?.find(record => record.key === key);
     if (found) return replay(found);
@@ -559,7 +570,9 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     }
     if (component.accessibleName?.required) {
       const named = (object(props) && component.accessibleName.properties?.some(key => typeof props[key] === 'string' && (props[key] as string).trim().length > 0)) || (object(a11y) && typeof a11y['label'] === 'string' && a11y['label'].trim().length > 0 && !!component.accessibleName.properties?.length);
-      if (!named && !(component.accessibleName.text && typeof value['text'] === 'string' && value['text'].trim())) issue('a11y.name', path, 'This component requires an accessible name.', `Set ${[...(component.accessibleName.properties?.length ? [`a non-empty ${listNames(component.accessibleName.properties)} property`, 'a11y.label'] : []), ...(component.accessibleName.text ? ['non-empty text'] : [])].join(' or ') || 'an accessible name'}.`);
+      const from = component.accessibleName.fromAncestor;
+      const inherited = from !== undefined && [...lineage].reverse().find(entry => from.includes(entry.type))?.named === true;
+      if (!named && !inherited && !(component.accessibleName.text && typeof value['text'] === 'string' && value['text'].trim())) issue('a11y.name', path, 'This component requires an accessible name.', `Set ${[...(component.accessibleName.properties?.length ? [`a non-empty ${listNames(component.accessibleName.properties)} property`, 'a11y.label'] : []), ...(component.accessibleName.text ? ['non-empty text'] : []), ...(from?.length ? [`place it inside a named ${from.join(' or ')}`] : [])].join(' or ') || 'an accessible name'}.`);
     }
     if (component.expand) {
       if (expanded) issue('block.expansion', path, 'Block expansion cannot produce another expandable block.', undefined, true);
@@ -572,10 +585,12 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!Array.isArray(value['children'])) issue('children.invalid', `${path}/children`, 'Children must be an array.', 'Use an array of node objects.');
       else {
         if (value['children'].length && !component.children) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', `Remove children; place them in a sibling container${component.text ? ', or use text' : ''}.`);
+        lineage.push({ type: value['type'] as string, named: ownAccessibleName(component, value as unknown as LyraGenNode) !== undefined });
         const next = value['children'].map((child, index) => {
           if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', unknownNameHint(child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
           return visit(child, `${path}/children/${index}`, depth + 1, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
         });
+        lineage.pop();
         if (next.some((child, index) => child !== (value['children'] as JsonValue[])[index])) return Object.freeze({ ...value, children: Object.freeze(next) });
       }
     }

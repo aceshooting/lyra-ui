@@ -30,3 +30,21 @@ describe('host-owned default properties', () => {
     expect(seen.at(-1)).to.deep.include({ title: 'Mine', lang: 'en' });
   });
 });
+
+describe('accessible name from a labelled ancestor', () => {
+  const label = { type: 'string', minLength: 1, maxLength: 64 } as const;
+  const catalog = createCatalog({ id: 'ancestor', version: '1', components: {
+    panel: { tag: 'section', properties: { label }, accessibleName: { required: true, properties: ['label'] }, children: true },
+    gauge: { tag: 'p', properties: { label }, accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] } },
+  } });
+  const document = (own?: string): LyraGenView => ({ version: '1', surfaceId: 'a', revision: 0, catalog: { id: catalog.id, version: catalog.version }, root: { id: 'p', type: 'panel', props: { label: 'Load' }, children: [{ id: 'g', type: 'gauge', ...(own ? { props: { label: own } } : {}) }] } });
+
+  it('assigns the panel name to the child unless the child names itself', async () => {
+    const inherited = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${document()}></lr-gen-view>`);
+    await waitUntil(() => inherited.shadowRoot!.querySelector('[data-gen-id="g"]'));
+    expect((inherited.shadowRoot!.querySelector('[data-gen-id="g"]') as HTMLElement & { label?: string }).label).to.equal('Load');
+    const own = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${document('Mine')}></lr-gen-view>`);
+    await waitUntil(() => own.shadowRoot!.querySelector('[data-gen-id="g"]'));
+    expect((own.shadowRoot!.querySelector('[data-gen-id="g"]') as HTMLElement & { label?: string }).label).to.equal('Mine');
+  });
+});

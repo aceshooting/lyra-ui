@@ -235,6 +235,13 @@ export interface LyraGenAccessibleName {
   readonly required: boolean;
   readonly properties?: readonly string[];
   readonly text?: boolean;
+  /**
+   * Roles whose own accessible name may stand in for this node's: the requirement is also met when
+   * the nearest ancestor of one of these roles is named (for example a titled `panel` around a chart).
+   * `lr-gen-view` then fills the first `properties` entry from that ancestor's name unless the node
+   * set its own. Static export still needs the node's own name.
+   */
+  readonly fromAncestor?: readonly string[];
 }
 /** Trusted collection intent, never inferred from generated labels. */
 export type LyraGenFieldPurpose = 'general' | 'password' | 'one-time-code' | 'payment-card' | 'secret';
