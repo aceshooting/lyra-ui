@@ -7143,6 +7143,10 @@ These named interfaces and helper signatures are available to typed integrations
     position: number;
     positionInPixels: number;
   }`
+  Import: `@aceshooting/lyra-ui/components/layout/split-panel/split-panel.class.js`.
+  `LyraSplitPanelStackChangeDetail {
+    stacked: boolean;
+  }`
 
 - **`components-layout-stepper-stepper-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/layout/stepper/stepper.class.js`.

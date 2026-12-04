@@ -34,7 +34,7 @@ to save.
 [Build a live dashboard](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md) ·
 [Try the scripted demo with sample data](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
 
-`@aceshooting/lyra-ui` gives you 339 free, MIT-licensed web components, from accessible forms and
+`@aceshooting/lyra-ui` gives you 340 free, MIT-licensed web components, from accessible forms and
 charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
 Vue, Angular, Svelte, or plain JavaScript. Lyra supports right-to-left layouts and theming with
 `--lr-*` design tokens.
@@ -220,7 +220,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 324 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 325 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -406,7 +406,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 339 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 340 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -507,7 +507,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 - **Dashboards & orchestration:** `<lr-dashboard-grid>`, `<lr-filter-bar>`, `<lr-condition-builder>`, `<lr-drilldown-panel>`.
 - **Evaluation:** `<lr-eval-dataset>`, `<lr-eval-run>`, `<lr-eval-result>`, `<lr-agent-eval-dashboard>`.
 - **Overlays:** `<lr-context-menu>`, `<lr-help>`, experimental `<lr-element-picker>`.
-- **Charts:** `<lr-box-plot>`, `<lr-histogram>`, `<lr-lite-chart>`, `<lr-chart-3d>`.
+- **Charts:** `<lr-box-plot>`, `<lr-histogram>`, `<lr-histogram-core>`, `<lr-lite-chart>`, `<lr-chart-3d>`.
 - **Map & file transfers:** `<lr-map>`, experimental `<lr-map-anchor>`, `<lr-drop-zone>`, `<lr-transfer-manager>`.
 - **API reference:** `<lr-openapi-viewer>` displays operations and schemas from an OpenAPI document.
 - **Notification inbox:** `<lr-notification-list>` displays read and unread notices, relative timestamps, and controlled read actions.

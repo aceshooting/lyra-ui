@@ -176,13 +176,17 @@ canvas capability becomes available.
     draws side by side with the first on that axis. Omitted series share one implicit group, so a chart that never sets `stack` sums all series together. Only meaningful on an
     axis that is actually stacked — see `stacked`/`stackedAxes` below.
   `LyraChartPoint { readonly x: number; readonly y: number; readonly r?: number; readonly id?:
-  string | number; readonly label?: string }`: `r` is the bubble radius, and the optional primitive
+  string | number; readonly label?: string; readonly colorValue?: number }`: `r` is the bubble
+  radius, and the optional primitive
   `id` is retained by activation events for application navigation or selection. Objects, symbols,
   and non-finite numeric ids are omitted. The optional per-point `label` is retained by events, CSV
   export, keyboard announcements, generated summaries, and the accessible table. Point wording is localized as
   whole messages: `chartPointCoordinates`, `chartBubblePointCoordinates`, and
   `chartLabeledPoint` own coordinate names, order, separators, and the label wrapper. A caller's
-  point label is interpolated verbatim rather than translated or parsed. At runtime, non-record
+  point label is interpolated verbatim rather than translated or parsed. The optional finite
+  `colorValue` is a numeric third variable that `lr-scatter-chart` maps through its opt-in
+  `color-scale` ramp (see "`lr-scatter-chart` color scale and point emphasis"); non-finite values
+  are ignored. At runtime, non-record
   dataset entries are dropped while valid sibling series remain usable; an omitted `data`/`points`
   payload is still a valid empty series.
   - On `lr-scatter-chart` or `lr-line-chart`, supply `{ type: 'band', bandPoints: [{ x, lower, upper }, ...] }`
@@ -1888,7 +1892,10 @@ configuration; the native canvas tooltip has no CSS part),
 `reset-zoom-button`, `description`, `notices`, `data-table`, `data-table-button`, `data-table-toggle`, `data-truncation`, `limit`, `feature-warning`, `center`, `error` (neutral visible message
 rendered in place of `canvas` when the optional `chart.js` peer dependency fails to load; the
 failure transition is announced through the shared document-level light-DOM assertive sink — see
-`llms/components/lr-chart.md`).
+`llms/components/lr-chart.md`). `lr-scatter-chart` alone adds its color bar parts `color-legend`,
+`color-legend-label`, `color-legend-bar`, `color-legend-step`, `color-legend-ticks` and
+`color-legend-tick`, rendered only while `color-scale` is set and a point carries a finite
+`colorValue` (see "`lr-scatter-chart` color scale and point emphasis" below).
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,
 `--lr-chart-sync-crosshair-color`, `--lr-chart-sync-crosshair-width`,
@@ -3066,6 +3073,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly r?: number;
     readonly id?: string | number;
     readonly label?: string;
+     readonly colorValue?: number;
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartBandPoint {
