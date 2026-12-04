@@ -172,10 +172,13 @@ const coreRawBudget = {
   // The added format, input, navigation and viewer registrations, plus the chart and style panel
   // changes, bring all.js to 6,351,787 bytes across 13 files. The gemstone finish stays lazy.
   // Calendar month content, chart fitting and comparison bands, date controls and map layer
-  // pickers bring the same 13-file registration bundle to 6,356,810 raw bytes.
-  reviewedCoreMeasurementBytes: 6_356_810,
+  // pickers bring the same 13-file registration bundle to 6,356,810 raw bytes. lr-histogram-core,
+  // the scatter colour scale, split-panel stacking, lazy details bodies, help triggers, the
+  // lite-chart fixes, per-item segmented names and the number-input decimal separator bring it to
+  // 6,409,647 raw bytes across the same 13 files; the ceiling is the next 64-byte boundary.
+  reviewedCoreMeasurementBytes: 6_409_647,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 54,
+  selectedRegressionHeadroomBytes: 17,
 };
 
 /**
