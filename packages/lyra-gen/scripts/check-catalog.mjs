@@ -142,6 +142,36 @@ for (const key of ['sortKey', 'sortDir']) adapterInputs.set(`data-grid.${key}`, 
   assert.equal(Object.hasOwn(component.prepareProperties({ label: 'Proof', columns: [{ field: 'c0', label: 'A' }], data: [], sortKey: 'c9' }, { locale: 'en' }), 'sort'), false, `${property}: an unknown column is ignored`);
   return { property, mode: 'adapter-input' };
 });
+// A series-chart's gutter and label cap are generated inputs the adapter turns into the chart's host-owned axis `config`.
+for (const key of ['valueAxisGutter', 'maxLabels']) adapterInputs.set(`series-chart.${key}`, component => {
+  const property = `series-chart.${key}`;
+  assert.ok(component.hostProperties.includes('config'), `${property}: axis config must be host-owned`);
+  const props = { label: 'Proof', labels: ['A'], datasets: [{ label: 'S', data: [1] }], valueAxisGutter: 64, maxLabels: 4 };
+  const prepared = component.prepareProperties(props, { locale: 'en' });
+  assert.equal(Object.hasOwn(prepared, 'valueAxisGutter') || Object.hasOwn(prepared, 'maxLabels'), false, `${property}: adapter must consume the generated input`);
+  const scales = prepared.config.options.scales;
+  const scale = { width: 10 };
+  scales.y.afterFit(scale);
+  assert.equal(scale.width, 64, `${property}: the gutter is the least value-axis width`);
+  assert.deepEqual(scales.x.ticks, { autoSkip: true, maxTicksLimit: 4 }, `${property}: the cap thins category labels`);
+  assert.equal(Object.hasOwn(component.prepareProperties({ ...props, valueAxisGutter: 'auto', maxLabels: 'auto' }, { locale: 'en' }), 'config'), false, `${property}: auto keeps the chart's own sizing`);
+  return { property, mode: 'adapter-input' };
+});
+/** Members a reviewed adapter consumes from a collection and replaces before the component sees it, with the members it always supplies. */
+const adapterMembers = new Map([
+  ...['series-chart', 'chart', 'radar-chart', 'bubble-chart', 'horizontal-bar'].map(role => [`${role}.datasets`, { remove: ['variant'], supplies: [] }]),
+  ['tracker.categories', { remove: ['variant'], supplies: ['color'] }],
+]);
+function adapterProofSchema(property, schema) {
+  const members = adapterMembers.get(property);
+  if (!members) return schema;
+  const { items } = schema;
+  assert.ok(members.remove.every(key => items.properties[key]), `${property}: adapter members must remain explicit serialized fields`);
+  return { ...schema, items: { ...items,
+    properties: Object.fromEntries(Object.entries(items.properties).filter(([key]) => !members.remove.includes(key))),
+    required: [...new Set([...(items.required ?? []), ...members.supplies])],
+  } };
+}
 function verifyChoroplethAdapter(component) {
   const layer = component.prepareProperties({ label: 'Proof', choropleth: { values: { north: 1, south: 3 } } }).choropleth;
   assert.equal(typeof layer.sourceId, 'string', 'map.choropleth: adapter sourceId');
@@ -200,7 +230,7 @@ for (const [role, component, catalog] of proven) {
     const propertySymbol = checker.getPropertyOfType(classType, key);
     assert.ok(propertySymbol, `${role}.${key}: component property type must resolve`);
     const propertyType = checker.getTypeOfSymbolAtLocation(propertySymbol, propertySymbol.valueDeclaration?.resolve(project) ?? classNode);
-    const checkedType = assignment(schema, propertyType, classNode);
+    const checkedType = assignment(adapterProofSchema(`${role}.${key}`, schema), propertyType, classNode);
     const property = `${role}.${key}`;
     if (adapterProperties.has(property)) { typeProofs.push(verifyChoroplethAdapter(component)); verifiedTypes++; continue; }
     const proof = concreteProperties.has(property) ? concreteProof(property, schema) : checkedType;

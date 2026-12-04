@@ -1,6 +1,8 @@
 import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
-import type { JsonValue, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import type { LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, documentation, label, number, object, string, variant } from './shared.js';
+import { datasetColorProperties, trackerProperties } from './series-colors.js';
+import { formattedDatasetProperties, formattedHorizontalProperties } from './formatted-series.js';
 
 /**
  * Extra chart vocabulary for dashboards: share-of-total, radial, radar, horizontal and ranked bars,
@@ -27,7 +29,7 @@ const loadCategoryBar = () => import('@aceshooting/lyra-ui/components/lr-categor
 const loadSequenceStrip = () => import('@aceshooting/lyra-ui/components/lr-sequence-strip.js');
 const loadChord = () => import('@aceshooting/lyra-ui/components/lr-chord.js');
 
-/** Theme colour tokens a tracker category may use; raw colours and paint servers are not generated. */
+/** Theme colour tokens a tracker category's deprecated `color` alias may use; `variant` is the vocabulary every role shares. */
 const trackerColors: readonly string[] = Object.freeze(['brand', 'success', 'warning', 'danger', 'neutral'].flatMap(tone => [`var(--lr-color-${tone})`, `var(--lr-color-${tone}-quiet)`]));
 
 const radialProperties = (maxSeries: number): Readonly<Record<string, LyraGenSchema>> => ({
@@ -42,7 +44,7 @@ const barProperties: Readonly<Record<string, LyraGenSchema>> = {
   ...chartText,
   format: numberFormat,
   labels: categories(100),
-  datasets: minItems(array(series(100, { stack: string(64) }), 8), 1),
+  datasets: minItems(array(series(100, { stack: string(64), variant }), 8), 1),
   stacked: boolean,
   xLabel: string(256),
   yLabel: string(256),
@@ -54,10 +56,9 @@ const barProperties: Readonly<Record<string, LyraGenSchema>> = {
 const barListItem = object({ key: identity, label: string(256), value: number, variant }, ['label', 'value']);
 const radialBarSegment = object({ label: string(256), value: number, max: quantity, variant }, ['label', 'value']);
 
-const horizontal = (props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> => ({ ...numberFormatProperties(props, context), indexAxis: 'y' });
 
 const bubblePoint = object({ x: number, y: number, r: { type: 'number', minimum: 0, maximum: 100 }, label: string(256) }, ['x', 'y', 'r']);
-const trackerCategory = object({ id: identity, color: choice(...trackerColors), label }, ['id', 'color']);
+const trackerCategory = object({ id: identity, variant, color: choice(...trackerColors), label }, ['id']);
 const trackerItem = object({ id: identity, categoryId: identity, label: string(256), marker: boolean }, ['id', 'categoryId']);
 const chordEntity = object({ id: identity, label }, ['id', 'label']);
 
@@ -106,9 +107,9 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'radar-chart': {
     tag: 'lr-radar-chart',
     seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
-    properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean }), 8), 1), min: number, max: number, withoutLegend: boolean },
+    properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean, variant }), 8), 1), min: number, max: number, withoutLegend: boolean },
     hostProperties: ['valueFormatter'],
-    prepareProperties: numberFormatProperties,
+    prepareProperties: formattedDatasetProperties,
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -124,7 +125,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
     required: ['label', 'labels', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     hostProperties: ['indexAxis', 'valueFormatter'],
-    prepareProperties: horizontal,
+    prepareProperties: formattedHorizontalProperties,
     minimumBlockSize: '14rem',
     useWhen: 'Compare up to 8 series across at most 100 categories with long names as horizontal bars, optionally stacked.',
     examples: [example('latency', 'horizontal-bar', { label: 'p95 latency by endpoint', labels: ['/search', '/checkout', '/profile'], datasets: [{ label: 'p95 (ms)', data: [420, 310, 120] }], xLabel: 'Milliseconds' })],
@@ -149,7 +150,8 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'bubble-chart': {
     tag: 'lr-bubble-chart',
     seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
-    properties: { ...chartText, datasets: minItems(array(object({ label, points: minItems(array(bubblePoint, 500), 1) }, ['label', 'points']), 8), 1), xLabel: string(256), yLabel: string(256), withoutLegend: boolean },
+    prepareProperties: datasetColorProperties,
+    properties: { ...chartText, datasets: minItems(array(object({ label, points: minItems(array(bubblePoint, 500), 1), variant }, ['label', 'points']), 8), 1), xLabel: string(256), yLabel: string(256), withoutLegend: boolean },
     required: ['label', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -172,11 +174,12 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   tracker: {
     tag: 'lr-sequence-strip',
+    prepareProperties: trackerProperties,
     properties: { label, categories: minItems(array(trackerCategory, 12), 1), items: minItems(array(trackerItem, 200), 1), withLegend: boolean, markerLabel: string(256) },
     required: ['label', 'categories', 'items'],
     accessibleName: { required: true, properties: ['label'] },
-    useWhen: 'Show the status of up to 200 consecutive periods or checks as a strip of coloured cells, such as daily uptime; each category picks a theme colour token.',
-    examples: [example('uptime', 'tracker', { label: 'Daily uptime', categories: [{ id: 'up', color: 'var(--lr-color-success)', label: 'Operational' }, { id: 'down', color: 'var(--lr-color-danger)', label: 'Outage' }], items: [{ id: 'd1', categoryId: 'up', label: 'Nov 20' }, { id: 'd2', categoryId: 'down', label: 'Nov 21' }, { id: 'd3', categoryId: 'up', label: 'Nov 22' }], withLegend: true })],
+    useWhen: 'Show the status of up to 200 consecutive periods or checks as a strip of coloured cells, such as daily uptime; each category picks a variant (neutral, brand, success, warning or danger).',
+    examples: [example('uptime', 'tracker', { label: 'Daily uptime', categories: [{ id: 'up', variant: 'success', label: 'Operational' }, { id: 'down', variant: 'danger', label: 'Outage' }], items: [{ id: 'd1', categoryId: 'up', label: 'Nov 20' }, { id: 'd2', categoryId: 'down', label: 'Nov 21' }, { id: 'd3', categoryId: 'up', label: 'Nov 22' }], withLegend: true })],
     load: loadSequenceStrip,
     documentation: documentation('lr-sequence-strip'),
   },

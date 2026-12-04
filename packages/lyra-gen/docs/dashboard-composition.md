@@ -170,3 +170,29 @@ The browser fixtures compile that module as an ES module and compare populated t
 chart inputs, literal text and structural styles against the generated view. These are bounded
 synthetic workflows. Applications still qualify their own storage, authorization, data scale,
 localization and assistive-technology behavior.
+
+## Series colours and axis limits
+
+One entity keeps one colour across a generated board through the shared `variant` vocabulary
+(`neutral`, `brand`, `success`, `warning`, `danger`), never a raw colour or `var()` string. A dataset
+of `series-chart`, `chart`, `radar-chart`, `horizontal-bar` and `bubble-chart` takes `variant`, which the
+host maps to the theme token as that series' colour (slice charts colour per category, so a variant
+on a `pie`, `doughnut` or `polarArea` dataset is ignored; a dataset without one keeps the automatic
+palette). A `tracker` category takes `variant` the same way; its raw `color` token strings stay as a
+deprecated alias, `variant` wins when both are set, and a category with neither is neutral:
+
+```json
+{ "label": "Temperature", "labels": ["Jan", "Feb"], "valueAxisGutter": 64, "maxLabels": 6,
+  "datasets": [{ "label": "Paris", "data": [5, 6], "variant": "brand" },
+    { "label": "Rome", "data": [8, 9], "variant": "danger" }] }
+```
+
+`series-chart` takes the same `valueAxisGutter` and `maxLabels` as `chart` (a number or `auto`):
+a number `valueAxisGutter` is the least width in pixels of the value axis, so large tick labels
+keep their room, and a number `maxLabels` thins the category labels evenly to at most that many
+instead of truncating them. Radial and slice types and a horizontal chart's value axis ignore them.
+
+A chart with several datasets always keeps its legend: `withoutLegend: true` on `series-chart`,
+`donut-chart`, `radar-chart`, `horizontal-bar` or `bubble-chart`, or a missing `withLegend` on `chart`,
+is overridden at render time, `validateView()` reports a `props.series-key` warning, and
+`validateView(..., { normalize: true })` repairs the value.

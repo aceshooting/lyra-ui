@@ -3,6 +3,8 @@ import { validateView } from './runtime.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
 import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
+import { optionalSeriesAdapters } from './catalogs/series-colors.js';
+import { formattedSeriesAdapters } from './catalogs/formatted-series.js';
 
 export interface DashboardPublicComponent {
   readonly tag: string;
@@ -85,9 +87,12 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     // The date adapter is pure JSON in and out, so its output exports as literal properties.
     const preparesDate = component.prepareProperties === formatDateProperties;
     // A number-format adapter changes nothing until a node sets a format (or gives a stat a number).
-    const preparesFormat = component.prepareProperties !== undefined && formatAdapters.has(component.prepareProperties);
+    const preparesFormat = component.prepareProperties !== undefined && (formatAdapters.has(component.prepareProperties) || formattedSeriesAdapters.has(component.prepareProperties));
     if (preparesFormat && (node.props?.['format'] !== undefined || (component.prepareProperties === statFormatProperties && typeof node.props?.['value'] === 'number'))) return error(path, 'Number formats and numeric stat values require a host locale and cannot be statically exported.');
-    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat) return error(path, 'This trusted property adapter has no qualified static export.');
+    // A series or tracker adapter only changes a node that uses its members, so any other node exports as written.
+    const optionalUse = component.prepareProperties ? optionalSeriesAdapters.get(component.prepareProperties) ?? formattedSeriesAdapters.get(component.prepareProperties) : undefined;
+    if (optionalUse?.(node.props)) return error(path, 'This trusted property adapter has no qualified static export.');
+    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat && !optionalUse) return error(path, 'This trusted property adapter has no qualified static export.');
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {

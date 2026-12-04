@@ -1,6 +1,7 @@
 import { gaugeFormatProperties, numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import { columnFormat, dataGridProperties, tableProblems } from './data.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import { formattedSeriesChartProperties } from './formatted-series.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
 import { cellSelection, selectedCell, selectionKeys } from './selection.js';
@@ -117,7 +118,7 @@ const identity = string(128);
 const treemapLeaf = object({ id: identity, label, value: number }, ['id', 'label', 'value']);
 const treemapBranch = object({ id: identity, label, value: number, children: array(treemapLeaf, 50) }, ['id', 'label']);
 const treemapRoot = object({ id: identity, label, value: number, children: array(treemapBranch, 20) }, ['id', 'label']);
-const series = object({ label, data: array(nullableNumber, 200), fill: boolean, axis: choice('y', 'y2'), stack: string(64) }, ['label', 'data']);
+const series = object({ label, data: array(nullableNumber, 200), fill: boolean, axis: choice('y', 'y2'), stack: string(64), variant }, ['label', 'data']);
 const loadChart = () => import('@aceshooting/lyra-ui/components/lr-chart.js');
 
 const panelSpan: LyraGenSchema = { anyOf: [count(2, 1), choice('full')] };
@@ -243,13 +244,13 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   'series-chart': {
     tag: 'lr-chart',
     seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
-    properties: { label, format: numberFormat, description: string(1024), type: { ...choice('line', 'bar', 'pie', 'doughnut', 'radar', 'polarArea'), default: 'bar' }, labels: array(string(256), 200), datasets: { ...array(series, 8), minItems: 1 } as LyraGenSchema, stacked: boolean, area: boolean, indexAxis: choice('x', 'y'), scaleType: choice('linear', 'logarithmic'), xLabel: string(256), yLabel: string(256), y2Label: string(256), min: number, max: number, withDataTable: boolean, dataTableToggle: boolean, withoutLegend: boolean, grid: choice('x', 'y', 'both', 'none') },
+    properties: { label, format: numberFormat, description: string(1024), type: { ...choice('line', 'bar', 'pie', 'doughnut', 'radar', 'polarArea'), default: 'bar' }, labels: array(string(256), 200), datasets: { ...array(series, 8), minItems: 1 } as LyraGenSchema, stacked: boolean, area: boolean, indexAxis: choice('x', 'y'), scaleType: choice('linear', 'logarithmic'), xLabel: string(256), yLabel: string(256), y2Label: string(256), min: number, max: number, withDataTable: boolean, dataTableToggle: boolean, withoutLegend: boolean, grid: choice('x', 'y', 'both', 'none'), valueAxisGutter: { anyOf: [count(1024), choice('auto')] }, maxLabels: { anyOf: [count(200, 1), choice('auto')] } },
     required: ['label', 'labels', 'datasets'],
-    hostProperties: ['valueFormatter'],
-    prepareProperties: numberFormatProperties,
+    hostProperties: ['config', 'valueFormatter'],
+    prepareProperties: formattedSeriesChartProperties,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
-    useWhen: 'Show up to 8 series over at most 200 categories when chart needs more: area, stacked, horizontal, pie, radar or a second axis. Several datasets always keep their legend.',
+    useWhen: 'Show up to 8 series over at most 200 categories when chart needs more: area, stacked, horizontal, pie, radar or a second axis. Several datasets always keep their legend. A dataset variant colours a line, bar or radar series with a theme colour so one entity keeps one colour across charts; valueAxisGutter (value-axis width in pixels) and maxLabels (category labels shown) take a number or auto.',
     examples: [{ id: 'traffic', type: 'series-chart', props: { label: 'Traffic by channel', type: 'bar', stacked: true, labels: ['Mon', 'Tue'], datasets: [{ label: 'Search', data: [40, 52] }, { label: 'Direct', data: [22, 18] }] } }],
     load: loadChart,
     documentation: documentation('lr-chart'),
