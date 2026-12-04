@@ -35,10 +35,11 @@ it('keeps icon-absent callout content and its close action in the intended grid 
   `)) as HTMLElement;
   const callout = frame.querySelector('lr-callout')!;
   const base = callout.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
-  const content = callout.shadowRoot!.querySelector('[part="content"]') as HTMLElement;
+  // The message and its actions share the body column; the content flows inside it.
+  const body = callout.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
   const close = callout.shadowRoot!.querySelector('[part="close-button"]') as HTMLElement;
 
-  expect(getComputedStyle(content).gridColumnStart).to.equal('2');
+  expect(getComputedStyle(body).gridColumnStart).to.equal('2');
   expect(getComputedStyle(close).gridColumnStart).to.equal('3');
   expect(close.getBoundingClientRect().right).to.be.at.most(base.getBoundingClientRect().right + 1);
   expectContained(frame, 'callout');

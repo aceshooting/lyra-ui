@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
@@ -117,6 +118,9 @@ export interface LyraStylePanelEventMap {
   'lr-style-error': CustomEvent<LyraStylePanelErrorDetail>;
   'lr-locale-change': CustomEvent<LyraLocaleChangeDetail>;
 }
+
+/** Unprefixed tags of the panel's own controls, in the order focus delegation tries them. */
+const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker', 'button', 'switch', 'locale-picker'] as const;
 
 /**
  * `<lr-style-panel>` — ready-made appearance controls bound to the document style runtime
@@ -334,7 +338,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private firstControl(): HTMLElement | null {
     if (this.disabled) return null;
-    const controls = this.renderRoot?.querySelectorAll<HTMLElement>('lr-segmented, lr-select, lr-slider, lr-swatch-picker, lr-button, lr-switch, lr-locale-picker');
+    const controls = this.renderRoot?.querySelectorAll<HTMLElement>(FOCUSABLE_CONTROL_TAGS.map(name => tag(name)).join(', '));
     for (const control of controls ?? []) {
       if (!(control as HTMLElement & { disabled?: boolean }).disabled && !control.closest('[inert]')) return control;
     }

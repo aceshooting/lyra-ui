@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { setReducedMotion } from '../../../lyra-ui/test/wtr-media.js';
+// The grid-format case renders under de-DE; the German catalog supplies the view's own strings there.
+import '@aceshooting/lyra-translations/de.js';
 import { dashboardCatalog, initialCatalog, liveDashboardCatalog, mapCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';

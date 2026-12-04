@@ -10,7 +10,7 @@ describe('lr-locale-picker pinned endonym fallback', () => {
     }
     Object.defineProperty(Intl, 'DisplayNames', { ...descriptor, value: Empty });
     try {
-      const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker value="ga" .locales=${['ga', 'zz-ZZ']}></lr-locale-picker>`);
+      const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker value="ga" without-flags .locales=${['ga', 'zz-ZZ']}></lr-locale-picker>`);
       await el.updateComplete;
       const label = el.shadowRoot!.querySelector('[part="trigger-label"]')!.textContent!.trim();
       expect(label).to.equal('Gaeilge');
