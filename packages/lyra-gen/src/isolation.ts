@@ -515,6 +515,11 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!valid) issue('condition.invalid', conditionPath, 'A condition needs a state, live or item reference, a declared operator and a matching literal.', `Use {"source": "state", "live" or "item", "pointer": "/path", "op": ${operators.map(op => `"${op}"`).join(', ')}}; gt, gte, lt and lte need a number value, in needs an array of up to 64 primitives, truthy and falsy take no value, item needs a repeat template.`);
     };
     if (value['visible'] !== undefined) condition(value['visible'], `${path}/visible`);
+    if (object(value['visible']) && value['visible']['source'] === 'state' && typeof value['visible']['pointer'] === 'string') {
+      const read = value['visible']['pointer'];
+      const owner = ownerWithin(value, read);
+      if (owner !== undefined) addWarning({ code: 'visible.self-owned', path: `${path}/visible`, severity: 'warning', message: `This condition reads state ${read}, which the control ${owner} inside the same node owns; once it hides the node the reader cannot show it again.`, hint: 'Put the condition on a sibling or ancestor that does not contain the control, or read state owned by a control outside this node.' });
+    }
     if (value['checks'] !== undefined) {
       if (!Array.isArray(value['checks']) || value['checks'].length === 0 || value['checks'].length > 16) issue('condition.invalid', `${path}/checks`, 'Checks need between one and sixteen conditions.', 'Use an array of 1 to 16 condition objects.');
       else value['checks'].forEach((check, index) => condition(check, `${path}/checks/${index}`));
@@ -683,6 +688,21 @@ function registerBinding(owned: Set<string>, ancestors: Set<string>, pointer: st
     ancestors.add(ancestor);
   }
   return unique;
+}
+
+/** The id of the first node in this subtree (itself included) whose binding owns, or lies within, the pointer; bounded by node count. */
+function ownerWithin(root: Record<string, JsonValue>, pointer: string): string | undefined {
+  const pending: Record<string, JsonValue>[] = [root];
+  for (let seen = 0; pending.length && seen < 2000; seen++) {
+    const node = pending.pop()!;
+    if (object(node['bindings'])) {
+      for (const bound of Object.values(node['bindings'])) {
+        if (typeof bound === 'string' && (bound === pointer || pointer.startsWith(`${bound}/`) || bound.startsWith(`${pointer}/`))) return typeof node['id'] === 'string' ? node['id'] : '';
+      }
+    }
+    if (Array.isArray(node['children'])) for (const child of node['children']) if (object(child)) pending.push(child);
+  }
+  return undefined;
 }
 
 /** Whether a pointer is an owned binding path or lies inside one. */
