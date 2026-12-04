@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-histogram-core.js';` (stable tag alias; registers the tag)
 - **Class** `LyraHistogramCore`, also available unregistered from `@aceshooting/lyra-ui/components/charts/chart/histogram-core.class.js`
 - **Family** `components/charts/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `unreleased` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `experimental` since `35.1.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none

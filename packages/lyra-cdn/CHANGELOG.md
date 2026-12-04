@@ -1,5 +1,9 @@
 # @aceshooting/lyra-cdn
 
+## 35.1.0
+
+No changes in this release.
+
 ## 35.0.0
 
 No changes in this release.

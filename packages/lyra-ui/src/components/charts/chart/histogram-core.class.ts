@@ -109,7 +109,7 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  *
  * @cssprop --fill-color-1 - Bar color of the first series; `--fill-color-2` to `--fill-color-6` color later series.
  * @status experimental
- * @since unreleased
+ * @since 35.1.0
  */
 export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -1,5 +1,17 @@
 # @aceshooting/lyra-docs
 
+## 0.9.1
+
+### Patch Changes
+
+- d1c8f9f: The DOCX editor now retries a format-panel or chart control whose lazy load failed (for example
+  after a dropped connection) the next time it is needed, instead of leaving it blank for the life of
+  the page. Opening a document waits on engine events with a coarse fallback check instead of a
+  frame-rate poll, and its 30-second limit now applies to a stalled open rather than to the whole
+  open, so a large document on a slow device or in a background tab is no longer failed while it is
+  still opening.
+- 1a9f73f: The DOCX editor's image dialogs stop re-aligning a focused field as soon as the user scrolls, touches, presses a pointer or presses a key, so a scroll right after focusing a field is no longer pulled back.
+
 ## 0.9.0
 
 ### Minor Changes

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.8.0
+
+### Minor Changes
+
+- a903559: Add `preloadCatalog(catalog, roles?)` to `catalog.js` and the package root. It warms the lazy
+  component modules a catalog's roles declare, for every role or only the named ones, before any
+  generated view connects. `lr-gen-view` does not call a loader a preload completed again and shares
+  a preload still in flight, so nothing loads twice. The returned promise never rejects: it resolves to the `loaded`, `failed` and
+  `unknown` roles, and a failed load is retried by the next preload or render.
+
+  Table column number formats accept a `style` of `decimal`, `currency`, `percent` or `unit`, with
+  `currency`, `currencyDisplay`, `unit`, `unitDisplay`, `notation` and minimum/maximum fraction
+  digits. `currencyKey` reads each row's ISO 4217 currency from another row field, falling back to
+  the column `currency` and then to a plain number. Values stay numbers and display in the view's
+  locale; styled number columns align at the inline end. Formatted table columns now sort by their
+  raw number or date instead of the displayed text.
+
+### Patch Changes
+
+- 199da87: Generated boards now replace each panel's loading placeholder inside the board grid when its component loads.
+- 1a9f73f: Document that `planDashboard()` warning and `dryRunDashboard()` panel `message` text is an English developer explanation, and that publishing interfaces show localized text keyed by the warning `code` and panel `status`.
+- 7c0a714: `lr-gen-view` now retries a catalog component whose load failed when the next document arrives or
+  the view reconnects, instead of showing the load failure until the catalog is replaced. Rendering
+  and `lr-gen-ready` no longer stall in a page that delivers no animation frames, such as a hidden tab
+  or an undisplayed frame.
+
+  `lr-gen-devtools` now follows scrolling and resizing in the window of the document it is
+  connected in, so its highlight stays aligned inside an iframe or a popup window.
+- 6189f5c: `lr-gen-view` reformats table cells and other locale-formatted values when the inherited locale changes back to an earlier one, such as `ar` to `en`; previously a return to the first rendered locale kept the previous locale's formatting.
+
 ## 1.7.0
 
 ### Minor Changes

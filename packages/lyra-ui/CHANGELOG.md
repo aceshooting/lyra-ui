@@ -1,5 +1,86 @@
 # Changelog
 
+## 35.1.0
+
+### Minor Changes
+
+- d3a5154: `lr-app-rail` adds `placement="end"` for a rail docked after the content, such as an inspector or assistant column: its mobile overlay anchors at and slides in from the inline-end edge, and its edge border, resize handle, auto-hide peek and collapse chevron face the content, mirrored under RTL. A new `toggle-icon` slot replaces the closed mobile toggle's menu glyph, and `--lr-app-rail-mobile-max-inline-size` (default `85vw`) lifts the mobile panel's width cap, so the overlay can fill the screen.
+- d6ded27: `lr-details` gains `lazy`: the panel body is not rendered until the panel first opens, then stays rendered. Nested lazy disclosures defer independently, so heavy collapsible content needs no opened-state bookkeeping or `lr-show` target guard.
+- 465844e: `lr-help` accepts `trigger`, `show-delay`, `hide-delay`, `hover-bridge` and `group`, forwarded to its popover, so an explanation beside a heading can open on hover as well as keyboard focus and click, stay reachable while the pointer moves onto it, and close its siblings in the same group. The default stays `click focus`.
+- 6a8ab74: New `lr-histogram-core` (`@aceshooting/lyra-ui/components/lr-histogram-core.js`) is a builtin-only histogram for pages that never need the Chart.js canvas. It bins `values`, `samples`, `binEdges` and prepared `distribution` inputs exactly like `lr-histogram renderer="builtin"` (same labels, `binLabelFormatter`, `zones`, `categoryColors`, limit summary, data table, legend, `lr-datum-activate` intervals, `--fill-color-N` hooks, localization and RTL), and always renders through `lr-lite-chart`. Its module graph omits the Chart.js chart wrapper that `lr-histogram` carries even in builtin mode, so a page importing only this entry ships substantially less JavaScript. `lr-histogram` is unchanged.
+- 2241c9a: `lr-histogram` adds `without-limit-summary` to visually hide the `limit` notice without a `::part()` rule. The Chart.js renderer removes the notice because its accessible description keeps the summary; the builtin renderer keeps it for assistive technology only. `binLabelFormatter` now also receives the zero-based bin index as a fourth argument.
+- c83b7c1: `lr-input` gains `keypad`: an on-screen digit pad for touch entry in text-like fields, such as identifiers that mix letters from the device keyboard with digits. Keys insert at the caret, backspace deletes before it, `maxlength`, disabled and read-only are respected, and each key emits `input`, `lr-input`, `change` and `lr-change` like a stepper click. `lr-number-input`'s keypad shares the same keys and styling.
+- 5aaabdc: `lr-lite-chart` adds a `seriesColors` property of `[seriesId, color]` pairs that colors prepared
+  series by ID, accepting any CSS color including `var()` and `color-mix()`. Unlisted series keep the
+  eight-color palette, which cycles from the ninth series onward.
+- 5aaabdc: `lr-lite-chart` adds an opt-in `time-zone` attribute (an IANA zone name or `local`) so `time-axis`
+  ticks fall on that zone's hour, day and month boundaries, including across daylight-saving changes,
+  and tick labels and the default time readout are formatted in that zone. Unset keeps UTC.
+- 7d6c641: `lr-map` and `lr-map-anchor` gain `--lr-map-anchor-color`, `--lr-map-anchor-z-index`, `--lr-map-anchor-overflow`, `--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size` and `--lr-map-anchor-close-z-index`. Hiding the scale ruler with `--lr-map-scale-bar-display: none` no longer leaves empty block-end room in the scale control.
+- 042109c: `lr-number-input` adds `decimal-separator="any"`, an opt-in ungrouped entry mode that accepts exactly one comma or one period as the decimal separator in every locale, so `12,34` and `12.34` both give `12.34` in English and in French. Mixed or repeated separators and group separators report `badInput`; `value`, the submitted value and range/step validity stay canonical, and the field shows its value ungrouped with the locale's decimal symbol. The default `'locale'` keeps locale-strict parsing.
+- 7abecae: `lr-period-picker` adds `--lr-period-picker-trigger-font-size`, `--lr-period-picker-trigger-font-weight`, `--lr-period-picker-control-min-block-size` (trigger and previous/next buttons, never below the hit-area minimum), `--lr-period-picker-label-white-space` and `--lr-period-picker-label-line-height`, so compact toolbars can re-type the trigger and wrap long labels without `::part()` rules. Defaults are unchanged.
+- f6453a8: `lr-scatter-chart` can color points by a third numeric variable. Give points a `colorValue`, then
+  set `color-scale="sequential"` or `"diverging"`. Points are painted from the live
+  `--lr-color-chart-sequential-*` or `--lr-color-chart-diverging-*` tokens. The domain is automatic
+  or explicit (`color-min`, `color-max`), with an optional `color-midpoint` and `color-steps`
+  quantisation. A labelled color bar is rendered below the plot. It is accessible, locale-formatted
+  and mirrored in right-to-left layouts.
+
+  The color value also appears in the tooltip, data table, keyboard announcement and CSV export,
+  formatted through `formatter` with `statistic: 'color'`.
+
+  New `selectedPoints` and `pinnedPoints` properties draw persistent solid and dashed rings around
+  points by `id`. The ring colors and widths are tokens. The data table and keyboard announcement
+  name each point's state.
+- 8a64320: `lr-segmented` items accept optional `ariaLabel`, `lang` and `title` fields. `ariaLabel` gives a segment an accessible name other than its visible `label` (a short "FR", or an icon-only presentation), `lang` sets the language of that name on the segment so assistive technology pronounces "Français" in French, and `title` adds a native tooltip. Unset, items render exactly as before.
+- 93a1dbd: `lr-split-panel` gains an opt-in stacked mode: below `stack-breakpoint` (measured on the component's own inline size, or the viewport with `stack-breakpoint-basis="viewport"`) the panes stack at their natural block size and the divider leaves layout, the tab order and the accessibility tree. The read-only `stacked` property, the `stacked` attribute and `:state(stacked)` report the layout, and `lr-split-panel-stack-change` announces each crossing. A new `--lr-split-panel-panel-overflow` token sets the panes' overflow.
+- 7d6c641: The testing entry's `typeIntoControl` now accepts `lr-date-time-input` (`"YYYY-MM-DDTHH:mm"` or `""`), and the new `typeIntoSearch` types into the native search field of `lr-command-palette` and searchable lists such as `lr-thread-list`.
+- d4766ec: `themeColorMeta` accepts `{ token: '--my-page-bg' }` in `startLyraStyle()`, `setLyraStyle()`, `createLyraThemeBootstrap()` and `lyraThemeBootstrapPlugin()` to colour the browser chrome from a custom property other than `--lr-color-surface`, in light and dark, falling back to the surface while it is unset. `lr-description-list` items accept a decorative `icon` or `swatch` lead, with `icon-library`, `lead` and `swatch` parts and `--lr-description-list-lead-gap` / `--lr-description-list-swatch-size` tokens.
+
+### Patch Changes
+
+- d018896: `lyra-ui check-tokens` accepts every documented `--lr-theme-*` input, including the ones only looks and option presets set (such as `--lr-theme-border-radius-container` and `--lr-theme-form-control-radius`), and the custom properties declared by installed companion packages such as `@aceshooting/lyra-gen` and `@aceshooting/lyra-docs`.
+- 233d4a1: An empty required `lr-input`, `lr-number-input` or `lr-native-time-input` inside a `<fieldset>` that starts disabled now reports `valueMissing` as soon as the fieldset is enabled, so the enclosing form fails `checkValidity()` before any edit, as a native required input does. Every form-associated control now recomputes its validity once more after the render that follows a fieldset enabling or disabling it.
+- 2241c9a: `lr-histogram` no longer doubles the sentence boundary between the distribution summary and the observed sample range (for example "invalid samples.. Observed"), in the visible `limit` notice and the accessible description, in every locale. The observed range now uses the number precision of the narrowest bin label instead of up to three fraction digits.
+
+  `lr-histogram renderer="builtin"` now honors the documented `--fill-color-1` through `--fill-color-6` hooks for its bars and legend swatches, falling back to `--lr-chart-color-N` as before.
+- 29d5b06: `lr-lite-chart` no longer thins its generated data table and data list to the plot's pixel width:
+  they are bounded by `maxRecords` alone, so narrow screens keep every row and a resize no longer
+  changes the accessible row set. Legend `formatter` totals sum the whole series instead of the
+  plotted sample.
+- 29d5b06: `lr-lite-chart` reserves rows above the plot for labelled category (`axis: 'x'`) annotations, so a
+  reference label no longer paints over the tallest bar, and labels that would collide move to
+  another row or share their row's width. Close value-axis annotation labels sit side by side
+  instead of overlapping. On bar charts a category range now covers whole categories, so a
+  one-category range is visible, and in a sampled `layout="scroll"` chart a category annotation
+  between sampled rows sits between its neighbours instead of at the plot edge.
+- 29d5b06: `lr-lite-chart` `appendData()` keeps index-based properties on their categories when the rolling
+  window drops old ones: numeric `selectedIndices`, `missingCategories` and `categoryBands`
+  endpoints and category annotations shift with the data, and entries left outside the window are
+  removed.
+- 29d5b06: `lr-lite-chart` with `scale="logarithmic"` (and the built-in `lr-histogram` renderer) starts the
+  value axis at the power of ten below the smallest positive value, so that value keeps a visible
+  height and the bottom tick is a round decade. A histogram bin with a count of 1 no longer looks
+  like an empty bin.
+- 29d5b06: `lr-lite-chart` accepts prepared data whose series fit `maxRecords` even when their uneven sample
+  counts would exceed 1,000 rows-by-series table cells, instead of rejecting the whole chart. Its
+  accessible list already names each admitted observation. `lr-chart` keeps the table-cell ceiling.
+- 29d5b06: `lr-lite-chart` arrow keys follow the painted order under RTL. Category plots are not mirrored,
+  so ArrowRight now moves to the mark on the right in both directions; prepared ordered series,
+  which do mirror, and pie or doughnut slices keep ArrowLeft as the next mark.
+- 29d5b06: `lr-lite-chart` measures value-axis tick labels with the resolved tick font. `value-axis-gutter="auto"`
+  sizes from those measurements instead of a fixed per-character estimate, and the unset gutter keeps
+  its 36px default but widens just enough when a tick label would otherwise be clipped.
+- 8194bff: `lr-map` no longer replaces a loaded map with the initialization fallback when the engine reports an error while a new basemap loads. A failed sprite, glyph or tile lets the new style load and restore as usual; a style that cannot load rejects `whenStyleReady()` with `MapReadinessError` but keeps the map, its camera, markers, drawing and anchors, shows a localized `configuration-error` banner, and recovers on the next `mapStyle` assignment. An error before the first style loads still shows the initialization fallback.
+
+  `lr-map` marker popups now open clear of their pin and its selection and focus rings on every side, instead of covering the pin with a fixed 12px offset.
+
+  `lr-map-anchor` with `arrow` now stands off by the resolved arrow height, so a larger `--lr-map-anchor-arrow-size` or root font size no longer pushes the arrow tip past its coordinate. A failed anchor runtime import now logs a development warning and retries when the map reconnects, and `anchorAvoid` re-measures when an ancestor of an obstacle hides or shows it.
+- 51904de: `lr-pdf-viewer` `goToPage()` no longer resolves `false` for a navigation that succeeds slowly: the wait for the target page now extends while the list keeps scrolling (500 ms without progress, 10 s overall), so a long smooth scroll through a large document resolves `true`.
+- 348e435: `lr-period-picker` now opens every granularity on the period holding the current period's reported end. Under `to-date` (or a `max` cutoff), switching a year to date to Custom range starts from 1 January to the cutoff, clamped to `min`/`max`, so Apply is available as shown instead of starting at the calendar year's end; Monthly, Weekly and Daily open on the month, week and day holding the cutoff.
+- 3e7f772: The styles guide now states that `theme.css` without style attributes renders the Shadcn look, Glass surface and Emerald accent, and names its exact lean equivalent: `theme-core.css` with `looks/shadcn.css`, `surfaces/glass.css` and `accents.css`, selected by `data-lr-look="shadcn" data-lr-surface="glass" data-lr-accent="emerald"`.
+- ff28a21: `lr-tooltip` fixes three interaction and layout defects. The bubble now resets `white-space`, so its content wraps inside the maximum inline size even when the trigger sits in a `nowrap` context such as a table header. With both `hover` and `click` in `trigger`, one touch tap opens the tooltip once and keeps it open, instead of the tap's click closing what its compatibility hover had just opened when `show-delay` is `0`; a second tap still closes it. A pointer that moves from the trigger onto the bubble within the hide delay now keeps a plain-text hover tooltip open while it rests there, as it already did for actionable content; leaving both the trigger and the bubble, or pressing Escape, closes it.
+
 ## 35.0.0
 
 ### Major Changes

@@ -259,7 +259,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
 - `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~109 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
 - `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~146 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
-- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `unreleased` · ~96 KiB gzip — core>` is the builtin-only variant of `<lr-histogram>`.
+- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~96 KiB gzip — core>` is the builtin-only variant of `<lr-histogram>`.
 - `lr-box-plot` · lr-box-plot.js · `stable` since `4.0.0` · ~59 KiB gzip — a box-and-whisker chart from precomputed five-number summaries (no raw sample data is shipped to the browser).
 - `lr-chart-3d` · lr-chart-3d.js · `experimental` since `30.0.0` · ~46 KiB gzip — a bounded three-dimensional scatter, bubble or source-order line chart over immutable typed columns, with an always-available accessible...
 
