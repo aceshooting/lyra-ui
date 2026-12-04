@@ -186,6 +186,7 @@
         "LyraGenAnswerMigrationStep": "answer-migrations.d.ts#LyraGenAnswerMigrationStep",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
+        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
@@ -1054,6 +1055,7 @@
         "LyraGenAnswerMigrationStep": "answer-migrations.d.ts#LyraGenAnswerMigrationStep",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
+        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
@@ -1752,6 +1754,7 @@
         "LyraGenActionDefinition": "types.d.ts#LyraGenActionDefinition",
         "LyraGenApprovedField": "types.d.ts#LyraGenApprovedField",
         "LyraGenBindingDefinition": "types.d.ts#LyraGenBindingDefinition",
+        "LyraGenBindingKind": "types.d.ts#LyraGenBindingKind",
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
         "LyraGenComponent": "types.d.ts#LyraGenComponent",
@@ -4025,7 +4028,11 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenBindingDefinition": {
-      "hash": "220837256427f3f26a7cf3e3e2b171821f3e465ed8c279b8e0cbcb53b01458fb",
+      "hash": "77c3af7d410ca2b7cc1a08bf50f1fd9a399dce47bdbbe9a39d8159937d6c8f6d",
+      "profile": "supported"
+    },
+    "types.d.ts#LyraGenBindingKind": {
+      "hash": "4dbb53b3ab54018ac26ed5d4db8c1a1f6c1e50ddf51805ccca277177e76d4ac9",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCatalog": {

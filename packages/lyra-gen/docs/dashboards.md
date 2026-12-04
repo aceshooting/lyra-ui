@@ -174,7 +174,16 @@ view.viewStyles = [sheet];
 
 For live values, assign host data to `lr-gen-view.liveData` and let generated nodes display it through
 `liveReads`, with a `poll-status` panel showing each refresh; a `time-range` or `filter-bar` control bound
-to state drives other panels through `reads`. These helpers alone do not supply an automatic dashboard
+to state drives other panels through `reads`. Data roles cross-filter the same way: bind a
+selection property and other nodes read, show by (`visible`) or query with (`paramReads`) the
+reader's pick. `bar-list` binds `selected` (with `selectable` and unique item `key`s), `data-grid`
+binds `selectedKeys` (with `rowKey` and `selectable`), `heatmap` binds `selectedCell`
+(`{ row, col }` or `null`), and `scatter-chart` binds `selectedPoints` (point `id`s). Picking the same cell or point again
+clears it. A
+selection binding is opt-in: a node that does not bind it stays a non-interactive display, and
+declaring one never makes a role a collecting field. Host catalogs declare their own with
+`kind: 'selection'` on the binding, plus a trusted `fromEvent(event, current)` adapter when the
+element reports the pick in an event instead of writing the property. These helpers alone do not supply an automatic dashboard
 grid editor or complete large-data backend.
 
 `dashboard-binding.js` is the browser integration entry. `DashboardGridBinding` connects keyed

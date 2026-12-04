@@ -3,6 +3,7 @@ import { columnFormat, dataGridProperties, tableProblems } from './data.js';
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
+import { cellSelection, selectedCell, selectionKeys } from './selection.js';
 import { chartExtraRoles } from './charts-extra.js';
 import { technicalAnswerRoles } from './answers-technical.js';
 import { richAnswerRoles } from './answers-rich.js';
@@ -281,6 +282,8 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
 const gridFields = Object.freeze(Array.from({ length: 16 }, (_, index) => `c${index}`));
 const gridRow = object(Object.fromEntries(gridFields.map(key => [key, scalar])));
 const gridColumn = object({ field: choice(...gridFields), label, sortable: boolean, align: choice('start', 'center', 'end'), format: columnFormat, width: count(960, 48), minWidth: count(960, 48) }, ['field', 'label']);
+/** Row selection by a unique key column; `selectedKeys` holds the picked rows' key values. */
+const gridSelection = { rowKey: choice(...gridFields), selectable: choice('none', 'single', 'multiple'), selectedKeys: selectionKeys } as const;
 const filterOption = object({ value: string(256), label }, ['value', 'label']);
 const selectFilter = object({ filterId: identity, label, type: choice('select'), options: { ...array(filterOption, 50), minItems: 1 } as LyraGenSchema, clearable: boolean }, ['filterId', 'label', 'type', 'options']);
 const filterValue: LyraGenSchema = { type: 'object', properties: {}, additionalProperties: string(256), maxProperties: 12, propertyNames: { maxLength: 128 } };
@@ -304,8 +307,10 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
       legendPlacement: choice('top', 'bottom'),
       withoutLegend: boolean,
       accessibleCells: boolean,
+      selectedCell,
     },
     required: ['label', 'data'],
+    bindings: { selectedCell: cellSelection },
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show a value over two categorical axes (at most 50 by 50), such as load by weekday and hour.',
@@ -317,8 +322,9 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     tag: 'lr-data-grid',
     prepareProperties: dataGridProperties,
     validateProperties: tableProblems,
-    properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean },
+    properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean, ...gridSelection },
     required: ['label', 'columns', 'data'],
+    bindings: { selectedKeys: { event: 'lr-row-select', property: 'selectedKeys', kind: 'selection' } },
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '16rem',
     useWhen: 'Show up to 500 rows of up to 16 columns the user may sort, search or page; prefer table for short lists. Keep numbers raw and give a column a format (as in table) to display currency, percent or unit values in the reader\'s locale; such columns sort by the number. width and minWidth are column widths in CSS pixels (48 to 960).',

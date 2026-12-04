@@ -49,7 +49,7 @@ const barProperties: Readonly<Record<string, LyraGenSchema>> = {
   scaleType: choice('linear', 'logarithmic'),
   withoutLegend: boolean,
 };
-const barListItem = object({ label: string(256), value: number, variant }, ['label', 'value']);
+const barListItem = object({ key: identity, label: string(256), value: number, variant }, ['label', 'value']);
 const radialBarSegment = object({ label: string(256), value: number, max: quantity, variant }, ['label', 'value']);
 
 const horizontal = (props: Readonly<Record<string, JsonValue>>): Readonly<Record<string, unknown>> => ({ ...props, indexAxis: 'y' });
@@ -120,14 +120,15 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   },
   'bar-list': {
     tag: 'lr-bar-list',
-    properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none') },
+    properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none'), selectable: boolean, selected: string(128) },
+    bindings: { selected: { event: 'lr-selection-change', property: 'selected', kind: 'selection' } },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
     validateProperties: numberFormatProblems,
     required: ['label', 'items'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',
-    useWhen: 'Rank at most 50 named items by one value as a compact list of horizontal bars; sort defaults to largest first and max fixes a shared scale.',
+    useWhen: 'Rank at most 50 named items by one value as a compact list of horizontal bars; sort defaults to largest first and max fixes a shared scale. Bind selected (selectable, unique item keys) to filter by the picked key.',
     examples: [example('pages', 'bar-list', { label: 'Top pages by visits', items: [{ label: '/home', value: 1840 }, { label: '/pricing', value: 920, variant: 'brand' }, { label: '/docs', value: 610 }], sort: 'descending' })],
     load: loadBarList,
     documentation: documentation('lr-bar-list'),

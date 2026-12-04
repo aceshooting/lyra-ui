@@ -199,10 +199,25 @@ export interface LyraGenView {
   readonly root: LyraGenNode;
 }
 
+/** `'value'` (default) is a field the reader fills in; `'selection'` is a pick on a display role. */
+export type LyraGenBindingKind = 'value' | 'selection';
 export interface LyraGenBindingDefinition {
   readonly event: string;
   /** Property read from the control after its declared event. */
   readonly property: string;
+  /**
+   * `'selection'` marks an opt-in reader selection on a display role (a bar, row, cell, point or
+   * category). Declaring it never makes the role a collecting field, and the role counts as
+   * interactive only on nodes that bind it.
+   */
+  readonly kind?: LyraGenBindingKind;
+  /**
+   * Trusted adapter for an element that reports the reader's choice in its event instead of
+   * writing `property` itself (a controlled selection). It receives the event and the current
+   * bound value, and returns the next value, which is validated against the property schema like
+   * any bound value. Returning `undefined` leaves state unchanged; a throw is reported and ignored.
+   */
+  readonly fromEvent?: (event: Event, current: JsonValue | undefined) => unknown;
 }
 export interface LyraGenAccessibleName {
   readonly required: boolean;

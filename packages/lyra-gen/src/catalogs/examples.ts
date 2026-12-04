@@ -7,6 +7,7 @@ import { retrievalComponents } from './retrieval.js';
 import { appearance, boolean, choice, deltaPercent, documentation, frame, goodDirection, label, size, string, variant } from './shared.js';
 import type { LyraGenNode } from '../types.js';
 import { markCreatedCatalog } from '../catalog-trust.js';
+import { hasFieldBindings } from '../binding-kinds.js';
 
 /** Small original examples are validated against the same runtime contract as generated views. */
 export const reviewedExamples: Readonly<Record<string, { readonly useWhen: string; readonly example: LyraGenNode }>> = {
@@ -86,6 +87,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     }
     for (const [key, binding] of Object.entries(component.bindings ?? {})) {
       if (!(key in component.properties) || !(binding.property in component.properties)) throw new TypeError(`Unknown binding property ${role}.${key}`);
+      if ((binding.kind !== undefined && binding.kind !== 'value' && binding.kind !== 'selection') || (binding.fromEvent !== undefined && typeof binding.fromEvent !== 'function')) throw new TypeError(`Invalid binding ${role}.${key}`);
     }
     components[role] = component;
   }
@@ -119,7 +121,7 @@ const builtInRoles: Record<string, LyraGenComponent> = Object.create(null) as Re
 for (const [role, component] of Object.entries({ ...structuralComponents, ...formComponents, ...conversationComponents, ...dataComponents, ...retrievalComponents })) {
   const metadata = reviewedExamples[role];
   if (!metadata) throw new TypeError(`Missing reviewed example for ${role}`);
-  builtInRoles[role] = { ...component, ...(component.bindings ? { fieldPurpose: 'general' as const } : {}), useWhen: metadata.useWhen, examples: [metadata.example] };
+  builtInRoles[role] = { ...component, ...(hasFieldBindings(component) ? { fieldPurpose: 'general' as const } : {}), useWhen: metadata.useWhen, examples: [metadata.example] };
 }
 
 /** The emitted-artifact check validates this immutable library-owned catalog before packaging. */

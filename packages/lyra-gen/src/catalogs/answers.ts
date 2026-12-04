@@ -1,6 +1,7 @@
 import type { JsonValue, LyraGenComponent, LyraGenNode } from '../types.js';
 import type { LyraGenSchema } from '../types.js';
 import { appearance, array, boolean, choice, count, documentation, label, number, object, size, string, variant } from './shared.js';
+import { pointSelection, selectionKey, selectionKeys } from './selection.js';
 
 /**
  * Answer and analytics roles. Values stay raw (numbers, ISO dates) and the component
@@ -151,7 +152,7 @@ const treeLeaf = object({ id: string(128), label, description: string(256) }, ['
 const treeBranch = object({ id: string(128), label, description: string(256), expanded: boolean, children: array(treeLeaf, 50) }, ['id', 'label']);
 const treeRoot = object({ id: string(128), label, description: string(256), expanded: boolean, children: array(treeBranch, 50) }, ['id', 'label']);
 const summary = object({ min: number, q1: number, median: number, q3: number, max: number }, ['min', 'q1', 'median', 'q3', 'max']);
-const point = object({ x: number, y: number }, ['x', 'y']);
+const point = object({ x: number, y: number, id: selectionKey }, ['x', 'y']);
 const chartText = { description: string(1024), xLabel: string(256), yLabel: string(256), withDataTable: boolean } as const;
 
 const structure: Readonly<Record<string, LyraGenComponent>> = {
@@ -212,8 +213,9 @@ const statistics: Readonly<Record<string, LyraGenComponent>> = {
   },
   'scatter-chart': {
     tag: 'lr-scatter-chart',
-    properties: { label, ...chartText, datasets: { ...array(object({ label, points: array(point, 1000) }, ['label', 'points']), 8), minItems: 1 } as LyraGenSchema },
+    properties: { label, ...chartText, datasets: { ...array(object({ label, points: array(point, 1000) }, ['label', 'points']), 8), minItems: 1 } as LyraGenSchema, selectedPoints: selectionKeys },
     required: ['label', 'datasets'],
+    bindings: { selectedPoints: pointSelection },
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show the relationship between two numeric measures for at most 1000 points per series.',

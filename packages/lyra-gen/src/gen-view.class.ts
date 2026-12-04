@@ -1203,8 +1203,14 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const owner = pointer === undefined ? undefined : this.localState?.owners[pointer];
         if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
         if (pointer === undefined || binding.event !== name || !this.localState || target['readonly'] === true) continue;
+        let proposed: unknown = target[binding.property];
+        if (binding.fromEvent) {
+          const current = readPointer(this.localState.values, pointer);
+          try { proposed = binding.fromEvent(event, current.ok ? current.value : undefined); } catch { this.report('genViewInvalidState', 'state.schema'); continue; }
+          if (proposed === undefined) continue;
+        }
         const schema = record.definition.properties[propertyName];
-        const value = schema ? validateSchema(target[binding.property], schema, this.resolvedLimits) : undefined;
+        const value = schema ? validateSchema(proposed, schema, this.resolvedLimits) : undefined;
         if (!value?.ok) { this.report('genViewInvalidState', 'state.schema'); this.requestUpdate(); continue; }
         const next = setSurfaceState(this.localState, pointer, value.value);
         if (next.ok && snapshotJson(next.value.values, this.resolvedLimits).ok) {

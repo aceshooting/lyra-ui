@@ -1,0 +1,62 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { dashboardCatalog } from '../../src/catalog.js';
+import { LyraGenViewElement } from '../../src/gen-view.js';
+import type { LyraGenStateChange } from '../../src/gen-view.class.js';
+import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
+
+void LyraGenViewElement;
+interface Updating extends HTMLElement { readonly updateComplete: Promise<boolean> }
+const catalog = dashboardCatalog();
+const view = (root: LyraGenNode): LyraGenView => ({ version: '1', surfaceId: 'selection', revision: 0, catalog: { id: catalog.id, version: catalog.version }, root });
+const echo: LyraGenNode = { id: 'echo', type: 'text', text: 'Picked', visible: { source: 'state', pointer: '/picked', op: 'truthy' } };
+
+async function mounted(picker: LyraGenNode): Promise<LyraGenViewElement> {
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'root', type: 'stack', children: [picker, echo] })}></lr-gen-view>`);
+  await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="loading"]').length === 0 && element.status === 'ready', 'Generated modules loaded', { timeout: 10000 });
+  return element;
+}
+const node = <T extends HTMLElement = Updating>(element: LyraGenViewElement, id: string): T => element.shadowRoot!.querySelector<T>(`[data-gen-id="${id}"]`)!;
+async function picked(element: LyraGenViewElement, dispatch: () => void): Promise<JsonValue> {
+  const pending = oneEvent(element, 'lr-gen-state-change');
+  dispatch();
+  const detail = (await pending as CustomEvent<LyraGenStateChange>).detail;
+  await element.updateComplete;
+  return (detail.values as { picked?: JsonValue }).picked ?? null;
+}
+const fire = (target: HTMLElement, name: string, detail: unknown): void => { target.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true })); };
+
+describe('generated selection bindings', () => {
+  it('writes a bar-list pick to owned state that another node shows by', async () => {
+    const element = await mounted({ id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }, { key: 'us', label: 'Americas', value: 2 }] }, bindings: { selected: '/picked' } });
+    expect(node(element, 'echo').hidden).to.equal(true);
+    const bars = node<Updating & { selected: string }>(element, 'bars');
+    bars.selected = 'eu';
+    expect(await picked(element, () => fire(bars, 'lr-selection-change', { selected: 'eu' }))).to.equal('eu');
+    expect(node(element, 'echo').hidden).to.equal(false);
+  });
+
+  it('turns a controlled heatmap cell activation into its selected cell, toggling it off again', async () => {
+    const element = await mounted({ id: 'heat', type: 'heatmap', props: { label: 'Load', data: { kind: 'matrix', rowLabels: ['Mon', 'Tue'], colLabels: ['Day', 'Night'], values: [[1, 2], [3, 4]] } }, bindings: { selectedCell: '/picked' } });
+    const heat = node<Updating & { selectedCell: unknown }>(element, 'heat');
+    expect(await picked(element, () => fire(heat, 'lr-cell-activate', { row: 1, col: 0, value: 3 }))).to.deep.equal({ row: 1, col: 0 });
+    expect(heat.selectedCell).to.deep.equal({ row: 1, col: 0 });
+    expect(node(element, 'echo').hidden).to.equal(false);
+    expect(await picked(element, () => fire(heat, 'lr-cell-activate', { row: 1, col: 0, value: 3 }))).to.equal(null);
+    expect(heat.selectedCell).to.equal(null);
+  });
+
+  it('selects a scatter point by its own id', async () => {
+    const scatter = await mounted({ id: 'points', type: 'scatter-chart', props: { label: 'Cost', datasets: [{ label: 'All', points: [{ x: 1, y: 2, id: 'a' }, { x: 3, y: 4, id: 'b' }] }] }, bindings: { selectedPoints: '/picked' } });
+    const points = node<Updating & { selectedPoints: readonly unknown[] }>(scatter, 'points');
+    expect(await picked(scatter, () => fire(points, 'lr-point-activate', { datasetIndex: 0, index: 1, label: undefined, value: { x: 3, y: 4 } }))).to.deep.equal(['b']);
+    expect([...points.selectedPoints]).to.deep.equal(['b']);
+  });
+
+  it('reads data-grid row keys after a row selection', async () => {
+    const element = await mounted({ id: 'grid', type: 'data-grid', props: { label: 'Hosts', rowKey: 'c0', selectable: 'single', columns: [{ field: 'c0', label: 'Host' }], data: [{ c0: 'web-1' }, { c0: 'web-2' }] }, bindings: { selectedKeys: '/picked' } });
+    const grid = node<Updating & { selectedKeys: readonly unknown[] }>(element, 'grid');
+    grid.selectedKeys = ['web-2'];
+    await grid.updateComplete;
+    expect(await picked(element, () => fire(grid, 'lr-row-select', { selectedRowKeys: ['web-2'], selectedKeys: ['web-2'], selectedRows: [] }))).to.deep.equal(['web-2']);
+  });
+});

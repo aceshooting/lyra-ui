@@ -6,6 +6,7 @@ import { isCreatedCatalog } from './catalog-trust.js';
 import { isContentUrlProperty, validateContentProperties, validateFieldPurpose } from './content-policy.js';
 import { parsePointer } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
+import { hasFieldBindings } from './binding-kinds.js';
 import { listNames, nearestName, requiredHint, schemaHint, unknownNameHint } from './diagnostic-hints.js';
 /**
  * Error isolation policy: which validation failures a view may contain in place and which must reject
@@ -543,7 +544,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (a11y !== undefined) {
       const text = (candidate: JsonValue | undefined, max: number): boolean => candidate === undefined || (typeof candidate === 'string' && candidate.trim().length > 0 && candidate.length <= max);
       if (!object(a11y) || Object.keys(a11y).some(key => !['label', 'description', 'live', 'hidden'].includes(key)) || !text(a11y['label'], 256) || !text(a11y['description'], 1024) || (a11y['live'] !== undefined && !['off', 'polite'].includes(a11y['live'] as string)) || (a11y['hidden'] !== undefined && typeof a11y['hidden'] !== 'boolean')) issue('a11y.invalid', `${path}/a11y`, 'Accessibility needs a bounded label or description, live off or polite, and a boolean hidden.', 'Use {"label": 1 to 256 characters, "description": 1 to 1024 characters, "live": "off" or "polite", "hidden": true or false} with no other members.');
-      else if ((a11y['live'] !== undefined || a11y['hidden'] === true) && (component.interactive || component.events?.length || Object.keys(component.bindings ?? {}).length)) issue('a11y.interactive', `${path}/a11y`, 'Interactive roles cannot be hidden or turned into live regions.', 'Remove a11y.live and a11y.hidden from this interactive component.');
+      else if ((a11y['live'] !== undefined || a11y['hidden'] === true) && (component.interactive || component.events?.length || hasFieldBindings(component) || (object(value['bindings']) && Object.keys(value['bindings']).length))) issue('a11y.interactive', `${path}/a11y`, 'Interactive roles cannot be hidden or turned into live regions.', 'Remove a11y.live and a11y.hidden from this interactive component.');
       else if (a11y['label'] !== undefined && !component.accessibleName?.properties?.length) issue('a11y.invalid', `${path}/a11y/label`, 'This role has no accessible-name property for a label.', 'Remove a11y.label; use a11y.description or visible text instead.');
       else if (a11y['hidden'] === true && !component.expand && holdsFocusable(value)) {
         // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.

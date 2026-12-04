@@ -1,4 +1,5 @@
 import { snapshotJson } from './schema.js';
+import { hasFieldBindings } from './binding-kinds.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy } from './types.js';
 
 const purposes: readonly LyraGenFieldPurpose[] = ['general', 'password', 'one-time-code', 'payment-card', 'secret'];
@@ -123,7 +124,7 @@ function hintedPurpose(props: Readonly<Record<string, unknown>>): LyraGenFieldPu
   return undefined;
 }
 function concretePurpose(node: LyraGenNode, component: LyraGenComponent): LyraGenFieldPurpose | undefined {
-  return hintedPurpose(node.props ?? {}) ?? component.fieldPurpose ?? (Object.keys(component.bindings ?? {}).length || ['input', 'textarea', 'select'].includes(component.tag) ? 'general' : undefined);
+  return hintedPurpose(node.props ?? {}) ?? component.fieldPurpose ?? (hasFieldBindings(component) || ['input', 'textarea', 'select'].includes(component.tag) ? 'general' : undefined);
 }
 
 /** Model text cannot grant collection authority or change the reviewed presentation of a field. */

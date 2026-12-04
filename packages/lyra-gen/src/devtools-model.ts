@@ -1,4 +1,5 @@
 import { parsePointer, readPointer } from './references.js';
+import { hasFieldBindings } from './binding-kinds.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenFieldPurpose, LyraGenNode } from './types.js';
 
 /** One visible row of the inspector's view tree. */
@@ -227,7 +228,7 @@ export function catalogRoles(catalog: LyraGenCatalog): DevtoolsRoles {
   return {
     id: catalog.id,
     version: catalog.version,
-    components: Object.entries(catalog.components).map(([name, component]) => ({ name, tag: component.tag, fieldPurpose: component.fieldPurpose, interactive: component.interactive === true || Object.keys(component.bindings ?? {}).length > 0 })).sort(byName),
+    components: Object.entries(catalog.components).map(([name, component]) => ({ name, tag: component.tag, fieldPurpose: component.fieldPurpose, interactive: component.interactive === true || hasFieldBindings(component) })).sort(byName),
     actions: Object.entries(catalog.actions ?? {}).map(([name, action]) => ({ name, confirm: action.confirm === true })).sort(byName),
   };
 }
