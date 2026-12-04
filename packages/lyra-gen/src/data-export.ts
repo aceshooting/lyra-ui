@@ -59,7 +59,7 @@ export interface DataExportOptions {
   readonly maxCells?: number;
 }
 export interface CsvOptions {
-  /** Format numbers with this locale's decimal separator (no digit grouping). Default: plain `String(n)`. */
+  /** Use this locale's decimal comma when it has one (no digit grouping); digits and sign are always ASCII, so spreadsheets read numbers as numbers. Default: plain `String(n)`. */
   readonly locale?: string;
   /** Prefix a UTF-8 byte order mark so spreadsheet applications detect the encoding. */
   readonly bom?: boolean;
@@ -99,6 +99,13 @@ function resolved(node: LyraGenNode, state?: LyraGenSurfaceState): Bag {
   return values;
 }
 
+/** ` (EUR)` or ` (kg)` for a column whose number format fixes a currency or unit; cells stay raw numbers. */
+function formatSuffix(format: unknown): string {
+  if (!isBag(format) || format['kind'] !== 'number') return '';
+  const unit = format['style'] === 'currency' ? text(format['currency']) : format['style'] === 'unit' ? text(format['unit']) : '';
+  return unit ? ` (${unit})` : '';
+}
+
 /**
  * Roles whose props carry tabular data and export through {@link exportViewData}. A role not listed
  * here (layout, form controls, prose, media, navigation) never produces a table.
@@ -121,7 +128,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
       const grid = node.type === 'data-grid';
       const columns = list(props[grid ? 'columns' : 'columns']).filter(isBag);
       const rows = list(props[grid ? 'data' : 'rows']).filter(isBag);
-      return { columns: columns.map(column => text(column['label'])), rows: rows.map(row => columns.map(column => cell(own(row, text(column[grid ? 'field' : 'key']))))) };
+      return { columns: columns.map(column => text(column['label']) + formatSuffix(column['format'])), rows: rows.map(row => columns.map(column => cell(own(row, text(column[grid ? 'field' : 'key']))))) };
     }
     case 'chart': case 'series-chart': case 'donut-chart': case 'radial-chart': case 'radar-chart': case 'horizontal-bar': {
       const labels = list(props['labels']);
@@ -213,11 +220,12 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
     case 'calendar': return { columns: [h.id, h.label, h.start, h.end, h.location, h.text], rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['start']), cell(event['end']), cell(event['location']), cell(event['description'])]) };
     case 'timeline': return { columns: [h.time, h.text, h.group], rows: (node.children ?? []).filter(child => child.type === 'timeline-item').map(child => [cell(child.props?.['timestamp']), cell(child.text), cell(child.props?.['variant'])]) };
     case 'map': {
+      // One table: a `kind` column (the literal `marker` or `region`) separates point rows from region values.
       const rows: DataExportCell[][] = [];
-      for (const marker of list(props['markers']).filter(isBag)) { const at = list(marker['lngLat']); rows.push([cell(marker['id']), cell(marker['label']), cell(at[0]), cell(at[1]), null]); }
+      for (const marker of list(props['markers']).filter(isBag)) { const at = list(marker['lngLat']); rows.push(['marker', cell(marker['id']), cell(marker['label']), cell(at[0]), cell(at[1]), null]); }
       const choropleth = props['choropleth'];
-      if (isBag(choropleth) && isBag(choropleth['values'])) for (const [code, value] of Object.entries(choropleth['values'])) rows.push([code, null, null, null, cell(value)]);
-      return { columns: [h.id, h.label, h.longitude, h.latitude, h.value], rows };
+      if (isBag(choropleth) && isBag(choropleth['values'])) for (const [code, value] of Object.entries(choropleth['values'])) rows.push(['region', code, null, null, null, cell(value)]);
+      return { columns: [h.kind, h.id, h.label, h.longitude, h.latitude, h.value], rows };
     }
     case 'word-cloud': return { columns: [h.text, h.weight, h.group], rows: list(props['words']).filter(isBag).map(word => [cell(word['text']), cell(word['weight']), cell(word['group'])]) };
     default: return undefined;
@@ -236,23 +244,41 @@ export function canExportNode(node: LyraGenNode, state?: LyraGenSurfaceState): b
 }
 
 /**
+ * A live `lr-gen-view`: its `exportSnapshot()` is the view as displayed (resolved values, expanded
+ * repeats, hidden nodes omitted). Passing it instead of a plain view exports what the reader sees.
+ */
+export interface ExportableViewElement { exportSnapshot(): LyraGenView | undefined; exportHeadings?(): DataExportHeadings }
+/** What export reads: a plain view, or a live view element. */
+export type ExportSource = LyraGenView | ExportableViewElement;
+const isElement = (source: ExportSource): source is ExportableViewElement => typeof (source as ExportableViewElement).exportSnapshot === 'function';
+
+/**
  * Extract the data of every data-bearing node of a view as named tables, in document order.
  * Local-state bindings and reads resolve against `state` when given; live data and host
  * formatters are never consulted. Needs no DOM.
  */
 export function exportViewData(view: LyraGenView, state?: LyraGenSurfaceState, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
 /**
- * Export the accepted view of a source, such as an `lr-gen-view` element, with its current state.
- * Fails with `export.state` while the source has no accepted view.
+ * Export the current view of a source with its current state. A live `lr-gen-view` exports its
+ * displayed snapshot (what the reader sees); a plain state source exports its accepted view and
+ * state. Fails with `export.state` while the source has no accepted view.
  */
-export function exportViewData(source: LyraGenViewStateSource, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
-export function exportViewData(input: LyraGenView | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): LyraGenResult<readonly DataExportTable[]> {
+export function exportViewData(source: ExportableViewElement | LyraGenViewStateSource, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
+export function exportViewData(input: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
+export function exportViewData(input: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): LyraGenResult<readonly DataExportTable[]> {
+  if (isElement(input as ExportSource)) {
+    const element = input as ExportableViewElement;
+    const view = element.exportSnapshot();
+    if (!view) return failure('export.state', 'The source has no accepted view and state.');
+    const options = (second as DataExportOptions | undefined) ?? third;
+    return exportTables(view, undefined, { ...options, headings: { ...element.exportHeadings?.(), ...options.headings } });
+  }
   if ('acceptedView' in input) {
     const view = input.acceptedView, state = input.surfaceState;
     if (!view || !state) return failure('export.state', 'The source has no accepted view and state.');
-    return exportTables(view, state, (second as DataExportOptions | undefined) ?? {});
+    return exportTables(view, state, (second as DataExportOptions | undefined) ?? third);
   }
-  return exportTables(input, second as LyraGenSurfaceState | undefined, third);
+  return exportTables(input as LyraGenView, second as LyraGenSurfaceState | undefined, third);
 }
 
 function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions): LyraGenResult<readonly DataExportTable[]> {
@@ -279,6 +305,33 @@ function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined,
   return { ok: true, value: tables, diagnostics: [] };
 }
 
+/** One entry per exportable node of a view: what a host lists in a "Download data" menu. */
+export interface ExportableNode {
+  readonly nodeId: string;
+  readonly role: string;
+  /** The table title: the node label, caption or summary, else its id. */
+  readonly label: string;
+  /** A filesystem-safe `.csv` name, unique within the list. */
+  readonly suggestedFilename: string;
+}
+const slug = (value: string): string => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 64).replace(/-+$/u, '');
+
+/** The nodes of a view that export at least one row, in document order, with a label and a unique file name. */
+export function exportableNodes(source: ExportSource | LyraGenViewStateSource, state?: LyraGenSurfaceState, options: DataExportOptions = {}): readonly ExportableNode[] {
+  const result = exportViewData(source, state, options);
+  if (!result.ok) return [];
+  const used = new Map<string, number>();
+  const nodes: ExportableNode[] = [];
+  for (const table of result.value) {
+    if (!table.rows.length) continue;
+    const base = slug(table.title) || slug(table.role) || 'data';
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    nodes.push({ nodeId: table.nodeId, role: table.role, label: table.title, suggestedFilename: `${count === 1 ? base : `${base}-${count}`}.csv` });
+  }
+  return nodes;
+}
+
 const FORMULA_START = /^[=+\-@\t\r]/u;
 /** Neutralize spreadsheet formula injection: such text cells get a leading single quote. */
 export function neutralizeCsvFormula(value: string): string { return FORMULA_START.test(value) ? `'${value}` : value; }
@@ -288,14 +341,18 @@ export function toCsv(table: Pick<DataExportTable, 'columns' | 'rows'>, options:
   const delimiter = options.delimiter ?? ',';
   if (delimiter.length !== 1 || /["\r\n]/u.test(delimiter)) return failure('csv.delimiter', 'The delimiter must be one character other than a quote or line break.');
   const maxLength = options.maxLength ?? DEFAULT_MAX_CSV;
-  let numbers: Intl.NumberFormat | undefined;
+  let numbers: ((value: number) => string) | undefined;
   if (options.locale !== undefined) {
-    try { numbers = new Intl.NumberFormat(options.locale, { useGrouping: false, maximumFractionDigits: 20 }); }
-    catch { return failure('csv.locale', 'Invalid locale.'); }
+    try {
+      // Digits, sign and decimal mark stay spreadsheet-readable: Latin digits and an ASCII sign always,
+      // the locale's decimal comma when it uses one, otherwise a point; direction marks never.
+      const formatter = new Intl.NumberFormat(options.locale, { numberingSystem: 'latn', useGrouping: false, maximumFractionDigits: 20 });
+      numbers = value => formatter.formatToParts(value).map(part => part.type === 'minusSign' ? '-' : part.type === 'decimal' ? (part.value === ',' ? ',' : '.') : part.type === 'integer' || part.type === 'fraction' ? part.value.replace(/\D/gu, '') : '').join('');
+    } catch { return failure('csv.locale', 'Invalid locale.'); }
   }
   const field = (value: DataExportCell): string => {
     if (value === null) return '';
-    const raw = typeof value === 'number' ? (numbers ? numbers.format(value) : String(value)) : typeof value === 'boolean' ? String(value) : neutralizeCsvFormula(value.replace(/\0/gu, ''));
+    const raw = typeof value === 'number' ? (numbers ? numbers(value) : String(value)) : typeof value === 'boolean' ? String(value) : neutralizeCsvFormula(value.replace(/\0/gu, ''));
     return raw.includes(delimiter) || /["\r\n]/u.test(raw) ? `"${raw.replace(/"/gu, '""')}"` : raw;
   };
   const lines: string[] = [];
@@ -310,6 +367,8 @@ export function toCsv(table: Pick<DataExportTable, 'columns' | 'rows'>, options:
 }
 
 export interface PrintableHtmlOptions {
+  /** Column headings when printing a live view element (default: its localized `exportHeadings()`). */
+  readonly headings?: Partial<DataExportHeadings>;
   readonly title?: string;
   readonly locale?: string;
   readonly direction?: 'ltr' | 'rtl';
@@ -373,6 +432,47 @@ function reduceMarkup(markup: string): string {
   return out;
 }
 
+const CONTROL_ROLES = new Set(['input', 'textarea', 'select', 'checkbox', 'switch', 'slider', 'number-input', 'date-input', 'radio-group', 'segmented', 'toggle', 'toggle-group', 'checkbox-group']);
+const display = (value: unknown): string => Array.isArray(value) ? value.map(display).join(', ') : typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : typeof value === 'boolean' ? (value ? '✓' : '✗') : '';
+
+/**
+ * Printable markup for a live view: its displayed snapshot (resolved state, live data, expanded repeats,
+ * hidden nodes omitted) as headings, text, form values and one table per data-bearing node. Charts
+ * print as their data tables, so the page needs no images or scripts. The result still passes through
+ * the same allowlist reduction as server markup.
+ */
+function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions): LyraGenResult<string> {
+  const view = element.exportSnapshot();
+  if (!view) return failure('print.empty', 'The view has nothing to print.');
+  const tables = exportViewData(element, undefined, options.headings ? { headings: options.headings } : {});
+  if (!tables.ok) return tables as LyraGenResult<never>;
+  const byNode = new Map(tables.value.map(table => [table.nodeId, table] as const));
+  let visited = 0;
+  const attributes = (node: LyraGenNode): string => ` data-gen-id="${escapeAttribute(node.id)}" data-gen-type="${escapeAttribute(node.type)}"`;
+  const render = (node: LyraGenNode, depth: number): string => {
+    if (++visited > MAX_NODES || depth > MAX_DEPTH) throw new RangeError('limit');
+    const props = node.props ?? {};
+    const table = byNode.get(node.id);
+    if (table && table.rows.length) {
+      const head = table.columns.map(column => `<th scope="col">${escapeText(column)}</th>`).join('');
+      const body = table.rows.map(row => `<tr>${row.map(value => `<td>${escapeText(display(value))}</td>`).join('')}</tr>`).join('');
+      return `<table${attributes(node)}><caption>${escapeText(table.title)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+    if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeText(node.text)}</h2>` : '';
+    if (CONTROL_ROLES.has(node.type)) {
+      const label = display(props['label']) || display(props['accessibleLabel']);
+      const value = display(props['value']) || display(props['checked']);
+      return label || value ? `<p${attributes(node)}><span>${escapeText(label)}</span>${label && value ? ': ' : ''}<span>${escapeText(value)}</span></p>` : '';
+    }
+    const inner = (node.text ? `<p>${escapeText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');
+    const title = display(props['label']) || display(props['heading']);
+    if (!inner && !title) return '';
+    return node.children?.length || title ? `<section${attributes(node)}>${title ? `<h3>${escapeText(title)}</h3>` : ''}${inner}</section>` : inner.replace(/^<p>/u, `<p${attributes(node)}>`);
+  };
+  try { return { ok: true, value: render(view.root, 0), diagnostics: [] }; }
+  catch { return failure('print.limit', 'The view exceeds the printable node or depth bounds.'); }
+}
+
 /**
  * Build a standalone, print-styled HTML document from a static snapshot's server markup so a
  * host can print it to PDF or rasterize it. The output has no scripts, no event handlers, no
@@ -381,12 +481,17 @@ function reduceMarkup(markup: string): string {
  * Pass the markup string rendered by the host's Lit SSR renderer, or a rendered snapshot plus
  * `options.render`.
  */
-export async function exportPrintableHtml(input: string | GenRenderedSnapshot, options: PrintableHtmlOptions = {}): Promise<LyraGenResult<string>> {
+export async function exportPrintableHtml(input: string | GenRenderedSnapshot | ExportableViewElement, options: PrintableHtmlOptions = {}): Promise<LyraGenResult<string>> {
   let markup: string;
   if (typeof input === 'string') markup = input;
+  else if (isElement(input as ExportSource)) {
+    const built = markupFromView(input as ExportableViewElement, options);
+    if (!built.ok) return built;
+    markup = built.value;
+  }
   else {
     if (!options.render) return failure('print.render', 'Rendering a snapshot requires a render function.');
-    try { markup = await options.render(input.template); }
+    try { markup = await options.render((input as GenRenderedSnapshot).template); }
     catch { return failure('print.render', 'The snapshot could not be rendered.'); }
   }
   if (typeof markup !== 'string') return failure('print.render', 'The renderer must return a string.');

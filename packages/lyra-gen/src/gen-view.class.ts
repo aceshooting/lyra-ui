@@ -9,7 +9,8 @@ import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import { notifyFailureCategories, type LyraGenFailureCallback } from './diagnostics.js';
-import { LYRA_GEN_STRINGS } from './localization.js';
+import { EXPORT_HEADING_KEYS, LYRA_GEN_STRINGS } from './localization.js';
+import type { DataExportHeadings } from './data-export.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { loadCatalogComponent } from './preload.js';
 import { styles } from './gen-view.styles.js';
@@ -396,6 +397,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private localState?: LyraGenSurfaceState;
   private invalid = false;
   private nodes = new Map<string, RenderedNode>();
+  /** The committed preparation tree, kept so `exportSnapshot()` can describe what is displayed. */
+  private exportRoot?: PreparedNode;
   private renderTask?: AbortController;
   /** Whether the in-flight render still matches every input except live data. */
   private renderCurrent?: () => boolean;
@@ -816,6 +819,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     }
     this.placeChildren(surface, [plan.root.record.element]);
     this.nodes = plan.records;
+    this.exportRoot = plan.root;
     for (const definition of this.loads.keys()) if (!plan.definitions.has(definition)) this.loads.delete(definition);
     if (focused instanceof HTMLElement && focused.isConnected && !this.shadowRoot?.activeElement) {
       // A real reorder may detach a focused subtree; same-position patches never move it.
@@ -1343,6 +1347,36 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   elementForNode(nodeId: string): HTMLElement | undefined {
     const record = this.nodes.get(nodeId);
     return record?.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE && record.element.isConnected ? record.element : undefined;
+  }
+
+  /**
+   * The view as currently displayed: repeat templates expanded per item, hidden nodes omitted, and
+   * each node's props holding the resolved values (state bindings and reads, item reads, live
+   * data, query results and computes). Data export and printing read it, so they match what the
+   * reader sees. `undefined` while nothing valid has been committed.
+   */
+  exportSnapshot(): LyraGenView | undefined {
+    const accepted = this.accepted;
+    const root = this.exportRoot;
+    if (!accepted || !root || this.invalid) return undefined;
+    const convert = (prepared: PreparedNode): LyraGenNode | undefined => {
+      const { record } = prepared;
+      if (record.hidden || record.node.type === LYRA_GEN_ISOLATED_TYPE) return undefined;
+      const children = prepared.children.map(convert).filter((child): child is LyraGenNode => child !== undefined);
+      const props = record.preparedInputs?.values ?? record.node.props;
+      return { id: record.node.id, type: record.node.type, ...(props ? { props } : {}), ...(record.node.text !== undefined ? { text: record.node.text } : {}), ...(children.length ? { children } : {}) };
+    };
+    const converted = convert(root);
+    return converted ? { ...accepted, root: converted } : undefined;
+  }
+
+  /**
+   * The default column headings of exported tables in the view's locale (`genExport<Name>` strings,
+   * overridable through `.strings` or a registered locale). Pass them, or let `exportViewData(view)`
+   * read them, and override single keys with `options.headings`.
+   */
+  exportHeadings(): DataExportHeadings {
+    return Object.fromEntries(EXPORT_HEADING_KEYS.map(key => [key, this.localize(`genExport${key[0]!.toUpperCase()}${key.slice(1)}` as keyof typeof LYRA_GEN_STRINGS)])) as unknown as DataExportHeadings;
   }
 
   /** Reset generated native forms to their accepted defaults and publish state proposals. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerBlocksCatalog, catalogPresets, dashboardCatalog, initialCatalog, mapCatalog } from './catalog.js';
-import { canExportNode, exportPrintableHtml, exportableRoles, exportViewData, toCsv } from './data-export.js';
+import { canExportNode, exportPrintableHtml, exportableNodes, exportableRoles, exportViewData, toCsv } from './data-export.js';
 import { createSurfaceState, validateView } from './runtime.js';
 import type { LyraGenComponent, LyraGenNode, LyraGenView } from './types.js';
 
@@ -151,7 +151,7 @@ test('ranking, distribution and relationship roles export raw numbers with the s
   assert.deepEqual(exportOne(sample('test-results', { suites: [{ id: 's', name: 'Suite', tests: [{ id: 't', name: 'works', status: 'passed', durationMs: 4 }] }] })).rows, [['Suite', 'works', 'passed', 4, null]]);
   assert.deepEqual(exportOne(sample('span-waterfall', { spans: [{ id: 'a', name: 'GET', startMs: 0, endMs: 5 }] })).rows, [['a', 'GET', null, null, 0, 5, null, null]]);
   assert.deepEqual(exportOne(sample('timeline', { label: 'T' }, [{ id: 'e', type: 'timeline-item', props: { timestamp: '2026-01-01T00:00:00Z', variant: 'danger' }, text: 'Down' } as LyraGenNode])).rows, [['2026-01-01T00:00:00Z', 'Down', 'danger']]);
-  assert.deepEqual(exportOne(sample('map', { label: 'M', markers: [{ id: 'm', label: 'Pin', lngLat: [2, 48] }], choropleth: { values: { FR: 7 } } })).rows, [['m', 'Pin', 2, 48, null], ['FR', null, null, null, 7]]);
+  assert.deepEqual(exportOne(sample('map', { label: 'M', markers: [{ id: 'm', label: 'Pin', lngLat: [2, 48] }], choropleth: { values: { FR: 7 } } })).rows, [['marker', 'm', 'Pin', 2, 48, null], ['region', 'FR', null, null, null, 7]]);
   assert.equal(exportOne(sample('calendar', { events: [{ id: 'e', title: 'Meet', start: '2026-01-01', end: '2026-01-02' }] })).rows[0]![1], 'Meet');
   assert.equal(exportOne(sample('bar-list', { items: [{ label: 'A', value: 1 }] }), { label: 'Nom', value: 'Valeur' }).columns[0], 'Nom');
 });
@@ -191,5 +191,104 @@ test('every exportable role has a builder', () => {
   for (const role of exportableRoles) {
     const result = exportViewData({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'n', type: role, props: role === 'heatmap' ? { data: {} } : {} } } as LyraGenView);
     assert.equal(ok(result).length, 1, role);
+  }
+});
+
+const fakeElement = (view: LyraGenView) => ({ exportSnapshot: () => view });
+const wrap = (...children: LyraGenNode[]): LyraGenView => ({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'root', type: 'stack', children } } as LyraGenView);
+
+test('exportableNodes lists exporting nodes with labels and unique file names, for a view or an element', () => {
+  const v = wrap(
+    sample('bar-list', { label: 'Top pages', items: [{ label: 'A', value: 1 }] }),
+    { ...sample('bar-list', { label: 'Top pages', items: [{ label: 'B', value: 2 }] }), id: 'second' },
+    { ...sample('bar-list', { label: 'Empty', items: [] }), id: 'empty' },
+    { id: 'txt', type: 'text', text: 'hi' } as LyraGenNode,
+  );
+  const expected = [
+    { nodeId: 'n-bar-list', role: 'bar-list', label: 'Top pages', suggestedFilename: 'top-pages.csv' },
+    { nodeId: 'second', role: 'bar-list', label: 'Top pages', suggestedFilename: 'top-pages-2.csv' },
+  ];
+  assert.deepEqual(exportableNodes(v), expected);
+  assert.deepEqual(exportableNodes(fakeElement(v)), expected);
+  assert.deepEqual(exportableNodes(fakeElement({ ...v, root: { id: 'r', type: 'stack' } } as LyraGenView)), []);
+});
+
+test('an element source reports the displayed snapshot and layers headings under options.headings', () => {
+  const v = wrap(sample('bar-list', { items: [{ label: 'A', value: 1 }] }));
+  const element = { exportSnapshot: () => v, exportHeadings: () => ({ label: 'Libellé', value: 'Valeur' }) as never };
+  assert.deepEqual(ok(exportViewData(element))[0]!.columns, ['Libellé', 'Valeur']);
+  assert.deepEqual(ok(exportViewData(element, undefined, { headings: { value: 'Total' } }))[0]!.columns, ['Libellé', 'Total']);
+  assert.deepEqual(ok(exportViewData({ exportSnapshot: () => undefined })), []);
+});
+
+test('formatted columns put the currency or unit in the header and keep raw numbers', () => {
+  const columns = [{ key: 'c0', label: 'Name' }, { key: 'c1', label: 'Price', format: { kind: 'number', style: 'currency', currency: 'EUR' } }, { key: 'c2', label: 'Mass', format: { kind: 'number', style: 'unit', unit: 'kilogram' } }, { key: 'c3', label: 'Share', format: { kind: 'number', style: 'percent' } }];
+  const table = exportOne(sample('table', { columns, rows: [{ c0: 'x', c1: 1234.5, c2: 2, c3: 0.25 }] }));
+  assert.deepEqual(table.columns, ['Name', 'Price (EUR)', 'Mass (kilogram)', 'Share']);
+  assert.deepEqual(table.rows, [['x', 1234.5, 2, 0.25]]);
+});
+
+test('CSV numbers are ASCII whatever the locale, with the locale decimal comma only', () => {
+  const csv = (locale: string): string => ok(toCsv({ columns: ['n'], rows: [[-1234.5]] }, { locale })).split('\r\n')[1]!;
+  assert.equal(csv('ar'), '-1234.5');
+  assert.equal(csv('fa'), '-1234.5');
+  assert.equal(csv('bn'), '-1234.5');
+  assert.equal(csv('en'), '-1234.5');
+  assert.equal(csv('de'), '"-1234,5"');
+  assert.doesNotMatch(csv('ar-EG'), /[^\x20-\x7e]/u);
+});
+
+const evil = '=cmd|x';
+const evilSamples: Readonly<Record<string, LyraGenNode>> = {
+  'bar-list': sample('bar-list', { items: [{ label: evil, value: 1 }] }),
+  'bubble-chart': sample('bubble-chart', { datasets: [{ label: evil, points: [{ x: 1, y: 2, r: 3, label: evil }] }] }),
+  'box-plot': sample('box-plot', { labels: [evil], datasets: [{ label: evil, data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }] }),
+  'budget-meter': sample('budget-meter', { label: evil, used: 1, limit: 2 }),
+  calendar: sample('calendar', { events: [{ id: evil, title: evil, start: evil, end: evil }] }),
+  'category-bar': sample('category-bar', { values: [1], variants: [evil] }),
+  chart: sample('chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  chord: sample('chord', { entities: [{ id: 'a', label: evil }], matrix: [[1]] }),
+  comparison: sample('comparison', { columns: [evil], rows: [{ label: evil, values: [evil] }] }),
+  'context-meter': sample('context-meter', { segments: [{ label: evil, value: 1 }] }),
+  'data-grid': sample('data-grid', { columns: [{ field: 'c0', label: evil }], data: [{ c0: evil }] }),
+  'donut-chart': sample('donut-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  funnel: sample('funnel', { stages: [{ label: evil, value: 1 }] }),
+  gauge: sample('gauge', { label: evil, value: 1 }),
+  graph: sample('graph', { nodes: [{ id: 'a', label: evil }, { id: 'b', label: evil }], edges: [{ source: 'a', target: 'b', label: evil }] }),
+  heatmap: sample('heatmap', { data: { rowLabels: [evil], colLabels: [evil], values: [[1]] } }),
+  histogram: sample('histogram', { label: evil, values: [1] }),
+  'horizontal-bar': sample('horizontal-bar', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  'kpi-row': sample('kpi-row', { items: [{ label: evil, value: evil }] }),
+  map: sample('map', { markers: [{ id: evil, label: evil, lngLat: [1, 2] }], choropleth: { values: { [evil]: 1 } } }),
+  'mind-map': sample('mind-map', { topics: [{ id: evil, label: evil }] }),
+  'number-ticker': sample('number-ticker', { value: 1, label: evil }),
+  'radar-chart': sample('radar-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  'radial-bar': sample('radial-bar', { segments: [{ label: evil, value: 1 }] }),
+  'radial-chart': sample('radial-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  sankey: sample('sankey', { nodes: [{ id: 'a', label: evil }], links: [{ source: 'a', target: 'a', value: 1 }] }),
+  'scatter-chart': sample('scatter-chart', { datasets: [{ label: evil, points: [{ x: 1, y: 2 }] }] }),
+  'series-chart': sample('series-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  'span-waterfall': sample('span-waterfall', { spans: [{ id: evil, name: evil, startMs: 0, endMs: 1, detail: evil }] }),
+  sparkline: sample('sparkline', { label: evil, values: [1] }),
+  stat: sample('stat', { label: evil, value: evil }),
+  table: sample('table', { columns: [{ key: 'c0', label: evil }], rows: [{ c0: evil }] }),
+  'test-results': sample('test-results', { suites: [{ id: 's', name: evil, tests: [{ id: 't', name: evil, status: 'passed', message: evil }] }] }),
+  'tile-map': sample('tile-map', { regions: [{ code: evil, value: 1, label: evil }] }),
+  timeline: sample('timeline', {}, [{ id: 'e', type: 'timeline-item', props: { timestamp: evil }, text: evil } as LyraGenNode]),
+  'trace-tree': sample('trace-tree', { spans: [{ id: evil, name: evil, startMs: 0, endMs: 1 }] }),
+  tracker: sample('tracker', { categories: [{ id: 'c', color: 'x', label: evil }], items: [{ id: evil, categoryId: 'c', label: evil }] }),
+  tree: sample('tree', { data: [{ id: evil, label: evil }] }),
+  treemap: sample('treemap', { nodes: [{ id: evil, label: evil, value: 1 }] }),
+  'word-cloud': sample('word-cloud', { words: [{ text: evil, weight: 1 }] }),
+};
+
+test('every exportable role round-trips through toCsv with formula neutralization', () => {
+  assert.deepEqual(Object.keys(evilSamples).sort(), [...exportableRoles].sort());
+  for (const [role, node] of Object.entries(evilSamples)) {
+    const table = ok(exportViewData({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: node } as LyraGenView))[0]!;
+    assert.ok(table.rows.length > 0, role);
+    if (!['histogram', 'sparkline', 'number-ticker'].includes(role)) assert.ok([...table.columns, ...table.rows.flat()].some(value => typeof value === 'string' && value.startsWith('=')), `${role} carries an evil cell`);
+    const csv = ok(toCsv(table, { locale: 'ar' }));
+    assert.doesNotMatch(csv, /(^|,|\r\n)"?=/u, role);
   }
 });
