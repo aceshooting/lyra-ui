@@ -9503,6 +9503,7 @@ export interface LyraComponentTypeMap {
       | '--lr-map-attribution-padding'
       | '--lr-map-attribution-radius'
       | '--lr-map-attribution-toggle-icon-size'
+      | '--lr-map-attribution-toggle-open-bg'
       | '--lr-map-attribution-toggle-radius'
       | '--lr-map-attribution-toggle-size'
       | '--lr-map-choropleth-fill-opacity'
@@ -15168,6 +15169,7 @@ export interface LyraComponentTypeMap {
       | 'lr-style-error'
       | 'lr-style-error-clear';
     cssNames:       | '--lr-icon-size'
+      | '--lr-style-panel-accent-max-inline-size'
       | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];

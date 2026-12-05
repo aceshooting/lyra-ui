@@ -2333,12 +2333,14 @@ export interface LyraMapEventMap {
  *   anchor close action. Native controls use `--lr-map-control-hover-bg`.
  * @cssprop [--lr-map-action-active-bg] - Pressed fill for the same actions. Native controls use `--lr-map-control-active-bg`.
  * @cssprop [--lr-map-control-pressed-bg=var(--lr-color-brand-quiet)] - Fill of a pressed or mixed
- *   native scene control and of the open compact attribution button.
+ *   native scene control.
+ * @cssprop [--lr-map-attribution-toggle-open-bg=transparent] - Resting fill of the compact attribution
+ *   toggle while the credits are open. Transparent by default, like the other native controls.
  * @cssprop [--lr-map-control-pressed-color=var(--lr-color-brand)] - Glyph color of a pressed or
  *   mixed native scene control.
  * @cssprop [--lr-map-control-size] - Block and inline size of every native control button
  *   (zoom, compass, geolocate, scene controls), the compact attribution toggle and each
- *   initialization outline. Unset, buttons size to their content above the `--lr-icon-button-size` floor.
+ *   initialization outline, exactly, also below the `--lr-icon-button-size` floor. Unset, buttons size to their content above that floor.
  * @cssprop [--lr-map-control-radius=var(--lr-radius)] - Corner radius of native control groups,
  *   the attribution toggle (default pill) and initialization outlines (default `--lr-radius-button`).
  * @cssprop [--lr-map-control-border=var(--lr-border-width-thin) solid var(--lr-color-border)] -

@@ -25,7 +25,7 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 **Properties:**
 
 - `name: string = ''` (reflected once set) — a built-in glyph: `add`, `check`, `close`, `search`, `menu`,
-  `chevron-left`, `chevron-right`, `chevron-down`, `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, `sliders-horizontal`. Only `external-link` mirrors
+  `chevron-left`, `chevron-right`, `chevron-down`, `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, `sliders-horizontal`, `palette`. Only `external-link` mirrors
   itself under right-to-left (unless `flip` is set); the chevrons do not, so use `flip="rtl"` on them. An unknown name
   renders nothing (no error, no fallback glyph; `lr-help` falls back to its "?"). With a registered `library`, this is instead the
   name handed to that library's resolver. The setter accepts `undefined` to clear the name; reads

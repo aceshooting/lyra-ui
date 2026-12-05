@@ -418,6 +418,29 @@ describe('lr-map public native control chrome', () => {
     expect(stale.part.contains('geolocate-active')).to.equal(false);
   });
 
+  it('sizes every native control exactly from --lr-map-control-size, below the icon-button floor too', async () => {
+    const { element, root } = await mount();
+    const parts = ['geolocate', 'zoom-in', 'zoom-out', 'compass'].map(name => query(root, `[part~="${name}"]`));
+    element.style.setProperty('--lr-map-control-size', '29px');
+    for (const button of parts) expect([button.getBoundingClientRect().width, button.getBoundingClientRect().height]).to.deep.equal([29, 29]);
+    element.style.removeProperty('--lr-map-control-size');
+    const floor = parseFloat(getComputedStyle(element).fontSize) * 2.25;
+    for (const button of parts) expect(button.getBoundingClientRect().width, 'unset, the icon-button floor holds').to.be.at.least(floor - 0.5);
+  });
+
+  it('rests the open attribution toggle transparent like its sibling controls unless an open fill is set', async () => {
+    const { element, root } = await mount();
+    const attribution = query<HTMLDetailsElement>(root, '.maplibregl-ctrl-attrib');
+    const toggle = query(attribution, '.maplibregl-ctrl-attrib-button');
+    expect(attribution.open).to.equal(true);
+    await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgba(0, 0, 0, 0)', 'the open toggle rests transparent');
+    expect(getComputedStyle(toggle).backgroundColor).to.equal(getComputedStyle(query(root, '[part~="zoom-in"]')).backgroundColor);
+    element.style.setProperty('--lr-map-attribution-toggle-open-bg', 'rgb(7, 8, 9)');
+    await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgb(7, 8, 9)', 'the open fill token paints the open toggle');
+    attribution.open = false;
+    await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgba(0, 0, 0, 0)', 'the closed toggle ignores the open fill');
+  });
+
   it('routes native control hover and pressed paint through public tokens', async () => {
     const { element, root } = await mount();
     element.style.setProperty('--lr-map-action-hover-bg', 'rgb(9, 9, 9)');

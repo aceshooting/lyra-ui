@@ -182,7 +182,7 @@ describe('<lr-style-panel>', () => {
     expect(name).to.equal('Rubis');
     const label = resolveLyraString(panel, 'styleSelectedAccent', strings, undefined, { name });
     expect(label).to.equal('Accent choisi : Rubis');
-    expect(panel.shadowRoot!.querySelector('lr-icon-button')?.label).to.equal(label);
+    expect(panel.shadowRoot!.querySelector<HTMLElement & { label: string }>('.accent-popover lr-icon-button')?.label).to.equal(label);
   });
 
   it('renders every axis with localized English labels and the current style, and is accessible', async () => {

@@ -26,6 +26,12 @@ export const styles = css`
     block-size: var(--lr-icon-size, var(--lr-size-1em));
   }
 
+  /* The accent popover fits the gemstone row instead of the 20rem popover default, which wraps the
+     nine built-in accents 6 + 3; the positioner's available space still caps it on narrow screens. */
+  .accent-popover {
+    --lr-overlay-max-inline-size: var(--lr-style-panel-accent-max-inline-size, 100vi);
+  }
+
   .launcher-end {
     display: contents;
   }

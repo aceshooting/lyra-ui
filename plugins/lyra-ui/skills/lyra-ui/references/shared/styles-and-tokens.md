@@ -200,8 +200,8 @@ See the composition guide for the controlled picker and preference wiring.
 
 Use `<lr-style-panel layout="launcher"></lr-style-panel>` to apply the registered locale and style choices from a topbar.
 
-The four separate topbar controls—gemstone, mode, design, language—stay square `2.75rem` targets
-(44px at a 16px root), with localized names and tooltips. Use the built-in `gem`, `sun`/`moon` (`monitor` for System) and `sliders-horizontal`
+The four separate topbar controls—language, mode, gemstone, design—stay square `2.75rem` targets
+(44px at a 16px root), with localized names and tooltips. Use the built-in `gem`, `sun`/`moon` (`monitor` for System) and `palette`
 `<lr-icon>` glyphs, and a country flag for language. Dense gemstone options do not reduce
 those launcher targets. Size icon launchers through their tokens and keep their glyphs bounded:
 

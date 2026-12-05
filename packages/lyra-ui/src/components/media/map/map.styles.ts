@@ -1015,7 +1015,10 @@ export const styles = css`
   .maplibregl-ctrl-group button {
     display: grid;
     place-items: center;
-    ${iconHitTarget}
+    /* An explicit --lr-map-control-size is the exact size, below the icon-button floor too, so every
+       native control in a group and the geolocate button beside it match. */
+    min-inline-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    min-block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
     inline-size: var(--lr-map-control-size, auto);
     block-size: var(--lr-map-control-size, auto);
     padding: var(--lr-space-xs);
@@ -1196,18 +1199,19 @@ export const styles = css`
   .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
     display: block;
   }
-  /* Open is the expanded state, painted like a pressed scene control; hover and press follow the
-     shared action pointer tokens and stay distinct from it. */
+  /* The expanded credits already show the open state, so the open toggle rests transparent like the
+     zoom and geolocate buttons beside it; --lr-map-attribution-toggle-open-bg opts into a fill. Hover
+     and press match those native controls. */
   .maplibregl-ctrl-attrib:where([open]) .maplibregl-ctrl-attrib-button {
-    --_map-attrib-fill: var(--lr-map-control-pressed-bg, var(--lr-color-brand-quiet));
-    --_map-attrib-hover-fill: ${hoverFill('var(--_map-attrib-fill)')};
+    --_map-attrib-fill: var(--lr-map-attribution-toggle-open-bg, transparent);
     background: var(--_map-attrib-fill);
   }
   .maplibregl-ctrl-attrib-button:hover {
-    background: var(--lr-map-control-hover-bg, var(--_map-attrib-hover-fill, var(--lr-color-brand-quiet)));
+    background: var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet));
+    color: var(--lr-color-brand);
   }
   .maplibregl-ctrl-attrib-button:active {
-    background: var(--lr-map-control-active-bg, ${activeFill('var(--_map-attrib-fill, var(--lr-color-brand-quiet))')});
+    background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet))')});
   }
   .maplibregl-ctrl-attrib-button:focus-visible {
     ${focusRingShorthandInward}

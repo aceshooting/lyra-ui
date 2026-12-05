@@ -102276,6 +102276,12 @@
             "default": "var(--lr-size-1rem)"
           },
           {
+            "name": "--lr-map-attribution-toggle-open-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
             "name": "--lr-map-attribution-toggle-radius",
             "deprecated": null,
             "hasDefault": true,
@@ -164822,6 +164828,12 @@
             "name": "--lr-icon-size",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-style-panel-accent-max-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "100vi"
           },
           {
             "name": "--lr-style-panel-gap",

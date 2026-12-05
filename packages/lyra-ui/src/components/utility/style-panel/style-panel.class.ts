@@ -198,6 +198,8 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * @csspart clear-accent - The button that removes the current accent.
  * @csspart reset - The reset `lr-button`.
  * @cssprop [--lr-style-panel-gap=var(--lr-space-m)] - Space between the controls.
+ * @cssprop [--lr-style-panel-accent-max-inline-size=100vi] - Maximum inline size of the launcher's
+ *   accent popover. Unset, the popover fits every gemstone on one row within the available space.
  * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent and light/dark icons (default `1em`).
  * @status experimental
  * @since 32.0.0
@@ -289,9 +291,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   @property() axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
 
   /**
-   * Groups the controls in a compact topbar when set to launcher: an accent popover, a light/dark
-   * toggle, a design dialog for the remaining axes and a language picker (omit it with
-   * `without-language`).
+   * Groups the controls in a compact topbar when set to launcher, in this order: a language picker
+   * (omit it with `without-language`), a light/dark toggle, an accent popover and a design dialog
+   * for the remaining axes.
    */
   @property({ reflect: true }) layout: LyraStylePanelLayout = 'panel';
 
@@ -715,25 +717,26 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const designAxes = axes.filter(axis => axis !== 'accent');
     const withDesign = designAxes.some(axis => axis !== 'mode');
     const reset = this.withoutReset ? nothing : this.renderReset();
-    const popup = (label: string, icon: TemplateResult, content: unknown) => html`
-      <lr-popover top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}>
+    const popup = (label: string, icon: TemplateResult, content: unknown, kind = '') => html`
+      <lr-popover class=${kind} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}>
         <lr-icon-button slot="trigger" label=${label} title=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>
         <div class="controls">${content}</div>
       </lr-popover>`;
+    // Language first, then the appearance controls by how often they change: mode, accent, design.
     return html`
-      ${axes.includes('accent') ? popup(this.accentLabel(), renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
-        this.renderAxis('accent')) : nothing}
-      ${axes.includes('mode') ? html`<lr-icon-button label=${nextModeLabel} title=${nextModeLabel}
-        .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}>
-        ${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>` : nothing}
-      ${withDesign ? popup(this.localize('stylePanelLabel'),
-        html`<lr-icon name="sliders-horizontal" aria-hidden="true"></lr-icon>`,
-        html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}`) : nothing}
       ${this.withoutLanguage ? nothing : html`<span ?inert=${this.disabled}><slot name="language">
         <lr-locale-picker locale=${this.locale} .strings=${this.strings} top-layer appearance="plain" trigger-display="flag" option-display="label"
           .value=${this.effectiveLocale} .disabled=${this.disabled}
           @lr-change=${this.onLanguageChange}></lr-locale-picker>
       </slot></span>`}
+      ${axes.includes('mode') ? html`<lr-icon-button label=${nextModeLabel} title=${nextModeLabel}
+        .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}>
+        ${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>` : nothing}
+      ${axes.includes('accent') ? popup(this.accentLabel(), renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
+        this.renderAxis('accent'), 'accent-popover') : nothing}
+      ${withDesign ? popup(this.localize('stylePanelLabel'),
+        html`<lr-icon name="palette" aria-hidden="true"></lr-icon>`,
+        html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}`) : nothing}
       <span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`;
   }
 

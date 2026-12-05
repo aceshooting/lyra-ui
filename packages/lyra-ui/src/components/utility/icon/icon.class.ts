@@ -82,8 +82,8 @@ export interface LyraIconEventMap {
  * canonical node before its trusted library mutator runs, so cached state is never mutated.
  * The mirrored upstreams' icon-name vocabularies are not bundled. The default library contains
  * only `add`, `check`, `close`, `search`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`,
- * `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`, and
- * `sliders-horizontal`; any other name renders no glyph unless a matching
+ * `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `refresh`, `sun`, `moon`, `monitor`, `gem`,
+ * `sliders-horizontal` and `palette`; any other name renders no glyph unless a matching
  * library is registered, including through `registerIconLibrary('default', { resolver })`.
  * Of the built-in glyphs only `external-link` mirrors itself under right-to-left (unless `flip` is set); the
  * directional chevrons do not, so mirror them with `flip="rtl"` or through the part of the component that owns

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -23,12 +23,14 @@ density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in
 (accent) and an `lr-button` reset, all with localized labels. Experimental.
 
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
-Set `layout="launcher"` for a topbar with separate accent, mode, design and language controls.
+Set `layout="launcher"` for a topbar with separate controls in this order: language, mode, accent and design.
 The mode button switches directly to the opposite resolved light or dark mode. The design dialog
 holds every other axis plus the reset button, and includes the full mode selector when `axes`
 includes `mode`, so System remains available. When `accent` and `mode` are the only axes, as in
-`axes="accent mode"`, the launcher renders just the accent popover and the mode button, with no
-design dialog and no reset. The accent and design dialogs open in the top layer. The language picker
+`axes="accent mode"`, the launcher renders just the mode button and the accent popover, with no
+design dialog and no reset. The accent and design dialogs open in the top layer. The accent popover
+fits every gemstone on one row within the available space; `--lr-style-panel-accent-max-inline-size`
+caps it. The language picker
 offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
 `lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
 flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in

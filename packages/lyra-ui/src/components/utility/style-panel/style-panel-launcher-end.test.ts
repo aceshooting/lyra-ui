@@ -79,3 +79,45 @@ it('lets host icon-button colour tokens reach the launcher buttons and sizes the
   expect(glyph.getBoundingClientRect().width).to.be.closeTo(30, 0.5);
   expect(glyph.getBoundingClientRect().height).to.be.closeTo(30, 0.5);
 });
+
+it('sizes the accent popover to keep every default gemstone on one row, under an author cap', async () => {
+  // A topbar launcher sits at the inline end and its popover opens toward the start.
+  const bar = await fixture<HTMLElement>(html`
+    <div style="display:flex;justify-content:flex-end;inline-size:100%">
+      <lr-style-panel layout="launcher" axes="accent" without-reset without-language></lr-style-panel>
+    </div>
+  `);
+  const panel = bar.querySelector('lr-style-panel')!;
+  await panel.updateComplete;
+  const root = panel.shadowRoot!;
+  const popover = root.querySelector('lr-popover')!;
+  popover.open = true;
+  const picker = root.querySelector('lr-swatch-picker')!;
+  const rows = () => new Set(Array.from(picker.shadowRoot!.querySelectorAll('[role="radio"]'))
+    .map(radio => Math.round(radio.getBoundingClientRect().top))).size;
+  await waitUntil(() => picker.shadowRoot?.querySelectorAll('[role="radio"]').length === 9 && picker.getBoundingClientRect().width > 0,
+    'the accent popover renders its gemstones');
+  await waitUntil(() => rows() === 1, 'every gemstone fits one row once the popover is positioned');
+  panel.style.setProperty('--lr-style-panel-accent-max-inline-size', '12rem');
+  await waitUntil(() => rows() > 1, 'the author cap wraps the gemstones');
+});
+
+it('orders the launchers language, mode, accent, design, then application controls', async () => {
+  const panel = await fixture<LyraStylePanel>(html`
+    <lr-style-panel layout="launcher" axes="accent mode density" without-reset>
+      <button slot="end">Account</button>
+    </lr-style-panel>
+  `);
+  const root = panel.shadowRoot!;
+  const group = root.querySelector('[role="group"]')!;
+  const picker = root.querySelector('lr-locale-picker')!;
+  const [mode, accent, design] = Array.from(group.querySelectorAll('lr-icon-button'));
+  const sequence = [picker, mode!, accent!, design!, root.querySelector('slot[name="end"]')!];
+  for (let i = 1; i < sequence.length; i += 1) {
+    expect(sequence[i - 1]!.compareDocumentPosition(sequence[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `launcher ${i}`).to.be.greaterThan(0);
+  }
+  expect(mode!.getAttribute('label')).to.match(/dark|light/i);
+  expect(accent!.closest('lr-popover')?.classList.contains('accent-popover')).to.equal(true);
+  expect(design!.querySelector('lr-icon')?.getAttribute('name')).to.equal('palette');
+});
+
