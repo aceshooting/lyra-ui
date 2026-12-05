@@ -96,7 +96,7 @@
     "istanbul-reports": "^3.2.0",
     "knip": "^6.51.1",
     "lit": "^3.3.3",
-    "maplibre-gl": "^6.20.0",
+    "maplibre-gl": "^6.21.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "pdfjs-dist": "^6.5.438",
