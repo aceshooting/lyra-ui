@@ -20,7 +20,7 @@
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 28017216,
+    "unpackedBytes": 28019392,
     "fileCount": 3430
   },
   "companions": {
@@ -43,7 +43,7 @@
     "@aceshooting/lyra-translations": {
       "maximum": {
         "packedBytes": 2200256,
-        "unpackedBytes": 9667008,
+        "unpackedBytes": 9667072,
         "fileCount": 1121
       },
       "$comment": "The 35.0.0 translations archive measures 2,162,106 packed and 9,499,422 unpacked bytes in 1,121 files. Its release notes add 4,221 bytes. The four scatter colour-scale messages bring it to 2,164,330 packed and 9,511,870 unpacked bytes; with the observed 60-byte CI variation the ceilings round up to 64-byte boundaries."
@@ -51,7 +51,7 @@
     "@aceshooting/lyra-ide": {
       "maximum": {
         "packedBytes": 2128704,
-        "unpackedBytes": 11301632,
+        "unpackedBytes": 11301696,
         "fileCount": 10
       },
       "$comment": "The 35.0.0 ide archive measures 2,100,375 packed and 11,166,177 unpacked bytes in 8 files. Its release notes add 4,221 bytes. The lite-chart, app-rail, input keypad, theme-color, description-list, map and tooltip surfaces bring it to 2,104,071 packed and 11,183,305 unpacked bytes; the ceilings round up to 64-byte boundaries. The lr-histogram-core, scatter, split-panel, details, help, period-picker and tooltip surfaces bring it to 2,115,669 packed and 11,248,218 unpacked bytes; the ceilings round up to 64-byte boundaries. The segmented and number-input surfaces bring it to 2,116,715 packed and 11,251,016 unpacked bytes; the ceilings round up to 64-byte boundaries."
