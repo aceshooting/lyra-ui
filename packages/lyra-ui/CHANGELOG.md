@@ -1,5 +1,15 @@
 # Changelog
 
+## 35.3.1
+
+### Patch Changes
+
+- 9e68a47: Closed tooltips, popovers and dropdowns now defer reading their computed text direction until they open. This avoids forcing layout during their first render while preserving logical placement when the page direction changes.
+
+  The CDN autoloader, conversation, layout and two Gen bundles each needed one additional 64-byte gzip increment. The installed core bundle grew 72 raw bytes with the deferred check. The unpacked UI and IDE limits account for the release notes.
+
+  In the quick Chromium comparison with 35.3.0, the 10,000-row table's median no-op paint and total time each rose 2.6 ms. The 5,000-item ingestion queue's p95 update rose 3.0 ms and the 1,000-point chart's p95 settle rose 4.5 ms. All three standalone bundles had identical hashes across the comparison. The timings include browser scheduling, and these fixtures use no anchored overlays.
+
 ## 35.3.0
 
 ### Minor Changes

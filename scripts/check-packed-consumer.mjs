@@ -182,9 +182,11 @@ const coreRawBudget = {
   // The lite-chart long-history input, the help icon registration and the style panel re-pick
   // confirmation bring the same 13-file graph to 6,450,798 raw bytes; the ceiling is the next
   // 64-byte boundary, 6,450,816.
-  reviewedCoreMeasurementBytes: 6_451_076,
+  // Deferring direction reads until tooltip and popover opening brings the same 13-file graph
+  // to 6,451,148 raw bytes. The next 64-byte boundary is 6,451,200.
+  reviewedCoreMeasurementBytes: 6_451_148,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 60,
+  selectedRegressionHeadroomBytes: 52,
 };
 
 /**
