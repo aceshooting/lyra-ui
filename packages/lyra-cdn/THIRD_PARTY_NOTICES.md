@@ -3417,7 +3417,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-## mammoth 1.13.0
+## mammoth 1.13.1
 
 License: BSD-2-Clause
 

@@ -14,16 +14,6 @@
     }
   },
   {
-    "advisory": "GHSA-hp3w-g68c-fv3c",
-    "package": "sprintf-js",
-    "version": "1.0.3",
-    "patch": "patches/sprintf-js@1.0.3.patch",
-    "patchSha256": "3cc545bd22e591995f0a9f7841330069463717b32798e92b23976cd8a96d9b69",
-    "files": {
-      "src/sprintf.js": "c150afe72f7e5f900b6068552831f2037717c05d6967c4027582a4abbd365017"
-    }
-  },
-  {
     "advisory": "GHSA-fc5q-39xc-vjpf",
     "package": "picomatch",
     "version": "2.3.2",

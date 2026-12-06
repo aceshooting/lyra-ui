@@ -22,7 +22,7 @@
     "chartjs-plugin-zoom": "3.0.2",
     "dompurify": "3.5.1",
     "katex": "0.19.1",
-    "mammoth": "1.13.0",
+    "mammoth": "1.13.1",
     "marked": "18.4.0",
     "pdfjs-dist": "6.5.438"
   },

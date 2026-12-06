@@ -590,10 +590,8 @@ and installed source digests. Unknown advisories, changed patch contents, unpatc
 errors fail the check. Both CI and `scripts/ci.sh` run this gate.
 
 Per-patch scope is recorded in `patches/` and `osv-scanner.toml`. GitHub withdrew the
-[braces advisory](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm) on 2026-10-23 and the
-[sprintf-js advisory](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) on 2026-10-22. Their patches
-remain as hardening. The braces patch bounds parser and AST traversal depth. The sprintf-js patch
-bounds numeric precision and padding allocation. Every registered patch
+[braces advisory](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm) on 2026-10-23. The braces patch
+remains as hardening and bounds parser and AST traversal depth. Every registered patch
 still requires verified evidence, including when the registry no longer reports its advisory. A
 version-only `pnpm audit` can report the original metadata for locally patched packages.
 

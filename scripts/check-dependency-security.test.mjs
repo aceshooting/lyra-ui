@@ -28,7 +28,7 @@ test('accepts exact verified patches while retaining registry advisory counts', 
 });
 
 test('verifies retained patches when the registry no longer reports their advisory', () => {
-  const active = mitigations.filter((entry) => entry.package !== 'sprintf-js').map(advisory);
+  const active = mitigations.filter((entry) => entry.package !== 'braces').map(advisory);
   assert.deepEqual(validateMitigations(active, mitigations, evidence()), { unmitigated: 0, patched: active.length });
   assert.deepEqual(validateMitigations([], mitigations, evidence()), { unmitigated: 0, patched: 0 });
 });
