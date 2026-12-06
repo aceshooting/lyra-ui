@@ -21,6 +21,53 @@ it('safely removes tooltip content and recovers later text', async () => {
 });
 
 for (const tag of ['lr-popover', 'lr-tooltip', 'lr-dropdown']) {
+  it(`defers the initial ${tag} direction lookup until it opens`, async () => {
+    let directionReads = 0;
+    const original = window.getComputedStyle;
+    window.getComputedStyle = function (element, pseudo) {
+      const style = original.call(this, element, pseudo);
+      if (element.localName !== tag) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === 'direction') directionReads++;
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    };
+    let wrapper: HTMLDivElement;
+    try {
+      wrapper = await fixture<HTMLDivElement>(`<div>
+        <${tag} ${tag === 'lr-tooltip' ? 'manual' : ''} placement="bottom-start" style="position: fixed; left: 240px; top: 180px; --lr-duration-base: 0ms">
+          <button slot="trigger" style="inline-size: 160px">Trigger</button>
+          <span style="display: block; inline-size: 64px">Details</span>
+        </${tag}>
+      </div>`);
+    } finally {
+      window.getComputedStyle = original;
+    }
+    expect(directionReads, 'closed overlay computed direction reads').to.equal(0);
+
+    const overlay = wrapper.firstElementChild as AnchoredOverlay;
+    const trigger = overlay.querySelector('button')!;
+    const popup = overlay.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+    wrapper.style.direction = 'rtl';
+    try {
+      await overlay.show();
+      await waitUntil(() => {
+        const rect = popup.getBoundingClientRect();
+        return rect.width > 0 && Math.abs(rect.right - trigger.getBoundingClientRect().right) < 2;
+      }, 'the overlay opens aligned to the RTL start edge');
+      wrapper.style.direction = 'ltr';
+      await waitUntil(() => {
+        const rect = popup.getBoundingClientRect();
+        return rect.width > 0 && Math.abs(rect.left - trigger.getBoundingClientRect().left) < 2;
+      }, 'the open overlay moves to the LTR start edge');
+    } finally {
+      await overlay.hide();
+    }
+  });
+
   for (const origin of ['host', 'ancestor']) {
     for (const alignment of ['start', 'end']) {
       it(`repositions an open ${tag} ${alignment} when ${origin} direction changes`, async () => {

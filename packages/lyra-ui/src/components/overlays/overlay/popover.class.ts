@@ -814,7 +814,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    const direction = this.effectiveDirection;
+    // Resolving inherited CSS direction can flush layout. Read it when the popup needs placement.
+    const direction = this.open ? this.effectiveDirection : this.positioningDirection;
     this.directionChanged = direction !== this.positioningDirection;
     this.positioningDirection = direction;
     const lostVirtualElement = changed.has('virtualElement') &&
