@@ -14,6 +14,7 @@ registerDocumentRenderer('application/vnd.openxmlformats-officedocument.wordproc
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.docx'),
   render: (file: LyraDocumentFile) => html`<lr-docx-viewer
     src=${file.src}
+    .data=${file.data ?? null}
     name=${file.name}
     .anchor=${file.anchor ?? null}
     .highlights=${file.highlights ?? []}

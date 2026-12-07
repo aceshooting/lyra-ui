@@ -131,6 +131,28 @@ function activeHighlightPainted(el: LyraDocxViewer): boolean {
 }
 
 describe('lr-docx-viewer', () => {
+  it('renders a local File and rejects malformed replacement bytes through normal archive admission', async () => {
+    const el = await fixture<LyraDocxViewer>(html`<lr-docx-viewer></lr-docx-viewer>`);
+    let requests = 0;
+    const original = window.fetch;
+    window.fetch = () => { requests++; return Promise.resolve(new Response(BUFFER)); };
+    useLibrary(el, {
+      mammoth: { convertToHtml: async () => ({ value: '<h1>Local document</h1>', messages: [] }) },
+      DOMPurify: { sanitize: (markup: string) => markup },
+    });
+    try {
+      el.src = '/fallback.docx';
+      el.data = new File([BUFFER], 'local.docx');
+      await waitUntil(() => el.shadowRoot!.querySelector('h1')?.textContent === 'Local document');
+      const failed = oneEvent(el, 'lr-render-error');
+      el.data = new Blob(['invalid archive']);
+      await failed;
+      expect(requests).to.equal(0);
+    } finally {
+      window.fetch = original;
+    }
+  });
+
   it('renders its empty state from the first update when a highlight omits its anchor', async () => {
     const el = document.createElement('lr-docx-viewer') as LyraDocxViewer;
     el.highlights = [{ id: 'missing-anchor' }] as unknown as LyraDocxViewer['highlights'];

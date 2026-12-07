@@ -38,7 +38,7 @@ import {
 } from '../../../internal/safe-css.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError } from '../../../internal/viewer-source-controller.js';
+import { getLocalSourceBlob, localFileName, ViewerSourceController, ViewerSourceUrlNotAllowedError } from '../../../internal/viewer-source-controller.js';
 import {
   snapshotLyraHighlightAnchorKind,
   snapshotLyraHighlights,
@@ -77,8 +77,7 @@ type TextFetchState =
 
 const IDLE_TEXT_FETCH: TextFetchState = { kind: 'idle' };
 
-function classifyFormat(mimeType: string | null): PreviewFormat {
-  const mt = (mimeType ?? '').split(';', 1)[0]!.trim().toLowerCase();
+function classifyFormat(mt: string): PreviewFormat {
   if (mt.startsWith('text/') || mt === 'application/json') return 'text';
   if (mt.startsWith('image/')) return 'image';
   return 'generic';
@@ -213,7 +212,7 @@ export interface LyraDocumentPreviewEventMap {
  *   otherwise fall through to "generic"). Ignored while `mime-type` resolves
  *   to `text`/`image` dispatch, or while `status` is `"converting"`/`"error"`.
  * @event lr-download - `detail: { src, filename }` — fired when the safe
- *   generic-download fallback link is activated. The browser download itself
+ *   generic-download fallback link is activated. For local data, src is the temporary download URL. The browser download itself
  *   needs no JS (a plain `<a download>` handles it); this is purely for a host
  *   that wants to observe/log the download.
  * @event lr-render-error - `detail: { error }` — fired when this
@@ -228,7 +227,7 @@ export interface LyraDocumentPreviewEventMap {
  * @csspart body - The wrapper around whichever content is currently showing (text/image preview, the generic fallback, the spinner, or the error message).
  * @csspart spinner - The converting/loading indicator — ordinary content while indeterminate or, once numeric progress is known, a determinate `role="progressbar"`. Used both for `status="converting"` and for this component's own in-flight text fetch.
  * @csspart error - The visible ordinary-text error region, used both for `status="error"` and for a failed text fetch; transitions announce through the shared assertive sink.
- * @csspart download-link - The `<a download>` affordance in the generic fallback. Only rendered when `src` is set and safe for link navigation.
+ * @csspart download-link - The `<a download>` affordance in the generic fallback. Rendered for local data or a safe download URL.
  * @csspart frame-viewport - Forwarded from the internal `<lr-pan-zoom>` when `zoomable` (image format only).
  * @csspart frame-content - Forwarded from the internal `<lr-pan-zoom>` when `zoomable` (image format only).
  * @csspart frame-controls - Forwarded from the internal `<lr-pan-zoom>` when `zoomable` (image format only).
@@ -303,11 +302,15 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    *  absent while, e.g., a conversion is still in progress. */
   @property() src = '';
 
+  /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over
+   * `src`; clearing the property resumes the current URL. The local byte ceiling is 25 MiB. */
+  @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
+
   /** Drives format dispatch using the case-insensitive MIME essence before parameters.
-   * Removing the attribute is treated as an absent format at render time. */
+   * When omitted, a local Blob or File supplies its MIME type. Local SVG uses a binary download. */
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
 
-  /** Shown in the header and used as the download link's suggested filename. */
+  /** Shown in the header and used as the suggested download name. Defaults to a local File’s name. */
   @property() filename = '';
 
   /** Alternative text for an image preview. When omitted, `filename` (or a
@@ -375,6 +378,56 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     this._regionHighlights.map(({ anchor }) => anchor.rect));
   private readonly scrollRegions = new Map<Element, { child: Element | null; name: string; dispose: () => void }>();
 
+  private localBlob?: Blob;
+  private localFilename = '';
+  private localUrl?: { href: string; api: typeof URL };
+  private localFailure?: () => string;
+  private refreshSource = false;
+
+  private get displayName(): string { return this.filename || this.localFilename; }
+  private get sourceUrl(): string { return this.data == null ? this.src : this.localUrl?.href ?? ''; }
+  private get mimeEssence(): string {
+    return (this.mimeType?.trim() || this.localBlob?.type || '').split(';', 1)[0]!.trim().toLowerCase();
+  }
+
+  private get format(): PreviewFormat {
+    // An SVG opened directly from a same-origin object URL could become an active document.
+    if (this.data != null && this.mimeEssence === 'image/svg+xml') return 'generic';
+    return classifyFormat(this.mimeEssence);
+  }
+
+  private releaseLocalSource(): void {
+    if (this.localUrl) this.localUrl.api.revokeObjectURL(this.localUrl.href);
+    this.localUrl = undefined;
+    this.localBlob = undefined;
+    this.localFilename = '';
+    this.localFailure = undefined;
+  }
+
+  private prepareLocalSource(): void {
+    this.releaseLocalSource();
+    if (this.data == null || !this.isConnected || this.status === 'converting' || this.status === 'error') return;
+    const view = this.ownerDocument.defaultView;
+    if (!view) return;
+    try {
+      const blob = getLocalSourceBlob(this.data);
+      this.localBlob = blob;
+      this.localFilename = localFileName(this.data);
+      const format = this.format;
+      if (format === 'text' || (format === 'generic' && (this.suppressDownload || this.hasUnsupportedSlot))) return;
+      const mime = format === 'image' ? this.mimeEssence : 'application/octet-stream';
+      this.localUrl = { api: view.URL, href: view.URL.createObjectURL(blob.slice(0, blob.size, mime)) };
+    } catch (error) {
+      this.localFailure = isResourceLimitError(error)
+        ? () => this.localize('documentPreviewResourceTooLarge')
+        : () => this.localize('documentPreviewFailedToLoad');
+      const failure = this.localFailure;
+      this.scheduleAfterUpdate(() => {
+        if (this.localFailure === failure) this.emit('lr-render-error', { error });
+      }, 'local-error');
+    }
+  }
+
   private readonly textSource = new ViewerSourceController(this, {
     load: async (response, token) => {
       const text = await this.textSource.readText(response);
@@ -406,12 +459,9 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     this.announcements.connect();
     if (this.hasUpdated) this.syncScrollRegions();
     const moved = this.detached.cancel();
-    if (this.hasUpdated && this.src && classifyFormat(this.mimeType) === 'text' && (!moved || this.textFetch.kind === 'loading')) {
-      this.textFetch = IDLE_TEXT_FETCH;
-      this.scheduleAfterUpdate(() => {
-        const url = safeFetchUrl(this.src);
-        if (url && this.status !== 'converting' && this.status !== 'error') void this.fetchText(url);
-      });
+    if (this.hasUpdated && (!moved || this.textFetch.kind === 'loading')) {
+      this.refreshSource = true;
+      this.requestUpdate();
     }
   }
 
@@ -423,6 +473,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   }
 
   private releaseDetachedPreview(): void {
+    this.releaseLocalSource();
     this.textFetch = IDLE_TEXT_FETCH;
   }
 
@@ -437,25 +488,31 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     if (!this.hasUpdated) {
       this.hasUnsupportedSlot = hasSlotContent(this, 'unsupported');
     }
-    if (
-      this.textFetch.kind !== 'idle' &&
-      (classifyFormat(this.mimeType) !== 'text' ||
-        safeFetchUrl(this.src) === null ||
-        this.status === 'converting' ||
-        this.status === 'error' ||
-        changed.has('src') ||
-        changed.has('mimeType'))
-    ) {
+    const sourceChanged = this.sourceChanged(changed);
+    const previousStatus = changed.get('status');
+    const statusChanged = changed.has('status') && (previousStatus === 'converting' || previousStatus === 'error' ||
+      this.status === 'converting' || this.status === 'error');
+    const fallbackChanged = this.format === 'generic' && (changed.has('suppressDownload') || changed.has('hasUnsupportedSlot'));
+    if ((sourceChanged || statusChanged || fallbackChanged) && (this.data != null || this.localBlob || this.localFailure)) {
+      this.prepareLocalSource();
+    }
+    if (sourceChanged || statusChanged) {
       this.textSource.cancel();
       this.textFetch = IDLE_TEXT_FETCH;
+      this.imageFailedSrc = null;
     }
+  }
+
+  private sourceChanged(changed: PropertyValues): boolean {
+    return this.refreshSource || changed.has('data') || changed.has('mimeType') ||
+      (this.data == null && changed.has('src'));
   }
 
   private syncScrollRegions(): void {
     if (!this.isConnected) return;
     const live = new Set<Element>(this.renderRoot.querySelectorAll('[part="body"], pre.text'));
     // The scroll bodies are the preview's only named owners, so they take the host name first.
-    const name = resolveAccessibleName(this, this.filename) ?? this.localize('documentPreviewGenericFile');
+    const name = resolveAccessibleName(this, this.displayName) ?? this.localize('documentPreviewGenericFile');
     for (const el of live) {
       const child = el.firstElementChild;
       const existing = this.scrollRegions.get(el);
@@ -479,24 +536,17 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     this.syncScrollRegions();
     if (changed.has('highlights')) this.regionTargets.sync();
 
-    const safeTextSrc = safeFetchUrl(this.src);
-    const shouldFetchText =
-      classifyFormat(this.mimeType) === 'text' &&
-      safeTextSrc !== null &&
-      this.status !== 'converting' &&
-      this.status !== 'error';
-
-    if (shouldFetchText) {
-      if (
-        changed.has('src') ||
-        changed.has('mimeType') ||
-        (changed.has('status') && this.textFetch.kind === 'idle')
-      ) {
-        this.scheduleAfterUpdate(() => {
-          void this.fetchText(safeTextSrc);
-        });
-      }
+    if (this.sourceChanged(changed) || (changed.has('status') && this.textFetch.kind === 'idle')) {
+      this.scheduleAfterUpdate(() => { void this.fetchText(); });
     }
+    this.refreshSource = false;
+  }
+
+  private async fetchText(url = this.data == null ? safeFetchUrl(this.src) : null): Promise<void> {
+    if (this.format !== 'text' || this.status === 'converting' || this.status === 'error' || this.localFailure) return;
+    if (!this.localBlob && !url) return;
+    this.textFetch = { kind: 'loading' };
+    await this.textSource.begin(url, this.localBlob);
   }
 
   private syncAnnouncementState(): void {
@@ -516,15 +566,19 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       );
       return;
     }
-    if (classifyFormat(this.mimeType) === 'image' && this.imageFailedSrc === this.src && this.src !== '') {
+    if (this.localFailure) {
+      this.announcements.transition('preview', 'error', this.localFailure());
+      return;
+    }
+    if (this.format === 'image' && this.imageFailedSrc === this.sourceUrl && this.sourceUrl !== '') {
       this.announcements.transition('preview', 'error', this.localize('documentPreviewFailedToLoad'));
       return;
     }
-    if (classifyFormat(this.mimeType) !== 'text' || this.src === '') {
+    if (this.format !== 'text' || (this.data == null && this.src === '')) {
       this.announcements.transition('preview', 'idle');
       return;
     }
-    if (safeFetchUrl(this.src) === null) {
+    if (this.data == null && safeFetchUrl(this.src) === null) {
       this.announcements.transition(
         'preview',
         'error',
@@ -543,18 +597,13 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     this.announcements.transition('preview', 'loading', this.localize('loadingDocument'));
   }
 
-  private fetchText(url: string): Promise<void> {
-    this.textFetch = { kind: 'loading' };
-    return this.textSource.begin(url);
-  }
-
   // Light-DOM presence: WebKit assignedElements() can be transiently empty.
   private onUnsupportedSlotChange = (): void => {
     this.hasUnsupportedSlot = hasSlotContent(this, 'unsupported');
   };
 
   private onDownloadClick = (): void => {
-    this.emit('lr-download', { src: this.src, filename: this.filename });
+    this.emit('lr-download', { src: this.sourceUrl, filename: this.displayName });
   };
 
   /** Renders `[part="spinner"]` -- indeterminate ordinary content plus a
@@ -603,14 +652,14 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   }
 
   private renderTextPreview(): TemplateResult {
-    if (this.src === '')
+    if (this.data == null && this.src === '')
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`;
-    if (safeFetchUrl(this.src) === null) {
+    if (this.data == null && safeFetchUrl(this.src) === null) {
       if (this.invalidUrlReportedFor !== this.src) {
         this.invalidUrlReportedFor = this.src;
         // Keep the URL error independent of any queued load.
         this.scheduleAfterUpdate(() => {
-          if (this.isConnected && this.invalidUrlReportedFor === this.src) {
+          if (this.isConnected && this.data == null && this.invalidUrlReportedFor === this.src) {
             this.emit('lr-render-error', {
               error: new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed')),
             });
@@ -633,19 +682,21 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   }
 
   private renderImagePreview(): TemplateResult {
-    if (this.src === '')
+    if (this.data == null && this.src === '')
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`;
-    const src = safeMediaSrc(this.src);
+    const src = safeMediaSrc(this.sourceUrl);
     if (src === null) return this.renderDownloadFallback();
-    if (this.imageFailedSrc === this.src) return this.renderError(this.localize('documentPreviewFailedToLoad'));
+    if (this.imageFailedSrc === this.sourceUrl) return this.renderError(this.localize('documentPreviewFailedToLoad'));
     return this.renderZoomableWrapper(
-      html`<img src=${src} alt=${this.alt ?? (this.filename || this.localize('documentPreviewAlt'))} @error=${this.onImageError} />`,
+      html`<img src=${src} alt=${this.alt ?? (this.displayName || this.localize('documentPreviewAlt'))} @error=${this.onImageError} />`,
     );
   }
 
-  private readonly onImageError = (): void => {
-    if (this.imageFailedSrc === this.src) return;
-    this.imageFailedSrc = this.src;
+  private readonly onImageError = (event: Event): void => {
+    const image = event.currentTarget as HTMLImageElement;
+    if (!this.isConnected || !image.isConnected || image.getAttribute('src') !== safeMediaSrc(this.sourceUrl) ||
+        this.imageFailedSrc === this.sourceUrl) return;
+    this.imageFailedSrc = this.sourceUrl;
     this.emit('lr-render-error', { error: new LyraUserFacingError(this.localize('documentPreviewFailedToLoad')) });
   };
 
@@ -702,7 +753,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Scrolls a `region` highlight into view (image format only). See `<lr-svg-viewer>`'s
    *  identical method for the id/anchor-reference resolution and no-retry-loop rationale. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    const { src, mimeType, ownerDocument } = this;
+    const { sourceUrl, data, mimeType, ownerDocument } = this;
     const regions = this._regionHighlights;
     let region: ProjectedRegionHighlight | undefined;
     if (typeof target === 'string') {
@@ -720,10 +771,10 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
         }
       }
     }
-    const ready = classifyFormat(mimeType) === 'image' && safeMediaSrc(src) !== null;
+    const ready = this.format === 'image' && safeMediaSrc(sourceUrl) !== null;
     if (!region || !ready) return false;
     await this.updateComplete;
-    if (!this.isConnected || this.ownerDocument !== ownerDocument || this.src !== src
+    if (!this.isConnected || this.ownerDocument !== ownerDocument || this.sourceUrl !== sourceUrl || this.data !== data
       || this.mimeType !== mimeType || this._regionHighlights !== regions) return false;
     // A constant selector plus exact comparison works in partial/adopted DOM realms without
     // depending on the ambient `CSS.escape`, and accepts ids containing selector punctuation.
@@ -735,8 +786,8 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   }
 
   private renderDownloadFallback(): TemplateResult {
-    const label = this.filename || this.localize('documentPreviewGenericFile');
-    const href = safeDownloadHref(this.src);
+    const label = this.displayName || this.localize('documentPreviewGenericFile');
+    const href = safeDownloadHref(this.sourceUrl);
     return html`
       <div class="fallback">
         <span class="fallback-icon" aria-hidden="true">${fileIcon()}</span>
@@ -746,7 +797,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
               <a
                 part="download-link"
                 href=${href}
-                download=${this.filename || ''}
+                download=${this.displayName || ''}
                 @click=${this.onDownloadClick}
               >
                 ${downloadIcon()}<span>${this.localize('download')}</span>
@@ -773,7 +824,8 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       return this.renderSpinner(this.localize('convertingDocument'), this.progress);
     if (this.status === 'error') return this.renderError(this.errorText);
 
-    switch (classifyFormat(this.mimeType)) {
+    if (this.localFailure) return this.renderError(this.localFailure());
+    switch (this.format) {
       case 'text':
         return this.renderTextPreview();
       case 'image':
@@ -790,8 +842,8 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
         part="base"
         style=${styleMap(maxHeight ? { '--lr-document-preview-max-height': maxHeight } : {})}
       >
-        <div part="header" ?hidden=${!this.filename}>
-          <span part="filename" dir="auto" title=${this.filename}>${this.filename}</span>
+        <div part="header" ?hidden=${!this.displayName}>
+          <span part="filename" dir="auto" title=${this.displayName}>${this.displayName}</span>
         </div>
         <div part="body">${this.renderBody()}</div>
       </div>

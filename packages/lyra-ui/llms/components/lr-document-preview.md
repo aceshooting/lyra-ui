@@ -17,6 +17,9 @@
 
 ## `lr-document-preview`
 
+Text and JSON URL sources use CSP `connect-src`, including `connect-src blob:` for an app-created
+object URL. Image URL sources use `img-src`.
+
 A format-dispatching viewer for one document/attachment, plus the visual state machine for an async
 server-side conversion a host app runs in front of it. First-party invention (no Web Awesome
 equivalent).
@@ -57,8 +60,19 @@ preview silently falls back to the download fallback **directly** — not the ge
 download-or-`unsupported`-slot one, so `<slot name="unsupported">` content is _not_ consulted on the
 image path — and the generic fallback simply omits `[part="download-link"]` entirely.
 
+Bind a local file with Lit’s `.data=${file}` or assign the element’s `data` property.
+Local text uses the bytes directly. Local raster images use an object URL and need `img-src blob:`.
+Local SVG uses the generic fallback with a binary download when the download action is available.
+The preview revokes its object URL when the source changes or the element detaches and recreates it
+as needed when it reconnects.
+
 **Properties:**
 
+- `data: Blob | ArrayBuffer | null = null` (property only) — a `Blob`, `File`, or `ArrayBuffer`
+  supersedes `src`. Clear it with `null` to resume the current URL. The preview copies buffer bytes
+  when it prepares the source during a reactive update. Pass a `Blob` to capture mutable bytes before
+  that update. The 25 MiB byte ceiling applies to local data. Invalid or oversized local input
+  renders the localized error and emits `lr-render-error`.
 - `src: string = ''` — URL to fetch (for `text`/`application/json`) or display (`image`, or as the
   generic fallback's download `href`). Optional — gracefully absent while, e.g., a conversion is
   still in progress. Validated per-sink before use — see the URL-safety note above; an unsafe/
@@ -66,9 +80,11 @@ image path — and the generic fallback simply omits `[part="download-link"]` en
   `<img>`/the anchor.
 - `mimeType: string | null = ''` (attribute `mime-type`) — drives format dispatch using the case-insensitive
   MIME essence before parameters. For example, `application/json; charset=utf-8` renders as text.
+  A local Blob or File supplies its MIME type when this property is empty.
   Attribute removal retains `null` readback and is interpreted as an absent format by the renderer;
   an explicitly empty attribute remains empty, and later valid values restore dispatch.
 - `filename: string = ''` — shown in the header and used as the download link's suggested filename.
+  A local File supplies its name when this property is empty.
 - `alt?: string` — image description. When omitted, the filename/localized image-preview fallback
   is used; an explicit empty string keeps a decorative preview's `alt=""` intact.
 - `status: 'idle' | 'converting' | 'ready' | 'error' = 'idle'` (reflected) — host-owned lifecycle
@@ -222,7 +238,7 @@ document-level assertive sink.
   the component aborts its active request.
 - `progress` is only ever consulted for the host-driven `"converting"` state — this component's own
   in-flight text fetch always renders the indeterminate spinner, with no numeric-progress path.
-- the text/JSON fetch is capped at 25 MB, enforced while streaming so it holds even when the server
+- the text/JSON fetch is capped at 25 MiB, enforced while streaming so it holds even when the server
   omits `Content-Length`; going over renders `[part="error"]` with the localized
   `documentPreviewResourceTooLarge` message. The cap is not overridable per component. The `image`
   preview is unaffected — it hands `src` to an `<img>` rather than reading it.

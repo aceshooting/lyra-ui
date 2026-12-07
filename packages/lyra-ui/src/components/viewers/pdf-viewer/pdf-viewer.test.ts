@@ -206,6 +206,41 @@ function deferred<T>(): {
  *  to have run (mirrors the identical helper in virtual-list.test.ts). */
 
 describe("lr-pdf-viewer", () => {
+  it('gives PDF.js private bytes and restores the latest URL when local data is cleared', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    const original = window.fetch;
+    const paths: string[] = [];
+    const parsed: number[] = [];
+    const bytes = Uint8Array.of(42);
+    window.fetch = url => {
+      paths.push(String(url));
+      return Promise.resolve(new Response(Uint8Array.of(7)));
+    };
+    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
+      getDocument: ({ data }: { data: ArrayBuffer }) => {
+        parsed.push(new Uint8Array(structuredClone(data, { transfer: [data] }))[0]!);
+        return { promise: Promise.resolve(fakeDocument(1)) };
+      },
+    });
+    try {
+      const first = oneEvent(el, 'lr-load');
+      el.src = '/fallback.pdf';
+      el.data = bytes.buffer;
+      await first;
+      expect(bytes[0]).to.equal(42);
+      el.src = '/latest.pdf';
+      await el.updateComplete;
+      expect(paths).to.deep.equal([]);
+      const second = oneEvent(el, 'lr-load');
+      el.data = null;
+      await second;
+      expect(paths.map(url => new URL(url).pathname)).to.deep.equal(['/latest.pdf']);
+      expect(parsed).to.deep.equal([42, 7]);
+    } finally {
+      window.fetch = original;
+    }
+  });
+
   it("positions each page's highlight layer without inline style attribute writes (style-src CSP)", async () => {
     let el!: LyraPdfViewer;
     let restore = (): void => {};

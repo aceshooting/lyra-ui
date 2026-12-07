@@ -16,6 +16,9 @@
 
 ## `lr-contact-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 `maxContacts` (attribute `max-contacts`) limits the number of contacts admitted per document (default 250, maximum 2,500). Changing it reloads the current source.
 
 Fetches a vCard document and renders one accessible card per contact. The document registry matches

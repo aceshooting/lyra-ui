@@ -17,6 +17,9 @@
 
 ## `lr-notebook-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. Inlined notebook images also use `img-src data:`.
+
 Read-only Jupyter notebook (nbformat 4.x) renderer, composing existing components per cell.
 Execution is a hard non-goal. Markdown cells render through `lr-markdown`, code cells through
 `lr-code-block` (using the notebook's kernel language for syntax highlighting), and raw cells as

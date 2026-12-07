@@ -17,6 +17,9 @@
 
 ## `lr-spreadsheet-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.

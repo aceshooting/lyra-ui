@@ -17,6 +17,9 @@
 
 ## `lr-dataset-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Set `--lr-dataset-viewer-bg`, `--lr-dataset-viewer-border` and `--lr-dataset-viewer-radius` on the frame. `--lr-dataset-viewer-header-row-bg` sets the column heading background.
 
 Fetches tab-, pipe-, or delimiter-separated text, or reads a host-owned `dataSource`, and renders a

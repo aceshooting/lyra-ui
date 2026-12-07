@@ -12,6 +12,7 @@ registerDocumentRenderer('application/vnd.openxmlformats-officedocument.wordproc
   load: () => import('../../lr-docx-viewer.js').then(() => ({
     render: (file: LyraDocumentFile) => html`<lr-docx-viewer
       src=${file.src}
+      .data=${file.data ?? null}
       name=${file.name}
       .anchor=${file.anchor ?? null}
       .highlights=${file.highlights ?? []}

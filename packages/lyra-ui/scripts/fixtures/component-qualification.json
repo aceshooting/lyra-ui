@@ -20476,6 +20476,7 @@
           "src/components/viewers/document-preview/document-preview-anchor-identity.test.ts",
           "src/components/viewers/document-preview/document-preview-b25.test.ts",
           "src/components/viewers/document-preview/document-preview-fetch-lifecycle.test.ts",
+          "src/components/viewers/document-preview/document-preview-local.test.ts",
           "src/components/viewers/document-preview/document-preview-remediation.test.ts",
           "src/components/viewers/document-preview/document-preview-transport-ownership.test.ts",
           "src/components/viewers/document-preview/document-preview.test.ts"
@@ -20516,6 +20517,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
+              "test": "renders a named inline region independently of open and keeps external focus",
+              "target": "viewer",
+              "state": "open"
+            },
+            {
               "file": "src/components/viewers/document-viewer/document-viewer.test.ts",
               "test": "is accessible when open with fallback content",
               "target": "el",
@@ -20529,8 +20536,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/document-viewer/document-viewer.test.ts",
-              "test": "keeps the shell dialog lifecycle and close proposals inside for a real open and Escape dismissal while lr-close still reports",
+              "file": "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
+              "test": "renders a named inline region independently of open and keeps external focus",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -20611,7 +20618,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 413,
+              "line": 437,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20651,6 +20658,8 @@
         "tests": [
           "src/components/viewers/document-viewer/citation-to-document.test.ts",
           "src/components/viewers/document-viewer/document-viewer-b25.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-data.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
           "src/components/viewers/document-viewer/document-viewer-kinds.test.ts",
           "src/components/viewers/document-viewer/document-viewer.test.ts",
           "src/components/viewers/document-viewer/msg-fallback.test.ts",
@@ -40795,7 +40804,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/model-viewer/model-viewer-source.ts",
-              "line": 1,
+              "line": 2,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44210,8 +44219,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/pagination/pagination.test.ts",
-              "test": "stacks its summary and controls in a narrow allocation",
+              "file": "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
+              "test": "sizes the pagination row to its content in a ${layout} layout and wraps within a narrow allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -44318,6 +44327,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/pagination/pagination-blank-labels.test.ts",
+          "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
           "src/components/data/pagination/pagination-offset.test.ts",
           "src/components/data/pagination/pagination-page-jump.test.ts",
           "src/components/data/pagination/pagination-page-size.test.ts",
@@ -44759,7 +44769,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
-              "line": 5614,
+              "line": 5649,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -44856,7 +44866,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 1774,
+              "line": 1807,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44898,7 +44908,8 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-text-cache.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-transport-ownership.test.ts",
-          "src/components/viewers/pdf-viewer/pdf-viewer.test.ts"
+          "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-worker-configuration.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"

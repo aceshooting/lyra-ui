@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import type { LyraDocxViewer } from '../../lr-docx-viewer.js';
 import '../../lr-docx-viewer.js';
 import { MINIMAL_DOCX_BASE64 } from './fixtures/minimal-docx-fixture.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
@@ -76,4 +77,16 @@ export const RetintedTableHeaderBackground: Story = {
     src=${source}
     name="fixture.docx"
   ></lr-docx-viewer>`,
+};
+
+export const LocalFile: Story = {
+  render: () => html`<label>Select a DOCX file
+    <input type="file" accept=".docx" @change=${(event: Event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      const viewer = input.closest('label')?.nextElementSibling as LyraDocxViewer;
+      const file = input.files?.[0];
+      viewer.name = file?.name ?? '';
+      viewer.data = file ?? null;
+    }}>
+  </label><lr-docx-viewer></lr-docx-viewer>`,
 };

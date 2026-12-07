@@ -16,29 +16,45 @@
 
 ## `lr-document-viewer`
 
-A dialog-hosted, format-dispatching full viewer for one document or attachment. It uses a pluggable
-renderer registry and falls back to `<lr-document-preview>` when no renderer matches the file's MIME
-type. First-party invention.
+URL loading follows the selected renderer’s CSP requirements. For a renderer that fetches `src`,
+allow the source origin in `connect-src` and allow `connect-src blob:` for app-created object URLs.
+
+A format-dispatching viewer for one document or attachment, presented in a modal dialog by default
+or inline in the page. It uses a pluggable renderer registry and falls back to
+`<lr-document-preview>` when a document has no matching renderer.
 
 MIME matching uses the case-insensitive essence before parameters and ignores outer whitespace. An
 extensionless `application/*+xml` file selects the XML renderer when it is registered, including a
 value such as ` APPLICATION/ATOM+XML ; charset=utf-8 `. Exact registry keys retain precedence,
 filename extensions remain a fallback, and the renderer receives the original MIME value.
 
-A host `aria-label` names the nested dialog by attribute presence, including an explicitly empty
-value, without suppressing the visible `name` heading.
+A host `aria-label` names the nested dialog or inline region by attribute presence, including an
+explicitly empty value. The modal still displays its `name` heading. The inline region falls back
+to the file name or localized viewer label. Inline mode preserves focus outside the viewer and
+Escape leaves inline content in place. The body becomes a separately named tab stop when it overflows.
 
 **Properties:**
 
-- `open: boolean = false` (reflected) — opens or closes the viewer dialog.
+- `open: boolean = false` (reflected) — opens or closes the viewer dialog in modal mode.
+- `inline: boolean = false` (reflected) — keeps the document visible in a page region independently
+  of `open`. Returning to modal presentation uses the current `open` value.
 - `name: string = ''` — display name passed to the renderer and used as the dialog heading.
 - `mimeType: string = ''` (attribute `mime-type`) — MIME type used for exact renderer dispatch.
 - `src: string = ''` — source URL passed to the selected renderer or the fallback preview.
-- `payload?: LyraDocumentRendererPayload` (attribute: false) — opt-in renderer-specific input.
+- `data: Blob | ArrayBuffer | null = null` (property only) — accepts a Blob, File, or ArrayBuffer.
+  Local data supersedes `src`. Assignment immediately snapshots the bytes as a Blob and throws
+  for invalid input or input above 25 MiB. Set `data = null` to resume the current URL. A File
+  supplies its name when `name` is empty, including for extension-based dispatch and downloads.
+  An empty `mimeType` uses the Blob's MIME type.
+- `workerSrc: string = ''` (attribute `worker-src`) — PDF.js worker URL forwarded to the PDF
+  renderer. A nonempty shell value takes precedence over `payload.file.workerSrc`. See
+  [Configuring the PDF.js worker](#lr-pdf-viewer).
+- `payload` (property only) — accepts `LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined` and reads
+  back as `LyraDocumentRendererPayload | undefined`.
   Assignment immediately clones, validates, bounds, and freezes the payload. While set,
   `payload.file` is authoritative for MIME dispatch, the dialog heading, renderer/fallback input,
   anchors/highlights, and download; the scalar `name`, `mimeType`, `src`, `anchor`, `highlights`,
-  and `alt` properties resume their legacy behavior when `payload` is reset to `undefined`.
+  `data`, and `alt` properties resume their behavior when `payload` is reset to `undefined`.
 - `registry?: DocumentRendererRegistry` (attribute: false) — optional per-instance registry
   override. Assign either a native map or the result of `createDocumentRendererRegistry()`; both
   use the same bounded snapshot behind a frozen readonly facade. Definition records are cloned and
@@ -86,7 +102,7 @@ value, without suppressing the visible `name` heading.
 - `lr-render-error` — `detail: { error }`. The fallback preview or an embedded renderer emits this
   when fetching, parsing, sanitizing, or rendering fails; the composed event reaches the document
   viewer unchanged. The shell also emits it when a renderer fails to load or throws.
-- Composed through from the open renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
+- Composed through from the active renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
   (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook),
   `lr-text-select`, `lr-highlight-activate`, `lr-search-change`, `lr-page-change`/`lr-zoom-change`
   (PDF), `lr-page-viewer-state-change` (PDF/PPTX), `lr-slide-change` (PPTX), `lr-location-change`
@@ -94,15 +110,20 @@ value, without suppressing the visible `name` heading.
 
 **Methods:** `scrollToAnchor(target): Promise<boolean>` jumps to `target` (also to repeat a jump).
 `search(query): Promise<number>`, `searchNext()`, `searchPrevious()` and `clearSearch()` drive the
-open renderer's search when it declares `capabilities.search`, else resolve `0`/`false` (closed,
-loading, or the fallback preview).
+visible renderer's search when it declares `capabilities.search`. Search returns `0` and search
+navigation returns `false` while the modal is closed or the renderer is loading, or with the
+fallback preview. The shell's `updateComplete` tracks its DOM update. For
+asynchronous renderer readiness, use the renderer's own readiness contract, such as the PDF
+renderer's composed `lr-load` event.
 
 **CSS parts:** `body` — wrapper around the active renderer, loading/error state, or fallback preview;
 it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is ordinary non-live
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
 the generic error text inside `body`;
-`download-link` — the native download action, rendered when `src` passes Lyra's safe-link policy.
+`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy.
+For local data, the shell owns the download URL and revokes it on source replacement, modal
+close, or detach. A later open or reconnect can recreate it from the retained data.
 
 **Themeable custom properties:** `--lr-document-viewer-max-height` (default `70vh`) — maximum block
 size of `[part="body"]` before the dialog body scrolls internally.
@@ -120,9 +141,17 @@ for the native download action's hover and pressed backgrounds.
 
 **Renderer registry exports:**
 
-- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, anchor?, highlights?, alt? }`
+- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, anchor?, highlights?, alt? }`
   passed to renderer matching and wrapped by discriminated payloads. Adapter and legacy-render
   boundaries snapshot it; highlights use the shared trimmed, nonempty, first-wins identity projection.
+  `data` is an immutable Blob when present. For local inputs, callbacks receive the Blob and a
+  viewer-owned object URL in the string `src` field when the browser can create one. Use the Blob
+  for byte-aware rendering and keep the object URL scoped to the viewer's active source. Custom
+  code that fetches that URL needs `connect-src blob:`. Built-in Lyra byte loaders can read the
+  viewer-owned URL from memory, and the PDF, DOCX and fallback preview receive the Blob directly.
+- `LyraDocumentRendererPayloadInput` — assignment type for the same discriminated branches. Omit
+  `file.src` when `file.data` supplies a Blob, File, or ArrayBuffer. The snapshot keeps `src` as a
+  string for renderer compatibility and bounds and copies local bytes at assignment.
 - `LyraDocumentRendererPayload` — readonly `kind: 'document' | 'av' | 'model'` discriminated input
   wrapping an immutable `file`. The AV branch adds readonly `cues` and `tracks`; snapshots retain at
   most 10,000 cues and 64 tracks, clone and freeze every retained record, and bound every retained
@@ -189,6 +218,26 @@ A lazy registration's declared capabilities apply unless its loaded definition d
   mime-type="application/pdf"
   src="/files/report.pdf"
 ></lr-document-viewer>
+```
+
+To show a local PDF inline, register the kind before the first viewer is created and configure
+the app's PDF.js worker URL:
+
+```ts
+import '@aceshooting/lyra-ui/components/lr-document-viewer.js';
+import '@aceshooting/lyra-ui/components/viewers/pdf-viewer/pdf-viewer-register.js';
+import type { LyraDocumentRendererPayloadInput } from '@aceshooting/lyra-ui/components/viewers/document-viewer/registry.js';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url'; // Vite
+import { html } from 'lit';
+
+function previewPdf(file: File) {
+  const payload = {
+    kind: 'document',
+    file: { name: file.name, mimeType: 'application/pdf', data: file },
+  } satisfies LyraDocumentRendererPayloadInput;
+
+  return html`<lr-document-viewer inline .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
+}
 ```
 
 Construct and inject a renderer registry per application/viewer. The definition may load a heavy

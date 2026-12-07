@@ -58428,6 +58428,16 @@
             "default": "['region']"
           },
           {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -58820,6 +58830,16 @@
             "hasDefault": false
           },
           {
+            "name": "inline",
+            "property": "inline",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -58868,6 +58888,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "worker-src",
+            "property": "workerSrc",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           }
         ],
         "properties": [
@@ -58901,6 +58931,16 @@
             "default": null
           },
           {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "highlights",
             "attribute": null,
             "type": "readonly LyraHighlight[]",
@@ -58908,6 +58948,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "inline",
+            "attribute": "inline",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -58952,7 +59002,7 @@
           {
             "name": "payload",
             "attribute": null,
-            "type": "LyraDocumentRendererPayload | undefined",
+            "type": "LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -58970,6 +59020,16 @@
           {
             "name": "src",
             "attribute": "src",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "workerSrc",
+            "attribute": "worker-src",
             "type": "string",
             "readonly": false,
             "reflects": false,
@@ -59313,6 +59373,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['fragment', 'text-quote']"
+          },
+          {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
           },
           {
             "name": "fill",
@@ -124773,6 +124843,16 @@
             "default": "['page', 'text-quote', 'region']"
           },
           {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "fill",
             "attribute": "fill",
             "type": "boolean",
@@ -124939,6 +125019,12 @@
           {
             "name": "lr-text-select",
             "type": "CustomEvent<TextSelectDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-viewer-diagnostic",
+            "type": "CustomEvent<LyraViewerDiagnosticEventDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },

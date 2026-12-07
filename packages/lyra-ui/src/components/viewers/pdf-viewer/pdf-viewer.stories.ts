@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import '../../lr-pdf-viewer.js';
 import '../../../../../../.storybook/pdfjs-worker.js';
 
@@ -59,4 +60,16 @@ export const Narrow320: Story = {
 
 export const FitPage: Story = {
   render: () => html`<lr-pdf-viewer src=${SAMPLE_PDF_URL} name="sample.pdf" fit="page" toolbar="compact"></lr-pdf-viewer>`,
+};
+
+export const LocalFile: Story = {
+  render: () => html`<label>Select a PDF file
+    <input type="file" accept=".pdf" @change=${(event: Event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      const viewer = input.closest('label')?.nextElementSibling as LyraPdfViewer;
+      const file = input.files?.[0];
+      viewer.name = file?.name ?? '';
+      viewer.data = file ?? null;
+    }}>
+  </label><lr-pdf-viewer></lr-pdf-viewer>`,
 };

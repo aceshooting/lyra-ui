@@ -16,6 +16,9 @@
 
 ## `lr-openapi-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
 
 **CSS parts:** `base` wraps the reference, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.

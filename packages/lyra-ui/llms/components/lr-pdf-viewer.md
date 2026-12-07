@@ -17,9 +17,18 @@
 
 ## `lr-pdf-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
+`data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
+ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
+to capture the bytes before then. A replacement source supersedes the pending load.
+
 Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of icon buttons with localized names and tooltips. The default `toolbar="standard"` shows text buttons.
 
-Fetches a PDF and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
+Reads a PDF from `src` or local `data` and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
 `lr-virtual-list`, and PDF.js's selectable text layer is positioned over each rendered canvas.
 The virtual list's raw `lr-visible-range-change` and `lr-virtual-scroll` events are internal and do
 not escape the viewer; visible-range changes surface through the documented `lr-page-change` state.
@@ -62,6 +71,9 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 
 **Events:**
 
+- `lr-viewer-diagnostic` — `detail.diagnostic` reports `code: 'pdf-worker-unconfigured'`,
+  `source: 'pdfjs-dist'`, `severity: 'error'`, and `fatal: true` when PDF.js reports a missing
+  worker URL. The original error is available as `cause`.
 - `lr-render-error` — `detail: { error }` — fetching, parsing, or rendering (page canvas or text
   layer) failed. Both synchronous and rejected text-layer failures are contained and reported
   without an unhandled promise rejection.
@@ -194,42 +206,32 @@ wants the class module deferred too can instead import
 file is actually opened, and exports `PDF_VIEWER_TAG` (`'lr-pdf-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-**Configuring the PDF.js worker.** PDF.js renders in a web worker and rejects every document with
-`No "GlobalWorkerOptions.workerSrc" specified.` until it has been told where that worker lives. The
-worker is a separate file inside the peer (`pdfjs-dist/build/pdf.worker.min.mjs`) that only the
-application's own bundler can turn into a real URL — a bare package specifier does not resolve in a
-browser without an import map, and resolving it against this library's own module URL would point
-into `@aceshooting/lyra-ui`'s files, where no worker exists. So a bundled application supplies it,
-either way round:
+**Configuring the PDF.js worker.** Supply the worker chunk from the same
+`pdfjs-dist` version that renders the document. For example, with Vite:
 
 ```ts
-// 1. Per element, through the public property/attribute.
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url'; // Vite; see your bundler
-const viewer = document.querySelector('lr-pdf-viewer');
-viewer.workerSrc = workerUrl;
-// or, declaratively: <lr-pdf-viewer worker-src="/assets/pdf.worker.min.mjs"></lr-pdf-viewer>
+import '@aceshooting/lyra-ui/components/lr-pdf-viewer.js';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url';
 
-// 2. Once for the whole application, on PDF.js's own singleton, before any viewer loads a document.
-import { GlobalWorkerOptions } from 'pdfjs-dist';
-GlobalWorkerOptions.workerSrc = workerUrl;
+const viewer = document.createElement('lr-pdf-viewer');
+viewer.workerSrc = workerUrl;
 ```
 
-`workerSrc` accepts a document-relative URL (resolved against the document base) as well as an
-absolute one; only `http:`, `https:`, `blob:` and `file:` URLs, plus URLs on the page's own
-custom-scheme origin (`app://host/...` in a desktop shell), are accepted, and anything else — a
-`javascript:` or `data:` URL in particular — is ignored rather than handed to `new Worker()`.
+The `worker-src` attribute accepts the same URL. Applications can also assign
+`GlobalWorkerOptions.workerSrc` from `pdfjs-dist` before any viewer loads. Lyra keeps an existing
+PDF.js singleton value, then tries a valid viewer URL, then tries the runtime's resolution of
+`pdfjs-dist/build/pdf.worker.min.mjs`. The first successful configuration is shared by viewers
+using that PDF.js module instance. A new `workerSrc` triggers another load and can configure a
+singleton that is still unset. Document-relative URLs resolve against the document base. The
+accepted URLs are `http:`, `https:`, `blob:`, `file:`, and URLs on the app's own custom-scheme
+origin. Allow the worker URL under CSP `worker-src` independently of the document source.
 
-`GlobalWorkerOptions` is PDF.js's process-wide singleton and the PDF.js module itself is loaded once
-per page, so `workerSrc` is applied only while that singleton is still unset. Two consequences worth
-knowing before reaching for the per-element form: a worker the application configured itself is never
-overwritten, and when several viewers carry different `workerSrc` values only the first one to load
-PDF.js takes effect for the whole page. Assigning `workerSrc` after PDF.js has already loaded is not
-silently dropped — it is re-applied on the next load — but it still cannot displace an
-already-configured worker. Option 2 above is the right choice for an application that wants one
-explicit worker everywhere.
+When PDF.js reports a missing worker, the viewer shows a localized error. Both
+`lr-viewer-diagnostic` and `lr-render-error` reach listeners on the enclosing document viewer. Import `LyraViewerDiagnosticEventDetail`
+and the diagnostic types from `@aceshooting/lyra-ui/components/lr-pdf-viewer.js`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the PDF.
+PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
+`documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
 prevents stale page/text/region work from scrolling or reporting success.

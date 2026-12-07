@@ -252,6 +252,12 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** URL to fetch and convert as a DOCX document. */
   @property() src = '';
+  /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
+  @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
+
+  private get documentSource(): Blob | ArrayBuffer | string {
+    return this.data ?? this.src;
+  }
 
   /** Accessible name for the rendered document when the host has no `aria-label`. Host
    *  `aria-label` wins by attribute presence, including an empty value. */
@@ -283,7 +289,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private readonly source = new ViewerSourceController(this, {
     load: (response, token) => this.convertDocument(response, token),
     onError: (error) => {
-      if (this.lastLoadSrc !== this.src) return;
+      if (this.lastLoadSrc !== this.documentSource) return;
       if (error instanceof ViewerSourceUrlNotAllowedError) {
         this.failWithLocalizedMessage(() => this.localize('documentPreviewUrlNotAllowed'));
         return;
@@ -298,7 +304,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     },
     retainAcrossMove: () => this.pendingTransport === undefined,
   });
-  private lastLoadSrc = '';
+  private lastLoadSrc: Blob | ArrayBuffer | string = '';
   private loadLibrary: () => Promise<DocxDeps> = loadDocxDeps;
   private readonly announcements = new ViewerAnnouncementController(this);
 
@@ -350,7 +356,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
       if (this.pendingTransport === undefined) return;
     }
-    if (this.hasUpdated && this.src.trim() && this.src === this.lastLoadSrc) {
+    if (this.hasUpdated && (this.data != null || this.src.trim()) && this.documentSource === this.lastLoadSrc) {
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
   }
@@ -378,10 +384,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
-    if (changed.has('src') || changed.has('highlights')) {
+    const sourceChanged = changed.has('data') || (this.data == null && changed.has('src'));
+    if (sourceChanged || changed.has('highlights')) {
       this.resetResolvedHighlightActions();
     }
-    if (changed.has('src') || changed.has('fetchState')) this.resetSearchForContentChange();
+    if (sourceChanged || changed.has('fetchState')) this.resetSearchForContentChange();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -396,7 +403,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('data') || (this.data == null && changed.has('src'))) this.scheduleAfterUpdate(() => { void this.load(); });
     if (changed.has('fetchState')) {
       const root = this.contentRoot();
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
@@ -428,8 +435,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   }
 
   private async load(): Promise<void> {
-    this.lastLoadSrc = this.src;
-    if (!this.src) {
+    this.lastLoadSrc = this.documentSource;
+    if (!this.documentSource) {
       this.source.cancel();
       this.fetchState = { kind: 'idle' };
       this.headingTree = [];
@@ -439,14 +446,14 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.pendingTransport = transport;
     this.fetchState = { kind: 'loading' };
     try {
-      await this.source.begin(this.src);
+      await this.source.begin(this.src, this.data);
     } finally {
       if (this.pendingTransport === transport) this.pendingTransport = undefined;
     }
   }
 
   private async convertDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const isStale = () => this.source.isStale(token) || this.lastLoadSrc !== this.src;
+    const isStale = () => this.source.isStale(token) || this.lastLoadSrc !== this.documentSource;
     if (isStale()) return;
     const arrayBuffer = await this.source.readArrayBuffer(response);
     if (isStale()) return;

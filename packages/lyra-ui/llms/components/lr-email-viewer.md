@@ -17,6 +17,9 @@
 
 ## `lr-email-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Action backgrounds accept `--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and `--lr-email-viewer-action-active-bg`.
 
 Fetches and parses `.eml` messages with the optional `postal-mime` peer. HTML message bodies are

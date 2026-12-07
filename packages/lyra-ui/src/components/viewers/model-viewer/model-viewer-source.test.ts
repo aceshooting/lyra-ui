@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { isResourceLimitError } from '../../../internal/resource-loader.js';
 import { MODEL_SOURCE_MAX_BYTES, readModelSource, resolveModelFormat, snapshotModelCamera } from './model-viewer-source.js';
 
@@ -18,6 +19,31 @@ it('cancels an ignored-abort body stream and never publishes its stale chunk', a
     let rejected = false; try { await reading; } catch { rejected = true; }
     expect(rejected).to.equal(true); expect(cancelled).to.equal(1); expect(progress).to.equal(before);
   } finally { element.remove(); window.fetch = original; }
+});
+it('reads Lyra document URLs without fetching and reports their size', async () => {
+  const owner = new DocumentObjectUrl();
+  const original = window.fetch;
+  const element = document.createElement('div');
+  document.body.append(element);
+  const transfers: Array<[number, number | null]> = [];
+  let requests = 0;
+  window.fetch = () => {
+    requests++;
+    return Promise.reject(new Error('Network requests are blocked'));
+  };
+  try {
+    const src = owner.get(window, new Blob(['model']));
+    const bytes = await readModelSource(element, src, new AbortController().signal, () => true,
+      (loaded, total) => transfers.push([loaded, total]));
+    expect(new TextDecoder().decode(bytes)).to.equal('model');
+    expect(transfers[0]).to.deep.equal([0, 5]);
+    expect(transfers.at(-1)).to.deep.equal([5, 5]);
+    expect(requests).to.equal(0);
+  } finally {
+    owner.clear();
+    element.remove();
+    window.fetch = original;
+  }
 });
 it('rejects a source URL exceeding the encoded ceiling before fetch', async () => {
   const original = window.fetch; const element = document.createElement('div'); document.body.append(element); let requests = 0;

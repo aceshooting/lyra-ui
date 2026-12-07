@@ -273,6 +273,25 @@ test('the generated framework map gaining its first event map is additive', () =
   assert.equal(bump(snapshot('LyraSampleEventMap', "'lr-show'"), snapshot('{}', 'never')), 'major');
 });
 
+test('framework write overrides retain the original indexed property input', () => {
+  const snapshot = (keys, overrides) => packageFixture({
+    'dist/components/lr-sample.d.ts': 'export declare class Sample { get value(): string; set value(input: string); count: number; }',
+    'dist/framework-types.d.ts': `
+      import type { Sample } from './components/lr-sample.js';
+      type LyraElementProperties<E, K extends keyof E, O extends object> = Partial<Omit<Pick<E, K>, keyof O> & O>;
+      export interface LyraComponentTypeMap { 'lr-sample': {
+        element: Sample; properties: LyraElementProperties<Sample, ${keys}, ${overrides}>
+      } }
+      export type Consumer = LyraComponentTypeMap['lr-sample'];`,
+  }, { './framework-types': './dist/framework-types.js', './components/lr-sample.js': './dist/components/lr-sample.js' });
+  const original = snapshot("'value'", '{}');
+  assert.equal(bump(original, snapshot("'value' | 'count'", '{ value: string | number }')), 'minor');
+  assert.equal(bump(original, snapshot("'value'", '{ value: number }')), 'major');
+  assert.equal(bump(original, snapshot("'count'", '{ value: string | number }')), 'major');
+  const existing = snapshot("'value' | 'count'", '{ count: number | boolean }');
+  assert.equal(bump(existing, snapshot("'value' | 'count'", '{ count: number; value: string | number }')), 'major');
+});
+
 function registrationFixture(withChild) {
   return packageFixture({
     'dist/child.d.ts': `export declare class Child {} declare global { interface HTMLElementTagNameMap { 'lr-child': Child; } }`,

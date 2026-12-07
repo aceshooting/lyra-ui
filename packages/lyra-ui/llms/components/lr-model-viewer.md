@@ -16,6 +16,9 @@
 
 ## `lr-model-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Action backgrounds accept `--lr-model-viewer-action-bg`, `--lr-model-viewer-action-hover-bg` and `--lr-model-viewer-action-active-bg`.
 
 The interactive viewport has a separate accessible name, supplied by `modelViewerViewport` (“Interactive model” in English).

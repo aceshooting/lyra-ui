@@ -3,14 +3,11 @@ import { activeFill, disabledControl, focusRing } from '../../../internal/intera
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
-    ${inlineSizeContainer}
+    ${blockHost}
     /* Both knobs read the shared control ladder -- every tier, both the s/m/l and
        small/medium/large spellings, one selector list. The public --lr-pagination-* names come
        first so a consumer can retune this component alone; the fallbacks are the ladder's m tier,
@@ -465,19 +462,6 @@ export const styles = css`
   }
   [part="live-region"].sr-only {
     ${visuallyHidden}
-  }
-  /* Container-query lengths cannot reference custom properties; the documented
-     320px narrow-allocation baseline is written in root-relative units so it
-     still follows the page's type scale. */
-  @container ${compactContainerQuery} {
-    [part~="base"] {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    [part="controls"] {
-      justify-content: space-between;
-      margin-inline-start: 0;
-    }
   }
   @media (forced-colors: active) {
     [part~="page-current"] { forced-color-adjust: none; transition: none; }

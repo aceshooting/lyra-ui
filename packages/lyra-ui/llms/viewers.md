@@ -33,6 +33,9 @@ content and `data-*` metadata remain intact.
 
 ## `lr-document-preview`
 
+Text and JSON URL sources use CSP `connect-src`, including `connect-src blob:` for an app-created
+object URL. Image URL sources use `img-src`.
+
 A format-dispatching viewer for one document/attachment, plus the visual state machine for an async
 server-side conversion a host app runs in front of it. First-party invention (no Web Awesome
 equivalent).
@@ -73,8 +76,19 @@ preview silently falls back to the download fallback **directly** — not the ge
 download-or-`unsupported`-slot one, so `<slot name="unsupported">` content is _not_ consulted on the
 image path — and the generic fallback simply omits `[part="download-link"]` entirely.
 
+Bind a local file with Lit’s `.data=${file}` or assign the element’s `data` property.
+Local text uses the bytes directly. Local raster images use an object URL and need `img-src blob:`.
+Local SVG uses the generic fallback with a binary download when the download action is available.
+The preview revokes its object URL when the source changes or the element detaches and recreates it
+as needed when it reconnects.
+
 **Properties:**
 
+- `data: Blob | ArrayBuffer | null = null` (property only) — a `Blob`, `File`, or `ArrayBuffer`
+  supersedes `src`. Clear it with `null` to resume the current URL. The preview copies buffer bytes
+  when it prepares the source during a reactive update. Pass a `Blob` to capture mutable bytes before
+  that update. The 25 MiB byte ceiling applies to local data. Invalid or oversized local input
+  renders the localized error and emits `lr-render-error`.
 - `src: string = ''` — URL to fetch (for `text`/`application/json`) or display (`image`, or as the
   generic fallback's download `href`). Optional — gracefully absent while, e.g., a conversion is
   still in progress. Validated per-sink before use — see the URL-safety note above; an unsafe/
@@ -82,9 +96,11 @@ image path — and the generic fallback simply omits `[part="download-link"]` en
   `<img>`/the anchor.
 - `mimeType: string | null = ''` (attribute `mime-type`) — drives format dispatch using the case-insensitive
   MIME essence before parameters. For example, `application/json; charset=utf-8` renders as text.
+  A local Blob or File supplies its MIME type when this property is empty.
   Attribute removal retains `null` readback and is interpreted as an absent format by the renderer;
   an explicitly empty attribute remains empty, and later valid values restore dispatch.
 - `filename: string = ''` — shown in the header and used as the download link's suggested filename.
+  A local File supplies its name when this property is empty.
 - `alt?: string` — image description. When omitted, the filename/localized image-preview fallback
   is used; an explicit empty string keeps a decorative preview's `alt=""` intact.
 - `status: 'idle' | 'converting' | 'ready' | 'error' = 'idle'` (reflected) — host-owned lifecycle
@@ -238,7 +254,7 @@ document-level assertive sink.
   the component aborts its active request.
 - `progress` is only ever consulted for the host-driven `"converting"` state — this component's own
   in-flight text fetch always renders the indeterminate spinner, with no numeric-progress path.
-- the text/JSON fetch is capped at 25 MB, enforced while streaming so it holds even when the server
+- the text/JSON fetch is capped at 25 MiB, enforced while streaming so it holds even when the server
   omits `Content-Length`; going over renders `[part="error"]` with the localized
   `documentPreviewResourceTooLarge` message. The cap is not overridable per component. The `image`
   preview is unaffected — it hands `src` to an `<img>` rather than reading it.
@@ -263,29 +279,45 @@ document-level assertive sink.
 
 ## `lr-document-viewer`
 
-A dialog-hosted, format-dispatching full viewer for one document or attachment. It uses a pluggable
-renderer registry and falls back to `<lr-document-preview>` when no renderer matches the file's MIME
-type. First-party invention.
+URL loading follows the selected renderer’s CSP requirements. For a renderer that fetches `src`,
+allow the source origin in `connect-src` and allow `connect-src blob:` for app-created object URLs.
+
+A format-dispatching viewer for one document or attachment, presented in a modal dialog by default
+or inline in the page. It uses a pluggable renderer registry and falls back to
+`<lr-document-preview>` when a document has no matching renderer.
 
 MIME matching uses the case-insensitive essence before parameters and ignores outer whitespace. An
 extensionless `application/*+xml` file selects the XML renderer when it is registered, including a
 value such as ` APPLICATION/ATOM+XML ; charset=utf-8 `. Exact registry keys retain precedence,
 filename extensions remain a fallback, and the renderer receives the original MIME value.
 
-A host `aria-label` names the nested dialog by attribute presence, including an explicitly empty
-value, without suppressing the visible `name` heading.
+A host `aria-label` names the nested dialog or inline region by attribute presence, including an
+explicitly empty value. The modal still displays its `name` heading. The inline region falls back
+to the file name or localized viewer label. Inline mode preserves focus outside the viewer and
+Escape leaves inline content in place. The body becomes a separately named tab stop when it overflows.
 
 **Properties:**
 
-- `open: boolean = false` (reflected) — opens or closes the viewer dialog.
+- `open: boolean = false` (reflected) — opens or closes the viewer dialog in modal mode.
+- `inline: boolean = false` (reflected) — keeps the document visible in a page region independently
+  of `open`. Returning to modal presentation uses the current `open` value.
 - `name: string = ''` — display name passed to the renderer and used as the dialog heading.
 - `mimeType: string = ''` (attribute `mime-type`) — MIME type used for exact renderer dispatch.
 - `src: string = ''` — source URL passed to the selected renderer or the fallback preview.
-- `payload?: LyraDocumentRendererPayload` (attribute: false) — opt-in renderer-specific input.
+- `data: Blob | ArrayBuffer | null = null` (property only) — accepts a Blob, File, or ArrayBuffer.
+  Local data supersedes `src`. Assignment immediately snapshots the bytes as a Blob and throws
+  for invalid input or input above 25 MiB. Set `data = null` to resume the current URL. A File
+  supplies its name when `name` is empty, including for extension-based dispatch and downloads.
+  An empty `mimeType` uses the Blob's MIME type.
+- `workerSrc: string = ''` (attribute `worker-src`) — PDF.js worker URL forwarded to the PDF
+  renderer. A nonempty shell value takes precedence over `payload.file.workerSrc`. See
+  [Configuring the PDF.js worker](#lr-pdf-viewer).
+- `payload` (property only) — accepts `LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined` and reads
+  back as `LyraDocumentRendererPayload | undefined`.
   Assignment immediately clones, validates, bounds, and freezes the payload. While set,
   `payload.file` is authoritative for MIME dispatch, the dialog heading, renderer/fallback input,
   anchors/highlights, and download; the scalar `name`, `mimeType`, `src`, `anchor`, `highlights`,
-  and `alt` properties resume their legacy behavior when `payload` is reset to `undefined`.
+  `data`, and `alt` properties resume their behavior when `payload` is reset to `undefined`.
 - `registry?: DocumentRendererRegistry` (attribute: false) — optional per-instance registry
   override. Assign either a native map or the result of `createDocumentRendererRegistry()`; both
   use the same bounded snapshot behind a frozen readonly facade. Definition records are cloned and
@@ -333,7 +365,7 @@ value, without suppressing the visible `name` heading.
 - `lr-render-error` — `detail: { error }`. The fallback preview or an embedded renderer emits this
   when fetching, parsing, sanitizing, or rendering fails; the composed event reaches the document
   viewer unchanged. The shell also emits it when a renderer fails to load or throws.
-- Composed through from the open renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
+- Composed through from the active renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
   (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook),
   `lr-text-select`, `lr-highlight-activate`, `lr-search-change`, `lr-page-change`/`lr-zoom-change`
   (PDF), `lr-page-viewer-state-change` (PDF/PPTX), `lr-slide-change` (PPTX), `lr-location-change`
@@ -341,15 +373,20 @@ value, without suppressing the visible `name` heading.
 
 **Methods:** `scrollToAnchor(target): Promise<boolean>` jumps to `target` (also to repeat a jump).
 `search(query): Promise<number>`, `searchNext()`, `searchPrevious()` and `clearSearch()` drive the
-open renderer's search when it declares `capabilities.search`, else resolve `0`/`false` (closed,
-loading, or the fallback preview).
+visible renderer's search when it declares `capabilities.search`. Search returns `0` and search
+navigation returns `false` while the modal is closed or the renderer is loading, or with the
+fallback preview. The shell's `updateComplete` tracks its DOM update. For
+asynchronous renderer readiness, use the renderer's own readiness contract, such as the PDF
+renderer's composed `lr-load` event.
 
 **CSS parts:** `body` — wrapper around the active renderer, loading/error state, or fallback preview;
 it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is ordinary non-live
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
 the generic error text inside `body`;
-`download-link` — the native download action, rendered when `src` passes Lyra's safe-link policy.
+`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy.
+For local data, the shell owns the download URL and revokes it on source replacement, modal
+close, or detach. A later open or reconnect can recreate it from the retained data.
 
 **Themeable custom properties:** `--lr-document-viewer-max-height` (default `70vh`) — maximum block
 size of `[part="body"]` before the dialog body scrolls internally.
@@ -367,9 +404,17 @@ for the native download action's hover and pressed backgrounds.
 
 **Renderer registry exports:**
 
-- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, anchor?, highlights?, alt? }`
+- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, anchor?, highlights?, alt? }`
   passed to renderer matching and wrapped by discriminated payloads. Adapter and legacy-render
   boundaries snapshot it; highlights use the shared trimmed, nonempty, first-wins identity projection.
+  `data` is an immutable Blob when present. For local inputs, callbacks receive the Blob and a
+  viewer-owned object URL in the string `src` field when the browser can create one. Use the Blob
+  for byte-aware rendering and keep the object URL scoped to the viewer's active source. Custom
+  code that fetches that URL needs `connect-src blob:`. Built-in Lyra byte loaders can read the
+  viewer-owned URL from memory, and the PDF, DOCX and fallback preview receive the Blob directly.
+- `LyraDocumentRendererPayloadInput` — assignment type for the same discriminated branches. Omit
+  `file.src` when `file.data` supplies a Blob, File, or ArrayBuffer. The snapshot keeps `src` as a
+  string for renderer compatibility and bounds and copies local bytes at assignment.
 - `LyraDocumentRendererPayload` — readonly `kind: 'document' | 'av' | 'model'` discriminated input
   wrapping an immutable `file`. The AV branch adds readonly `cues` and `tracks`; snapshots retain at
   most 10,000 cues and 64 tracks, clone and freeze every retained record, and bound every retained
@@ -438,6 +483,26 @@ A lazy registration's declared capabilities apply unless its loaded definition d
 ></lr-document-viewer>
 ```
 
+To show a local PDF inline, register the kind before the first viewer is created and configure
+the app's PDF.js worker URL:
+
+```ts
+import '@aceshooting/lyra-ui/components/lr-document-viewer.js';
+import '@aceshooting/lyra-ui/components/viewers/pdf-viewer/pdf-viewer-register.js';
+import type { LyraDocumentRendererPayloadInput } from '@aceshooting/lyra-ui/components/viewers/document-viewer/registry.js';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url'; // Vite
+import { html } from 'lit';
+
+function previewPdf(file: File) {
+  const payload = {
+    kind: 'document',
+    file: { name: file.name, mimeType: 'application/pdf', data: file },
+  } satisfies LyraDocumentRendererPayloadInput;
+
+  return html`<lr-document-viewer inline .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
+}
+```
+
 Construct and inject a renderer registry per application/viewer. The definition may load a heavy
 optional viewer only when a matching document is opened:
 
@@ -484,7 +549,16 @@ exactly one `lr-anchor-result` with `{ found: false }`.
 
 ## `lr-docx-viewer`
 
-Fetches a `.docx` Word document as an `ArrayBuffer`, converts it to semantic HTML with the optional
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. Embedded raster images also use `img-src data:`.
+
+`data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
+ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
+to capture the bytes before then. A replacement source supersedes the pending load.
+
+Reads a `.docx` Word document from `src` or local `data`, converts it to semantic HTML with the optional
 `mammoth` peer, sanitizes that HTML through the optional `dompurify` peer, and renders the result.
 Mammoth preserves document structure such as headings, paragraphs, lists, tables, and validated
 inline raster images; it is not intended to reproduce pixel-exact Word page layout. There is no
@@ -599,8 +673,8 @@ own class module deferred too can instead import
 same registration lazily and exports `DOCX_VIEWER_TAG` (`'lr-docx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the document.
+DOCX resources are capped at 25 MiB. Exceeding the limit surfaces the localized
+`documentPreviewResourceTooLarge` message.
 
 ```html
 <lr-docx-viewer
@@ -611,6 +685,9 @@ Remote resources are capped at 25 MB; exceeding it surfaces the localized
 ```
 
 ## `lr-email-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Action backgrounds accept `--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and `--lr-email-viewer-action-active-bg`.
 
@@ -711,6 +788,9 @@ matching `.eml` filenames in `<lr-document-viewer>`. Fail-closed behavior is exp
 
 ## `lr-calendar-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 `maxEvents` (attribute `max-events`) limits the number of events admitted per document (default 250, maximum 2,500). Changing it reloads the current source.
 
 Fetches and parses `.ics` calendars with the optional `ical.js` peer and renders each VEVENT as
@@ -789,6 +869,9 @@ Remote resources are capped at 25 MB; exceeding it surfaces the localized
 bounded by `max-events` and 2 MiB of rendered event text. Search, selection and text-quote anchors cover every accepted event.
 
 ## `lr-archive-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Lists entry names and human-readable declared uncompressed sizes inside a `.zip` archive. It is
 listing-only: entry content is never inflated, rendered, or previewed, and the component has no
@@ -877,6 +960,9 @@ Remote resources are capped at 25 MB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the entry listing.
 
 ## `lr-ebook-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. See [Content Security Policy](#content-security-policy) for chapter resources.
 
 Renders EPUB ebooks through the optional `epubjs` peer. `src` is fetched as an `ArrayBuffer`, and
 epub.js renders the reading area into its stable `mount` element, using an internal iframe for
@@ -991,6 +1077,9 @@ anchor application enter the localized error state and emit `lr-render-error`. A
 emit one `{ found: false }`, and superseded async anchor/search work cannot mutate the current book.
 
 ## `lr-pptx-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Best-effort client-side PPTX viewer backed by the optional `@aiden0z/pptx-renderer` peer. A
 localized fidelity notice is always visible because animations, equations, embedded objects,
@@ -1115,6 +1204,9 @@ types are `LyraViewerDiagnostic`, `LyraViewerDiagnosticCode`, `LyraViewerDiagnos
 
 ## `lr-svg-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Action backgrounds accept `--lr-svg-viewer-action-bg`, `--lr-svg-viewer-action-hover-bg` and `--lr-svg-viewer-action-active-bg`.
 
 Fetches an SVG document, sanitizes it with the optional `dompurify` peer, and renders it inline.
@@ -1216,6 +1308,9 @@ Remote resources are capped at 25 MB; exceeding it surfaces the localized
 
 ## `lr-html-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Fetches an HTML document, sanitizes it with the optional `dompurify` peer, and renders the safe markup
 inside a bounded, scrollable body.
 Its passive-document profile is network-silent and non-interactive: links, form controls, and custom
@@ -1276,6 +1371,9 @@ Remote resources are capped at 25 MB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the document.
 
 ## `lr-dataset-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Set `--lr-dataset-viewer-bg`, `--lr-dataset-viewer-border` and `--lr-dataset-viewer-radius` on the frame. `--lr-dataset-viewer-header-row-bg` sets the column heading background.
 
@@ -1458,6 +1556,9 @@ each parse pass remains synchronous.
 
 ## `lr-contact-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 `maxContacts` (attribute `max-contacts`) limits the number of contacts admitted per document (default 250, maximum 2,500). Changing it reloads the current source.
 
 Fetches a vCard document and renders one accessible card per contact. The document registry matches
@@ -1519,9 +1620,18 @@ actually empty document returns no contacts.
 
 ## `lr-pdf-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
+`data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
+ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
+to capture the bytes before then. A replacement source supersedes the pending load.
+
 Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of icon buttons with localized names and tooltips. The default `toolbar="standard"` shows text buttons.
 
-Fetches a PDF and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
+Reads a PDF from `src` or local `data` and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
 `lr-virtual-list`, and PDF.js's selectable text layer is positioned over each rendered canvas.
 The virtual list's raw `lr-visible-range-change` and `lr-virtual-scroll` events are internal and do
 not escape the viewer; visible-range changes surface through the documented `lr-page-change` state.
@@ -1564,6 +1674,9 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 
 **Events:**
 
+- `lr-viewer-diagnostic` — `detail.diagnostic` reports `code: 'pdf-worker-unconfigured'`,
+  `source: 'pdfjs-dist'`, `severity: 'error'`, and `fatal: true` when PDF.js reports a missing
+  worker URL. The original error is available as `cause`.
 - `lr-render-error` — `detail: { error }` — fetching, parsing, or rendering (page canvas or text
   layer) failed. Both synchronous and rejected text-layer failures are contained and reported
   without an unhandled promise rejection.
@@ -1696,47 +1809,40 @@ wants the class module deferred too can instead import
 file is actually opened, and exports `PDF_VIEWER_TAG` (`'lr-pdf-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-**Configuring the PDF.js worker.** PDF.js renders in a web worker and rejects every document with
-`No "GlobalWorkerOptions.workerSrc" specified.` until it has been told where that worker lives. The
-worker is a separate file inside the peer (`pdfjs-dist/build/pdf.worker.min.mjs`) that only the
-application's own bundler can turn into a real URL — a bare package specifier does not resolve in a
-browser without an import map, and resolving it against this library's own module URL would point
-into `@aceshooting/lyra-ui`'s files, where no worker exists. So a bundled application supplies it,
-either way round:
+**Configuring the PDF.js worker.** Supply the worker chunk from the same
+`pdfjs-dist` version that renders the document. For example, with Vite:
 
 ```ts
-// 1. Per element, through the public property/attribute.
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url'; // Vite; see your bundler
-const viewer = document.querySelector('lr-pdf-viewer');
-viewer.workerSrc = workerUrl;
-// or, declaratively: <lr-pdf-viewer worker-src="/assets/pdf.worker.min.mjs"></lr-pdf-viewer>
+import '@aceshooting/lyra-ui/components/lr-pdf-viewer.js';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url';
 
-// 2. Once for the whole application, on PDF.js's own singleton, before any viewer loads a document.
-import { GlobalWorkerOptions } from 'pdfjs-dist';
-GlobalWorkerOptions.workerSrc = workerUrl;
+const viewer = document.createElement('lr-pdf-viewer');
+viewer.workerSrc = workerUrl;
 ```
 
-`workerSrc` accepts a document-relative URL (resolved against the document base) as well as an
-absolute one; only `http:`, `https:`, `blob:` and `file:` URLs, plus URLs on the page's own
-custom-scheme origin (`app://host/...` in a desktop shell), are accepted, and anything else — a
-`javascript:` or `data:` URL in particular — is ignored rather than handed to `new Worker()`.
+The `worker-src` attribute accepts the same URL. Applications can also assign
+`GlobalWorkerOptions.workerSrc` from `pdfjs-dist` before any viewer loads. Lyra keeps an existing
+PDF.js singleton value, then tries a valid viewer URL, then tries the runtime's resolution of
+`pdfjs-dist/build/pdf.worker.min.mjs`. The first successful configuration is shared by viewers
+using that PDF.js module instance. A new `workerSrc` triggers another load and can configure a
+singleton that is still unset. Document-relative URLs resolve against the document base. The
+accepted URLs are `http:`, `https:`, `blob:`, `file:`, and URLs on the app's own custom-scheme
+origin. Allow the worker URL under CSP `worker-src` independently of the document source.
 
-`GlobalWorkerOptions` is PDF.js's process-wide singleton and the PDF.js module itself is loaded once
-per page, so `workerSrc` is applied only while that singleton is still unset. Two consequences worth
-knowing before reaching for the per-element form: a worker the application configured itself is never
-overwritten, and when several viewers carry different `workerSrc` values only the first one to load
-PDF.js takes effect for the whole page. Assigning `workerSrc` after PDF.js has already loaded is not
-silently dropped — it is re-applied on the next load — but it still cannot displace an
-already-configured worker. Option 2 above is the right choice for an application that wants one
-explicit worker everywhere.
+When PDF.js reports a missing worker, the viewer shows a localized error. Both
+`lr-viewer-diagnostic` and `lr-render-error` reach listeners on the enclosing document viewer. Import `LyraViewerDiagnosticEventDetail`
+and the diagnostic types from `@aceshooting/lyra-ui/components/lr-pdf-viewer.js`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the PDF.
+PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
+`documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
 prevents stale page/text/region work from scrolling or reporting success.
 
 ## `lr-spreadsheet-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
 
@@ -1926,6 +2032,9 @@ pass remains synchronous.
 
 ## `lr-csv-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Set `--lr-csv-viewer-bg`, `--lr-csv-viewer-border` and `--lr-csv-viewer-radius` on the frame. `--lr-csv-viewer-header-row-bg` sets the column heading background.
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
@@ -2100,6 +2209,9 @@ synchronous.
 **Pointer-state tokens:** `--lr-csv-viewer-cell-action-hover-bg` (default `var(--lr-color-brand-quiet)`), `--lr-csv-viewer-cell-action-active-bg`.
 
 ## `lr-include`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Loads an HTML fragment from `src` and transcludes it as sanitized **light-DOM** content, so the
 fragment participates in the surrounding page's CSS cascade like a native server-side include —
@@ -2353,6 +2465,9 @@ the same shared tone token the marker used before: `--lr-page-rail-heat-accent-c
 
 ## `lr-notebook-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. Inlined notebook images also use `img-src data:`.
+
 Read-only Jupyter notebook (nbformat 4.x) renderer, composing existing components per cell.
 Execution is a hard non-goal. Markdown cells render through `lr-markdown`, code cells through
 `lr-code-block` (using the notebook's kernel language for syntax highlighting), and raw cells as
@@ -2491,6 +2606,9 @@ PNG/JPEG outputs use their `text/plain` representation as alt text, falling back
 code-cell name. Sanitized SVG output is wrapped in a named `role="img"` with the same fallback.
 
 ## `lr-xml-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Action backgrounds accept `--lr-xml-viewer-action-bg`, `--lr-xml-viewer-action-hover-bg` and `--lr-xml-viewer-action-active-bg`.
 
@@ -2832,6 +2950,9 @@ the scrollbar, for example `lr-document-compare::part(diff-base) { max-block-siz
 
 ## `lr-geojson-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Document-registry bridge that fetches, validates, and renders a GeoJSON file through `<lr-map>`'s
 `dataLayers`. The canonical class is `LyraGeoJsonViewer`, with `LyraGeoJsonViewerEventMap`.
 The old `lr-geojson-view` tag and `LyraGeojsonViewEventMap` type were removed in 23.0.0, and the
@@ -2956,6 +3077,9 @@ its module-worker URL configured for the bundler before this viewer constructs t
 `llms/components/lr-map.md` for the Vite v6 example and the other bundler variants.
 
 ## `lr-model-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 Action backgrounds accept `--lr-model-viewer-action-bg`, `--lr-model-viewer-action-hover-bg` and `--lr-model-viewer-action-active-bg`.
 
@@ -3127,8 +3251,12 @@ html`<lr-document-viewer open .payload=${payload}></lr-document-viewer>`;
 
 Merge these directives into the application's policy; list only the viewers you use.
 
-- Remote `src` (every viewer that takes one) is loaded with `fetch()`, so its origin belongs in
-  `connect-src`. A `blob:` or `data:` source needs no network origin.
+- For viewers that load `src` with `fetch()`, list the source origin in `connect-src`. Allow
+  `connect-src blob:` when passing an app-created `blob:` URL to those viewers, or
+  `connect-src data:` for a fetched `data:` URL. Direct local bytes in the document preview,
+  document viewer, PDF viewer, and DOCX viewer use the in-memory path.
+- `lr-document-preview` loads image sources through `img-src`. Displaying a local raster image
+  needs `img-src blob:` even when the input is supplied as `data`.
 - `lr-notebook-viewer` renders `image/png` and `image/jpeg` outputs as `data:` images, and
   `lr-docx-viewer` shows the images mammoth inlines as `data:` URIs: both need `img-src data:`.
 - `lr-pdf-viewer` runs PDF.js in a worker, so the `worker-src` URL's origin (or `blob:` for a
@@ -3391,6 +3519,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly name: string;
     readonly mimeType: string;
     readonly src: string;
+    readonly data?: Blob;
+    readonly workerSrc?: string;
     readonly anchor?: LyraAnchor | string;
     readonly highlights?: readonly LyraHighlight[];
     readonly alt?: string;
@@ -3427,7 +3557,11 @@ These named interfaces and helper signatures are available to typed integrations
   registerDocumentRenderer(key: string, definition: LyraAdaptedDocumentRendererDefinition | LazyAdaptedDocumentRendererDefinition): void;
   registerDocumentRenderer(key: string, definition: LyraDocumentRendererDefinition): void;`
   Import: `@aceshooting/lyra-ui/components/viewers/document-viewer/registry.js`.
-  `snapshotLyraDocumentRendererPayload(value: LyraDocumentRendererPayload): LyraDocumentRendererPayload`
+  `snapshotLyraDocumentRendererPayload(value: LyraDocumentRendererPayload): LyraDocumentRendererPayload;
+  snapshotLyraDocumentRendererPayload(value: LyraDocumentRendererPayloadInput): LyraDocumentRendererPayload;`
+  The input accepts the same payload kinds as `LyraDocumentRendererPayload`. Each kind also accepts
+  a `file` with optional `src` and required `data: Blob | ArrayBuffer`. The snapshot gives renderer
+  callbacks a string `src` and stores supplied local bytes as a `Blob`.
 
 - **`utils-docx-zip-admission-contracts`** — Shared DOCX ZIP admission metadata and validation.
   Import: `@aceshooting/lyra-ui/utils/docx-zip-admission.js`.
@@ -3730,7 +3864,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly code: LyraViewerDiagnosticCode;
     readonly severity: LyraViewerDiagnosticSeverity;
     readonly fatal: boolean;
-    readonly source: 'mammoth' | 'pptx-renderer';
+    readonly source: 'dompurify' | 'maplibre-gl' | 'mammoth' | 'papaparse' | 'pdfjs-dist' | 'pptx-renderer';
     readonly cause: unknown;
     readonly page?: number;
     readonly nodeId?: string;
@@ -3741,6 +3875,9 @@ These named interfaces and helper signatures are available to typed integrations
 Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared.md`) covers command search, the review panels and toolbar placement.
 
 ## `lr-openapi-viewer`
+
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
 
 The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
 

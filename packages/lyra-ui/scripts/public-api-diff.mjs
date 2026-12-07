@@ -282,7 +282,7 @@ function objectTypeMembers(text) {
   if (body.length === 0) return new Map();
   const members = new Map();
   for (const raw of splitTopLevel(body, [';', ','])) {
-    const member = normalizeType(raw);
+    const member = raw.trim();
     if (member.length === 0) continue;
     const separator = member.indexOf(':');
     if (separator === -1) return null;
@@ -3642,6 +3642,44 @@ function propertyAccessBump(before, after, baseline, current) {
   return 'minor';
 }
 
+/**
+ * LyraElementProperties takes its default inputs from the component's indexed read types.
+ * A new write override replaces that input inside Partial, so it remains optional and must
+ * accept every original value. Prove this against the published registration's class.
+ */
+function isFrameworkWriteOverrideWidening(id, before, after, baseline, current) {
+  const match = /^:property:(lr-[a-z0-9-]+):property:properties:type$/.exec(id);
+  if (!match) return false;
+  const old = genericTypeParts(before);
+  const next = genericTypeParts(after);
+  if (old?.name !== 'LyraElementProperties' || next?.name !== old.name
+    || old.args.length !== 3 || next.args.length !== 3 || old.args[0] !== next.args[0]) return false;
+  const [component, oldKeys, oldOverrides] = old.args;
+  const [, nextKeys, nextOverrides] = next.args;
+  const oldNames = typeAtoms(oldKeys);
+  const nextNames = typeAtoms(nextKeys);
+  if (![...oldNames].every((key) => nextNames.has(key))) return false;
+  const previous = objectTypeMembers(oldOverrides);
+  const overrides = objectTypeMembers(nextOverrides);
+  if (!previous || !overrides || overrides.size <= previous.size) return false;
+  const route = `subpath-export:./components/${match[1]}.js:${component}:contract`;
+  const componentContract = baseline.contracts?.[baseline.entries[route]?.value];
+  if (!componentContract) return false;
+  for (const [name, member] of previous) {
+    if (!sameValue(member, overrides.get(name))) return false;
+  }
+  for (const [name, member] of overrides) {
+    if (previous.has(name)) continue;
+    if (!oldNames.has(`'${name}'`)) return false;
+    if (componentContract[`:property:${name}:optional`]?.value !== false) return false;
+    const field = componentContract[`:property:${name}:type`];
+    const readType = field?.semantic === 'property-access' ? field.value.read : field?.value;
+    if (typeof readType !== 'string' || (readType !== member.type
+      && !isInputTypeWidening(readType, member.type, baseline, current))) return false;
+  }
+  return true;
+}
+
 // One invocation can reach the same declaration through hundreds of exports. Reset between
 // comparisons so callers may mutate snapshots between runs without retaining a stale result.
 let declarationBumpCache = new WeakMap();
@@ -3685,6 +3723,10 @@ function declarationContractBump(before, after, baseline, current, identity) {
       }
       return finish('major');
     } else if (!sameValue(beforeEntry.value, afterEntry.value)) {
+      if (isFrameworkMap && isFrameworkWriteOverrideWidening(id, beforeEntry.value, afterEntry.value, baseline, current)) {
+        bump = maxBump(bump, 'minor');
+        continue;
+      }
       // The generated map uses never for a component with no CSS custom property or event names.
       if (isFrameworkMap && /^:property:lr-[a-z0-9-]+:property:(?:cssNames|eventNames):type$/.test(id)
         && beforeEntry.value === 'never' && typeof afterEntry.value === 'string'

@@ -16,6 +16,9 @@
 
 ## `lr-archive-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Lists entry names and human-readable declared uncompressed sizes inside a `.zip` archive. It is
 listing-only: entry content is never inflated, rendered, or previewed, and the component has no
 runtime archive-parser dependency. One owned central-directory parser validates local-header

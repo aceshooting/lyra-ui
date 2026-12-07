@@ -337,3 +337,9 @@ export const CappedTallImage: Story = {
     return html`<lr-document-preview style="inline-size:320px" max-height="160px" mime-type="image/png" src=${canvas.toDataURL()} filename="Tall image"></lr-document-preview>`;
   },
 };
+
+export const LocalFile: Story = {
+  render: () => html`<lr-document-preview
+    .data=${new File([SAMPLE_TEXT], 'response.json', { type: 'application/json' })}>
+  </lr-document-preview>`,
+};

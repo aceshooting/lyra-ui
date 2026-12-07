@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import "../../lr-document-viewer.js";
@@ -18,7 +20,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "A dialog-hosted, format-dispatching document viewer. Each instance owns an immutable built-in registry snapshot and may receive an explicit registry; an opt-in readonly discriminated payload carries renderer-specific metadata while the legacy scalar file properties remain the default. Highlight IDs are normalized trimmed, nonempty, and first-wins before renderer adaptation. Other formats fall back to lr-document-preview. A host `aria-label` names the nested dialog by attribute presence, including an explicitly empty value, without suppressing the visible `name` heading.",
+          "A format-dispatching document viewer with modal and inline presentation. Each instance owns an immutable built-in registry snapshot and may receive an explicit registry; an opt-in readonly discriminated payload carries renderer-specific metadata while the legacy scalar file properties remain the default. Highlight IDs are normalized trimmed, nonempty, and first-wins before renderer adaptation. Other formats fall back to lr-document-preview. A host `aria-label` names the nested dialog by attribute presence, including an explicitly empty value, without suppressing the visible `name` heading.",
       },
     },
   },
@@ -112,6 +114,14 @@ const demoRegistry = createDocumentRendererRegistry([
     },
   ],
 ]);
+
+export const InlineRenderer: Story = {
+  name: 'Inline document',
+  render: () => html`
+    <lr-document-viewer inline name="Notes" mime-type="application/x-lr-demo"
+      .registry=${demoRegistry}></lr-document-viewer>
+  `,
+};
 
 export const RegisteredRenderer: Story = {
   name: "An instance registry entry",
@@ -249,6 +259,21 @@ export const Narrow320: Story = {
 };
 
 const SAMPLE_PDF_URL = "/fixtures/sample.pdf";
+
+export const PdfWithWorker: Story = {
+  loaders: [async () => ({
+    workerUrl: (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker&url')).default,
+  })],
+  render: (_args, context) => html`
+    <lr-document-viewer
+      .open=${context.viewMode !== 'docs'}
+      name="sample.pdf"
+      mime-type="application/pdf"
+      src=${SAMPLE_PDF_URL}
+      worker-src=${context.loaded['workerUrl']}
+    ></lr-document-viewer>
+  `,
+};
 
 interface CitationSource {
   name: string;

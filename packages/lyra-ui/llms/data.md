@@ -1933,10 +1933,9 @@ pagination.hrefTemplate = (page) =>
 - zero items, zero page size, `disabled`, and `loading` all disable the navigation controls. The
   empty summary is still rendered via the localized `paginationEmptySummary` message
   (`'{total} {itemLabel}'`, producing `0 items` in the default locale) only when `with-summary` is set
-- below a 20rem container allocation the summary and controls stack; the breakpoint responds to the
-  component's own inline size, not the viewport. The control group and the page list wrap onto
-  further rows at any width rather than overflowing. Previous/next and first/last icons all mirror
-  under RTL
+- the summary and controls share a row when they fit, including in end-aligned grid cells and
+  shrink-to-fit layouts. In a narrower allocation the controls move below the summary, and the
+  page buttons wrap as needed. Previous/next and first/last icons mirror under RTL
 - link mode moves navigation outside the compact page field out of your handler. Numbered pages and
   ellipses exist only in standard layout; previous/next and first/last exist in both layouts. Each
   is a plain anchor with no click handler: activating it navigates and emits neither pagination

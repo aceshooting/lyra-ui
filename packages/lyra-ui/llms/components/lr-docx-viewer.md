@@ -16,7 +16,16 @@
 
 ## `lr-docx-viewer`
 
-Fetches a `.docx` Word document as an `ArrayBuffer`, converts it to semantic HTML with the optional
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. Embedded raster images also use `img-src data:`.
+
+`data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
+ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
+to capture the bytes before then. A replacement source supersedes the pending load.
+
+Reads a `.docx` Word document from `src` or local `data`, converts it to semantic HTML with the optional
 `mammoth` peer, sanitizes that HTML through the optional `dompurify` peer, and renders the result.
 Mammoth preserves document structure such as headings, paragraphs, lists, tables, and validated
 inline raster images; it is not intended to reproduce pixel-exact Word page layout. There is no
@@ -131,8 +140,8 @@ own class module deferred too can instead import
 same registration lazily and exports `DOCX_VIEWER_TAG` (`'lr-docx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the document.
+DOCX resources are capped at 25 MiB. Exceeding the limit surfaces the localized
+`documentPreviewResourceTooLarge` message.
 
 ```html
 <lr-docx-viewer

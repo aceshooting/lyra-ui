@@ -9,6 +9,11 @@ export const styles = css`
     --_lr-document-viewer-download-link-active-bg: ${activeFill('var(--lr-color-brand)')};
   }
 
+  :host([inline]) {
+    display: block;
+    min-inline-size: 0;
+  }
+
   [part="body"] {
     display: flex;
     flex-direction: column;

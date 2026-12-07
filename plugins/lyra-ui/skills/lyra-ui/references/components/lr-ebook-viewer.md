@@ -16,6 +16,9 @@
 
 ## `lr-ebook-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`. See [Content Security Policy](#content-security-policy) for chapter resources.
+
 Renders EPUB ebooks through the optional `epubjs` peer. `src` is fetched as an `ArrayBuffer`, and
 epub.js renders the reading area into its stable `mount` element, using an internal iframe for
 chapter content. A usable book exposes `ready`, `renderTo()`, and `destroy()`, and its rendition

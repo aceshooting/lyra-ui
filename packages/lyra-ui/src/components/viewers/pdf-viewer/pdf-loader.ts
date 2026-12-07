@@ -3,6 +3,23 @@ import { isFetchableProtocolUrl } from '../../../internal/safe-url.js';
 
 const PDF_JS_WARNING_KEY = 'lyra-pdf-viewer-pdfjs-unavailable';
 const PDF_JS_WARNING = '<lr-pdf-viewer> could not load its optional pdfjs-dist peer.';
+const PDF_WORKER_SRC_MISSING = 'No "GlobalWorkerOptions.workerSrc" specified.';
+
+export class PdfWorkerConfigurationError extends Error {
+  constructor(cause: Error) {
+    super('PDF.js requires a configured worker.', { cause });
+  }
+}
+
+/** PDF.js reports this as a plain Error and wraps it when fake worker setup fails. */
+export function pdfWorkerConfigurationFailure(error: unknown): unknown {
+  return error instanceof Error && (
+    error.message === PDF_WORKER_SRC_MISSING
+    || error.message === `Setting up fake worker failed: "${PDF_WORKER_SRC_MISSING}".`
+  )
+    ? new PdfWorkerConfigurationError(error)
+    : error;
+}
 
 interface PdfRenderTaskApi {
   promise: Promise<void>;

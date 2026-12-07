@@ -79,6 +79,7 @@ const EXPECTED_VALUES = {
   'lr-model-viewer': {},
   'lr-breadcrumb-item': { href: undefined },
   'lr-country-picker': {},
+  'lr-document-viewer': { payload: undefined },
   'lr-icon': { name: undefined, src: undefined },
   'lr-icon-button': { name: undefined },
   'lr-filter-bar': {},

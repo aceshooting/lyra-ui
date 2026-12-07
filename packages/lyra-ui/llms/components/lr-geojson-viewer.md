@@ -17,6 +17,9 @@
 
 ## `lr-geojson-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Document-registry bridge that fetches, validates, and renders a GeoJSON file through `<lr-map>`'s
 `dataLayers`. The canonical class is `LyraGeoJsonViewer`, with `LyraGeoJsonViewerEventMap`.
 The old `lr-geojson-view` tag and `LyraGeojsonViewEventMap` type were removed in 23.0.0, and the

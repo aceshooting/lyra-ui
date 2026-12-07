@@ -46,17 +46,18 @@ async function compactPagination(
 
 expectLocaleFallback('ar-EG', ['next', 'paginationLabel', 'previous']);
 
-it('switches the compact container layout with the root type scale', async () => {
+it('wraps the summary and controls when larger type no longer fits the row', async () => {
   const root = document.documentElement;
   const original = root.style.fontSize;
   try {
     root.style.fontSize = '16px';
-    const el = await pagination(html`<lr-pagination total="95" page-size="10" with-summary style="inline-size: 360px"></lr-pagination>`);
-    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
-    expect(getComputedStyle(base).flexDirection).to.equal('row');
+    const el = await pagination(html`<lr-pagination total="95" with-summary style="inline-size: max-content"></lr-pagination>`);
+    const summary = el.shadowRoot!.querySelector<HTMLElement>('[part="summary"]')!;
+    const controls = el.shadowRoot!.querySelector<HTMLElement>('[part="controls"]')!;
+    el.style.inlineSize = `${Math.ceil(el.getBoundingClientRect().width) + 1}px`;
+    expect(controls.getBoundingClientRect().top).to.be.lessThan(summary.getBoundingClientRect().bottom);
     root.style.fontSize = '20px';
-    await waitUntil(() => getComputedStyle(base).flexDirection === 'column');
-    expect(getComputedStyle(base).flexDirection).to.equal('column');
+    expect(controls.getBoundingClientRect().top).to.be.at.least(summary.getBoundingClientRect().bottom);
   } finally {
     root.style.fontSize = original;
   }
@@ -844,16 +845,16 @@ it("stacks its summary and controls in a narrow allocation", async () => {
   const el = await pagination(html`
     <lr-pagination
       style="inline-size: 18rem"
+      with-summary
       total="95"
       page-size="10"
     ></lr-pagination>
   `);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-  expect(
-    getComputedStyle(el.shadowRoot!.querySelector('[part~="base"]')!)
-      .flexDirection
-  ).to.equal("column");
+  const summary = el.shadowRoot!.querySelector('[part="summary"]')!;
+  const controls = el.shadowRoot!.querySelector('[part="controls"]')!;
+  expect(controls.getBoundingClientRect().top).to.be.at.least(summary.getBoundingClientRect().bottom);
 });
 
 it("contains long translated labels in a narrow allocation", async () => {
@@ -876,7 +877,8 @@ it("contains long translated labels in a narrow allocation", async () => {
   const summary = el.shadowRoot!.querySelector(
     '[part="summary"]'
   ) as HTMLElement;
-  expect(getComputedStyle(base).flexDirection).to.equal("column");
+  const controls = el.shadowRoot!.querySelector('[part="controls"]')!;
+  expect(controls.getBoundingClientRect().top).to.be.at.least(summary.getBoundingClientRect().bottom);
   expect(summary.scrollWidth).to.be.at.most(base.clientWidth);
 });
 
@@ -1179,7 +1181,7 @@ describe("layout gap hooks", () => {
     expect(gap(el, '[part="pages"]')).to.equal(null);
   });
 
-  it("preserves all three scoped gaps after the exact 320px container layout activates", async () => {
+  it("preserves all three scoped gaps in a 320px allocation", async () => {
     const el = await themedPagination("standard", "320px");
     expect(gap(el, '[part~="base"]')).to.equal("11px");
     expect(gap(el, '[part="controls"]')).to.equal("12px");

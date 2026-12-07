@@ -4065,9 +4065,10 @@ export type LyraVideoChangeEvent = LyraVideoPlaylistEventMap['lr-video-change'];
 export type LyraViewChangeEvent = LyraDatePickerEventMap['lr-view-change'];
 
 /**
- * `lr-viewer-diagnostic` — dispatched by 7 components: `<lr-csv-viewer>`, `<lr-dataset-viewer>`,
+ * `lr-viewer-diagnostic` — dispatched by 8 components: `<lr-csv-viewer>`, `<lr-dataset-viewer>`,
  * `<lr-document-viewer>`, `<lr-docx-viewer>`, `<lr-geojson-viewer>`, `<lr-notebook-viewer>`,
- * `<lr-pptx-viewer>`; detail union of 7, e.g. `LyraCsvViewerEventMap['lr-viewer-diagnostic']`.
+ * `<lr-pdf-viewer>`, `<lr-pptx-viewer>`; detail union of 8, e.g.
+ * `LyraCsvViewerEventMap['lr-viewer-diagnostic']`.
  */
 export type LyraViewerDiagnosticEvent =
   | LyraCsvViewerEventMap['lr-viewer-diagnostic']
@@ -4076,6 +4077,7 @@ export type LyraViewerDiagnosticEvent =
   | LyraDocxViewerEventMap['lr-viewer-diagnostic']
   | LyraGeoJsonViewerEventMap['lr-viewer-diagnostic']
   | LyraNotebookViewerEventMap['lr-viewer-diagnostic']
+  | LyraPdfViewerEventMap['lr-viewer-diagnostic']
   | LyraPptxViewerEventMap['lr-viewer-diagnostic'];
 
 /**

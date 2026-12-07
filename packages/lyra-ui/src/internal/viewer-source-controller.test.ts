@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LitElement } from 'lit';
+import { DocumentObjectUrl } from './document-object-url.js';
 import {
   ViewerSourceController,
   ViewerSourceHttpError,
@@ -64,6 +65,60 @@ describe('ViewerSourceController', () => {
     const el = await fixture<SourceHost>(html`<lr-test-viewer-source-host></lr-test-viewer-source-host>`);
     return el;
   }
+
+  it('snapshots bounded local bytes without requesting the fallback URL', async () => {
+    const el = await host();
+    let requests = 0;
+    window.fetch = () => { requests++; return Promise.resolve(new Response('remote')); };
+    const bytes = new TextEncoder().encode('local');
+    const pending = el.harness.controller.begin('/fallback', bytes.buffer);
+    bytes.fill(0);
+    await pending;
+    await el.harness.controller.begin('', new Blob(['too large']));
+    expect(el.harness.loads).to.deep.equal(['local']);
+    expect(el.harness.errors[0] instanceof LyraResourceLimitError).to.equal(true);
+    expect(requests).to.equal(0);
+  });
+
+  it('reads Lyra document URLs locally and keeps caller URLs on the fetch path', async () => {
+    const el = await host();
+    const owner = new DocumentObjectUrl();
+    const external = URL.createObjectURL(new Blob(['external']));
+    const fetched: string[] = [];
+    window.fetch = (input) => {
+      fetched.push(String(input));
+      return Promise.resolve(new Response('remote'));
+    };
+    try {
+      await el.harness.controller.begin(owner.get(window, new Blob(['owned'])));
+      await el.harness.controller.begin(owner.get(window, new Blob(['over limit'])));
+      await el.harness.controller.begin(external);
+      expect(el.harness.loads).to.deep.equal(['owned', 'remote']);
+      expect(el.harness.errors[0] instanceof LyraResourceLimitError).to.equal(true);
+      expect(fetched).to.deep.equal([external]);
+    } finally {
+      owner.clear();
+      URL.revokeObjectURL(external);
+    }
+  });
+
+  it('accepts cross-realm binary objects and rejects lookalikes, oversized and detached buffers', async () => {
+    const el = await host();
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow as Window & typeof globalThis;
+    const controller = el.harness.controller;
+    await controller.begin('', new view.File(['file'], 'input.txt'));
+    await controller.begin('', new view.Uint8Array([65]).buffer);
+    await controller.begin('', { byteLength: 1 } as ArrayBuffer);
+    await controller.begin('', new ArrayBuffer(9));
+    const detached = new ArrayBuffer(2);
+    structuredClone(detached, { transfer: [detached] });
+    await controller.begin('', detached);
+    expect(el.harness.loads).to.deep.equal(['file', 'A']);
+    expect(el.harness.errors.map(error => (error as Error).name)).to.deep.equal([
+      'TypeError', 'LyraResourceLimitError', 'TypeError',
+    ]);
+  });
 
   it('loads an ok response and drops a stale generation', async () => {
     const el = await host();

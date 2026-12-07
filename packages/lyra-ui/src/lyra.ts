@@ -1332,6 +1332,7 @@ export type {
   LyraDocumentRendererAdapterDefinition,
   LyraDocumentRendererDefinition,
   LyraDocumentRendererPayload,
+  LyraDocumentRendererPayloadInput,
   LyraDocumentRendererPayloadFor,
   LyraDocumentRendererPayloadKind,
   LyraGenericDocumentRendererPayload,

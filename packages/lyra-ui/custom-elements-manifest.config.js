@@ -458,6 +458,16 @@ export const ACCESSOR_WRITE_TYPE_CONTRACTS = new Map([
     },
   ],
   [
+    'lr-document-viewer',
+    {
+      payload: {
+        readType: 'LyraDocumentRendererPayload | undefined',
+        writeType: 'LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined',
+        attribute: false,
+      },
+    },
+  ],
+  [
     'lr-heatmap',
     {
       cellSize: { readType: 'number', writeType: 'number | null | undefined' },

@@ -47,8 +47,17 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT, VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
+import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
+export type {
+  LyraViewerDiagnostic,
+  LyraViewerDiagnosticCode,
+  LyraViewerDiagnosticEventDetail,
+  LyraViewerDiagnosticSeverity,
+} from '../viewer-diagnostics.js';
 import {
   loadPdfJs,
+  PdfWorkerConfigurationError,
+  pdfWorkerConfigurationFailure,
   type PdfDocumentApi,
   type PdfJsApi,
   type PdfLoadingTaskApi,
@@ -370,6 +379,7 @@ interface PdfPageTextIndex {
 
 export interface LyraPdfViewerEventMap extends LyraAnchorTargetEventMap {
   'lr-render-error': CustomEvent<{ error: unknown }>;
+  'lr-viewer-diagnostic': CustomEvent<LyraViewerDiagnosticEventDetail>;
   'lr-page-change': CustomEvent<{ page: number; pageCount: number }>;
   'lr-zoom-change': CustomEvent<{ zoom: number }>;
   'lr-load': CustomEvent<{ pageCount: number }>;
@@ -403,6 +413,8 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @event lr-render-error - Fired when fetching, parsing, or rendering fails, including synchronous
  *   or rejected text-layer rendering. Text-layer failures are contained without an unhandled
  *   promise rejection.
+ * @event lr-viewer-diagnostic - Reports a terminal PDF.js worker configuration failure with the
+ *   diagnostic code `pdf-worker-unconfigured`.
  * @event lr-page-change - Fired when the current page changes, but only once the document is
  *   ready -- a page set while the document is still loading is reflected in the viewer snapshot
  *   rather than announced, so a late subscriber reads it instead of missing it. This is a state
@@ -507,6 +519,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   /** URL to fetch and render as a PDF document. */
   @property() src = '';
+  /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
+  @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
+
+  private get documentSource(): Blob | ArrayBuffer | string {
+    return this.data ?? this.src;
+  }
   /** Display name used as the document's accessible label fallback. */
   @property() name = '';
   /** One-based current page, clamped to the loaded document's page count. */
@@ -550,8 +568,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  `GlobalWorkerOptions` is PDF.js's process-wide singleton, so this is applied only while that
    *  singleton is still unset: a worker the application configured itself is never overwritten, and
    *  when two viewers carry different values only the first one to load PDF.js takes effect for the
-   *  whole page. Assigning it after PDF.js has already loaded is not silently dropped -- it is
-   *  re-applied on the next load -- but it still cannot displace a worker that is already configured.
+   *  whole page. Changing `workerSrc` retries the current document and gives an unconfigured
+   *  singleton another chance to resolve the worker URL.
    *  The equivalent escape hatch, and the right choice for an application that wants one explicit
    *  worker for every viewer, is to import `pdfjs-dist` and set `GlobalWorkerOptions.workerSrc`
    *  directly during startup. */
@@ -571,7 +589,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   @state() private scrollDrivenPage = false;
   private firstVisiblePage = 1;
   private loadLibrary: (workerSrc?: string | null) => Promise<PdfJsApi | null> = loadPdfJs;
-  private loadSrc = '';
+  private loadSrc: Blob | ArrayBuffer | string = '';
+  private loadWorkerSrc = '';
   private pendingTransport?: object;
   private readonly source = new ViewerSourceController(this, {
     load: (response, token) => this.parseDocument(response, token),
@@ -672,7 +691,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.fittedZoom = undefined;
       for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
     }
-    if (changed.has('src')) {
+    if (changed.has('data') || (this.data == null && changed.has('src')) || changed.has('workerSrc')) {
       // Search match page/offset coordinates are only meaningful for the document they were found
       // in. Reset here (rather than after rendering) so the state belongs to this update; the
       // canonical empty search event is emitted from updated() when there was public state to clear.
@@ -708,7 +727,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.loadState.kind,
       this.loadState.kind === 'error' ? this.loadState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) {
+    if (changed.has('data') || (this.data == null && changed.has('src')) || changed.has('workerSrc')) {
       this.scheduleAfterUpdate(() => {
         void this.load();
       }, 'pdf-load');
@@ -790,7 +809,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       const base = this.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null;
       this.updateFit();
       if (base && !this.textSelectionCleanup) this.bindTextSelection(base);
-      if (this.src && (!moved || this.pendingTransport !== undefined)) this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
+      if (this.documentSource && (!moved || this.pendingTransport !== undefined)) this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
     }
   }
 
@@ -901,7 +920,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   private async load(): Promise<void> {
-    const src = this.src;
+    const src = this.documentSource;
+    const workerSrc = this.workerSrc;
+    this.loadWorkerSrc = workerSrc;
     this.loadSrc = src;
     this.source.cancel();
     this.firstVisiblePage = 1;
@@ -917,8 +938,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.pendingTransport = transport;
     this.loadState = { kind: 'loading' };
     try {
-      if (resolveOwnerFetchTarget(this, src)) this.publishPageViewerSnapshot('loading', 0);
-      if (this.isConnected && src === this.src) await this.source.begin(src);
+      if (this.data != null || resolveOwnerFetchTarget(this, src)) this.publishPageViewerSnapshot('loading', 0);
+      if (this.isConnected && src === this.documentSource && workerSrc === this.workerSrc) await this.source.begin(this.src, this.data);
     } finally {
       if (this.pendingTransport === transport) this.pendingTransport = undefined;
     }
@@ -928,11 +949,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  the same task as a document query has not started loading yet, so the previous document must
    *  not answer for it. */
   private currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined {
-    return this.loadState.kind === 'ready' && this.loadSrc === this.src ? this.loadState : undefined;
+    return this.loadState.kind === 'ready' && this.loadSrc === this.documentSource && this.loadWorkerSrc === this.workerSrc ? this.loadState : undefined;
   }
 
   private isLoadStale(token: ViewerSourceToken): boolean {
-    return this.source.isStale(token) || this.loadSrc !== this.src;
+    return this.source.isStale(token) || this.loadSrc !== this.documentSource || this.loadWorkerSrc !== this.workerSrc;
   }
 
   private async parseDocument(response: Response, token: ViewerSourceToken): Promise<void> {
@@ -945,7 +966,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       throw new LyraUserFacingError(this.localize('pdfViewerMissingLibrary'), localize => localize('pdfViewerMissingLibrary'));
     }
 
-    const pending = { task: pdfjsLib.getDocument({ data }), retired: false };
+    let task: PdfLoadingTaskApi;
+    try {
+      task = pdfjsLib.getDocument({ data });
+    } catch (error) {
+      throw pdfWorkerConfigurationFailure(error);
+    }
+    const pending = { task, retired: false };
     if (this.isLoadStale(token)) {
       pending.retired = true;
       this.destroyDocumentResource(pending.task);
@@ -958,7 +985,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       doc = await pending.task.promise;
     } catch (error) {
       if (this.pendingDocument === pending) this.retirePendingDocument();
-      throw error;
+      throw pdfWorkerConfigurationFailure(error);
     }
     if (this.pendingDocument === pending) this.pendingDocument = undefined;
     if (pending.retired || this.isLoadStale(token)) {
@@ -978,12 +1005,18 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   private reportLoadError(cause: unknown, token: ViewerSourceToken): void {
     if (this.isLoadStale(token)) return;
+    const missingWorker = cause instanceof PdfWorkerConfigurationError;
     const error = cause instanceof ViewerSourceUrlNotAllowedError
       ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
       : cause;
     this.loadState = { kind: 'error', message: viewerFailureMessage(error, this.localize.bind(this)) };
     this.publishPageViewerSnapshot('error', 0);
-    if (!this.isLoadStale(token)) this.emit('lr-render-error', { error });
+    if (missingWorker && !this.isLoadStale(token)) {
+      this.emit('lr-viewer-diagnostic', {
+        diagnostic: { code: 'pdf-worker-unconfigured', severity: 'error', fatal: true, source: 'pdfjs-dist', cause: cause.cause },
+      });
+    }
+    if (!this.isLoadStale(token)) this.emit('lr-render-error', { error: missingWorker ? cause.cause : error });
   }
 
   /** Advances to the next page; the page stays clamped to the last page. */

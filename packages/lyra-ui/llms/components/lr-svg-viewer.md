@@ -17,6 +17,9 @@
 
 ## `lr-svg-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Action backgrounds accept `--lr-svg-viewer-action-bg`, `--lr-svg-viewer-action-hover-bg` and `--lr-svg-viewer-action-active-bg`.
 
 Fetches an SVG document, sanitizes it with the optional `dompurify` peer, and renders it inline.

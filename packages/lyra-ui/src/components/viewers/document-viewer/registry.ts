@@ -16,6 +16,7 @@ export type {
   LyraModelDocumentRendererPayload,
   LyraDocumentRendererPayload,
   LyraDocumentRendererPayloadKind,
+  LyraDocumentRendererPayloadInput,
   LyraDocumentRendererPayloadFor,
   LyraDocumentRendererAdapter,
   LyraDocumentRendererAdapterDefinition,

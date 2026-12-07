@@ -19,7 +19,9 @@ registerDocumentRenderer('application/pdf', {
   load: async () => ({
     render: (file: LyraDocumentFile) => html`<lr-pdf-viewer
       src=${file.src}
+      .data=${file.data ?? null}
       name=${file.name}
+      .workerSrc=${file.workerSrc ?? ''}
       .anchor=${file.anchor ?? null}
       .highlights=${file.highlights ?? []}
     ></lr-pdf-viewer>`,

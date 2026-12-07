@@ -8,12 +8,17 @@ import {
   type LyraAvTrack,
 } from './av-metadata.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
+import { getLocalSourceBlob } from './viewer-source-controller.js';
 
 /** Immutable file data wrapped by a `LyraDocumentRendererPayload`. */
 export interface LyraDocumentFile {
   readonly name: string;
   readonly mimeType: string;
   readonly src: string;
+  /** Immutable local bytes, when supplied. */
+  readonly data?: Blob;
+  /** Application-provided PDF.js worker URL. */
+  readonly workerSrc?: string;
   /** A string is a highlight id in `highlights`. */
   readonly anchor?: LyraAnchor | string;
   readonly highlights?: readonly LyraHighlight[];
@@ -55,6 +60,16 @@ export type LyraDocumentRendererPayloadFor<K extends LyraDocumentRendererPayload
   { kind: K }
 >;
 
+/** Assignment accepts a URL-free local file. Renderer callbacks keep their string src contract. */
+export type LyraDocumentRendererPayloadInput = {
+  [K in LyraDocumentRendererPayloadKind]: Omit<LyraDocumentRendererPayloadFor<K>, 'file'> & {
+    readonly file: LyraDocumentFile | (Omit<LyraDocumentFile, 'src' | 'data'> & {
+      readonly src?: string;
+      readonly data: Blob | ArrayBuffer;
+    });
+  };
+}[LyraDocumentRendererPayloadKind];
+
 function snapshotDocumentFile(value: unknown): LyraDocumentFile {
   if (value === null || typeof value !== 'object') {
     throw new TypeError('A document renderer payload must provide a file object.');
@@ -63,17 +78,20 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
   if (
     typeof file['name'] !== 'string'
     || typeof file['mimeType'] !== 'string'
-    || typeof file['src'] !== 'string'
+    || (typeof file['src'] !== 'string' && (file['src'] !== undefined || file['data'] === undefined))
   ) {
     throw new TypeError('A document renderer payload file must provide string name, mimeType, and src fields.');
   }
+  const data = file['data'] === undefined ? undefined : getLocalSourceBlob(file['data'] as Blob | ArrayBuffer);
   const highlights = file['highlights'] === undefined
     ? undefined
     : snapshotLyraHighlights(file['highlights']);
   return Object.freeze({
     name: file['name'],
     mimeType: file['mimeType'],
-    src: file['src'],
+    src: typeof file['src'] === 'string' ? file['src'] : '',
+    ...(data ? { data } : {}),
+    ...(typeof file['workerSrc'] === 'string' ? { workerSrc: file['workerSrc'] } : {}),
     ...(file['anchor'] !== undefined ? { anchor: file['anchor'] as LyraAnchor | string } : {}),
     ...(highlights ? { highlights } : {}),
     ...(typeof file['alt'] === 'string' ? { alt: file['alt'] } : {}),
@@ -83,11 +101,17 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
 /** Clones, validates, hard-bounds, and freezes a renderer payload at an assignment boundary. */
 export function snapshotLyraDocumentRendererPayload(
   value: LyraDocumentRendererPayload,
+): LyraDocumentRendererPayload;
+export function snapshotLyraDocumentRendererPayload(
+  value: LyraDocumentRendererPayloadInput,
+): LyraDocumentRendererPayload;
+export function snapshotLyraDocumentRendererPayload(
+  value: LyraDocumentRendererPayloadInput,
 ): LyraDocumentRendererPayload {
   if (value === null || typeof value !== 'object') {
     throw new TypeError('A document renderer payload must be an object.');
   }
-  const candidate = value as LyraDocumentRendererPayload;
+  const candidate = value;
   const file = snapshotDocumentFile(candidate.file);
   if (candidate.kind === 'document') return Object.freeze({ kind: 'document', file });
   if (candidate.kind === 'av') {

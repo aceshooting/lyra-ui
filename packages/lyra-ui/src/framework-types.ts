@@ -325,7 +325,7 @@ import type { LyraCsvViewer, LyraCsvViewerEventMap } from './components/viewers/
 import type { LyraDatasetViewer, LyraDatasetViewerEventMap } from './components/viewers/dataset-viewer/dataset-viewer.class.js';
 import type { LyraDocumentCompare, LyraDocumentCompareEventMap } from './components/viewers/document-compare/document-compare.class.js';
 import type { LyraDocumentPreview, LyraDocumentPreviewEventMap } from './components/viewers/document-preview/document-preview.class.js';
-import type { LyraDocumentViewer, LyraDocumentViewerEventMap } from './components/viewers/document-viewer/document-viewer.class.js';
+import type { LyraDocumentRendererPayload, LyraDocumentRendererPayloadInput, LyraDocumentViewer, LyraDocumentViewerEventMap } from './components/viewers/document-viewer/document-viewer.class.js';
 import type { LyraDocxViewer, LyraDocxViewerEventMap } from './components/viewers/docx-viewer/docx-viewer.class.js';
 import type { LyraEbookViewer, LyraEbookViewerEventMap } from './components/viewers/ebook-viewer/ebook-viewer.class.js';
 import type { LyraEmailViewer, LyraEmailViewerEventMap } from './components/viewers/email-viewer/email-viewer.class.js';
@@ -5457,6 +5457,7 @@ export interface LyraComponentTypeMap {
       LyraDocumentPreview,
       | 'activeHighlightId'
       | 'alt'
+      | 'data'
       | 'errorText'
       | 'filename'
       | 'highlights'
@@ -5504,7 +5505,9 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'alt'
       | 'anchor'
+      | 'data'
       | 'highlights'
+      | 'inline'
       | 'locale'
       | 'mimeType'
       | 'name'
@@ -5512,8 +5515,11 @@ export interface LyraComponentTypeMap {
       | 'payload'
       | 'registry'
       | 'src'
-      | 'strings',
-      {}
+      | 'strings'
+      | 'workerSrc',
+      {
+        payload: LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined;
+      }
     >;
     events: LyraDocumentViewerEventMap;
     eventNames:       | 'lr-anchor-result'
@@ -5538,6 +5544,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'active-highlight-id'?: LyraDocumentViewer['activeHighlightId'];
       'mime-type'?: LyraDocumentViewer['mimeType'];
+      'worker-src'?: LyraDocumentViewer['workerSrc'];
     };
   };
   'lr-docx-viewer': {
@@ -5546,6 +5553,7 @@ export interface LyraComponentTypeMap {
       LyraDocxViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'data'
       | 'fill'
       | 'highlights'
       | 'locale'
@@ -11559,6 +11567,7 @@ export interface LyraComponentTypeMap {
       LyraPdfViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'data'
       | 'fill'
       | 'fit'
       | 'highlights'
@@ -11583,6 +11592,7 @@ export interface LyraComponentTypeMap {
       | 'lr-render-error'
       | 'lr-search-change'
       | 'lr-text-select'
+      | 'lr-viewer-diagnostic'
       | 'lr-zoom-change';
     cssNames:       | '--lr-pdf-viewer-height'
       | '--lr-pdf-viewer-search-match-active-bg'

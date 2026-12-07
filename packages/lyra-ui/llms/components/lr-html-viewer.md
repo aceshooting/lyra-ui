@@ -17,6 +17,9 @@
 
 ## `lr-html-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Fetches an HTML document, sanitizes it with the optional `dompurify` peer, and renders the safe markup
 inside a bounded, scrollable body.
 Its passive-document profile is network-silent and non-interactive: links, form controls, and custom

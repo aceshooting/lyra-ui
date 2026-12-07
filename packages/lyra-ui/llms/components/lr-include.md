@@ -16,6 +16,9 @@
 
 ## `lr-include`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Loads an HTML fragment from `src` and transcludes it as sanitized **light-DOM** content, so the
 fragment participates in the surrounding page's CSS cascade like a native server-side include —
 unlike `<lr-html-viewer>`, which renders a foreign document inside an isolated preview card. The

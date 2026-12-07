@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-document-viewer.js';
 import { createDocumentRendererRegistry, type LyraDocumentRendererDefinition } from './registry.js';
 import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
@@ -43,11 +43,22 @@ describe('lr-document-viewer remediation', () => {
       ['application/x-tall', { render: () => html`<div data-tall style="block-size: 2000px; flex: none">tall</div>` } as LyraDocumentRendererDefinition],
     ]);
     const el = await fixture<LyraDocumentViewer>(html`
-      <lr-document-viewer open name="Tall.doc" mime-type="application/x-tall" .registry=${registry}></lr-document-viewer>
+      <lr-document-viewer name="Tall.doc" mime-type="application/x-tall" .registry=${registry}></lr-document-viewer>
     `);
     const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
-    await waitUntil(() => body.getAttribute('tabindex') === '0', 'overflowing body never became focusable');
+    const shown = oneEvent(el.shadowRoot!.querySelector('lr-dialog')!, 'lr-after-show');
+    el.open = true;
+    await shown;
+    expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+    expect(body.getAttribute('tabindex')).to.equal('0');
     expect(body.getAttribute('role')).to.equal('region');
     expect(body.getAttribute('aria-label')).to.equal('Scrollable content');
+
+    el.inline = true;
+    await el.updateComplete;
+    const inlineBody = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    expect(body.hasAttribute('tabindex')).to.equal(false);
+    expect(inlineBody.getAttribute('tabindex')).to.equal('0');
+    expect(inlineBody.getAttribute('aria-label')).to.equal('Scrollable content');
   });
 });

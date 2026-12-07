@@ -299,6 +299,7 @@ export const ProgrammaticFocus: Story = {
 export const NarrowAllocation: Story = {
   render: () => html`<div style="inline-size: 18rem">
     <lr-pagination
+      with-summary
       total="237"
       page-size="20"
       previous-label="Zur vorherigen Ergebnisseite wechseln"
@@ -306,6 +307,21 @@ export const NarrowAllocation: Story = {
       .strings=${{
         paginationSummary: '{start}–{end} von insgesamt {total} {itemLabel}',
       }}
+      @lr-page-change=${(event: CustomEvent<{ page: number }>) => {
+        (event.currentTarget as LyraPagination).page = event.detail.page;
+      }}
+    ></lr-pagination>
+  </div>`,
+};
+
+export const EndAlignedPagination: Story = {
+  render: () => html`<div style="display: grid">
+    <lr-pagination
+      style="justify-self: end"
+      total="237"
+      page-size="10"
+      page="3"
+      with-summary
       @lr-page-change=${(event: CustomEvent<{ page: number }>) => {
         (event.currentTarget as LyraPagination).page = event.detail.page;
       }}
@@ -354,7 +370,7 @@ export const RetunedLayoutGaps: Story = {
     docs: {
       description: {
         story:
-          'The summary-to-controls, control-group, and numbered-page gaps are independently inheritable. The same hooks remain active when the exact 320px container layout wraps.',
+          'The summary-to-controls, control-group, and numbered-page gaps are independently inheritable. The same hooks apply when controls wrap in a narrow allocation.',
       },
     },
   },

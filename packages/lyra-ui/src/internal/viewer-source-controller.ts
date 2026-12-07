@@ -1,9 +1,52 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { readDocumentObjectUrl } from './document-object-url.js';
 import {
+  DEFAULT_MAX_RESOURCE_BYTES,
+  LyraResourceLimitError,
+  resolveMaxResourceBytes,
   readResponseArrayBuffer,
   readResponseText,
   resolveOwnerFetchTarget,
 } from './resource-loader.js';
+
+const localSnapshots = new WeakSet<Blob>();
+
+/** Returns a File's native display name across realms. Other local source types have no name. */
+export function localFileName(data: Blob | ArrayBuffer | null): string {
+  if (data === null || typeof File === 'undefined') return '';
+  try {
+    return Reflect.get(File.prototype, 'name', data) as string;
+  } catch {
+    return '';
+  }
+}
+
+/** Creates an immutable, size-checked body. Native getters accept cross-realm objects and
+ * reject lookalikes before Blob's permissive constructor can coerce them into text. */
+export function getLocalSourceBlob(data: Blob | ArrayBuffer, maxBytes = DEFAULT_MAX_RESOURCE_BYTES): Blob {
+  const limit = resolveMaxResourceBytes(maxBytes);
+  if (localSnapshots.has(data as Blob)) {
+    const blob = data as Blob;
+    if (blob.size > limit) throw new LyraResourceLimitError();
+    return blob;
+  }
+  let blob: Blob;
+  let length: number;
+  try {
+    length = Reflect.get(ArrayBuffer.prototype, 'byteLength', data) as number;
+  } catch {
+    const size = Reflect.get(Blob.prototype, 'size', data) as number;
+    if (size > limit) throw new LyraResourceLimitError();
+    const type = Reflect.get(Blob.prototype, 'type', data) as string;
+    blob = Blob.prototype.slice.call(data, 0, size, type);
+    localSnapshots.add(Object.freeze(blob));
+    return blob;
+  }
+  if (length > limit) throw new LyraResourceLimitError();
+  blob = new Blob([new Uint8Array(data as ArrayBuffer)]);
+  localSnapshots.add(Object.freeze(blob));
+  return blob;
+}
 
 /** The element a {@link ViewerSourceController} serves. */
 export type ViewerSourceHost = HTMLElement & ReactiveControllerHost;
@@ -120,12 +163,13 @@ export class ViewerSourceController implements ReactiveController {
   }
 
   /**
-   * Starts a load of `src`, superseding the previous one. An empty `src` only cancels. Resolves
+   * Starts a load of local `data` or the fallback `src`, superseding the previous one. With neither
+   * source, this only cancels. Resolves
    * after `load`/`onError` settle; a stale or aborted load never calls `onError`.
    */
-  async begin(src: unknown): Promise<void> {
+  async begin(src: unknown, data?: Blob | ArrayBuffer | null): Promise<void> {
     this.cancel();
-    if (src === undefined || src === null || src === '') return;
+    if (data == null && (src === undefined || src === null || src === '')) return;
     const view = this.host.ownerDocument.defaultView;
     const generation = this.current;
     const controller = typeof view?.AbortController === 'function' ? new view.AbortController() : undefined;
@@ -136,17 +180,24 @@ export class ViewerSourceController implements ReactiveController {
       signal: controller?.signal,
       view: view as Window & typeof globalThis,
     };
-    const target = resolveOwnerFetchTarget(this.host, src);
-    if (!target) {
-      this.options.onError(new ViewerSourceUrlNotAllowedError(), token);
-      return;
-    }
     let response: Response | undefined;
     try {
-      response = await target.view.fetch(target.url, token.signal ? { signal: token.signal } : undefined);
-      if (this.isStale({ ...token, view: target.view })) return;
+      if (data != null && view) {
+        response = new view.Response(getLocalSourceBlob(data, this.options.maxBytes));
+      } else {
+        response = readDocumentObjectUrl(this.host.isConnected ? view : null, src);
+        if (!response) {
+          const target = resolveOwnerFetchTarget(this.host, src);
+          if (!target) {
+            this.options.onError(new ViewerSourceUrlNotAllowedError(), token);
+            return;
+          }
+          response = await target.view.fetch(target.url, token.signal ? { signal: token.signal } : undefined);
+        }
+      }
+      if (this.isStale(token)) return;
       if (!response.ok) throw new ViewerSourceHttpError(response.status, response.statusText);
-      await this.options.load(response, { ...token, view: target.view });
+      await this.options.load(response, token);
     } catch (error) {
       if (this.isStale(token)) return;
       this.options.onError(error, token);

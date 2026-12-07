@@ -1,3 +1,5 @@
+import type { LyraReactIntrinsicElements } from '../src/custom-elements-jsx.js';
+import type { LyraDocumentViewer } from '../src/components/lr-document-viewer.js';
 import {
   adaptDocumentRenderer,
   createDocumentRendererAdapter,
@@ -70,3 +72,14 @@ void retiredRendererNames;
 void canonicalTypes;
 void legacyInvocation;
 void adaptedInvocation;
+
+const localPayload = {
+  kind: 'document',
+  file: { name: 'local.pdf', mimeType: 'application/pdf', data: new ArrayBuffer(16) },
+} as const;
+declare const viewer: LyraDocumentViewer;
+viewer.payload = localPayload;
+const rendererSrc: string = snapshotLyraDocumentRendererPayload(localPayload).file.src;
+const frameworkPayload: Pick<LyraReactIntrinsicElements['lr-document-viewer'], 'payload'> = { payload: localPayload };
+void rendererSrc;
+void frameworkPayload;

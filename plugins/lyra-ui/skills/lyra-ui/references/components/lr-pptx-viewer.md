@@ -16,6 +16,9 @@
 
 ## `lr-pptx-viewer`
 
+For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
+requires `connect-src blob:`.
+
 Best-effort client-side PPTX viewer backed by the optional `@aiden0z/pptx-renderer` peer. A
 localized fidelity notice is always visible because animations, equations, embedded objects,
 speaker notes, and several advanced effects are not rendered.

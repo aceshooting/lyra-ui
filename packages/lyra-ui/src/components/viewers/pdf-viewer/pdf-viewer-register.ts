@@ -12,7 +12,9 @@ registerDocumentRenderer('application/pdf', {
   load: () => import('../../lr-pdf-viewer.js').then(() => ({
     render: (file: LyraDocumentFile) => html`<lr-pdf-viewer
       src=${file.src}
+      .data=${file.data ?? null}
       name=${file.name}
+      .workerSrc=${file.workerSrc ?? ''}
       .anchor=${file.anchor ?? null}
       .highlights=${file.highlights ?? []}
     ></lr-pdf-viewer>`,
