@@ -381,29 +381,53 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
       JSON.stringify({ start, verticalAfter }));
     const verticalChangedRevision = await host.evaluate(element => element.snapshot().revision.value);
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-    await page.waitForFunction(({ id, revision }) => {
-      const snapshot = document.getElementById(id).snapshot();
-      return snapshot.revision.value !== revision && snapshot.commands.redo.enabled;
-    }, { id: 'layout-drag', revision: verticalChangedRevision });
+    // Undo publishes history before the engine repaints the page and the handles follow it.
+    await page.waitForFunction(({ id, revision, width, height }) => {
+      const element = document.getElementById(id);
+      const snapshot = element.snapshot();
+      const picture = element.querySelector('.docx-pages img')?.getBoundingClientRect();
+      return snapshot.revision.value !== revision && snapshot.commands.redo.enabled && picture &&
+        Math.abs(picture.width - width) < 1 && Math.abs(picture.height - height) < 1;
+    }, { id: 'layout-drag', revision: verticalChangedRevision, width: image.width, height: image.height });
     const restoredSelection = await host.evaluate(async element => {
       const result = element.selectImage('next');
       await element.updateComplete;
-      return { result, image: element.snapshot().image };
+      const snapshot = element.snapshot();
+      return { result, image: snapshot.image, revision: snapshot.revision.value };
     });
     assert.equal(restoredSelection.result.ok, true);
     assert.deepEqual(restoredSelection.image, start, 'one undo restores the vertically resized image dimensions');
-    await host.locator('[part="image-handle"][data-handle="e"]').waitFor({ state: 'visible' });
-    const horizontalHandle = await host.locator('[part="image-handle"][data-handle="e"]').boundingBox();
-    const restoredFrame = await host.locator('[part="image-frame"]').boundingBox();
-    assert.ok(horizontalHandle && restoredFrame, 'horizontal resize geometry is present after vertical resize undo');
-    assert.ok(Math.abs(horizontalHandle.x + horizontalHandle.width / 2 - restoredFrame.x - restoredFrame.width) <= 1.5,
-      JSON.stringify({ horizontalHandle, restoredFrame }));
-    await page.mouse.move(horizontalHandle.x + horizontalHandle.width / 2, horizontalHandle.y + horizontalHandle.height / 2);
+    const east = host.locator('[part="image-handle"][data-handle="e"]');
+    await east.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const element = document.getElementById('layout-drag');
+      const picture = element.querySelector('.docx-pages img')?.getBoundingClientRect();
+      const handle = element.shadowRoot.querySelector('[part="image-handle"][data-handle="e"]');
+      const box = handle?.getBoundingClientRect();
+      if (!picture || !box) return false;
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      return Math.abs(x - picture.right) <= 1.5 && Math.abs(y - (picture.y + picture.height / 2)) <= 1.5 &&
+        element.shadowRoot.elementFromPoint(x, y) === handle;
+    });
+    await east.hover();
+    const boxEast = await east.boundingBox();
     await page.mouse.down();
-    await page.mouse.move(horizontalHandle.x + horizontalHandle.width / 2 + 30, horizontalHandle.y + horizontalHandle.height / 2, { steps: 3 });
+    const activeFrame = host.locator('[part="image-frame"][data-dragging="true"]');
+    await activeFrame.waitFor({ state: 'visible' });
+    await page.mouse.move(boxEast.x + boxEast.width / 2 + 30, boxEast.y + boxEast.height / 2, { steps: 3 });
+    await page.waitForFunction(width => {
+      const frame = document.getElementById('layout-drag').shadowRoot.querySelector('[part="image-frame"][data-dragging="true"]');
+      return frame && frame.getBoundingClientRect().width > width;
+    }, image.width + 1);
     await page.keyboard.press('Escape');
+    await host.locator('[part="image-frame"][data-dragging="false"]').waitFor({ state: 'visible' });
     await page.mouse.up();
-    assert.deepEqual(await host.evaluate(element => element.snapshot().image), start, 'Escape cancels a drag without editing');
+    const canceled = await host.evaluate(element => {
+      const snapshot = element.snapshot();
+      return { image: snapshot.image, revision: snapshot.revision.value };
+    });
+    assert.equal(canceled.revision, restoredSelection.revision, 'Escape creates no edit or history entry');
+    assert.deepEqual(canceled.image, start, 'Escape preserves the selected image and its document dimensions');
     await host.evaluate(async element => { element.setAttribute('read-only', ''); await element.open(await (await element.save()).value.bytes); });
     await host.locator('.docx-pages img').first().click();
     await page.waitForTimeout(200);
