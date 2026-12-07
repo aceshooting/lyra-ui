@@ -47,8 +47,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   supplies its name when `name` is empty, including for extension-based dispatch and downloads.
   An empty `mimeType` uses the Blob's MIME type.
 - `workerSrc: string = ''` (attribute `worker-src`) — PDF.js worker URL forwarded to the PDF
-  renderer. A nonempty shell value takes precedence over `payload.file.workerSrc`. See
-  [Configuring the PDF.js worker](#lr-pdf-viewer).
+  renderer. Supply the worker URL emitted by your bundler. A nonempty shell value takes
+  precedence over `payload.file.workerSrc`.
 - `payload` (property only) — accepts `LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined` and reads
   back as `LyraDocumentRendererPayload | undefined`.
   Assignment immediately clones, validates, bounds, and freezes the payload. While set,
