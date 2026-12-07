@@ -22782,8 +22782,8 @@
     },
     {
       "name": "fflate",
-      "version": "0.8.3",
-      "manifestSha256": "5922d8150b307bc0e4e441491c779c45379e9913d348848fca8d5cf02db4d134"
+      "version": "0.8.4",
+      "manifestSha256": "e38e2e581697140b17793a46caadec93cee7d0a75fb848cf9b8eda3f4c942e4b"
     },
     {
       "name": "harfbuzzjs",

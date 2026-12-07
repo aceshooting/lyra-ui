@@ -28,7 +28,15 @@ function streamingArchive(): Uint8Array {
     entry.push(bytes, true);
   }
   archive.end();
-  return concatenate(chunks);
+  const bytes = concatenate(chunks);
+  const view = new DataView(bytes.buffer);
+  // A streamed ZIP32 entry declares its descriptor in both headers. The fflate
+  // streaming writer sets the local flag but omits it from the central header.
+  for (const { at, local } of descriptors(bytes).records) {
+    assert.equal(view.getUint16(local + 6, true) & 8, 8);
+    view.setUint16(at + 8, view.getUint16(at + 8, true) | 8, true);
+  }
+  return bytes;
 }
 
 function descriptors(bytes: Uint8Array): { central: number; records: { at: number; local: number; descriptor: number }[] } {
@@ -85,7 +93,14 @@ test('accepts bounded unknown ZIP metadata and rejects alternate names and unsup
   const entries = unzipSync(docxFixture());
   for (const id of [0x5455, 0xcafe, 0x7075, 0x9901, 1]) {
     const bytes = zipSync(Object.fromEntries(Object.entries(entries)
-      .map(([name, value]) => [name, [value, { extra: { [id]: Uint8Array.from([1, 0, 0, 0, 0]) } }]])), { level: 0 });
+      .map(([name, value]) => [name, [value, { extra: { 0xcafe: Uint8Array.from([1, 0, 0, 0, 0]) } }]])), { level: 0 });
+    // The writer reserves the ZIP64 field for its own large archives. Give the
+    // same test field each identifier directly so the admission check sees it.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (const { at, local } of descriptors(bytes).records) {
+      view.setUint16(local + 30 + view.getUint16(local + 26, true), id, true);
+      view.setUint16(at + 46 + view.getUint16(at + 28, true), id, true);
+    }
     assert.deepEqual(await admitDocx(bytes), id === 0x5455 || id === 0xcafe ? accepted : invalid);
   }
 });

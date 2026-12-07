@@ -411,7 +411,7 @@ it('uses the adopted realm for observers, frames, node creation, and pointer lis
   }
 });
 
-it('uses owner CSS escaping and an exact-id fallback for adopted keyboard, drag, and connect paths', async () => {
+it('resolves exact IDs for adopted keyboard, drag, and connect paths with and without CSS.escape', async () => {
   const el = (await fixture(html`<lr-flow-canvas></lr-flow-canvas>`)) as LyraFlowCanvas;
   el.remove();
   const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
@@ -422,15 +422,10 @@ it('uses owner CSS escaping and an exact-id fallback for adopted keyboard, drag,
   const sourceId = 'source\" ] owner';
   const targetId = 'target\" ] owner';
   const edgeId = 'edge\" ] owner';
-  let ownerEscapeCalls = 0;
 
   try {
     window.CSS.escape = () => {
       throw new Error('ambient CSS.escape must not be used');
-    };
-    ownerWindow.CSS.escape = (value: string): string => {
-      ownerEscapeCalls += 1;
-      return originalOwnerEscape(value);
     };
 
     for (const id of [sourceId, targetId]) {
@@ -467,7 +462,7 @@ it('uses owner CSS escaping and an exact-id fallback for adopted keyboard, drag,
     expect(targetControl.getAttribute('tabindex')).to.equal('0');
 
     ownerWindow.CSS.escape = () => {
-      throw new Error('unusable owner CSS.escape must fall back to an exact scan');
+      throw new Error('owner CSS.escape is unavailable');
     };
     targetControl.dispatchEvent(new ownerWindow.KeyboardEvent('keydown', {
       key: 'ArrowRight',

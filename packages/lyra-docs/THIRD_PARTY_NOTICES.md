@@ -44,8 +44,8 @@ Google LLC, under Apache-2.0. See the original
 
 The workspace installs these runtime packages with Lyra Docs:
 
-- `fflate@0.8.3` — MIT; copyright 2026 Arjun Barrett. The full license is
-  [`THIRD_PARTY_LICENSES/fflate-0.8.3-MIT.txt`](THIRD_PARTY_LICENSES/fflate-0.8.3-MIT.txt).
+- `fflate@0.8.4` — MIT; copyright 2026 Arjun Barrett. The full license is
+  [`THIRD_PARTY_LICENSES/fflate-0.8.4-MIT.txt`](THIRD_PARTY_LICENSES/fflate-0.8.4-MIT.txt).
 - `saxes@6.0.0` — ISC; copyright Contributors. Its `xmlchars@2.2.0`
   dependency is MIT; copyright Louis-Dominique Dubeau and contributors. Full
   texts are in [`THIRD_PARTY_LICENSES/saxes-6.0.0-ISC.txt`](THIRD_PARTY_LICENSES/saxes-6.0.0-ISC.txt)
