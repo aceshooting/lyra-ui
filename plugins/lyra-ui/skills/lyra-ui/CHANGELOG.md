@@ -1,5 +1,32 @@
 # Changelog
 
+## 35.4.0
+
+### Minor Changes
+
+- d6e3a73: Document viewers accept local file bytes. `lr-document-viewer` can display its MIME renderer inline and forward a PDF.js worker URL. PDF viewers emit a diagnostic when PDF.js reports a missing worker source.
+
+  The reviewed gzip limits account for local byte validation and delivery, inline document rendering, and PDF worker configuration and diagnostics. The layout bundle includes the preview through the drilldown panel’s existing lazy import. The media bundle and package root already use the document renderer registry. Each exceeded JavaScript limit uses its measured size rounded up to a 64-byte boundary. The UI archive measures 7.15 MB compressed and 28.01 MB unpacked across 3,431 files, including the local byte transport and its API references.
+
+  The CDN archive includes one additional code-split JavaScript chunk. Its reviewed inventory is 2,780 files.
+
+  The installed all.js consumer bundle measures 6,457,374 raw bytes across 13 emitted files. Its reviewed ceiling uses the next 64-byte boundary.
+
+### Patch Changes
+
+- fbb8145: Single-select comboboxes show the placeholder for an empty value until a matching empty-valued option is available. Required validation and unknown-option presentation now follow the same selection state.
+
+  The shared selection state adds 161 gzip bytes to the standalone combobox bundle and 160 gzip bytes to its initial route. The combobox and the direct entries that include it use measured ceilings rounded up to 64-byte boundaries.
+
+  The UI package estimate is 28,040,311 unpacked bytes and the CDN archive is 66,246,355 unpacked bytes. Their reviewed unpacked-size ceilings use 64-byte boundaries.
+
+  The installed all.js consumer bundle adds 668 raw bytes across the same 13 emitted files. Its 6,458,042-byte measurement rounds up to a 6,458,048-byte ceiling.
+- d6e3a73: Pagination now sizes to its summary and controls in shrink-to-fit layouts. Controls wrap when the available width runs out.
+
+  In the Chromium quick benchmark, median time to filter 10,000 rows rose from 30.9 ms on 35.3.1 to 47.1 ms. A comparison that alternated only the pagination styles measured medians of 47.3 ms with the old styles and 48.1 ms with the new styles across 60 samples each. Both versions performed one layout and one style recalculation per instrumented sample. Table sorting and the 1,000-option select also had slower individual updates in the quick benchmark, while their median update times remained stable.
+
+  On the refreshed candidate, median total time to filter 10,000 rows was 46.8 ms versus 46.9 ms on 35.3.1. The slowest of seven table-filter updates took 26.4 ms versus 21.3 ms, and the slowest document-library no-op settle took 2.7 ms versus 0.7 ms. The median for each phase changed by less than 0.5 ms.
+
 ## 35.3.1
 
 ### Patch Changes
