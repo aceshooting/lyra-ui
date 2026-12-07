@@ -472,11 +472,11 @@ assert.throws(
 const reviewedCeilingKeys = Object.keys(budgets)
   .filter((key) => key.startsWith('dist/') || key === '$componentP95GzipKb' || key === '$componentMaxGzipKb')
   .sort();
-test('combobox minimum-query admission retains its reviewed initial-route ceiling', () => {
+test('combobox retains its reviewed initial-route ceiling', () => {
   const entry = 'dist/components/lr-combobox.js';
-  const measurement = 42_742;
+  const measurement = 42_902;
   const ceiling = budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry);
-  assert.equal(ceiling, 42_752);
+  assert.equal(ceiling, 42_944);
   assert.equal(ceiling, Math.ceil(measurement / 64) * 64,
     'the initial-route ceiling sits at the next 64-byte boundary above its reviewed measurement');
 });

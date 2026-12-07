@@ -36,7 +36,7 @@ and optional peers are excluded, so a second component usually costs much less t
 
 ## Form controls & inputs — `components/forms/` (40)
 
-- `lr-combobox` · lr-combobox.js · `stable` since `4.0.0` · ~101 KiB gzip — a filterable single/multi select that combines a text input with a listbox.
+- `lr-combobox` · lr-combobox.js · `stable` since `4.0.0` · ~102 KiB gzip — a filterable single/multi select that combines a text input with a listbox.
 - `lr-option` · lr-option.js · `stable` since `4.0.0` · ~34 KiB gzip — a selectable option for `<lr-combobox>` and `<lr-select>`.
 - `lr-select` · lr-select.js · `stable` since `4.0.0` · ~88 KiB gzip — a plain closed-list dropdown: a direct `<lr-*>` counterpart to `<wa-select>`/`<wa-option>`.
 - `lr-date-picker` · lr-date-picker.js · `experimental` since `4.0.0` · ~100 KiB gzip — an inline month-grid calendar for picking a single date or a date range.
@@ -70,7 +70,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-toggle-group` · lr-toggle-group.js · `experimental` since `21.0.0` · ~41 KiB gzip — a set of `<lr-toggle>` children behind one tab stop.
 - `lr-currency-picker` · lr-currency-picker.js · `experimental` since `25.5.0` · ~126 KiB gzip — a form-associated currency-code selector.
 - `lr-country-picker` · lr-country-picker.js · `experimental` since `25.5.0` · ~126 KiB gzip — a form-associated country and territory selector.
-- `lr-time-zone-picker` · lr-time-zone-picker.js · `experimental` since `25.5.0` · ~124 KiB gzip — a form-associated time-zone identifier selector.
+- `lr-time-zone-picker` · lr-time-zone-picker.js · `experimental` since `25.5.0` · ~125 KiB gzip — a form-associated time-zone identifier selector.
 - `lr-unit-picker` · lr-unit-picker.js · `experimental` since `25.5.0` · ~125 KiB gzip — a form-associated measurement-unit identifier selector.
 - `lr-signature-pad` · lr-signature-pad.js · `experimental` since `26.0.0` · ~45 KiB gzip — a form control that captures a drawn signature with a pointer, touch or the keyboard, and submits it as a PNG data URL.
 - `lr-period-picker` · lr-period-picker.js · `experimental` since `34.0.0` · ~117 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).

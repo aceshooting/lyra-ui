@@ -592,7 +592,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 28_040_256],
+    [9_999_999, 28_040_384],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 

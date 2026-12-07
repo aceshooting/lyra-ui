@@ -117,6 +117,7 @@ export type OptionFilter = (option: LyraOption, query: string) => boolean;
 export type LyraComboboxPlacement = 'top' | 'bottom';
 /** What a single-select `lr-combobox` pick commits: the option's `value`, or its label as free text. */
 export type LyraComboboxCommit = 'value' | 'text';
+const NO_SELECTION: readonly string[] = Object.freeze([]);
 const COMBOBOX_COMMIT = literalSetConverter<LyraComboboxCommit>(['value', 'text'], 'value');
 
 /** The full shared `LyraAppearance` vocabulary, matching `<lr-select>`'s trigger. A value outside
@@ -573,13 +574,10 @@ export type LyraComboboxSourceErrorEvent =
  * Single mode exposes one selected occurrence while retaining backing multiple-selection history.
  * In multiple mode, activating a suggestion toggles its value across equal-valued rows.
  *
- * Assigning `undefined`/`null` to `value` clears the selection; every string, including `''`, is
- * instead a candidate value resolved against the current local options/async rows -- an
- * `<lr-option value="">` (or a matching row) is legitimate and now round-trips like any other. A
- * committed value matching no current option/row (a stale value, or a programmatic assignment with
- * a typo) still commits rather than being dropped, but renders with a dashed/italic
- * `[part='unknown-value']` badge instead of silently passing the raw string off as an ordinary
- * label -- see `isUnknownValue()`. Suppressed while an async `source` fetch has never yet resolved
+ * Assigning `undefined` or `null` to `value` clears the selection. In single mode an empty
+ * string selects a matching local option or async row when available and otherwise leaves the
+ * control blank. A nonempty unmatched key still commits and shows a localized
+ * `[part='unknown-value']` badge. The badge is suppressed until an async `source` has settled
  * for this element, or while the public `loading` property is set (for a consumer mounting
  * `<lr-option>` children asynchronously itself, with no `source` involved), and never shown for an
  * `allowCustomValue` commit, which is a sanctioned unmatched value, not a stale one. Over that same
@@ -1021,7 +1019,7 @@ export class LyraCombobox<
     const old = this._commit;
     if (old === normalized) return;
     this._commit = normalized;
-    if (this.commitsText && this._selected.includes('')) this.setValue([], false);
+    if (this.commitsText && this.requestedValues.includes('')) this.setValue([], false);
     this.requestUpdate('commit', old);
   }
   private _commit: LyraComboboxCommit = 'value';
@@ -1494,7 +1492,15 @@ export class LyraCombobox<
   /** Set only by `hide()`. Cleanup is applied in `willUpdate()` after `lr-hide` accepts the close,
    * so a veto remains an atomic no-op for the query, active row, and async result set. */
   private closeCleanupPending = false;
-  private _selected: string[] = [];
+  private requestedValues: string[] = [];
+  /** Keep an empty binding available to options arriving after the property was assigned. */
+  private get _selected(): readonly string[] {
+    if (this.multiple || this.requestedValues[0] !== '') return this.requestedValues;
+    const matched = this.source
+      ? this.asyncIndex.has('') || this._selectedRowCache.has('')
+      : this.optionIndex.values.has('');
+    return matched ? this.requestedValues : NO_SELECTION;
+  }
   private multiplePreferences: readonly (ComboboxOccurrence | undefined)[] = [];
   private singleSelectedOption?: LyraOption;
   private readonly sourceOptionsByRow = new WeakMap<ComboboxSourceRow, LyraOption>();
@@ -1712,7 +1718,7 @@ export class LyraCombobox<
         if (this.open) this.reconnectOpenPopup();
         else if (
           this.source &&
-          this._selected.length &&
+          this.requestedValues.length &&
           this.asyncRows.length === 0
         ) {
           this.runSource('');
@@ -1787,12 +1793,22 @@ export class LyraCombobox<
       this.sourceEverSettled = false;
       this.sourceResult = undefined;
       this.asyncRows = [];
+      if (!this.multiple) {
+        this._selectedRowCache.delete('');
+        this._selectedLabelCache.delete('');
+      }
       this.multiplePreferences = [];
       this._sourceTotal = 0;
       this._sourceTruncated = false;
       this.activeIndex = -1;
       this._sourceWarmed = false;
       if (this.source && this.open) this.runSource(this.query);
+    }
+    if (!this.multiple && this.requestedValues[0] === '' &&
+      (changed.has('options') || changed.has('asyncRows') || changed.has('source'))) {
+      this.syncFormValue();
+      this.updateValidity();
+      this.validityRevision++;
     }
     // In source (async) mode, `labelFor()` can only resolve a programmatically
     // -set value's label from `asyncRows` -- and nothing normally populates
@@ -1803,7 +1819,7 @@ export class LyraCombobox<
     if (
       !this._sourceWarmed &&
       this.source &&
-      (this._selected.length > 0 ||
+      (this.requestedValues.length > 0 ||
         (this.pendingSelectedRowValues?.length ?? 0) > 0) &&
       this.asyncRows.length === 0
     ) {
@@ -1868,6 +1884,7 @@ export class LyraCombobox<
     this.toggleAttribute('multiple', this._multiple);
     this.reflectSelected();
     this.syncFormValue();
+    this.updateValidity();
     this.requestUpdate('multiple', old);
   }
 
@@ -1922,13 +1939,10 @@ export class LyraCombobox<
 
   /** The selected value(s): a string in single mode, a string[] in `multiple` mode.
    *
-   *  Assigning `undefined` or `null` clears the selection -- the documented "unset" contract.
-   *  Every string, including `''`, is instead a candidate value: `<lr-option value="">` (or a
-   *  matching async row) is a legitimate row, and assigning `''` selects it when present,
-   *  mirroring what picking that row already did. A `''`/string assignment that matches nothing
-   *  still commits, exactly like any other unmatched string -- see `isUnknownValue()`. Under
-   *  `commit="text"` (a free-text field) `''` means no value instead, as clearing the text does:
-   *  the placeholder shows and `required` reports `valueMissing`.
+   *  Assigning `undefined` or `null` clears the selection. In single mode, `''` selects a
+   *  matching empty-valued option or async row when available. Without one it leaves the
+   *  placeholder visible and a required control reports `valueMissing`. Nonempty unmatched
+   *  strings still commit. Under `commit="text"`, empty text always clears the selection.
    *
    *  `LyraPickerValue<Multiple>` narrows to `string` on a `LyraCombobox<false>` and `string[]` on a
    *  `LyraCombobox<true>`; the unnarrowed default resolves to the published union below, which is
@@ -1982,7 +1996,7 @@ export class LyraCombobox<
     // A free-text field has no empty-string "selection": commitText() already commits '' as [],
     // and a programmatic '' must agree, or the placeholder hides and `required` is satisfied.
     const values = normalizeSelectionValues(next);
-    this._selected = this.commitsText ? values.filter((value) => value !== '') : values;
+    this.requestedValues = this.commitsText ? values.filter((value) => value !== '') : values;
     this.multiplePreferences = multiplePreferences;
     const selected = new Set(this._selected);
     if (selected.size > 0) {
@@ -2658,9 +2672,9 @@ export class LyraCombobox<
     this.optionRefreshPending = true;
     queueMicrotask(() => {
       this.optionRefreshPending = false;
+      this.options = [...this.options];
       this.refreshOptionDefaults();
       this.reflectSelected();
-      this.options = [...this.options];
       this.normalizeActiveIndex();
     });
   };
@@ -2718,6 +2732,7 @@ export class LyraCombobox<
       nonBlank(this._selectedLabelCache.get(value)) ??
       nonBlank(this.optionIndex.values.get(value)?.label) ??
       nonBlank(this.asyncIndex.get(value)?.label) ??
+      (!this.multiple && value === '' && this.source ? nonBlank(this._selectedRowCache.get(value)?.label) : undefined) ??
       (this.loading || (this.source && !this.sourceEverSettled)
         ? this.statusText('loading', this.loadingText)
         : undefined) ??
@@ -2748,7 +2763,7 @@ export class LyraCombobox<
    * one, so it must never show this badge.
    */
   private isUnknownValue(value: string): boolean {
-    if (this.commitsText || (!this.source && !this.optionsObserved)) return false;
+    if (this.commitsText || (!this.multiple && value === '') || (!this.source && !this.optionsObserved)) return false;
     if (this.loading || (this.source && !this.sourceEverSettled)) return false;
     return !(
       (!this.source && !this.multiple && this.singleSelectedOption?.value === value) ||
@@ -2938,8 +2953,8 @@ export class LyraCombobox<
     if (this.server) return this.options;
     const locale = this.effectiveLocale;
     const q = this.filter ? this.query.trim().toLocaleLowerCase(locale) : prepareNeedle(this.query, locale);
-    const selectedLabel = !this.multiple
-      ? this.labelFor(this._selected[0] ?? '') ?? ''
+    const selectedLabel = !this.multiple && this._selected[0] !== undefined
+      ? this.labelFor(this._selected[0])
       : '';
     const foldedLabel = this.filter ? selectedLabel.toLocaleLowerCase(locale) : foldSearchText(selectedLabel, locale);
     const effective = q === foldedLabel ? '' : q;
@@ -2960,7 +2975,7 @@ export class LyraCombobox<
   private get displayValue(): string {
     if (this.multiple || this.open || this.explicitInputValue)
       return this.query;
-    return this._selected[0] ? this.labelFor(this._selected[0]) : '';
+    return this._selected[0] !== undefined ? this.labelFor(this._selected[0]) : '';
   }
 
   /**

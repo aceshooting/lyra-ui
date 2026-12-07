@@ -643,7 +643,7 @@ export const States: Story = {
       <lr-combobox label="Disabled" disabled placeholder="Can't touch this">
         <lr-option value="a">Apple</lr-option>
       </lr-combobox>
-      <lr-combobox label="Required" required hint="Pick your favorite">
+      <lr-combobox label="Required" required .value=${''} placeholder="Choose a fruit" hint="Pick your favorite">
         <lr-option value="a">Apple</lr-option>
       </lr-combobox>
       <lr-combobox label="Invalid" required error-text="Selection required">
@@ -852,7 +852,7 @@ export const MountedOptionSelection: Story = {
 };
 
 export const OutOfListValue: Story = {
-  parameters: { docs: { description: { story: 'A committed value that matches no option and no async row already renders with a dashed "not in catalog" badge. `with-unknown-option` additionally appends it to the end of the listbox as a synthetic, re-selectable row, so it stays reachable once the listbox is open. `getUnknownLabel` renders that value’s label wherever it appears. Open the listbox to see the row — `--lr-combobox-option-badge-bg` retints its "not in catalog" badge.' } } },
+  parameters: { docs: { description: { story: 'A nonempty committed value that matches no option or async row shows a dashed "not in catalog" badge. An unmatched empty value leaves the placeholder visible. `with-unknown-option` additionally appends it to the end of the listbox as a synthetic, re-selectable row, so it stays reachable once the listbox is open. `getUnknownLabel` renders that value’s label wherever it appears. Open the listbox to see the row — `--lr-combobox-option-badge-bg` retints its "not in catalog" badge.' } } },
   render: () => html`
     <lr-combobox label="Model" value="gpt-legacy-2023" with-unknown-option
       style="--lr-combobox-option-badge-bg: var(--lr-color-warning-quiet);"

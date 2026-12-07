@@ -186,9 +186,11 @@ const coreRawBudget = {
   // to 6,451,148 raw bytes. The next 64-byte boundary is 6,451,200.
   // Local document viewing, PDF worker configuration and intrinsic pagination sizing bring the
   // same 13-file all.js graph to 6,457,374 raw bytes. The next 64-byte boundary is 6,457,408.
-  reviewedCoreMeasurementBytes: 6_457_374,
+  // The combobox empty-selection fix adds 668 raw bytes to the same 13-file all.js graph.
+  // The measured 6,458,042 bytes round up to a 6,458,048-byte ceiling.
+  reviewedCoreMeasurementBytes: 6_458_042,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 34,
+  selectedRegressionHeadroomBytes: 6,
 };
 
 /**

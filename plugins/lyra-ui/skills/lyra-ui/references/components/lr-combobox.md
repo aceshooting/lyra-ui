@@ -378,11 +378,10 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
 - `sourceTruncated: boolean` (read-only) — whether the response reported or contained more rows
   than the bounded retained snapshot; the overflow row includes that hidden count
 - `value: string | string[]` — a getter/setter: plain `string` in single mode, `string[]` in
-  `multiple` mode. Assigning `undefined`/`null` clears the selection; every string, including `''`,
-  is instead a candidate value resolved against the current local options/async rows — an
-  `<lr-option value="">` (or a matching async row) is legitimate and round-trips like any other
-  value. A value matching no current option/row still commits rather than being dropped or treated
-  as a clear — see "Unknown committed values" below
+  `multiple` mode. Assigning `undefined` or `null` clears the selection. In single mode, `''`
+  selects an `<lr-option value="">` or a matching async row, including one supplied after the
+  binding. Until there is a match, the placeholder is visible and a required field is missing
+  its value. Nonempty unmatched strings still commit. See "Unknown committed values" below
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message
 - `selectedRows` (read: `ComboboxSourceRow[]`; write: `readonly ComboboxSourceRow[]`) — structured
   rows for the current selection, including any opaque `data` payload supplied by an async source
