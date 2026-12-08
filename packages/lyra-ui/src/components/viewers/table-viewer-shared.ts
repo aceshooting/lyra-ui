@@ -793,6 +793,12 @@ export class TableViewerSourceController implements ReactiveController {
   }
   private prepareColumns(columns: readonly number[]): void {
     if (this.windowColumns === columns || !this.sheet) return;
+    // Host-level window caches are cleared on geometry or state changes that leave this sheet's
+    // contiguous range intact; keep the labels already read instead of reading every header again.
+    if (columns.length && columns.length === this.windowColumns.length && columns[0] === this.windowColumns[0]) {
+      this.windowColumns = columns;
+      return;
+    }
     const epoch = this.epoch, sheet = this.sheet, intent = this.sheetIntent;
     const current = () => this.current(epoch) && this.sheet === sheet && this.sheetIntent === intent;
     const labels: LyraTabularColumn[] = [];

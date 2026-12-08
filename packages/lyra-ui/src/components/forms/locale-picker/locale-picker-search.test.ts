@@ -670,7 +670,8 @@ describe('lr-locale-picker optional text filtering', () => {
         await filter(el, 'fr');
         const row = el.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!;
         expect(row.getBoundingClientRect().height).to.be.at.least(48);
-        expect(getComputedStyle(input(el)).textAlign).to.equal('start');
+        // The auto-directed search field aligns to the host's inline start, not its own text direction.
+        expect(getComputedStyle(input(el)).textAlign).to.equal(direction === 'rtl' ? 'right' : 'left');
         const popup = el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
         await waitUntil(() => popup.getBoundingClientRect().left >= -1 && popup.getBoundingClientRect().right <= 321);
         expect(input(el).scrollWidth).to.be.at.most(input(el).clientWidth + 1);
