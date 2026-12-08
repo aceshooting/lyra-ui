@@ -188,9 +188,12 @@ const coreRawBudget = {
   // same 13-file all.js graph to 6,457,374 raw bytes. The next 64-byte boundary is 6,457,408.
   // The combobox empty-selection fix adds 668 raw bytes to the same 13-file all.js graph.
   // The measured 6,458,042 bytes round up to a 6,458,048-byte ceiling.
-  reviewedCoreMeasurementBytes: 6_458_042,
+  // Lazy child loaders split 4 on-demand chunks (17 files total), shared runtime hardening and
+  // prototype getUpdateComplete settling bring the full graph to 6,477,161 raw bytes; rounding up
+  // to the next 64-byte boundary sets the ceiling at 6,477,184 bytes.
+  reviewedCoreMeasurementBytes: 6_477_161,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 6,
+  selectedRegressionHeadroomBytes: 23,
 };
 
 /**

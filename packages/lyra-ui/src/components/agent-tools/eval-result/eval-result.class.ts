@@ -1,5 +1,5 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
@@ -252,6 +252,10 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       if (current()) this.pairFailure = error;
     }
   }
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'eval-result');

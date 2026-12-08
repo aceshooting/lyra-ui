@@ -1,7 +1,7 @@
 export type {} from '../../utility/json-viewer/json-viewer.class.js';
 export type {} from '../../forms/button/button.class.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -401,6 +401,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
       this.draftText = '';
       this.draftInvalid = false;
     }
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

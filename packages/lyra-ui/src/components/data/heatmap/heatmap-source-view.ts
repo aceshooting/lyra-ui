@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
-import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -154,7 +154,9 @@ export async function revealSource(h: HeatmapSourceHost, row: number, col: numbe
     await h.updateComplete;
     if (!currentIntent()) return false;
   }
-  const focusBefore = activeFocusFromHost(h);
+  const focusBoundary = (): Element | null =>
+    activeElementIn(h.getRootNode() as Document | ShadowRoot) ?? activeElementIn(h.ownerDocument);
+  const focusBefore = focusBoundary();
   const focusVersion = h.sourceFocusVersion;
   const epoch = controller.requests.epoch;
   const current = () => currentIntent() && sourceCurrent(h, source, epoch) && focusVersion === h.sourceFocusVersion;
@@ -173,7 +175,7 @@ export async function revealSource(h: HeatmapSourceHost, row: number, col: numbe
   await h.updateComplete;
   if (!current()) return false;
   const control = h.shadowRoot?.querySelector<HTMLElement>(`[data-source-row="${row}"][data-source-col="${col}"]`) ?? h.shadowRoot?.querySelector<HTMLElement>('[data-source-entry]');
-  if (activeFocusFromHost(h) !== focusBefore) return false;
+  if (focusBoundary() !== focusBefore) return false;
   h.sourceRestoringFocus = true;
   try { control?.focus(); } finally { h.sourceRestoringFocus = false; }
   if (current()) h.announcements.announcePolite(label);

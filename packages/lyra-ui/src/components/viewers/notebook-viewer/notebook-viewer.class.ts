@@ -1,6 +1,6 @@
 import { scrollRegion } from '../../../internal/scroll-region-directive.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
@@ -764,6 +764,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const list = event.currentTarget as (Element & { shadowRoot: ShadowRoot | null }) | null;
     if (list?.shadowRoot) void loadLazyChildren('notebook-viewer', list.shadowRoot);
   };
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);

@@ -645,11 +645,19 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     }
   }
 
+  private fontFamily(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
+    return cs?.getPropertyValue('--lr-font').trim() || 'sans-serif';
+  }
+
+  private fontWeight(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
+    return cs?.getPropertyValue('--lr-font-weight-semibold').trim() || DEFAULT_WORD_FONT_WEIGHT;
+  }
+
   private fontMetrics(): { fontFamily: string; fontWeight: string } {
     const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
     return {
-      fontFamily: cs?.getPropertyValue('--lr-font').trim() || 'sans-serif',
-      fontWeight: cs?.getPropertyValue('--lr-font-weight-semibold').trim() || DEFAULT_WORD_FONT_WEIGHT,
+      fontFamily: this.fontFamily(cs),
+      fontWeight: this.fontWeight(cs),
     };
   }
 

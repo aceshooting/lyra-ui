@@ -1,6 +1,6 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
@@ -591,6 +591,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       chart.setDatasetVisibility(index, !hidden.has(sourceSeriesIndexes[index] ?? index));
     }
     return datasetCount > 0;
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

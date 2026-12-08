@@ -54,18 +54,17 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       try { const current = inspect(data.input.source); if (current.width !== data.media.width || current.height !== data.media.height) { fail(); return; } }
       catch { fail(); return; }
     }
-    if (camera.fieldOfView !== lastFov) {
+    const fovChanged = camera.fieldOfView !== lastFov;
+    if (fovChanged) {
       viewport.camera.fov = camera.fieldOfView;
       viewport.camera.updateProjectionMatrix();
-    }
-    if (!data || !hotspots || !picks) {
       lastFov = camera.fieldOfView;
-      return;
     }
+    if (!data || !hotspots || !picks) return;
     const viewChanged =
+      fovChanged ||
       camera.yaw !== lastYaw ||
       camera.pitch !== lastPitch ||
-      camera.fieldOfView !== lastFov ||
       viewport.width !== lastWidth ||
       viewport.height !== lastHeight;
     const updateMatrices = matricesDirty || viewChanged;
@@ -89,7 +88,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     if (updateMatrices) {
       hotspots.instanceMatrix.needsUpdate = true; picks.instanceMatrix.needsUpdate = true;
       matricesDirty = false;
-      lastYaw = camera.yaw; lastPitch = camera.pitch; lastFov = camera.fieldOfView;
+      lastYaw = camera.yaw; lastPitch = camera.pitch;
       lastWidth = viewport.width; lastHeight = viewport.height;
     }
     if (updateColors) {

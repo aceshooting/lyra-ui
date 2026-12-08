@@ -502,19 +502,19 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     return super.scrollToAnchor(target);
   }
 
-  private anchorGeneration = 0;
+  private revealGeneration = 0;
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (anchor.kind !== 'region' || !this.hasOperableContent) return false;
     const rect = normalizeImageRegionRect(anchor.rect);
     if (!rect) return false;
-    const generation = ++this.anchorGeneration;
+    const generation = ++this.revealGeneration;
     const ownerDocument = this.ownerDocument;
     const source = this.src;
     this.revealTarget = rect;
     await this.updateComplete;
     if (
-      generation !== this.anchorGeneration ||
+      generation !== this.revealGeneration ||
       !this.isConnected ||
       this.ownerDocument !== ownerDocument ||
       this.src !== source ||
@@ -537,7 +537,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       }
     });
     if (
-      generation !== this.anchorGeneration ||
+      generation !== this.revealGeneration ||
       !this.isConnected ||
       this.ownerDocument !== ownerDocument ||
       this.src !== source ||

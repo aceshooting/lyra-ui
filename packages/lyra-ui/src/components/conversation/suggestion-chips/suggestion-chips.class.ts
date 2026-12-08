@@ -5,7 +5,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { styles } from './suggestion-chips.styles.js';
 import {
@@ -216,6 +216,10 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
       this.activeIndex =
         remapped >= 0 ? remapped : Math.min(this.activeIndex, Math.max(0, current.length - 1));
     }
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

@@ -9,7 +9,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import {
   getOwnDataDescriptor,
   hasUnsafeOwnDescriptor,
@@ -470,6 +470,10 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     // decision onto the corresponding current wrapper without treating an equal-looking new
     // object as the same row.
     if (current !== pending.item) pending.item = current;
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {

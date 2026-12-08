@@ -1,5 +1,5 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { directive, type ElementPart } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
@@ -403,6 +403,10 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
         (child) => this.renderChildValue(child)
       )}
     </div>`;
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

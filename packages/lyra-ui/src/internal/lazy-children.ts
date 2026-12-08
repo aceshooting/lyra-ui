@@ -95,9 +95,8 @@ export function loadLazyChildren(owner: string | LazyChildLoaders, root: ParentN
 }
 
 const pendingLazyLoads = new WeakMap<object, Promise<unknown>>();
-const patchedLazyHosts = new WeakSet<object>();
 
-/** Wires an active lazy-child load into `host`'s `updateComplete` without adding overhead to `LyraElement`. */
+/** Records an active lazy-child load for `host`, to be awaited from its `getUpdateComplete()`. */
 export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
   const existing = pendingLazyLoads.get(host);
   const combined = existing ? Promise.allSettled([existing, work]) : work;
@@ -105,35 +104,29 @@ export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
   void combined.finally(() => {
     if (pendingLazyLoads.get(host) === combined) pendingLazyLoads.delete(host);
   });
-  if (!patchedLazyHosts.has(host)) {
-    patchedLazyHosts.add(host);
-    const proto = Object.getPrototypeOf(host) as { getUpdateComplete?: () => Promise<boolean> } | null;
-    const base = proto?.getUpdateComplete;
-    if (typeof base === 'function') {
-      Object.defineProperty(host, 'getUpdateComplete', {
-        configurable: true,
-        value: async function (this: object): Promise<boolean> {
-          const result = await base.call(this);
-          let pending = pendingLazyLoads.get(this);
-          while (pending) {
-            await pending;
-            const next = pendingLazyLoads.get(this);
-            if (next === pending) break;
-            pending = next;
-          }
-          return result;
-        },
-      });
-    }
-  }
 }
 
-/** Triggers lazy child registration for `host`'s render root and wires any active load into
- *  `host`'s `updateComplete`. */
+/** Triggers lazy child registration for `host`'s render root and records any active load. */
 export function ensureLazyChildren(
   host: Element & { readonly renderRoot: ParentNode },
   owner: string | LazyChildLoaders,
 ): void {
   const pending = loadLazyChildren(owner, host.renderRoot);
   if (pending) trackLazyChildLoad(host, pending);
+}
+
+/** Awaits `updateComplete` followed by any lazy child registrations started during that update. */
+export async function awaitLazyChildren(
+  host: object,
+  updateComplete: Promise<boolean>,
+): Promise<boolean> {
+  const result = await updateComplete;
+  let pending = pendingLazyLoads.get(host);
+  while (pending) {
+    await pending;
+    const next = pendingLazyLoads.get(host);
+    if (next === pending) break;
+    pending = next;
+  }
+  return result;
 }

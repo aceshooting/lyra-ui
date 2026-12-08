@@ -10,6 +10,7 @@ import type { LyraChatComposer } from '../chat-composer/chat-composer.class.js';
 import type { LyraToolTimeline, ToolTimelineEntry } from "../../agent-tools/tool-timeline/tool-timeline.class.js";
 import type { LyraToolApprovalDialog } from "../../agent-tools/tool-approval-dialog/tool-approval-dialog.class.js";
 import "../../lr-button.js";
+import "../../lr-virtual-list.js";
 import "../../lr-agent-workspace.js";
 import { expectDevWarning } from "../../../../test/expected-dev-warnings.js";
 import { collectionTruncationWarningKey } from "../../../internal/collection-snapshot.js";

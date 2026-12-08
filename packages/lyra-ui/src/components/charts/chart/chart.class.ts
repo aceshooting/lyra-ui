@@ -1,6 +1,6 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
@@ -2784,6 +2784,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     queueMicrotask(() => {
       collectInitialSlotAssignment(this.configSlotEl, (s) => this.collectConfigFromSlot(s));
     });
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

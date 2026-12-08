@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -409,6 +409,10 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     super.requestUpdate(...args);
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'activity-feed');
@@ -619,7 +623,11 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const request = ++this.relationshipSyncRequest;
     const ownerDocument = this.ownerDocument;
     const generation = this.ownerRealmGeneration;
-    void list.updateComplete.then(() => {
+    const ready = list.updateComplete
+      ?? (loadLazyChildren('activity-feed', this.renderRoot) ?? Promise.resolve()).then(
+        () => this.virtualListEl?.updateComplete,
+      );
+    void ready.then(() => {
       if (
         request !== this.relationshipSyncRequest ||
         generation !== this.ownerRealmGeneration ||

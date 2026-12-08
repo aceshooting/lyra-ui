@@ -3,7 +3,7 @@ import { collectionSupport, snapshotPublicCollection } from '../../../internal/c
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { documentRendererRegistrySource } from '../../../internal/document-renderer-registry-ownership.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
@@ -362,6 +362,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     ) {
       void this.resolve();
     }
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {

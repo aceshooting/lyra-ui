@@ -7,6 +7,13 @@ import {
 import { deferred, fixture, formatting, insertionFixture, opened, refusal, value } from '../../test/session-fixture.js';
 import type { DocxResult, DocxSource } from './types.js';
 
+test('createInternalDocxSession refuses a revoked options proxy without throwing', () => {
+  const { proxy, revoke } = Proxy.revocable({} as Parameters<typeof createInternalDocxSession>[0], {});
+  revoke();
+  const f = fixture();
+  refusal(createInternalDocxSession(proxy, f.port), 'invalid-option');
+});
+
 test('insertion captures native intent before caller reflection and rejects same-kind hidden caret changes', async () => {
   const h = await insertionFixture(), before = h.session.snapshot();
   let traps = 0;

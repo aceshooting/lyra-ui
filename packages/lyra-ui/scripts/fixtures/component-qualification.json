@@ -694,7 +694,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 513,
+              "line": 517,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20619,7 +20619,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 439,
+              "line": 443,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59764,7 +59764,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
-              "line": 234,
+              "line": 238,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

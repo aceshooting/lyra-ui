@@ -3,6 +3,7 @@ import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle, 
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, LYRA_3D_WORLD_LIMIT, orbitCameraPose, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, type Lyra3dRgba } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
+import { createPointsEngine } from '../points/engine.js';
 import type { PointsEngine, PointsEngineData } from '../points/types.js';
 import { admitModel, ModelAdmissionError } from './admission.js';
 import { snapshotModelInput } from './model-admission-policy.js';
@@ -156,8 +157,6 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (viewport) {
         const data = pointData(parsed);
         if (data) {
-          const { createPointsEngine } = await import('../points/engine.js');
-          if (disposed || !viewport || (refreshing ? current !== refreshing : generation !== expected)) { release(candidate); return; }
           const shared = new Proxy(viewport, { get(target, key) { return key === 'dispose' ? () => undefined : Reflect.get(target, key); } });
           candidate.points = createPointsEngine({ viewport: () => shared });
           candidate.points.setData(data, 0); candidate.points.setStyle(style); candidate.points.setState?.(state); candidate.points.setCamera(viewport.orbit);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -11,6 +12,37 @@ import * as detailed from '../detailed.js';
 /** A code with all three fidelity tiers, and one that only has the standard vector. */
 const EMBLEM = 'es';
 const PLAIN = 'fr';
+
+test('bulk resolvers evict a failed eager-table load and retry cleanly on the next request', async () => {
+  const bulkCompact = await import('@aceshooting/lyra-flags/compact/bulk');
+  let failEager = true;
+  const hooks = registerHooks({
+    load(url, context, nextLoad) {
+      if (failEager && /\/flags\/eager(?:-compact)?\.js$/u.test(url)) {
+        throw new Error('simulated transient chunk load failure');
+      }
+      return nextLoad(url, context);
+    },
+  });
+  try {
+    const resolversToRetry = [
+      root.createFlagUrlResolver(),
+      standard.createFlagUrlResolver(),
+      bulkCompact.createFlagUrlResolver(),
+    ];
+    for (const resolve of resolversToRetry) {
+      await assert.rejects(() => resolve(PLAIN), /simulated transient chunk load failure/u);
+    }
+    failEager = false;
+    for (const resolve of resolversToRetry) {
+      const url = await resolve(PLAIN);
+      assert.equal(typeof url, 'string');
+      assert.equal(new URL(url).pathname.endsWith(`/flags/${PLAIN}.svg`), true);
+    }
+  } finally {
+    hooks.deregister();
+  }
+});
 
 const resolvers = {
   'root flagUrl': root.flagUrl,
