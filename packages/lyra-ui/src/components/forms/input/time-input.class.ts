@@ -1445,6 +1445,15 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.resetDigitBuffer();
   }
 
+  /** Declared here (not only inherited) so the documented form-restore member stays on this element's
+   *  public surface; `reason` defaults to `'restore'` like a session-history restore. */
+  override formStateRestoreCallback(
+    state: string | File | FormData | null,
+    reason: 'autocomplete' | 'restore' = 'restore',
+  ): void {
+    super.formStateRestoreCallback(state, reason);
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.open && (this.effectiveDisabled || this.readonly)) this.forceClose(false);

@@ -21,6 +21,7 @@ describe('lr-number-input discrete edits', () => {
     await sendKeys({ type: '10' });
     part(el, 'stepper-increment').click();
     expect(el.value).to.equal('11');
+    // wait-reason: outlasts the 40 ms debounce with margin so every pending settle has fired before counting.
     await aTimeout(120);
     expect(settled).to.deep.equal(['11']);
   });
@@ -33,6 +34,7 @@ describe('lr-number-input discrete edits', () => {
     await sendKeys({ type: '10' });
     key(el, '5').click();
     expect(el.value).to.equal('5');
+    // wait-reason: outlasts the 40 ms debounce with margin so every pending settle has fired before counting.
     await aTimeout(120);
     expect(settled).to.deep.equal(['5']);
   });
