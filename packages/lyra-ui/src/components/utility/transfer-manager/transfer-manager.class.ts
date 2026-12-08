@@ -153,8 +153,21 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   /** Hide the transfer list while keeping the summary and disclosure available. */
   @property({ type: Boolean, reflect: true }) collapsed = false;
-  /** Place the manager in document flow or in the logical bottom-end corner. */
-  @property({ reflect: true, converter: placementConverter }) placement: LyraTransferPlacement = 'header';
+  private _placement: LyraTransferPlacement = 'header';
+
+  /** Place the manager in document flow or in the logical bottom-end corner. Unsupported values
+   *  and removed attributes normalize to `'header'`. */
+  @property({ reflect: true, converter: placementConverter })
+  get placement(): LyraTransferPlacement {
+    return this._placement;
+  }
+  set placement(next: LyraTransferPlacement) {
+    const normalized = placementConverter.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
 
   @state() private visibleCount = PAGE_SIZE;
   private samples: ReadonlyMap<string, TransferSample> = new Map();

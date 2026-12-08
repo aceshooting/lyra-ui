@@ -235,3 +235,45 @@ it('updates the native input value without mutating its defaultValue attribute o
   expect(field.input!.value).to.equal('0:30');
   expect(field.input!.defaultValue).to.equal('');
 });
+
+it('exposes appearance, pill, labelDisplay, :state(blank), and data-invalid aligned with sibling inputs', async () => {
+  const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Effort" required locale="en"></lr-duration-input>`);
+  const wrapper = field.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+  const label = field.shadowRoot!.querySelector<HTMLElement>('[part="form-control-label"]')!;
+  expect(field.appearance).to.equal('outlined');
+  expect(field.pill).to.equal(false);
+  expect(field.labelDisplay).to.equal('visible');
+  expect(field.matches(':state(blank)')).to.equal(true);
+  expect(field.hasAttribute('data-invalid')).to.equal(false);
+
+  const outlinedRadius = getComputedStyle(wrapper).borderTopLeftRadius;
+  field.pill = true;
+  field.appearance = 'filled';
+  field.labelDisplay = 'hidden';
+  await field.updateComplete;
+  expect(field.hasAttribute('pill')).to.equal(true);
+  expect(field.getAttribute('appearance')).to.equal('filled');
+  expect(field.getAttribute('label-display')).to.equal('hidden');
+  expect(getComputedStyle(wrapper).borderTopLeftRadius).to.not.equal(outlinedRadius);
+  expect(getComputedStyle(label).width).to.equal('1px');
+  expect(accessibleName(field.input!)).to.equal('Effort');
+
+  field.setAttribute('appearance', 'bogus');
+  field.setAttribute('label-display', 'bogus');
+  await field.updateComplete;
+  expect(field.appearance).to.equal('outlined');
+  expect(field.labelDisplay).to.equal('visible');
+
+  edit(field, '1:');
+  await field.updateComplete;
+  expect(field.matches(':state(blank)')).to.equal(false);
+  expect(field.hasAttribute('data-invalid')).to.equal(true);
+  edit(field, '1:30', 'change');
+  await field.updateComplete;
+  expect(field.matches(':state(blank)')).to.equal(false);
+  expect(field.hasAttribute('data-invalid')).to.equal(false);
+  edit(field, '', 'change');
+  await field.updateComplete;
+  expect(field.matches(':state(blank)')).to.equal(true);
+  expect(field.hasAttribute('data-invalid')).to.equal(true);
+});

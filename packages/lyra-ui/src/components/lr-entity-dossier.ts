@@ -1,4 +1,5 @@
 // policy-allow(component-dependency: lr-icon): The dossier tab group uses the drawer’s slotted close SVG. Neighbor expansion uses a native button and inline glyph.
+export type {} from './lr-stat.js';
 export type { StatRow } from './data/stat/stat.class.js';
 export type { LyraTabGroupEventMap } from './layout/tab-group/tab-group.class.js';
 export type { LyraChunkInspectorEventMap } from './retrieval/chunk-inspector/chunk-inspector.class.js';
@@ -13,7 +14,6 @@ import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
 import './lr-entity-card.js';
 import './lr-neighbor-list.js';
-import './lr-stat.js';
 import './lr-tab-group.js';
 import './lr-tab-panel.js';
 import './lr-tab.js';
@@ -21,5 +21,6 @@ import './lr-empty.js';
 defineLazyChildren('entity-dossier', {
   'chunk-inspector': () => import('./lr-chunk-inspector.js'),
   'provenance-panel': () => import('./lr-provenance-panel.js'),
+  stat: () => import('./lr-stat.js'),
 });
 defineElement('entity-dossier', LyraEntityDossier);

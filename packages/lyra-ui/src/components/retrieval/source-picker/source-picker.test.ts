@@ -4,6 +4,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-source-picker.js';
 import type { LyraSourcePicker, LyraSourceEntry } from '../../lr-source-picker.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -1821,4 +1822,27 @@ describe('accent-insensitive search', () => {
       String.prototype.normalize = original;
     }
   });
+});
+
+it('cancels pending keyboard focus movement across a same-turn disconnect and reconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button id="outside" type="button">Outside</button>
+      <lr-source-picker .sources=${sources}></lr-source-picker>
+    </div>
+  `);
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  const el = wrapper.querySelector<LyraSourcePicker>('lr-source-picker')!;
+  const firstRow = el.shadowRoot!.querySelector<HTMLElement>('[part~="item"]')!;
+  await focusByKeyboard(firstRow);
+
+  firstRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  el.remove();
+  wrapper.append(el);
+  outside.focus();
+  await el.updateComplete;
+  await Promise.resolve();
+
+  expect(document.activeElement === outside).to.equal(true);
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });

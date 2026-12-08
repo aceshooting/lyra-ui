@@ -240,10 +240,10 @@ function toPromptQueueItem(item: CanonicalPromptQueueItem, value = item.value): 
  * @event lr-queue-change - A proposed controlled queue update. `detail: { items, reason, itemId }`.
  * @event lr-send-now - Immediate send was requested. `detail: { item }` includes the row's
  *   visible draft while editable, without applying that draft to the controlled queue.
- * @cssprop [--lr-prompt-queue-radius] - Corner radius of the item surface.
- * @cssprop [--lr-prompt-queue-bg] - Background color of the item surface.
- * @cssprop [--lr-prompt-queue-border-color] - Border color of the item surface.
- * @cssprop [--lr-prompt-queue-padding] - Inner padding of the item surface.
+ * @cssprop [--lr-prompt-queue-radius=var(--lr-radius)] - Corner radius of the item surface.
+ * @cssprop [--lr-prompt-queue-bg=var(--lr-color-surface)] - Background color of the item surface.
+ * @cssprop [--lr-prompt-queue-border-color=var(--lr-color-border-subtle)] - Border color of the item surface.
+ * @cssprop [--lr-prompt-queue-padding=var(--lr-space-xs)] - Inner padding of the item surface.
  * @csspart base - The queue wrapper.
  * @csspart heading - The queue heading; omitted when the visible label is empty.
  * @csspart list - The current page of at most 20 admitted queued prompts.

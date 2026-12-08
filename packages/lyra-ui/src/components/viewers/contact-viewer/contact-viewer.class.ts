@@ -39,6 +39,17 @@ export interface LyraContactViewerEventMap extends LyraTextViewerTargetEventMap 
   'lr-text-select': CustomEvent<TextSelectDetail>;
 }
 
+const CONTACT_TYPE_KEYS = {
+  home: 'contactViewerTypeHome',
+  work: 'contactViewerTypeWork',
+  cell: 'contactViewerTypeCell',
+  voice: 'contactViewerTypeVoice',
+  fax: 'contactViewerTypeFax',
+  internet: 'contactViewerTypeInternet',
+  pref: 'contactViewerTypePreferred',
+  preferred: 'contactViewerTypePreferred',
+} as const;
+
 class LyraContactViewerBase extends LyraElement<LyraContactViewerEventMap> {}
 
 /**
@@ -172,11 +183,11 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
     super.adoptedCallback();
     this.detached.flush();
     this.announcements.adopted();
+    this.scrollRegions.sync();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -223,20 +234,11 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   }
 
   private formatType(type: string): string {
-    const keys = {
-      home: 'contactViewerTypeHome',
-      work: 'contactViewerTypeWork',
-      cell: 'contactViewerTypeCell',
-      voice: 'contactViewerTypeVoice',
-      fax: 'contactViewerTypeFax',
-      internet: 'contactViewerTypeInternet',
-      pref: 'contactViewerTypePreferred',
-      preferred: 'contactViewerTypePreferred',
-    };
     // Own keys only: a caller TYPE such as `constructor` or `__proto__` is plain text, not a lookup.
     const normalized = type.toLowerCase();
-    const key = Object.hasOwn(keys, normalized) ? keys[normalized as keyof typeof keys] : undefined;
-    return key ? this.localize(key) : type;
+    return Object.hasOwn(CONTACT_TYPE_KEYS, normalized)
+      ? this.localize(CONTACT_TYPE_KEYS[normalized as keyof typeof CONTACT_TYPE_KEYS])
+      : type;
   }
 
   /** The caller value isolated inside the localized typed-value template, so its own direction

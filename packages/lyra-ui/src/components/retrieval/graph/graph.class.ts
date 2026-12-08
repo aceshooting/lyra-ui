@@ -654,6 +654,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private sourceInputs?: readonly unknown[];
   private sourcePageInputs?: readonly unknown[];
   private sourceBindingError?: unknown;
+  private sourceFailureInputs?: readonly unknown[];
   private sourceQuery: LyraGraphSourceQuery = EMPTY_SOURCE_QUERY;
   private sourceCenter: string | null = null;
   private sourceKeys: readonly string[] = [];
@@ -757,26 +758,29 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const epoch = this.sourceEpoch;
     try {
       if (!this.sourceMode || this.sourceComposition.profile?.empty) {
-        if (this.sourceInputs) {
+        if (this.sourceInputs || this.sourceBindingError !== undefined || this.sourceFailureInputs) {
           this.sourcePages.bind(undefined); this.sourceScene.bind(undefined);
           this.sourceInputs = undefined; this.sourcePageInputs = undefined; this.sourceModel = undefined;
-          this.sourceModelScene = undefined; this.sourceBindingError = undefined; this.sourceModelVersion++;
+          this.sourceModelScene = undefined; this.sourceBindingError = undefined; this.sourceFailureInputs = undefined; this.sourceModelVersion++;
           this.lastPositionById.clear();
         }
         return;
       }
       const source = this.graphSource!;
+      const locale = this.effectiveLocale;
+      const failureInputs = [source, epoch, locale];
+      if (this.sourceBindingError !== undefined && this.sourceFailureInputs &&
+        failureInputs.every((value, index) => value === this.sourceFailureInputs![index])) return;
       if (!source || typeof source !== 'object') throw new TypeError('Invalid graph source');
       const revision = sourceRevision(source.revision);
       const records = source.records;
       if (!records || sourceRevision(records.revision) !== revision) throw new TypeError('Invalid graph records source');
-      const locale = this.effectiveLocale;
       if (epoch !== this.sourceEpoch || source !== this.graphSource) return;
       const inputs = [source, revision, records, epoch, locale];
       const rebound = !this.sourceInputs || inputs.some((value, index) => value !== this.sourceInputs![index]);
       if (rebound) {
         this.sourceNavigation++; this.cancelCameraTween(); this.simulation?.stop();
-        this.sourceBindingError = undefined; this.sourceMissing = false; this.sourcePageInputs = undefined;
+        this.sourceBindingError = undefined; this.sourceFailureInputs = undefined; this.sourceMissing = false; this.sourcePageInputs = undefined;
         const current = () => this.sourceEpoch === epoch && this.graphSource === source && source.revision === revision && source.records === records && records.revision === revision;
         const check = () => { if (!current()) throw new Error('Graph source revoked'); };
         const wrapped: GraphSource['records'] = {
@@ -813,7 +817,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     } catch (error) {
       if (epoch === this.sourceEpoch) {
         this.sourcePages.bind(undefined); this.sourceScene.bind(undefined);
-        if (epoch === this.sourceEpoch) { this.sourceBindingError = error; this.sourceInputs = undefined; this.sourceState++; }
+        if (epoch === this.sourceEpoch) {
+          this.sourceBindingError = error;
+          this.sourceFailureInputs = [this.graphSource, epoch, this.effectiveLocale];
+          this.sourceInputs = undefined;
+          this.sourceState++;
+        }
       }
     } finally {
       this.sourceSyncing = false;
@@ -1450,6 +1459,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `'start'` handler). */
   private cameraTweenId?: number;
   private cameraTweenFrameOwner?: BrowserWindow;
+  private cameraTweenGeneration = 0;
   /** The current tween's own `resolve`, so cancellation (a superseding tween, or a real user
    *  pan/zoom gesture) settles it with `false` instead of leaving the caller's `Promise` hanging
    *  forever -- `cancelAnimationFrame()` alone stops the rAF loop but never touches the Promise. */
@@ -1801,7 +1811,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   override disconnectedCallback(): void {
     this.finishDeferredCamera(false);
     this.sourceRestoreFocus = null;
-    this.sourceNavigation++; this.sourceEpoch++; this.sourceInputs = undefined; this.sourcePageInputs = undefined;
+    this.sourceNavigation++; this.sourceEpoch++; this.sourceInputs = undefined; this.sourcePageInputs = undefined; this.sourceFailureInputs = undefined;
     super.disconnectedCallback();
     this.spatialGeneration++;
     this.layeredGeneration++;
@@ -1835,9 +1845,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.cancelCameraTween();
     this.sourceRestoreFocus = null;
     this.announcements.adopted();
-    this.sourceEpoch++; this.sourceNavigation++; this.sourceInputs = undefined;
+    this.sourceEpoch++; this.sourceNavigation++; this.sourceInputs = undefined; this.sourceFailureInputs = undefined;
     this.sourceScene.adopted(); this.sourcePages.adopted(); this.sourceState++;
     this.ensureCanvasOwnerRealm();
   }
@@ -2243,8 +2254,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   private cancelCameraTween(): void {
+    this.cameraTweenGeneration += 1;
     if (this.cameraTweenId != null) {
-      this.cameraTweenFrameOwner?.cancelAnimationFrame(this.cameraTweenId);
+      try {
+        this.cameraTweenFrameOwner?.cancelAnimationFrame(this.cameraTweenId);
+      } catch {
+        // Ignore cancellation errors if the previous window was torn down.
+      }
       this.cameraTweenId = undefined;
       this.cameraTweenFrameOwner = undefined;
     }
@@ -2289,9 +2305,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         return;
       }
       this.cancelCameraTween();
+      const generation = ++this.cameraTweenGeneration;
       this.cameraTweenResolve = resolve;
       this.isCameraTweening = true;
-      const frameOwner = this.ownerWindow;
+      const ownerDoc = this.ownerDocument;
+      const frameOwner = ownerDoc.defaultView as BrowserWindow | null;
       if (!frameOwner || !this.isConnected) {
         this.isCameraTweening = false;
         this.cameraTweenResolve = undefined;
@@ -2311,14 +2329,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       const startK = current.k as number;
       const startX = current.x as number;
       const startY = current.y as number;
+      const scheduleStep = (): void => {
+        try {
+          this.cameraTweenFrameOwner = frameOwner;
+          this.cameraTweenId = frameOwner.requestAnimationFrame(step);
+        } catch {
+          this.cancelCameraTween();
+        }
+      };
       const step = (now: number): void => {
-        if (this.cameraTweenResolve !== resolve) return;
-        if (!this.isConnected || this.ownerWindow !== frameOwner) {
-          this.cameraTweenId = undefined;
-          this.cameraTweenFrameOwner = undefined;
-          this.isCameraTweening = false;
-          this.cameraTweenResolve = undefined;
-          resolve(false);
+        if (generation !== this.cameraTweenGeneration || this.cameraTweenResolve !== resolve) return;
+        if (!this.isConnected || this.ownerDocument !== ownerDoc || this.ownerWindow !== frameOwner) {
+          this.cancelCameraTween();
           return;
         }
         const t = !prefersReducedMotion(this) && duration > 0 ? Math.min(1, (now - start) / duration) : 1;
@@ -2333,8 +2355,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           ).scale(startK + (targetK - startK) * t)
         );
         if (t < 1) {
-          this.cameraTweenFrameOwner = frameOwner;
-          this.cameraTweenId = frameOwner.requestAnimationFrame(step);
+          scheduleStep();
         } else {
           this.cameraTweenId = undefined;
           this.cameraTweenFrameOwner = undefined;
@@ -2343,9 +2364,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           resolve(true);
         }
       };
-      // A raw frame, not an owned one: a realm change must still run step() so it settles false.
-      this.cameraTweenFrameOwner = frameOwner;
-      this.cameraTweenId = frameOwner.requestAnimationFrame(step);
+      // Keep the frame owner paired with generation and document checks so disconnect, adoption,
+      // or a detached realm always settles the caller's promise cleanly instead of hanging.
+      scheduleStep();
     });
   }
 

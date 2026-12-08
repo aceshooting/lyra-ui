@@ -89,7 +89,11 @@ it('honors top-k and emits the full selected set/chunk pair', async () => {
   expect(el.shadowRoot!.querySelectorAll('[part="chunk"]').length).to.equal(2);
   const pending = oneEvent(el, 'lr-chunk-select');
   (el.shadowRoot!.querySelector('[part="chunk"]') as HTMLButtonElement).click();
-  expect((await pending).detail).to.deep.equal({
+  const detail = (await pending).detail;
+  const typedChunkId: string = detail.chunkId;
+  const typedSourceId: string = detail.sourceId;
+  expect([typedChunkId, typedSourceId]).to.deep.equal([sets[0]!.chunks[1]!.id, sets[0]!.chunks[1]!.source.id]);
+  expect(detail).to.deep.equal({
     setId: 'baseline',
     chunk: sets[0]!.chunks[1],
     chunkId: sets[0]!.chunks[1]!.id,

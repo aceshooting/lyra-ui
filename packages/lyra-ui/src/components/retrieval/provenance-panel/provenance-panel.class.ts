@@ -38,6 +38,7 @@ export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -248,8 +249,13 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
     this.relationshipFocus = captureComposedFocusRepair(row, control);
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'provenance-panel');
     const repair = this.relationshipFocus;
     this.relationshipFocus = null;
     if (repair?.candidate.isConnected) applyComposedFocusRepair(repair);

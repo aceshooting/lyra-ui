@@ -76,8 +76,18 @@ it('shrinks in a narrow flex row and renders the section limit as a quiet note',
   const el = wrapper.querySelector<LyraProvenancePanel>('lr-provenance-panel')!;
   await el.updateComplete;
   expect(getComputedStyle(el).minInlineSize).to.equal('0px');
+  for (const selector of ['[part="base"]', '[part="section"]', '[part="body"]']) {
+    expect(getComputedStyle(el.shadowRoot!.querySelector(selector)!).minInlineSize).to.equal('0px');
+  }
   const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
-  const quiet = getComputedStyle(el.shadowRoot!.querySelector('[part="count"]')!).color;
+  const count = el.shadowRoot!.querySelector<HTMLElement>('[part="count"]')!;
+  expect(getComputedStyle(count).flexShrink).to.equal('0');
+  const quiet = getComputedStyle(count).color;
   expect(getComputedStyle(limit).marginBlockStart).to.equal('0px');
   expect(getComputedStyle(limit).color).to.equal(quiet);
+
+  el.strings = { provenanceEntities: 'E'.repeat(120) };
+  await el.updateComplete;
+  const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+  expect(header.scrollWidth).to.be.at.most(header.clientWidth + 1);
 });

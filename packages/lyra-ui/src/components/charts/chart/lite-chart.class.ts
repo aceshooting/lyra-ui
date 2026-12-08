@@ -700,7 +700,7 @@ export interface LyraLiteChartEventMap {
  * @cssprop [--lr-chart-color-7=var(--lr-color-chart-7)] - Seventh series color.
  * @cssprop [--lr-chart-color-8=var(--lr-color-chart-8)] - Eighth series color.
  * @cssprop [--lr-lite-chart-selected-outline-color=var(--lr-color-brand)] - Stroke for a bar/point whose category index is in `selectedIndices`.
- * @cssprop [--lr-lite-chart-selected-outline-width=var(--lr-size-2px)] - Stroke width for a bar/point whose category index is in `selectedIndices`.
+ * @cssprop [--lr-lite-chart-selected-outline-width=var(--lr-border-width-medium)] - Stroke width for a bar/point whose category index is in `selectedIndices`.
  * @cssprop [--lr-chart-pattern-step=var(--lr-space-2xs)] - Tile size of the texture painted on
  *   `[part='legend-swatch']` while `forced-colors: active` matches, where the eight-color series
  *   ramp collapses onto a repeating system-color cycle and the texture becomes the only channel

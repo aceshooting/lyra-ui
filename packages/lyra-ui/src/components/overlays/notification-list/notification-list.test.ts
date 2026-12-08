@@ -22,6 +22,9 @@ describe('lr-notification-list', () => {
     expect(host.shadowRoot!.querySelector('[part="label"]')!.textContent).to.equal('Notifications');
     expect(host.shadowRoot!.querySelector('[part="empty"]')!.textContent).to.equal('No notifications.');
     expect(host.shadowRoot!.querySelectorAll('[data-read-all]').length).to.equal(0);
+    expect(customElements.get('lr-button')).to.equal(undefined);
+    expect(customElements.get('lr-badge')).to.equal(undefined);
+    expect(customElements.get('lr-relative-time')).to.equal(undefined);
     await expect(host).to.be.accessible();
   });
 
@@ -188,6 +191,7 @@ describe('lr-notification-list', () => {
       <lr-notification-list .items=${items}></lr-notification-list>
     </div>`);
     const host = wrapper.querySelector('lr-notification-list')!;
+    await host.updateComplete;
     const link = action(host, '[data-open]');
     const click = () => new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
     const requests: string[] = [];
@@ -247,6 +251,7 @@ describe('lr-notification-list', () => {
       ></lr-notification-list>
     </div>`);
     const host = wrapper.querySelector('lr-notification-list')!;
+    await host.updateComplete;
     const root = host.shadowRoot!;
     expect(root.querySelector('[part="unread-marker"]')!.textContent).to.equal('غير مقروء');
     const panel = root.querySelector<HTMLElement>('[part="base"]')!;

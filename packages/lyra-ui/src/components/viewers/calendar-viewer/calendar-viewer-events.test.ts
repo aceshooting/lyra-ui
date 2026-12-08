@@ -149,13 +149,19 @@ describe('lr-calendar-viewer plain events', () => {
     expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('Failed to load document.');
   });
 
-  it('snapshots the supplied records at assignment', async () => {
+  it('snapshots the supplied records synchronously at assignment before updateComplete', async () => {
+    const el = await fixture<LyraCalendarViewer>(html`<lr-calendar-viewer></lr-calendar-viewer>`);
     const records = [{ title: 'Original', start: '2026-07-14T10:00:00Z' }];
-    const el = await withEvents(records);
+    el.events = records;
+    // Mutate both the record object and the source array synchronously before Lit updates.
     records[0]!.title = 'Mutated';
-    el.requestUpdate();
+    records.push({ title: 'Extra', start: '2026-07-15T10:00:00Z' });
     await el.updateComplete;
+    await waitUntil(() => summaries(el).length === 1);
     expect(summaries(el)).to.deep.equal(['Original']);
+    expect(Object.isFrozen(el.events)).to.equal(true);
+    expect(Object.isFrozen(el.events?.[0])).to.equal(true);
+    expect(el.events?.map(item => item.title)).to.deep.equal(['Original']);
   });
 
   it('isolates supplied text under RTL and is accessible', async () => {

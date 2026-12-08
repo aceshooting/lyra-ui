@@ -5,6 +5,7 @@ import {
   type OwnerFetchTarget,
 } from '../../../internal/resource-loader.js';
 import { BoundedResourceCache, type ResourceCacheLease } from '../../../internal/safe-resource-cache.js';
+import { isSvgElement } from '../../../internal/dom-guards.js';
 import { isLocalSvgFragment, isUnsafeSvgPresentationValue } from '../../../internal/safe-svg.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
@@ -89,44 +90,48 @@ export function acquireSanitizedIconResource(target: OwnerFetchTarget): Resource
       if (isAbortError(error)) throw error;
       throw new IconResourceError(isResourceLimitError(error) ? 'too-large' : 'load', error);
     }
-    return sanitizeIconMarkup(raw);
+    return sanitizeIconMarkup(raw, target.view.document);
   });
 }
 
 /** Applies the response byte cap to a bundled document before using the shared sanitizer. */
-async function sanitizeInlineIconResource(raw: string): Promise<SVGSVGElement | null> {
+async function sanitizeInlineIconResource(raw: string, ownerDocument: Document): Promise<SVGSVGElement | null> {
   if (raw.length > MAX_ICON_BYTES || new TextEncoder().encode(raw).byteLength > MAX_ICON_BYTES) {
     throw new IconResourceError('too-large');
   }
-  return sanitizeIconMarkup(raw);
+  return sanitizeIconMarkup(raw, ownerDocument);
 }
 
 /**
  * Acquires the canonical sanitized node of a bundled SVG document. Identical markup shares one
  * byte-capped sanitizer pass; as with fetched icons, callers clone the node before changing it.
  */
-export function acquireSanitizedInlineIconResource(raw: string): ResourceCacheLease<SVGSVGElement | null> {
-  return inlineResources.acquire(raw, () => sanitizeInlineIconResource(raw));
+export function acquireSanitizedInlineIconResource(
+  raw: string,
+  ownerDocument: Document = document,
+): ResourceCacheLease<SVGSVGElement | null> {
+  return inlineResources.acquire(raw, () => sanitizeInlineIconResource(raw, ownerDocument));
 }
 
-async function sanitizeIconMarkup(raw: string): Promise<SVGSVGElement | null> {
+async function sanitizeIconMarkup(raw: string, ownerDocument: Document): Promise<SVGSVGElement | null> {
   if (raw.trim() === '') return null;
   const sanitizer = await loadDompurify();
   if (!sanitizer) throw new IconResourceError('sanitizer');
   let fragment: DocumentFragment;
   try {
-    fragment = sanitizePassiveMarkupFragment(sanitizer, raw, document, 'passive-svg');
+    fragment = sanitizePassiveMarkupFragment(sanitizer, raw, ownerDocument, 'passive-svg');
   } catch (error) {
     // Excessive <use> fan-out is a size limit, reported like an oversized response.
     if (isResourceLimitError(error)) throw new IconResourceError('too-large', error);
     throw error;
   }
   const node = fragment.firstElementChild;
-  if (!(node instanceof SVGSVGElement)) {
+  if (!isSvgElement(node) || node.localName !== 'svg') {
     throw new IconResourceError('load', new Error('resource is not an SVG document'));
   }
-  stripExternalResourceSinks(node);
-  return node;
+  const svgNode = node as SVGSVGElement;
+  stripExternalResourceSinks(svgNode);
+  return svgNode;
 }
 
 /** @internal Test isolation for the process-wide canonical SVG cache. */

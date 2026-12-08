@@ -61,22 +61,31 @@ export function attachMentionTrigger(field: LyraMentionField, popover: LyraMenti
     popover.query = query;
     popover.open = true;
   };
-  const current = () => {
+  const sessionValid = () => {
     const control = native();
-    return session && control === session.control && field.isConnected && popover.isConnected &&
+    return Boolean(
+      session && control === session.control && field.isConnected && popover.isConnected &&
       popover.open && popover.anchor === control && editable(control) && !composing &&
-      field.value === session.value && control.value === session.value &&
-      control.selectionStart === session.to && control.selectionEnd === session.to && ownsFocus();
+      field.value === session.value && control.value === session.value && ownsFocus(),
+    );
   };
+  const current = () =>
+    Boolean(
+      session && sessionValid() &&
+      session.control.selectionStart === session.to && session.control.selectionEnd === session.to,
+    );
   const complete = (label: string) => {
     if (!session || !current()) return;
-    const { control, from, to } = session;
+    const expected = session;
+    const { control, from, to } = expected;
     const text = label + closing;
     if (control.maxLength >= 0 && control.value.length - (to - from) + text.length > control.maxLength) return;
     inserting = true;
     try {
       control.focus({ preventScroll: true });
-      if (!current()) return;
+      // Refocusing a single-line input can select all or move the caret in some engines; re-verify
+      // session identity, connection, editability, value and focus before restoring the range.
+      if (session !== expected || !sessionValid() || activeFocusFromHost(field) !== control) return;
       control.setSelectionRange(from, to);
       if (!control.ownerDocument.execCommand?.('insertText', false, text)) {
         control.setRangeText(text, from, to, 'end');

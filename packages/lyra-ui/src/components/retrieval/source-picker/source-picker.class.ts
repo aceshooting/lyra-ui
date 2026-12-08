@@ -16,6 +16,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { styles } from './source-picker.styles.js';
@@ -250,9 +251,21 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.pendingFocusIndex = undefined;
+    this.focusedChrome = undefined;
+    this.keyboardFocusGeneration += 1;
     this.isMounting = true;
     this.lastFilterAnnouncement = '';
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcementSink.adopted();
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   /** Builds a bounded, acyclic, nonblank first-id-wins tree once per `sources` identity. */
@@ -497,6 +510,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'source-picker');
     const pending = this.pendingFocusIndex;
     if (pending !== undefined) {
       this.pendingFocusIndex = undefined;

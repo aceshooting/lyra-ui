@@ -10,6 +10,10 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-s);
+    min-inline-size: 0;
+  }
+  [part='section'] {
+    min-inline-size: 0;
   }
   [part='header'] {
     display: flex;
@@ -38,6 +42,10 @@ export const styles = css`
   [part='header']:focus-visible {
     ${focusRingInset}
   }
+  [part='header'] > span:not([part]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   ${disclosureChevron({
     glyph: "[part='toggle']",
     expanded: "[aria-expanded='true'] > [part='toggle']",
@@ -47,8 +55,10 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
+    min-inline-size: 0;
   }
   [part='count'] {
+    flex-shrink: 0;
     color: var(--lr-color-text-quiet);
     font-weight: var(--lr-font-weight-medium);
   }
@@ -56,6 +66,7 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-s);
+    min-inline-size: 0;
     padding-block-start: var(--lr-space-xs);
   }
   [part='body'][hidden] {

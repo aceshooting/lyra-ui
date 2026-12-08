@@ -1880,6 +1880,7 @@ describe('active-option row cssprop indirection', () => {
     // Row 0 is pre-highlighted on open (see the class doc comment on activeIndex).
     const active = el.shadowRoot!.querySelector('[part="option"][data-active]') as HTMLElement;
     expect(el.shadowRoot!.querySelectorAll('[part="option"][data-active]').length).to.equal(1);
+    await waitUntil(() => getComputedStyle(active).backgroundColor === 'rgb(10, 20, 30)');
     expect(getComputedStyle(active).backgroundColor).to.equal('rgb(10, 20, 30)');
   });
 
@@ -1911,6 +1912,7 @@ describe('active-option row cssprop indirection', () => {
     // Row 0 is pre-highlighted on open (see the class doc comment on activeIndex), which sets both
     // aria-selected="true" and data-active from the same boolean.
     const active = el.shadowRoot!.querySelector('[part="option"][aria-selected="true"]') as HTMLElement;
+    await waitUntil(() => getComputedStyle(active).color === 'rgb(10, 20, 30)');
     expect(getComputedStyle(active).color).to.equal('rgb(10, 20, 30)');
   });
 

@@ -221,7 +221,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.visitedTabs.size > 0) ensureLazyChildren(this, 'entity-dossier');
+    if (this.visitedTabs.size > 0 || isRecord(this.confidence)) ensureLazyChildren(this, 'entity-dossier');
   }
 
   protected override getUpdateComplete(): Promise<boolean> {

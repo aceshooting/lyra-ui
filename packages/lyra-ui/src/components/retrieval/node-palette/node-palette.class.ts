@@ -418,6 +418,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   /** Enabled items in the order represented by the currently committed item elements. */
   private lastRenderedRovingList: CanonicalPaletteItem[] = [];
   private pendingFocusIndex: number | null = null;
+  private connectionGeneration = 0;
 
   private itemElements(): HTMLElement[] {
     return Array.from(
@@ -461,6 +462,8 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.connectionGeneration += 1;
+    this.pendingFocusIndex = null;
     this.pendingReorder = undefined;
     this.announcer.cancel();
     this.liveText = '';
@@ -472,6 +475,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.connectionGeneration += 1;
     this.announcementSink.adopted();
     const ownerWindow = this.ownerDocument.defaultView;
     if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
@@ -579,7 +583,9 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   };
 
   private focusItem(index: number): void {
+    const generation = this.connectionGeneration;
     void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.connectionGeneration) return;
       this.itemElements()[index]?.focus();
     });
   }
@@ -698,8 +704,10 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     // A discrete, user-initiated action, so it bypasses the result-count throttle window rather
     // than collapsing into it -- but only once this update has settled: a forced flush from inside
     // updated() writes the mirrored live text mid-cycle and schedules a second update.
+    const generation = this.connectionGeneration;
     void this.updateComplete.then(() => {
-      if (this.isConnected) this.announcer.announce(text, { force: true });
+      if (!this.isConnected || generation !== this.connectionGeneration) return;
+      this.announcer.announce(text, { force: true });
     });
   }
 

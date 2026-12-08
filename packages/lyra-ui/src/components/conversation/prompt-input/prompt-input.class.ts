@@ -209,7 +209,7 @@ type LyraPromptInputCustomEventName = Exclude<
  * @csspart start - The composer's `start` attachment control, or its default attachment trigger.
  * @csspart chips - The attachment-chip tray.
  * @csspart footer - The footer slot.
- * @cssprop [--lr-prompt-input-control-width=--lr-size-12rem] - Preferred width of each generated
+ * @cssprop [--lr-prompt-input-control-width=var(--lr-size-12rem)] - Preferred width of each generated
  *   model, voice, and source control before wrapping.
  * @status stable
  * @since 7.0.0

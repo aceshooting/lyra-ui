@@ -1557,3 +1557,66 @@ it('paints the configured hover fill on its item', async () => {
   await hoverUntilMatched(button, 'hover the control');
   await waitUntil(() => getComputedStyle(button).backgroundColor === 'rgb(32, 74, 96)', 'configured control hover fill');
 });
+
+describe('connection generation guards across disconnect and reconnect', () => {
+  it('aborts pending focusItem callbacks after a same-turn disconnect and reconnect', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="outside" type="button">Outside</button>
+        <lr-node-palette .items=${items}></lr-node-palette>
+      </div>
+    `);
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const el = wrapper.querySelector<LyraNodePalette>('lr-node-palette')!;
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
+    await focusByKeyboard(search);
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    el.remove();
+    wrapper.append(el);
+    outside.focus();
+    await el.updateComplete;
+    await Promise.resolve();
+
+    expect(document.activeElement === outside).to.equal(true);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('aborts pending reorder confirmation announcements after a same-turn disconnect and reconnect', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div><lr-node-palette reorderable .items=${items}></lr-node-palette></div>
+    `);
+    const el = wrapper.querySelector<LyraNodePalette>('lr-node-palette')!;
+    const first = el.shadowRoot!.querySelector<HTMLElement>('[part="item"]')!;
+    await focusByKeyboard(first);
+
+    const pending = oneEvent(el, 'lr-reorder');
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true, cancelable: true }));
+    const { fromIndex, toIndex } = ((await pending) as CustomEvent<{ fromIndex: number; toIndex: number }>).detail;
+    const reordered = [...items];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved!);
+
+    const before = sinkTexts().length;
+    el.items = reordered;
+    const originalUpdated = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'updated')!.value as (
+      this: LyraNodePalette,
+      changed: Map<PropertyKey, unknown>,
+    ) => void;
+    let reconnected = false;
+    (el as unknown as { updated: (changed: Map<PropertyKey, unknown>) => void }).updated = function (changed) {
+      originalUpdated.call(el, changed);
+      if (!reconnected) {
+        reconnected = true;
+        el.remove();
+        wrapper.append(el);
+      }
+    };
+    await el.updateComplete;
+    await Promise.resolve();
+
+    expect(reconnected).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="live-region"]')?.textContent?.trim()).to.equal('');
+    expect(sinkTexts().slice(before).some((text) => text.includes('Moved'))).to.equal(false);
+  });
+});

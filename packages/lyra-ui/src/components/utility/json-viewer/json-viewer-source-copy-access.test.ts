@@ -41,20 +41,42 @@ describe('lr-json-viewer copy affordance over a provider source', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="toolbar"] [part="copy-button"]').length).to.equal(1);
   });
 
-  it('lets Escape from a source copy button reach enclosing overlays and names the source tree JSON', async () => {
+  it('lets toolbar keys propagate, keeps row copy buttons out of tab order with roving keyboard routing, and names the source tree JSON', async () => {
     const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .treeSource=${sourceWith('function')}></lr-json-viewer>`);
     await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="toolbar"] [part="copy-button"]')), 'toolbar copy mounts');
-    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!;
-    const keys: string[] = [];
-    const listener = (event: Event) => keys.push((event as KeyboardEvent).key);
-    document.addEventListener('keydown', listener);
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part~="source-row"] [part="copy-button"]')), 'row copy mounts');
+    const toolbarButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!;
+    const rowEl = el.shadowRoot!.querySelector<HTMLElement>('[part~="source-row"]')!;
+    const rowButton = rowEl.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+    expect(toolbarButton.hasAttribute('tabindex')).to.equal(false);
+    expect(rowButton.getAttribute('tabindex')).to.equal('-1');
+
+    const toolbarKeys: string[] = [];
+    const rowKeys: string[] = [];
+    const onDocKey = (event: Event) => {
+      const key = (event as KeyboardEvent).key;
+      const target = event.composedPath()[0];
+      if (target === toolbarButton) toolbarKeys.push(key);
+      if (target === rowButton) rowKeys.push(key);
+    };
+    document.addEventListener('keydown', onDocKey);
     try {
-      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
-      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+      toolbarButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      toolbarButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+      rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+      rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
     } finally {
-      document.removeEventListener('keydown', listener);
+      document.removeEventListener('keydown', onDocKey);
     }
-    expect(keys).to.deep.equal(['Escape']);
+    expect(toolbarKeys).to.deep.equal(['Escape', 'Enter']);
+    expect(rowKeys).to.deep.equal(['Escape']);
     expect(el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-label')).to.equal('JSON');
+
+    rowEl.focus();
+    rowEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    expect(el.shadowRoot!.activeElement === rowButton).to.equal(true);
+    rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true }));
+    expect(el.shadowRoot!.activeElement === rowEl).to.equal(true);
   });
 });

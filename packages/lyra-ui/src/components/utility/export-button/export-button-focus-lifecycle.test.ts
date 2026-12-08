@@ -119,6 +119,15 @@ describe('lr-export-button focus and lifecycle', () => {
     expect([el.rows === rows, el.columns === columns, el.formats === formats]).to.deep.equal([true, true, true]);
   });
 
+  it('snapshots new rows and columns without scheduling redundant renders', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button filename="report"></lr-export-button>`);
+    el.rows = [{ id: '1', label: 'Alpha' }];
+    el.columns = [{ key: 'id', label: 'ID' }];
+    expect(el.isUpdatePending).to.equal(false);
+    expect(el.rows).to.deep.equal([{ id: '1', label: 'Alpha' }]);
+    expect(el.columns).to.deep.equal([{ key: 'id', label: 'ID' }]);
+  });
+
   it('gives a failed trigger visible hover feedback', async () => {
     const el = await fixture<LyraExportButton>(html`<lr-export-button
       .formats=${['json']} .getRows=${() => { throw new Error('Rows unavailable'); }}></lr-export-button>`);

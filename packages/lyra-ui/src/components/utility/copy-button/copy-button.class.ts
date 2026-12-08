@@ -284,16 +284,25 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   }
 
   private hostRelationshipLeases: Array<{ update(target: HTMLElement | null): void; release(): void }> = [];
+  private relationshipSyncGeneration = 0;
 
   /** Projects the host's own `aria-describedby`/`aria-labelledby` onto the inner native button. */
   private syncHostRelationships(): void {
+    const generation = ++this.relationshipSyncGeneration;
     const iconButton = this.buttonEl;
     if (!iconButton) {
       this.releaseHostRelationships();
       return;
     }
     void iconButton.updateComplete.then(() => {
-      if (!this.isConnected || !iconButton.isConnected || iconButton.getRootNode() !== this.renderRoot) return;
+      if (
+        generation !== this.relationshipSyncGeneration ||
+        !this.isConnected ||
+        !iconButton.isConnected ||
+        iconButton.getRootNode() !== this.renderRoot
+      ) {
+        return;
+      }
       const target = iconButton.control;
       if (this.hostRelationshipLeases.length === 0) {
         this.hostRelationshipLeases = [
@@ -307,6 +316,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   }
 
   private releaseHostRelationships(): void {
+    this.relationshipSyncGeneration += 1;
     for (const lease of this.hostRelationshipLeases) lease.release();
     this.hostRelationshipLeases = [];
   }
@@ -363,6 +373,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   override adoptedCallback(): void {
     this.toolbarAction.releaseTabIndex?.();
+    this.releaseHostRelationships();
     super.adoptedCallback();
     this.sink.adopted();
     // Adoption may occur while already disconnected, so defensively retire old-realm resources

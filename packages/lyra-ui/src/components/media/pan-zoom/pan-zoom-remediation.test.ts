@@ -204,24 +204,40 @@ it('returns the viewport to its origin immediately even under smooth scrolling',
   expect([viewport.scrollLeft, viewport.scrollTop]).to.deep.equal([0, 0]);
 });
 
-it('fires no zoom change when an out-of-range zoom is synced to the same rendered scale', async () => {
+it('clamps stored and reflected zoom into bounds without firing spurious zoom changes', async () => {
+  const wide = await fixture<LyraPanZoom>(html`<lr-pan-zoom zoom="6" max-zoom="8"></lr-pan-zoom>`);
+  expect(wide.zoom).to.equal(6);
+  expect(wide.getAttribute('zoom')).to.equal('6');
+  wide.maxZoom = 3;
+  await wide.updateComplete;
+  expect(wide.zoom).to.equal(3);
+  expect(wide.getAttribute('zoom')).to.equal('3');
+
   const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
   const changes: number[] = [];
   el.addEventListener('lr-zoom-change', event => { changes.push(event.detail.zoom); });
   el.zoom = 99;
   await el.updateComplete;
+  expect(el.zoom).to.equal(4);
+  expect(el.getAttribute('zoom')).to.equal('4');
   el.zoomTo(4);
   await el.updateComplete;
   expect(el.getAttribute('zoom')).to.equal('4');
   el.minZoom = 2;
   el.zoom = 1;
   await el.updateComplete;
+  expect(el.zoom).to.equal(2);
+  expect(el.getAttribute('zoom')).to.equal('2');
   el.resetZoom();
   await el.updateComplete;
   expect(changes).to.deep.equal([]);
   el.zoomIn();
   await el.updateComplete;
   expect(changes).to.deep.equal([2.25]);
+  el.zoom = Number.NaN;
+  await el.updateComplete;
+  expect(el.zoom).to.equal(2);
+  expect(el.getAttribute('zoom')).to.equal('2');
 });
 
 it('keeps the load-failure message at text size and wrapped inside a narrow zoomed viewport', async () => {

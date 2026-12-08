@@ -9,6 +9,7 @@ import { collectionSupport, getCollectionDateTime } from '../../../internal/coll
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { resolveDateSource } from '../../../internal/locale-date.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -132,6 +133,15 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     } else if (item?.read && active.hasAttribute('data-read-one')) {
       repairComposedFocus(active, [row?.querySelector<HTMLElement>('[data-open]'), heading]);
     }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   private requestRead(id?: string): void {

@@ -144,3 +144,42 @@ it('opens and completes in a native text field embedded in a closed application 
     expect(root.activeElement === field).to.equal(true);
   } finally { dispose(); }
 });
+
+it('commits the mention even when refocusing a single-line input selects all text', async () => {
+  const box = await fixture<HTMLElement>(html`<section><input><lr-mention-popover></lr-mention-popover></section>`);
+  const field = box.querySelector('input')!;
+  const popover = box.querySelector('lr-mention-popover')!;
+  const dispose = attachMentionTrigger(field, popover, options);
+  try {
+    await focusByKeyboard(field);
+    notifyInput(field, 'Hi @Al there', 6);
+    await popover.updateComplete;
+    field.addEventListener('focus', () => {
+      field.setSelectionRange(0, field.value.length);
+    });
+    expect(await popover.focusActiveOption()).to.equal(true);
+    key(popover.shadowRoot!.activeElement!, 'Enter');
+    expect(field.value).to.equal('Hi @Alba there');
+    expect(field.selectionStart).to.equal(8);
+  } finally {
+    dispose();
+  }
+});
+
+it('does not emit lr-mention-close when an open popover is moved in the same task', async () => {
+  const box = await fixture<HTMLElement>(html`<div><button>Anchor</button><lr-mention-popover></lr-mention-popover></div>`);
+  const anchor = box.querySelector('button')!;
+  const popover = box.querySelector('lr-mention-popover')!;
+  popover.anchor = anchor;
+  popover.items = items;
+  popover.open = true;
+  await popover.updateComplete;
+  let closes = 0;
+  popover.addEventListener('lr-mention-close', () => { closes += 1; });
+  popover.remove();
+  box.append(popover);
+  await popover.updateComplete;
+  await Promise.resolve();
+  expect(popover.open).to.equal(false);
+  expect(closes).to.equal(0);
+});

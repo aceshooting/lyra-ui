@@ -1,4 +1,5 @@
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent } from "@open-wc/testing";
@@ -1342,17 +1343,51 @@ describe('lr-retrieval-trace containment and forwarding', () => {
     expect(inspector.strings.showMore).to.equal('Afficher plus');
   });
 
-  it('marks the active evidence row under forced colors', async () => {
+  it('marks the active evidence row with Highlight under forced colors in both card and plain frames', async () => {
     const { setForcedColors } = await import('../../../../test/wtr-media.js');
-    const el = await fixture<LyraRetrievalTrace>(html`<lr-retrieval-trace .stages=${STAGES} active-stage-id="rewrite"></lr-retrieval-trace>`);
-    const row = el.shadowRoot!.querySelector<HTMLElement>('[part="evidence-row"][data-active]')!;
-    expect(getComputedStyle(row).outlineStyle).to.equal('none');
+    const card = await fixture<LyraRetrievalTrace>(html`<lr-retrieval-trace .stages=${STAGES} active-stage-id="rewrite"></lr-retrieval-trace>`);
+    const plain = await fixture<LyraRetrievalTrace>(html`<lr-retrieval-trace frame="plain" .stages=${STAGES} active-stage-id="rewrite"></lr-retrieval-trace>`);
+    const cardRow = card.shadowRoot!.querySelector<HTMLElement>('[part="evidence-row"][data-active]')!;
+    const plainRow = plain.shadowRoot!.querySelector<HTMLElement>('[part="evidence-row"][data-active]')!;
+    expect(getComputedStyle(cardRow).outlineStyle).to.equal('none');
+    expect(getComputedStyle(plainRow).outlineStyle).to.equal('solid');
     try {
       await setForcedColors('active');
-      expect(getComputedStyle(row).outlineStyle).to.equal('solid');
+      const cardStyle = getComputedStyle(cardRow);
+      const plainStyle = getComputedStyle(plainRow);
+      expect(cardStyle.outlineStyle).to.equal('solid');
+      expect(plainStyle.outlineStyle).to.equal('solid');
+      expect(plainStyle.outlineColor).to.equal(cardStyle.outlineColor);
     } finally {
       await setForcedColors('none');
     }
+  });
+
+  it('discloses stages snapshot truncation with a localized limit notice', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-retrieval-trace', 'stages'));
+    const truncated: RetrievalStage[] = [
+      STAGES[0]!,
+      {
+        id: 'oversized',
+        kind: 'embed',
+        startMs: 40,
+        endMs: 70,
+        status: 'success',
+        evidence: { metadata: { values: new Array(10_001).fill(0) } },
+      },
+    ];
+    const el = await fixture<LyraRetrievalTrace>(html`<lr-retrieval-trace .stages=${truncated}></lr-retrieval-trace>`);
+    const notice = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]');
+    expect(notice?.getAttribute('role')).to.equal('note');
+    expect(notice?.textContent).to.equal('Only the first 1 items are shown.');
+
+    el.strings = { treeLimit: 'First {count} stages kept.' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('First 1 stages kept.');
+
+    el.stages = STAGES;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
   });
 
   it('keeps a long unbroken metadata key beside its value', async () => {

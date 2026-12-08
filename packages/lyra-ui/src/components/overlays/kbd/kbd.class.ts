@@ -72,10 +72,9 @@ function isEffectivePlatform(value: string | null): value is EffectiveKbdPlatfor
  * `keys`-driven rendering. Leave empty to use `keys`.
  * @csspart base - The chip's root element.
  * @csspart key - Each rendered key cap (one per token in `keys`).
- * @cssprop --lr-kbd-key-bg - Key background. Unset, the key uses `--lr-color-surface`.
- * @cssprop --lr-kbd-key-color - Key text color. Unset, the key uses `--lr-color-text`.
- * @cssprop --lr-kbd-key-border-color - Key edge and inset shadow color. Unset, the key uses
- *   `--lr-color-border-subtle`.
+ * @cssprop [--lr-kbd-key-bg=var(--lr-color-surface)] - Key background.
+ * @cssprop [--lr-kbd-key-color=var(--lr-color-text)] - Key text color.
+ * @cssprop [--lr-kbd-key-border-color=var(--lr-color-border-subtle)] - Key edge and inset shadow color.
  * @status stable
  * @since 4.0.0
  */

@@ -192,6 +192,12 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.connectionGeneration += 1;
+    this.errorAnnouncementSink.adopted();
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }

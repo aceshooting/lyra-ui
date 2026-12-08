@@ -892,4 +892,49 @@ describe('ZIP64 extra-field bounds', () => {
       expect(names).to.deep.equal(['document.xml']);
     }
   });
+
+  it('accepts a valid 28-byte ZIP64 extra field with matching header offset and rejects a mismatched header offset', async () => {
+    const first = await zipEntry('first.xml', '<a/>');
+    const second = await zipEntry('second.xml', '<b/>');
+    const localFirst = localRecord(first);
+    const localSecond = localRecord(second);
+    const secondOffset = localFirst.length;
+
+    const makeZip64 = (headerOffset: number, byteLength: number): Uint8Array => {
+      const payload = new Uint8Array(byteLength);
+      const view = new DataView(payload.buffer);
+      view.setUint32(0, second.uncompressedSize, true);
+      view.setUint32(8, second.compressedSize, true);
+      view.setUint32(16, headerOffset, true);
+      return extraField(0x0001, payload);
+    };
+
+    const validCentral = concatBytes(
+      centralRecord(first, 0),
+      centralRecord(second, secondOffset, { extra: makeZip64(secondOffset, 28) }),
+    );
+    const validSource = toArrayBuffer(concatBytes(
+      localFirst,
+      localSecond,
+      validCentral,
+      endRecord({ records: 2, directorySize: validCentral.length, directoryOffset: localFirst.length + localSecond.length }),
+    ));
+    const parsed = assertZipArchiveMetadataWithinLimits(validSource, options);
+    expect(parsed?.entries.map(item => item.name)).to.deep.equal(['first.xml', 'second.xml']);
+
+    const badCentral = concatBytes(
+      centralRecord(first, 0),
+      centralRecord(second, secondOffset, { extra: makeZip64(secondOffset + 16, 24) }),
+    );
+    const badSource = toArrayBuffer(concatBytes(
+      localFirst,
+      localSecond,
+      badCentral,
+      endRecord({ records: 2, directorySize: badCentral.length, directoryOffset: localFirst.length + localSecond.length }),
+    ));
+    expect(() => assertZipArchiveMetadataWithinLimits(badSource, options)).to.throw(
+      LyraResourceLimitError,
+      /malformed or uses ZIP64/,
+    );
+  });
 });

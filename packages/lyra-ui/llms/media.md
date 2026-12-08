@@ -4419,7 +4419,9 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 **Properties:**
 
 - `zoom: number = 1` (reflected), `minZoom: number = 0.5`, `maxZoom: number = 4`, and
-  `zoomStep: number = 0.25` — bounded, finite zoom configuration. Lyra anchored overlays opened in
+  `zoomStep: number = 0.25` — bounded, finite zoom configuration. Out-of-range and non-finite `zoom`
+  writes clamp into `[minZoom, maxZoom]` on update, so both the property and reflected attribute
+  read back the active bounded scale. Lyra anchored overlays opened in
   zoomed content (dropdowns, tooltips, popovers, selects) align with their trigger at any zoom, with
   either strategy, and render at UI scale rather than at the content's zoom
 - `src: string = ''` and `alt: string = ''` — optional safe image source. A rejected URL is treated
@@ -4640,7 +4642,7 @@ specifically while the compact density and `thumbnail-only` together actually hi
 for an image-mime attachment — reduced from the compact padding above, since the lone thumbnail no
 longer needs inline padding sized for a text row that isn't rendering. It has no effect for a
 non-image chip, where `[part='meta']` stays visible and the ordinary compact padding still applies.
-Plus shared tokens `--lr-space-xs`, `--lr-space-s`,
+Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
 `--lr-radius`, `--lr-color-text`, `--lr-color-danger`, `--lr-icon-button-size`,
 `--lr-transition-fast`, `--lr-transition-base`, `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`.

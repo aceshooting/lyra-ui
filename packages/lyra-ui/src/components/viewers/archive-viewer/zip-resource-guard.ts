@@ -249,7 +249,13 @@ function assertExtraFields(
   view: DataView,
   start: number,
   length: number,
-  entry: { nameOffset: number; nameLength: number; compressedBytes: number; uncompressedBytes: number },
+  entry: {
+    nameOffset: number;
+    nameLength: number;
+    compressedBytes: number;
+    uncompressedBytes: number;
+    localOffset: number;
+  },
   description: string,
 ): void {
   const end = start + length;
@@ -265,8 +271,10 @@ function assertExtraFields(
       throw new LyraResourceLimitError(`Encrypted ${description} entries are not supported.`);
     }
     if (id === ZIP_EXTRA_ZIP64) {
-      const declared = [entry.uncompressedBytes, entry.compressedBytes];
-      // Only this field's own data holds size slots; the next extra field is not a size.
+      const declared = [entry.uncompressedBytes, entry.compressedBytes, entry.localOffset];
+      // Only this field's own data holds 8-byte slots (uncompressed size, compressed size,
+      // relative header offset); a valid 28-byte field appends a 4-byte disk number, so never
+      // read past this field's end.
       const fieldEnd = dataOffset + fieldLength;
       for (let slot = 0; slot < declared.length; slot++) {
         const at = dataOffset + slot * 8;
@@ -406,7 +414,7 @@ function parseZipArchiveMetadata(
       view,
       offset + 46 + nameLength,
       extraLength,
-      { nameOffset: offset + 46, nameLength, compressedBytes, uncompressedBytes },
+      { nameOffset: offset + 46, nameLength, compressedBytes, uncompressedBytes, localOffset },
       options.description,
     );
     const externalAttributes = view.getUint32(offset + 38, true);

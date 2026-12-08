@@ -143,9 +143,21 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _animation: LyraRandomContentAnimation = 'none';
+
   /** Entrance effect applied to a child the instant it becomes shown. An unsupported value or a
-   *  removed attribute reads as `'none'`. */
-  @property({ reflect: true, converter: RANDOM_CONTENT_ANIMATION }) animation: LyraRandomContentAnimation = 'none';
+   *  removed attribute normalizes to `'none'`. */
+  @property({ reflect: true, converter: RANDOM_CONTENT_ANIMATION })
+  get animation(): LyraRandomContentAnimation {
+    return this._animation;
+  }
+  set animation(next: LyraRandomContentAnimation) {
+    const normalized = RANDOM_CONTENT_ANIMATION.normalizeReflected(this, 'animation', next);
+    const old = this._animation;
+    if (old === normalized) return;
+    this._animation = normalized;
+    this.requestUpdate('animation', old);
+  }
 
   /** Whether the displayed selection automatically re-rolls on an interval. */
   @property({ type: Boolean, reflect: true }) autoplay = false;

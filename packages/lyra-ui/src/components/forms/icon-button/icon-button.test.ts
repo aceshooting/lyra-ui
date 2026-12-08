@@ -208,6 +208,31 @@ it('restores SVG context for slotted bare geometry with no icon and no enclosing
   expect(original.namespaceURI).to.not.equal('http://www.w3.org/2000/svg');
 });
 
+it('normalizes mixed-case xlink:href and strips focus/edit attributes when cloning bare geometry', async () => {
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button aria-label="Glyph"></lr-icon-button>`);
+  const safeUse = document.createElement('use');
+  safeUse.setAttribute('id', 'safe-use');
+  safeUse.setAttribute('part', 'glyph-use');
+  safeUse.setAttribute('tabindex', '0');
+  safeUse.setAttribute('autofocus', '');
+  safeUse.setAttribute('contenteditable', 'true');
+  safeUse.setAttributeNS('http://www.w3.org/1999/xlink', 'XLINK:HREF', '#local-glyph');
+  const unsafeUse = document.createElement('use');
+  unsafeUse.setAttribute('id', 'unsafe-use');
+  unsafeUse.setAttributeNS('http://www.w3.org/1999/xlink', 'XLINK:HREF', 'javascript:alert(1)');
+  el.append(safeUse, unsafeUse);
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="fallback"] #safe-use')), 'fallback SVG cloned');
+  const fallback = el.shadowRoot!.querySelector<SVGSVGElement>('[part="fallback"]')!;
+  const clonedSafe = fallback.querySelector('#safe-use')!;
+  const clonedUnsafe = fallback.querySelector('#unsafe-use')!;
+  expect(clonedSafe.getAttribute('href')).to.equal('#local-glyph');
+  expect(clonedSafe.getAttribute('part')).to.equal('glyph-use');
+  expect(clonedSafe.hasAttribute('tabindex')).to.equal(false);
+  expect(clonedSafe.hasAttribute('autofocus')).to.equal(false);
+  expect(clonedSafe.hasAttribute('contenteditable')).to.equal(false);
+  expect(clonedUnsafe.hasAttribute('href')).to.equal(false);
+});
+
 it('gives the fallback svg the same fill/stroke defaults lr-icon own wrapper uses, so bare stroke-style geometry renders outlined', async () => {
   const el = await fixture(html`
     <lr-icon-button aria-label="Star">

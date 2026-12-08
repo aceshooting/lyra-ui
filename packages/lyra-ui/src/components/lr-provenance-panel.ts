@@ -6,9 +6,12 @@ export type { LyraPathElement, LyraPathStripEventMap } from './retrieval/path-st
 export * from './retrieval/provenance-panel/provenance-panel.class.js';
 import { LyraProvenancePanel } from './retrieval/provenance-panel/provenance-panel.class.js';
 import { defineElement } from '../internal/prefix.js';
-import './lr-entity-chip.js';
-import './lr-path-strip.js';
-import './lr-community-card.js';
-import './lr-chunk-inspector.js';
-import './lr-empty.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
+defineLazyChildren('provenance-panel', {
+  'entity-chip': () => import('./lr-entity-chip.js'),
+  'path-strip': () => import('./lr-path-strip.js'),
+  'community-card': () => import('./lr-community-card.js'),
+  'chunk-inspector': () => import('./lr-chunk-inspector.js'),
+  empty: () => import('./lr-empty.js'),
+});
 defineElement('provenance-panel', LyraProvenancePanel);

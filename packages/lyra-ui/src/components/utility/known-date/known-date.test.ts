@@ -2211,3 +2211,40 @@ it('resolves a complete date in the reporting zone and projects instants back to
   field.timeZone = '';
   expect(field.valueAsDate?.getHours()).to.equal(0);
 });
+
+it('freezes parts snapshots, contains throwing field coercions, removes blank min/max attributes, and avoids readonly re-entrancy', async () => {
+  const el = await fixture<LyraKnownDate>(html`<lr-known-date min="2020-01-01" max="2030-12-31" value="2024-03-10"></lr-known-date>`);
+  expect(Object.isFrozen(el.parts)).to.equal(true);
+  expect(() => {
+    (el.parts as { day: string }).day = '99';
+  }).to.throw(TypeError);
+  expect(el.parts.day).to.equal('10');
+
+  const hostileField = {
+    toString(): string {
+      throw new Error('hostile coercion');
+    },
+  };
+  el.parts = { day: hostileField as unknown as string, month: '05', year: '2025' };
+  await el.updateComplete;
+  expect(el.parts).to.deep.equal({ day: '10', month: '3', year: '2024' });
+
+  el.removeAttribute('min');
+  el.removeAttribute('max');
+  await el.updateComplete;
+  expect(el.hasAttribute('min')).to.equal(false);
+  expect(el.hasAttribute('max')).to.equal(false);
+  expect(el.min).to.equal('');
+  expect(el.max).to.equal('');
+
+  let validityCalls = 0;
+  const internal = el as unknown as { updateValidity: () => void };
+  const originalUpdateValidity = internal.updateValidity.bind(el);
+  internal.updateValidity = () => {
+    validityCalls += 1;
+    originalUpdateValidity();
+  };
+  el.readonly = true;
+  expect(validityCalls).to.equal(1);
+  expect(el.hasAttribute('readonly')).to.equal(true);
+});

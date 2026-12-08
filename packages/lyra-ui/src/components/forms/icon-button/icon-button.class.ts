@@ -57,8 +57,12 @@ function cloneToSvgNamespace(node: Element): SVGElement | null {
   if (isUnsafeSvgCloneElement(node.localName)) return null;
   const copy = node.ownerDocument.createElementNS(SVG_NAMESPACE, node.localName);
   for (const attribute of node.attributes) {
+    const name = attribute.name.toLowerCase();
     if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, node.localName)) continue;
-    copy.setAttribute(attribute.name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
+    // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
+    // unreachable by name yet still take keyboard focus or editing state.
+    if (name === 'tabindex' || name === 'autofocus' || name === 'contenteditable') continue;
+    copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
   }
   for (const child of node.childNodes) {
     if (child.nodeType === 3) {

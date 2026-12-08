@@ -364,7 +364,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   @query(`[part="pane-old"] ${tag('document-preview')}`) private previewOldEl?: LyraDocumentPreview;
   @query(`[part="pane-new"] ${tag('document-preview')}`) private previewNewEl?: LyraDocumentPreview;
 
-  private suppressSync = false;
+  private suppressedSide: DocumentComparePaneSide | 'both' | null = null;
   private syncReleaseFrame?: number;
   private syncReleaseView?: Window;
 
@@ -391,7 +391,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     }
     this.syncReleaseFrame = undefined;
     this.syncReleaseView = undefined;
-    this.suppressSync = false;
+    this.suppressedSide = null;
   }
 
   /** Releases the guard after the next frame, or, with `settle`, once both panes hold the same
@@ -399,7 +399,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   private scheduleSyncRelease(settle = false): void {
     const view = this.ownerDocument.defaultView;
     if (!view) {
-      this.suppressSync = false;
+      this.suppressedSide = null;
       return;
     }
     let last: string | undefined;
@@ -415,7 +415,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
       }
       this.syncReleaseFrame = undefined;
       this.syncReleaseView = undefined;
-      this.suppressSync = false;
+      this.suppressedSide = null;
     };
     let frame = view.requestAnimationFrame(tick);
     this.syncReleaseView = view;
@@ -426,13 +426,13 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
    *  pane, which would pull the other pane off the target it was just sent to. */
   private async withoutScrollSync<T>(jump: () => Promise<T>): Promise<T> {
     this.cancelSyncRelease();
-    this.suppressSync = true;
+    this.suppressedSide = 'both';
     try {
       return await jump();
     } finally {
       // A disconnect or adoption meanwhile already released the guard; otherwise the latest jump
       // owns the release.
-      if (this.suppressSync) this.scheduleSyncRelease(true);
+      if (this.suppressedSide === 'both') this.scheduleSyncRelease(true);
     }
   }
 
@@ -476,7 +476,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   }
 
   private mirrorPaneScroll(source: DocumentComparePaneSide): void {
-    if (this.withoutSyncScroll || this.suppressSync) return;
+    if (this.withoutSyncScroll || this.suppressedSide === 'both' || this.suppressedSide === source) return;
     const from = source === 'old' ? this.paneOldEl : this.paneNewEl;
     const to = source === 'old' ? this.paneNewEl : this.paneOldEl;
     if (!from || !to) return;
@@ -485,7 +485,9 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     // A sibling that cannot scroll produces no echo, so there is nothing to suppress.
     if (fromMax <= 0 || toMax <= 0) return;
     const fraction = from.scrollTop / fromMax;
-    this.suppressSync = true;
+    const targetSide: DocumentComparePaneSide = source === 'old' ? 'new' : 'old';
+    this.cancelSyncRelease();
+    this.suppressedSide = targetSide;
     to.scrollTop = fraction * toMax;
     this.scheduleSyncRelease();
   }
@@ -521,13 +523,13 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   /** Jumps both side-by-side panes and reports one `lr-anchor-result` for the pair. */
   private async jumpPanes(target: LyraAnchor | string, generation = ++this.anchorGeneration): Promise<boolean> {
     await this.childRegistration;
-    if (!this.isConnected || generation !== this.anchorGeneration) return false;
+    if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
     // Each pane lands on its own target; neither jump's scroll may mirror onto the other pane.
     const results = await this.withoutScrollSync(() => Promise.all([
       this.previewOldEl?.scrollToAnchor(target),
       this.previewNewEl?.scrollToAnchor(target),
     ]));
-    if (!this.isConnected || generation !== this.anchorGeneration) return false;
+    if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
     const found = results.includes(true);
     this.emit('lr-anchor-result', { found });
     return found;

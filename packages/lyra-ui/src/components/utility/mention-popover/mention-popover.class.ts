@@ -330,7 +330,7 @@ export interface LyraMentionPopoverEventMap {
  * direct host assignment included). Never fires
  * for a close that followed a `lr-mention-select` commit.
  * @csspart listbox - The popover's root element (`role="listbox"`).
- * @csspart limit - Candidate admission limit notice.
+ * @csspart limit - Candidate admission limit notice rendered inside the open listbox (`role="option"`, `aria-disabled="true"`).
  * @csspart option - A candidate row (`role="option"`). Carries `aria-disabled="true"` while that
  *   row's `disabled` is set.
  * @csspart option-icon - A row's leading icon glyph, when `icon` is set.
@@ -623,7 +623,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         this.cleanup?.();
         this.cleanup = undefined;
         this.virtualAnchor?.remove();
-        void this.settleListboxHidden();
+        if (this.isConnected) void this.settleListboxHidden();
         // A close listener can synchronously author new textarea semantics and reopen. Restore
         // the old session before that listener runs, so the reopen snapshots those fresh values.
         const relationshipControl = this.anchorRelationship?.control;
@@ -700,6 +700,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // scroll/resize tracking until the host happens to change `query`/
     // `anchor` on the next keystroke. Mirrors lr-select's/lr-combobox's
     // identical fix.
+    this._silentClose = true;
     this.open = false;
   }
 
@@ -718,6 +719,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.virtualAnchor = null;
     this.listboxHideToken++;
     this.listboxHidden = true;
+    this._silentClose = true;
     this.open = false;
   }
 
@@ -1412,7 +1414,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const activeId = idx >= 0 ? this.rowId(idx) : '';
 
     return html`
-      ${this.inputLimited ? html`<p part="limit">${this.localize('mentionInputLimit')}</p>` : nothing}
       <div
         part="listbox"
         ?hidden=${this.listboxHidden}
@@ -1435,6 +1436,9 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
             pluralCount: remaining,
           })}
         </div>` : nothing}
+        ${!this.listboxHidden && this.inputLimited
+          ? html`<p part="limit" role="option" aria-selected="false" aria-disabled="true">${this.localize('mentionInputLimit')}</p>`
+          : nothing}
       </div>
     `;
   }

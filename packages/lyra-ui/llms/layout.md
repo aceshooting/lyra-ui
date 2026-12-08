@@ -5058,8 +5058,8 @@ when the owner changes.
 Canceling the native click suppresses card activation. Keyboard focus rings sit inside the card,
 and an actionable accent stripe keeps its configured color on hover.
 
-**Themeable custom properties:** `--spacing` (default `var(--lr-space-m)`) controls the padding and
-gap around card sections. Shoelace-compatible `--padding` is its fallback; `--border-color`
+**Themeable custom properties:** `--spacing` (default `var(--padding, var(--lr-space-m))`) controls the padding and
+gap around card sections. Shoelace-compatible `--padding` (default `var(--lr-space-m)`) is used where `--spacing` is unset; `--border-color`
 (default `var(--lr-color-border-subtle)`), `--border-radius`, and `--border-width` control the outer
 and section borders. An `actionable` or linked (`href`) card is the exception: unset, its outer edge
 falls back to `--lr-color-border`, because that edge is then the whole-card control's only visible

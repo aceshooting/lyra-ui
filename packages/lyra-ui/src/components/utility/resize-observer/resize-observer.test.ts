@@ -349,6 +349,16 @@ it('normalizes an unsupported or removed box and contains an unreadable entry li
     );
     await aTimeout(0);
     expect(el.box).to.equal('content-box');
+    expect(el.getAttribute('box')).to.equal('content-box');
+    expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
+    el.box = 'border-box';
+    await el.updateComplete;
+    await aTimeout(0);
+    Reflect.set(el, 'box', 'bogus');
+    await el.updateComplete;
+    await aTimeout(0);
+    expect(el.box).to.equal('content-box');
+    expect(el.getAttribute('box')).to.equal('content-box');
     expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
     el.box = 'border-box';
     await el.updateComplete;
@@ -357,10 +367,6 @@ it('normalizes an unsupported or removed box and contains an unreadable entry li
     await el.updateComplete;
     await aTimeout(0);
     expect(el.box).to.equal('content-box');
-    expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
-    Reflect.set(el, 'box', 'bogus');
-    await el.updateComplete;
-    await aTimeout(0);
     expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
 
     const observer = instances.at(-1)!;

@@ -1389,7 +1389,10 @@ stance `lr-tool-select-dialog` already takes.
 
 Toggling search retains the query and selected source IDs. Re-enabling a retained filter repairs the
 active tree row so one visible usable Tab stop remains whenever rows are visible; focus already in
-the tree follows that repair, while focus outside is preserved.
+the tree follows that repair, while focus outside is preserved. The default entry registers
+`lr-input`, `lr-checkbox`, and `lr-empty` lazily on first render of the state that uses them;
+`updateComplete` waits for that registration and each child's first render. For server-rendered
+child markup, import those child entries before rendering.
 
 **Properties:**
 
@@ -1517,7 +1520,11 @@ component. Pure projection + event conduit: no fetching, no graph/viewer imports
 
 Malformed type rows are ignored during lookup, preserving valid later matching records and the
 existing immutable collection ownership.
-When relationship rows are reordered, focus follows the same surviving relationship path.
+When relationship rows are reordered, focus follows the same surviving relationship path. The
+default entry registers `lr-entity-chip`, `lr-path-strip`, `lr-community-card`,
+`lr-chunk-inspector`, and `lr-empty` lazily on first render of the section or empty state that uses
+them; `updateComplete` waits for that registration and each child's first render. For
+server-rendered child markup, import those child entries before rendering.
 
 **Properties:**
 
@@ -3561,7 +3568,9 @@ no stage has evidence), `evidence-row` (omitted for a stage with no evidence), `
 the existing `evidence-metadata`, `evidence-metadata-row`, `evidence-metadata-key`, and
 `evidence-metadata-value` tokens remain on the same elements),
 `evidence-metadata` (a `<dl>`), `evidence-metadata-row` (one key/value pair), `evidence-metadata-key`
-(`<dt>`), `evidence-metadata-value` (`<dd>`), `chunk-inspector` (the stage-owned inspector).
+(`<dt>`), `evidence-metadata-value` (`<dd>`), `chunk-inspector` (the stage-owned inspector), `limit`
+(localized `role="note"` notice shown when a `stages` assignment exceeds the shared collection
+snapshot limits).
 
 **Themeable custom properties:** `--lr-retrieval-trace-active-border-color` (default
 `var(--lr-color-brand)`) — the border color of the `[part='evidence-row']` whose stage matches
@@ -3588,8 +3597,11 @@ The `empty` CSS part exposes the empty-state container.
 
 Controlled grounded-answer surface combining sanitized Markdown, citation badges, grounding
 assessment, and expandable source previews. It performs no model call, retrieval, citation parsing,
-or source fetching. The default entry registers `lr-grounding-summary` the first time an
-`assessment` is set; `updateComplete` waits for that registration and the child's first render.
+or source fetching. The default entry registers `lr-markdown`, `lr-empty`, `lr-citation-badge`,
+`lr-source-list`, `lr-source-card`, `lr-spinner`, `lr-button`, and `lr-grounding-summary` lazily
+on first render of the state that uses them; `updateComplete` waits for that registration and each
+child's first render. For server-rendered child markup, import those child entries before
+rendering.
 
 **Properties:** `answer: string = ''`; `citations: Citation[] = []` (attribute: false);
 `sources: DocumentRef[] = []` (attribute: false); `assessment: GroundingAssessment | null = null`
@@ -4017,7 +4029,10 @@ import "@aceshooting/lyra-ui/components/lr-retrieval-compare.js";
 
 Controlled RAG evaluation overview with latest metric cards, per-metric trends, evaluation slices,
 and run history. The host computes metrics and owns evaluation execution. Metric cards show
-localized no-data text if no run in the current slice provides a finite measurement.
+localized no-data text if no run in the current slice provides a finite measurement. The default
+entry registers `lr-lite-chart`, `lr-stat`, and `lr-empty` lazily on first render of the state that
+uses them; `updateComplete` waits for that registration and each child's first render. For
+server-rendered child markup, import those child entries before rendering.
 
 **Properties:** `metrics: LyraRagEvaluationMetric[] = []` and
 `runs: LyraRagEvaluationRun[] = []`
@@ -4055,7 +4070,7 @@ updates; localized formatting remains live. Initial and reconnect omission notes
 later changed omissions are politely announced.
 
 **Events:** `lr-metric-change-request` (`{ metricId }`), `lr-slice-change-request` (`{ slice }`) and
-`lr-run-activate` (`{ runId, run }`). All are controlled intents; the component does not mutate the
+`lr-run-activate` (frozen `{ runId, run }`). All are controlled intents; the component does not mutate the
 corresponding selection properties.
 
 **CSS parts:** `base`, `heading`, `slices`, `slice`, `slice-selected`, `metrics`, `metric`,

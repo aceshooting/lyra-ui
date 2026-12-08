@@ -1859,7 +1859,11 @@ it('does not reselect while detached and selects once for a write made across re
   expect(changes, 'one reconnect selection for one detached write').to.equal(2);
 });
 
-it('normalizes a removed or unsupported animation attribute to none', async () => {
+it('normalizes an initial, removed, or programmatic unsupported animation to none', async () => {
+  const initial = await fixture<LyraRandomContent>(html`<lr-random-content animation="spin"><div>A</div></lr-random-content>`);
+  expect(initial.animation).to.equal('none');
+  expect(initial.getAttribute('animation')).to.equal('none');
+
   const el = await fixture<LyraRandomContent>(html`<lr-random-content animation="fade"><div>A</div></lr-random-content>`);
   el.removeAttribute('animation');
   await el.updateComplete;
@@ -1867,6 +1871,11 @@ it('normalizes a removed or unsupported animation attribute to none', async () =
   el.setAttribute('animation', 'spin');
   await el.updateComplete;
   expect(el.animation).to.equal('none');
+  expect(el.getAttribute('animation')).to.equal('none');
+  Reflect.set(el, 'animation', 'invalid');
+  await el.updateComplete;
+  expect(el.animation).to.equal('none');
+  expect(el.getAttribute('animation')).to.equal('none');
 });
 
 it('paints the action buttons from the shared icon-button tokens and mixes the pressed fill from the hover override', async () => {

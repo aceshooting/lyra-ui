@@ -198,26 +198,53 @@ function retainCalendarEvents(fields: readonly CalendarEventFields[]): ParsedCal
   });
 }
 
-/** Validates host-supplied records against the same count ceiling as a fetched document. */
-function recordEvents(records: unknown, limit: number): ParsedCalendarEvent[] {
+type CalendarEventsSnapshot =
+  | { kind: 'ok'; events: ParsedCalendarEvent[]; rawCount: number }
+  | { kind: 'error'; error: unknown };
+
+/** Snapshots host-supplied records synchronously against the hard count and text ceilings, returning
+ *  both the frozen owned records for property readback and the parsed render model. */
+function snapshotCalendarEvents(records: unknown): {
+  owned: readonly Readonly<LyraCalendarViewerEventRecord>[];
+  parsed: ParsedCalendarEvent[];
+  rawCount: number;
+} {
   if (!isRuntimeArray(records)) throw new Error('Calendar events must be an array.');
-  if (records.length > limit) throw new LyraResourceLimitError('The calendar contains too many events.');
+  if (records.length > MAX_CALENDAR_EVENTS) throw new LyraResourceLimitError('The calendar contains too many events.');
   const fields: CalendarEventFields[] = [];
+  const owned: Readonly<LyraCalendarViewerEventRecord>[] = [];
   for (let index = 0; index < records.length; index++) {
     const record: unknown = records[index];
     if (!isSafeNonArrayObject(record)) continue;
-    const allDay = Object.getOwnPropertyDescriptor(record, 'allDay')?.value === true;
+    const allDayDescriptor = Object.getOwnPropertyDescriptor(record, 'allDay');
+    const allDay = Boolean(allDayDescriptor && 'value' in allDayDescriptor && allDayDescriptor.value === true);
+    const id = recordText(record, 'id');
     const title = recordText(record, 'title');
+    const startRaw = recordText(record, 'start');
+    const endRaw = recordText(record, 'end');
+    const location = recordText(record, 'location');
+    const description = recordText(record, 'description');
+    const copy: LyraCalendarViewerEventRecord = { title, start: startRaw };
+    if (id) copy.id = id;
+    if (endRaw) copy.end = endRaw;
+    if (allDay) copy.allDay = true;
+    if (location) copy.location = location;
+    if (description) copy.description = description;
+    owned.push(Object.freeze(copy));
     fields.push({
-      uid: recordText(record, 'id'),
+      uid: id,
       summary: title,
-      start: parseRecordTime(Object.getOwnPropertyDescriptor(record, 'start')?.value, allDay),
-      end: parseRecordTime(Object.getOwnPropertyDescriptor(record, 'end')?.value, allDay),
-      location: recordText(record, 'location'),
-      description: recordText(record, 'description'),
+      start: parseRecordTime(startRaw, allDay),
+      end: parseRecordTime(endRaw, allDay),
+      location,
+      description,
     });
   }
-  return retainCalendarEvents(fields);
+  return {
+    owned: Object.freeze(owned),
+    parsed: retainCalendarEvents(fields),
+    rawCount: records.length,
+  };
 }
 
 class LyraCalendarViewerBase extends LyraElement<LyraCalendarViewerEventMap> {}
@@ -285,14 +312,48 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an iCalendar document. Ignored while `events` is set. */
   @property() src = '';
+  private _events: readonly LyraCalendarViewerEventRecord[] | null = null;
+  private eventsSnapshot: CalendarEventsSnapshot | null = null;
+  private eventsSource?: WeakRef<object>;
+
   /**
    * Already-loaded plain events, rendered in array order through the same text-only model as a
    * parsed `.ics` document. When set (including an empty array), it takes precedence over `src`,
    * which is neither fetched nor parsed and needs no `ical.js` peer; `null` restores `src`.
-   * The array is bounded by `maxEvents` and the 2 MiB rendered-text ceiling, and is read once per
-   * assignment: reassign a new array to change the view. Non-object entries are skipped.
+   * Assignment synchronously snapshots the array into a frozen owned copy (bounded by `maxEvents`
+   * and the 2 MiB rendered-text ceiling) and cancels any in-flight `src` fetch: reassign a new
+   * array to change the view. Non-object entries are skipped.
    */
-  @property({ attribute: false }) events: readonly LyraCalendarViewerEventRecord[] | null = null;
+  @property({ attribute: false, noAccessor: true })
+  get events(): readonly LyraCalendarViewerEventRecord[] | null {
+    return this._events;
+  }
+  set events(value: readonly LyraCalendarViewerEventRecord[] | null) {
+    const normalized = value ?? null;
+    if (normalized === null) {
+      if (this._events === null && this.eventsSnapshot === null) return;
+      const previous = this._events;
+      this._events = null;
+      this.eventsSnapshot = null;
+      this.eventsSource = undefined;
+      this.requestUpdate('events', previous);
+      return;
+    }
+    const referenceable = typeof normalized === 'object';
+    if (normalized === this._events || (referenceable && this.eventsSource?.deref() === normalized)) return;
+    const previous = this._events;
+    this.transport?.cancel();
+    try {
+      const { owned, parsed, rawCount } = snapshotCalendarEvents(normalized);
+      this._events = owned;
+      this.eventsSnapshot = { kind: 'ok', events: parsed, rawCount };
+    } catch (error) {
+      this._events = Object.freeze([]);
+      this.eventsSnapshot = { kind: 'error', error };
+    }
+    this.eventsSource = referenceable ? new WeakRef(normalized) : undefined;
+    this.requestUpdate('events', previous);
+  }
   /** Maximum admitted events (0–2,500, default 250). A larger document shows the resource-limit message. */
   @property({ converter: blankNumberConverter(250), attribute: 'max-events' }) maxEvents = 250;
   /** Display name associated with the calendar. It names `[part='base']` when host `aria-label` is
@@ -341,11 +402,11 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
     super.adoptedCallback();
     this.detached.flush();
     this.announcements.adopted();
+    this.scrollRegions.sync();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -363,11 +424,15 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   private load(): Promise<void> {
     this.lastLoadSrc = this.src;
-    if (this.events != null) {
+    if (this.eventsSnapshot !== null) {
       this.transport.cancel();
       try {
+        if (this.eventsSnapshot.kind === 'error') throw this.eventsSnapshot.error;
         const limit = finiteCount(this.maxEvents, DEFAULT_MAX_CALENDAR_EVENTS, MAX_CALENDAR_EVENTS);
-        this.fetchState = { kind: 'loaded', events: recordEvents(this.events, limit) };
+        if (this.eventsSnapshot.rawCount > limit) {
+          throw new LyraResourceLimitError('The calendar contains too many events.');
+        }
+        this.fetchState = { kind: 'loaded', events: this.eventsSnapshot.events };
       } catch (error) {
         this.fetchState = { kind: 'error', message: viewerFailureMessage(error, this.localize.bind(this)) };
         this.emit('lr-render-error', { error });

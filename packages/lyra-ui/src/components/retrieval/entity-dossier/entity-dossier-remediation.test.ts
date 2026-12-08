@@ -19,6 +19,7 @@ it('ignores tab events a descendant dispatches and lets its own lr-activate thro
   expect(activations).to.equal(1);
   expect(el.shadowRoot!.querySelector<LyraTabGroup>('[part="tabs"]')!.active).to.equal('relationships');
   expect(el.shadowRoot!.querySelectorAll('[part="chunk-inspector"]').length).to.equal(0);
+  expect(customElements.get('lr-stat')).to.equal(undefined);
 });
 
 it('renders the empty state for a blank entity id and omits a non-record confidence', async () => {
@@ -38,6 +39,7 @@ it('keeps an absent confidence breakdown stable across dossier renders', async (
     .confidence=${{ label: 'Confidence', value: '92%' }}
   ></lr-entity-dossier>`);
   const stat = el.shadowRoot!.querySelector<LyraStat>('[part="confidence"]')!;
+  expect(stat.matches(':defined')).to.equal(true);
   const rows = stat.rows;
   el.communityLabel = 'Group';
   await el.updateComplete;

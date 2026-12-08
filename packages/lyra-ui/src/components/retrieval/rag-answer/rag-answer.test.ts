@@ -1099,4 +1099,17 @@ describe('runtime assessments, source cards and update settling', () => {
     const error = wrapper.querySelector('lr-rag-answer')!.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
     expect(error.scrollWidth).to.be.at.most(error.clientWidth + 1);
   });
+
+  it('sets min-inline-size: 0 on base, citations and sources wrappers', async () => {
+    const el = await fixture<LyraRagAnswer>(html`
+      <lr-rag-answer
+        answer="Grounded."
+        .citations=${[{ id: 'c1', sourceId: 's1' }]}
+        .sources=${[{ id: 's1', name: 'Source' }]}
+      ></lr-rag-answer>
+    `);
+    for (const part of ['base', 'citations', 'sources']) {
+      expect(getComputedStyle(el.shadowRoot!.querySelector(`[part="${part}"]`)!).minInlineSize).to.equal('0px');
+    }
+  });
 });

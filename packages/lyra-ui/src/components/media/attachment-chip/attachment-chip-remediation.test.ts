@@ -192,3 +192,22 @@ it('paints [part="remove-button"] with full-strength text color on tinted status
       .to.equal(getComputedStyle(name).color);
   }
 });
+
+it('derives default action hover fill from the theme hover-mix knob', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <div id="probe" style="background: color-mix(in srgb, rgb(100, 0, 0) 50%, transparent)"></div>
+    <lr-attachment-chip name="a.txt"
+      style="--lr-transition-interactive: none; --lr-color-text: rgb(100, 0, 0); --lr-color-mix-hover: 50%"></lr-attachment-chip>
+  </div>`);
+  const expected = getComputedStyle(wrapper.querySelector<HTMLElement>('#probe')!).backgroundColor;
+  const el = wrapper.querySelector<LyraAttachmentChip>('lr-attachment-chip')!;
+  const remove = el.shadowRoot!.querySelector<HTMLElement>('[part="remove-button"]')!;
+  await resetMouse();
+  try {
+    await hoverUntilMatched(remove, 'remove default hover');
+    await waitUntil(() => getComputedStyle(remove).backgroundColor === expected, 'default hover uses --lr-color-mix-hover');
+  } finally {
+    await sendMouse({ type: 'move', position: [0, 0] });
+    await resetMouse();
+  }
+});

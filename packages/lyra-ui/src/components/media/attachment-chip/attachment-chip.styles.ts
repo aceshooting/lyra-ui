@@ -1,6 +1,7 @@
 import {
   activeFill,
   focusRingShorthand,
+  hoverTint,
   iconHitTarget,
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
@@ -211,11 +212,12 @@ export const styles = css`
   :where([part='retry-button']):hover,
   :where([part='preview-button']):hover,
   :where([part='remove-button']):hover {
-    background: var(--lr-attachment-chip-action-hover-bg, color-mix(in srgb, var(--lr-color-text) 8%, transparent));
+    background: var(--lr-attachment-chip-action-hover-bg, ${hoverTint('var(--lr-color-text)')});
   }
   /* Pressed carries the same tint further: --lr-color-mix-active (22%) against the hover rule's
-     8%, mixed from the buttons' own transparent fill, so the step is plainly visible while one
-     theme knob still flattens or exaggerates every pressed state in the library. */
+     --lr-color-mix-hover (12%), mixed from the buttons' own transparent fill, so the step is
+     plainly visible while one theme knob still flattens or exaggerates every pressed state in
+     the library. */
   :where([part='retry-button']):active,
   :where([part='preview-button']):active,
   :where([part='remove-button']):active {

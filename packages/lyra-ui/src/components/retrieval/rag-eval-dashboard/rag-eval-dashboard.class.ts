@@ -11,7 +11,8 @@ import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
 import {
   firstByRetrievalIdentity,
@@ -53,7 +54,7 @@ export interface LyraRagEvaluationRun {
 export interface LyraRagEvalDashboardEventMap {
   'lr-metric-change-request': CustomEvent<{ metricId: string }>;
   'lr-slice-change-request': CustomEvent<{ slice: string }>;
-  'lr-run-activate': CustomEvent<{ runId: string; run: LyraRagEvaluationRun }>;
+  'lr-run-activate': CustomEvent<LyraEventDetailSnapshot<{ runId: string; run: LyraRagEvaluationRun }>>;
 }
 
 /** Caps how many of the most recent evaluation runs mount as `[part="run"]` buttons (and feed the
@@ -93,7 +94,7 @@ const MAX_SLICE_CONTROLS = 500;
  *   `metricId`. `detail: { metricId }`.
  * @event lr-slice-change-request - An evaluation slice was activated; the host decides whether to
  *   change `slice`. `detail: { slice }`.
- * @event lr-run-activate - An evaluation run was activated. `detail: { runId, run }`.
+ * @event lr-run-activate - An evaluation run was activated. Frozen `detail: { runId, run }`.
  * @csspart input-limit - Original run admission-loss notice.
  * @csspart slices-limit - Notice of available slices outside the bounded controls.
  * @csspart base - The named dashboard region.
@@ -145,6 +146,9 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   ]);
 
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['runs']);
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-run-activate',
+  ]);
 
   static override styles = [LyraElement.styles, styles];
 
@@ -254,8 +258,13 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     super.adoptedCallback();
     this.inputAnnouncements.adopted();
   }
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'rag-eval-dashboard');
     // A detached update must not become the baseline the next connection stays quiet against.
     if (!this.isConnected) return;
     const derived = this.derivationCache;
@@ -353,7 +362,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private activateRun(run: LyraRagEvaluationRun): void {
-    this.emit('lr-run-activate', { runId: run.id, run });
+    this.emit('lr-run-activate', Object.freeze({ runId: run.id, run }));
   }
 
   private onRunKeyDown(event: KeyboardEvent, index: number, count: number): void {

@@ -606,4 +606,54 @@ describe('graph input and lifecycle hardening', () => {
     await waitUntil(() => graph.shadowRoot!.querySelectorAll('[part="node"]').length === 1, 'Source node rendered', { timeout: 5000 });
     expect(graph.shadowRoot!.querySelectorAll('[part="hull"]').length).to.be.at.most(1);
   });
+
+  it('settles cleanly without looping when graphSource.revision keeps throwing and recovers on refresh', async () => {
+    let broken = true;
+    let reads = 0;
+    const node = { key: 'node:a', order: 0, value: { kind: 'node', value: { id: 'a', label: 'Alpha' } } };
+    const source = {
+      get revision() {
+        reads += 1;
+        if (broken) throw new Error('revision unavailable');
+        return 1;
+      },
+      records: {
+        revision: 1,
+        query: async () => ({ rows: [node], total: 1, summary: { nodes: 1, edges: 0 } }),
+        lookup: async () => [node],
+        locate: async () => 0,
+      },
+      scene: async () => ({
+        nodes: [{ key: 'node:a', value: { id: 'a', label: 'Alpha' }, position: { x: 0, y: 0, z: 0 } }],
+        edges: [],
+        total: { nodes: 1, edges: 0 },
+        coverage: 'complete' as const,
+        worldBounds: null,
+      }),
+    };
+    const graph = await fixture<LyraGraph>(html`<lr-graph .graphSource=${source as unknown as LyraGraph['graphSource']}></lr-graph>`);
+    await waitUntil(() => graph.shadowRoot!.querySelector('[part="source-status"]') !== null, 'Source status rendered');
+    const readsAtSettle = reads;
+    await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    expect(reads, 'failed source does not loop re-reading revision').to.equal(readsAtSettle);
+
+    broken = false;
+    graph.requestUpdate();
+    await waitUntil(() => graph.shadowRoot!.querySelectorAll('[part="node"]').length === 1, 'Source recovers after refresh', { timeout: 5000 });
+  });
+
+  it('settles an in-flight camera tween cleanly when adopted into another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Adopted graph host"></iframe>`);
+    const frameDoc = frame.contentDocument!;
+    const graph = await fixture<LyraGraph>(html`<lr-graph
+      style="--lr-transition-base: 300ms"
+      .nodes=${[{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }]}
+      .edges=${[{ id: 'ab', source: 'a', target: 'b' }]}
+    ></lr-graph>`);
+    await waitUntil(() => graph.shadowRoot!.querySelectorAll('[part="node"]').length === 2, 'SVG nodes rendered', { timeout: 5000 });
+    const pending = graph.focusNode('a', { zoom: 2 });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    frameDoc.body.appendChild(frameDoc.adoptNode(graph));
+    expect(await pending).to.equal(false);
+  });
 });

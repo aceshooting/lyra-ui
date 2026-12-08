@@ -277,6 +277,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       changed.has('family') ||
       changed.has('variant')
     ) {
+      this.generation++;
+      this.releaseResourceLease();
       this.scheduleAfterUpdate(() => void this.load());
     }
   }
@@ -342,9 +344,9 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     for (const attribute of element.attributes) {
       const name = attribute.name.toLowerCase();
       if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, element.localName)) continue;
-      // The copy lives inside an aria-hidden SVG, where a focusable node would be unreachable by
-      // name yet still take keyboard focus.
-      if (name === 'tabindex' || name === 'autofocus') continue;
+      // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
+      // unreachable by name yet still take keyboard focus or editing state.
+      if (name === 'tabindex' || name === 'autofocus' || name === 'contenteditable') continue;
       copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
     }
     for (const child of element.childNodes) {
@@ -382,7 +384,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     if (!this.isConnected) return;
     const generation = ++this.generation;
     this.releaseResourceLease();
-    const library = this.name && this.library ? getIconLibrary(this.library) : undefined;
+    const name = this.name;
+    const library = name && this.library ? getIconLibrary(this.library) : undefined;
     if (!library && !this.src) {
       // Equal-but-new state objects are not equal to Lit, and every icon in the library reaches
       // this line on its first update — assigning unconditionally would cost every one of them a
@@ -398,7 +401,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     try {
       if (library) {
         source = await library.resolver(
-          this.name,
+          name,
           this.family || getDefaultIconFamily(),
           this.variant || getDefaultIconVariant(),
         );
@@ -406,7 +409,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
         if (typeof source !== 'string') throw new TypeError('icon resolver did not return a string');
       }
     } catch (error) {
-      await this.fail('load', generation, this.name, error);
+      await this.fail('load', generation, name, error);
       return;
     }
     if (!source) {
@@ -415,11 +418,10 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     }
 
     if (library?.inlineSvg) {
-      const name = this.name;
       let lease: ResourceCacheLease<SVGSVGElement | null> | undefined;
       try {
         if (library.spriteSheet) throw new TypeError('inline SVG and sprite sheet modes cannot be combined');
-        lease = acquireSanitizedInlineIconResource(source);
+        lease = acquireSanitizedInlineIconResource(source, this.ownerDocument);
         this.resourceLease = lease;
         const canonical = await lease.promise;
         await this.publishSanitizedIcon(canonical, generation, name, library.mutator);
@@ -434,7 +436,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     }
 
     if (library?.spriteSheet) {
-      const href = resolveSpriteSheetHref(source, this.ownerDocument.baseURI);
+      const href = resolveSpriteSheetHref(source, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.location);
       if (!href) {
         await this.fail('load', generation, source, new Error('icon sprite URL is not allowed'));
         return;

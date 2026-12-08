@@ -2,9 +2,16 @@ import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-rag-answer.js';
 import type { LyraRagAnswer } from './rag-answer.class.js';
 
-it('registers the grounding summary only when an answer first carries an assessment', async () => {
+it('registers conditional children only when first rendered', async () => {
+  for (const tag of ['lr-markdown', 'lr-empty', 'lr-citation-badge', 'lr-source-list', 'lr-source-card', 'lr-spinner', 'lr-button', 'lr-grounding-summary']) {
+    expect(Boolean(customElements.get(tag)), `${tag} not registered on import`).to.equal(false);
+  }
   const answer = await fixture<LyraRagAnswer>(html`<lr-rag-answer answer="Grounded text."></lr-rag-answer>`);
-  expect(Boolean(customElements.get('lr-grounding-summary'))).to.equal(false);
+  const Markdown = customElements.get('lr-markdown');
+  expect(Boolean(Markdown && answer.shadowRoot!.querySelector('lr-markdown') instanceof Markdown)).to.equal(true);
+  for (const tag of ['lr-grounding-summary', 'lr-empty', 'lr-citation-badge', 'lr-source-list', 'lr-source-card', 'lr-spinner', 'lr-button']) {
+    expect(Boolean(customElements.get(tag)), `${tag} still deferred`).to.equal(false);
+  }
   answer.assessment = { supportedClaims: 1, unsupportedClaims: 0, coverage: 1 };
   await answer.updateComplete;
   const summary = answer.shadowRoot!.querySelector('lr-grounding-summary');

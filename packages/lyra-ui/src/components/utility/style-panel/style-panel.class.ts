@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
@@ -380,16 +381,32 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private firstControl(): HTMLElement | null {
     if (this.disabled) return null;
     const popover = tag('popover');
-    const controls = this.renderRoot?.querySelectorAll<HTMLElement>(FOCUSABLE_CONTROL_TAGS.map(name => tag(name)).join(', '));
-    for (const control of controls ?? []) {
-      if ((control as HTMLElement & { disabled?: boolean }).disabled || control.closest('[inert]')) continue;
+    const controlTags = FOCUSABLE_CONTROL_TAGS.map(name => tag(name));
+    const controlSelector = controlTags.join(', ');
+    const candidates = this.renderRoot?.querySelectorAll<HTMLElement>(
+      `${controlSelector}, slot[name="language"], slot[name="end"]`,
+    );
+    for (const candidate of candidates ?? []) {
+      if (candidate.closest('[inert]')) continue;
       // A closed launcher popover keeps its controls out of reach; only its trigger takes focus.
-      const owner = control.closest<HTMLElement & { open?: boolean }>(popover);
-      if (owner && !owner.open && control.getAttribute('slot') !== 'trigger') continue;
+      const owner = candidate.closest<HTMLElement & { open?: boolean }>(popover);
+      if (owner && !owner.open && candidate.getAttribute('slot') !== 'trigger') continue;
+      if (candidate.localName === 'slot') {
+        const assigned = (candidate as HTMLSlotElement).assignedElements({ flatten: true });
+        for (const element of assigned) {
+          if (!isHtmlElement(element) || element.hidden || element.closest('[inert]')) continue;
+          if ((element as HTMLElement & { disabled?: boolean }).disabled) continue;
+          const focusable = collectFocusableElements(element)[0];
+          if (focusable) return focusable;
+          if (controlTags.includes(element.localName)) return element;
+        }
+        continue;
+      }
+      if ((candidate as HTMLElement & { disabled?: boolean }).disabled) continue;
       // Fallback content of a slot the application filled is not rendered.
-      const slot = control.closest('slot');
+      const slot = candidate.closest('slot');
       if (slot && slot.assignedNodes().length > 0) continue;
-      return control;
+      return candidate;
     }
     return null;
   }
@@ -496,6 +513,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * The current style is left as it is. Does nothing when no such pick is remembered.
    */
   discardFailed(axis?: LyraStylePanelFailureAxis): void {
+    this.startPick(axis === undefined ? FAILURE_AXES : [axis]);
     this.forgetFailures(axis === undefined ? [...this.failures.keys()] : [axis]);
   }
 
@@ -514,6 +532,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     // Re-picking the current choice confirms it, whoever owns a failed pick for that axis: the panel
     // forgets its own, and the event always fires so a host can drop the retries it keeps itself.
     if (this.disabled || event.detail.value !== current) return;
+    this.startPick([axis]);
     this.failures.delete(axis);
     if (this.isConnected) this.emit('lr-style-error-clear', { axes: [axis] });
   }

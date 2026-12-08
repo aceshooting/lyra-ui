@@ -1753,6 +1753,56 @@ it('projects host descriptions onto the inner button again after a move', async 
   await waitUntil(() => described().includes('moved-help'), 'the description is projected again after the move');
 });
 
+it('releases host relationship leases on adoption and ignores stale sync completions', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><span id="adopt-help">Copies the token</span>
+    <lr-copy-button value="x" aria-describedby="adopt-help"></lr-copy-button></div>`);
+  const host = wrapper.querySelector<LyraCopyButton>('lr-copy-button')!;
+  await settle(host);
+  const described = (): string[] =>
+    ((paintedControl(host) as HTMLButtonElement).ariaDescribedByElements ?? []).map(node => node.id);
+  await waitUntil(() => described().includes('adopt-help'), 'initial host description projected');
+
+  const iconButton = baseButton(host);
+  let finishSync!: (value: boolean) => void;
+  const originalUpdateComplete = Object.getOwnPropertyDescriptor(iconButton, 'updateComplete');
+  Object.defineProperty(iconButton, 'updateComplete', {
+    configurable: true,
+    value: new Promise<boolean>(resolve => { finishSync = resolve; }),
+  });
+  try {
+    host.copyLabel = 'Copy token';
+    await host.updateComplete;
+    host.adoptedCallback();
+    expect(described()).to.deep.equal([]);
+
+    finishSync(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(described()).to.deep.equal([]);
+  } finally {
+    if (originalUpdateComplete) Object.defineProperty(iconButton, 'updateComplete', originalUpdateComplete);
+    else delete (iconButton as unknown as Record<string, unknown>)['updateComplete'];
+  }
+
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const frameDoc = frame.contentDocument!;
+    const frameHelp = frameDoc.createElement('span');
+    frameHelp.id = 'adopt-help';
+    frameHelp.textContent = 'Frame help';
+    frameDoc.body.append(frameHelp);
+    frameDoc.body.append(frameDoc.adoptNode(host));
+    await waitUntil(
+      () => (paintedControl(host) as HTMLButtonElement).ariaDescribedByElements?.[0] === frameHelp,
+      'adopted host projects description from the new document',
+    );
+  } finally {
+    host.remove();
+    frame.remove();
+  }
+});
+
 it('drops the outcome of a write that settles after the button was disabled', async () => {
   let finishWrite!: () => void;
   await withClipboard({ writeText: () => new Promise<void>(resolve => { finishWrite = resolve; }) }, async () => {

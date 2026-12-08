@@ -59,7 +59,8 @@ export const styles = css`
     transition-delay: 0s, 0s, 0s;
   }
   @media (prefers-reduced-motion: reduce) {
-    [part='listbox'] {
+    [part='listbox'],
+    [part='option'] {
       transition: none !important;
     }
   }
@@ -73,6 +74,7 @@ export const styles = css`
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius);
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
   /* The --lr-mention-popover-option-active-bg indirection, not the bare --lr-color-brand-quiet
      token, retints just this component's active suggestion row without repainting every other user

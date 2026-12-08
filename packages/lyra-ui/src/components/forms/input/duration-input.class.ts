@@ -6,6 +6,7 @@ import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -15,7 +16,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
-import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import type { LyraAppearance, LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -33,6 +34,8 @@ const durationAmount = (value: unknown): number | null =>
 const fromAttribute = (attribute: string): number | null => durationAmount(attribute.trim() ? Number(attribute) : NaN);
 const DURATION_UNIT = literalSetConverter<LyraDurationInputUnit>(['minutes', 'seconds'], 'minutes');
 const DURATION_FORMAT = literalSetConverter<LyraDurationInputFormat>(['h:mm', 'hh:mm:ss'], 'h:mm');
+const DURATION_APPEARANCE = literalSetConverter<LyraAppearance>(['accent', 'filled', 'outlined', 'filled-outlined', 'plain'], 'outlined');
+const DURATION_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['visible', 'hidden'], 'visible');
 const adapter: FormValueAdapter<number | null> = {
   empty: null,
   isEmpty: value => value === null,
@@ -58,9 +61,8 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * Edits elapsed time in hours, minutes and optional seconds. A named field submits a numeric
  * duration in the chosen unit. An empty or malformed draft has a null value and no form entry.
  * The duration text renders left to right in every layout, like `lr-input`'s numeric content.
- * Intentionally keeps a single outlined frame without `appearance`, `pill` or `labelDisplay`;
- * customize the surface through the `--lr-input-*` tokens and supply `aria-label` without `label`
- * when no visible caption is wanted.
+ * Supports the shared field `appearance`, `pill`, `size`, `labelPlacement`, and `labelDisplay`
+ * vocabulary alongside `--lr-input-*` tokens.
  * @customElement lr-duration-input
  * @attr value - Numeric reset default in the selected unit.
  * @slot label - Field caption.
@@ -111,6 +113,7 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * @cssprop [--lr-input-number-direction=ltr] - Inline direction of the duration text, which renders
  *   left to right so hours, separators and minutes keep their order. Set `rtl` to start the text at
  *   the right edge in a right-to-left layout.
+ * @cssstate blank - Matches while the field has no value and no typed draft.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
  * @cssstate valid - Matches while the field satisfies its constraints. Never matches while
@@ -188,6 +191,37 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Placement of the caption. */
   @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /** Whether the caption renders visibly or only as an accessible name (`'hidden'`).
+   *  Unsupported values, and a removed attribute, read as `'visible'`.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: DURATION_LABEL_DISPLAY })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = DURATION_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _appearance: LyraAppearance = 'outlined';
+  /** Visual treatment of the field frame, from the shared `LyraAppearance` vocabulary.
+   *  Unsupported values, and a removed attribute, read as `'outlined'`.
+   * @default 'outlined'
+   */
+  @property({ reflect: true, converter: DURATION_APPEARANCE })
+  get appearance(): LyraAppearance { return this._appearance; }
+  set appearance(next: LyraAppearance) {
+    const normalized = DURATION_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
+  /** Rounds the field frame to a full pill by swapping `--lr-input-radius` to `--lr-radius-pill`. */
+  @property({ type: Boolean, reflect: true }) pill = false;
   /** Shared field size. */
   @property({ reflect: true }) size: LyraSize = 'm';
   /** Native virtual keyboard, editing assistance and autofill hints. */
@@ -273,6 +307,19 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.isConnected) this.projectExternalLabel();
+    this.syncInvalidPresentation();
+  }
+
+  protected override publishCustomStates(): void {
+    super.publishCustomStates();
+    setCustomState(this.internals, 'blank', this.value === null && !this.draft);
+    this.syncInvalidPresentation();
+  }
+
+  private syncInvalidPresentation(): void {
+    if (!this.hasUpdated) return;
+    const invalid = !isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.internals.validity.valid;
+    this.toggleAttribute('data-invalid', invalid);
   }
 
   private quantity(value: number): string {

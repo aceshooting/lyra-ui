@@ -1965,4 +1965,40 @@ describe('lr-icon naming, cloning and resolution hardening', () => {
     expect(depth(flip)[0]).to.equal('none');
     expect(depth(flip)[1]).to.not.equal('none');
   });
+
+  it('strips contenteditable from cloned custom SVG nodes while preserving part hooks', async () => {
+    const el = await fixture<LyraIcon>(html`
+      <lr-icon>
+        <path part="glyph" contenteditable="true" d="M4 12h16"></path>
+      </lr-icon>
+    `);
+    await el.updateComplete;
+    const cloned = el.shadowRoot!.querySelector<SVGElement>('svg > path[data-lr-custom-copy]')!;
+    expect(Boolean(cloned)).to.equal(true);
+    expect(cloned.hasAttribute('contenteditable')).to.equal(false);
+    expect(cloned.getAttribute('part')).to.equal('glyph');
+  });
+
+  it('synchronously invalidates an in-flight load when source inputs change and snapshots name across resolver awaits', async () => {
+    const errors: string[] = [];
+    let rejectFirst!: (reason: unknown) => void;
+    registerIconLibrary('hardening-lib', {
+      resolver: (name) => {
+        if (name === 'first') {
+          return new Promise<string>((_resolve, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        return '';
+      },
+    });
+    const el = await fixture<LyraIcon>(html`<lr-icon library="hardening-lib" name="first"></lr-icon>`);
+    el.addEventListener('lr-error', (event) => errors.push((event as CustomEvent<{ src: string }>).detail.src));
+    await waitUntil(() => Boolean(rejectFirst));
+    el.name = 'second';
+    await el.updateComplete;
+    rejectFirst(new Error('stale'));
+    await aTimeout(10);
+    expect(errors).to.deep.equal([]);
+  });
 });

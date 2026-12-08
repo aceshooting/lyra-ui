@@ -153,9 +153,8 @@ class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
  * @cssprop --lr-dataset-viewer-bg - Background of the viewer frame.
  * @cssprop --lr-dataset-viewer-border - Border of the viewer frame.
  * @cssprop --lr-dataset-viewer-radius - Corner radius of the viewer frame.
- * @cssprop [--lr-dataset-viewer-max-height=none] - Maximum block size of `[part="body"]` before it
- *   scrolls internally. While the token is unset the body caps at `var(--lr-size-20rem)`.
- *   The `maxHeight` property sets this token inline on `[part="base"]`.
+ * @cssprop [--lr-dataset-viewer-max-height=var(--lr-size-20rem)] - Maximum block size of `[part="body"]`
+ *   before it scrolls internally. The `maxHeight` property sets this token inline on `[part="base"]`.
  *   `scrollMode='page'` deliberately ignores the cap and hands both axes to page flow so the
  *   sticky header can use the page scrollport.
  * @cssprop [--lr-dataset-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
@@ -265,18 +264,42 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     const budget = { cells: 0, bytes: 0 };
     const fieldsInput = ownTableValue(value, 'fields');
     const fields = snapshotViewerRows([fieldsInput], 1, limits.columns, limits.bytes, budget)[0]!;
-    if (!fields.every(field => typeof field === 'string') || new Set(fields).size !== fields.length) throw new TypeError('Invalid table fields.');
+    if (!fields.every(field => typeof field === 'string') || new Set(fields).size !== fields.length) {
+      throw new TypeError('Invalid table fields.');
+    }
     const records = ownTableValue(value, 'rows');
     if (!Array.isArray(records)) throw new TypeError('Invalid table rows.');
+    const rowCount = ownTableValue(records, 'length') as number;
     // The header row counts toward the cell budget, so the pre-allocation check includes it.
-    if (records.length > limits.rows || (records.length + 1) * fields.length > 1000000) throw new LyraResourceLimitError();
-    const grid: unknown[][] = [];
-    for (let index = 0; index < records.length; index++) {
-      const row = ownTableValue(records, String(index));
-      grid.push(fields.map(field => ownTableValue(row, field as string)));
+    if (rowCount > limits.rows || (rowCount + 1) * fields.length > 1000000) throw new LyraResourceLimitError();
+    const fieldList = fields as string[];
+    const fieldCount = fieldList.length;
+    if (fieldCount === 0) {
+      return Object.freeze({ fields: fieldList, rows: Object.freeze([] as Record<string, string>[]) as Record<string, string>[] });
     }
-    const rows = snapshotViewerRows(grid, limits.rows, limits.columns, limits.bytes, budget).map(row => Object.freeze(Object.fromEntries(fields.map((field, index) => [field, row[index] == null ? '' : String(row[index])]))));
-    return Object.freeze({ fields: fields as string[], rows: Object.freeze(rows) as Record<string, string>[] });
+    const rows: Record<string, string>[] = [];
+    const encoder = new TextEncoder();
+    for (let index = 0; index < rowCount; index++) {
+      const source = ownTableValue(records, String(index));
+      if (typeof source !== 'object' || source === null) throw new TypeError('Invalid table input.');
+      budget.cells += fieldCount;
+      if (budget.cells > 1000000) throw new LyraResourceLimitError();
+      const record = Object.create(null) as Record<string, string>;
+      for (let col = 0; col < fieldCount; col++) {
+        const field = fieldList[col]!;
+        const cell = ownTableValue(source, field);
+        if (cell !== null && cell !== undefined && !['string', 'number', 'boolean'].includes(typeof cell)) {
+          throw new TypeError('Table cells must be scalar values.');
+        }
+        const text = cell == null ? '' : String(cell);
+        if (text.length > limits.bytes - budget.bytes) throw new LyraResourceLimitError();
+        budget.bytes += encoder.encode(text).byteLength;
+        if (budget.bytes > limits.bytes) throw new LyraResourceLimitError();
+        record[field] = text;
+      }
+      rows.push(Object.freeze(record));
+    }
+    return Object.freeze({ fields: fieldList, rows: Object.freeze(rows) as Record<string, string>[] });
   }
 
   /** Display name used for the table's row-count caption and for `[part="base"]` when host

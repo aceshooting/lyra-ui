@@ -286,10 +286,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   set rows(next: readonly Readonly<Record<string, unknown>>[]) {
     if (next === this.rowsSource || next === this._rows) return;
     this.rowsSource = next;
-    const previous = this._rows;
     const source = isRuntimeArray(next) ? next : [];
     this._rows = Object.freeze(source.map((row) => Object.freeze({ ...row })));
-    this.requestUpdate('rows', previous);
   }
 
   private _columns: readonly Readonly<LyraCsvColumn>[] = Object.freeze([]);
@@ -306,10 +304,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   set columns(next: readonly LyraCsvColumn[]) {
     if (next === this.columnsSource || next === this._columns) return;
     this.columnsSource = next;
-    const previous = this._columns;
     const source = isRuntimeArray(next) ? next : [];
     this._columns = Object.freeze(source.map((column) => Object.freeze({ ...column })));
-    this.requestUpdate('columns', previous);
   }
 
   /** Lazy row source, consulted only when a built-in CSV/JSON download is actually about to be

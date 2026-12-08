@@ -17,9 +17,7 @@ import {
   type IntrinsicValidityMessage,
 } from '../../../internal/anchored-validity.js';
 import {
-  isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
-  isAccessibilityVisibilityHidden,
   nextId,
 } from '../../../internal/a11y.js';
 import {
@@ -70,11 +68,11 @@ export interface LyraKnownDateParts {
   year: string;
 }
 
-const EMPTY_PARTS: Readonly<LyraKnownDateParts> = {
+const EMPTY_PARTS: Readonly<LyraKnownDateParts> = Object.freeze({
   day: '',
   month: '',
   year: '',
-};
+});
 
 export interface LyraKnownDateEventDetail {
   /** Canonical ISO 8601 date (`YYYY-MM-DD`), or `''` while incomplete/invalid. Mirrors `value`. */
@@ -284,8 +282,22 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   static override styles = [LyraElement.styles, sizes, styles];
 
   static override properties = {
-    min: { reflect: true, noAccessor: true },
-    max: { reflect: true, noAccessor: true },
+    min: {
+      reflect: true,
+      noAccessor: true,
+      converter: {
+        fromAttribute: (value: string | null) => value ?? '',
+        toAttribute: (value: string) => value || null,
+      },
+    },
+    max: {
+      reflect: true,
+      noAccessor: true,
+      converter: {
+        fromAttribute: (value: string | null) => value ?? '',
+        toAttribute: (value: string) => value || null,
+      },
+    },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     parts: { attribute: false, noAccessor: true },
   };
@@ -326,8 +338,9 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   /** Visible + accessible year label. Omission or attribute removal localizes the default; supplied empty text stays empty. */
   @property({ attribute: 'year-label' }) yearLabel?: string;
 
-  private _parts: LyraKnownDateParts = { ...EMPTY_PARTS };
+  private _parts: Readonly<LyraKnownDateParts> = EMPTY_PARTS;
   private partsSource?: LyraKnownDateParts;
+  private reflectingReadonly = false;
   // Set on the first blur that leaves the whole control (not a field-to-field
   // Tab); gates the touched-only invalid presentation, same as every other
   // lyra form control.
@@ -462,15 +475,22 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   }
 
   set readonly(next: boolean) {
+    if (this.reflectingReadonly) return;
     const old = this._readonly;
     this._readonly = Boolean(next);
-    this.toggleAttribute('readonly', this._readonly);
+    this.reflectingReadonly = true;
+    try {
+      this.toggleAttribute('readonly', this._readonly);
+    } finally {
+      this.reflectingReadonly = false;
+    }
     this.updateValidity();
     this.requestUpdate('readonly', old);
   }
 
-  /** The three raw day/month/year field strings. Assigning a complete valid set updates `value`.
-   *  Assigning the same object, or one with the current field text, is ignored. */
+  /** The three raw day/month/year field strings, returned as a frozen snapshot. Assigning a
+   *  complete valid set updates `value`. Assigning the same object, or one with the current field
+   *  text, is ignored. */
   get parts(): LyraKnownDateParts {
     return this._parts;
   }
@@ -479,9 +499,13 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     if (next === this.partsSource) return;
     let fields: LyraKnownDateParts;
     try {
-      fields = { day: next?.day ?? '', month: next?.month ?? '', year: next?.year ?? '' };
+      fields = {
+        day: String(next?.day ?? ''),
+        month: String(next?.month ?? ''),
+        year: String(next?.year ?? ''),
+      };
     } catch {
-      // A hostile or revoked object leaves the current fields untouched.
+      // A hostile or revoked object or throwing field coercion leaves the current fields untouched.
       return;
     }
     this.setParts(fields, true);
@@ -493,11 +517,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     programmatic: boolean
   ): void {
     const old = this._parts;
-    const parts = {
+    const parts: Readonly<LyraKnownDateParts> = Object.freeze({
       day: String(next?.day ?? ''),
       month: String(next?.month ?? ''),
       year: String(next?.year ?? ''),
-    };
+    });
     if (
       programmatic &&
       parts.day === old.day &&
@@ -794,46 +818,12 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   }
 
   private visibleErrorText(): string {
-    const slottedElements = Array.from(this.children).filter(
-      (element) => element.getAttribute('slot') === 'error'
-    );
-    if (slottedElements.length > 0) {
-      return slottedElements
-        .map((element) => this.accessibleVisibleText(element))
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    if (this.slotPresence.has('error')) {
+      return this.errorTextObserver.text().replace(/\s+/g, ' ').trim();
     }
     return (
       this.errorText || (this.touched ? this.validationMessage : '')
     ).trim();
-  }
-
-  private accessibleVisibleText(node: Node): string {
-    if (node.nodeType === 3) return node.textContent ?? '';
-    if (node.nodeType !== 1) return '';
-
-    const element = node as Element;
-    if (isAccessibilitySubtreeExcluded(element)) return '';
-
-    const visibilityHidden = isAccessibilityVisibilityHidden(element);
-    const accessibleLabel = visibilityHidden
-      ? null
-      : element.getAttribute('aria-label');
-    if (accessibleLabel?.trim()) return accessibleLabel;
-    const assigned =
-      element.localName === 'slot'
-        ? (element as HTMLSlotElement).assignedNodes({ flatten: true })
-        : [];
-    const children =
-      assigned.length > 0 ? assigned : Array.from(element.childNodes);
-    return children
-      .map((child) =>
-        child.nodeType === 3 && visibilityHidden
-          ? ''
-          : this.accessibleVisibleText(child)
-      )
-      .join(' ');
   }
 
   private announceVisibleError(): void {

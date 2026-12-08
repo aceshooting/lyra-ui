@@ -89,4 +89,25 @@ describe('icon resource loading', () => {
     first.release();
     second.release();
   });
+
+  it('sanitizes fetched SVG markup in a foreign iframe owner document without cross-realm SVGSVGElement failure', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const frameDoc = frame.contentDocument!;
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>';
+      const foreignTarget = {
+        url: '/foreign.svg',
+        view: { document: frameDoc, fetch: () => Promise.resolve(new Response(svg)) } as unknown as Window & typeof globalThis,
+      };
+      const lease = acquireSanitizedIconResource(foreignTarget);
+      const node = (await lease.promise)!;
+      expect(node.localName).to.equal('svg');
+      expect(node.ownerDocument === frameDoc.createElement('template').content.ownerDocument).to.equal(true);
+      expect(node.ownerDocument === document.createElement('template').content.ownerDocument).to.equal(false);
+      lease.release();
+    } finally {
+      frame.remove();
+    }
+  });
 });

@@ -147,7 +147,7 @@ export interface LyraAttachmentChipEventMap {
  * @cssprop [--lr-attachment-chip-thumbnail-radius=calc(var(--lr-radius) * 0.6)] - Thumbnail corner radius.
  * @cssprop [--lr-attachment-chip-thumbnail-bg=var(--lr-color-surface)] - Thumbnail background behind
  *   the preview image or file glyph.
- * @cssprop [--lr-attachment-chip-action-hover-bg=color-mix(in srgb, var(--lr-color-text) 8%, transparent)] -
+ * @cssprop [--lr-attachment-chip-action-hover-bg=color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)] -
  * Hovered retry, preview, and remove button background.
  * @cssprop [--lr-attachment-chip-action-active-bg=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  * Pressed retry, preview, and remove button background.

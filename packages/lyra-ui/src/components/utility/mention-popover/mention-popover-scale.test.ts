@@ -2,10 +2,18 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { LyraMentionPopover } from '../../lr-mention-popover.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 const items = (n:number) => Array.from({length:n},(_,i)=>({suggestionId:`${i}`,label:`Person ${i}`,description:'Candidate'}));
-it('admits a bounded prefix and discloses omitted candidates', async () => {
-  const el = await fixture<LyraMentionPopover>(html`<lr-mention-popover .items=${items(10001)}></lr-mention-popover>`);
+it('admits a bounded prefix and discloses omitted candidates inside the open listbox', async () => {
+  const anchor = await fixture<HTMLElement>(html`<button>Anchor</button>`);
+  const el = await fixture<LyraMentionPopover>(html`<lr-mention-popover .anchor=${anchor} .items=${items(10001)}></lr-mention-popover>`);
   expect(el.items.length).to.equal(10000);
-  expect(el.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+  el.open = true;
+  await el.updateComplete;
+  const limit = el.shadowRoot!.querySelector('[part="listbox"] [part="limit"]');
+  expect(limit !== null).to.equal(true);
+  expect(limit?.getAttribute('role')).to.equal('option');
+  expect(limit?.getAttribute('aria-selected')).to.equal('false');
+  expect(limit?.getAttribute('aria-disabled')).to.equal('true');
 });
 it('keeps 1,000 closed candidates unrendered', async () => {
   const el = await fixture<LyraMentionPopover>(html`<lr-mention-popover .items=${items(1000)}></lr-mention-popover>`);
@@ -54,9 +62,10 @@ it('reuses its owned candidate snapshot without reading descriptors again', asyn
  try {el.items=source;expect(reads).to.equal(0);expect(el.items===source).to.equal(true);}
  finally {Object.getOwnPropertyDescriptor=original;}
 });
-it('localizes and clears admission disclosure, skipping accessor fields safely', async () => {
+it('localizes and clears admission disclosure inside the open listbox, skipping accessor fields safely', async () => {
  let reads=0;const rows=items(10001);Object.defineProperty(rows[0], 'description',{get(){reads++;return 'unsafe';},enumerable:true});
- const el=await fixture<LyraMentionPopover>(html`<lr-mention-popover .items=${rows} .strings=${{mentionInputLimit:'Candidate limit'}}></lr-mention-popover>`);
- expect(reads).to.equal(0);expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Candidate limit');
+ const anchor=await fixture<HTMLElement>(html`<button>Anchor</button>`);
+ const el=await fixture<LyraMentionPopover>(html`<lr-mention-popover open .anchor=${anchor} .items=${rows} .strings=${{mentionInputLimit:'Candidate limit'}}></lr-mention-popover>`);
+ expect(reads).to.equal(0);expect(el.shadowRoot!.querySelector('[part="listbox"] [part="limit"]')?.textContent).to.equal('Candidate limit');
  el.items=[];await el.updateComplete;expect(el.shadowRoot!.querySelector('[part="limit"]')===null).to.equal(true);
 });

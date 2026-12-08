@@ -536,8 +536,13 @@ describe('lr-rag-eval-dashboard review fixes', () => {
   it('reports a metric, slice or run pick as a request event, and never the removed change events', async () => {
     const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard .metrics=${metrics} .runs=${runs} metric-id="mrr"></lr-rag-eval-dashboard>`);
     const seen: string[] = [];
+    let activatedDetail: unknown;
     for (const name of ['lr-metric-change-request', 'lr-metric-change', 'lr-slice-change-request', 'lr-slice-change', 'lr-run-activate', 'lr-run-change'])
-      el.addEventListener(name, (event) => seen.push(`${name}:${JSON.stringify((event as CustomEvent).detail)}`));
+      el.addEventListener(name, (event) => {
+        const detail = (event as CustomEvent).detail;
+        if (name === 'lr-run-activate') activatedDetail = detail;
+        seen.push(`${name}:${JSON.stringify(detail)}`);
+      });
     el.shadowRoot!.querySelector<HTMLElement>('[data-metric-id="groundedness"]')!.click();
     el.shadowRoot!.querySelector<HTMLElement>('[data-slice="legal"]')!.click();
     el.shadowRoot!.querySelector<HTMLElement>('[part="run"]')!.click();
@@ -546,6 +551,8 @@ describe('lr-rag-eval-dashboard review fixes', () => {
       'lr-slice-change-request:{"slice":"legal"}',
       `lr-run-activate:${JSON.stringify({ runId: runs[0]!.id, run: runs[0] })}`,
     ]);
+    expect(Object.isFrozen(activatedDetail)).to.equal(true);
+    expect(Object.isFrozen((activatedDetail as { run: unknown }).run)).to.equal(true);
   });
 
   it('marks the selected slice and metric with an outline under forced colors', async () => {

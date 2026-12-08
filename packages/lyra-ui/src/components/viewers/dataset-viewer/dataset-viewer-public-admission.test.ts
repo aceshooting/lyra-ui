@@ -25,15 +25,27 @@ describe('dataset public table admission', () => {
     });
   }
 
-  it('normalizes missing and null cells while retaining scalar values in frozen table snapshots', async () => {
+  it('normalizes missing and null cells while retaining scalar values in frozen null-prototype row snapshots', async () => {
     const viewer = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer></lr-dataset-viewer>`);
-    Reflect.set(viewer, 'table', { fields: ['Missing', 'Null', 'Zero', 'False'], rows: [{ Null: null, Zero: 0, False: false }] });
+    const row = Object.create(null) as Record<string, unknown>;
+    row['Null'] = null;
+    row['Zero'] = 0;
+    row['False'] = false;
+    row['__proto__'] = 'literal-proto';
+    Reflect.set(viewer, 'table', { fields: ['Missing', 'Null', 'Zero', 'False', '__proto__'], rows: [row] });
     await waitUntil(() => viewer.shadowRoot!.querySelector('[part="table"]') !== null, 'normalized scalar table');
-    expect(viewer.table?.rows).to.deep.equal([{ Missing: '', Null: '', Zero: '0', False: 'false' }]);
+    const admittedRow = viewer.table!.rows[0]!;
+    expect(Object.getPrototypeOf(admittedRow)).to.equal(null);
     expect(Object.isFrozen(viewer.table)).to.equal(true);
-    expect(Object.isFrozen(viewer.table?.rows[0])).to.equal(true);
+    expect(Object.isFrozen(admittedRow)).to.equal(true);
+    expect(admittedRow['Missing']).to.equal('');
+    expect(admittedRow['Null']).to.equal('');
+    expect(admittedRow['Zero']).to.equal('0');
+    expect(admittedRow['False']).to.equal('false');
+    expect(admittedRow['__proto__']).to.equal('literal-proto');
     expect(await viewer.search('false')).to.equal(2);
     expect(await viewer.search('0')).to.equal(1);
+    expect(await viewer.search('literal-proto')).to.equal(1);
   });
 
   for (const table of [{ fields: [], rows: [] }, { fields: ['Name'], rows: [] }]) {

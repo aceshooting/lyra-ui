@@ -3,7 +3,7 @@ export type {} from '../chunk-inspector/chunk-inspector.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -26,7 +26,7 @@ import { retrievalSemanticLabel, retrievalSemanticRole } from '../retrieval-sema
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalStageEmbed, LYRA_DEFAULT_retrievalStageFilter, LYRA_DEFAULT_retrievalStageKindUnknown, LYRA_DEFAULT_retrievalStageQueryRewrite, LYRA_DEFAULT_retrievalStageRerank, LYRA_DEFAULT_retrievalStageRetrieve, LYRA_DEFAULT_retrievalTraceEmpty, LYRA_DEFAULT_retrievalTraceEvidenceToggle, LYRA_DEFAULT_retrievalTraceLabel, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** One of the five fixed stages a retrieval pipeline moves through, in order. */
@@ -169,6 +169,7 @@ export type LyraRetrievalTraceChunkActionDetail =
  * @cssprop [--lr-retrieval-trace-active-border-color=var(--lr-color-brand)] - Border color of the
  *   `[part="evidence-row"]` whose stage matches `activeStageId`.
  * @csspart empty - The empty-state container.
+ * @csspart limit - Localized notice shown when a `stages` assignment exceeds the shared collection snapshot limits.
  * @status stable
  * @since 4.1.0
  */
@@ -186,6 +187,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
     retrievalTraceEmpty: LYRA_DEFAULT_retrievalTraceEmpty,
     retrievalTraceEvidenceToggle: LYRA_DEFAULT_retrievalTraceEvidenceToggle,
     retrievalTraceLabel: LYRA_DEFAULT_retrievalTraceLabel,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
     valueTruncated: LYRA_DEFAULT_valueTruncated,
   };
@@ -418,6 +420,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
     // purpose when it is omitted.
     const label = this.label;
     const groupLabel = retrievalSemanticLabel(this, this.localize('retrievalTraceLabel'));
+    const truncation = publicCollectionTruncation(this, 'stages');
     return html`
       <div part="base" role=${retrievalSemanticRole(this, 'group') ?? nothing} aria-label=${groupLabel ?? nothing}>
         ${stages.length === 0 ? html`<lr-empty part="empty" heading=${this.localize('retrievalTraceEmpty')}></lr-empty>` : nothing}
@@ -433,6 +436,11 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
           ? html`<div part="evidence-list">
               ${repeat(stages, (stage) => stage.id, (stage, index) => this.renderEvidenceRow(stage, index, names[index]!))}
             </div>`
+          : nothing}
+        ${truncation
+          ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
+              count: this.formatLocaleNumber(truncation.retained),
+            })}</p>`
           : nothing}
       </div>
     `;

@@ -78,10 +78,10 @@ const DEFAULT_TEMPERATURE = 1;
  *
  * @customElement lr-model-settings-panel
  * @event lr-change - Either child control changed. `detail: { model: string; inCatalog: boolean; temperature: number }` — always the full current settings, not just whatever changed.
- * @cssprop [--lr-model-settings-panel-radius] - Corner radius of the base surface.
- * @cssprop [--lr-model-settings-panel-bg] - Background color of the base surface.
- * @cssprop [--lr-model-settings-panel-border-color] - Border color of the base surface.
- * @cssprop [--lr-model-settings-panel-padding] - Inner padding of the base surface.
+ * @cssprop [--lr-model-settings-panel-radius=var(--lr-radius)] - Corner radius of the base surface.
+ * @cssprop [--lr-model-settings-panel-bg=var(--lr-color-surface)] - Background color of the base surface.
+ * @cssprop [--lr-model-settings-panel-border-color=var(--lr-color-border-subtle)] - Border color of the base surface.
+ * @cssprop [--lr-model-settings-panel-padding=var(--lr-space-l)] - Inner padding of the base surface (`var(--lr-space-m)` in `layout="compact"`).
  * @csspart base - The outermost wrapping container.
  * @csspart limit - Catalog loss at this wrapper's input boundary.
  * @csspart model-row - The row wrapping the internal `lr-model-select`.

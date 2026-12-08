@@ -423,7 +423,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       const page = lifecycleCounts(result.rows, record => record.value);
       if (page.synced > summary.synced || page.syncing > summary.syncing || page.attention > summary.attention) throw new TypeError('Inconsistent source summary');
     },
-    onChange: () => { this.sourceStateVersion++; },
+    onChange: () => { this.syncSourceSnapshot(); this.sourceStateVersion++; },
   });
 
   /** Immutable full-source provider; takes precedence over sources. Keys equal source IDs.
@@ -461,14 +461,23 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     this.detached.cancel(); this.clearSourceLifecycle(); this.sourcePages.adopted(); this.statusAnnouncements.adopted();
     super.adoptedCallback();
   }
-  protected override willUpdate(changed: PropertyValues): void { super.willUpdate(changed); this.syncSource(); }
+  protected override willUpdate(changed: PropertyValues): void { super.willUpdate(changed); this.syncSource(); this.syncSourceSnapshot(); }
+  private syncSourceSnapshot(): void {
+    if (!this.sourceMode) return;
+    const result = this.sourcePages.state.result;
+    if (!result || result === this.sourceResult) return;
+    this.sourceResult = result;
+    this.sourceRows = result.rows.map(record => record.value);
+    if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page];
+    this.sourcePage = this.sourcePages.state.page;
+  }
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.sourceInputs = undefined;
     this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = undefined; this.sourceTableShown = false;
     this.closeActionMenus(); this.sourcePages.bind(undefined);
   }
   private syncSource(): void {
-    if (!this.sourcePages || !this.isConnected) return;
+    if (!this.sourcePages || !this.isConnected || !this.sourcePages.usable()) return;
     if (this.sourceSyncing) { this.sourceResync = true; return; }
     this.sourceSyncing = true;
     const source = this.dataSource; const epoch = this.sourceEpoch; const owner = this.ownerDocument;

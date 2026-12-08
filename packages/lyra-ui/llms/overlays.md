@@ -1613,9 +1613,9 @@ absent.
 
 **CSS parts:** `base` (the chip root), `key` (one per rendered token).
 
-**Themeable custom properties:** `--lr-kbd-key-bg` (unset, `--lr-color-surface`),
-`--lr-kbd-key-color` (unset, `--lr-color-text`) and `--lr-kbd-key-border-color` (unset,
-`--lr-color-border-subtle`; also the cap's inset shadow), plus shared tokens — `--lr-space-xs`,
+**Themeable custom properties:** `--lr-kbd-key-bg` (default `var(--lr-color-surface)`),
+`--lr-kbd-key-color` (default `var(--lr-color-text)`) and `--lr-kbd-key-border-color` (default
+`var(--lr-color-border-subtle)`; also the cap's inset shadow), plus shared tokens — `--lr-space-xs`,
 `--lr-color-text-quiet`, `--lr-radius`, `--lr-font`.
 
 **Optional peer deps:** none.
@@ -3919,7 +3919,9 @@ uses `em` units.
 
 Displays a persistent inbox with readable unread markers, actor and excerpt text, localized
 relative timestamps, and individual and bulk read actions. Rows follow caller order. The first
-occurrence of each nonblank ID wins.
+occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`, and
+`lr-relative-time` lazily once items render (import those entries alongside `lr-notification-list`
+when server-rendering populated lists).
 
 - `items: readonly NotificationListItem[] = []` (property only) holds a snapshot of
   `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;

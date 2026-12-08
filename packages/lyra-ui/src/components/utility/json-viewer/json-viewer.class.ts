@@ -11,7 +11,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { makeScrollRegionFocusable, revealWithinScrollParent } from '../../../internal/scroll-region.js';
+import { revealWithinScrollParent, trackScrollRegions } from '../../../internal/scroll-region.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { RovingTreeFocus } from '../../../internal/roving-tree-focus.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -75,6 +75,16 @@ interface RenderBudget {
 
 const MAX_JSON_NODES = 5000;
 const MAX_JSON_DEPTH = 100;
+const SOURCE_ROW_COPY_STOP_KEYS = new Set([
+  'Enter',
+  ' ',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+]);
 // Reflection is independently bounded, but has headroom for opaque/non-enumerable own names so
 // they cannot consume the smaller admitted JSON-node budget.
 const OMIT_JSON_SNAPSHOT = Symbol('omit-json-viewer-snapshot');
@@ -549,8 +559,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const previous = this._treeSource;
     this._treeSource = value;
     this.invalidateSourceSearch();
-    this.syncSource(true);
     this.requestUpdate('treeSource', previous);
+    this.syncSource(true);
   }
 
   /** Reveals and focuses an exact provider key; compact keys can address arbitrarily deep nodes.
@@ -596,6 +606,32 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
     return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
   }
+  private readonly onSourceRowCopyKeyDown = (event: KeyboardEvent): void => {
+    const backKey = this.effectiveDirection === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === backKey) {
+      const row = (event.currentTarget as Element | null)?.closest<HTMLElement>('[part~="source-row"]');
+      if (row) {
+        event.preventDefault();
+        event.stopPropagation();
+        row.focus();
+        return;
+      }
+    }
+    if (SOURCE_ROW_COPY_STOP_KEYS.has(event.key)) event.stopPropagation();
+  };
+
+  private readonly onSourceShellKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || !target.matches('[part~="source-row"]')) return;
+    const forwardKey = this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    if (event.key !== 'F2' && (event.key !== forwardKey || target.hasAttribute('aria-expanded'))) return;
+    const copyButton = target.querySelector<HTMLButtonElement>('[part="copy-button"]');
+    if (!copyButton || copyButton.disabled) return;
+    event.preventDefault();
+    copyButton.focus();
+  };
+
   private sourceCopyButton(node?: LyraInspectionNode): TemplateResult | typeof nothing {
     const runtime = this.sourceRuntime.runtime;
     const control = this.hierarchy;
@@ -605,8 +641,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const key = node?.path ?? null;
     const projection = control.projection;
     const label = node ? this.localize('jsonCopyLabel', undefined, { label: node.name }) : this.localize('copyJson');
-    return html`<button part="copy-button" type="button" aria-label=${this.copyLabel(key ?? 'toolbar', label)}
-      @keydown=${(event: KeyboardEvent) => { if (event.key !== 'Escape') event.stopPropagation(); }}
+    return html`<button part="copy-button" type="button" tabindex=${node ? '-1' : nothing}
+      aria-label=${this.copyLabel(key ?? 'toolbar', label)}
+      @keydown=${node ? this.onSourceRowCopyKeyDown : nothing}
       @click=${(event: Event) => {
         event.stopPropagation();
         const button = event.currentTarget as HTMLButtonElement;
@@ -630,7 +667,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const partial = !search.exact && Boolean(this.query);
     const count = search.count;
     const maxHeight = sanitizeCssLength(this.maxHeight);
-    return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}>
+    return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})} @keydown=${this.onSourceShellKeyDown}>
       ${this.copyable && runtime.search.hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
       ${runtime.view.hierarchySourceView(control, {
         label: hostAriaLabel(this) ?? this.localize('jsonViewerLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
@@ -708,11 +745,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       return;
     }
     if (args[0] === undefined) this.explicitRefresh = (this.explicitRefresh ?? 0) + 1;
+    super.requestUpdate(...args);
     if (this._treeSource !== undefined && (args[0] === undefined || args[0] === 'query')) {
       this.invalidateSourceSearch();
       this.syncSource(args[0] === undefined);
     }
-    super.requestUpdate(...args);
   }
 
   private syncActiveMatch(): void {
@@ -758,33 +795,13 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     // [part="tree"] keeps left-to-right row order under RTL, so arrows stay visual.
     direction: () => 'ltr',
   });
-  private disposeScrollRegion?: () => void;
-  private scrollRegionBody?: HTMLElement;
-  private scrollRegionName?: string;
-
   /** Keeps the capped-height tree body keyboard-scrollable while it overflows. */
-  private syncScrollRegion(): void {
-    const body = this.renderRoot.querySelector<HTMLElement>('[part="base"]') ?? undefined;
-    if (!body || !this.isConnected) {
-      this.releaseScrollRegion();
-      return;
-    }
-    const name = hostAriaLabel(this) ?? this.localize('jsonViewerLabel');
-    if (body === this.scrollRegionBody && name === this.scrollRegionName) return;
-    this.releaseScrollRegion();
-    this.scrollRegionBody = body;
-    this.scrollRegionName = name;
-    this.disposeScrollRegion = makeScrollRegionFocusable(body, name);
-  }
-
-  private releaseScrollRegion(): void {
-    this.disposeScrollRegion?.();
-    this.disposeScrollRegion = undefined;
-    this.scrollRegionBody = undefined;
-  }
+  private readonly scrollRegions = trackScrollRegions(this, () => {
+    const body = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    return body ? [{ el: body, name: hostAriaLabel(this) ?? this.localize('jsonViewerLabel') }] : [];
+  });
 
   private readonly detached = new DeferredTeardown(() => {
-    this.releaseScrollRegion();
     this.invalidateSourceSearch();
     this.sourceBinding = undefined;
     this.copyFeedback.clear();
@@ -805,6 +822,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.searchAnnouncementSink.adopted();
     this.sourceAnnouncement = undefined;
     super.adoptedCallback();
+    this.scrollRegions.sync();
   }
 
   /** `expandDepth`, normalized to a finite non-negative integer when set -- `undefined`
@@ -1266,7 +1284,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
     this.treeFocus.sync();
     if (this.treeSource !== undefined) {
       const runtime = this.sourceRuntime.runtime;
@@ -1402,7 +1419,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     await this.updateComplete;
     if (!this.isConnected || intent !== this.scrollIntent) return;
     const el = this.renderRoot.querySelector('[data-active]');
-    const body = this.scrollRegionBody;
+    const body = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     if (body) body.style.scrollBehavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
     if (el && body && (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) {
       revealWithinScrollParent(el);

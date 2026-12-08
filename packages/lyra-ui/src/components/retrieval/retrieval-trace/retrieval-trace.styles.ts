@@ -1,6 +1,6 @@
 import { activeFill, disclosureChevron, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { containerHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, limitNote, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
@@ -145,9 +145,15 @@ export const styles = css`
   }
   /* Forced colors flatten the active border to the same system color as every other row. */
   @media (forced-colors: active) {
-    [part='evidence-row'][data-active] {
+    [part='evidence-row'][data-active],
+    :host([frame='plain']) [part='evidence-row'][data-active] {
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+  }
+
+  [part='limit'] {
+    ${limitNote}
+    margin: 0;
   }
 `;

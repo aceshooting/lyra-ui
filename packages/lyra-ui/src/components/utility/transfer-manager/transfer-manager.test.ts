@@ -326,12 +326,23 @@ describe('lr-transfer-manager', () => {
     await waitUntil(() => sinkTexts('polite').some(text => text.includes('Again.tif')), 'a reused id is announced again');
   });
 
-  it('normalizes the placement attribute to its closed set', async () => {
+  it('normalizes an initial, removed, or programmatic unsupported placement to header', async () => {
+    const initial = await fixture<LyraTransferManager>(html`<lr-transfer-manager placement="sideways"></lr-transfer-manager>`);
+    expect(initial.placement).to.equal('header');
+    expect(initial.getAttribute('placement')).to.equal('header');
+
     const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager placement="floating"></lr-transfer-manager>`);
     el.removeAttribute('placement');
+    await el.updateComplete;
     expect(el.placement).to.equal('header');
     el.setAttribute('placement', 'sideways');
+    await el.updateComplete;
     expect(el.placement).to.equal('header');
+    expect(el.getAttribute('placement')).to.equal('header');
+    Reflect.set(el, 'placement', 'sideways');
+    await el.updateComplete;
+    expect(el.placement).to.equal('header');
+    expect(el.getAttribute('placement')).to.equal('header');
   });
 
   it('formats a huge remaining time without overflowing to infinity', async () => {

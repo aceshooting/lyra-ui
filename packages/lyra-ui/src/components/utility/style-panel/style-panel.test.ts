@@ -1044,4 +1044,65 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     const after = ['mode', 'surface', 'density', 'accent-picker'].map(name => (part(panel, name) as HTMLElement & { items: unknown }).items);
     expect(after.map((items, index) => items === before[index])).to.deep.equal([true, true, true, true]);
   });
+
+  it('focus() lands on assigned controls in launcher language and end slots in DOM order', async () => {
+    const withLanguage = await fixture<LyraStylePanel>(html`
+      <lr-style-panel layout="launcher" axes="mode" without-reset>
+        <button slot="language" type="button">Language</button>
+      </lr-style-panel>
+    `);
+    await settled(withLanguage);
+    const languageButton = withLanguage.querySelector<HTMLButtonElement>('[slot="language"]')!;
+    withLanguage.focus();
+    expect(document.activeElement === languageButton).to.equal(true);
+
+    const withEnd = await fixture<LyraStylePanel>(html`
+      <lr-style-panel layout="launcher" axes="mode" without-language without-reset>
+        <button slot="end" type="button">End action</button>
+      </lr-style-panel>
+    `);
+    await settled(withEnd);
+    const modeButton = withEnd.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('lr-icon-button')!;
+    modeButton.disabled = true;
+    const endButton = withEnd.querySelector<HTMLButtonElement>('[slot="end"]')!;
+    withEnd.focus();
+    expect(document.activeElement === endButton).to.equal(true);
+  });
+
+  it('supersedes in-flight picks on discardFailed() and re-activation of the current choice', async () => {
+    const pending: Array<{ value: string; resolve: (loaded: boolean) => void; reject: (error: unknown) => void }> = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField: (field: string, value: string) => field === 'surface'
+        ? new Promise<boolean>((resolve, reject) => { pending.push({ value, resolve, reject }); })
+        : undefined,
+    };
+    setLyraStyle({ surface: 'solid' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface"></lr-style-panel>`);
+    await settled(panel);
+    const errors: string[] = [];
+    panel.addEventListener('lr-style-error', (event) => { errors.push(event.detail.axis); });
+
+    await pickSegment(part<LyraSegmented>(panel, 'surface'), 'glass');
+    await waitUntil(() => pending.length === 1, 'first pick is in flight');
+    panel.discardFailed('surface');
+    pending[0]!.reject(new Error('discarded'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(errors, 'discardFailed supersedes an in-flight pick').to.deep.equal([]);
+    panel.retry('surface');
+    expect(pending.length, 'no stale retry was registered after discardFailed').to.equal(1);
+
+    await pickSegment(part<LyraSegmented>(panel, 'surface'), 'glass');
+    await waitUntil(() => pending.length === 2, 'second pick is in flight');
+    part<LyraSegmented>(panel, 'surface').dispatchEvent(
+      new CustomEvent('lr-activate', { detail: { value: 'solid' }, bubbles: true, composed: true }),
+    );
+    pending[1]!.reject(new Error('reactivated'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(errors, 're-activating the current choice supersedes an in-flight pick').to.deep.equal([]);
+    panel.retry('surface');
+    expect(pending.length, 'no stale retry was registered after re-activation').to.equal(2);
+  });
 });

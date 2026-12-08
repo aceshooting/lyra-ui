@@ -751,6 +751,23 @@ describe('blank labels, the rendered window edge and relation hover text', () =>
     expect(detail).to.deep.equal({ relation: 'r199', sourceNodeId: 'n198', targetNodeId: 'n200', occurrenceIndex: 199 });
   });
 
+  it('keeps focus on the 200th-element edge when a path update shifts it inside the window', async () => {
+    const long: LyraPathElement[] = Array.from({ length: 205 }, (_, index): LyraPathElement => index % 2
+      ? { kind: 'edge', relation: `r${index}` }
+      : { kind: 'node', node: { id: `n${index}`, label: `Node ${index}` } });
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${long}></lr-path-strip>`);
+    const relations = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="relation"]');
+    const edge199 = relations[relations.length - 1]!;
+    await focusByKeyboard(edge199);
+    expect(el.shadowRoot!.activeElement?.textContent?.trim()).to.equal('r199');
+
+    el.path = long.slice(2);
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.textContent?.trim() === 'r199', 'focus followed the shifted 200th edge');
+    const controls = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"], [part="relation"]')];
+    expect(controls.indexOf(el.shadowRoot!.activeElement as HTMLElement)).to.equal(197);
+  });
+
   it('may shrink inside a flex or grid parent and never exceeds its container', async () => {
     const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
     const style = getComputedStyle(el);

@@ -154,6 +154,8 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const clamped = this.safeZoom;
+    if (clamped !== this.zoom) this.zoom = clamped;
     if (changed.has('src')) {
       this.endMousePan();
       this.failedSrc = null;
@@ -214,9 +216,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     releasePointer(pan.image, pan.id);
   }
 
-  /** Current zoom multiplier (default 1); reflects to the `zoom` attribute. The rendered scale is
-   *  clamped to `minZoom`-`maxZoom`, while an assigned out-of-range value is kept as written, so it
-   *  takes effect once the bounds allow it. */
+  /** Current zoom multiplier (default 1); reflects to the `zoom` attribute. Out-of-range and
+   *  non-finite values are clamped into `minZoom`-`maxZoom` on update, so both the property and
+   *  reflected attribute always read back the active bounded scale. */
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
   private pendingZoomChange?: number;
   /** Smallest allowed zoom multiplier (default 0.5). */

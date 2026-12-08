@@ -191,4 +191,42 @@ describe('lr-document-compare programmatic pane jumps', () => {
     expect(getComputedStyle(headers[0]!).overflowWrap).to.equal('anywhere');
     expect(headers[0]!.scrollWidth).to.be.at.most(headers[0]!.clientWidth + 1);
   });
+
+  it('forwards rapid same-pane scrolls within one frame while still suppressing sibling echoes', async () => {
+    const { old, next } = await panes();
+    const oldMax = old.scrollHeight - old.clientHeight;
+    const nextMax = next.scrollHeight - next.clientHeight;
+    old.scrollTop = oldMax * 0.25;
+    old.dispatchEvent(new Event('scroll'));
+    expect(next.scrollTop).to.be.closeTo(nextMax * 0.25, 2);
+
+    // Echo from the mirrored sibling is suppressed and cannot pull old back.
+    next.scrollTop = 0;
+    next.dispatchEvent(new Event('scroll'));
+    expect(old.scrollTop).to.be.closeTo(oldMax * 0.25, 2);
+
+    // A second scroll on the same source pane within the same frame still mirrors.
+    old.scrollTop = oldMax * 0.75;
+    old.dispatchEvent(new Event('scroll'));
+    expect(next.scrollTop).to.be.closeTo(nextMax * 0.75, 2);
+  });
+
+  it('drops an in-flight side-by-side pane jump if view leaves side-by-side before completion', async () => {
+    const { el, previews } = await panes();
+    const releases: (() => void)[] = [];
+    for (const preview of previews) {
+      preview.scrollToAnchor = () => new Promise<boolean>((resolve) => {
+        releases.push(() => resolve(true));
+      });
+    }
+    const results: unknown[] = [];
+    el.addEventListener('lr-anchor-result', (event) => results.push(event));
+    const pending = el.scrollToAnchor('shared');
+    await waitUntil(() => releases.length === 2);
+    el.view = 'diff';
+    for (const release of releases) release();
+    expect(await pending).to.equal(false);
+    await frames(2);
+    expect(results.length).to.equal(0);
+  });
 });
