@@ -301,6 +301,8 @@ export function drawGraphScene(
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
 
+  // One cull margin per frame: the font size does not change between labels.
+  const labelCullMargin = Math.max(16, parseFloat(scene.font) || 16);
   if (scene.edgeLabels.length) {
     ctx.font = scene.font;
     ctx.textAlign = 'center';
@@ -308,7 +310,7 @@ export function drawGraphScene(
     ctx.lineWidth = thick;
     for (const label of scene.edgeLabels) {
       const width = measuredLabelWidth(ctx, label, scene.font);
-      if (outside(label.x - width / 2, label.y, label.x + width / 2, label.y, Math.max(16, parseFloat(scene.font) || 16) + thick)) continue;
+      if (outside(label.x - width / 2, label.y, label.x + width / 2, label.y, labelCullMargin + thick)) continue;
       ctx.strokeStyle = scene.labelHaloColor;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillStyle = scene.labelColor;
@@ -341,7 +343,7 @@ export function drawGraphScene(
     ctx.fillStyle = scene.labelColor;
     for (const label of scene.nodeLabels) {
       const width = measuredLabelWidth(ctx, label, scene.font);
-      if (outside(label.x, label.y, label.x + width, label.y, Math.max(16, parseFloat(scene.font) || 16))) continue;
+      if (outside(label.x, label.y, label.x + width, label.y, labelCullMargin)) continue;
       ctx.lineWidth = thick;
       ctx.strokeStyle = scene.labelHaloColor;
       ctx.strokeText(label.text, label.x, label.y);

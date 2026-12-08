@@ -1,5 +1,7 @@
 import { literalSetConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -57,17 +59,43 @@ export class LyraDivider extends LyraElement {
    * set it on server-rendered markup so the labeled layout is present before hydration. */
   @property({ attribute: 'with-label', type: Boolean, reflect: true }) withLabel = false;
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
+  // A labeled divider names its separator from the label text, so every later edit to that text
+  // (not only its presence) re-renders. Observation runs only while a label is slotted.
+  private readonly labelText = new AccessibleTextController(
+    this, [''], () => this.requestUpdate(), [], false, false, false,
+  );
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.labelText.adopted();
+  }
 
   protected override willUpdate(_changedProperties: PropertyValues): void {
     super.willUpdate(_changedProperties);
-    if (!isServer) this.withLabel = this.slotPresence.hasResolved();
+    if (isServer) return;
+    // Lit applies the converter to attributes only, and skips an attribute that converts to the
+    // current value: normalize untyped writes and repair a foreign raw attribute here instead.
+    const placement = labelPlacementValues.normalizeReflected(this, 'label-placement', this.labelPlacement);
+    if (placement !== this.labelPlacement) this.labelPlacement = placement;
+    this.withLabel = this.slotPresence.hasResolved();
+    this.labelText.setEnabled(this.withLabel);
+  }
+
+  /** The visible text of the default-slot content: hidden, `aria-hidden` and other-slot content
+   *  never names the separator. */
+  private slottedLabel(): string | undefined {
+    if (isServer) return undefined;
+    const nodes = Array.from(this.childNodes).filter((node) =>
+      node.nodeType === 3 || (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === ''));
+    const text = composedAccessibilityText(nodes, { skipRootAncestorValidation: true, requireRendered: false });
+    return normalizeLabel(text.replace(/\s+/g, ' '));
   }
 
   override render(): TemplateResult {
     const orientation: LyraDividerOrientation =
       this.vertical || this.orientation === 'vertical' ? 'vertical' : 'horizontal';
     if (this.withLabel) {
-      const name = normalizeLabel(this.getAttribute('aria-label')) ?? (this.textContent?.trim() || undefined);
+      const name = normalizeLabel(this.getAttribute('aria-label')) ?? this.slottedLabel();
       return html`<div
         part="base"
         role="separator"

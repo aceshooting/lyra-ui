@@ -1,5 +1,5 @@
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
-import { dialogChrome, dialogOpenHost } from '../../../internal/modal-surface.styles.js';
+import { dialogOpenHost } from '../../../internal/modal-surface.styles.js';
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -39,10 +39,11 @@ export const styles = css`
     --_lr-dialog-close-color-active: var(--lr-icon-button-hover-color, var(--lr-color-brand));
     --_lr-dialog-close-radius: var(--lr-overlay-radius, var(--lr-radius-container));
     ${modalHostStyles}
-    ${dialogChrome}
-    /* Restates dialogChrome's frame with this dialog's own viewport-inset hook: the shared fragment
-       stays token-free for the other modal hosts, and the unset default is the same --lr-space-l
-       gap. The safe-area insets still win wherever they are larger. */
+    /* The shared centred, safe-area-padded modal frame, with this dialog's own viewport-inset hook
+       in place of the fixed gap the other modal hosts use; the unset default is the same
+       --lr-space-l gap. The safe-area insets still win wherever they are larger. */
+    align-items: center;
+    justify-content: center;
     padding-block-start: max(var(--lr-dialog-viewport-inset, var(--lr-space-l)), var(--lr-safe-area-top));
     padding-block-end: max(var(--lr-dialog-viewport-inset, var(--lr-space-l)), var(--lr-safe-area-bottom));
     padding-inline-start: max(

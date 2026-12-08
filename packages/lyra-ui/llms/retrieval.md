@@ -429,7 +429,8 @@ the offscreen keyboard-roving items), `spatial-toolbar` (3D/list view and camera
 interaction surface), `spatial-instructions` (camera keyboard instructions), `spatial-list` (the
 visible paginated fallback), `spatial-list-item` (each activatable node, edge or community),
 `spatial-page-count` (localized total and page status), `spatial-pagination` (page controls),
-`custom-node-notice` (custom body availability/refusal), and `glow-notice` (halo availability).
+`custom-node-notice` (custom body availability/refusal), `glow-notice` (halo availability), `engine-notice` (why the 3D
+engine fell back and what is shown instead), and `loading` (status text while the spatial view or its optional engine loads).
 The source toolbar exposes `source-kind`, `source-search`, `search-clear`, `source-direction`, `source-action`, and `source-incident`.
 
 Source-mode parts: `source-navigator` (global query, record list and pagination), `source-row`
@@ -509,7 +510,7 @@ module fails closed through the localized `part="error"` alert. Install with
   ];
   g.addEventListener("lr-node-activate", (e) => console.log(e.detail.nodeId));
   g.addEventListener("lr-edge-activate", (e) =>
-    console.log(e.detail.linkId, e.detail.sourceNodeId, e.detail.targetNodeId)
+    console.log(e.detail.edgeId, e.detail.sourceNodeId, e.detail.targetNodeId)
   );
 </script>
 ```
@@ -530,8 +531,8 @@ module fails closed through the localized `part="error"` alert. Install with
   force on the new midpoint and nudges the simulation via `alpha(0.1).restart()`, in addition to
   resizing the rendered `viewBox` — both branches apply independently, so setting `width` and
   `chargeStrength` in the same synchronous batch retunes both, not just one.
-- zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); pan/
-  zoom/drag are still pointer-only with no keyboard equivalent. Links (`<line part="link">`) are now
+- zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); in the
+  2D view, pan/zoom/drag are still pointer-only with no keyboard equivalent (the 3D view's camera keys are listed above). Links (`<line part="link">`) are now
   keyboard-operable too (`tabindex="0"`, `role="button"`, `aria-label`, Enter/Space), matching nodes.
 - while the `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers are resolving, the host shows an
   unannounced decorative `<lr-skeleton>` sized to `width`/`height` plus an ordinary visually hidden,
@@ -630,14 +631,15 @@ For `lr-palette-place`, create the node and assign the updated array to the targ
 description?: string | undefined; category?: string | undefined; keywords?: string[] | undefined;
 icon?: unknown; disabled?: boolean | undefined }`;
   `type` is the `FlowNode.type` a placement/drop creates, `category` groups items under
-  first-appearance-ordered headings, `disabled` renders an item visible but not draggable/placeable.
+  first-appearance-ordered headings (a blank or whitespace-only `category` stays in the
+  uncategorized group), `disabled` renders an item visible but not draggable/placeable.
   A non-array value is treated as empty. Rows require nonblank string `type` and `label` values;
   malformed optional `description`, `category`, `keywords`, or `disabled` values omit only that row,
   preserving later valid entries. At most 10,000 positions are examined through own data
   descriptors; accessor-backed rows are omitted without reserving later valid rows. The frozen
   projection drives display while `lr-select.detail.item` retains the original admitted identity. Assign a new array to update; mutating an array and assigning it again does not.
-- `label?: string` — accessible name for the search field/listbox; omission uses the localized
-  palette label. An omitted, empty, or whitespace-only value uses that fallback without changing
+- `label?: string` — accessible name for the listbox (the search field keeps its localized
+  search name); omission uses the localized palette label. An omitted, empty, or whitespace-only value uses that fallback without changing
   the raw property readback
 - `reorderable: boolean = false` (reflected) — opts into Ctrl/Cmd+ArrowUp/ArrowDown keyboard
   reordering of the catalog. With reordering off, plain arrows move focus and Ctrl/Cmd+Arrow stays available to the browser
@@ -732,8 +734,9 @@ string; shape?: 'circle' | 'square' | 'diamond' }`, the shared `lr-graph.nodeTyp
   Rows require nonblank string `id` and `label` values, with later duplicate ids omitted first-wins
 - `counts?: Record<string, number>` (attribute: false) — optional per-type count shown alongside the
   label; values are rendered as finite nonnegative integers (invalid or negative values become zero)
-- `hiddenTypes: string[] = []` (attribute: false) — controlled; the host assigns this back from
-  `lr-visibility-change`
+- `hiddenTypes: string[] = []` (attribute: false) — the legend updates this itself on an accepted
+  toggle (unless an `lr-visibility-change-request` listener cancels or reassigns it); a host may
+  also bind it and reassign it from `lr-visibility-change`
 - `withoutInteraction: boolean = false` (attribute `without-interaction`, reflected) — renders plain,
   non-interactive rows instead of the default toggle `<button>` rows.
 - `label?: string` — fallback accessible name for the `role="group"` wrapper; omitted, the localized
@@ -920,7 +923,7 @@ text/accent color), `--lr-entity-chip-bg` (default `var(--lr-color-brand-quiet)`
 `--lr-entity-chip-border` (default `transparent`, the chip's `--lr-border-width-thin` outline).
 
 The anchored detail popover is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -1036,6 +1039,8 @@ The following relationship-array rules describe the legacy route.
   lr-entity-dossier forward theirs
 - `groupByRelation: boolean = false` (attribute `group-by-relation`) — inserts a `group-header` row per
   distinct `relation`
+- `separateRelations: boolean = false` (attribute `separate-relations`) — keeps one row per distinct
+  relationship (node id, relation and direction) instead of one row per neighbor node
 - `expandable: boolean = false` — renders a per-row expand-in-graph icon button
 - `virtualizeAt: number = 100` (attribute `virtualize-at`) — row count above which the list virtualizes
 - `label?: string` — fallback name for the stable group. Omission uses the localized neighbor-list
@@ -1048,7 +1053,9 @@ name and detail shape as `lr-graph`'s own event, so one host handler serves both
 
 **Slots:** none.
 
-**CSS parts:** `base` (`role="list"`), `group-header` (only when `groupByRelation`; above
+**CSS parts:** `base` (the stable root; it owns `role="group"` and the fallback name unless a
+non-empty host `aria-label` owns the component, while a nested `role="list"` owns the rows below
+`virtualizeAt`), `group-header` (only when `groupByRelation`; above
 `virtualizeAt` this is the internal virtual-list's own group label, re-exported under the same
 name), `row` (`role="listitem"`; above `virtualizeAt` this is the internal virtual-list's own row
 wrapper, re-exported under the same name), `direction` (`aria-hidden` glyph; mirrors under RTL so an outgoing arrow points toward the neighbour), `relation`,
@@ -1059,7 +1066,9 @@ Source-mode parts: `source-status` (loading, failure, empty or missing-center fe
 `source-summary` (exact neighborhood total and current page count), and `source-retry`
 (the current failed request's retry action).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-neighbor-list-node-hover-bg` (default
+`var(--lr-color-brand-quiet)`) — the hovered `node-label` background; its pressed state mixes from
+the same value. Plus shared tokens.
 
 **Optional peer deps:** none.
 
@@ -1118,9 +1127,12 @@ remain independently addressable).
 **CSS parts:** `base` (hosts the delegated roving-tabindex keydown handler), `node` (a `<button>`),
 `relation` (a `<button>`), `arrow` (`aria-hidden`, logical — mirrors under RTL), `empty` (shown when
 `path` is empty), `limit` (a localized note when the path has more than 200 valid elements; only the
-first 200 render, navigate and emit events).
+first 200 render, navigate and emit events; the last rendered edge still reports the node that
+follows it as `targetNodeId`).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-path-strip-action-hover-bg` (default
+`var(--lr-color-brand-quiet)`) — hover background of the node and relation controls; otherwise
+shared tokens only.
 
 **Optional peer deps:** none.
 
@@ -1237,11 +1249,11 @@ number; sourceId: string; title?: string; page?: string | number; anchor?: LyraC
   discriminated union `lr-document-viewer.anchor` accepts — page/text-quote/fragment/line-range/
   cell-range/cfi/time-range/region/node-path) is carried through `lr-chunk-open` verbatim; finite
   numeric `page` values are formatted with the effective locale in the visible title and open-button
-  name, while string locators remain verbatim
+  name, while string locators remain verbatim; a non-finite number adds no page suffix
 - `thresholds: { high: number; medium: number } = { high: 0.75, medium: 0.5 }` (attribute: false) —
   score-bar tier cutoffs
 - `sort: ChunkInspectorSort = 'score'` — `ChunkInspectorSort = 'score' | 'none'`, exported by this
-  module. The sorted view is memoized on the `chunks`/`sort` pair, so an unrelated update (a new
+  module. A removed or unrecognized `sort` attribute keeps the `score` order. The sorted view is memoized on the `chunks`/`sort` pair, so an unrelated update (a new
   `activeChunkId`, a new `size`) hands the internal `lr-virtual-list` the same array reference it
   already holds instead of forcing a full offset/identity rebuild
 - `activeChunkId: string = ''` (attribute `active-chunk-id`)
@@ -1272,7 +1284,9 @@ events stay inside the component.
 
 **Slots:** none.
 
-**CSS parts:** `base` (`role="group"`), `chunk` (one chunk row; carries `role="listitem"` only
+**CSS parts:** `base` (the result wrapper; it is the `role="group"` named by `label` only for a
+standalone, populated inspector, and carries neither role nor name in the empty state, when
+`ordinalIndex` is set, or when a non-empty host `aria-label` makes the host the owner), `chunk` (one chunk row; carries `role="listitem"` only
 below `virtualize-at` — while virtualized the surrounding `lr-virtual-list` row supplies that role
 instead), `chunk-current` (additional part on the row matching `activeChunkId`), `score` (visible
 percent text), `score-current` (additional part on the current row's score line), `score-bar`
@@ -1306,6 +1320,11 @@ retint it.
 **They are a contrast-sensitive pair — override them together, never one alone.** The `-current-color`
 hook exists precisely because the quiet token it replaces only reaches about 4.24:1 against the
 current background; keep any override at 4.5:1 or better against `--lr-chunk-inspector-current-bg`.
+
+**Pointer-state tokens:** `--lr-chunk-inspector-action-hover-bg` (default `transparent`) paints the
+hovered `open-button` and `toggle` text actions; `--lr-chunk-inspector-action-active-bg` (default
+`color-mix(in oklab, var(--lr-chunk-inspector-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
+paints them while pressed.
 
 Plus shared tokens otherwise.
 
@@ -1359,8 +1378,6 @@ Plus shared tokens otherwise.
   element) because an exact-match `[part="..."]` CSS attribute selector cannot match a multi-token
   `part` attribute value.
 
-**Pointer-state tokens:** `--lr-chunk-inspector-action-hover-bg` (default `transparent`) and `--lr-chunk-inspector-action-active-bg` paint the `open-button` and `toggle` text actions.
-
 ---
 
 ## `lr-source-picker`
@@ -1407,7 +1424,8 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
   omitted state and removes the attribute
 
 **Events:** `lr-selection-change-request` (`detail: { selectedSourceIds, previousSelectedSourceIds }`)
-is dispatched before a user toggle (row click, Space, or select-all) commits. Cancelable:
+is dispatched before a user toggle (row click, Space or Enter, or select-all) commits; toggling an
+empty folder, or select-all with no target leaf, changes nothing and dispatches neither event. Cancelable:
 `preventDefault()` keeps the current selection, select-all checkbox included, and emits no
 `lr-selection-change`; a listener may instead resolve it by assigning a new `selectedSourceIds`
 array itself, which also suppresses the built-in commit. A `sources` reassignment that prunes the
@@ -1480,10 +1498,16 @@ set the step, not the depth. Plus shared tokens otherwise.
   `name`/`value`/`FormData` participation the way a genuine form control would have.
 - Selection, filtering and projection all consume the same bounded normalized tree. Repeated ids
   use the first depth-first occurrence; cyclic/repeated object identities are skipped.
-
----
+- An active filter shows every matching folder open whatever its stored expansion: the expand key
+  moves into a shown folder's first child, the collapse key moves to the parent, and the disclosure
+  chevron does nothing until the filter is cleared, which restores the stored expansion.
+- When the focused search field or select-all control is removed (`without-search`,
+  `without-select-all`, or a `sources` change), focus moves to the next remaining control, then to
+  `[part="base"]`, which shows a focus ring for keyboard users.
 
 **Pointer-state tokens:** `--lr-source-picker-item-hover-bg`, `--lr-source-picker-item-active-bg`.
+
+---
 
 ## `lr-provenance-panel`
 
@@ -1789,15 +1813,14 @@ which owns `role="tooltip"` whether currently shown or hidden.
 public value remains authoritative in every status. Shared tokens include
 `--lr-color-text-quiet`, `--lr-color-text`, `--lr-color-success` / `-success-quiet`,
 `--lr-color-warning` / `-warning-quiet`, `--lr-color-danger` / `-danger-quiet`, `--lr-radius`,
-`--lr-color-surface`, `--lr-color-border`, `--lr-shadow`, `--lr-space-s`/`-m`,
-`--lr-transition-fast`, `--lr-focus-ring-*`.
+`--lr-space-s`/`-m`, `--lr-transition-interactive`, `--lr-focus-ring-*`.
 
 > Retheming a group of badges from outside `<lr-citation-badge>` (e.g. per-source or
 > per-confidence colors)? Set the component hooks above on their ancestor wrapper. Use
 > `--lr-theme-*` instead only when changing a shared semantic palette input for the entire subtree.
 
 The anchored source-preview popover is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -1835,8 +1858,9 @@ open" reasons (mirroring `<lr-toast-item>`'s hovering/focused pair), so the poin
 the badge still holds keyboard focus doesn't schedule a hide the focus is still holding open;
 pointer or scripted focus neither opens nor holds the popover. There's a
 200ms grace period before a hover/focus-out actually hides the popover, so moving the pointer from
-the badge into the popover itself (to select/copy its text) doesn't make it vanish mid-move; Escape
-and blur (Tab away) close it immediately instead, with no delay.
+the badge onto the popover to keep reading it doesn't make it vanish mid-move (the panel is `inert`,
+so its preview is for reading, not selecting or copying); Escape and blur (Tab away) close it
+immediately instead, with no delay.
 
 Status coloring follows a semantic scheme: `verified`/`high` use the success tones (a claim that's
 been checked, or the model is confident in); `medium`/`low` use warning tones; `unverified` uses the
@@ -1847,10 +1871,12 @@ no background tint, for citations that carry no confidence/verification signal a
 **Known gotchas:**
 
 - Enter and Space are given distinct meanings (Enter = activate via native `<button>` click, Space =
-  open) — Space's native click-on-keyup is preempted with `preventDefault()` on keydown so it fires
-  `lr-citation-open` instead of triggering a second `lr-citation-activate`.
-- Escape closes the popover but calls `stopPropagation()`, so it won't also close a surrounding
-  `<lr-dialog>` that has its own Escape-to-close handler.
+  open) — Space's native click-on-keyup is preempted with `preventDefault()` on keydown (auto-repeats
+  of a held Space included) so it fires `lr-citation-open` once instead of triggering an
+  `lr-citation-activate`.
+- Escape closes the popover through the shared overlay stack, which lets only the topmost overlay
+  act on it, so a surrounding `<lr-dialog>` stays open. The key event is not stopped: application
+  `keydown` listeners still receive it.
 - An open popover participates in shared Escape ordering even while only hovered, deferring to a
   genuinely topmost overlay opened on top of it.
 - The preview slot's presence is tracked in JS (`hasPreviewSlot`), not via CSS `:empty` — the
@@ -1876,7 +1902,8 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 - `labelPlural: string = ''` (attribute `label-plural`) — fully consumer-built, already-pluralized
   header summary, e.g. `"3 sources"` or `"1 source"`; this component never counts or pluralizes on
   its own. Takes precedence over `label` when both are set. If neither is set, the header falls back
-  to the localized `sourceListDefaultLabel` string (English default: `"Sources"`).
+  to the localized `sourceListDefaultLabel` string (English default: `"Sources"`). A blank or
+  non-text `label-plural` falls back to `label`, and a blank or non-text `label` to that default.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the header and list padding/gap, for a panel rendered repeatedly down a
   message transcript — same convention as this list's own slotted `lr-source-card` children's
@@ -1903,7 +1930,9 @@ forms, `[part="list"]` supplies `role="list"` and neutral, unroled children temp
 `role="listitem"`. Native controls and children with another explicit or native semantic role retain
 their own semantics; their presence omits list/listitem roles rather than creating an invalid ARIA
 list context. When every assigned child returns to this list-compatible allowlist, the
-list/listitem semantics return.
+list/listitem semantics return. Items forwarded through a wrapper's `<slot>` count as assigned
+children: they take the same roles, their author role changes are observed, and a forwarded
+card's toggle is re-emitted at the list boundary.
 
 **CSS parts:** `base` (outer container), `header` (the clickable `<button>` toggling `expanded`),
 `toggle` (the chevron indicator inside the header), `list` (wrapper around the default slot, `hidden`
@@ -1916,9 +1945,10 @@ while collapsed).
 `--lr-source-list-compact-list-padding` (default `var(--lr-space-s)`) — `[part="list"]` gap/padding
 at that size. All four are inline `var()`
 fallbacks at their point of use, so any can be set on the element or an ancestor. Otherwise shared
-tokens — `--lr-color-border`, `--lr-color-border-subtle`, `--lr-color-surface`,
-`--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius`, `--lr-space-xs`/`-s`/
-`-m`, `--lr-transition-fast`, `--lr-focus-ring-*`.
+tokens — `--lr-color-border`, `--lr-color-surface`,
+`--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius-container`,
+`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-transition-fast`,
+`--lr-focus-ring-*`.
 
 **Optional peer deps:** none.
 
@@ -1933,7 +1963,8 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 - `heading: string = ''` — the source's display title, e.g. a filename, rendered as the `title`
   button's text. Falls back to `"Untitled source"` when empty.
 - `page?: string | number` — optional page reference, e.g. `12` or `"iv"`, rendered as-is (never
-  parsed/validated as a number), appended to the title as `" — p. {page}"`.
+  parsed/validated as a number), appended to the title as `" — p. {page}"`. A blank string or a
+  non-finite number adds no page reference.
 - `href?: string` — optional URL, echoed back (unopened) in `lr-open`'s detail.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the root padding and row gap, for the dense citation lists these cards
@@ -1971,8 +2002,6 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 - `lr-toggle` (`detail: { expanded: boolean; itemId: string }`) — the per-card "Show
   more"/"Show less" toggle was activated, or the `full` slot emptied while expanded. Unrelated to the parent `lr-source-list`'s own
   expand/collapse, which only ever hides/shows the _set_ of cards, never a single card's own content.
-- `lr-toggle` (`detail: { expanded, itemId }`) — the same per-card disclosure change, including
-  automatic collapse when the full slot empties.
 - `lr-open` (`detail: { sourceId: string; href?: string }`) — the title was activated. This
   component never navigates on its own (a controlled component, the same convention
   `<lr-tool-call-chip>`'s `lr-tool-call-chip-select` follows); a listener decides what "open"
@@ -1981,7 +2010,9 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 **Slots:** `excerpt` (a short preview; when left empty, the `excerpt` part collapses away entirely —
 its wrapper is `hidden`, not just visually empty), `full` (the complete source text/chunk, hidden
 behind the "Show more"/"Show less" toggle — when left empty, no toggle renders at all; removing all
-`full`-slotted content while expanded auto-collapses it back).
+`full`-slotted content while expanded auto-collapses it back). A slot forwarded from a wrapper's
+`<slot>` counts only for the content actually assigned to it, never its fallback. Server-rendered
+output keeps the `excerpt` wrapper visible until the browser can tell whether it has content.
 
 **CSS parts:** `base` (outer container), `title` (the clickable title/page heading, a `<button>`),
 `excerpt` (wrapper around the `excerpt` slot, `hidden` when the slot has no assigned content), `full`
@@ -1996,8 +2027,9 @@ button — only rendered when the `full` slot has content).
 `var(--lr-space-2xs)`) — the gap between `[part='base']`'s rows at that size. Both apply only in
 the dense tier, so a dense citation list can be tuned without re-pointing shared spacing tokens
 elsewhere. Plus shared tokens — `--lr-color-border-subtle`, `--lr-color-surface`,
-`--lr-color-text` / `-text-quiet`, `--lr-color-brand`, `--lr-radius`, `--lr-space-xs`/`-s`,
-`--lr-focus-ring-*`.
+`--lr-color-text` / `-text-quiet`, `--lr-color-brand`, `--lr-radius-container`, `--lr-space-xs`/`-s`,
+`--lr-focus-ring-*`. When disabling the card moves keyboard focus onto `[part="base"]`, the base
+shows an inset focus ring.
 
 **Optional peer deps:** none.
 
@@ -2031,9 +2063,10 @@ while collapsed, via the native `hidden` attribute on `[part="list"]` — a scre
 past the header never lands on off-screen source cards they can't currently see. Both components
 track slot presence in JS state (`slottedCount` on the list, `hasFullSlot` on the card) rather than
 relying on CSS `:empty`, since a `[part]` wrapper always contains a literal `<slot>` child regardless
-of assigned content; both also reconcile that state in `firstUpdated()` as a fallback for slot-
-forwarding scenarios or engines that don't fire `slotchange` for content already present at parse
-time.
+of assigned content. The list also reconciles its count in `firstUpdated()` as a fallback for
+slot-forwarding scenarios or engines that don't fire `slotchange` for content already present at
+parse time; the card reads its `excerpt`/`full` presence from light DOM before its first render,
+resolving forwarding slots to their assigned content, and again on every `slotchange`.
 
 **Known gotchas:**
 
@@ -2054,18 +2087,19 @@ time.
 ## `lr-entity-dossier`
 
 Entity detail surface: a persistent header (`lr-entity-card` + an optional confidence `lr-stat`)
-above an `lr-tab-group` strip for Relationships (`lr-neighbor-list`), Supporting chunks
-(`lr-chunk-inspector`), and Provenance (`lr-provenance-panel`). Pure layout — never fetches, ranks,
-or mutates graph/document state.
+above an `lr-tab-group` strip whose default tab labels are Relationships (`lr-neighbor-list`),
+Retrieved chunks (`lr-chunk-inspector`, the supporting chunks), and Grounding
+(`lr-provenance-panel`). Pure layout — never fetches, ranks, or mutates graph/document state.
 
-Relationships is the initial tab. Supporting chunks and Grounding register and mount their content
+Relationships is the initial tab. Retrieved chunks and Grounding register and mount their content
 on the first selection of each tab. Their tab-panel shells exist from the start. Once mounted, the
 contents stay in place across tab switches so disclosure and component state are retained.
 
 **Properties:**
 
 - `entity: LyraEntity | null = null` (attribute: false) — `lr-entity-card`'s own `LyraEntity`;
-  `null` renders the shared `lr-empty` `noData` state in place of the whole dossier
+  `null`, or an entity with a blank `id`, renders the shared `lr-empty` `noData` state in place of
+  the whole dossier
 - `confidence: LyraEntityDossierConfidence | null = null` (attribute: false) —
   readonly `LyraEntityDossierConfidence { label: string; value: string; unit?: string; variant?:
 LyraVariant; exactValue?: string; caption?: string; rows?: readonly StatRow[] }` (exported by this
@@ -2105,7 +2139,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape
 
 - `lr-entity-select` carries `{ entityId, occurrenceIndex? }` from an entity card, neighbor, community member or path node.
 - `lr-node-expand` carries `{ nodeId }` from a neighbor row.
-- `lr-chunk-open` carries `{ chunkId, sourceId, anchor? }`.
+- `lr-chunk-open` carries `{ chunkId, sourceId, anchor? }` from the Retrieved chunks inspector or
+  the Grounding panel's chunks.
 - `lr-tab-show` carries `{ tabId }`, where `tabId` is `relationships`, `chunks` or `provenance`.
 - `lr-tab-hide` carries `{ name }` for the outgoing tab, immediately before `lr-tab-show`.
 - `lr-entity-open` carries `{ entityId }` when a provenance chip opens.
@@ -2154,14 +2189,15 @@ and `lr-citation-badge` for each evidence entry.
 - `assessment: GroundingAssessment | null = null` (attribute: false) — **`GroundingAssessment`,
   imported from `@aceshooting/lyra-ui/ai`**: `{ supportedClaims: number;
 unsupportedClaims: number; coverage: number; confidence?: number; warnings?: string[];
-claims?: GroundedClaim[] }`, where `coverage` and `confidence` are 0–1 fractions. `null` renders
+claims?: GroundedClaim[] }`, where `coverage` and `confidence` are 0–1 fractions (a non-finite
+  `confidence` omits its stat). `null` renders
   the empty state
 - `citations: Citation[] = []` (attribute: false) — **`Citation` from `@aceshooting/lyra-ui/ai`**:
   `{ id: string; chunkId?: string; sourceId?: string; span?: { start: number; end: number };
-label?: string }`. Independent of `assessment`; empty omits the whole evidence section. Each entry
+label?: string; quote?: string }` (`quote` is forwarded to the composed claim evidence). Independent of `assessment`; empty omits the whole evidence section. Each entry
   renders as an `lr-citation-badge` whose `index` is its 1-based position and whose `source-id` is
   `citation.sourceId ?? ''`; the visible label and span are not repeated in the badge's preview. A
-  `span` that is `null` or not a `{ start, end }` pair of numbers is treated as absent — the
+  `span` that is `null` or not a `{ start, end }` pair of finite numbers is treated as absent — the
   citation stays in the list
   Evidence badges share one Tab stop; ArrowUp/ArrowDown/Home/End move among them. A focused badge
   still activates and opens its preview with its existing keys. Assign a new array to update; mutating an array and assigning it again does not.
@@ -2204,7 +2240,7 @@ summary emits `lr-claim-select` (`detail: { claim }`) when a claim is activated.
 `stats` (the claim-count/coverage/confidence `lr-stat`
 row), `warnings` (omitted when there are none), `warnings-heading`, `warnings-count`,
 `warnings-list` (a `<ul>`), `warning` (one `<li>`), `evidence` (omitted when `citations` is empty),
-`evidence-heading` (a real `h1`–`h6`), `evidence-count`, `evidence-list` (a `<ul role="list">` so
+`evidence-heading` (a real `h1`–`h6`, or a `<span>` under `heading-level="none"`), `evidence-count`, `evidence-list` (a `<ul role="list">` so
 its semantics survive list-style resets),
 `evidence-item` (one `<li>` containing a badge + always-visible label/span text),
 `evidence-label` (omitted when `Citation.label` is unset), `evidence-span` (the formatted
@@ -2440,9 +2476,9 @@ retheme the internal list via `lr-virtual-list { --lr-virtual-list-height: … }
 
 **Optional peer deps:** none.
 
----
-
 **Pointer-state tokens:** `--lr-ingestion-queue-action-hover-color` (default `var(--lr-color-brand)`), `--lr-ingestion-queue-action-active-bg`, `--lr-ingestion-queue-cancel-hover-color` (default `var(--lr-color-danger)`), `--lr-ingestion-queue-cancel-active-bg`.
+
+---
 
 ## `lr-knowledge-base`
 
@@ -2527,7 +2563,8 @@ must be a safe nonnegative integer. Blank string names retain the untitled-sourc
 invalid string dates retain “never synced”, while valid Date values are copied into owned dates.
 
 The source-only sortable headers are `name`, `sync`, `health` and `permission`; `actions` stays
-unsortable. Query sort state starts at `{ sortKey: null, sortDir: 'asc' }`. The table's original
+unsortable. Query sort state starts at `{ sortKey: null, sortDir: 'asc' }`, and again for each
+newly assigned provider. The table's original
 cancelable `lr-sort-request { phase: 'request', sortKey, sortDir }` and accepted
 `lr-sort { phase: 'commit', sortKey, sortDir }` bubble once with their frozen readonly detail.
 A veto prevents a query change. Only a current accepted commit updates the global server order
@@ -2567,7 +2604,8 @@ errorMessage?: string }` (all four types exported here), where
   as `'unknown'`), and `KnowledgeSourcePermission = 'owner' | 'editor' | 'viewer' | 'restricted'`.
   `type` is a free-form connector kind (`'drive'`, `'notion'`, `'upload'`, `'url'`, …) rendered
   as-is. `lastSyncedAt` follows this library's `Date | string` timestamp convention (a `Date` or an
-  ISO-8601 string); absent/unparseable renders "never synced". With `dataSource` unset, a
+  ISO-8601 string); absent, unparseable or any other value (`null`, a number, a boolean)
+  renders "never synced". With `dataSource` unset, a
   `syncStatus`, `indexingHealth` or
   `permission` outside these unions renders a neutral localized "Unknown" badge, offers no "Sync now",
   and is left out of the synced/syncing/needs-attention counts. `errorMessage` shows only while
@@ -2852,7 +2890,9 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 graph (forwards to `lr-graph.fit()`); `resetView()` is `fit()` with the default padding, for a
 reset-view action; `focusNode(id, options?: { zoom? }): Promise<boolean>` centers a visible node
 without selecting it or opening the details popover (resolves `false` for an unknown or
-filtered-out id). None change `selectedNodeId` or filters.
+filtered-out id). None change `selectedNodeId` or filters. In source mode,
+`revealSourceKey(key: string): Promise<boolean>` reveals and focuses a global node or edge as
+described above, after clearing the toolbar query and hidden types.
 
 **Events:**
 
@@ -2888,7 +2928,7 @@ filtered-out id). None change `selectedNodeId` or filters.
   spatial detail popovers follow the newly projected node position.
 - `lr-graph-view-change` (`detail: { view: LyraGraphView }`) — bubbles from the graph toolbar after the
   explorer updates its own view. Direct view and camera property assignments are silent.
-- `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean }`) —
+- `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }`) —
   the user typed in the toolbar's search box. `query` is the canonical `LyraSearchChangeDetail`
   field name. `matchCount` is the same live node-filter total the result list and its live-region
   announcement compute in the legacy route (`0` while the query is empty). In source mode the
@@ -2932,7 +2972,9 @@ its provider binding is active only while source-mode details are open.
 reservation. The composed graph's own `[part="graph"]` box additionally falls back to the
 explorer's `height` property (through a private custom property) beneath this same reservation
 name, so setting `--lr-canvas-reserved-height` anywhere above the explorer overrides `height` for
-the composed graph too. Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
+the composed graph too. `--lr-knowledge-graph-explorer-source-action-hover-bg` (default
+`var(--lr-color-brand-quiet)`) is the hover background of the source-mode `source-clear` action;
+its pressed state mixes from the same value. Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
 `--lr-graph-edge-color`, `--lr-graph-cat-1` through `-8`, `--lr-graph-edge-label-halo`,
 `--lr-graph-focus-halo-color`, `--lr-graph-selected-color`, `--lr-graph-dimmed-opacity`, and
 `--lr-graph-hull-fill`/`-opacity` — documented in `llms/components/lr-graph.md`'s own
@@ -2971,7 +3013,9 @@ the composed graph too. Retheme the composed graph through `lr-graph`'s own cust
 Agent working-memory surface: short-term context and long-term memories, each with confidence and
 optional grounding provenance, and add/remove/forget actions gated behind an explicit confirmation.
 Composes `lr-provenance-panel` (per-item provenance, behind a disclosure toggle) and `lr-confirm-bar`
-(every confirmation).
+(every confirmation). The default entry registers each on first use: the provenance panel when a
+disclosure first opens, the confirmation bar when a confirmation first starts. For server-rendered
+markup of those states, import their entries before rendering.
 
 **Properties:**
 
@@ -3026,9 +3070,11 @@ description. Scope exact-name queries to the memory row or match the full action
   former listener narrows on `detail.kind` and reads `memoryId` and `scope` for the owning row.
 - The expanded item's other `lr-provenance-panel` events cross the panel and are part of its
   typed event map: `lr-entity-select`,
-  `lr-entity-open`, `lr-drill`, `lr-relation-activate` and `lr-chunk-open` (details
-  as on `lr-provenance-panel`). The owning `[part="item"]` — `data-id`, `data-scope` — is on the
+  `lr-entity-open`, `lr-drill` and `lr-relation-activate` (details as on
+  `lr-provenance-panel`). The owning `[part="item"]` — `data-id`, `data-scope` — is on the
   event's `composedPath()`.
+- `lr-chunk-open` is re-emitted by the memory panel with the owning memory added:
+  `detail: { memoryId, scope, chunkId, sourceId, anchor? }` (readonly).
 
 ```ts
 memoryPanel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
@@ -3132,7 +3178,8 @@ local callbacks never compute a global group from a partial page. Grouped respon
 `groups: [{ key, label, startIndex, itemCount }]` with globally positioned, nonoverlapping intervals
 covering the page. At most 500 records and 500 intersecting groups are admitted. Each record's
 required rendered strings share a 65,536 UTF-16-unit limit; locator paths have at most 500 segments.
-Malformed or oversized pages fail without silently clipping full chunk text. Keys/group text are
+Malformed or oversized pages fail without silently clipping full chunk text; an accessor-backed record
+field, optional ones included, fails its page rather than reading as absent. Keys/group text are
 bounded to 65,536 units each and share a 2,000,000-unit admission budget.
 
 With `withoutDedupe: false`, page `key` must equal canonical `value.id`. With `withoutDedupe: true`,
@@ -3140,7 +3187,7 @@ distinct occurrence keys may show repeated canonical IDs, while selection still 
 Canonical `lookup` must always return `key === value.id`; page occurrence keys never become selected
 IDs. Provider order is preserved in the visible page.
 
-Selecting a row beyond the 10,000-id ceiling is refused and announced politely with the localized `retrievalResultsSelectionLimit` message. Up to 10,000 explicit `selectedChunkIds` resolve globally in sequential batches of at most 500;
+Selecting a row beyond the 10,000-id ceiling is refused and announced politely with the localized `retrievalResultsSelectionLimit` message; a refused toggle leaves the selection unchanged, emits nothing and returns its checkbox to unchecked. Up to 10,000 explicit `selectedChunkIds` resolve globally in sequential batches of at most 500;
 blanks/duplicates normalize before lookup. Off-page IDs remain selected while unresolved, and only
 a successful global absence proof removes an ID. Complete canonical records are ordered by
 provider `order`, independently of page/query order. The selected-record cache and pending user
@@ -3153,7 +3200,7 @@ Source selection event arrays and closed projected record fields are frozen; eac
 `metadata` remains an opaque reference to the provider-owned value. The component neither deeply
 clones nor freezes that metadata graph. Legacy selection events retain their whole-detail detached,
 deeply frozen snapshot and its existing bounded failure behavior, including `null` on exhaustion.
-This source identity policy applies to both selection event names. `lr-chunk-open` retains its
+This source identity policy applies to `lr-selection-change`. `lr-chunk-open` retains its
 existing detail. Source mode suppresses `lr-load-more` and ignores legacy `hasMore`.
 
 The source remains host-owned by identity. Reassign even the same provider, or call a keyless
@@ -3263,8 +3310,8 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 
 **Events:**
 
-- `lr-selection-change` (`detail: RetrievalResultsSelectionChangeDetail` = `{ selectedChunkIds:
-string[]; chunks: RetrievalChunk[] }`) — the _complete_ updated selection, both as ids and as
+- `lr-selection-change` (`detail: { selectedChunkIds: string[]; chunks: RetrievalChunk[] }`) — the
+  _complete_ updated selection, both as ids and as
   exactly one canonical record per id, so a host needn't re-look-up ids against its own copy on every
   toggle. This derived detail is always canonicalized nonblank/first-wins regardless of the legacy
   `without-dedupe` switch. It is the only host-level report of a row toggle: the row checkbox's
@@ -3365,18 +3412,18 @@ at the same size tier, so the toolbar row renders as one flush line.
   request resolves
 - `errorText: string = ''` (attribute `error-text`) — last failed search's message, shown verbatim
   (caller-owned text, not localized) in a neutral visible region. A new non-empty value is announced
-  through a shared assertive light-DOM region; initial and reconnect content is not replayed
+  through a shared assertive light-DOM region when it is presented: an error set while `loading`
+  is announced once `loading` ends; initial and reconnect content is not replayed
 - `empty: boolean = false` (reflected) — host-driven "the last completed search returned zero
   results"; never inferred, since this component holds no results data (see `lr-retrieval-results`).
   A later transition into the settled empty state announces the localized “No matches” heading
   through the shared polite light-DOM region; initial and reconnect content is not replayed
 - `announce: boolean = false` (reflected) — opt-in: announce the state the search bar is **already
   presenting** the first time it mounts, rather than only announcing later transitions into it.
-  Urgency follows the state, in the same branch order the row renders: a non-empty `errorText` wins
-  and is announced verbatim through the shared assertive light-DOM region, otherwise an `empty`
-  search that is not `loading` announces the localized “No matches” text through the shared polite
-  region. A search that is still `loading`, or that has settled on neither state, announces
-  nothing. The announcement is deferred one frame past the first update so the shared region exists
+  Urgency follows the state, in the same branch order the row renders: `loading` wins and announces
+  nothing, then a non-empty `errorText` is announced verbatim through the shared assertive light-DOM
+  region, otherwise an `empty` search announces the localized “No matches” text through the shared
+  polite region. A search that has settled on neither state announces nothing. The announcement is deferred one frame past the first update so the shared region exists
   before its text lands, and any live transition arriving first retires the pending mount-time
   announcement so nothing is read twice. Set it where the search is rendered in response to a query
   the user just ran and nothing else reports the outcome; leave it unset for a search that is part
@@ -3450,8 +3497,6 @@ tokens.
 
 ## `lr-retrieval-trace`
 
-The `empty` CSS part exposes the empty-state container.
-
 A retrieval pipeline's stage timeline (query rewriting, embedding, retrieval, reranking, filtering)
 rendered through `lr-span-waterfall`, plus a disclosure list exposing each stage's evidence. Never
 fetches, ranks, or computes retrieval results itself.
@@ -3475,8 +3520,9 @@ detail?: string; evidence?: RetrievalStageEvidence }` (exported
 unknown> }` — `chunks` is **`RetrievalChunk` from `@aceshooting/lyra-ui/ai`** verbatim, rendered
   through `lr-chunk-inspector` (`source.id → sourceId`, `source.name → title`, `locator → anchor`;
   page locators also supply the visible `page`); `text` is free-form (e.g. the rewritten query, an
-  embedding model id); `metadata` renders as a plain key/value list (at most 32 entries, each
-  value bounded and cycle-safe). Malformed runtime chunk rows
+  embedding model id; a non-text value is omitted); `metadata` renders as a plain key/value list (at
+  most 32 entries, each value bounded and cycle-safe; a long unbroken key wraps beside its value).
+  Malformed runtime chunk rows
   are omitted while valid neighboring chunks remain visible. A
   stage whose evidence has none of the three renders no disclosure row at all
 - `activeStageId: string | null = null` (attribute `active-stage-id`) — controlled selection,
@@ -3533,6 +3579,8 @@ falls back to that token, so rendering is unchanged. Plus shared tokens otherwis
 - Every stage starts collapsed; expansion state is internal `@state` keyed by stage id, not a
   controlled property. A stage's evidence (text, chunk inspector, metadata) is mounted only while
   it is expanded.
+- Per-instance `.strings` reach the internal timeline and every evidence inspector. Only the
+  inspector's own `lr-chunk-open` becomes `lr-stage-chunk-action`.
 
 ## `lr-rag-answer`
 
@@ -3545,7 +3593,7 @@ or source fetching. The default entry registers `lr-grounding-summary` the first
 
 **Properties:** `answer: string = ''`; `citations: Citation[] = []` (attribute: false);
 `sources: DocumentRef[] = []` (attribute: false); `assessment: GroundingAssessment | null = null`
-(attribute: false); `loading: boolean = false`; `errorText: string = ''` (attribute `error-text`;
+(attribute: false); `loading: boolean = false` (reflected); `errorText: string = ''` (attribute `error-text`;
 neutral visible caller text; new non-empty values announce through a shared assertive light-DOM
 region, while initial and reconnect content is not replayed — spelled plain `error` before 9.0.0);
 `announce: boolean = false` (reflected) — opt-in: announce the error the answer already carries
@@ -3693,7 +3741,7 @@ y, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
 including `auto` for `viewBox`-derived aspect-ratio sizing; it is the fallback behind
 `--lr-embedding-explorer-height`, so a consumer value of that property wins, and a value the browser
 cannot parse falls back to `auto`);
-`label?: string` names the plot after an authored host `aria-label` and before the JS-only
+`label: string | null = null` names the plot after an authored host `aria-label` and before the JS-only
 `accessibleLabel: string | null = null` compatibility property and localized fallback. As a JS-only property with no host
 attribute or `label`, `accessibleLabel` names the plot. A non-blank authored host `aria-label` governs the plot name too, so a competing internal generic label is not exposed; an empty or whitespace-only value falls through to the next name, ending at the localized default. Non-finite
 coordinates are omitted.
@@ -3720,7 +3768,7 @@ one of its points still emits that displayed point. Keep pending source arrays a
 or reassign/explicitly call `requestUpdate()` to restart inspection. Replacement and disconnect
 cancel unfinished work, and reconnect resumes from the current source.
 
-**Events:** `lr-point-select` (`{ point }`), activated by click or Enter/Space (not on key repeat).
+**Events:** `lr-point-select` (`{ point, id, index }`), activated by click or Enter/Space (not on key repeat).
 
 When a focused Previous or Next button becomes disabled at a page boundary, focus moves to
 an available pager control.
@@ -3810,9 +3858,9 @@ and non-cancelable notification semantics; the shell never performs the operatio
 **Properties:** `sources: readonly KnowledgeSource[] = []` (attribute: false); `ingestionItems:
 readonly IngestionQueueItem[] = []` (attribute: false); `activeTab: 'sources' | 'ingestion' = 'sources'`;
 `label?: string` (the visible heading and the tablist's distinct accessible name; omission uses the
-localized admin label, while an explicit empty string empties the heading and the tablist keeps the
-localized name; authored host `aria-label` independently names the admin component and is not
-cloned onto either); `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`, the
+localized admin label, while an explicit empty string empties and hides the heading and the
+tablist keeps the localized name; a non-empty host `aria-label` names the tablist instead, while
+the visible heading keeps showing `label`); `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`, the
 nested source inventory's heading sits one level below; `'none'` removes heading semantics from
 both);
 `withoutIngestion: boolean = false` (attribute `without-ingestion`). If ingestion is active when it
@@ -3844,8 +3892,10 @@ that moves an invalid or newly-hidden tab back to Sources is not a user activati
 `var(--lr-color-brand)`) and `--lr-knowledge-base-admin-tab-selected-color` (default
 `var(--lr-color-text)`) — the bottom-border and text color of the selected `[part="tab"]`. State
 hooks: inline `var()` fallbacks at the point of use rather than `:host` declarations, so either can
-be set on the element _or on any ancestor_, and the rule wraps its `[aria-selected='true']` qualifier
-in `:where()` so a consumer's own `::part(tab)` override still wins. They exist because
+be set on the element _or on any ancestor_. The selected text color also holds under hover and
+press, where every tab shows a fill wash; a consumer's own `::part(tab)` rule wins over all of
+these, as outer `::part()` rules always do. Under forced colors only the selected tab keeps a
+`Highlight` underline. They exist because
 `::part(tab)[aria-selected='true']` is invalid CSS — Shadow Parts forbids an attribute selector after
 `::part()`. Left unset, rendering is unchanged.
 
@@ -3885,8 +3935,8 @@ evidence citation badges keep their own keyboard access.
 - `frame: LyraFrame = 'card'` (reflected) — container treatment, in the library-wide `frame`
   vocabulary (`'card' | 'plain'`). `'card'` (the default) keeps each claim's bordered, filled box;
   `'plain'` removes the border, background, and corner radius from every `claim` row, so claims
-  nested inside an already-bordered container don't double the frame. `plain` wins over the dense
-  `size` tier when both are set — nothing left to tighten.
+  nested inside an already-bordered container don't double the frame. `claim-trigger` keeps its
+  padding and gap under `plain`, so the dense `size` tiers still tighten it.
 
 **Events:** `lr-claim-select` (`{ claim }`), `lr-citation-select` (`{ citation }`) and
 `lr-citation-open` (`{ citation }`). A nested `lr-citation-badge`'s activation and its distinct
@@ -3925,8 +3975,11 @@ semantics); `label?: string` (fallback name for the overall comparison region; a
 owner, while an explicitly empty host label stays empty on the region).
 `RetrievalChunk` is the shared AI record carrying id/text/score/source plus optional rank, locator,
 trace metadata, and `scores?: { dense?, sparse?, rerank?, final }`.
-Each set's chunk buttons share one Tab stop and move with ArrowUp/ArrowDown/Home/End; the selected
-chunk remains controlled by `selectedChunkId`.
+Each set's chunk buttons share one Tab stop and move with ArrowUp/ArrowDown/Home/End (a key an
+earlier listener already handled is left alone); the selected chunk remains controlled by
+`selectedChunkId`. While the `sets` grid overflows inline it takes its own Tab stop, so columns
+without a focusable result stay scrollable from the keyboard. Within equal ranks, a non-finite
+score orders as zero, as it is displayed.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the compared `chunk` buttons' padding; `m` and larger keep the full padding.
 - `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each compared chunk's bordered, filled button; `'plain'` removes the border, background and corner radius from every `chunk`, for use inside an already-bordered container.
 
@@ -3987,7 +4040,8 @@ activation still emits the existing run events.
 
 Metrics and runs are canonicalized independently by nonblank `id`. Malformed rows and later
 duplicates are omitted first-wins before metric fallback, slice derivation/filtering, cards, charts,
-history, counts, rendering, or actions.
+history, counts, rendering, or actions. A metric row needs string `label` and `category` values; a
+blank or non-string run `slice` adds no slice control.
 
 At most the 500 most recent of the currently filtered runs (the array end is newest) render as
 `run` buttons and feed the trend chart; a filtered set past that length renders a localized
@@ -4013,7 +4067,7 @@ filtered runs are shown), `input-limit`, `slices-limit`, `empty`.
 **Themeable custom properties:** `--lr-rag-eval-dashboard-selected-border-color` (default
 `var(--lr-color-brand)`) — border color shared by the controlled active slice and metric.
 
-Percent values clamp to 0–1 and all numbers use `effectiveLocale`. The chart is built from the
+All numbers use `effectiveLocale`. The chart is built from the
 filtered run order; the host computes every metric and owns evaluation execution.
 **Slots:** none. **Optional peer deps:** none.
 
@@ -4021,21 +4075,7 @@ filtered run order; the host computes every metric and owns evaluation execution
 import "@aceshooting/lyra-ui/components/lr-rag-eval-dashboard.js";
 ```
 
-`lr-grounding-summary` and `lr-rag-answer` now accept `GroundingAssessment.claims` and expose
-`withoutClaims: boolean = false`; `lr-retrieval-results` forwards `RetrievalChunk.locator` as the
-document-viewer-compatible `anchor` in `lr-chunk-open`.
-
 **Pointer-state tokens:** `--lr-rag-eval-dashboard-item-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-rag-eval-dashboard-item-active-bg` for the slice, metric and run buttons.
-
-## Consumer integration notes
-
-- **Explorer legend:** observe `lr-hidden-types-change` on
-  `lr-knowledge-graph-explorer` for an accepted visibility change. A visibility proposal can be
-  vetoed through `lr-visibility-change-request` on the nested legend or on a separately owned legend.
-- **Projected records:** `lr-memory-panel` and `lr-claim-evidence` capture usable display/action
-  fields when their collections are assigned. Unsafe or malformed branches are omitted while valid
-  siblings remain; selected/action event details retain the original record where that identity is
-  part of the public contract. Reassign a new collection to update the rendered projection.
 
 ## `lr-research-progress`
 
@@ -4057,7 +4097,7 @@ shared success spellings `success`, `done`, and `complete` map to `completed`, a
 step. The component keeps its research-specific status wording and `.strings` overrides. The
 component does not search or infer state. Assign a new `.steps` array after host updates. The
 component snapshots collection data, omits blank or duplicate identities after the first valid
-record, and renders at most 100 steps: running and failed steps always stay, the newest others fill the rest, and a `role="note"` limit notice reports the cut. `label` sets the visible group heading and names the group
+record, and renders at most 100 steps: running and failed steps always stay, the newest others fill the rest, and a `role="note"` limit notice reports the cut. An assignment over the shared collection limits keeps its newest steps, and the same notice reports that loss. `label` sets the visible group heading and names the group
 unless a non-empty host `aria-label` owns it; the progressbar is always named from the label (the
 localized default for an empty one). The `headingLevel` property and `heading-level` attribute
 (`'2'` by default; `'none'` keeps the text without heading semantics) set the heading's level.
@@ -4080,7 +4120,7 @@ localized default for an empty one). The `headingLevel` property and `heading-le
 | `status` | Localized controlled status. |
 | `sources` | Localized source count for a step. |
 | `empty` | Empty state. |
-| `limit` | Notice that more than 100 valid steps were supplied. |
+| `limit` | Notice that more than 100 valid steps were supplied, or that the assignment lost steps. |
 
 ```ts
 import '@aceshooting/lyra-ui/components/lr-research-progress.js';
@@ -4537,7 +4577,7 @@ These named interfaces and helper signatures are available to typed integrations
     label?: string;
     startMs: number;
     endMs?: number;
-    status: 'pending' | 'running' | 'success' | 'error' | 'denied';
+    status: 'pending' | 'running' | 'success' | 'error' | 'denied' | 'incomplete' | 'unknown';
     detail?: string;
     evidence?: RetrievalStageEvidence;
   }`

@@ -434,3 +434,176 @@ it('tints a hovered selected SVG link from the selected color', async () => {
     await resetMouse();
   }
 });
+
+describe('graph input and lifecycle hardening', () => {
+  afterEach(async () => resetMouse());
+
+  it('keeps the default viewport for blank width and height attributes', async () => {
+    const graph = await fixture<LyraGraph>(html`
+      <lr-graph layout="layered" width="" height="  " .nodes=${nodes}></lr-graph>
+    `);
+    await waitUntil(() => graph.getNodePosition('a') != null, 'Nodes positioned', { timeout: 5000 });
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('svg')!.getAttribute('viewBox')).to.equal('0 0 800 600');
+    expect(getComputedStyle(graph).blockSize).to.equal('600px');
+  });
+
+  it('ignores malformed edge dash values in the SVG and canvas renderers', async () => {
+    const sparse: number[] = [];
+    sparse[1] = 3;
+    const links = [
+      { id: 'dashed', source: 'a', target: 'b', dash: [4, 2] },
+      { id: 'text', source: 'a', target: 'b', dash: '6 3' },
+      { id: 'sparse', source: 'b', target: 'a', dash: sparse },
+      { id: 'nan', source: 'a', target: 'b', dash: [Number.NaN] },
+    ] as unknown as LyraGraphEdge[];
+    const svg = await readyGraph('svg', links);
+    expect(
+      Array.from(
+        svg.shadowRoot!.querySelectorAll('[part="link"]:not([data-dangling])'),
+        (line) => line.getAttribute('stroke-dasharray')
+      )
+    ).to.deep.equal(['4 2', null, null, null]);
+
+    const prototype = CanvasRenderingContext2D.prototype;
+    const setLineDash = Object.getOwnPropertyDescriptor(prototype, 'setLineDash')!;
+    const patterns: unknown[] = [];
+    Object.defineProperty(prototype, 'setLineDash', {
+      ...setLineDash,
+      value(this: CanvasRenderingContext2D, segments: number[]) {
+        patterns.push(Array.isArray(segments) ? [...segments] : segments);
+        return (setLineDash.value as (value: number[]) => void).call(this, segments);
+      },
+    });
+    try {
+      await readyGraph('canvas', links);
+      await waitUntil(() => patterns.some((value) => Array.isArray(value) && value.length === 2), 'Dashed link painted');
+      expect(
+        patterns.every(
+          (value) =>
+            Array.isArray(value) &&
+            value.every((entry) => typeof entry === 'number' && Number.isFinite(entry) && entry >= 0)
+        )
+      ).to.equal(true);
+    } finally {
+      Object.defineProperty(prototype, 'setLineDash', setLineDash);
+    }
+  });
+
+  it('releases node drag bindings when the layout switches to layered', async () => {
+    const graph = await fixture<LyraGraph>(html`
+      <lr-graph width="400" height="360" .nodes=${nodes} .edges=${[{ source: 'a', target: 'b' }]}></lr-graph>
+    `);
+    await waitUntil(() => graph.getNodePosition('a') != null, 'Force nodes positioned', { timeout: 5000 });
+    await graph.updateComplete;
+    graph.layout = 'layered';
+    await graph.updateComplete;
+    await waitUntil(() => !graph.hasAttribute('aria-busy') || graph.getAttribute('aria-busy') === 'false', 'Layered layout ready', { timeout: 5000 });
+    const node = graph.shadowRoot!.querySelector('[part="node"]')!;
+    // A bound d3-drag stops the press at the node, so it never bubbles to the node's parent.
+    let bubbled = false;
+    node.parentNode!.addEventListener('mousedown', () => { bubbled = true; });
+    node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, view: window }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
+    expect(bubbled).to.equal(true);
+  });
+
+  it('forgets SVG hover across a reconnect instead of later reporting a stale leave', async () => {
+    const graph = await readyGraph('svg', [{ id: 'ab', source: 'a', target: 'b' }]);
+    const leaves: string[] = [];
+    graph.addEventListener('lr-node-leave', (event) => leaves.push(event.detail.nodeId));
+    graph.shadowRoot!.querySelector('[part="node"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(graph.shadowRoot!.querySelectorAll('[data-hovered]').length).to.equal(1);
+    const parent = graph.parentElement!;
+    graph.remove();
+    parent.append(graph);
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelectorAll('[data-hovered]').length).to.equal(0);
+    graph.nodes = [{ id: 'c', label: 'Gamma' }];
+    await graph.updateComplete;
+    expect(leaves).to.deep.equal([]);
+  });
+
+  it('starts a fresh canvas hover after a view round trip', async () => {
+    const graph = await readyGraph('canvas', [{ source: 'a', target: 'b' }]);
+    let enters = 0;
+    graph.addEventListener('lr-node-enter', () => enters++);
+    const hoverAlpha = async () => {
+      const before = enters;
+      await hoverUntilMatched(graph.shadowRoot!.querySelector('canvas')!, 'Alpha hovered', () => canvasPoint(graph, 'a'));
+      await waitUntil(() => enters === before + 1, 'Hover enters Alpha once');
+    };
+    await hoverAlpha();
+    graph.view = 'list';
+    await graph.updateComplete;
+    graph.view = '2d';
+    await graph.updateComplete;
+    await waitUntil(() => graph.getNodePosition('a') != null && !!graph.shadowRoot!.querySelector('canvas'), 'Canvas restored', { timeout: 5000 });
+    await settlePointer();
+    await hoverAlpha();
+    expect(enters).to.equal(2);
+  });
+
+  it('re-gates SVG edge labels when edgeLabelMinZoom changes after mount', async () => {
+    const graph = await readyGraph('svg', [{ id: 'ab', source: 'a', target: 'b', label: 'Link' }]);
+    graph.withEdgeLabels = true;
+    await graph.updateComplete;
+    const display = () => getComputedStyle(graph.shadowRoot!.querySelector('[part="link-label"]')!).display;
+    expect(display()).to.not.equal('none');
+    graph.edgeLabelMinZoom = 5;
+    await graph.updateComplete;
+    expect(display()).to.equal('none');
+    graph.edgeLabelMinZoom = 0.5;
+    await graph.updateComplete;
+    expect(display()).to.not.equal('none');
+  });
+
+  it('keeps selection state and arrowheads off an inert SVG link', async () => {
+    const graph = await readyGraph('svg', [{ id: 'inert', source: 'a', target: 'b', width: 0, directed: true }]);
+    graph.selectedEdgeIds = ['inert'];
+    await graph.updateComplete;
+    const link = graph.shadowRoot!.querySelector('[part="link"]')!;
+    const state = () => ['aria-pressed', 'aria-current', 'marker-end'].filter((name) => link.hasAttribute(name));
+    expect(state()).to.deep.equal([]);
+    graph.selectionMode = 'multiple';
+    await graph.updateComplete;
+    expect(state()).to.deep.equal([]);
+  });
+
+  it('ends a canvas edge hover when its edge is removed', async () => {
+    const graph = await readyGraph('canvas', [{ id: 'ab', source: 'a', target: 'b' }]);
+    const tooltip = graph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    const leaves: (string | undefined)[] = [];
+    graph.addEventListener('lr-edge-leave', (event) => leaves.push(event.detail.edgeId));
+    await hoverUntilMatched(graph.shadowRoot!.querySelector('canvas')!, 'Link hovered', () => canvasPoint(graph));
+    await waitUntil(() => tooltip.textContent === 'Link from Alpha to Beta', 'Link tooltip visible');
+    graph.edges = [];
+    await graph.updateComplete;
+    expect(leaves).to.deep.equal(['ab']);
+  });
+
+  it('canonicalizes source-mode communities before projecting them', async () => {
+    const node = { key: 'node:a', order: 0, value: { kind: 'node', value: { id: 'a', label: 'Alpha' } } };
+    const graph = await fixture<LyraGraph>(html`<lr-graph
+      .communities=${[null, { id: 'c' }, { id: 'c', memberIds: ['a'] }, { id: ' ', memberIds: ['a'] }] as unknown as LyraGraph['communities']}
+      .graphSource=${{
+        revision: 1,
+        records: {
+          revision: 1,
+          query: async () => ({ rows: [node], total: 1, summary: { nodes: 1, edges: 0 } }),
+          lookup: async () => [node],
+          locate: async () => 0,
+        },
+        scene: async (request: { includeKeys: readonly string[] }) => ({
+          nodes: (request.includeKeys.length ? request.includeKeys : ['node:a']).map((key) => ({ key, value: { id: key.slice(5) }, position: { x: 0, y: 0, z: 0 } })),
+          edges: [],
+          total: { nodes: 1, edges: 0 },
+          coverage: 'neighborhood',
+          worldBounds: null,
+        }),
+      } as unknown as LyraGraph['graphSource']}
+    ></lr-graph>`);
+    await waitUntil(() => graph.shadowRoot!.querySelectorAll('[part="node"]').length === 1, 'Source node rendered', { timeout: 5000 });
+    expect(graph.shadowRoot!.querySelectorAll('[part="hull"]').length).to.be.at.most(1);
+  });
+});

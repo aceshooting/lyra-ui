@@ -208,9 +208,17 @@ function sourceValueLabel(h: HeatmapSourceHost, value: number | null): string {
   return value === null ? h.localize('heatmapNoDataValue') : h.formatNumericValue(value);
 }
 
-function sourceRangeLabel(h: HeatmapSourceHost, tile: LyraHeatmapTile): string {
+export interface HeatmapSourceMessages {
+  reducerLabel(): string;
+  rangeLabel(values: Record<string, string | number>): string;
+  summary(values: Record<string, string | number>): string;
+  exactWindow(values: Record<string, string | number>): string;
+  keyboardHelp(): string;
+}
+
+function sourceRangeLabel(h: HeatmapSourceHost, messages: HeatmapSourceMessages, tile: LyraHeatmapTile): string {
   const number = getNumberFormat(h.effectiveLocale);
-  return h.localize('heatmapSourceRangeLabel', undefined, {
+  return messages.rangeLabel({
     rowStart: number.format(tile.rowStart + 1),
     rowEnd: number.format(tile.rowEnd),
     columnStart: number.format(tile.columnStart + 1),
@@ -219,7 +227,7 @@ function sourceRangeLabel(h: HeatmapSourceHost, tile: LyraHeatmapTile): string {
     count: number.format(tile.count),
     min: sourceValueLabel(h, tile.min),
     max: sourceValueLabel(h, tile.max),
-    reducer: sourceReducerLabel(h),
+    reducer: messages.reducerLabel(),
     value: sourceValueLabel(h, sourceTileValue(h, tile)),
   });
 }
@@ -252,9 +260,6 @@ function sourceHover(h: HeatmapSourceHost, event: MouseEvent): void {
     x: canvas.offsetLeft + point.fx * canvas.offsetWidth,
     y: canvas.offsetTop + point.fy * canvas.offsetHeight,
   } : null;
-}
-function sourceReducerLabel(h: HeatmapSourceHost): string {
-  return h.localize(h.matrixReducer === 'min' ? 'heatmapSourceMin' : h.matrixReducer === 'max' ? 'heatmapSourceMax' : 'heatmapSourceMean');
 }
 function sourceTileValue(h: HeatmapSourceHost, tile: LyraHeatmapTile): number | null {
   return tile.validCount === 0 ? null : h.matrixReducer === 'mean' ? tile.sum / tile.validCount : tile[h.matrixReducer];
@@ -417,10 +422,10 @@ function sourceTooltipAnchor(
     below,
   };
 }
-export function renderSource(h: HeatmapSourceHost): TemplateResult {
+export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessages): TemplateResult {
   const controller = h.matrixController!, viewport = controller.viewport;
   const number = (value: number) => getNumberFormat(h.effectiveLocale).format(value);
-  const summary = viewport ? h.localize('heatmapSourceSummary', undefined, { rows: number(controller.rows), cols: number(controller.cols), rowStart: number(viewport.rowStart + 1), rowEnd: number(viewport.rowEnd), columnStart: number(viewport.columnStart + 1), columnEnd: number(viewport.columnEnd), tiles: number(controller.tiles.length) }) : h.localize('noData');
+  const summary = viewport ? messages.summary({ rows: number(controller.rows), cols: number(controller.cols), rowStart: number(viewport.rowStart + 1), rowEnd: number(viewport.rowEnd), columnStart: number(viewport.columnStart + 1), columnEnd: number(viewport.columnEnd), tiles: number(controller.tiles.length) }) : h.localize('noData');
   const completeSummary = h.localize('heatmapMatrixLabel', undefined, { rows: number(controller.rows), cols: number(controller.cols), label: h.valueLabel || h.localize('heatmapValueLabel'), range: controller.domain ? `${number(controller.domain.min)}–${number(controller.domain.max)}` : h.localize('heatmapNoDataValue') });
   const cells = controller.cells;
   // Grouped in one pass: the exact window is row-major sorted, so each row is one contiguous run.
@@ -450,21 +455,21 @@ export function renderSource(h: HeatmapSourceHost): TemplateResult {
   const entry = cells.find(cell => presentation.get(cell)?.interactive && cell.row === cursor?.row && cell.col === cursor.col) ?? cells.find(cell => presentation.get(cell)?.interactive);
   // An empty window is only "loading" while a request is in flight; a failed or empty source has
   // no window to describe.
-  const windowLabel = cells.length ? h.localize('heatmapSourceExactWindow', undefined, { rowStart: number(cells[0]!.row + 1), rowEnd: number(cells[cells.length - 1]!.row + 1), columnStart: number(Math.min(...cells.map(cell => cell.col)) + 1), columnEnd: number(Math.max(...cells.map(cell => cell.col)) + 1) }) : h.localize(controller.loading ? 'loading' : 'noData');
+  const windowLabel = cells.length ? messages.exactWindow({ rowStart: number(cells[0]!.row + 1), rowEnd: number(cells[cells.length - 1]!.row + 1), columnStart: number(Math.min(...cells.map(cell => cell.col)) + 1), columnEnd: number(Math.max(...cells.map(cell => cell.col)) + 1) }) : h.localize(controller.loading ? 'loading' : 'noData');
   const authoredName = normalizeLabel(h.getAttribute('aria-label')) ?? normalizeLabel(h.label);
   const description = normalizeLabel(h.description);
   const describedBy = description ? 'source-help description' : 'source-help';
   const tooltipAnchor = h.sourceTooltip ? sourceTooltipAnchor(h, h.sourceTooltip) : null;
   return html`<div part="base" aria-busy=${String(controller.loading)} @focusin=${() => { if (!h.sourceRestoringFocus) h.sourceFocusVersion++; }}>
     <p part="source-summary">${summary} ${completeSummary}</p>
-    <p id="source-help">${h.localize('heatmapSourceKeyboardHelp')}</p>
+    <p id="source-help">${messages.keyboardHelp()}</p>
     ${description ? html`<p id="description" part="description" class="sr-only">${description}</p>` : nothing}
     ${controller.error ? html`<p part="source-error">${h.localize('heatmapSourceError')}</p>` : nothing}
     ${viewport ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
     <canvas part="canvas" data-source-entry tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
       aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary} aria-describedby=${describedBy}
       @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}></canvas>
-    ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, h.sourceTooltip.tile)}</div>` : nothing}
+    ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, messages, h.sourceTooltip.tile)}</div>` : nothing}
     ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel} aria-describedby=${description ? 'description' : nothing}
       aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>
       ${[...rows].map(([row, rowCells]) => html`<div role="row" aria-rowindex=${row + 1}>${rowCells.map(cell => html`<div role="gridcell" aria-colindex=${cell.col + 1} aria-selected=${String(h.multiple ? h.sourceSelectedKeys.has(`${cell.row}:${cell.col}`) : h.selectedCell?.row === cell.row && h.selectedCell.col === cell.col)}><button part="cell" data-source-row=${cell.row} data-source-col=${cell.col}

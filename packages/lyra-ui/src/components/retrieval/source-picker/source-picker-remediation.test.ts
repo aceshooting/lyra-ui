@@ -84,10 +84,12 @@ it('select-all with no visible match changes nothing', async () => {
   await typeFilter(el, 'zzz');
   let fired = 0;
   el.addEventListener('lr-selection-change', () => (fired += 1));
-  el.shadowRoot!.querySelector<HTMLElement>('[part="select-all-control"]')!.click();
+  const selectAll = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>('[part="select-all-control"]')!;
+  selectAll.click();
   await el.updateComplete;
   expect(fired).to.equal(0);
   expect(el.selectedSourceIds).to.deep.equal(['d']);
+  expect(selectAll.checked, 'the box snaps back to the selection that holds').to.equal(false);
 });
 
 it('keeps every composed search-field event inside while typing and committing', async () => {
@@ -147,4 +149,85 @@ it('renders the no-match state as the same lr-empty host as the no-data state', 
   const empty = el.shadowRoot!.querySelector('[part="empty"]')!;
   expect(empty.localName).to.equal('lr-empty');
   expect(empty.getAttribute('heading')).to.equal('No matches');
+});
+
+describe('lr-source-picker focus repair, empty folders and filtered folders', () => {
+  const nested = [
+    { id: 'f', label: 'Reports', children: [{ id: 'g', label: 'Quarterly', children: [{ id: 'q3', label: 'Q3 summary' }] }] },
+    { id: 'n', label: 'Notes' },
+  ];
+  const activePart = (el: LyraSourcePicker): string | null | undefined => el.shadowRoot!.activeElement?.getAttribute('part');
+  const rowLabels = (el: LyraSourcePicker): string[] =>
+    [...el.shadowRoot!.querySelectorAll('[role="treeitem"] [part="label"]')].map((label) => label.textContent!.trim());
+  const press = async (el: LyraSourcePicker, key: string): Promise<void> => {
+    el.shadowRoot!.querySelector('[part="tree"]')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    await el.updateComplete;
+  };
+  const filter = async (el: LyraSourcePicker, value: string): Promise<void> => {
+    el.shadowRoot!.querySelector('lr-input')!.dispatchEvent(
+      new CustomEvent('lr-input', { detail: { value }, bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+  };
+
+  it('keeps focus inside when a wholly invalid payload replaces the focused tree', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${filterable}></lr-source-picker>`);
+    el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.focus();
+    el.sources = [{ id: ' ', label: ' ' }];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    expect(activePart(el)).to.equal('base');
+  });
+
+  it('moves focus to the next control when the focused search or select-all control is removed', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${filterable}></lr-source-picker>`);
+    el.shadowRoot!.querySelector<LyraInput>('[part="search"]')!.focus();
+    el.withoutSearch = true;
+    await el.updateComplete;
+    expect(activePart(el)).to.equal('select-all-control');
+    el.withoutSelectAll = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('role')).to.equal('treeitem');
+  });
+
+  it('asks nothing and reports nothing when an empty folder is toggled', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker
+      .sources=${[{ id: 'empty', label: 'Empty folder', children: [] }, { id: 'a', label: 'Alpha' }]}
+    ></lr-source-picker>`);
+    const events: string[] = [];
+    for (const name of ['lr-selection-change-request', 'lr-selection-change'])
+      el.addEventListener(name, () => events.push(name));
+    el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.click();
+    await press(el, 'Enter');
+    expect(events).to.deep.equal([]);
+  });
+
+  it('navigates and keeps stored expansion while a filter holds folders open', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${nested}></lr-source-picker>`);
+    const disclosure = (label: string): HTMLElement =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')]
+        .find((row) => row.textContent!.includes(label))!
+        .querySelector<HTMLElement>('[part="disclosure"]')!;
+    // Store Quarterly as expanded under a collapsed Reports.
+    for (const label of ['Reports', 'Quarterly', 'Reports']) {
+      disclosure(label).click();
+      await el.updateComplete;
+    }
+    expect(rowLabels(el)).to.deep.equal(['Reports', 'Notes']);
+    await filter(el, 'summary');
+    expect(rowLabels(el)).to.deep.equal(['Reports', 'Quarterly', 'Q3 summary']);
+    el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.focus();
+    await press(el, 'ArrowRight');
+    expect(el.shadowRoot!.activeElement?.textContent).to.include('Quarterly');
+    await press(el, 'ArrowLeft');
+    expect(el.shadowRoot!.activeElement?.textContent).to.include('Reports');
+    disclosure('Reports').click();
+    await el.updateComplete;
+    await filter(el, '');
+    expect(rowLabels(el), 'the filter left the stored expansion untouched').to.deep.equal(['Reports', 'Notes']);
+    disclosure('Reports').click();
+    await el.updateComplete;
+    expect(rowLabels(el)).to.deep.equal(['Reports', 'Quarterly', 'Q3 summary', 'Notes']);
+  });
 });

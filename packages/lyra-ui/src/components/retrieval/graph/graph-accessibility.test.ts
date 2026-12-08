@@ -270,12 +270,9 @@ describe('coverage: canvas lifecycle (reconnect/disconnect edge cases)', () => {
         pointerId: 30,
       })
     );
-    expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.be.a(
-      'number'
-    );
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
     el.remove();
-    expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.be
-      .undefined;
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
     // The canceled frame must never fire and resurrect state on a now-detached instance.
     // wait-reason: negative assertion, the canceled hover frame must never fire on the detached instance
     await aTimeout(50);
@@ -311,7 +308,7 @@ describe('canvas visibility gating (perf)', () => {
       expect(io.observedTargets).to.include(el);
       const latest = io.instances[io.instances.length - 1]!;
 
-      type Internals = { drawCanvas(): void; markCanvasDirty(): void; canvasDrawFrame: {pending:boolean}; viewportChangeRafId?: number };
+      type Internals = { drawCanvas(): void; markCanvasDirty(): void; canvasDrawFrame: {pending:boolean}; viewportChangeFrame: { pending: boolean } };
       const internals = el as unknown as Internals;
       const originalDraw = internals.drawCanvas.bind(internals);
       let drawCalls = 0;
@@ -322,7 +319,7 @@ describe('canvas visibility gating (perf)', () => {
       await twoFrames();
       // Let every in-flight frame (the settle's deferred draw, a viewport change) run to completion.
       await waitUntil(
-        () => internals.canvasDrawFrame.pending === false && internals.viewportChangeRafId === undefined,
+        () => internals.canvasDrawFrame.pending === false && internals.viewportChangeFrame.pending === false,
         'in-flight canvas frames drained'
       );
       await twoFrames();

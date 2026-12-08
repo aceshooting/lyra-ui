@@ -2,9 +2,9 @@ import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'li
 import { property, query, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isAccessibilityVisible, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, isAccessibilityVisible, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { BUILTIN_ICON_PATHS } from '../../../internal/builtin-icons.js';
+import { BUILTIN_ICON_PATHS, isBuiltInIconName } from '../../../internal/builtin-icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { safeFetchUrl } from '../../../internal/safe-url.js';
 import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
@@ -19,7 +19,7 @@ import {
   type LyraIconLibraryMutator,
 } from './icon-library.js';
 import { resolveSpriteSheetHref } from './icon-sprite.js';
-import { acquireSanitizedIconResource, IconResourceError, sanitizeInlineIconResource } from './icon-resource.js';
+import { acquireSanitizedIconResource, acquireSanitizedInlineIconResource, IconResourceError } from './icon-resource.js';
 import { styles } from './icon.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -96,9 +96,10 @@ export interface LyraIconEventMap {
  *   `detail: { src, error }` uses the icon name for inline assets.
  * @csspart svg - The rendered SVG, whether built-in or fetched.
  * @csspart use - Every `<use>` element in the rendered SVG.
- * @csspart error - The visually hidden, `aria-hidden` mirror shown when a remote icon fails. The
- *   spoken error is appended to Lyra's shared assertive light-DOM announcement sink while the
- *   icon and its composed ancestors are exposed to the accessibility tree.
+ * @csspart error - The visually hidden, `aria-hidden` mirror shown when a remote icon fails. A
+ *   named icon (`label` or host `aria-label`) also appends the spoken error to Lyra's shared
+ *   assertive light-DOM announcement sink while the icon and its composed ancestors are exposed to
+ *   the accessibility tree; a decorative icon stays silent.
  * @csspart empty - Marker rendered when a remote icon resolved to an empty but valid document.
  * @cssprop [--lr-icon-size] - Optional inline and block size override for every canvas.
  * @cssprop [--lr-icon-stroke-width=var(--lr-theme-icon-stroke-width, 1.75)] - Stroke weight of the
@@ -117,7 +118,8 @@ export interface LyraIconEventMap {
  * @cssprop [--animation-timing=var(--lr-easing-emphasized)] - Animation timing function.
  * @cssprop [--beat-fade-opacity=0.4] - Lowest opacity during `beat-fade`.
  * @cssprop [--beat-fade-scale=1.25] - Peak scale during `beat-fade`.
- * @cssprop [--beat-scale=1.25] - Scale multiplier for `beat` and `spin-pulse`.
+ * @cssprop [--beat-scale=1.25] - Scale multiplier for `beat` and `spin-pulse`; while unset,
+ *   `spin-pulse` peaks at a gentler 1.1.
  * @cssprop [--bounce-height=calc(var(--lr-size-0-5em)*-1)] - Peak bounce height.
  * @cssprop [--bounce-jump-scale-x=0.95] - Horizontal scale at the top of a bounce.
  * @cssprop [--bounce-jump-scale-y=1.05] - Vertical scale at the top of a bounce.
@@ -233,7 +235,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.stopLibrarySubscription ??= subscribeIconLibrary((name) => {
-      if (name === this.library || name === ICON_DEFAULTS_CHANGED) void this.load();
+      if (name === this.library || (name === ICON_DEFAULTS_CHANGED && this.usesDefaultIconStyle())) void this.load();
     });
     if (this.hasUpdated) {
       queueMicrotask(() => {
@@ -264,8 +266,10 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       if (angle) this.style.setProperty('--lr-icon-rotate', `${angle}deg`);
       else this.style.removeProperty('--lr-icon-rotate');
     }
-    this.applyRemoteA11y();
-    this.syncCustomNodes();
+    // Only a new render state or a different built-in glyph replaces the SVG that holds the
+    // clones; content changes inside the slot arrive through slotchange and the mutation observer.
+    if (changed.has('fetchState')) this.applyRemoteA11y();
+    if (changed.has('fetchState') || changed.has('path') || changed.has('name')) this.syncCustomNodes();
     if (
       changed.has('src') ||
       changed.has('library') ||
@@ -288,12 +292,12 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
    * real SVG parent; the clone boundary applies the shared SVG safety filters first.
    */
   private syncCustomNodes(): void {
+    this.customContentObserver?.disconnect();
     // Only the built-in render owns a slot; a fetched document is never merged with slotted nodes.
     if (this.fetchState.kind !== 'idle') return;
     const svgEl = this.svgEl;
     if (!svgEl) return;
     svgEl.querySelectorAll('[data-lr-custom-copy]').forEach((node) => node.remove());
-    this.customContentObserver?.disconnect();
 
     const slot = this.customSlot;
     if (!slot) return;
@@ -318,6 +322,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       if (node.nodeType === 1) {
         this.customContentObserver.observe(node, {
           attributes: true,
+          characterData: true,
           childList: true,
           subtree: true,
         });
@@ -335,8 +340,12 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     if (isUnsafeSvgCloneElement(element.localName)) return null;
     const copy = this.ownerDocument.createElementNS('http://www.w3.org/2000/svg', element.localName);
     for (const attribute of element.attributes) {
+      const name = attribute.name.toLowerCase();
       if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, element.localName)) continue;
-      copy.setAttribute(attribute.name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
+      // The copy lives inside an aria-hidden SVG, where a focusable node would be unreachable by
+      // name yet still take keyboard focus.
+      if (name === 'tabindex' || name === 'autofocus') continue;
+      copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
     }
     for (const child of element.childNodes) {
       const childCopy = this.cloneSvgNode(child);
@@ -348,12 +357,19 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     return copy;
   }
 
+  /** A host `aria-label` wins, and an empty one is the explicit opt-out; a whitespace-only label
+   *  names nothing, so it never produces an unnamed `role="img"`. */
   private accessibleLabel(): string {
-    return this.getAttribute('aria-label') ?? this.label;
+    return normalizeLabel(hostAriaLabel(this) ?? this.label) ?? '';
   }
 
   private hasResolvedSource(): boolean {
     return Boolean(this.src || (this.name && this.library && getIconLibrary(this.library)));
+  }
+
+  /** Whether the default family or variant reaches this icon's library resolver. */
+  private usesDefaultIconStyle(): boolean {
+    return Boolean(this.name && this.library && getIconLibrary(this.library) && (!this.family || !this.variant));
   }
 
   private releaseResourceLease(): void {
@@ -362,6 +378,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   }
 
   private async load(): Promise<void> {
+    // A listener snapshot can still reach an icon another listener just detached.
+    if (!this.isConnected) return;
     const generation = ++this.generation;
     this.releaseResourceLease();
     const library = this.name && this.library ? getIconLibrary(this.library) : undefined;
@@ -398,13 +416,19 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
 
     if (library?.inlineSvg) {
       const name = this.name;
+      let lease: ResourceCacheLease<SVGSVGElement | null> | undefined;
       try {
         if (library.spriteSheet) throw new TypeError('inline SVG and sprite sheet modes cannot be combined');
-        const canonical = await sanitizeInlineIconResource(source);
+        lease = acquireSanitizedInlineIconResource(source);
+        this.resourceLease = lease;
+        const canonical = await lease.promise;
         await this.publishSanitizedIcon(canonical, generation, name, library.mutator);
       } catch (error) {
         const reason = error instanceof IconResourceError ? error.reason : 'load';
         await this.fail(reason, generation, name, error);
+      } finally {
+        if (this.resourceLease === lease) this.resourceLease = undefined;
+        lease?.release();
       }
       return;
     }
@@ -512,7 +536,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
    * assignment target and `icon.styles.ts` keeps it `display: none`.
    */
   private renderBuiltIn(): TemplateResult {
-    const path = this.path || BUILTIN_ICON_PATHS[this.name] || '';
+    const path = this.path || (isBuiltInIconName(this.name) ? BUILTIN_ICON_PATHS[this.name] : '') || '';
     return html`<svg
         part="svg"
         data-lr-stroked
@@ -537,7 +561,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
         content = html`${state.node}`;
         break;
       case 'sprite':
-        content = html`<svg part="svg" aria-hidden="true" focusable="false"><use part="use" href=${state.href}></use></svg>`;
+        // A sprite cannot run a mutator, so an unfilled symbol paints with the text color.
+        content = html`<svg part="svg" fill="currentColor" aria-hidden="true" focusable="false"><use part="use" href=${state.href}></use></svg>`;
         break;
       case 'error':
         content = html`<span part="error" class="sr-only" aria-hidden="true">${this.errorMessage(state.reason)}</span>`;

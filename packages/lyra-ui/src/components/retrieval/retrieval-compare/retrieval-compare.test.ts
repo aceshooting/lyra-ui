@@ -550,3 +550,74 @@ it('aligns the text column across rows with different label widths', async () =>
   expect(cells).to.have.length(2);
   expect(cells[0]!.getBoundingClientRect().left).to.be.closeTo(cells[1]!.getBoundingClientRect().left, 1);
 });
+
+describe('lr-retrieval-compare robustness', () => {
+  it('restates the focus ring on a selected plain-frame chunk', async () => {
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare frame="plain" selected-chunk-id="b" .sets=${sets}></lr-retrieval-compare>`);
+    const selected = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="chunk-selected"]')!;
+    const ringWidth = resolvedInShadow(el, 'outline: var(--lr-focus-ring-width) solid', 'outline-width');
+    expect(getComputedStyle(selected).outlineWidth).to.not.equal(ringWidth);
+    await focusByKeyboard(selected);
+    expect(getComputedStyle(selected).outlineWidth).to.equal(ringWidth);
+    expect(getComputedStyle(selected).outlineColor).to.equal(resolvedInShadow(el, 'outline: 1px solid var(--lr-focus-ring-color)', 'outline-color'));
+  });
+
+  it('gives an overflowing column grid without focusable results its own keyboard stop', async () => {
+    const empty = Array.from({ length: 3 }, (_, index) => ({ id: `e${index}`, label: `Empty ${index}`, chunks: [] }));
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare style="inline-size: 320px" .sets=${empty}></lr-retrieval-compare>`);
+    const grid = el.shadowRoot!.querySelector<HTMLElement>('[part="sets"]')!;
+    await waitUntil(() => grid.getAttribute('tabindex') === '0');
+    await focusByKeyboard(grid);
+    expect(getComputedStyle(grid).outlineStyle).to.equal('solid');
+    await expect(el).to.be.accessible();
+    el.style.inlineSize = '1200px';
+    el.sets = empty.slice(0, 1);
+    await waitUntil(() => !grid.hasAttribute('tabindex') || grid.getAttribute('tabindex') === '-1');
+  });
+
+  it('orders a non-finite score as zero among equal ranks', async () => {
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare .sets=${[{ id: 'one', label: 'One', chunks: [
+      chunk('a', 0.5, 1), chunk('b', Number.NaN, 1), chunk('c', 0.9, 1),
+    ] }]}></lr-retrieval-compare>`);
+    expect([...el.shadowRoot!.querySelectorAll('[part~="chunk"]')].map((button) => button.getAttribute('data-chunk-id')))
+      .to.deep.equal(['c', 'a', 'b']);
+  });
+
+  it('leaves a navigation key that an earlier listener already handled alone', async () => {
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare .sets=${sets}></lr-retrieval-compare>`);
+    const first = [...el.shadowRoot!.querySelectorAll('[part="set"]')[0]!.querySelectorAll<HTMLButtonElement>('[part~="chunk"]')];
+    await focusByKeyboard(first[0]!);
+    const claim = (event: Event): void => event.preventDefault();
+    el.shadowRoot!.addEventListener('keydown', claim, { capture: true });
+    try {
+      first[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true, composed: true }));
+      expect(el.shadowRoot!.activeElement === first[0]).to.equal(true);
+    } finally {
+      el.shadowRoot!.removeEventListener('keydown', claim, { capture: true });
+    }
+  });
+
+  it('wraps long unbroken set labels inside a 320px allocation and never prints a missing label', async () => {
+    const long = `set-${'x'.repeat(200)}`;
+    const many = Array.from({ length: 9 }, (_, index) => ({ id: `s${index}`, label: index === 1 ? undefined : `${long}-${index}`, chunks: [chunk(`c${index}`, 0.5)] }));
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare style="inline-size: 320px" .sets=${many as unknown as RetrievalComparisonSet[]}></lr-retrieval-compare>`);
+    for (const part of ['overlap', 'set-heading', 'page-status']) {
+      const node = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+      expect(node.scrollWidth, part).to.be.at.most(node.clientWidth + 1);
+    }
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.textContent).to.not.contain('undefined');
+  });
+
+  it('keeps focus in the same column when the focused result leaves it', async () => {
+    const two: RetrievalComparisonSet[] = [
+      { id: 'left', label: 'Left', chunks: [chunk('a', 0.9), chunk('b', 0.8)] },
+      { id: 'right', label: 'Right', chunks: [chunk('c', 0.9), chunk('d', 0.8)] },
+    ];
+    const el = await fixture<LyraRetrievalCompare>(html`<lr-retrieval-compare .sets=${two}></lr-retrieval-compare>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-set-id="right"] [data-chunk-id="c"]')!);
+    el.sets = [two[0]!, { id: 'right', label: 'Right', chunks: [chunk('d', 0.8)] }];
+    await el.updateComplete;
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect([focused?.closest('[data-set-id]')?.getAttribute('data-set-id'), focused?.getAttribute('data-chunk-id')]).to.deep.equal(['right', 'd']);
+  });
+});

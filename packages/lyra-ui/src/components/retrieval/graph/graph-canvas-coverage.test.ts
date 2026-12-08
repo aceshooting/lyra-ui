@@ -571,8 +571,7 @@ describe('coverage: canvas renderer internals', () => {
     );
     // Leave before the coalesced rAF hover has a chance to resolve.
     canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
-    expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.be
-      .undefined;
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
@@ -1050,7 +1049,7 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     });
     type Internals = {
       scheduleViewportChange: () => void;
-      viewportChangeRafId?: number;
+      viewportChangeFrame: { pending: boolean };
       markCanvasDirty: () => void;
       canvasDrawFrame: {pending:boolean};
       simulation?: { stop: () => void };
@@ -1064,18 +1063,15 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     // "already scheduled" short-circuit before ever reaching the ownerWindow check this test targets.
     internal.simulation?.stop();
     await waitUntil(
-      () => internal.viewportChangeRafId === undefined && internal.canvasDrawFrame.pending === false,
+      () => internal.viewportChangeFrame.pending === false && internal.canvasDrawFrame.pending === false,
       'in-flight canvas frames drained'
     );
-    expect(
-      internal.viewportChangeRafId,
-      'precondition: no frame already pending'
-    ).to.be.undefined;
+    expect(internal.viewportChangeFrame.pending, 'precondition: no frame already pending').to.equal(false);
     expect(internal.canvasDrawFrame.pending, 'precondition: no frame already pending').to.equal(false);
     const restore = stubNoOwnerWindow(el);
     try {
       internal.scheduleViewportChange();
-      expect(internal.viewportChangeRafId).to.be.undefined;
+      expect(internal.viewportChangeFrame.pending).to.equal(false);
       internal.markCanvasDirty();
       expect(internal.canvasDrawFrame.pending).to.equal(false);
       expect(await internal.tweenCamera(() => ({ k: 1, x: 0, y: 0 }))).to.equal(
@@ -1249,8 +1245,7 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
           pointerId: 12,
         })
       );
-      expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.be
-        .undefined;
+      expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
     } finally {
       restore();
     }
@@ -1797,8 +1792,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 71,
       })
     );
-    const firstRafId = (el as unknown as { hoverRafId?: number }).hoverRafId;
-    expect(firstRafId).to.exist;
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
     canvas.dispatchEvent(
       new PointerEvent('pointermove', {
         bubbles: true,
@@ -1807,10 +1801,8 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 71,
       })
     );
-    // Still the SAME rAF id -- the second pointermove's own scheduling attempt short-circuited.
-    expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.equal(
-      firstRafId
-    );
+    // Still pending -- the second pointermove's own scheduling attempt short-circuited.
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
@@ -2271,7 +2263,7 @@ describe('coverage: remaining branch gaps', () => {
         pointerId: 81,
       })
     );
-    expect((el as unknown as { hoverRafId?: number }).hoverRafId).to.exist; // a real frame is now pending
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true); // a real frame is now pending
     const restore = stubNoOwnerWindow(el);
     try {
       await twoFrames();

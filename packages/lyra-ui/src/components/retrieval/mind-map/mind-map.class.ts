@@ -1,4 +1,6 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
@@ -83,7 +85,7 @@ const NAV_KEYS = new Set([
  * `detail: { topicId, expanded }`.
  * Provider treeSource is authoritative for topology, expansion and selection. Its complete
  * preorder navigator reaches every key. The diagram is one connected subtree of currently
- * mounted rows (at most301), and its notice discloses clipping; it never implies a clipped parent
+ * mounted rows (at most 301), and its notice discloses clipping; it never implies a clipped parent
  * is a leaf. expandDepth and local expansion overrides apply only to legacy topics.
  *
  * @csspart source-diagram - The bounded connected subtree diagram in provider mode.
@@ -158,7 +160,16 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   private sourceDiagramScheduled = false;
   private sourceDiagramRows = new Map<string, LyraHierarchyRow<LyraTopic>>();
   private sourceDiagramCurrent: () => boolean = () => false;
+  private sourceDiagramContext = '';
   private provider?: HierarchySourceController<LyraTopic>;
+
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const el = this.renderRoot.querySelector<HTMLElement>('[part="source-diagram"]');
+      return [el && { el, name: normalizeLabel(this.label) ?? this.localize('mindMapLabel') }];
+    });
+  }
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceRuntimeGate */
@@ -202,6 +213,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   set treeSource(value: MindMapSource | undefined) {
     const old = this._treeSource; this._treeSource = value; this.sourceVersion++;
     this.sourceWrapper = undefined;
+    // The keyboard cursor names a topic of the previous model; the next focus seeds a fresh one.
+    if (old !== value) this.focusedId = null;
     this.clearSourceDiagram(); this.syncSource(true);
     this.layoutInvalidated = true; this.requestUpdate('treeSource', old);
   }
@@ -264,6 +277,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
   private clearSourceDiagram(): void {
     this.sourceDiagramRows = new Map(); this.sourceDiagramCurrent = () => false;
+    this.sourceDiagramContext = '';
     this.cachedLayout = { placed: [], links: [], width: 0, height: 0, centerX: 0, centerY: 0 };
   }
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
@@ -311,14 +325,19 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         connected.set(row.key, row); topics.set(row.key, topic);
         if (row !== root) topics.get(row.parentKey!)!.children.push(topic);
       }
-      if (!this.layoutInvalidated && connected.size === previous.size && [...connected].every(([key, row]) => previous.get(key) === row) && this.sourceDiagramCurrent()) return;
-      const layout = createMindMapLayout(root ? [topics.get(root.key)!] : [])(this.label ?? this.localize('mindMapLabel'), {
-        ringGap: this.ringGapPx(), rtl: this.effectiveDirection === 'rtl', isExpanded: id => connected.get(id)!.expanded,
+      const hubLabel = this.label ?? this.localize('mindMapLabel');
+      const direction = this.effectiveDirection;
+      const context = `${hubLabel}\u0000${direction}`;
+      if (!this.layoutInvalidated && context === this.sourceDiagramContext && connected.size === previous.size && [...connected].every(([key, row]) => previous.get(key) === row) && this.sourceDiagramCurrent()) return;
+      const layout = createMindMapLayout(root ? [topics.get(root.key)!] : [])(hubLabel, {
+        ringGap: this.ringGapPx(), rtl: direction === 'rtl', isExpanded: id => connected.get(id)!.expanded,
       });
       if (!current()) return;
       this.sourceDiagramRows = connected; this.sourceDiagramCurrent = current;
+      this.sourceDiagramContext = context;
       this.cachedLayout = { ...layout, placed: layout.placed.map(node => ({ ...node,
-        hasChildren: Boolean(connected.get(node.id)?.childCount), expanded: connected.get(node.id)?.expanded ?? false })) };
+        hasChildren: Boolean(connected.get(node.id)?.childCount), childCount: connected.get(node.id)?.childCount ?? 0,
+        expanded: connected.get(node.id)?.expanded ?? false })) };
       this.layoutInvalidated = false;
       this.requestUpdate('sourceDiagram', false);
     });
@@ -391,7 +410,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
 
   private armResizeObserver(): void {
     const ownerDocument = this.ownerDocument;
-    const ownerWindow = ownerDocument.defaultView;
+    const ownerWindow = ownerDocument?.defaultView;
     if (!this.isConnected || !ownerWindow?.ResizeObserver) return;
     if (this.resizeObserver && this.resizeObserverDocument === ownerDocument)
       return;
@@ -475,8 +494,10 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
    *  with no usable pixel length (including a percentage with no base) falls back to the default
    *  gap rather than being read as raw pixels. CSS math uses the host's theme scope. */
   private ringGapPx(): number {
-    const ownerWindow = this.ownerDocument.defaultView;
-    const hostStyle = ownerWindow?.getComputedStyle(this) ?? this.style;
+    // A server DOM shim has no document or style; the default gap keeps that render from throwing.
+    const ownerWindow = this.ownerDocument?.defaultView;
+    const hostStyle: CSSStyleDeclaration | undefined = ownerWindow?.getComputedStyle(this) ?? this.style;
+    if (typeof hostStyle?.getPropertyValue !== 'function') return DEFAULT_RING_GAP_PX;
     const raw =
       hostStyle.getPropertyValue('--lr-mind-map-ring-gap').trim() ||
       hostStyle.getPropertyValue('--_lr-mind-map-ring-gap').trim();
@@ -596,12 +617,30 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     else this.emit('lr-topic-select', { topicId: node.id });
   }
 
-  private siblingsOf(node: PlacedTopic): PlacedTopic[] {
-    return this.cachedLayout.placed.filter((p) => p.parentId === node.parentId);
+  /** Id and parent lookups for the current layout, rebuilt only when the layout changes. */
+  private layoutIndex(): { byId: Map<string, PlacedTopic>; childrenByParent: Map<string | null, PlacedTopic[]> } {
+    const layout = this.cachedLayout;
+    let index = this.layoutIndexMemo;
+    if (index?.layout !== layout) {
+      const byId = new Map(layout.placed.map((p) => [p.id, p]));
+      const childrenByParent = new Map<string | null, PlacedTopic[]>();
+      for (const topic of layout.placed) {
+        const siblings = childrenByParent.get(topic.parentId);
+        if (siblings) siblings.push(topic);
+        else childrenByParent.set(topic.parentId, [topic]);
+      }
+      index = { layout, byId, childrenByParent };
+      this.layoutIndexMemo = index;
+    }
+    return index;
   }
 
-  private childrenOf(id: string): PlacedTopic[] {
-    return this.cachedLayout.placed.filter((p) => p.parentId === id);
+  private siblingsOf(node: PlacedTopic): readonly PlacedTopic[] {
+    return this.layoutIndex().childrenByParent.get(node.parentId) ?? [];
+  }
+
+  private childrenOf(id: string): readonly PlacedTopic[] {
+    return this.layoutIndex().childrenByParent.get(id) ?? [];
   }
 
   private announce(node: PlacedTopic): void {
@@ -611,7 +650,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         ? this.localize('mindMapTopicStatus', undefined, {
             label: node.label,
             level: numberFormat.format(node.depth + 1),
-            count: numberFormat.format(this.childrenOf(node.id).length),
+            // The topic's own children, so a collapsed or sampled branch reports its real size.
+            count: numberFormat.format(node.childCount),
           })
         : this.localize('mindMapLeafStatus', undefined, {
             label: node.label,
@@ -622,7 +662,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
 
   private focusNodeById(id: string): void {
     this.focusedId = id;
-    const node = this.cachedLayout.placed.find((p) => p.id === id);
+    const node = this.layoutIndex().byId.get(id);
     if (node) this.announce(node);
   }
 
@@ -645,7 +685,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       this.focusNodeById(placed[0]!.id);
       return;
     }
-    const current = placed.find((p) => p.id === this.focusedId);
+    const current = this.layoutIndex().byId.get(this.focusedId);
     if (!current) return;
 
     if (e.key === 'Enter' || e.key === ' ') {
@@ -660,12 +700,15 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       if (!current.hasChildren) return;
       // The destination topic status is the useful announcement for this single gesture. The old
       // shadow live region batched the intermediate expansion text away in the same Lit update.
-      if (!this.isExpanded(current.id, current.depth)) {
+      const expanding = !this.isExpanded(current.id, current.depth);
+      if (expanding) {
         this.toggle(current, false);
         this.relayout();
       }
       const child = this.childrenOf(current.id)[0];
       if (child) this.focusNodeById(child.id);
+      // Above the render cap a branch can expand with none of its children sampled into view.
+      else if (expanding) this.setAnnouncement(this.localize('mindMapExpanded', undefined, { label: current.label }));
       return;
     }
     const rtl = this.effectiveDirection === 'rtl';
@@ -759,19 +802,20 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     const control = this.sourceControl;
     if (!control) return html``;
     const projection = control.projection;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`${this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
       label: this.label ?? this.localize('mindMapLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
       summary: projection ? this.localize('treeSourceSummary', undefined, {
-        visible: getNumberFormat(this.effectiveLocale).format(projection.rows.count), total: getNumberFormat(this.effectiveLocale).format(projection.total),
+        visible: numberFormat.format(projection.rows.count), total: numberFormat.format(projection.total),
         pluralCount: projection.total,
       }) : '', content: topic => { this.scheduleSourceDiagram(); return topic.label; }, name: topic => topic.label,
       select: row => this.selectSourceRow(row),
     })}<div part="source-diagram">${this.renderDiagram()}</div>
       <p part="limit" role="note">${this.localize('mindMapNodeLimit', undefined, {
-        shown: getNumberFormat(this.effectiveLocale).format(this.cachedLayout.placed.length),
-        total: getNumberFormat(this.effectiveLocale).format(projection?.rows.count ?? 0),
+        shown: numberFormat.format(this.cachedLayout.placed.length),
+        total: numberFormat.format(projection?.rows.count ?? 0),
       })}</p>`;
   }
 
@@ -795,7 +839,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       if (sourceMode) return html``;
       return html`<div part="base">
         <div part="empty">${this.localize('noData')}</div>
-        ${sourceMode ? nothing : this.renderInputLimit()}
+        ${this.renderInputLimit()}
       </div>`;
     }
     // A host aria-label names the complete component. The interactive SVG keeps
@@ -803,19 +847,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     // representation has one distinct semantic owner.
     const ariaLabel =
       this.label == null ? this.localize('mindMapLabel') : this.label;
-    let index = this.layoutIndexMemo;
-    if (index?.layout !== layout) {
-      const byId = new Map(layout.placed.map((p) => [p.id, p]));
-      const childrenByParent = new Map<string | null, PlacedTopic[]>();
-      for (const topic of layout.placed) {
-        const siblings = childrenByParent.get(topic.parentId);
-        if (siblings) siblings.push(topic);
-        else childrenByParent.set(topic.parentId, [topic]);
-      }
-      index = { layout, byId, childrenByParent };
-      this.layoutIndexMemo = index;
-    }
-    const { byId, childrenByParent } = index;
+    const { byId, childrenByParent } = this.layoutIndex();
     const focused = this.focusedId ? byId.get(this.focusedId) : undefined;
     return html`
       <div part="base">
@@ -865,8 +897,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         ${sourceMode ? nothing : this.renderInputLimit()}
         ${!sourceMode && this.topicsTruncated
           ? html`<p part="limit" role="note">${this.localize('mindMapNodeLimit', undefined, {
-                shown: getNumberFormat(this.effectiveLocale).format(layout.placed.length),
-                total: getNumberFormat(this.effectiveLocale).format(this.totalTopicCount),
+                shown: this.formatLocaleNumber(layout.placed.length),
+                total: this.formatLocaleNumber(this.totalTopicCount),
               })}</p>`
           : nothing}
         ${sourceMode ? nothing : guard([layout, this.effectiveLocale, this.strings], () => html`<div class="sr-only" role="tree">

@@ -15,6 +15,7 @@ describe('graph length attributes', () => {
     expect(parse('300')).to.equal(300);
     expect(Number.isNaN(parse('wide'))).to.equal(true);
     expect(parse(null)).to.equal(null);
+    expect([parse(''), parse('   ')].every((value) => Number.isNaN(value))).to.equal(true);
   });
 });
 

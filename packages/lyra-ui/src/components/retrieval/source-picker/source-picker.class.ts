@@ -14,7 +14,8 @@ import { styleMap } from '../../../internal/style-map.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
-import { isRtl } from '../../../internal/rtl.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { styles } from './source-picker.styles.js';
@@ -74,6 +75,7 @@ interface NormalizedSourceModel {
   nodes: NormalizedSourceNode[];
   byEntry: WeakMap<LyraSourceEntry, NormalizedSourceNode>;
   leafIds: string[];
+  leafIdSet: ReadonlySet<string>;
   limited: boolean;
 }
 
@@ -92,7 +94,7 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  *
  * @customElement lr-source-picker
- * @event lr-selection-change-request - A user toggle (a row click, Space, or select-all) is about
+ * @event lr-selection-change-request - A user toggle (a row click, Space or Enter, or select-all) is about
  * to change the selection; `detail: { selectedSourceIds, previousSelectedSourceIds }` carries the
  * proposed and current leaf-id arrays. Cancelable: calling `preventDefault()` keeps the current
  * selection (select-all included) and emits no `lr-selection-change`. A listener may instead
@@ -222,6 +224,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   @state() private query = '';
   @state() private activeId: string | null = null;
   private pendingFocusIndex: number | 'search' | 'base' | undefined;
+  /** Focused search or select-all chrome as an update starts, so focus survives its removal. */
+  private focusedChrome?: HTMLElement;
   private keyboardFocusGeneration = 0;
   private normalizedInput?: readonly LyraSourceEntry[];
   private normalizedModel?: NormalizedSourceModel;
@@ -317,8 +321,6 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         children: [],
         leafIds: [],
       };
-      if (declaredGroup)
-        entry.children = node.children.map((child) => child.entry);
       frame.target.push(node);
       nodes.push(node);
       byEntry.set(entry, node);
@@ -333,7 +335,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         });
     }
     // Child arrays are populated after their parent clone was created; publish the finished clone
-    // links and derive descendant leaves bottom-up without recursion.
+    // links and derive descendant leaves bottom-up without recursion. Ids are unique across the
+    // whole tree and every node has one parent, so the concatenated leaf lists hold no duplicates.
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index]!;
       if (node.entry.children !== undefined)
@@ -341,11 +344,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       node.leafIds =
         node.entry.children === undefined
           ? [node.entry.id]
-          : [...new Set(node.children.flatMap((child) => child.leafIds))];
+          : node.children.flatMap((child) => child.leafIds);
     }
-    const leafIds = [...new Set(roots.flatMap((root) => root.leafIds))];
+    const leafIds = roots.flatMap((root) => root.leafIds);
     this.normalizedInput = this.sourceEntries;
-    this.normalizedModel = { roots, nodes, byEntry, leafIds, limited };
+    this.normalizedModel = { roots, nodes, byEntry, leafIds, leafIdSet: new Set(leafIds), limited };
     return this.normalizedModel;
   }
 
@@ -358,7 +361,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private normalizedSelectedSourceIds(): string[] {
-    const valid = new Set(this.allLeafIds());
+    const valid = this.sourceModel.leafIdSet;
     const seen = new Set<string>();
     return this.selectedIds.filter((id) => {
       if (!valid.has(id) || seen.has(id)) return false;
@@ -371,11 +374,14 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     entry: LyraSourceEntry,
     selectedIds: ReadonlySet<string>
   ): 'true' | 'false' | 'mixed' {
-    const leaves = this.descendantLeafIds(entry);
-    const selected = leaves.filter((id) => selectedIds.has(id));
-    if (selected.length === 0) return 'false';
-    if (selected.length === leaves.length) return 'true';
-    return 'mixed';
+    let anySelected = false;
+    let anyUnselected = false;
+    for (const id of this.descendantLeafIds(entry)) {
+      if (selectedIds.has(id)) anySelected = true;
+      else anyUnselected = true;
+      if (anySelected && anyUnselected) return 'mixed';
+    }
+    return anySelected ? 'true' : 'false';
   }
 
   private isFiltering(): boolean {
@@ -435,6 +441,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const active = shadowFocusTarget(this);
+    this.focusedChrome = isHtmlElement(active) &&
+      active.matches('[part~="search"], [part~="select-all-control"]') ? active : undefined;
     if (changed.has('sources') || changed.has('selectedSourceIds')) {
       const normalized = this.normalizedSelectedSourceIds();
       const current = this.selectedIds;
@@ -480,7 +489,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       this.pendingFocusIndex =
         nextIndex >= 0
           ? nextIndex
-          : this.sourceEntries.length === 0 || this.withoutSearch
+          : this.sourceModel.roots.length === 0 || this.withoutSearch
           ? 'base'
           : 'search';
     }
@@ -504,6 +513,19 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
           this.renderRoot.querySelectorAll<HTMLElement>('[part~="item"]');
         rows[pending]?.focus();
       }
+    }
+    const chrome = this.focusedChrome;
+    this.focusedChrome = undefined;
+    if (pending === undefined && chrome && !chrome.isConnected) {
+      // The focused search or select-all control was just removed: hand focus to the next control
+      // that remains, then the root, only while focus has really fallen out of the picker.
+      const root = this.renderRoot;
+      repairUnavailableControlFocus(chrome, [
+        root.querySelector<HTMLElement>('[part~="select-all-control"]'),
+        root.querySelector<HTMLElement>('[part~="item"][tabindex="0"]'),
+        root.querySelector<HTMLElement>('[part~="search"]'),
+        root.querySelector<HTMLElement>('[part="base"]'),
+      ]);
     }
 
     const wasMounting = this.isMounting;
@@ -555,6 +577,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   private toggleEntry(entry: LyraSourceEntry): void {
     const leaves = this.descendantLeafIds(entry);
+    // An empty folder has nothing to select, so there is no change to ask about or report.
+    if (leaves.length === 0) return;
     const previous = this.normalizedSelectedSourceIds();
     const set = new Set(previous);
     const willSelect = this.checkedState(entry, set) !== 'true';
@@ -580,7 +604,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   private toggleSelectAll(): void {
     const targets = this.selectAllTargets(this.visibleRows());
-    if (!targets.length) return;
+    if (!targets.length) {
+      // The box has already flipped itself; re-render so live() puts it back.
+      this.requestUpdate();
+      return;
+    }
     const previous = this.normalizedSelectedSourceIds();
     const selected = new Set(previous);
     const allSelected = targets.every((id) => selected.has(id));
@@ -620,9 +648,12 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       rows.findIndex((r) => r.entry.id === this.activeId)
     );
     const current = rows[currentIndex]!;
-    const rtl = isRtl(this);
+    const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+    // A filter shows every matching folder open whatever its stored state.
+    const filtering = this.isFiltering();
+    const expanded = current.hasChildren && (filtering || this.expandedIds.has(current.entry.id));
 
     switch (e.key) {
       case 'ArrowDown':
@@ -643,17 +674,18 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         break;
       case expandKey:
         e.preventDefault();
-        if (current.hasChildren && !this.expandedIds.has(current.entry.id)) {
+        if (current.hasChildren && !expanded) {
           this.expandedIds = new Set(this.expandedIds).add(current.entry.id);
-        } else if (current.hasChildren) {
-          const next = this.visibleRows()[currentIndex + 1];
+        } else if (expanded) {
+          const next = rows[currentIndex + 1];
           if (next && next.depth > current.depth)
-            this.focusRowByIndex(currentIndex + 1, this.visibleRows());
+            this.focusRowByIndex(currentIndex + 1, rows);
         }
         break;
       case collapseKey:
         e.preventDefault();
-        if (current.hasChildren && this.expandedIds.has(current.entry.id)) {
+        // While filtering a folder cannot visibly collapse, so the key moves to the parent instead.
+        if (expanded && !filtering) {
           const set = new Set(this.expandedIds);
           set.delete(current.entry.id);
           this.expandedIds = set;
@@ -712,6 +744,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
               aria-hidden="true"
               @click=${(event: MouseEvent) => {
                 event.stopPropagation();
+                // A filter holds every matching folder open; a click must not change hidden state.
+                if (this.isFiltering()) return;
                 const next = new Set(this.expandedIds);
                 if (expanded) next.delete(row.entry.id);
                 else next.add(row.entry.id);

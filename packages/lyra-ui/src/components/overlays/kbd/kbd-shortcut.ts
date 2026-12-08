@@ -7,11 +7,11 @@ export interface KbdKeyLabel {
   word: string;
 }
 
-/** Resolves a localization key to its localized text, falling back to
- *  `fallback` (the built-in English default) when no override applies --
- *  matches `LyraElement.localize()`'s own `(key, fallback)` shape, so a
- *  component can pass `(key, fallback) => this.localize(key, fallback)`
- *  directly. */
+/** Resolves a localization key to its localized text; `fallback` is the
+ *  built-in English text, for a resolver with no catalog of its own. Inside a
+ *  `LyraElement` subclass pass `(key) => this.localize(key)`: forwarding
+ *  `fallback` as `localize()`'s second argument would return that English
+ *  text before any `registerLyraLocale()` translation is consulted. */
 export type KbdLocalize = (key: string, fallback: string) => string;
 
 interface NamedKeyLabel {

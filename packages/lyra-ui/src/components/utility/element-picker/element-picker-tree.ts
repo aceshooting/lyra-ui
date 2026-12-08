@@ -30,15 +30,16 @@ function composedChildElements(element: Element): Element[] {
  */
 export function pickableChildren(element: Element, excluded: (element: Element) => boolean): Element[] {
   const result: Element[] = [];
-  const queue = composedChildElements(element);
+  // A reversed stack visits children in document order without shifting the whole array per node.
+  const stack = composedChildElements(element).reverse();
   let budget = MAX_WALK;
-  while (queue.length > 0 && budget-- > 0) {
-    const child = queue.shift()!;
+  while (stack.length > 0 && budget-- > 0) {
+    const child = stack.pop()!;
     if (excluded(child)) continue;
     if (hasLayoutBox(child)) {
       result.push(child);
     } else if (isDisplayContents(child)) {
-      queue.unshift(...composedChildElements(child));
+      stack.push(...composedChildElements(child).reverse());
     }
   }
   return result;

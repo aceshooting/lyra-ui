@@ -1,4 +1,7 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-rag-eval-dashboard.js';
 import type {
   LyraRagEvalDashboard,
@@ -673,4 +676,86 @@ it('keeps a tiny non-zero number metric from reading as zero', async () => {
     ></lr-rag-eval-dashboard>
   `);
   expect([...el.shadowRoot!.querySelectorAll('lr-stat')].map((stat) => stat.value)).to.deep.equal(['0.00004']);
+});
+
+describe('malformed rows, keyboard, focus repair and limit notices', () => {
+  const sliceRuns = (sliceCount: number, length = sliceCount): LyraRagEvaluationRun[] =>
+    Array.from({ length }, (_, i) => ({ id: `r${i}`, label: `Run ${i}`, slice: `S${i % sliceCount}`, metrics: {} }));
+
+  it('lets a later valid metric win over an earlier malformed row with the same id', async () => {
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard
+      .metrics=${[{ id: 'mrr' }, { id: 'mrr', label: 'MRR', category: 'retrieval' }] as never}
+      .runs=${runs}
+    ></lr-rag-eval-dashboard>`);
+    expect([...el.shadowRoot!.querySelectorAll<LyraStat>('lr-stat')].map((stat) => stat.label)).to.deep.equal(['MRR']);
+  });
+
+  it('adds no slice control for a blank or non-string run slice', async () => {
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard .runs=${[
+      { id: 'a', label: 'A', slice: '   ', metrics: {} },
+      { id: 'b', label: 'B', slice: 7, metrics: {} },
+      { id: 'c', label: 'C', slice: 'eval', metrics: {} },
+    ] as never}></lr-rag-eval-dashboard>`);
+    expect([...el.shadowRoot!.querySelectorAll('[data-slice]')].map((button) => button.getAttribute('data-slice'))).to.deep.equal(['', 'eval']);
+  });
+
+  it('leaves focus on a run when an earlier listener cancels the navigation key', async () => {
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard .metrics=${metrics} .runs=${runs}></lr-rag-eval-dashboard>`);
+    const buttons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="run"]');
+    await focusByKeyboard(buttons[0]!);
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    event.preventDefault();
+    buttons[0]!.dispatchEvent(event);
+    expect(el.shadowRoot!.activeElement === buttons[0]).to.equal(true);
+  });
+
+  it('moves focus to the remaining Tab stop when the focused run is removed', async () => {
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard .metrics=${metrics} .runs=${runs}></lr-rag-eval-dashboard>`);
+    await focusByKeyboard(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="run"]')[1]!);
+    el.runs = [runs[0]!, runs[2]!];
+    await el.updateComplete;
+    const active = el.shadowRoot!.activeElement;
+    expect(active?.getAttribute('part')).to.equal('run');
+    expect(active?.getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('announces a changed slices notice on its own, without repeating an unchanged input notice', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-rag-eval-dashboard', 'runs'));
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard without-chart .runs=${sliceRuns(600, 10_001)}></lr-rag-eval-dashboard>`);
+    el.runs = sliceRuns(700, 10_001);
+    await el.updateComplete;
+    const slicesNotice = el.shadowRoot!.querySelector('[part="slices-limit"]')!.textContent!.trim();
+    const inputNotice = el.shadowRoot!.querySelector('[part="input-limit"]')!.textContent!.trim();
+    await waitUntil(() => sinkTexts().includes(slicesNotice), 'the changed slices notice is announced');
+    expect(sinkTexts().filter((text) => text.includes(inputNotice)).length).to.equal(0);
+  });
+
+  it('stays quiet about notices that changed while the dashboard was detached', async () => {
+    const el = await fixture<LyraRagEvalDashboard>(html`<lr-rag-eval-dashboard without-chart .runs=${sliceRuns(600)}></lr-rag-eval-dashboard>`);
+    const parent = el.parentNode!;
+    el.remove();
+    el.runs = sliceRuns(650);
+    await el.updateComplete;
+    el.runs = sliceRuns(700);
+    parent.appendChild(el);
+    await el.updateComplete;
+    const notice = el.shadowRoot!.querySelector('[part="slices-limit"]')!.textContent!.trim();
+    await aTimeout(50);
+    expect(sinkTexts().includes(notice)).to.equal(false);
+  });
+
+  it('wraps long unbroken slice names and headings inside a narrow dashboard', async () => {
+    const long = 'S'.repeat(200);
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px"><lr-rag-eval-dashboard
+      without-chart
+      label=${'H'.repeat(200)}
+      .metrics=${metrics}
+      .runs=${[{ id: 'a', label: 'A', slice: long, metrics: {} }]}
+    ></lr-rag-eval-dashboard></div>`);
+    const el = wrapper.querySelector<LyraRagEvalDashboard>('lr-rag-eval-dashboard')!;
+    const slice = el.shadowRoot!.querySelector<HTMLElement>(`[data-slice="${long}"]`)!;
+    const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+    expect(slice.scrollWidth).to.be.at.most(slice.clientWidth + 1);
+    expect(heading.scrollWidth).to.be.at.most(heading.clientWidth + 1);
+  });
 });

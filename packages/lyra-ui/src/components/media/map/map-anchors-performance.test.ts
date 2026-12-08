@@ -234,7 +234,8 @@ describe('map anchor placement subscription lifetime', () => {
     const remove = slotPanel.removeEventListener.bind(slotPanel);
     slotPanel.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
       if (type === 'pointerdown' || type === 'focusout') removed.push(type);
-      return remove(type, listener, options);
+      // A null listener is a native no-op; HTMLElement's overloads only accept a real one.
+      if (listener) remove(type, listener, options);
     };
     slotController.dispose();
     expect(slotController.listening).to.equal(false);

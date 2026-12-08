@@ -4,7 +4,8 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { nextId } from '../../../internal/a11y.js';
-import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
+import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import { styles } from './source-card.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -54,7 +55,8 @@ class LyraSourceCardBase extends LyraElement<LyraSourceCardEventMap> {}
  * more"/"Show less" toggle. When left empty, no toggle renders at all — a
  * card with no `full` content simply has no expand affordance. Removing all
  * `full`-slotted content while expanded automatically collapses it back, and
- * announces that collapse through `lr-toggle` like any other state change.
+ * announces that collapse through `lr-toggle` like any other state change. A forwarded
+ * `<slot slot="full">` counts only for the content actually assigned to it, never its fallback.
  * @event lr-toggle - The card's expanded state changed — either the per-card
  * "Show more"/"Show less" toggle was activated, or all `full`-slotted content
  * was removed while expanded, collapsing the card automatically.
@@ -139,7 +141,8 @@ export class LyraSourceCard extends LyraSourceCardBase {
 
 
   /** Optional page reference, e.g. `12` or `"iv"` — rendered as-is (never
-   *  parsed/validated as a number), so a non-numeric page label works too. */
+   *  parsed/validated as a number), so a non-numeric page label works too. A blank string or a
+   *  non-finite number adds no page reference. */
   @property() page?: string | number;
 
   /** Optional URL, echoed back (unopened) in `lr-open`'s detail. */
@@ -199,13 +202,11 @@ export class LyraSourceCard extends LyraSourceCardBase {
     super.willUpdate(changed);
     // Deferred past a hydrating first render: `full` switches the toggle button in and out, and
     // the server, which sees no light DOM, rendered it out.
+    // Presence resolves through forwarding slots, so a wrapper's empty <slot slot="full"> offers no
+    // dead toggle.
     this.seedFirstRenderState(() => {
-      this.hasFullSlot = Array.from(this.children).some(
-        (el) => el.getAttribute('slot') === 'full'
-      );
-      this.hasExcerptSlot = Array.from(this.children).some(
-        (el) => el.getAttribute('slot') === 'excerpt'
-      );
+      this.hasFullSlot = hasSlotContent(this, 'full');
+      this.hasExcerptSlot = hasSlotContent(this, 'excerpt');
     });
   }
 
@@ -218,26 +219,34 @@ export class LyraSourceCard extends LyraSourceCardBase {
   }
 
   private onFullSlotChange = (): void => {
-    const count = Array.from(this.children).filter((el) => el.getAttribute('slot') === 'full').length;
-    this.hasFullSlot = count > 0;
-    // Losing the slotted content collapses the card, which changes aria-expanded and the toggle
-    // label exactly as a click would. A host tracking expansion off the event stream would silently
-    // desync if only the manual toggle announced itself, so the automatic path emits too.
-    if (count === 0 && this.fullExpanded) {
-      this.fullExpanded = false;
-      this.emit('lr-toggle', { itemId: this.sourceId, expanded: false });
-    }
+    this.updateBrowserDerivedState(() => {
+      const present = hasSlotContent(this, 'full');
+      this.hasFullSlot = present;
+      // Losing the slotted content collapses the card, which changes aria-expanded and the toggle
+      // label exactly as a click would. A host tracking expansion off the event stream would silently
+      // desync if only the manual toggle announced itself, so the automatic path emits too.
+      if (!present && this.fullExpanded) {
+        this.fullExpanded = false;
+        this.emit('lr-toggle', { itemId: this.sourceId, expanded: false });
+      }
+    });
   };
 
   private onExcerptSlotChange = (): void => {
-    this.hasExcerptSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'excerpt');
+    this.updateBrowserDerivedState(() => {
+      this.hasExcerptSlot = hasSlotContent(this, 'excerpt');
+    });
   };
 
   private get titleText(): string {
     const base = normalizeLabel(this.heading) ?? this.localize('untitledSource');
-    return this.page == null || this.page === ''
+    // A blank label, a non-finite number or a non-text value is no page reference at all.
+    const page = typeof this.page === 'number'
+      ? (Number.isFinite(this.page) ? this.page : undefined)
+      : normalizeLabel(this.page);
+    return page === undefined
       ? base
-      : this.localize('sourcePageSuffix', undefined, { base, page: this.page });
+      : this.localize('sourcePageSuffix', undefined, { base, page });
   }
 
   private onTitleClick = (): void => {
@@ -267,25 +276,23 @@ export class LyraSourceCard extends LyraSourceCardBase {
           ?disabled=${this.disabled}
           @click=${this.onTitleClick}
         >${bdi(this.titleText)}</button>
-        <div part="excerpt" ?hidden=${!this.hasExcerptSlot}>
-          <slot name="excerpt" @slotchange=${this.onExcerptSlotChange}></slot>
-        </div>
+        <div part="excerpt" ?hidden=${!this.renderSlotPresence(this.hasExcerptSlot)}
+          ><slot name="excerpt" @slotchange=${this.onExcerptSlotChange}></slot
+        ></div>
         ${this.hasFullSlot
           ? html`<button
               part="toggle"
               type="button"
               aria-expanded=${this.fullExpanded ? 'true' : 'false'}
               aria-controls=${this.fullId}
-              aria-label=${contextualActionName(toggleText, this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: this.titleText }))}
+              aria-label=${contextualActionName(toggleText, this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: boundedAccessibleContext(this.titleText) }))}
               ?disabled=${this.disabled}
               @click=${this.toggleFull}
-            >
-              ${toggleText}
-            </button>`
+            >${toggleText}</button>`
           : nothing}
-        <div part="full" id=${this.fullId} ?hidden=${!this.fullExpanded}>
-          <slot name="full" @slotchange=${this.onFullSlotChange}></slot>
-        </div>
+        <div part="full" id=${this.fullId} ?hidden=${!this.fullExpanded}
+          ><slot name="full" @slotchange=${this.onFullSlotChange}></slot
+        ></div>
       </div>
     `;
   }

@@ -1,6 +1,8 @@
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { ownedTimerPending } from '../../../../test/timer-probe.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-random-content.js';
 import type { LyraRandomContent } from '../../lr-random-content.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -478,17 +480,17 @@ it('restarts autoplay after a disconnect/reconnect cycle instead of leaving it p
   container.append(el);
   await el.updateComplete;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer, 'autoplay should be running after the initial connect').to.not.be.undefined;
+  expect((el as any).timer.handle, 'autoplay should be running after the initial connect').to.not.be.undefined;
 
   el.remove();
   await new Promise((resolve) => setTimeout(resolve, 0));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer, 'disconnect must stop the timer').to.be.undefined;
+  expect((el as any).timer.handle, 'disconnect must stop the timer').to.be.undefined;
 
   container.append(el);
   await el.updateComplete;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer, 'reconnecting must restart autoplay -- firstUpdated() never runs again').to.not.be
+  expect((el as any).timer.handle, 'reconnecting must restart autoplay -- firstUpdated() never runs again').to.not.be
     .undefined;
 });
 
@@ -505,14 +507,14 @@ it('clears stale focus-within suspension across a focused disconnect/reconnect c
   (el.querySelector('#focused-reconnect') as HTMLButtonElement).focus();
   await Promise.resolve();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.be.undefined;
+  expect((el as any).timer.handle).to.be.undefined;
 
   el.remove();
   container.append(el);
   await el.updateComplete;
   await Promise.resolve();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.not.be.undefined;
+  expect((el as any).timer.handle).to.not.be.undefined;
 });
 
 it('immediately reapplies one configured selection on reconnect without enabling mount announcements', async () => {
@@ -611,7 +613,7 @@ it('pauses autoplay while focus is inside and never hides the focused subtree', 
   focused.focus();
   await new Promise((resolve) => setTimeout(resolve, 0));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer, 'focus inside must suspend autoplay').to.be.undefined;
+  expect((el as any).timer.handle, 'focus inside must suspend autoplay').to.be.undefined;
 
   el.randomize();
   expect(focused.hidden, 'a manual reselection must not hide the subtree that still owns focus').to.be.false;
@@ -619,7 +621,7 @@ it('pauses autoplay while focus is inside and never hides the focused subtree', 
   outside.focus();
   await new Promise((resolve) => setTimeout(resolve, 0));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer, 'autoplay resumes after focus leaves').to.not.be.undefined;
+  expect((el as any).timer.handle, 'autoplay resumes after focus leaves').to.not.be.undefined;
 });
 
 it('renders no group for a blank host aria-label', async () => {
@@ -681,7 +683,7 @@ it('exposes a localized pause/resume action whenever autoplay is enabled', async
   expect(button.getAttribute('aria-label')).to.equal('Resume locale');
   expect(button.hasAttribute('aria-pressed')).to.equal(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.be.undefined;
+  expect((el as any).timer.handle).to.be.undefined;
 });
 
 it('emits lr-pause-change with the new paused state from the built-in pause/resume button', async () => {
@@ -749,7 +751,7 @@ it('does not autoplay-tick when only one eligible child exists', async () => {
   `)) as LyraRandomContent;
   await el.updateComplete;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.be.undefined;
+  expect((el as any).timer.handle).to.be.undefined;
 });
 
 it('disables autoplay ticking entirely under prefers-reduced-motion', async () => {
@@ -776,7 +778,7 @@ it('disables autoplay ticking entirely under prefers-reduced-motion', async () =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((el as any).reduceMotion).to.be.true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((el as any).timer).to.be.undefined;
+    expect((el as any).timer.handle).to.be.undefined;
     expect(shownChild(el).id).to.equal('r0');
   } finally {
     window.matchMedia = originalMatchMedia;
@@ -1313,7 +1315,7 @@ it('ignores queued focusout and slotchange work after disconnect', async () => {
   (el.shadowRoot!.querySelector('slot') as HTMLSlotElement).dispatchEvent(new Event('slotchange'));
   await Promise.resolve();
 
-  expect((el as unknown as { timer?: number }).timer).to.equal(undefined);
+  expect((el as unknown as { timer: { handle?: number } }).timer.handle).to.equal(undefined);
   expect(changes).to.equal(changesAtDisconnect);
   for (const child of Array.from(el.children) as HTMLElement[]) {
     expect(child.hidden).to.be.false;
@@ -1679,7 +1681,7 @@ it('the next button selects another item, emits lr-content-change and re-arms th
     [...el.children].filter((c) => !(c as HTMLElement).hidden).map((c) => c.textContent);
   expect(shown()).to.deep.equal(['One']);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const before = (el as any).timer;
+  const before = (el as any).timer.handle;
   expect(before).to.not.be.undefined;
   const button = el.shadowRoot!.querySelector('[part="next-button"]') as HTMLButtonElement;
   const changed = oneEvent(el, 'lr-content-change');
@@ -1687,7 +1689,7 @@ it('the next button selects another item, emits lr-content-change and re-arms th
   await changed;
   expect(shown()).to.deep.equal(['Two']);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.not.equal(before);
+  expect((el as any).timer.handle).to.not.equal(before);
 });
 
 it('restart() re-arms the autoplay timer', async () => {
@@ -1695,12 +1697,12 @@ it('restart() re-arms the autoplay timer', async () => {
     <lr-random-content autoplay><div>One</div><div>Two</div></lr-random-content>
   `)) as LyraRandomContent;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const before = (el as any).timer;
+  const before = (el as any).timer.handle;
   el.restart();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.not.equal(before);
+  expect((el as any).timer.handle).to.not.equal(before);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.not.be.undefined;
+  expect((el as any).timer.handle).to.not.be.undefined;
 });
 
 it('the next button keeps autoplay armed after a real focus-and-click, and restart() honors its no-op guards', async () => {
@@ -1712,7 +1714,7 @@ it('the next button keeps autoplay armed after a real focus-and-click, and resta
     </lr-random-content>
   `)) as LyraRandomContent;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const timer = () => (el as any).timer;
+  const timer = () => (el as any).timer.handle;
   const button = el.shadowRoot!.querySelector('[part="next-button"]') as HTMLButtonElement;
   await focusAfterPointer(button);
   expect(timer()).to.not.equal(undefined);
@@ -1740,7 +1742,7 @@ it('restart() does nothing with fewer than two candidates', async () => {
   const el = (await fixture(html`<lr-random-content autoplay><div>One</div></lr-random-content>`)) as LyraRandomContent;
   el.restart();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.equal(undefined);
+  expect((el as any).timer.handle).to.equal(undefined);
 });
 
 it('the next button is axe-clean', async () => {
@@ -1759,11 +1761,11 @@ it('resumes autoplay when Resume is pressed while the pause button holds focus',
   button.click();
   await el.updateComplete;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.equal(undefined);
+  expect((el as any).timer.handle).to.equal(undefined);
   button.click();
   await el.updateComplete;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  expect((el as any).timer).to.not.equal(undefined);
+  expect((el as any).timer.handle).to.not.equal(undefined);
 });
 
 it('keeps the shown selection and stays silent when it is moved within the document', async () => {
@@ -1817,4 +1819,87 @@ it('applies the action hover and pressed colors to the rendered buttons', async 
   } finally {
     await resetMouse();
   }
+});
+
+it('resumes autoplay when focus passes through the next button and then leaves', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div>
+    <lr-random-content autoplay with-next autoplay-interval="1000"><button>A</button><button>B</button></lr-random-content>
+    <button id="after">After</button>
+  </div>`);
+  const el = root.querySelector('lr-random-content') as LyraRandomContent;
+  await el.updateComplete;
+  const pending = (): boolean => ownedTimerPending(el, 'timer');
+  const shown = [...el.querySelectorAll('button')].find((button) => !button.hidden)!;
+  await focusByKeyboard(shown);
+  await waitUntil(() => !pending(), 'focus inside the content suspends autoplay');
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="next-button"]')!);
+  await focusByKeyboard(root.querySelector<HTMLElement>('#after')!);
+  await waitUntil(() => pending(), 'autoplay stayed suspended after focus left through the next button');
+});
+
+it('does not reselect while detached and selects once for a write made across reconnection', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div><lr-random-content mode="sequence"><div>A</div><div>B</div><div>C</div></lr-random-content></div>`);
+  const el = root.querySelector('lr-random-content') as LyraRandomContent;
+  await el.updateComplete;
+  let changes = 0;
+  el.addEventListener('lr-content-change', () => changes++);
+  el.remove();
+  el.items = 2;
+  await el.updateComplete;
+  expect(changes, 'no selection is emitted while detached').to.equal(0);
+  expect([...el.children].filter((child) => child.hasAttribute('hidden')).length, 'author state stays restored').to.equal(0);
+  root.append(el);
+  await el.updateComplete;
+  expect(changes).to.equal(1);
+
+  el.remove();
+  el.items = 3;
+  root.append(el);
+  await el.updateComplete;
+  expect(changes, 'one reconnect selection for one detached write').to.equal(2);
+});
+
+it('normalizes a removed or unsupported animation attribute to none', async () => {
+  const el = await fixture<LyraRandomContent>(html`<lr-random-content animation="fade"><div>A</div></lr-random-content>`);
+  el.removeAttribute('animation');
+  await el.updateComplete;
+  expect(el.animation).to.equal('none');
+  el.setAttribute('animation', 'spin');
+  await el.updateComplete;
+  expect(el.animation).to.equal('none');
+});
+
+it('paints the action buttons from the shared icon-button tokens and mixes the pressed fill from the hover override', async () => {
+  const el = await fixture<LyraRandomContent>(html`<lr-random-content with-next style="
+    --lr-transition-interactive: none;
+    --lr-icon-button-bg: rgb(1, 2, 3);
+    --lr-icon-button-color: rgb(4, 5, 6);
+    --lr-icon-button-border: 3px solid rgb(7, 8, 9);
+    --lr-icon-button-radius: 5px;
+    --lr-random-content-action-hover-bg: rgb(200, 0, 0);
+  "><div>A</div><div>B</div></lr-random-content>`);
+  const button = el.shadowRoot!.querySelector<HTMLElement>('[part="next-button"]')!;
+  const style = getComputedStyle(button);
+  expect([style.backgroundColor, style.color, style.borderTopWidth, style.borderTopColor, style.borderTopLeftRadius])
+    .to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)', '3px', 'rgb(7, 8, 9)', '5px']);
+  try {
+    await hoverUntilMatched(button, 'next-button never registered :hover');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => button.matches(':active'), 'next-button never registered :active');
+    const pressed = getComputedStyle(button).backgroundColor;
+    el.style.removeProperty('--lr-random-content-action-hover-bg');
+    await waitUntil(() => getComputedStyle(button).backgroundColor !== pressed, 'the pressed fill ignored the hover override');
+  } finally {
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+  }
+});
+
+it('renders no template whitespace between its actions under white-space: pre', async () => {
+  const el = await fixture<LyraRandomContent>(html`<lr-random-content autoplay with-next style="white-space: pre"><div>A</div><div>B</div></lr-random-content>`);
+  expect(renderedTemplateWhitespace(el.shadowRoot!).length).to.equal(0);
+  const next = el.shadowRoot!.querySelector<HTMLElement>('[part="next-button"]')!.getBoundingClientRect();
+  const pause = el.shadowRoot!.querySelector<HTMLElement>('[part="pause-button"]')!.getBoundingClientRect();
+  expect(Math.round(pause.top), 'both actions share one line').to.equal(Math.round(next.top));
+  expect(pause.left - next.right, 'the actions keep a tokenized gap').to.be.above(0);
 });

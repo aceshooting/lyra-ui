@@ -1,12 +1,15 @@
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { bdi } from '../../../internal/bidi.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './format.styles.js';
 import { getRelativeTimeFormat } from '../../../internal/intl-cache.js';
+import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import {
   relativeTimeFormatOptions,
   dateSourceConverter,
+  formatWithFallbacks,
   resolveDateSource,
   relativeTimeDivisor,
   resolveRelativeTimeState,
@@ -49,7 +52,8 @@ export class LyraRelativeTime extends LyraElement {
   private timerGeneration = 0;
   override connectedCallback(): void {
     super.connectedCallback();
-    this.schedule();
+    // The first update schedules the initial refresh; a reconnect has no update of its own.
+    if (this.hasUpdated) this.schedule();
   }
   override disconnectedCallback(): void {
     this.clearTimer();
@@ -87,6 +91,9 @@ export class LyraRelativeTime extends LyraElement {
     const divisor = relativeTimeDivisor(state.selected);
     const roundedBoundary = state.seconds - (state.value - 0.5) * divisor;
     const candidates = [roundedBoundary];
+    // A positive zero still reads as future ("in 0 days" under numeric="always") and turns into a
+    // negative zero ("0 days ago") when the target instant passes, long before the next rounding step.
+    if (Object.is(state.value, 0)) candidates.push(state.seconds);
     if (state.requestedUnit === 'auto') {
       const index = RELATIVE_TIME_UNITS.indexOf(state.selected);
       const magnitude = Math.abs(state.seconds);
@@ -150,25 +157,18 @@ export class LyraRelativeTime extends LyraElement {
     const state = this.relativeState();
     if (!state) return undefined;
     const options = relativeTimeFormatOptions(this.format, this.numeric);
-    try {
-      return {
-        text: getRelativeTimeFormat(this.effectiveLocale || undefined, options).format(state.value, state.selected),
-        target: state.target,
-      };
-    } catch {
-      return {
-        text: getRelativeTimeFormat(undefined, {
-          numeric: 'auto',
-          style: 'long',
-        }).format(state.value, state.selected),
-        target: state.target,
-      };
-    }
+    const safest: Intl.RelativeTimeFormatOptions = { numeric: 'auto', style: 'long' };
+    const text = formatWithFallbacks(this.effectiveLocale, [options, safest], (locale, attempt) =>
+      getRelativeTimeFormat(resolveActiveOrExplicitLocale(locale), attempt).format(state.value, state.selected),
+    );
+    return text === undefined ? undefined : { text, target: state.target };
   }
 
   override render(): TemplateResult {
     const relative = this.relative();
-    return relative ? html`<time datetime=${new Date(relative.target).toISOString()}>${relative.text}</time>` : html``;
+    return relative
+      ? html`<time datetime=${new Date(relative.target).toISOString()}>${bdi(relative.text)}</time>`
+      : html``;
   }
 }
 declare global {

@@ -58,11 +58,12 @@ const SPOTLIGHT_PADDING_LENGTH = new RegExp(`^${CSS_NUMBER_SOURCE}(?:px|rem|em|v
 
 /** `spotlight-padding`: a value carrying a `px`, `rem`, `em`, `vw` or `vh` unit stays the authored
  *  CSS length, resolved to pixels whenever the spotlight is painted; any other value parses with
- *  `Number()`, exactly as the pixel-only attribute always has (a removed attribute is `null`). */
+ *  `Number()`, exactly as the pixel-only attribute always has. A removed or blank attribute keeps
+ *  the default. */
 const spotlightPaddingConverter: ComplexAttributeConverter<number | string> = {
   fromAttribute: (value) => {
-    if (value === null) return value as unknown as number;
-    const trimmed = value.trim();
+    const trimmed = value?.trim();
+    if (!trimmed) return DEFAULT_SPOTLIGHT_PADDING;
     return SPOTLIGHT_PADDING_LENGTH.test(trimmed) ? trimmed : Number(value);
   },
 };
@@ -370,7 +371,7 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  * @cssprop [--lr-tour-button-hover-bg=var(--lr-color-brand-quiet)] - Hover background of the previous and skip buttons.
  * @cssprop --lr-tour-button-active-bg - Pressed background of those buttons. Defaults to the hover background mixed by the press step.
  * @cssprop --lr-tour-next-button-hover-bg - Hover background of the next/finish button. Defaults to the brand fill mixed by the hover step.
- * @cssprop --lr-tour-next-button-active-bg - Pressed background of the next/finish button. Defaults to its hover background mixed by the press step.
+ * @cssprop --lr-tour-next-button-active-bg - Pressed background of the next/finish button. Defaults to `--lr-tour-next-button-hover-bg` mixed by the press step, or the brand fill mixed by the press step while that hover token is unset.
  * @status stable
  * @since 4.0.0
  */
@@ -525,6 +526,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   private activeTargetSnapshot: HTMLElement | null = null;
   private focusReturnTarget: HTMLElement | null = null;
   private openAwaitingSteps = false;
+  private reconnectGeneration = 0;
   private escapedInset?: {
     previous: { property: string; value: string; priority: string }[];
     written: string;
@@ -575,7 +577,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     } else if (changed.has('open') || stepsArrived) {
       if (this.open) {
         const active = deepActiveElement(this.ownerDocument);
-        this.focusReturnTarget = isHtmlElement(active) ? active : null;
+        // A restart from inside the closing step (an lr-tour-end listener calling start()) keeps
+        // the original opener: the tour's own controls are about to be replaced.
+        if (!active || !composedContains(this, active)) this.focusReturnTarget = isHtmlElement(active) ? active : null;
         this.activateOverlayInternal();
       } else {
         this.deactivateOverlayInternal();
@@ -638,7 +642,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     // disconnectedCallback then connectedCallback synchronously with no update in between, so
     // willUpdate never reruns to notice `open` is still true -- restore the scroll lock/trap and
     // positioning it dropped. Mirrors lr-dialog's identical reconnect-safety pattern.
-    if (this.hasUpdated && this.open) {
+    const reconnect = ++this.reconnectGeneration;
+    // A declared open still waiting for its steps renders nothing, so it must not take the modal lock.
+    if (this.hasUpdated && this.open && this.steps.length > 0 && !this.openAwaitingSteps) {
       if (this.overlay?.isActive()) {
         this.overlay.resume();
       } else {
@@ -646,7 +652,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       }
       // oxlint-disable-next-line typescript/no-misused-promises -- fire and forget: a throw becomes an unhandled rejection however it is wrapped, and `lr-tour.js` sits within bytes of its reviewed size budget
       queueMicrotask(async () => {
-        if (!this.isConnected || !this.open) return;
+        // Only the latest of several synchronous moves restores the step.
+        if (reconnect !== this.reconnectGeneration || !this.isConnected || !this.open) return;
         // willUpdate() never reruns on a reconnect (see the comment above), so re-derive
         // `unanchored` here too -- the target's resolvability may have changed while
         // disconnected, while retaining exactly one snapshot for this reconnect activation.
@@ -654,7 +661,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         this.activeTargetSnapshot = step ? this.resolveTarget(step) : null;
         this.unanchored = step ? !this.activeTargetSnapshot : false;
         await this.updateComplete;
-        if (!this.isConnected || !this.open) return;
+        if (reconnect !== this.reconnectGeneration || !this.isConnected || !this.open) return;
         const placement = this.activateStep({ scroll: true, announceMissing: true });
         this.focusAfterPlacement(placement);
       });
@@ -663,6 +670,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.reconnectGeneration++;
     this.disposePositioning();
     this.modalSurface.disconnect();
     this.releaseContainingBlockEscape();
@@ -696,24 +704,26 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   next(): void {
     const total = this.steps.length;
     if (total === 0) return;
-    if (this.activeIndex >= total - 1) {
+    const current = this.clampIndex(this.activeIndex);
+    if (current >= total - 1) {
       this.end('completed');
       return;
     }
-    this.transitionTo(this.activeIndex + 1, 'next');
+    this.transitionTo(current + 1, 'next');
   }
 
   /** Moves to the previous step. No-op on the first step (`activeIndex === 0`). */
   back(): void {
-    if (this.activeIndex <= 0) return;
-    this.transitionTo(this.activeIndex - 1, 'back');
+    const current = this.clampIndex(this.activeIndex);
+    if (current <= 0) return;
+    this.transitionTo(current - 1, 'back');
   }
 
   /** Jumps directly to `index`, clamped to `[0, steps.length - 1]`. */
   goToStep(index: number): void {
     if (this.steps.length === 0) return;
     const clamped = this.clampIndex(index);
-    if (clamped === this.activeIndex) return;
+    if (clamped === this.clampIndex(this.activeIndex)) return;
     this.transitionTo(clamped, 'goto');
   }
 
@@ -742,7 +752,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private transitionTo(index: number, via: StepNavigation): void {
-    const previousIndex = this.activeIndex;
+    // A same-turn raw assignment is reported as the step willUpdate() will clamp it to.
+    const rawIndex = this.activeIndex;
+    const previousIndex = this.clampIndex(rawIndex);
     const open = this.open;
     const step = this.steps[index];
     if (!step) return;
@@ -751,7 +763,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       Object.freeze({ index, previousIndex, step, via }),
       { cancelable: true },
     );
-    if (request.defaultPrevented || this.open !== open || this.activeIndex !== previousIndex || this.steps[index] !== step) return;
+    if (request.defaultPrevented || this.open !== open || !Object.is(this.activeIndex, rawIndex) || this.steps[index] !== step) return;
     this.activeIndex = index;
     this.stepVia = via;
   }

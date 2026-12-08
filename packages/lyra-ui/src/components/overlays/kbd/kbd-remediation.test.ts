@@ -40,3 +40,17 @@ it('localizes the spoken shortcut separator independently of the printed chord',
   expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Control plus K');
   expect(el.shadowRoot!.querySelector('.sep')!.textContent).to.equal('+');
 });
+
+it('resolves and reflects an empty or unsupported platform as auto', async () => {
+  const auto = await fixture<LyraKbd>(html`<lr-kbd keys="mod+k"></lr-kbd>`);
+  const invalid = await fixture<LyraKbd>(html`<lr-kbd keys="mod+k" platform="macos"></lr-kbd>`);
+  const blank = await fixture<LyraKbd>(html`<lr-kbd keys="mod+k" platform=""></lr-kbd>`);
+  const base = (el: LyraKbd): string | null =>
+    el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('data-effective-platform');
+  const expected = auto.effectivePlatform;
+  expect([invalid.platform, invalid.effectivePlatform, base(invalid)]).to.deep.equal(['auto', expected, expected]);
+  expect([blank.platform, blank.effectivePlatform]).to.deep.equal(['auto', expected]);
+  invalid.platform = 'beos' as string as LyraKbd['platform'];
+  await invalid.updateComplete;
+  expect([invalid.platform, invalid.getAttribute('platform'), base(invalid)]).to.deep.equal(['auto', 'auto', expected]);
+});

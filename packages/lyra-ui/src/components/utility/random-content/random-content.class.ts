@@ -1,4 +1,4 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -10,6 +10,7 @@ import { pauseIcon, playIcon, refreshIcon } from '../../../internal/icons.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
+import { OwnedInterval } from '../../../internal/owned-timer.js';
 import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './random-content.styles.js';
@@ -24,6 +25,11 @@ export type LyraRandomContentMode = 'unique' | 'random' | 'sequence';
 const RANDOM_CONTENT_MODE = literalSetConverter<LyraRandomContentMode>(
   ['unique', 'random', 'sequence'],
   'unique',
+);
+
+const RANDOM_CONTENT_ANIMATION = literalSetConverter<LyraRandomContentAnimation>(
+  ['none', 'fade', 'fade-up', 'fade-down', 'fade-left', 'fade-right'],
+  'none',
 );
 
 export interface LyraRandomContentEventMap {
@@ -126,7 +132,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     randomContentResume: LYRA_DEFAULT_randomContentResume,
   };
   // GENERATED DEFAULT-STRING SLICE: END
-  protected static override collectionSupport = collectionSupport;
+  protected static override collectionSupport = eventCollectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-content-change',
@@ -137,8 +143,9 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Entrance effect applied to a child the instant it becomes shown. */
-  @property({ reflect: true }) animation: LyraRandomContentAnimation = 'none';
+  /** Entrance effect applied to a child the instant it becomes shown. An unsupported value or a
+   *  removed attribute reads as `'none'`. */
+  @property({ reflect: true, converter: RANDOM_CONTENT_ANIMATION }) animation: LyraRandomContentAnimation = 'none';
 
   /** Whether the displayed selection automatically re-rolls on an interval. */
   @property({ type: Boolean, reflect: true }) autoplay = false;
@@ -190,8 +197,10 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
    */
   private hasAppliedSelection = false;
 
-  private timer?: number;
-  private timerWindow?: Window;
+  private readonly timer = new OwnedInterval(this);
+  // The `items` value a connection-time reselection already applied, so the pending update that
+  // carried the same detached write does not select a second time.
+  private connectReselectedItems?: number;
   private reduceMotion = false;
   private stopMotionWatch?: () => void;
   private sequenceCursor = 0;
@@ -236,6 +245,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     // slot exists yet (`eligible()` returns `[]`, gated off below).
     if (this.hasUpdated) {
       this.reselect({ announce: false, keep: this.selectionBeforeDisconnect });
+      this.connectReselectedItems = this.items;
     }
     this.selectionBeforeDisconnect = undefined;
     this.restartAutoplay();
@@ -279,8 +289,12 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.hasUpdatedOnce) {
-      if (changed.has('items')) {
+    const connectReselectedItems = this.connectReselectedItems;
+    this.connectReselectedItems = undefined;
+    // A detached host owns no selection: disconnect restored the author state, and reconnection
+    // selects again.
+    if (this.hasUpdatedOnce && this.isConnected) {
+      if (changed.has('items') && !Object.is(connectReselectedItems, this.items)) {
         this.reselect({ announce: this.selectionAnnouncementsArmed });
       }
       if (changed.has('autoplay') || changed.has('autoplayInterval') || changed.has('paused')) {
@@ -426,7 +440,9 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     this.baseEl?.removeAttribute('data-unselected');
   }
 
-  private captureAuthorStateMutations(records: MutationRecord[]): void {
+  /** Records author writes to managed candidates; returns whether any managed candidate changed. */
+  private captureAuthorStateMutations(records: MutationRecord[]): boolean {
+    let captured = false;
     for (const record of records) {
       if (record.type !== 'attributes') continue;
       const item = record.target as Element;
@@ -435,7 +451,9 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
       if (!state) continue;
       if (record.attributeName === 'hidden') state.hiddenAttribute = item.getAttribute('hidden');
       if (record.attributeName === 'aria-hidden') state.ariaHidden = item.getAttribute('aria-hidden');
+      captured = true;
     }
+    return captured;
   }
 
   private observeAuthorState(): void {
@@ -457,7 +475,8 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     const MutationObserverCtor = this.ownerDocument.defaultView?.MutationObserver;
     if (!MutationObserverCtor) return;
     this.authorStateObserver = new MutationObserverCtor((records) => {
-      this.captureAuthorStateMutations(records);
+      // A nested disclosure toggling its own hidden state is not a candidate write.
+      if (!this.captureAuthorStateMutations(records)) return;
       // Keep the current component-owned selection applied while retaining the author's latest
       // values for exact restoration when an item leaves the pool or the host disconnects.
       this.withAuthorStateObserverPaused(() => {
@@ -542,6 +561,8 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
       this.withAuthorStateObserverPaused(() => this.reconcileManagedPool(pool));
       this.previousSelection = undefined;
       this.lastAnnouncementText = '';
+      // Release text observers still bound to the former candidates.
+      this.announcementText.bind();
       return Object.freeze([] as Element[]);
     }
     if (options.resetPrevious) this.previousSelection = undefined;
@@ -598,9 +619,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   }
 
   private stopAutoplay(): void {
-    if (this.timer !== undefined) this.timerWindow?.clearInterval(this.timer);
-    this.timer = undefined;
-    this.timerWindow = undefined;
+    this.timer.cancel();
   }
 
   private restartAutoplay(): void {
@@ -615,23 +634,11 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     ) {
       return;
     }
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return;
     const interval = finiteDuration(this.autoplayInterval, 3000, 1000);
-    const connectionGeneration = this.connectionGeneration;
-    this.timerWindow = ownerWindow;
-    this.timer = ownerWindow.setInterval(() => {
-      if (
-        connectionGeneration !== this.connectionGeneration ||
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== ownerWindow
-      ) {
-        this.stopAutoplay();
-        return;
-      }
+    this.timer.schedule(interval, () => {
       if (this.ownerDocument.hidden) return;
       this.reselect({ announce: false });
-    }, interval);
+    });
   }
 
   private onFocusIn = (): void => {
@@ -644,7 +651,12 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     const connectionGeneration = this.connectionGeneration;
     const finishFocusOut = (): void => {
       if (connectionGeneration !== this.connectionGeneration || !this.isConnected) return;
-      this.focusWithin = composedContains(this, deepActiveElement(this.ownerDocument));
+      // Only the content and the pause button suspend rotation; the next button does not, and it
+      // has no focusout of its own, so focus resting there must already count as outside.
+      const active = deepActiveElement(this.ownerDocument);
+      const pauseButton = this.shadowRoot?.querySelector('[part="pause-button"]') ?? null;
+      this.focusWithin = (this.baseEl !== undefined && composedContains(this.baseEl, active)) ||
+        (pauseButton !== null && composedContains(pauseButton, active));
       if (!this.focusWithin) this.restartAutoplay();
     };
     if (ownerWindow) ownerWindow.queueMicrotask(finishFocusOut);
@@ -671,8 +683,8 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   override render(): TemplateResult {
     const hostLabel = normalizeLabel(this.getAttribute('aria-label')) ?? null;
     const multiple = finiteInteger(this.items, 1, 1, Number.MAX_SAFE_INTEGER) > 1;
-    return html`
-      <div
+    // Flush template edges and joins: an inherited white-space: pre would render the indentation.
+    return html`<div
         part="base"
         ?data-multiple=${multiple}
         ?data-unselected=${!this.hasAppliedSelection}
@@ -680,10 +692,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
         aria-label=${hostLabel === null ? nothing : hostLabel}
         @focusin=${this.onFocusIn}
         @focusout=${this.onFocusOut}
-      >
-        <slot @slotchange=${this.onSlotChange}></slot>
-      </div>
-      ${this.withNext
+      ><slot @slotchange=${this.onSlotChange}></slot></div>${this.withNext
         ? html`<button
             part="next-button"
             type="button"
@@ -692,8 +701,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
           >
             ${refreshIcon()}
           </button>`
-        : nothing}
-      ${this.autoplay
+        : nothing}${this.autoplay
         ? html`<button
             part="pause-button"
             type="button"
@@ -704,8 +712,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
           >
             ${this.paused ? playIcon() : pauseIcon()}
           </button>`
-        : nothing}
-    `;
+        : nothing}`;
   }
 }
 

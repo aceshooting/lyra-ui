@@ -2,10 +2,11 @@ import { iconAction, iconActionHover, iconActionActive } from '../../../internal
 import { iconHitTarget, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -25,6 +26,7 @@ export const styles = css`
     gap: var(--lr-space-s);
   }
   [part='heading'] {
+    ${wrapGuard}
     margin: 0;
     font-size: var(--lr-font-size-lg);
     font-weight: var(--lr-font-weight-semibold);
@@ -54,6 +56,7 @@ export const styles = css`
     gap: var(--lr-size-0-125rem);
   }
   [part='table']::part(source-name) {
+    ${wrapGuard}
     font-weight: var(--lr-font-weight-medium);
     color: var(--lr-color-text);
   }
@@ -64,6 +67,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
   [part='table']::part(sync-error) {
+    ${wrapGuard}
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-danger);
   }

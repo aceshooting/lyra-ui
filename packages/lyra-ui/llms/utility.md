@@ -131,7 +131,7 @@ tokens, including `--lr-popover-viewport-clamp` (default `92vw`) — the shared 
 against, alongside its own `20rem` cap and the positioner's available space. See `lr-tour` for the
 shared-clamp note.
 The menu popup is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -414,7 +414,10 @@ import type {
   synchronously rather than rejecting. Both arrive at the same failure path (`unsupported` for the
   missing API, `denied`/`failed` for a real rejection) — there is no silent success left.
 - Changing `value`/`from`, or disconnecting, clears any in-progress confirmation/failure
-  immediately. A write that settles after that change is discarded.
+  immediately. A write that settles after that change, or after the button was disabled, is
+  discarded.
+- Host `aria-describedby`/`aria-labelledby` are projected onto the built-in button and restored
+  after the button is moved or reconnected.
 - A custom default-slot trigger supplies its own semantics and accessible name; built-in icon
   slots, `button`/`base` parts, and `aria-label` forwarding apply only to the built-in button.
 - The failure is signalled on four channels — a different glyph, a different accessible name, the
@@ -743,7 +746,8 @@ or retry button), `source-status` (loading, full-source count or empty text), an
 (localized projection or row failure).
 `search-status` discloses unavailable or partial global provider search.
 
-Collapsed arrays retain their exact safe `.length`. A broad object whose key count itself exceeds
+Collapsed arrays retain their exact safe `.length` while admission keeps every element; an array
+truncated by `max-nodes` or the inspection budget previews “at least” its retained length. A broad object whose key count itself exceeds
 the traversal budget uses an “at least” preview rather than presenting the retained prefix as a
 false total. Per-row copy actions remain visible by default on coarse-pointer/no-hover devices;
 fine-pointer users retain the hover/focus reveal.
@@ -940,10 +944,9 @@ window and flushes immediately.
 It carries no `role`/`aria-live` of its own: a second live region holding the same text would make
 browsers that _do_ announce shadow live regions read every message twice.
 
-**Themeable custom properties:** none component-specific — the shadow mirror is hidden via the
-shared `.sr-only` helper class (`internal/a11y.ts`) and the light-DOM region via the same
-visually-hidden algorithm inline (no stylesheet of this package reaches the consumer's light DOM),
-neither of them tokenized CSS.
+**Themeable custom properties:** none component-specific — the shadow mirror is hidden by the
+shared visually-hidden rule (sized from `--lr-size-1px`) and the light-DOM region by the same
+visually-hidden algorithm inline (no stylesheet of this package reaches the consumer's light DOM).
 
 **Optional peer deps:** none.
 
@@ -1017,11 +1020,11 @@ shows both inactive and refreshing states.
 **Events:** `lr-poll-due` (automatic countdowns fire once at zero with `detail: null` and are
 suppressed while `paused`; activating the opt-in manual refresh button fires immediately with
 `detail: { manual: true }` after restarting the countdown; TypeScript handlers see the detail as
-`null | { readonly manual: true }`), `lr-pause-change`
+`null | { readonly manual: true }`), `lr-pause-change` (`detail: { paused: boolean }` — fired
+when `paused` changes via the built-in button).
 
 With `next-in-ms="0"`, manual activation emits `{ manual: true }` synchronously, then the
 restarted zero-delay timer emits one automatic event with `detail: null` on its next task.
-(`detail: { paused: boolean }` — fired when `paused` changes via the built-in button).
 
 **Methods:** `restart(): void` — restarts the currently configured `nextInMs` delay from now,
 including after its previous deadline fired. With `nextInMs` unset it simply clears the due state.
@@ -1169,8 +1172,8 @@ preserving null readback; an explicitly empty query remains empty.
 - `filteredItems: readonly Readonly<LyraMentionItem>[]` — read-only getter; label-valid `items`
   filtered by `query` via `filter` (or the built-in default). An empty `query` skips the query
   predicate but still omits malformed-label rows. This getter retains every match; the popup
-  renders and navigates the first 50, then adds a localized, non-option count of remaining matches
-  as the listbox description. This visible-match limit is separate from source admission. Closed
+  renders and navigates the first 50, then adds a localized count of remaining matches as a disabled,
+  non-selectable option row (`role="option"`, `aria-disabled="true"`) that also describes the listbox. This visible-match limit is separate from source admission. Closed
   popups contain no suggestion rows after their exit transition settles.
 - `activeDescendantId: string | null` — read-only getter; the `id` of the currently-highlighted
   internal row, or `null` while closed or when `filteredItems` is empty. Useful for diagnostics and
@@ -1251,7 +1254,7 @@ popup's max-inline-size is `min()`ed against, alongside its own `24rem` cap and 
 available space. See `lr-tour` for the shared-clamp note.
 
 The popup is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -1339,8 +1342,7 @@ query stops looking like an active mention context (a space typed, the trigger d
 blurred, …) is also the host's job — `lr-mention-close` fires automatically from that.
 
 Positioning measures exactly where the caret currently paints via a hidden-mirror-element technique
-(`caretClientRect()`) and positions against that single point with `internal/positioner.js`'s
-`place()`, so the popup tracks the caret rather than sitting under the whole textarea. Re-measures
+(`caretClientRect()`) and positions against that single point with the shared anchored positioner, so the popup tracks the caret rather than sitting under the whole textarea. Re-measures
 automatically only on an `anchor` or `query` change while open (a keystroke moves the caret, so a
 fresh `query` is the proxy for "the caret may have moved").
 
@@ -1376,7 +1378,7 @@ fresh `query` is the proxy for "the caret may have moved").
 
 ## `lr-diff-view`
 
-Its composed icon-button controls read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
+Its copy and highlight-action buttons read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
 
 Set `copyable` by property or attribute to show the copy button. It defaults to false. Listen for `lr-copy-error` for
 a clipboard failure or check `event.composedPath()[0]` to identify the origin of a bubbling `lr-error`.
@@ -1521,7 +1523,8 @@ shared tokens `--lr-color-border`/`-border-subtle`/`-surface`/`-success`/`-succe
 
 **Optional peer deps:** `shiki` (the same fine-grained `shiki/core`/`shiki/engine/javascript` subset
 `lr-code-block-core` uses by default, never `shiki`'s full ~200-language
-main entry point) — only loaded once both `language` and a matching `languages` entry are set;
+main entry point) — only loaded once both `language` and a matching `languages` or
+`languageLoaders` entry are set;
 unset/unmatched leaves the plain unhighlighted diff text untouched.
 
 ```html
@@ -1585,7 +1588,7 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
   name handed to that library's resolver. The setter accepts `undefined` to clear the name; reads
   remain the canonical non-nullable `''`.
 - `path: string = ''` — raw SVG path data for a glyph the built-in set doesn't cover. Takes
-  precedence over `name`.
+  precedence over a built-in `name` (a registered `library` resolving `name` still wins).
 - `label: string = ''` — accessible name. Left empty (the default) the stable semantic owner is
   `aria-hidden="true"`, which is what you want whenever adjacent text already names the control. A
   host `aria-label` wins over it. For a labeled remote icon the same semantic owner and name remain
@@ -1649,8 +1652,9 @@ source tree.
 - `use` — every `<use>` in the rendered SVG.
 - `error` — the visually hidden, `aria-hidden` shadow mirror shown when a remote icon fails. The
   localized message (`iconLoadError`, `iconTooLarge`, or `iconSanitizerMissing`), never the raw
-  platform error, is appended to Lyra's shared assertive light-DOM announcement sink. The sink
-  stays silent while the icon or a composed ancestor is hidden, inert, `aria-hidden`, or hidden by
+  platform error, is appended to Lyra's shared assertive light-DOM announcement sink when the icon
+  has an accessible name (`label` or host `aria-label`); a decorative icon stays silent. The sink
+  also stays silent while the icon or a composed ancestor is hidden, inert, `aria-hidden`, or hidden by
   rendered CSS.
 - `empty` — the `aria-hidden` marker rendered when a remote icon resolved to an empty but valid
   document.
@@ -1671,7 +1675,7 @@ source tree.
   `normal`), `--animation-duration` (default `--lr-duration-icon`, 1s),
   `--animation-iteration-count` (default `infinite`), and `--animation-timing` (default
   `--lr-easing-emphasized`).
-- Animation-specific controls: `--beat-scale` (default `1.25`, used exactly once as the beat peak);
+- Animation-specific controls: `--beat-scale` (default `1.25`, used exactly once as the beat peak; while unset, `spin-pulse` peaks at 1.1);
   `--fade-opacity`; `--beat-fade-opacity` and
   `--beat-fade-scale`; `--bounce-height`, `--bounce-jump-scale-x`, `--bounce-jump-scale-y`,
   `--bounce-land-scale-x`, `--bounce-land-scale-y`, `--bounce-rebound`,
@@ -1799,12 +1803,12 @@ library.
 - Remote loading is fail-closed by construction: the URL must pass the shared fetch allowlist
   (`http:`, `https:`, `blob:`, `data:`, and relative URLs — a `javascript:` URL is never fetched),
   the response is capped at 1 MiB before any parser sees it, and DOMPurify's SVG profile runs
-  unconditionally, sanitizing straight to DOM nodes rather than to a re-parsed string. A strict
+  unconditionally before its output is parsed into an inert template. A strict
   post-sanitization SVG pass then removes style/foreign-document content and every external
   `href`, image, CSS `url()`, paint, filter, mask, marker, and related resource sink; only safe
   same-document fragments survive. A response that isn't an SVG document is rejected, and its
   text never reaches the DOM.
-- Matching requests share a bounded cache of canonical sanitized SVG nodes. Concurrent icons issue
+- Matching requests, and identical bundled `inlineSvg` markup, share a bounded cache of canonical sanitized SVG nodes. Concurrent icons issue
   one fetch, a disconnected subscriber does not abort work another icon still needs, and retryable
   failures are evicted. The canonical node is never rendered or mutated: each icon deep-clones it,
   then invokes that library's trusted mutator on the private clone. This keeps one library's
@@ -1921,8 +1925,9 @@ still announces it. Uses the clip-rect technique (`position: absolute` in a 1px 
 remove the content from the accessibility tree along with the viewport, which is the whole failure
 mode this element exists to avoid.
 
-`:host(:focus-within)` restores the element to normal flow, so anything focusable inside becomes
-visible the moment a keyboard user reaches it. That is what makes it usable for a skip link.
+The hiding applies only while nothing inside holds focus, so anything focusable inside becomes
+visible, back in normal flow, the moment a keyboard user reaches it. That is what makes it usable
+for a skip link.
 
 **Properties:** none. **Events:** none. **Slots:** default (the content to hide).
 **CSS parts:** none — the host itself is the box. **Themeable custom properties:** none.
@@ -1933,9 +1938,10 @@ visible the moment a keyboard user reaches it. That is what makes it usable for 
 >
 ```
 
-Every declaration is `!important`, deliberately: the element's contract is that the content is
-hidden, and a consumer stylesheet that accidentally set `position: static` on it would silently
-expose the text. Use the `:focus-within` escape hatch rather than overriding the base rules.
+Every hiding declaration (including a zero margin and padding) is `!important`, deliberately: the
+element's contract is that the content is hidden, and a consumer stylesheet that accidentally set
+`position: static` or a flow margin on it would silently expose or offset it. Style the revealed
+state with `lr-visually-hidden:focus-within { ... }`; padding, border and margin set there apply.
 
 ---
 
@@ -1988,22 +1994,25 @@ An explicitly blank currency also keeps its existing USD formatting fallback, an
 currency takes effect normally.
 
 Shared by the formatters (`lr-format-number`, `lr-format-date`, `lr-format-duration`, `lr-format-bytes`,
-`lr-relative-time`): each is text-only — a `display: inline` host with **no CSS parts, no events, and
+`lr-relative-time`): each is text-only — a `display: inline` host that inherits the surrounding color and font, with **no CSS parts, no events, and
 no themeable custom properties of its own** — rendering one formatted string into its shadow root.
 Locale comes from the shared `effectiveLocale` (this element's own `locale`, else the nearest
 inherited `lang`; see `llms/shared.md`) and is passed to `Intl` as `undefined` when it resolves
-empty, which means "the runtime's default locale". Every `Intl` instance is pulled from the shared
+empty; that resolves to the active `setLyraLocale()` locale, else English. Every `Intl` instance is pulled from the shared
 memoized `internal/intl-cache.ts` (one instance per locale + options pair, LRU-capped), so these are
 cheap to use per row in a large table or feed.
 
 Malformed runtime options fall back to a safe option set without discarding an otherwise-valid
-effective locale. Only a malformed locale itself falls back to the runtime default.
+effective locale. A locale the engine rejects falls back to the active locale, then English.
 
 **Properties:**
 
 - `value: number | bigint | string = 0`. Decimal strings preserve exact digits within the native `Intl.NumberFormat` decimal-string exponent range. Integer strings and integral scaled amounts retain the bigint range. Blank or removed value attributes restore zero.
-- `minorUnits: number = 0` (`minor-units`). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
+- `minorUnits: number = 0` (`minor-units`, reflected). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
 - `type: 'currency' | 'decimal' | 'percent' = 'decimal'`
+- `scale: 'none' | 'si' = 'none'`, `unit: string = ''`, `minPrefix: LyraSiPrefix = ''` (`min-prefix`),
+  `maxPrefix: LyraSiPrefix = 'T'` (`max-prefix`) and `unitSeparator: string = '\u202f'`
+  (`unit-separator`) — the SI options described above; a non-string separator uses the default separator
 - `currency: string = 'USD'` and `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' =
 'symbol'` (`currency-display`); used only by currency formatting
 - `withoutGrouping: boolean = false` (`without-grouping`) and `noGrouping: boolean = false`
@@ -2017,7 +2026,7 @@ effective locale. Only a malformed locale itself falls back to the runtime defau
 - `minimumSignificantDigits?: number` / `maximumSignificantDigits?: number` (matching kebab-case
   attributes)
 
-**Slots:** default — fallback content, rendered only when `value` is not finite (`NaN`/`Infinity`,
+**Slots:** default — fallback content, rendered when the value cannot be formatted: invalid `minorUnits` or a fractional value with positive `minorUnits`, a missing SI `unit` or invalid prefix interval, or a `value` that is not finite (`NaN`/`Infinity`,
 e.g. a malformed attribute) or the formatted string is empty.
 
 All digit properties are finite-integer guarded before `Intl` construction: integer/significant
@@ -2070,6 +2079,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 - `per?: 'second' | 'minute' | 'hour'` — displays a localized rate. Supply a value already measured per the selected interval.
 - `display: 'long' | 'short' | 'narrow' = 'short'` — forwarded as `unitDisplay`
 - `unitStep: number = 1000` (attribute `unit-step`) — mapped decimal scaling. `1024` is the opt-in binary extension
+- `unitNames: 'si' | 'iec' = 'si'` (attribute `unit-names`) — `iec` switches to binary IEC symbols with a fixed step of 1024
 - `decimals: number = 1` — maximum fraction digits on the scaled amount
 
 **Slots:** default — fallback content, rendered only when `value` is not finite.
@@ -2077,7 +2087,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 The selected ladder is `byte`/`kilobyte`… or `bit`/`kilobit`… through peta. Each unit starts at its
 corresponding power of `unitStep` in absolute magnitude. The base unit includes zero, and the peta
 unit covers all larger values. A non-finite `unitStep` or a step of `1` or less falls back to `1000`.
-`decimals` clamps to `[0, 10]`. Setting `unitStep="1024"` prints SI-named units such as `kB` and
+`decimals` clamps to `[0, 10]`. Setting `unit-step="1024"` prints SI-named units such as `kB` and
 `MB` through `Intl`.
 
 Set `unit-names="iec"` or pass `{ unitNames: 'iec' }` as the third argument to `formatBytes` or `formatFileSize` for binary
@@ -2087,7 +2097,7 @@ accepts `{prefix}` and `{symbol}` for custom labels. The default `si` keeps exis
 
 With `display="short"` the base rung uses the locale's narrow unit symbol whenever that symbol is
 how the short kilo rung ends, so sizes read `20 B`, `1.5 kB` (French `20 o`, `1,5 ko`) instead of
-Intl's short `20 byte`. A locale whose kilo rung is itself a word keeps Intl's short base wording;
+Intl's short `20 byte`, and rates read `20 B/s` beside `1.5 kB/s`. A locale whose kilo rung is itself a word keeps Intl's short base wording;
 `long` and `narrow` displays are Intl's own. `formatBytes()` and `formatFileSize()` share this.
 
 ## `lr-format-duration`
@@ -2136,7 +2146,7 @@ are as described under `lr-format-number` above.
   rather than fixed polling; it is cleared on disconnect and recalculated when inputs change
 
 Valid output is semantic `<time datetime="…">`. **Slots:** none — an unparseable `date` renders the
-empty string, with no fallback-content hook (unlike the three `lr-format-*` components above).
+empty string, with no fallback-content hook (unlike the four `lr-format-*` components above).
 Date input accepts primitive strings/numbers or a genuine `Date`; arbitrary objects are rejected
 without calling their conversion hooks.
 
@@ -2237,7 +2247,7 @@ are the live raw typed text, and `field` is `'day' | 'month' | 'year'`, whicheve
 respective native events. `lr-invalid` (no detail) is emitted once as a bubbling/composed alias
 when native validity fails.
 
-**Slots:** `label`, `hint`, `error` (each rendered alongside its matching property).
+**Slots:** `label`, `hint`, `error` (each replaces its matching property's text when slotted).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —
@@ -2311,9 +2321,6 @@ The two height knobs work as a pair on `[part='field-input']`, the same way
   it. Because the component never declares it, it can be set inline, from an ancestor, or from an
   outer-tree rule.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Known gotchas:**
 
 - Field _order_ is derived from the locale by formatting a probe date (Jan 2 2026) with
@@ -2349,7 +2356,7 @@ Further custom properties:
 
 ## `lr-random-content`
 
-Its composed icon-button controls read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
+Its built-in glyph-only action buttons read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
 
 Both built-in actions read `--lr-random-content-action-hover-bg`, `--lr-random-content-action-hover-color`,
 `--lr-random-content-action-active-bg` and `--lr-random-content-action-active-color`.
@@ -2364,11 +2371,13 @@ children; nothing is moved or cloned.
 
 - `items: number = 1` — how many children are shown **simultaneously**; a count, not the pool.
   Normalized to a finite integer clamped to `[1, poolSize]`
-- `mode: 'unique' | 'random' | 'sequence' = 'unique'` — `'random'` re-rolls freely (repeats
+- `mode: 'unique' | 'random' | 'sequence' = 'unique'` (reflected; an unsupported value normalizes to
+  `'unique'`) — `'random'` re-rolls freely (repeats
   possible); `'unique'` retries up to 10 times to avoid re-picking the previous selection (only
   when the pool is larger than `items`); `'sequence'` walks the pool in order with a wrapping cursor
 - `animation: 'none' | 'fade' | 'fade-up' | 'fade-down' | 'fade-left' | 'fade-right' = 'none'`
-  (reflected) — entrance effect applied to a child the instant it becomes shown
+  (reflected; an unsupported or removed attribute reads as `'none'`) — entrance effect applied to a
+  child the instant it becomes shown
 - `autoplay: boolean = false` (reflected)
 - `paused: boolean = false` (reflected) — suppresses autoplay. The built-in pause/resume action
   toggles this state; a programmatic assignment remains silent.
@@ -2413,7 +2422,7 @@ stay silent too. A nested forwarding slot contributes flattened assigned content
 fallback; later assignment and assigned-node text/style/visibility changes announce only when they
 change the currently exposed selection, while initial distribution remains silent. `pause-button`
 — the localized autoplay pause/resume action, rendered
-only while `autoplay` is enabled, named by its action (`Pause`/`Resume`) with no pressed state.
+only while `autoplay` is enabled, named by its action (`Pause rotation`/`Resume rotation`) with no pressed state.
 Pressing Resume restarts autoplay even while focus rests on the button. `next-button` — the
 opt-in localized action rendered while `with-next` is set, sharing the pause button's styling.
 
@@ -2616,7 +2625,7 @@ Default modal steps opened outside an existing native `dialog.showModal()` use a
 - Changing `placement`, `distance`, or tour-level `spotlightPadding` while open repositions/repaints
   the current step live without scrolling again or emitting a duplicate `lr-tour-target-missing`.
 
-**Pointer-state tokens:** `--lr-tour-button-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-tour-button-active-bg` for previous and skip; `--lr-tour-next-button-hover-bg` and `--lr-tour-next-button-active-bg` for next/finish. Each press defaults to its hover fill mixed by the press step.
+**Pointer-state tokens:** `--lr-tour-button-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-tour-button-active-bg` for previous and skip; `--lr-tour-next-button-hover-bg` and `--lr-tour-next-button-active-bg` for next/finish. The previous/skip press defaults to its hover fill mixed by the press step. The next/finish press defaults to `--lr-tour-next-button-hover-bg` mixed by the press step, or to the brand fill mixed by the press step while that hover token is unset.
 
 ## Exported TypeScript contracts
 
@@ -2861,7 +2870,8 @@ before rendering the panel on the server when that axis is present.
   offers. Built-in entries show their localized name through `labelKey`; an application entry
   without `labelKey` shows its `name`. A non-array value falls back to `LYRA_LOOKS`.
 - `label?: string` — accessible name of the `role="group"` container; omitted, the localized
-  "Appearance" (`stylePanelLabel`). An empty string is kept.
+  "Appearance" (`stylePanelLabel`). An empty string is kept. A non-blank host `aria-label` takes
+  precedence over it.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
 - `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
 - `layout: LyraStylePanelLayout = 'panel'` (reflected) — `launcher` groups the controls in a
@@ -2897,8 +2907,9 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 `typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
-controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
-like the other captions. In `layout="launcher"` the accent and light/dark buttons are `lr-icon-button`s: the
+controls. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
+launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
+like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
 their glyphs (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
 group sets to the touch-target minimum.
@@ -2907,7 +2918,8 @@ group sets to the touch-target minimum.
 `stylePanelModeSystem`, `stylePanelLook`, `stylePanelSurface`, `stylePanelSurfaceSolid`,
 `stylePanelSurfaceGlass`, `stylePanelSurfaceOpacity`, `stylePanelDensity`,
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
-`stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
+`stylePanelAccent`, `styleSelectedAccent` (the launcher's accent button name, `{name}` the selected
+gemstone), `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
 and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
 `stylePanelContrast`, `stylePanelContrastMore`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
 `stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,
@@ -2936,7 +2948,7 @@ library strings to translate. While running, the counter updates at the next dis
 
 **Properties:**
 
-- `date?: Date | string | number` — use ISO 8601 strings; a number is epoch ms. Invalid shows zeros
+- `date?: Date | string | number` — use ISO 8601 strings; a number is epoch ms. Invalid (including any other type, or a date or `duration` beyond the `Date` range) shows zeros
 - `duration?: number` — ms to count down from once connected; changing it restarts. Ignored when `date` is set or `direction="up"`
 - `direction: 'down' | 'up' = 'down'` (reflected)
 - `label: string = ''` — accessible name of the timer
@@ -2948,7 +2960,8 @@ library strings to translate. While running, the counter updates at the next dis
 - `valueFormatter?: (value: number, unit) => string` — property only; the spoken phrase keeps the raw value
 
 **Slots:** `years`, `months`, `days`, `hours`, `minutes`, `seconds` — replace one unit's label;
-`finished` — shown instead of the units when a countdown is at zero (including a date already past).
+`finished` — shown instead of the units when a countdown is at zero (including a date already past);
+a forwarded `<slot slot="finished">` counts only for the content assigned to it, never its fallback.
 
 **CSS parts:** `base`, `unit`, `value`, `label`, `delimiter`, `finished`.
 **CSS custom property:** `--lr-counter-gap` (default `0.5em`). **CSS state:** `:state(finished)`.
@@ -2956,10 +2969,12 @@ library strings to translate. While running, the counter updates at the next dis
 **Events:** `lr-finish` (`null` detail) — a running countdown reached zero; fires once and not for a
 date that was already past when the counter started.
 
-**Accessibility:** the base part is a `role="timer"` named by `label`, with the current time as
+**Accessibility:** the base part is a `role="timer"` named by a host `aria-label`, else by a
+non-blank `label`, with the current time as
 visually hidden text and the visual units `aria-hidden`. `role="timer"` is not live, so nothing is
 announced each second. The timer stops on disconnect and resumes on reconnect; it renders zeros during
-SSR and starts on the client.
+SSR and on the hydrating first render, and starts on the client. Units wrap onto further lines when
+the counter's allocation is too narrow for them.
 
 ```html
 <script type="module">
@@ -2981,7 +2996,7 @@ effective locale. The ticker renders `startValue` before the count and during SS
 
 - `value: number = 0`; `startValue: number = 0` (`start-value`) — first run and `restart()` begin here
 - `duration: number = 2000` ms (`0` skips the animation); `delay: number = 0` ms (first run and after `restart()`);
-  `easing: string` — any CSS easing, an invalid one falls back to the default
+  `easing: string = 'cubic-bezier(0.16, 1, 0.3, 1)'` — any CSS easing, an invalid one falls back to the default
 - `eager: boolean = false`
 - `type: 'decimal' | 'currency' | 'percent' = 'decimal'`; `currency: string = 'USD'`;
   `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' = 'symbol'` (`currency-display`)
@@ -3031,9 +3046,11 @@ is collapsed.
   `LyraTransferStatus` is `'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled'`.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
-  fixed panel at the logical bottom-end of the viewport.
+  fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
+  reads as `'header'`.
 - `collapsed: boolean = false` (reflected) — hides the queue and bulk actions. The named
-  disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known.
+  disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known
+  and at least one transfer is not failed or cancelled.
 
 Give each transfer its real byte total when known. An unknown total shows indeterminate progress
 and no estimated completion time. Active transfers calculate a smoothed rate and remaining time
@@ -3041,13 +3058,24 @@ from consecutive active progress snapshots. Keep the same ID across those update
 updates stay visible without repeatedly interrupting the screen reader. Overall progress sums the
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
-Show more reveals the next batch. The summary and bulk actions include the whole queue.
+Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
+itself disappears. The summary and bulk actions include the whole queue. Throughput and remaining
+time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
+rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
+unchanged counters) at least that often.
+
+The region is named by the localized `transferManagerLabel` ("Transfers"); a non-blank host
+`aria-label` takes precedence. A transfer entering `done` is announced politely and one entering
+`error` assertively through the shared light-DOM announcer, including a transfer that first
+appears already finished; the initial snapshot and counter updates are not announced.
 
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
   readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
+- `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
+- `LyraTransferPlacement = 'header' | 'floating'`
 
 **Events:** `lr-transfer-pause`, `lr-transfer-resume`, `lr-transfer-cancel`,
 `lr-transfer-retry`, and `lr-transfer-clear` bubble and cross shadow boundaries. Each carries

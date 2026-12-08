@@ -103,3 +103,166 @@ it('clears a nullable custom-validity binding without changing the rating or its
   expect(el.getAttribute('aria-invalid')).to.equal('false');
   expect(el.value).to.equal(3); expect(new FormData(form).get('score')).to.equal('3');
 });
+
+const ratingBase = (el: LyraRating): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+const ratingStars = (el: LyraRating): HTMLElement[] => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="star"]')];
+const ratingFills = (el: LyraRating): string =>
+  ratingStars(el).map((star) => star.querySelector<HTMLElement>('[part="star-fill"]')!.style.inlineSize).join(',');
+
+it('starts a hover preview from the symbol under the pointer, or from the committed rating over a gap', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating max="5" value="3"></lr-rating>`);
+  const hovers: string[] = [];
+  el.addEventListener('lr-hover', (event) => hovers.push(`${event.detail.phase}:${event.detail.value}`));
+  const base = ratingBase(el);
+  const [first, , , , fifth] = ratingStars(el).map((star) => star.getBoundingClientRect());
+  // pointerenter does not bubble: the row's listener only ever sees the row itself as the target.
+  const enter = (x: number, y: number): boolean =>
+    base.dispatchEvent(new PointerEvent('pointerenter', { clientX: x, clientY: y, composed: true }));
+  const leave = (): boolean => base.dispatchEvent(new PointerEvent('pointerleave', { composed: true }));
+  // Just inside the row's top edge: within the hit-area floor, above the vertically centred symbols.
+  const gap: [number, number] = [first!.left + 1, base.getBoundingClientRect().top + 1];
+
+  enter(...gap);
+  await el.updateComplete;
+  expect(ratingFills(el), 'entering over a gap keeps the committed rating').to.equal('100%,100%,100%,0%,0%');
+  leave();
+  enter(fifth!.right - 1, fifth!.top + fifth!.height / 2);
+  await el.updateComplete;
+  expect(ratingFills(el)).to.equal('100%,100%,100%,100%,100%');
+  leave();
+  enter(...gap);
+  await el.updateComplete;
+  expect(ratingFills(el), 're-entry never resumes the previous gesture').to.equal('100%,100%,100%,0%,0%');
+  leave();
+  expect(hovers).to.deep.equal(['start:3', 'end:3', 'start:5', 'end:5', 'start:3', 'end:3']);
+});
+
+it('falls back to whole steps for a non-positive precision', async () => {
+  for (const precision of ['0', '-0.5']) {
+    const el = await fixture<LyraRating>(html`<lr-rating precision=${precision} value="1"></lr-rating>`);
+    press(el, 'ArrowRight');
+    expect(el.value, `precision="${precision}"`).to.equal(2);
+  }
+});
+
+it('treats a re-commit of an out-of-range value at its clamped bound as a no-op gesture', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating max="5" label="Score"></lr-rating>`);
+  el.value = 10;
+  await el.updateComplete;
+  const log: string[] = [];
+  for (const name of ['lr-change-request', 'input', 'lr-input', 'change', 'lr-change', 'lr-activate']) {
+    el.addEventListener(name, () => log.push(name));
+  }
+  press(el, 'End');
+  expect(log).to.deep.equal(['lr-activate']);
+});
+
+it('keeps a removed default-value attribute removed and normalizes a non-finite default', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating label="Score" default-value="3"></lr-rating>`);
+  el.removeAttribute('default-value');
+  await el.updateComplete;
+  expect(el.hasAttribute('default-value')).to.equal(false);
+  expect(el.defaultValue).to.equal(0);
+
+  el.defaultValue = Number.NaN;
+  expect(el.defaultValue).to.equal(0);
+  expect(el.getAttribute('default-value')).to.equal('0');
+});
+
+it('restores the declared label and size defaults when their attributes are removed', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating label="Score" size="l"></lr-rating>`);
+  el.removeAttribute('label');
+  el.removeAttribute('size');
+  await el.updateComplete;
+  expect(el.label).to.equal('');
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('data-effective-size')).to.equal('m');
+});
+
+it('keeps the disabled cursor on a rating that is both disabled and readonly', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating disabled readonly label="Score"></lr-rating>`);
+  expect(getComputedStyle(ratingBase(el)).cursor).to.equal('not-allowed');
+});
+
+it('writes no host attributes for a hover-only preview update', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating max="5" value="1" label="Score"></lr-rating>`);
+  const [, second, third] = ratingStars(el);
+  const move = (star: HTMLElement): void => {
+    const box = star.getBoundingClientRect();
+    star.dispatchEvent(new PointerEvent('pointermove', {
+      clientX: box.right - 1, clientY: box.top + box.height / 2, bubbles: true, composed: true,
+    }));
+  };
+  move(second!);
+  await el.updateComplete;
+  const written: string[] = [];
+  const read: string[] = [];
+  const setAttribute = el.setAttribute;
+  const getAttribute = el.getAttribute;
+  el.setAttribute = (name: string, value: string): void => {
+    written.push(name);
+    setAttribute.call(el, name, value);
+  };
+  try {
+    move(third!);
+    // Install the read spy after pointerValue() resolved direction so only the update cycle is measured.
+    el.getAttribute = (name: string): string | null => {
+      read.push(name);
+      return getAttribute.call(el, name);
+    };
+    await el.updateComplete;
+    expect(ratingFills(el)).to.equal('100%,100%,100%,0%,0%');
+    expect(written).to.deep.equal([]);
+    expect(read, 'hover-only updates skip syncHostSemantics completely').to.deep.equal([]);
+  } finally {
+    Reflect.deleteProperty(el, 'setAttribute');
+    Reflect.deleteProperty(el, 'getAttribute');
+  }
+});
+
+it('blocks interaction, focus, and click as soon as :disabled matches on a fieldset', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(
+    html`<fieldset><lr-rating value="2" label="Score"></lr-rating></fieldset>`,
+  );
+  const el = fieldset.querySelector<LyraRating>('lr-rating')!;
+  const originalCallback = el.formDisabledCallback;
+  // Defer formDisabledCallback to exercise the window where :disabled already matches.
+  el.formDisabledCallback = () => {};
+  try {
+    fieldset.disabled = true;
+    expect(el.matches(':disabled')).to.equal(true);
+    expect(el.effectiveDisabled).to.equal(false);
+    let clicks = 0;
+    el.addEventListener('click', () => {
+      clicks += 1;
+    });
+    press(el, 'ArrowRight');
+    el.focus();
+    el.click();
+    expect(el.value).to.equal(2);
+    expect(document.activeElement === el).to.equal(false);
+    expect(clicks).to.equal(0);
+  } finally {
+    el.formDisabledCallback = originalCallback;
+    el.formDisabledCallback(true);
+  }
+});
+
+it('does not look up the fallback rating localization when an authored aria-label names the host', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating aria-label="Authored score" value="1"></lr-rating>`);
+  let localized = 0;
+  const target = el as unknown as { localize(key: string): string };
+  const original = target.localize;
+  target.localize = function spyLocalize(key: string): string {
+    if (key === 'rating') localized += 1;
+    return original.call(this, key);
+  };
+  try {
+    el.value = 4;
+    await el.updateComplete;
+    expect(localized).to.equal(0);
+    expect(el.getAttribute('aria-label')).to.equal('Authored score');
+  } finally {
+    Reflect.deleteProperty(target, 'localize');
+  }
+});

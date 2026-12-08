@@ -55,6 +55,15 @@ describe('icon resource loading', () => {
     second.release();
   });
 
+  it('fails a document whose nested <use> references fan out past the clone limit as too-large', async () => {
+    let defs = '<path id="l0" d="M0 0"/>';
+    for (let level = 1; level <= 6; level++) defs += `<g id="l${level}">${`<use href="#l${level - 1}"/>`.repeat(10)}</g>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><use href="#l6"/></svg>`;
+    const lease = acquireSanitizedIconResource(target('/fan-out.svg', () => Promise.resolve(new Response(svg))));
+    expect(await reasonOf(lease.promise)).to.equal('too-large');
+    lease.release();
+  });
+
   it('resolves null for a blank body and rejects a non-SVG document', async () => {
     const blank = acquireSanitizedIconResource(target('/g.svg', () => Promise.resolve(new Response('  \n'))));
     expect((await blank.promise) === null).to.equal(true);

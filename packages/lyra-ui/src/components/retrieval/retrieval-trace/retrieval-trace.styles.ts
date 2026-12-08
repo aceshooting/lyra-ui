@@ -96,7 +96,8 @@ export const styles = css`
 
   [part~='evidence-metadata'] {
     display: grid;
-    grid-template-columns: max-content 1fr;
+    /* A key column never takes more than its share, so a long unbroken key wraps beside its value. */
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
     gap: var(--lr-space-2xs) var(--lr-space-s);
     margin: 0;
     font-size: var(--lr-font-size-xs);
@@ -113,13 +114,18 @@ export const styles = css`
     color: var(--lr-color-text);
     word-break: break-word;
   }
+  [part~='evidence-metadata-key'],
+  [part~='evidence-metadata-value'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 
   @container ${compactContainerQuery} {
     [part='evidence-toggle'] {
       font-size: var(--lr-font-size-xs);
     }
     [part~='evidence-metadata'] {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='evidence-toggle'] {
@@ -136,5 +142,12 @@ export const styles = css`
   :host([frame='plain']) [part='evidence-row'][data-active] {
     outline: var(--lr-border-width-medium) solid var(--lr-retrieval-trace-active-border-color, var(--lr-color-brand));
     outline-offset: calc(-1 * var(--lr-border-width-medium));
+  }
+  /* Forced colors flatten the active border to the same system color as every other row. */
+  @media (forced-colors: active) {
+    [part='evidence-row'][data-active] {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
 `;

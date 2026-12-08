@@ -257,3 +257,107 @@ it('switches from a currency code to the default currency and display after attr
   await el.updateComplete;
   expect(shownText(el)).to.equal(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(12.5));
 });
+
+describe('<lr-number-ticker> hardening', () => {
+  it('falls back to the default duration for a non-finite one and caps huge timings', async () => {
+    const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="20" duration="0"></lr-number-ticker>`);
+    await el.updateComplete;
+    el.duration = Number.NaN;
+    el.delay = Number.MAX_VALUE;
+    el.restart();
+    const timing = el.getAnimations()[0]?.effect?.getTiming();
+    expect([timing?.duration, timing?.delay]).to.deep.equal([2000, 2_147_483_647]);
+    el.remove();
+  });
+
+  it('settles when the fallback animation also throws and when the visibility observer cannot be built', async () => {
+    const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="20" duration="0"></lr-number-ticker>`);
+    await el.updateComplete;
+    el.duration = 500;
+    Object.defineProperty(el, 'animate', { configurable: true, value: () => { throw new Error('unsupported effect'); } });
+    const finished = oneEvent(el, 'lr-finish');
+    expect(() => el.restart()).to.not.throw();
+    await finished;
+    expect(shownText(el)).to.equal('20');
+
+    const prior = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+    class ThrowingObserver {
+      constructor() { throw new Error('unavailable'); }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, writable: true, value: ThrowingObserver });
+    try {
+      const ticker = document.createElement('lr-number-ticker');
+      ticker.duration = 0;
+      ticker.value = 7;
+      const done = oneEvent(ticker, 'lr-finish');
+      await fixture(html`<div>${ticker}</div>`);
+      await done;
+      expect(shownText(ticker)).to.equal('7');
+    } finally {
+      if (prior) Object.defineProperty(window, 'IntersectionObserver', prior);
+      else Reflect.deleteProperty(window, 'IntersectionObserver');
+    }
+  });
+
+  it('starts a pending off-screen ticker when eager is set later', async () => {
+    const host = await fixture<HTMLDivElement>(
+      html`<div><div style="block-size: 4000px"></div><lr-number-ticker value="30" duration="0"></lr-number-ticker></div>`,
+    );
+    const el = host.querySelector('lr-number-ticker') as LyraNumberTicker;
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('0');
+    const finished = oneEvent(el, 'lr-finish');
+    el.eager = true;
+    await finished;
+    expect(shownText(el)).to.equal('30');
+  });
+
+  it('ignores a visibility callback that arrives before the first update', async () => {
+    const prior = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+    class ImmediateObserver {
+      constructor(private readonly callback: IntersectionObserverCallback) {}
+      observe(): void {
+        this.callback([{ intersectionRatio: 1 } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      disconnect(): void {}
+    }
+    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, writable: true, value: ImmediateObserver });
+    const root = document.createElement('div');
+    document.body.append(root);
+    try {
+      const ticker = document.createElement('lr-number-ticker') as LyraNumberTicker;
+      ticker.duration = 0;
+      ticker.value = 9;
+      root.append(ticker);
+      expect((ticker as unknown as { displayValue: number | null }).displayValue).to.equal(null);
+      await oneEvent(ticker, 'lr-finish');
+      expect(shownText(ticker)).to.equal('9');
+    } finally {
+      root.remove();
+      if (prior) Object.defineProperty(window, 'IntersectionObserver', prior);
+      else Reflect.deleteProperty(window, 'IntersectionObserver');
+    }
+  });
+
+  it('orders inverted digit bounds, prints negative zero as zero and survives an overflowing span', async () => {
+    const digits = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager lang="en-US" value="1.23456" duration="0"
+      minimum-fraction-digits="3" maximum-fraction-digits="1"></lr-number-ticker>`);
+    await waitUntil(() => shownText(digits) === '1.235', 'inverted fraction bounds format');
+    digits.minimumFractionDigits = undefined;
+    digits.maximumFractionDigits = undefined;
+    digits.minimumSignificantDigits = 4;
+    digits.maximumSignificantDigits = 2;
+    await digits.updateComplete;
+    expect(shownText(digits)).to.equal('1.235');
+
+    const zero = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="-0" duration="0"></lr-number-ticker>`);
+    await zero.updateComplete;
+    expect(shownText(zero)).to.equal('0');
+
+    const span = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager start-value="-1e308" value="1e308"
+      duration="60000" easing="linear"></lr-number-ticker>`);
+    await waitUntil(() => span.matches(':state(counting)'), 'counting across the full range');
+    expect(shownText(span)).to.not.equal('');
+    span.remove();
+  });
+});

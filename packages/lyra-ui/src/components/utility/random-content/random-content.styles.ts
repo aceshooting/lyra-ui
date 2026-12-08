@@ -34,10 +34,19 @@ export const styles = css`
   }
   ${outlinedActionStyles(':is([part=\'pause-button\'], [part=\'next-button\'])', {
     padding: 'var(--lr-space-xs)',
-    extra: 'margin-block-start: var(--lr-space-xs);',
+    radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
+    // The glyph-only actions follow the shared icon-button resting tokens over the outlined recipe.
+    extra: 'margin-block-start: var(--lr-space-xs); ' +
+      'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); ' +
+      'background: var(--lr-icon-button-bg, var(--lr-color-surface)); ' +
+      'color: var(--lr-icon-button-color, var(--lr-color-text));',
     hoverBackground: 'var(--lr-random-content-action-hover-bg, var(--lr-color-surface))',
-    activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-color-surface)').cssText})`,
+    activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-random-content-action-hover-bg, var(--lr-color-surface))').cssText})`,
   })}
+  /* The actions render flush (no template space between them), so their separation is a token. */
+  [part='next-button'] + [part='pause-button'] {
+    margin-inline-start: var(--lr-space-xs);
+  }
   /* The outlined-action recipe sets no display; the glyph-only actions centre their icon here,
      after the recipe's font: inherit so the centring line-height wins at equal specificity. */
   [part='pause-button'],
@@ -52,6 +61,12 @@ export const styles = css`
   :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):active {
     border-color: var(--lr-color-brand);
     color: var(--lr-random-content-action-active-color, var(--lr-color-brand));
+  }
+  @media (forced-colors: active) {
+    :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):is(:hover, :active) {
+      background: Highlight;
+      color: HighlightText;
+    }
   }
   ::slotted(*) {
     /* Inline candidates need a transformable box for directional entrance effects; inline-block

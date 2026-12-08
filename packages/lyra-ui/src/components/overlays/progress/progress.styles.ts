@@ -130,15 +130,8 @@ export const styles = css`
       animation: none !important;
     }
   }
-  @media (forced-colors: active) {
-    [part="track"] {
-      border: var(--lr-border-width-thin) solid CanvasText;
-    }
-    [part="indicator"] {
-      forced-color-adjust: none;
-      background: Highlight;
-    }
-  }
+  /* Forced colors: the shared track and indicator paints above already draw the track's one inset
+     edge and the indicator's Highlight fill. */
 `;
 
 export const ringStyles = css`

@@ -19,8 +19,8 @@ import {
   projectFrozenRows,
 } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { projectGroundedClaim } from '../grounded-claim-projection.js';
-import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { projectGroundedClaim, type ProjectedGroundedClaim } from '../grounded-claim-projection.js';
+import { RovingListController } from '../../../internal/roving-list-controller.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -69,16 +69,14 @@ const MAX_PROJECTED_CLAIM_EVIDENCE_ROWS = 10_000;
  *  in this library (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
 const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = 500;
 
-interface CanonicalClaim {
-  /** The admitted input is retained only for its public selection-event identity. */
-  readonly source: GroundedClaim;
-  readonly id: string;
-  readonly text: string;
-  readonly status: string;
-  readonly citationIds: readonly string[];
-  readonly confidence?: number;
-  readonly explanation?: string;
-}
+/** The shared descriptor-safe claim projection; its `source` is retained only for the public
+ *  selection-event identity. */
+type CanonicalClaim = ProjectedGroundedClaim;
+
+type ResolvedCitation = { readonly citation: CanonicalCitation; readonly index: number };
+
+/** One shared options bag, so each confidence lookup reuses it instead of a fresh literal. */
+const PERCENT_FORMAT: Intl.NumberFormatOptions = Object.freeze({ style: 'percent' });
 
 interface CanonicalCitation {
   /** The admitted input is retained only for its public selection-event identity. */
@@ -208,18 +206,12 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  private rovingClaimId = '';
-
-  private onClaimKeyDown(event: KeyboardEvent, index: number, count: number): void {
-    const buttons = this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[part="claim-trigger"]');
-    const next = resolveListMove(event, {
-      count, current: index, orientation: 'vertical',
-      isAvailable: (candidate) => Boolean(buttons?.[candidate] && isRovingTargetAvailable(buttons[candidate]!)),
-    });
-    if (next === null) return;
-    event.preventDefault();
-    buttons?.[next]?.focus();
-  }
+  /** One Tab stop across the claim triggers. Moving it rewrites two `tabindex` attributes instead
+   *  of re-rendering every claim, and a key an earlier listener already handled is left alone. */
+  private readonly roving = new RovingListController(this, {
+    items: () => [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[part="claim-trigger"]') ?? [])],
+    wrap: true,
+  });
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze([
@@ -267,8 +259,8 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each
    *  claim's bordered, filled box. `'plain'` removes the border, background, and corner radius from
    *  every `[part~="claim"]` row, so claims nested inside an already-bordered container (e.g. a
-   *  wider audit panel) don't double the frame. `plain` wins over the dense `size` tier when both
-   *  are set (nothing left to tighten). */
+   *  wider audit panel) don't double the frame. `[part="claim-trigger"]` keeps its padding and gap,
+   *  so the dense `size` tiers still tighten it under `plain`. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
   private readonly canonicalClaimsBySource = new WeakMap<
@@ -327,32 +319,41 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
     }
   }
 
-  private confidenceLabel(value: number): string {
-    const percent = getNumberFormat(this.effectiveLocale, {
-      style: 'percent',
-    }).format(finiteRange(value, 0, 0, 1));
+  private confidenceLabel(value: number, format: Intl.NumberFormat): string {
+    const percent = format.format(finiteRange(value, 0, 0, 1));
     return this.localize('claimEvidenceConfidence', undefined, { percent });
   }
+
+  /** Resolved evidence per canonical claim, valid for one citation lookup. Claims and the lookup
+   *  keep their identity until `claims`/`citations` is reassigned, so an unrelated update (the
+   *  selection, `size`, `frame`, locale) reuses every claim's sorted evidence. */
+  private resolvedByClaim?: {
+    byId: ReadonlyMap<string, ResolvedCitation>;
+    claims: WeakMap<CanonicalClaim, readonly ResolvedCitation[]>;
+  };
 
   /** A claim's resolved evidence in citation-list order, from one id lookup built per render. */
   private resolvedCitations(
     claim: CanonicalClaim,
-    byId: ReadonlyMap<string, { citation: CanonicalCitation; index: number }>
-  ): { citation: CanonicalCitation; index: number }[] {
-    const found = new Set<{ citation: CanonicalCitation; index: number }>();
+    byId: ReadonlyMap<string, ResolvedCitation>
+  ): readonly ResolvedCitation[] {
+    if (this.resolvedByClaim?.byId !== byId) this.resolvedByClaim = { byId, claims: new WeakMap() };
+    const cached = this.resolvedByClaim.claims.get(claim);
+    if (cached) return cached;
+    const found = new Set<ResolvedCitation>();
     for (const id of claim.citationIds) {
       const entry = byId.get(id);
       if (entry) found.add(entry);
     }
-    return [...found].sort((a, b) => a.index - b.index);
+    const resolved = [...found].sort((a, b) => a.index - b.index);
+    this.resolvedByClaim.claims.set(claim, resolved);
+    return resolved;
   }
 
   private renderClaim(
     claim: CanonicalClaim,
-    byId: ReadonlyMap<string, { citation: CanonicalCitation; index: number }>,
-    index: number,
-    count: number,
-    rovingClaimId: string | undefined,
+    byId: ReadonlyMap<string, ResolvedCitation>,
+    percentFormat: Intl.NumberFormat,
   ): TemplateResult {
     const selected = claim.id === this.selectedClaimId;
     const citations = this.resolvedCitations(claim, byId);
@@ -367,9 +368,6 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
         <button
           part="claim-trigger"
           type="button"
-          tabindex=${claim.id === rovingClaimId ? '0' : '-1'}
-          @focus=${() => { if (this.rovingClaimId === claim.id) return; this.rovingClaimId = claim.id; this.requestUpdate(); }}
-          @keydown=${(event: KeyboardEvent) => this.onClaimKeyDown(event, index, count)}
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${() => this.emit('lr-claim-select', { claim: claim.source })}
         >
@@ -379,7 +377,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
           <span part="claim-text">${claim.text}</span>
           ${typeof claim.confidence === 'number'
             ? html`<span part="confidence"
-                >${this.confidenceLabel(claim.confidence)}</span
+                >${this.confidenceLabel(claim.confidence, percentFormat)}</span
               >`
             : nothing}
         </button>
@@ -423,7 +421,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
 
   private citationsById?: {
     source: readonly CanonicalCitation[];
-    map: Map<string, { citation: CanonicalCitation; index: number }>;
+    map: Map<string, ResolvedCitation>;
   };
 
   private lookupCitations(citations: readonly CanonicalCitation[]) {
@@ -440,9 +438,8 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   override render(): TemplateResult {
     const claims = this.normalizedClaims;
     const renderedClaims = claims.slice(0, MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS);
-    const rovingClaimId = renderedClaims.some((claim) => claim.id === this.rovingClaimId)
-      ? this.rovingClaimId : renderedClaims[0]?.id;
     const byId = this.lookupCitations(this.normalizedCitations);
+    const percentFormat = getNumberFormat(this.effectiveLocale, PERCENT_FORMAT);
     const label = retrievalSemanticLabel(
       this,
       this.label == null ? this.localize('claimEvidenceLabel') : this.label
@@ -455,9 +452,9 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
         aria-label=${label ?? nothing}
       >
         ${claims.length
-          ? html`<ol part="list">
+          ? html`<ol part="list" @keydown=${this.roving.onKeyDown}>
               ${repeat(renderedClaims, (claim) => claim.id,
-                (claim, index) => this.renderClaim(claim, byId, index, renderedClaims.length, rovingClaimId))}
+                (claim) => this.renderClaim(claim, byId, percentFormat))}
             </ol>
             ${claims.length > MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS
               ? html`<p part="limit" role="note">${this.localize(

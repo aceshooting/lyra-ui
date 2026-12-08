@@ -2,6 +2,11 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { expect, fixture, html } from '@open-wc/testing';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { LyraKnowledgeGraphExplorer } from '../../lr-knowledge-graph-explorer.js';
+import type { GraphSource } from '../graph/graph.class.js';
+
+const emptySource: GraphSource = { revision: 1, records: { revision: 1,
+  query: async () => ({ rows: [], total: 0, summary: { nodes: 0, edges: 0 } }), lookup: async () => [], locate: async () => null },
+  scene: async () => ({ nodes: [], edges: [], total: { nodes: 0, edges: 0 }, coverage: 'complete', worldBounds: null }) };
 
 it('discloses outer graph admission loss before child projection discards its provenance', async () => {
   const properties = ['nodes', 'edges'] as const;
@@ -21,6 +26,13 @@ it('discloses outer graph admission loss before child projection discards its pr
   try {
     const nodes = Array.from({ length: 10_001 }, (_, index) => ({ id: `n${index}`, label: 'Node' }));
     el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer view="list" .nodes=${nodes}></lr-knowledge-graph-explorer>`);
+    expect(el.shadowRoot!.querySelector('[part="input-limit"]')?.textContent).to.include('10,001 nodes');
+    // A provider owns the scene, so the legacy admission notice leaves while it is assigned.
+    el.graphSource = emptySource;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="input-limit"]') === null).to.equal(true);
+    el.graphSource = undefined;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="input-limit"]')?.textContent).to.include('10,001 nodes');
     el.strings = { graphNodeLimit: 'Retained {shown} from {total}' };
     await el.updateComplete;

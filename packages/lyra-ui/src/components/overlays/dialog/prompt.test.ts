@@ -269,3 +269,19 @@ it('is accessible while open and returns focus to the opener', async () => {
     opener.remove();
   }
 });
+
+it('resolves the current value, not a vetoed submission, when a later close confirms', async () => {
+  const result = prompt({ title: 'Rename', label: 'Name', value: 'First' });
+  const dialog = getMountedDialog();
+  const field = await ready(dialog);
+  const veto = (event: Event): void => event.preventDefault();
+  dialog.addEventListener('lr-hide', veto);
+  await press(actions(dialog)[1]);
+  expect(dialog.open, 'the vetoed submission keeps the prompt open').to.equal(true);
+  dialog.removeEventListener('lr-hide', veto);
+  nativeOf(field).select();
+  await sendKeys({ type: 'Second' });
+  await waitUntil(() => field.value === 'Second', 'the edit reaches the field');
+  void dialog.close('confirm');
+  expect(await result).to.equal('Second');
+});

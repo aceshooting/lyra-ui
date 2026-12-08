@@ -7,6 +7,10 @@ import '../../lr-neighbor-list.js';
 import '../../lr-virtual-list.js';
 import type { LyraNeighborList, LyraNeighborRow } from '../../lr-neighbor-list.js';
 import { hoverUntilMatched,  resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { sendKeys } from '@web/test-runner-commands';
+import type { GraphSource } from '../graph/graph.class.js';
 
 const rows: LyraNeighborRow[] = [
   {
@@ -962,4 +966,84 @@ it('derives the neighbor control pressed fallback from its configured hover fill
   } finally {
     await resetMouse();
   }
+});
+
+describe('roving stop, focus continuity and source states', () => {
+  const set = (prefix: string): LyraNeighborRow[] => Array.from({ length: 5 }, (_, i) => ({
+    relation: 'knows', direction: 'out', node: { id: `${prefix}${i}`, label: `${prefix} ${i}` },
+  }));
+  const stops = (el: LyraNeighborList) => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="node-label"]')].map((button) => button.tabIndex);
+  const mount = async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><button type="button">Outside</button><lr-neighbor-list .rows=${set('a')}></lr-neighbor-list></div>`);
+    return { outside: wrapper.querySelector('button')!, el: wrapper.querySelector<LyraNeighborList>('lr-neighbor-list')! };
+  };
+
+  it('starts a replaced row set at its first row', async () => {
+    const { outside, el } = await mount();
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="node-label"]')!);
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => stops(el)[4] === 0, 'End moved the tab stop');
+    outside.focus();
+    el.rows = set('b');
+    await el.updateComplete;
+    expect(stops(el)).to.deep.equal([0, -1, -1, -1, -1]);
+  });
+
+  it('leaves focus where the user moved it while a roving move rendered', async () => {
+    const { outside, el } = await mount();
+    const first = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="node-label"]')!;
+    await focusByKeyboard(first);
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    outside.focus();
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
+  it('renders no empty list while a source neighborhood has no rows, and pads its retry action', async () => {
+    const failing: GraphSource = { revision: 1, records: { revision: 1,
+      query: async () => null as never, lookup: async () => [], locate: async () => null },
+      scene: async () => ({ nodes: [], edges: [], total: { nodes: 0, edges: 0 }, coverage: 'complete', worldBounds: null }) };
+    const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list style="--lr-space-s: 13px;" .graphSource=${failing}></lr-neighbor-list>`);
+    expect(el.shadowRoot!.querySelector('[part="source-status"]') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[role="list"]') === null).to.equal(true);
+    expect(getComputedStyle(el).maxInlineSize).to.equal('100%');
+    el.centerKey = 'node:a';
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-retry"]') !== null, 'the failed page offers a retry');
+    expect(el.shadowRoot!.querySelector('[role="list"]') === null).to.equal(true);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="source-retry"]')!).paddingInlineStart).to.equal('13px');
+  });
+
+  it('outlines a hovered row action under forced colors', async () => {
+    const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list .rows=${rows}></lr-neighbor-list>`);
+    const control = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="node-label"]')!;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      await hoverUntilMatched(control, 'pointer did not reach the row action');
+      await waitUntil(() => getComputedStyle(control).outlineStyle === 'solid', 'hover drew no forced-colors outline');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('skips disabled or inert row controls during non-virtualized roving navigation', async () => {
+    const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list expandable .rows=${set('r')}></lr-neighbor-list>`);
+    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="node-label"]')];
+    buttons[1]!.disabled = true;
+    buttons[2]!.setAttribute('inert', '');
+    await focusByKeyboard(buttons[0]!);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => el.shadowRoot!.activeElement === buttons[3], 'ArrowDown skips disabled and inert rows');
+    expect(el.shadowRoot!.activeElement === buttons[3]).to.equal(true);
+    const expand = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!;
+    const rect = expand.getBoundingClientRect();
+    expect(rect.width).to.be.at.least(24);
+    expect(rect.height).to.be.at.least(24);
+  });
 });

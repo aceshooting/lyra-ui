@@ -1,6 +1,6 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   [part='input-limit'] {
@@ -21,6 +21,7 @@ export const styles = css`
   }
 
   [part='heading'] {
+    ${wrapGuard}
     margin: 0;
     font-size: var(--lr-font-size-lg);
     font-weight: var(--lr-font-weight-semibold);
@@ -47,7 +48,7 @@ export const styles = css`
     justify-content: center;
     font: inherit;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
 
   /* Reserves the selected weight's width so switching tabs never shifts the neighbours. */
@@ -60,31 +61,47 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
   }
 
+  /* Pointer feedback is a fill wash on every tab. Only an unselected tab also moves its label to
+     the full text colour: the :where() arm keeps the selected tab on its own scoped colour, so a
+     consumer's selected tint survives hover and press. */
   [part='tab']:hover {
-    color: var(--lr-color-text);
+    background: ${hoverFill('transparent')};
   }
 
-  /* Pressed adds a fill hover has none of: hover already moves the label to --lr-color-text,
-     which is what --lr-color-mix-partner tracks, so the only axis left to read as held is the
-     tab's own transparent background mixed toward the partner. */
   [part='tab']:active {
-    color: var(--lr-color-text);
     background: ${activeFill('transparent')};
+  }
+
+  [part='tab']:is(:hover, :active):where(:not([aria-selected='true'])) {
+    color: var(--lr-color-text);
   }
 
   [part='tab']:focus-visible {
     ${focusRing}
   }
 
-  /* :where() zeroes the [aria-selected='true'] qualifier's specificity, keeping this at (0,1,0)
-     -- below the (0,2,0) :hover and :active rules above, so the selected tab still shows pointer
-     feedback. Colors route through scoped cssprops so a consumer can retint just the selected tab
-     without hijacking the shared --lr-color-brand and --lr-color-text tokens used everywhere
-     else. */
+  /* Colors route through scoped cssprops so a consumer can retint just the selected tab without
+     hijacking the shared --lr-color-brand and --lr-color-text tokens used everywhere else. */
   [part='tab']:where([aria-selected='true']) {
     border-block-end-color: var(--lr-knowledge-base-admin-tab-selected-border-color, var(--lr-color-brand));
     color: var(--lr-knowledge-base-admin-tab-selected-color, var(--lr-color-text));
     font-weight: var(--lr-font-weight-semibold);
+  }
+
+  /* Forced colours turn the transparent resting underline into a visible system-colour line on
+     every tab, so the resting edge takes the page colour and only the selected tab keeps a
+     Highlight underline. Pointer feedback becomes a system outline the focus ring still outranks. */
+  @media (forced-colors: active) {
+    [part='tab'] {
+      border-block-end-color: Canvas;
+    }
+    [part='tab']:where([aria-selected='true']) {
+      border-block-end-color: Highlight;
+    }
+    [part='tab']:is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 
   [part='panel'] {

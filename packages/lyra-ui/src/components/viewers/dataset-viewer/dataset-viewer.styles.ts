@@ -1,5 +1,6 @@
 import { tableCellHighlightStyles, tableColumnDivider } from '../table-viewer-shared.styles.js';
 import { css } from 'lit';
+import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -21,6 +22,11 @@ export const styles = css`
     overflow: auto;
     max-block-size: var(--lr-dataset-viewer-max-height, var(--lr-size-20rem));
   }
+  /* no-hover-state: a scroll region is not a pointer target; the inset ring marks keyboard focus
+     only, drawn inside the body so the clipping frame cannot cut it off. */
+  [part='body']:focus-visible {
+    ${focusRingShorthandInset}
+  }
   /* A scroll container clips both axes and becomes the sticky header's containing block even when
      it has no height cap and therefore never scrolls. Page mode accepts page-level horizontal
      overflow in exchange for keeping an uncapped header pinned to the page scrollport. */
@@ -31,8 +37,8 @@ export const styles = css`
      header that far below it, while a self-scrolling body pins at its own edge. */
   :host([scroll-mode='page']) [part='header-row'] {
     inset-block-start: var(--lr-dataset-viewer-sticky-header-offset, 0);
-    border-start-start-radius: calc(var(--lr-radius) - var(--lr-border-width-thin));
-    border-start-end-radius: calc(var(--lr-radius) - var(--lr-border-width-thin));
+    border-start-start-radius: max(0px, calc(var(--lr-dataset-viewer-radius, var(--lr-radius)) - var(--lr-border-width-thin)));
+    border-start-end-radius: max(0px, calc(var(--lr-dataset-viewer-radius, var(--lr-radius)) - var(--lr-border-width-thin)));
     overflow: clip;
   }
   :host([scroll-mode='page']) [part='body'] {

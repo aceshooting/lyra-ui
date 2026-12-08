@@ -61,3 +61,23 @@ it('surfaces lr-entity-select from an entity chip and a path strip node, and nev
     'lr-entity-select:{"entityId":"e1","occurrenceIndex":0}',
   ]);
 });
+
+it('lets a later valid type record win over an earlier same-id row without a string label', async () => {
+  const el = await fixture<LyraProvenancePanel>(html`<lr-provenance-panel></lr-provenance-panel>`);
+  (el as unknown as { types: unknown }).types = [{ id: 'person' }, { id: 'person', label: 7 }, { id: 'person', label: 'Person' }];
+  el.provenance = { entities: [{ id: 'a', label: 'Alpha', type: 'person' }] };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<LyraEntityChip>('lr-entity-chip')!.typeLabel).to.equal('Person');
+});
+
+it('shrinks in a narrow flex row and renders the section limit as a quiet note', async () => {
+  const entities = Array.from({ length: 501 }, (_, index) => ({ id: `e${index}`, label: `Entity ${index}` }));
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="display: flex; inline-size: 320px"><lr-provenance-panel .provenance=${{ entities }}></lr-provenance-panel></div>`);
+  const el = wrapper.querySelector<LyraProvenancePanel>('lr-provenance-panel')!;
+  await el.updateComplete;
+  expect(getComputedStyle(el).minInlineSize).to.equal('0px');
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  const quiet = getComputedStyle(el.shadowRoot!.querySelector('[part="count"]')!).color;
+  expect(getComputedStyle(limit).marginBlockStart).to.equal('0px');
+  expect(getComputedStyle(limit).color).to.equal(quiet);
+});

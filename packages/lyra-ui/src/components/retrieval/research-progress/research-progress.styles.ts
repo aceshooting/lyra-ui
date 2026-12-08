@@ -1,5 +1,5 @@
 import { progressTrackPaint, progressIndicatorPaint } from '../../../internal/progress-track.styles.js';
-import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText, panelListItem, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -102,13 +102,17 @@ export const styles = css`
     color: var(--lr-color-danger);
     font-weight: var(--lr-font-weight-semibold);
   }
+  /* The shared track paint owns the forced-colors edge. The fill is restated here because a
+     declaration block nested in a pseudo-element rule is not applied by every engine. The
+     percentage sits over both, so it keeps its own system backplate. */
   @media (forced-colors: active) {
     [part='progress']::before {
       forced-color-adjust: none;
       background-color: Highlight;
     }
-    [part='progress'] {
-      border: var(--lr-border-width-thin) solid CanvasText;
+    [part='progress-label'] {
+      background: Canvas;
+      color: CanvasText;
     }
     [part='status'][data-status='running'],
     [part='status'][data-status='failed'] {
@@ -118,16 +122,13 @@ export const styles = css`
   }
 
   [part='limit'] {
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
+    ${noticeText}
     overflow-wrap: anywhere;
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='base'] {
     padding: var(--lr-space-xs);
   }
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
+    ${plainFrameBase}
   }
 `;

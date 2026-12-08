@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { focusRingShorthand } from '../../../internal/interactive-control.styles.js';
+import { focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -96,11 +97,18 @@ export const styles = css`
   [part='bin'] {
     cursor: pointer;
     outline: none;
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: var(--lr-icon-button-size);
+    ${iconHitTarget}
   }
   .bin-region { fill: var(--lr-color-brand); }
-  .bin-hit { stroke: transparent; stroke-width: var(--lr-icon-button-size); pointer-events: stroke; }
+  /* Round caps keep a zero-length hit line (a bin collapsed on both axes) clickable, and a
+     non-scaling stroke keeps the target at the full CSS size however far the plot is scaled down. */
+  .bin-hit {
+    stroke: transparent;
+    stroke-width: var(--lr-icon-button-size);
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: stroke;
+  }
   .bin-axis { stroke: var(--lr-color-brand); stroke-width: var(--lr-border-width-medium); }
   [part='bin']:hover .bin-axis,
   [part='bin']:focus-visible .bin-axis { stroke: var(--lr-color-text); stroke-width: var(--lr-border-width-thick); }
@@ -132,8 +140,7 @@ export const styles = css`
     flex-wrap: wrap;
     gap: var(--lr-space-s);
     align-items: center;
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: var(--lr-icon-button-size);
+    ${iconHitTarget}
     padding: var(--lr-space-xs);
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -146,9 +153,8 @@ export const styles = css`
   [part='row']:active { outline: var(--lr-border-width-medium) solid var(--lr-color-brand); }
   [part='pagination'] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lr-space-s); }
   [part='page-button'] {
-    transition: var(--lr-transition-interactive);
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: var(--lr-icon-button-size);
+    ${interactiveTransition}
+    ${iconHitTarget}
     padding: var(--lr-space-xs) var(--lr-space-s);
     color: var(--lr-color-text);
     background: var(--lr-color-surface);
@@ -161,8 +167,8 @@ export const styles = css`
   [part='page-button']:focus-visible { ${focusRingShorthand} }
   [part='page-button']:active:where(:not(:disabled)) { border-color: var(--lr-color-brand); }
   [part='page-button']:disabled { background: var(--lr-embedding-explorer-page-disabled-bg, var(--lr-color-surface)); cursor: default; opacity: var(--lr-opacity-disabled); }
-  lr-graph-legend::part(item) { padding: 0; color: var(--lr-color-text-quiet); }
-  lr-graph-legend::part(label) { overflow-wrap: anywhere; white-space: normal; }
+  [part='legend']::part(item) { padding: 0; color: var(--lr-color-text-quiet); }
+  [part='legend']::part(label) { overflow-wrap: anywhere; white-space: normal; }
 
   [part='empty'] {
     margin: 0;
@@ -179,4 +185,6 @@ export const styles = css`
       forced-color-adjust: none;
     }
   }
+  /* The selected row's tint and weight alone do not survive forced colors. */
+  ${forcedColorsPart('[part="row"][aria-selected="true"]')}
 `;

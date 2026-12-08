@@ -1,12 +1,15 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
   COUNTER_UNIT_MS,
   COUNTER_UNITS,
@@ -31,13 +34,22 @@ export interface LyraCounterEventMap {
 const DEFAULT_UNITS: readonly LyraCounterUnit[] = ['days', 'hours', 'minutes', 'seconds'];
 const FORMATS: readonly LyraCounterFormat[] = ['long', 'short', 'narrow'];
 const optionalNumber = blankNumberConverter(undefined);
+/** Integers that reach every integer plural category a unit label can take (Welsh few/many,
+ *  Arabic many/other, ...), so the widest label is measured before a value ever shows it. */
+const LABEL_SAMPLES: readonly number[] = [0, 1, 2, 3, 5, 6, 11, 100];
+/** The largest magnitude a `Date` can hold; beyond it every calendar computation is NaN. */
+const MAX_DATE_MS = 8.64e15;
 
 /** A source for `date`: a `Date`, epoch milliseconds, or a date string (ISO 8601 is the safe form). */
 export type LyraCounterDateSource = Date | string | number;
 
-function toMilliseconds(source: LyraCounterDateSource | undefined | null): number {
-  if (source === undefined || source === null || source === '') return Number.NaN;
-  return source instanceof Date ? source.getTime() : new Date(source).getTime();
+/** Epoch milliseconds for a date source, or NaN. Only numbers, non-blank strings and real `Date`
+ *  objects (from any realm) are read, so a boolean never means 1970 and a hostile object or a
+ *  revoked proxy cannot throw out of the update. */
+function toMilliseconds(source: unknown): number {
+  if (typeof source === 'number') return new Date(source).getTime();
+  if (typeof source === 'string') return source.trim() === '' ? Number.NaN : new Date(source).getTime();
+  return isDateObject(source) ? Date.prototype.getTime.call(source) : Number.NaN;
 }
 
 /**
@@ -47,8 +59,9 @@ function toMilliseconds(source: LyraCounterDateSource | undefined | null): numbe
  *
  * The host is not a live region: the counter is a `role="timer"` whose visually hidden phrase is
  * refreshed every tick but never announced, so assistive technology reads the current time on demand
- * instead of once a second. Set `label` to name it. It renders zeros during SSR and starts counting
- * once it connects on the client, because the server cannot know the viewer's clock.
+ * instead of once a second. Set `label` (or a host `aria-label`) to name it. It renders zeros during
+ * SSR and starts counting once it connects on the client, because the server cannot know the
+ * viewer's clock.
  *
  * @customElement lr-counter
  * @slot years - A custom label for years.
@@ -89,7 +102,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   /** Counts `down` to the date (the default) or `up` from it. */
   @property({ reflect: true }) direction: LyraCounterDirection = 'down';
 
-  /** An accessible name for the timer. */
+  /** An accessible name for the timer. A host `aria-label` takes precedence; a blank label is ignored. */
   @property() label = '';
 
   /** The largest unit to show; larger time rolls up into it. An invalid pair falls back to days through seconds. */
@@ -115,9 +128,11 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
 
   @state() private values: LyraCounterValues = {};
   @state() private finished = false;
-  @state() private hasFinishedContent = false;
 
   private readonly internals = attachInternalsSafely(this);
+  private readonly slots = new SlotPresenceController(this);
+  /** The widest label of every shown unit, kept until the locale, unit range or label style changes. */
+  private widestLabels?: { key: string; labels: readonly string[] };
   private readonly timer = new OwnedTimeout(this);
   private startedAt = 0;
   private pausedAt: number | null = null;
@@ -157,7 +172,10 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
       this.shift += Date.now() - this.pausedAt;
       this.pausedAt = null;
     }
-    this.tick();
+    // The server cannot know the viewer's clock, so the first reading waits for the browser: SSR
+    // renders zeros, and a hydrating first render reproduces them before ticking.
+    if (this.hasUpdated) this.tick();
+    else this.seedFirstRenderState(() => this.tick());
   }
 
   private stopTimer(): void {
@@ -181,7 +199,8 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
       : this.startedAt + (down ? (typeof this.duration === 'number' ? this.duration : Number.NaN) : 0);
     const target = base + this.shift;
     const now = this.pausedAt ?? Date.now();
-    const diff = down ? target - now : now - target;
+    // A target outside the Date range (a huge duration) has no calendar split, so it reads as invalid.
+    const diff = Math.abs(target) <= MAX_DATE_MS ? (down ? target - now : now - target) : Number.NaN;
     // A countdown rounds up to the smallest unit so zero arrives with the finish; a count-up rounds down.
     const step = (down && COUNTER_UNIT_MS[smallest]) || 1000;
     const shown = Number.isFinite(diff)
@@ -216,15 +235,15 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     this.counting = down && shown > 0;
   }
 
-  private unitLabel(value: number, unit: LyraCounterUnit, display: LyraCounterFormat): string {
-    return getNumberFormat(this.effectiveLocale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: display })
+  private unitLabel(locale: string, value: number, unit: LyraCounterUnit, display: LyraCounterFormat): string {
+    return getNumberFormat(locale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: display })
       .formatToParts(value)
       .filter(part => part.type === 'unit')
       .map(part => part.value)
       .join('');
   }
 
-  private unitValue(value: number, unit: LyraCounterUnit): string {
+  private unitValue(digits: Intl.NumberFormat, value: number, unit: LyraCounterUnit): string {
     if (typeof this.valueFormatter === 'function') {
       try {
         return String(this.valueFormatter(value, unit));
@@ -232,37 +251,43 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
         return '';
       }
     }
-    return getNumberFormat(this.effectiveLocale, { minimumIntegerDigits: 2 }).format(value);
+    return digits.format(value);
   }
 
-  private onFinishedSlotChange(event: Event): void {
-    this.hasFinishedContent = (event.target as HTMLSlotElement).assignedNodes({ flatten: true }).some(
-      node => node.nodeType === Node.ELEMENT_NODE || (node.textContent ?? '').trim() !== '',
+  /** The widest label each unit can show, measured once per locale, unit range and label style
+   *  rather than on every tick. */
+  private widest(locale: string, units: readonly LyraCounterUnit[], display: LyraCounterFormat): readonly string[] {
+    const key = `${locale}\u0000${units.join()}\u0000${display}`;
+    if (this.widestLabels?.key === key) return this.widestLabels.labels;
+    const labels = units.map(unit =>
+      LABEL_SAMPLES
+        .map(sample => this.unitLabel(locale, sample, unit, display))
+        .reduce((longest, label) => (label.length > longest.length ? label : longest), ''),
     );
+    this.widestLabels = { key, labels };
+    return labels;
   }
 
-  protected override render(): TemplateResult {
+  private renderTimer(): TemplateResult {
+    const locale = this.effectiveLocale;
     const units = this.units;
     const display = FORMATS.includes(this.format) ? this.format : 'long';
     const firstNonZero = units.findIndex(unit => this.values[unit]);
     // Leading zero units are dropped, but the smallest unit stays when everything is zero.
     const spoken = units.slice(firstNonZero < 0 ? -1 : firstNonZero);
     const spokenParts = spoken.map(unit =>
-      getNumberFormat(this.effectiveLocale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' }).format(
+      getNumberFormat(locale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' }).format(
         this.values[unit] ?? 0,
       ),
     );
     const phrase = spokenParts.length > 1
-      ? getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(spokenParts)
+      ? getListFormat(locale, { style: 'long', type: 'unit' }).format(spokenParts)
       : (spokenParts[0] ?? '');
     const hasValues = Object.keys(this.values).length > 0;
     const shown = this.withoutLabels || !hasValues ? units : spoken;
-    const widest = units.map(unit =>
-      [0, 1, 2, 5]
-        .map(sample => this.unitLabel(sample, unit, display))
-        .reduce((longest, label) => (label.length > longest.length ? label : longest), ''),
-    );
-    const showFinished = this.finished && this.hasFinishedContent;
+    // Hidden labels need no width reservation.
+    const widest = this.withoutLabels ? [] : this.widest(locale, units, display);
+    const digits = getNumberFormat(locale, { minimumIntegerDigits: 2 });
 
     const unitTemplates = shown.map((unit, index) => {
       const value = this.values[unit] ?? 0;
@@ -270,12 +295,17 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
         ? html`<span part="delimiter" aria-hidden="true">${this.delimiter}</span>`
         : nothing;
       // No whitespace between the spans so the output is safe inside white-space: pre.
-      return html`${delimiter}<span part="unit" aria-hidden="true"><span part="value">${this.unitValue(value, unit)}</span><span part="label"><slot name=${unit}><span class="label-stack"><span>${this.unitLabel(value, unit, display)}</span>${widest.map(label => html`<span class="sizer" aria-hidden="true">${label}</span>`)}</span></slot></span></span>`;
+      return html`${delimiter}<span part="unit" aria-hidden="true"><span part="value">${this.unitValue(digits, value, unit)}</span><span part="label"><slot name=${unit}><span class="label-stack"><span>${this.unitLabel(locale, value, unit, display)}</span>${widest.map(label => html`<span class="sizer" aria-hidden="true">${label}</span>`)}</span></slot></span></span>`;
     });
 
-    return html`<span part="finished" ?hidden=${!showFinished}><slot name="finished" @slotchange=${this.onFinishedSlotChange}></slot></span>${showFinished
+    return html`<span part="base" role="timer" aria-label=${resolveAccessibleName(this, this.label) ?? nothing}><span class="sr-only">${phrase}</span>${unitTemplates}</span>`;
+  }
+
+  protected override render(): TemplateResult {
+    const showFinished = this.finished && this.slots.hasResolved('finished');
+    return html`<span part="finished" ?hidden=${!showFinished}><slot name="finished"></slot></span>${showFinished
       ? nothing
-      : html`<span part="base" role="timer" aria-label=${this.label || nothing}><span class="sr-only">${phrase}</span>${unitTemplates}</span>`}`;
+      : this.renderTimer()}`;
   }
 }
 

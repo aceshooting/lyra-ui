@@ -1,6 +1,7 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styles } from './skeleton.styles.js';
@@ -50,7 +51,7 @@ export class LyraSkeleton extends LyraElement {
   /** Placeholder geometry. This is named `shape` so it cannot be confused with semantic tone. */
   @property({ reflect: true, useDefault: true }) shape: LyraSkeletonShape = 'text';
   /** Loading animation: `pulse`, `sheen` or `none` (default). */
-  @property() effect: LyraSkeletonEffect = 'none';
+  @property({ converter: declaredDefaultConverter('none') }) effect: LyraSkeletonEffect = 'none';
   /** Placeholder width as a CSS length. Unset uses the shape's default size. */
   @property() width?: string;
   /** Placeholder height as a CSS length. Unset uses the shape's default size. */
@@ -68,17 +69,28 @@ export class LyraSkeleton extends LyraElement {
   /** Created on the first announcement, after the announcer module loads. */
   private sink?: AnnouncementSinkController;
   private readonly announcementFrame = new OwnedFrame(this);
+  private announceGeneration = 0;
 
   override disconnectedCallback(): void {
+    this.announceGeneration += 1;
     this.announcementFrame.cancel();
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announceGeneration += 1;
+    this.announcementFrame.cancel();
+    this.sink?.adopted();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.announce) {
+      this.announceGeneration += 1;
       this.announcementFrame.cancel();
-      this.sink?.releaseChannel('polite');
+      // Clearing the exclusive channel also keeps a later reconnect from re-mounting the region.
+      this.sink?.setExclusiveChannel(undefined);
     } else if (changed.has('announce') || changed.has('label')) {
       this.scheduleAnnouncement();
     }
@@ -90,11 +102,14 @@ export class LyraSkeleton extends LyraElement {
   }
 
   private scheduleAnnouncement(): void {
+    const generation = ++this.announceGeneration;
     // Decorative skeletons do not load the announcer.
     void import('../../../internal/announcer.js').then(({ AnnouncementSinkController: Controller }) => {
-      if (!this.announce || !this.isConnected) return;
-      const sink = (this.sink ??= new Controller(this, { eager: ['polite'] }));
-      // Text follows a frame after the sink mounts so assistive technology is already watching it.
+      if (generation !== this.announceGeneration || !this.announce || !this.isConnected) return;
+      const sink = (this.sink ??= new Controller(this));
+      // The polite region mounts now, and stays pre-mounted across reconnects while `announce`
+      // holds. Text follows a frame later so assistive technology is already watching it.
+      sink.setExclusiveChannel('polite');
       this.announcementFrame.schedule(() => {
         sink.announcePolite(this.label ?? this.localize('loading'));
       });

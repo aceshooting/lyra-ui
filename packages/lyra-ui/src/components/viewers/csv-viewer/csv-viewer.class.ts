@@ -1,9 +1,9 @@
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import type { LyraTabularSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult } from '../../../data-sources.js';
 /** Host-owned indexed or rectangular source for this viewer. */
 export type CsvViewerSource = LyraTabularSource;
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { TabularInputSnapshot, tabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { snapshotViewerRows } from '../../../internal/delimited-data.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -154,7 +154,8 @@ class LyraCsvViewerBase extends LyraElement<LyraCsvViewerEventMap> {}
  *   public value remains authoritative.
  * @cssprop [--lr-csv-viewer-max-height=none] - Maximum block size allocated to `[part="body"]`;
  *   the nested virtual-list scrolls data rows within the remainder below the persistent header.
- *   The `maxHeight` property sets this token inline on `[part="base"]`.
+ *   While the token is unset the body is uncapped but the row list still caps at
+ *   `var(--lr-size-20rem)`; `fill` lifts both caps. The `maxHeight` property sets this token inline on `[part="base"]`.
  * @cssprop [--lr-csv-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
  *   top (block-start) edge of the page scrollport under `scroll-mode="page"`, such as the height of
  *   an app shell's own sticky top bar. Ignored in `self` mode, where the header pins at the top of
@@ -245,6 +246,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   get rows(): unknown[][] | undefined { return this.input.value; }
   set rows(value: unknown[][] | undefined) {
     const previous = this.input.value;
+    // Owned rows supersede `src` at once, so an in-flight fetch can no longer commit or fail.
+    if (value !== undefined) this.transport?.cancel();
     if (this.input.assign(value, this.limits)) this.requestUpdate('rows', previous);
   }
 
@@ -264,6 +267,12 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     if (value === previous) return;
     this._withoutHeaderRow = value;
     if (this.provider?.enabled) this.provider.clearSearch();
+    else if (typeof this.table?.activeRowKey === 'number') {
+      // The active body row keeps its raw row: hiding the header shifts it down one, showing it
+      // shifts it up one, and the first row becomes the header itself.
+      const key = this.table.activeRowKey + (value ? 1 : -1);
+      this.table.activeRowKey = key >= 0 ? key : '';
+    }
     this.requestUpdate('withoutHeaderRow', previous);
   }
   /** CSS length that caps the scrollable body; invalid values are ignored. */
@@ -296,10 +305,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.table.lastLoadSrc) return;
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -317,6 +324,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     research: (query) => this.search(query),
     jump: (match) => this.jumpToCell(match.row, match.col),
     teardown: () => this.transport.cancel(),
+    supersededInputs: () => this.dataSource !== undefined ? ['src', 'rows'] : this.input.value !== undefined ? ['src'] : [],
   });
 
   // @renderController TableViewerSourceController
@@ -413,7 +421,12 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const result = await parseDelimitedGridYielding(library, source, this.parseLimits, () => yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));
     if (this.transport.isStale(token)) return;
     this.fetchState = { kind: 'loaded', rows: result.data };
-    if (this.table.search.query) await this.search(this.table.search.query);
+    if (this.table.search.query) {
+      // Replay against the rendered sheet so the first match can reveal its column and header cell.
+      await this.updateComplete;
+      if (this.transport.isStale(token)) return;
+      await this.search(this.table.search.query);
+    }
     if (this.transport.isStale(token)) return;
     if (result.errors.length) {
       this.emit('lr-viewer-diagnostic', {

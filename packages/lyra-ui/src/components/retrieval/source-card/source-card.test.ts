@@ -1,4 +1,5 @@
-import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-source-card.js';
 import { LyraSourceCard } from '../../lr-source-card.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -756,4 +757,89 @@ it('moves keyboard focus to the card when disabling it disables the focused titl
   el.disabled = true;
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+});
+
+describe('lr-source-card forwarding, page normalization and narrow layout', () => {
+  const part = (el: LyraSourceCard, name: string): HTMLElement | null =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
+
+  it('reads forwarded full and excerpt slots by their assigned content', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = wrapper.attachShadow({ mode: 'open' });
+    const card = document.createElement('lr-source-card') as LyraSourceCard;
+    card.sourceId = 'doc-1';
+    for (const name of ['full', 'excerpt']) {
+      const forward = document.createElement('slot');
+      forward.name = name;
+      forward.slot = name;
+      forward.textContent = 'Wrapper fallback';
+      card.append(forward);
+    }
+    root.append(card);
+    await card.updateComplete;
+    await aTimeout(0);
+    await card.updateComplete;
+    expect(part(card, 'toggle') === null, 'an empty forwarded full slot offers no toggle').to.equal(true);
+    expect(part(card, 'excerpt')!.hidden, 'an empty forwarded excerpt slot collapses').to.equal(true);
+
+    const full = document.createElement('span');
+    full.slot = 'full';
+    full.textContent = 'Full text';
+    wrapper.append(full);
+    await waitUntil(() => part(card, 'toggle') !== null, 'forwarded full content offers the toggle');
+    part(card, 'toggle')!.click();
+    await card.updateComplete;
+    const collapsed = oneEvent(card, 'lr-toggle');
+    full.remove();
+    const event = await collapsed;
+    expect(event.detail).to.deep.equal({ itemId: 'doc-1', expanded: false });
+    await card.updateComplete;
+    expect(part(card, 'toggle') === null).to.equal(true);
+  });
+
+  it('adds no page reference for a blank, non-finite or non-text page', async () => {
+    for (const page of ['   ', Number.NaN, Number.POSITIVE_INFINITY, {}]) {
+      const el = await fixture<LyraSourceCard>(
+        html`<lr-source-card heading="Report" .page=${page as unknown as string}></lr-source-card>`,
+      );
+      expect(part(el, 'title')!.textContent!.trim()).to.equal('Report');
+    }
+    const numeric = await fixture<LyraSourceCard>(html`<lr-source-card heading="Report" .page=${0}></lr-source-card>`);
+    expect(part(numeric, 'title')!.textContent!.trim()).to.equal('Report — p. 0');
+  });
+
+  it('bounds a long title inside the toggle name and keeps the toggle text flush and wrapped', async () => {
+    const heading = 'quarterly_financial_report_'.repeat(10);
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 160px; white-space: pre-wrap">
+      <lr-source-card
+        heading=${heading}
+        .strings=${{ showMore: 'Afficherplusdecontenuimmédiatementmaintenant' }}
+      ><span slot="excerpt">Excerpt</span><span slot="full">Full text</span></lr-source-card>
+    </div>`);
+    const el = wrapper.querySelector('lr-source-card') as LyraSourceCard;
+    await el.updateComplete;
+    const toggle = part(el, 'toggle')!;
+    const name = toggle.getAttribute('aria-label')!;
+    expect(name.startsWith('Afficherplusdecontenuimmédiatementmaintenant')).to.equal(true);
+    expect(name.length).to.be.below(heading.length);
+    expect(name.endsWith('…')).to.equal(true);
+    toggle.click();
+    await el.updateComplete;
+    el.strings = { showLess: 'Afficherplusdecontenuimmédiatementmaintenant' };
+    await el.updateComplete;
+    for (const partName of ['toggle', 'excerpt', 'full'])
+      expect(renderedTemplateWhitespace(part(el, partName)!), partName).to.deep.equal([]);
+    expect(Math.round(toggle.getBoundingClientRect().right)).to.be.at.most(
+      Math.round(part(el, 'base')!.getBoundingClientRect().right),
+    );
+  });
+
+  it('rings the card surface when disabling moves keyboard focus onto it', async () => {
+    const el = await fixture<LyraSourceCard>(html`<lr-source-card heading="Report"></lr-source-card>`);
+    await focusByKeyboard(part(el, 'title')!);
+    el.disabled = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+    expect(getComputedStyle(part(el, 'base')!).outlineStyle).to.equal('solid');
+  });
 });

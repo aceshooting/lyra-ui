@@ -645,3 +645,36 @@ it('keeps its observer for a structurally equal attributeFilter and rebuilds for
   await aTimeout(0);
   expect(rebuilds).to.equal(1);
 });
+
+it('rebuilds for a comma-joined lookalike filter and after an in-place mutation of the old array', async () => {
+  const filter = ['data-state'];
+  const el = await fixture<LyraMutationObserver>(
+    html`<lr-mutation-observer .attributeFilter=${filter}><div data-state="a" data-other="a"></div></lr-mutation-observer>`,
+  );
+  await aTimeout(0);
+  const seam = (el as unknown as { slotted: { rebuild: () => void } }).slotted;
+  const original = seam.rebuild;
+  let rebuilds = 0;
+  seam.rebuild = () => {
+    rebuilds += 1;
+    original();
+  };
+  filter[0] = 'data-other';
+  el.attributeFilter = ['data-other'];
+  await el.updateComplete;
+  await aTimeout(0);
+  expect(rebuilds, 'the observer was configured with the pre-mutation names').to.equal(1);
+  const target = el.querySelector('div')!;
+  const received = oneEvent(el, 'lr-mutation');
+  target.setAttribute('data-other', 'b');
+  const event = (await received) as CustomEvent<{ records: readonly MutationRecord[] }>;
+  expect(event.detail.records[0]!.attributeName).to.equal('data-other');
+
+  el.attributeFilter = ['a,b'];
+  await el.updateComplete;
+  await aTimeout(0);
+  el.attributeFilter = ['a', 'b'];
+  await el.updateComplete;
+  await aTimeout(0);
+  expect(rebuilds, 'a comma inside one name is not two names').to.equal(3);
+});

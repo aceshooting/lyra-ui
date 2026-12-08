@@ -310,6 +310,12 @@ function entriesOf(
   return { entries, truncated: total > entries.length, total, exact: true };
 }
 
+/** The entry count of an owned container snapshot. */
+function containerSize(value: JsonSnapshotValue): number {
+  if (isSnapshotArray(value)) return value.length;
+  return Object.keys(value as Record<string, JsonSnapshotValue>).length;
+}
+
 function valueType(value: JsonSnapshotValue): JsonValueType {
   if (value === null) return 'null';
   if (value === undefined) return 'undefined';
@@ -377,7 +383,7 @@ export interface LyraJsonViewerEventMap {
  *
  * Keyboard: the data tree is one Tab stop (the last focused control, else the first). ArrowUp and
  * ArrowDown move between rows, keeping to the same kind of control where the row has one;
- * ArrowLeft and ArrowRight move between a row's toggle and copy button (mirrored under RTL); Home
+ * ArrowLeft and ArrowRight move between a row's toggle and copy button (visual, because the tree keeps left-to-right row order under RTL); Home
  * and End reach the first and last row. Enter and Space activate the focused button.
  *
  * @customElement lr-json-viewer
@@ -600,7 +606,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const projection = control.projection;
     const label = node ? this.localize('jsonCopyLabel', undefined, { label: node.name }) : this.localize('copyJson');
     return html`<button part="copy-button" type="button" aria-label=${this.copyLabel(key ?? 'toolbar', label)}
-      @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
+      @keydown=${(event: KeyboardEvent) => { if (event.key !== 'Escape') event.stopPropagation(); }}
       @click=${(event: Event) => {
         event.stopPropagation();
         const button = event.currentTarget as HTMLButtonElement;
@@ -613,8 +619,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const search = this.sourceSearch;
     const match = Boolean(search?.isMatch(node.path));
     const active = Boolean(search?.isActive(node.path));
-    return html`<span part="key" ?data-match=${match} ?data-active=${active}>${node.name}</span><span aria-hidden="true">:</span><span
-      part="value" data-type=${node.kind === 'scalar' ? 'string' : node.kind} ?data-match=${match} ?data-active=${active}>${node.value ?? node.kind}</span>${this.sourceCopyButton(node)}`;
+    return html`<span part="key" ?data-match=${match} ?data-active=${active} aria-current=${active ? 'true' : 'false'}>${node.name}</span><span aria-hidden="true">:</span><span
+      part="value" data-type=${node.kind === 'scalar' ? 'string' : node.kind} ?data-match=${match} ?data-active=${active} aria-current=${active ? 'true' : 'false'}>${node.value ?? node.kind}</span>${this.sourceCopyButton(node)}`;
   }
   private renderSource(): TemplateResult {
     const runtime = this.sourceRuntime.runtime;
@@ -623,10 +629,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (!runtime || !control || !search) return html``;
     const partial = !search.exact && Boolean(this.query);
     const count = search.count;
-    return html`<div class="source-shell" style=${styleMap(sanitizeCssLength(this.maxHeight) ? { '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)! } : {})}>
+    const maxHeight = sanitizeCssLength(this.maxHeight);
+    return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}>
       ${this.copyable && runtime.search.hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
       ${runtime.view.hierarchySourceView(control, {
-        label: hostAriaLabel(this) ?? this.localize('jsonValue'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
+        label: hostAriaLabel(this) ?? this.localize('jsonViewerLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceSummary(),
         name: node => node.name, content: node => this.renderSourceNode(node), select: () => {},
@@ -748,7 +755,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     tree: () => (this.treeElement?.isConnected ? this.treeElement : null),
     row: '[part~="row"]',
     control: '[part~="toggle"], [part~="copy-button"]',
-    direction: () => this.effectiveDirection,
+    // [part="tree"] keeps left-to-right row order under RTL, so arrows stay visual.
+    direction: () => 'ltr',
   });
   private disposeScrollRegion?: () => void;
   private scrollRegionBody?: HTMLElement;
@@ -1072,17 +1080,20 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     // stack instead of degrading gracefully.
     const isCircular = (type === 'object' || type === 'array') && ancestors.has(value as object);
     const isContainer = (type === 'object' || type === 'array') && !isCircular;
-    const entrySlice = isContainer
-      ? entriesOf(value, Math.max(0, budget.remaining))
-      : { entries: [], truncated: false, total: 0, exact: true };
-    const entries = entrySlice.entries;
-    if (entrySlice.truncated) budget.truncated = true;
-    const entryCountExact = entrySlice.exact && !this.dataSnapshotTruncated;
-    const hasEntries = entries.length > 0;
+    // The container's own size decides whether it has entries; only an expanded container slices
+    // children out of the shared render budget, so a collapsed one never reports truncation.
+    const total = isContainer ? containerSize(value) : 0;
+    const hasEntries = total > 0;
     const withinDepthBudget = depth < MAX_JSON_DEPTH;
     if (hasEntries && !withinDepthBudget) budget.truncated = true;
     const toggleable = hasEntries && withinDepthBudget;
     const expanded = hasEntries && withinDepthBudget && this.isExpanded(pathKey, depth, search.forceExpand);
+    const entrySlice = isContainer && expanded
+      ? entriesOf(value, Math.max(0, budget.remaining))
+      : { entries: [], truncated: false, total, exact: true };
+    const entries = entrySlice.entries;
+    if (entrySlice.truncated) budget.truncated = true;
+    const entryCountExact = entrySlice.exact && !this.dataSnapshotTruncated;
     const activeMatch = this.searchState.orderedMatches[this.activeSearchIndex];
     const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${depth} * var(--lr-space-l))` };
     // The full key path names a repeated key ("name" under every row) uniquely.
@@ -1282,7 +1293,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   private emitSearchChange(): void {
     this.emit('lr-search-change', viewerSearchDetail(
-      this.query,
+      this.query ?? '',
       this.treeSource !== undefined ? (this.sourceSearch?.count ?? 0) : this.searchState.orderedMatches.length,
       this.treeSource !== undefined ? (this.sourceSearch?.exact ?? true) : !this.searchState.truncated,
       this.activeSearchIndex,
@@ -1384,8 +1395,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.query = '';
   }
 
+  private scrollIntent = 0;
+
   private async scrollActiveMatchIntoView(): Promise<void> {
+    const intent = ++this.scrollIntent;
     await this.updateComplete;
+    if (!this.isConnected || intent !== this.scrollIntent) return;
     const el = this.renderRoot.querySelector('[data-active]');
     const body = this.scrollRegionBody;
     if (body) body.style.scrollBehavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
@@ -1398,7 +1413,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (this.treeSource !== undefined) return this.renderSource();
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
-      lyraLocaleCatalogVersion(this.effectiveLocale), this.explicitRefresh, this.effectiveMaxNodes];
+      lyraLocaleCatalogVersion(this.effectiveLocale), this.renderMessageLocale,
+      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes];
     let memo = this.treeMemo;
     if (!memo || deps.some((value, index) => value !== memo!.deps[index])) {
       const budget: RenderBudget = { remaining: this.effectiveMaxNodes, truncated: false };
@@ -1408,12 +1424,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       this.treeMemo = memo;
     }
     const { tree, limited } = memo;
+    const maxHeight = sanitizeCssLength(this.maxHeight);
     return html`
       <div
         part="base"
-        style=${styleMap(sanitizeCssLength(this.maxHeight) ? {
-              '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)!,
-            } : {})}
+        style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}
       >
         ${this.copyable
           ? html`<div part="toolbar">

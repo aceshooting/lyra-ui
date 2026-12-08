@@ -1,7 +1,8 @@
 import { sinkTexts } from '../../../../test/announcements.js';
 import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-mind-map.js';
-import type { LyraMindMap, LyraTopic } from '../../lr-mind-map.js';
+import type { LyraMindMap, LyraTopic, MindMapSource } from '../../lr-mind-map.js';
+import type { LyraHierarchyRow } from '../../../data-sources.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -1755,5 +1756,66 @@ describe('lr-mind-map style-src CSP', () => {
     const transforms = [...el.shadowRoot!.querySelectorAll<SVGGElement>('[part="node"]')].map((node) => node.style.transform);
     expect(transforms.length).to.be.greaterThan(1);
     expect(transforms.every((transform) => /^translate\([-\d.]+px, [-\d.]+px\)$/.test(transform))).to.equal(true);
+  });
+});
+
+describe('announcements, notices and server rendering', () => {
+  it('announces a collapsed topic\'s real subtopic count and an expansion whose children are sampled out', async () => {
+    const leaves = Array.from({ length: 1000 }, (_, i) => ({ id: `l${i}`, label: `Leaf ${i}` }));
+    const tree: LyraTopic[] = [{ id: 'r', label: 'Root', children: [leaves[0]!, { id: 'p', label: 'Parent', children: [{ id: 'c', label: 'Child' }] }, ...leaves.slice(1)] }];
+    const el = (await fixture(html`<lr-mind-map .topics=${tree}></lr-mind-map>`)) as LyraMindMap;
+    const svg = el.shadowRoot!.querySelector('[part="svg"]')!;
+    const live = () => el.shadowRoot!.querySelector('[part="live-region"]')!.textContent!.trim();
+    const press = async (key: string) => {
+      svg.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await el.updateComplete;
+    };
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(live()).to.equal('Parent, level 2, 1 subtopics');
+    await press('ArrowDown');
+    expect(el.shadowRoot!.querySelector('[part="node"][data-id="c"]') === null, 'the child is sampled out').to.equal(true);
+    expect(live()).to.equal('Parent expanded');
+  });
+
+  it('presents both limit notices as quiet wrapped notes and lets the host shrink', async () => {
+    const leaves = Array.from({ length: 600 }, (_, i) => ({ id: `l${i}`, label: `Leaf ${i}` }));
+    const el = (await fixture(html`<lr-mind-map style="--lr-space-xs: 7px;" .topics=${[{ id: 'r', label: 'Root', children: leaves }]}></lr-mind-map>`)) as LyraMindMap;
+    const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+    expect(getComputedStyle(limit).marginBlockStart).to.equal('7px');
+    expect(getComputedStyle(limit).overflowWrap).to.equal('break-word');
+    expect(getComputedStyle(el).maxInlineSize).to.equal('100%');
+  });
+
+  it('falls back to the default ring gap where a server DOM has no document or style', async () => {
+    const el = document.createElement('lr-mind-map') as LyraMindMap;
+    Object.defineProperty(el, 'ownerDocument', { value: undefined, configurable: true });
+    Object.defineProperty(el, 'style', { value: undefined, configurable: true });
+    expect((el as unknown as { ringGapPx(): number }).ringGapPx()).to.equal(96);
+  });
+});
+
+describe('tree source diagram', () => {
+  const topicSource = (count = 12): MindMapSource => {
+    const row = (i: number): LyraHierarchyRow<LyraTopic> => ({
+      key: `n${i}`, value: { id: `n${i}`, label: `Topic ${i}` }, parentKey: i ? 'n0' : null, level: i ? 2 : 1,
+      position: i || 1, setSize: i ? count - 1 : 1, childCount: i ? 0 : count - 1, expanded: i === 0, selected: false,
+    });
+    return { revision: 1, project: async () => ({ state: 's', total: count, rows: {
+      count, keyAt: (i: number) => `n${i}`, indexOfKey: (key: string | number) => Number(String(key).slice(1)), itemAt: row,
+    } }) };
+  };
+  const diagramNodes = (el: LyraMindMap) => el.shadowRoot!.querySelectorAll<SVGElement>('[part="source-diagram"] [part="node"]');
+
+  it('seeds a fresh keyboard cursor after switching from topics to a tree source', async () => {
+    const el = (await fixture(html`<lr-mind-map .topics=${topics}></lr-mind-map>`)) as LyraMindMap;
+    await focusByKeyboard(el.shadowRoot!.querySelector<SVGSVGElement>('[part="svg"]')!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="focus-ring"]') !== null).to.equal(true);
+    el.treeSource = topicSource();
+    await waitUntil(() => diagramNodes(el).length > 0, 'source diagram rendered', { timeout: 3000 });
+    await focusByKeyboard(el.shadowRoot!.querySelector<SVGSVGElement>('[part="source-diagram"] [part="svg"]')!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="source-diagram"] [part="focus-ring"]') !== null).to.equal(true);
   });
 });

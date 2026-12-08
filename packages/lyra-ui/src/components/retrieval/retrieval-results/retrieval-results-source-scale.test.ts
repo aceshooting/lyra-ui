@@ -387,8 +387,70 @@ it('announces when the 10000-row selection limit refuses another row', async () 
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .selectedChunkIds=${selected} .dataSource=${source()}></lr-retrieval-results>`);
   const control = await checkbox(el, 'c0');
   await waitUntil(() => el.shadowRoot!.querySelector('[part="source-selection-status"]') === null);
-  control.click();
-  const polite = () => document.querySelector('[data-lr-live-region="polite"]')!.lastElementChild?.textContent;
-  await waitUntil(() => polite() === 'You can select at most 10,000 results.');
-  expect(el.selectedChunkIds.length).to.equal(10000);
+  const seam = el as unknown as { localize(key: string, fallback?: unknown, values?: Record<string, unknown>): string };
+  const localize = seam.localize.bind(el);
+  const limitValues: Record<string, unknown>[] = [];
+  seam.localize = (key, fallback, values) => {
+    if (key === 'retrievalResultsSelectionLimit' && values) limitValues.push(values);
+    return localize(key, fallback, values);
+  };
+  let events = 0;
+  el.addEventListener('lr-selection-change', () => events++);
+  const ids = el.selectedChunkIds;
+  try {
+    control.click();
+    const polite = () => document.querySelector('[data-lr-live-region="polite"]')!.lastElementChild?.textContent;
+    await waitUntil(() => polite() === 'You can select at most 10,000 results.');
+    await el.updateComplete;
+    const virtual = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    await virtual.updateComplete;
+    await nextFrame();
+    // A refused toggle changes nothing: no new selection, no event, and the box returns unchecked.
+    expect(el.selectedChunkIds === ids).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="source-selection-status"]') === null).to.equal(true);
+    expect(events).to.equal(0);
+    expect(control.checked).to.equal(false);
+    expect(limitValues.map((values) => values['pluralCount'])).to.deep.equal([10000]);
+  } finally {
+    delete (seam as { localize?: unknown }).localize;
+  }
+});
+
+it('resolves a pruned source selection once, without a second selection pass', async () => {
+  const provider = source();
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
+  await list(el, 'c0');
+  const controller = (el as unknown as { sourcePages: { selectionVersion: number } }).sourcePages;
+  const before = controller.selectionVersion;
+  el.selectedChunkIds = ['c1', 'c1', '  '];
+  await waitUntil(() => el.selectedChunkIds.length === 1 && el.shadowRoot!.querySelector('[part="source-selection-status"]') === null);
+  await el.updateComplete;
+  expect(el.selectedChunkIds).to.deep.equal(['c1']);
+  expect(controller.selectionVersion - before).to.equal(1);
+});
+
+it('keeps updating when the provider revision getter starts throwing', async () => {
+  let revoked = false;
+  const provider = source();
+  Object.defineProperty(provider, 'revision', { get: () => { if (revoked) throw new Error('revoked'); return 1; } });
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
+  await list(el, 'c0');
+  revoked = true;
+  el.selectedChunkIds = ['c1'];
+  el.activeChunkId = 'c2';
+  let failure: unknown;
+  try { await el.updateComplete; } catch (error) { failure = error; }
+  expect(failure === undefined).to.equal(true);
+});
+
+it('fails a provider page closed when an optional field is accessor-backed', async () => {
+  const provider = source();
+  provider.query = async () => {
+    const row = entry(0);
+    Object.defineProperty(row.value, 'metadata', { enumerable: true, get: () => ({ secret: true }) });
+    return { total: 1, rows: [row] };
+  };
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="source-retry"]') !== null);
+  expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
 });

@@ -31,9 +31,12 @@ describe('lr-popover trigger="hover-card"', () => {
     trigger.addEventListener('click', (event) => { clicks++; event.preventDefault(); });
     expect(el.trigger).to.equal('hover-card');
     expect(ariaOf(trigger)).to.deep.equal([]);
+    const shown = oneEvent(el, 'lr-after-show');
     enter(trigger);
     await waitUntil(() => el.open, 'hovering opens the card');
     expect(ariaOf(trigger)).to.deep.equal([]);
+    // Audit the settled card: mid fade-in, axe blends the content colours with the popup opacity.
+    await shown;
     await expect(el).to.be.accessible();
     const hidden = oneEvent(el, 'lr-after-hide');
     trigger.click();

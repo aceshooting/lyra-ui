@@ -1,4 +1,4 @@
-import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -34,7 +34,7 @@ export const styles = css`
     ${iconHitTarget}
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   button[part~='item']:hover {
     background: var(--lr-graph-legend-item-hover-bg, ${hoverFill('transparent')});
@@ -73,7 +73,9 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
   }
   [part='limit'] {
-    margin: var(--lr-space-xs) 0 0;
+    margin: 0;
+    margin-block-start: var(--lr-space-xs);
+    overflow-wrap: break-word;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }

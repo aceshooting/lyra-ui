@@ -1,10 +1,8 @@
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import {
-  composedAccessibilityText,
-  isAccessibilitySubtreeExcluded,
-} from '../../../internal/accessibility-visibility.js';
+import { isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
+import { HostGroupRole, slottedActionLabel } from '../../../internal/slotted-action-label.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -55,48 +53,6 @@ export interface LyraChipEventMap {
   'lr-chip-toggle-request': CustomEvent<ChipSelectDetail>;
   /** Non-cancelable notification after the toggle commits a new `selected` state. */
   'lr-chip-change': CustomEvent<ChipSelectDetail>;
-}
-
-function sourceParent(node: Node): Element | null {
-  if (node.parentElement) return node.parentElement;
-  const root = node.getRootNode() as Document | ShadowRoot;
-  return 'host' in root ? root.host : null;
-}
-
-function isClosedSourceDetailsBranch(
-  details: Element,
-  branch: Element | null
-): boolean {
-  if (
-    details.localName !== 'details' ||
-    details.hasAttribute('open') ||
-    branch === null
-  )
-    return false;
-  return (
-    Array.from(details.children).find(
-      (child) => child.localName === 'summary'
-    ) !== branch
-  );
-}
-
-function isSourceLabelAvailable(node: Node): boolean {
-  const target = node.nodeType === 1 ? (node as Element) : sourceParent(node);
-  if (!target?.isConnected) return false;
-  let branch: Element | null = target;
-  let current = sourceParent(target);
-  if (isAccessibilitySubtreeExcluded(target)) return false;
-  while (current) {
-    if (
-      isAccessibilitySubtreeExcluded(current) ||
-      isClosedSourceDetailsBranch(current, branch)
-    ) {
-      return false;
-    }
-    branch = current;
-    current = sourceParent(current);
-  }
-  return true;
 }
 
 /**
@@ -180,8 +136,8 @@ function isSourceLabelAvailable(node: Node): boolean {
  * private default to that step's font size; an inherited or direct public value still wins.
  * @cssprop [--lr-chip-gap=var(--lr-space-xs)] - Gap between the icon, label, and remove button.
  * Each `size` changes its private default to that step's gap.
- * @cssprop [--lr-chip-radius=var(--lr-radius)] - Corner radius of the pill and of the remove
- * button, kept in sync so retuning one retunes both. `pill` changes its private default to
+ * @cssprop [--lr-chip-radius=var(--lr-radius)] - Corner radius of the pill and of its remove and
+ * toggle buttons, kept in sync so retuning one retunes them all. `pill` changes its private default to
  * `var(--lr-radius-pill)`. Does not vary by `size` tier.
  * @cssprop [--lr-chip-remove-hover-bg=color-mix(in srgb, currentColor 16%, transparent)] -
  *   Background of the remove button on hover; the pressed fill mixes from it. Mirrors
@@ -286,9 +242,10 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
    *  `removable` owns the chip's action. */
   @property({ type: Boolean, reflect: true }) toggleable = false;
 
-  /** Opaque consumer bookkeeping value — never read, validated, or rendered
-   *  by this component itself, only ever echoed back verbatim (including
-   *  `undefined` if never set) in `lr-remove`'s detail. */
+  /** Opaque consumer bookkeeping value — never validated or rendered by this component itself,
+   *  only echoed back verbatim (including `undefined` if never set) in the `lr-remove`,
+   *  `lr-chip-toggle-request` and `lr-chip-change` details. A `<lr-chip-group>` with a `selection`
+   *  mode reads it to decide which chips it presses. */
   @property() value?: string;
 
   /** Wraps a long label onto multiple lines instead of ellipsis-truncating it to one, matching
@@ -309,7 +266,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   );
   private labelObservationReady = false;
   private pendingInitialLabelObservation?: object;
-  private managedActionGroupRole = false;
+  private readonly actionGroupRole = new HostGroupRole(this);
   private pendingControlFocusRepair?: ComposedFocusRepairSnapshot;
   private readonly onLabelSlotChange = (event: Event): void => {
     const target = event.target as Element | null;
@@ -324,17 +281,19 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     this.addEventListener('slotchange', this.onLabelSlotChange);
     if (this.hasUpdated) this.labelObservationReady = true;
     this.syncLabelObservation();
-    const sampleBrowserState = (): void => {
-      if (this.tracksActionLabel) this.recomputeLabelText(true, true);
-    };
-    if (this.hasUpdated) {
-      sampleBrowserState();
-      this.ownerDocument.defaultView?.queueMicrotask(() => {
-        if (this.isConnected && this.tracksActionLabel)
-          this.recomputeLabelText();
-      });
-    } else this.seedFirstRenderState(sampleBrowserState);
+    // The first mount seeds from willUpdate(), once a parent or binding has set the chip's mode.
+    if (!this.hasUpdated) return;
+    this.sampleLabelBeforeLayout();
+    this.ownerDocument.defaultView?.queueMicrotask(() => {
+      if (this.isConnected && this.tracksActionLabel)
+        this.recomputeLabelText();
+    });
   }
+
+  /** Samples the action label from light DOM before layout: a first render or a reconnect. */
+  private readonly sampleLabelBeforeLayout = (): void => {
+    if (this.tracksActionLabel) this.recomputeLabelText(true, true);
+  };
 
   private get tracksActionLabel(): boolean {
     return this.toggleable || this.removable;
@@ -368,7 +327,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   override disconnectedCallback(): void {
     this.pendingInitialLabelObservation = undefined;
     this.removeEventListener('slotchange', this.onLabelSlotChange);
-    this.releaseHostActionRole();
+    this.actionGroupRole.release();
     this.pendingControlFocusRepair = undefined;
     super.disconnectedCallback();
   }
@@ -380,13 +339,13 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   // Only the default slot's own content counts toward the remove/toggle button's accessible name --
   // text incidentally living inside the (decorative) `start`/`end` slots shouldn't leak into
-  // "Remove {text}", which is what the node selection below is for. The extraction itself is the
-  // library's shared `composedAccessibleVisibleText()`: it walks slots, honors hidden/inert/
-  // `aria-hidden`/CSS-hidden branches, and counts only Text and Element nodes. That last part
-  // matters here: when a consumer interpolates the label via a lit-html expression
-  // (`html\`<lr-chip>${label}</lr-chip>\``, the ordinary way a data-driven label gets bound) rather
-  // than a static string, lit-html inserts a marker Comment node alongside the Text node in the
-  // light DOM, and that comment's own (non-empty) data is internal bookkeeping, not label content.
+  // "Remove {text}", which is what the node selection below is for. When a consumer interpolates
+  // the label via a lit-html expression rather than a static string, lit-html inserts a marker
+  // Comment node beside the Text node, and the shared extraction counts only Text and Element
+  // nodes. Toggle mode makes projected label content inert because the sibling button owns the
+  // interaction, so only that internal `label` fence is ignored when deriving the button's name.
+  // A reconnect sample can precede layout in the new owner realm; it still honors authored
+  // hidden/inert/ARIA state and is replaced by the ordinary rendered sample on slotchange.
   private computeLabelText(preferLightDom = false): string {
     const renderRoot = this.renderRoot as ParentNode | undefined;
     const slot = renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
@@ -394,38 +353,10 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
       this as unknown as { childNodes?: NodeListOf<ChildNode> }
     ).childNodes;
     const assigned = slot?.assignedNodes({ flatten: true }) ?? [];
-    const direct = Array.from(lightDomNodes ?? []).filter(
-      (node) =>
-        node.nodeType !== 1 ||
-        ((node as Element).getAttribute('slot') ?? '') === ''
-    );
-    const nodes = !preferLightDom && assigned.length > 0 ? assigned : direct;
-    return nodes
-      .map((node) =>
-        composedAccessibilityText(node, {
-          ancestorBoundary: this,
-          // Toggle mode makes projected label content inert because the sibling button owns the
-          // interaction. Ignore only that internal fence when deriving the button's own name.
-          isSubtreeExcluded: (element) =>
-            element.getRootNode() === this.renderRoot &&
-            element.getAttribute('part')?.split(/\s+/).includes('label')
-              ? false
-              : isAccessibilitySubtreeExcluded(element),
-          // A reconnect sample can precede layout in the new owner realm. It still honors authored
-          // hidden/inert/ARIA state and is replaced by the ordinary rendered sample on slotchange.
-          requireRendered: preferLightDom
-            ? false
-            : node.nodeType !== 1 || (node as Element).localName !== 'slot',
-          shouldPruneNode: (candidate) =>
-            !this.contains(candidate) && !isSourceLabelAvailable(candidate),
-          // The remove action's name must survive the chip sitting inside a closed popup or any
-          // other visibility-hidden container; authored hidden branches still prune above.
-          ignoreInheritedVisibility: true,
-        })
-      )
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const nodes = !preferLightDom && assigned.length > 0
+      ? assigned
+      : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);
+    return slottedActionLabel(this, renderRoot, nodes, 'label', preferLightDom);
   }
 
   private recomputeLabelText(request = true, preferLightDom = false): void {
@@ -452,7 +383,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   }
 
   private onRemoveClick = (): void => {
-    if (this.disabled) return;
+    if (!this.removable || this.disabled) return;
     const repair = captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
     this.emit('lr-remove', { value: this.value });
     if (repair && (!this.isConnected || !this.removable))
@@ -474,7 +405,10 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     this.emit('lr-chip-change', { value, selected: !selected });
   };
 
+  /** The control the current mode owns. A same-task mode change can leave the outgoing control
+   *  rendered until the next update; it is never the target of host focus() or click(). */
   private get primaryControl(): HTMLButtonElement | null {
+    if (!this.tracksActionLabel) return null;
     return this.renderRoot?.querySelector<HTMLButtonElement>(
       this.removable ? '[part="remove-button"]' : '[part="toggle-button"]'
     ) ?? null;
@@ -485,8 +419,11 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     this.primaryControl?.focus(options);
   }
 
+  /** Blurs whichever action control holds focus, including one a same-task mode change is about
+   *  to remove. */
   override blur(): void {
-    this.primaryControl?.blur();
+    const active = this.shadowRoot?.activeElement;
+    if (active && 'blur' in active) (active as HTMLElement).blur();
   }
 
   override click(): void {
@@ -508,6 +445,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
         else this.cachedLabelText = '';
       }
     }
+    this.seedFirstRenderState(this.sampleLabelBeforeLayout);
     if (this.pendingControlFocusRepair) return;
     const oldRemovable = changed.get('removable') ?? this.removable;
     const oldToggleable = changed.get('toggleable') ?? this.toggleable;
@@ -547,20 +485,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   }
 
   private syncHostActionRole(): void {
-    const needsGroup =
-      this.tracksActionLabel && this.hasAttribute('aria-label');
-    if (needsGroup && !this.hasAttribute('role')) {
-      this.setAttribute('role', 'group');
-      this.managedActionGroupRole = true;
-    } else if (!needsGroup) {
-      this.releaseHostActionRole();
-    }
-  }
-
-  private releaseHostActionRole(): void {
-    if (this.managedActionGroupRole && this.getAttribute('role') === 'group')
-      this.removeAttribute('role');
-    this.managedActionGroupRole = false;
+    this.actionGroupRole.sync(this.tracksActionLabel && this.hasAttribute('aria-label'));
   }
 
   override render(): TemplateResult {

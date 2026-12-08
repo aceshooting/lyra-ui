@@ -1,9 +1,10 @@
 import { activeFill, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   /* Two rendering paths, one presentation. Below \`virtualize-at\` a chunk row lands in this
      component's own shadow root, where [part~='x'] matches it; above it the same row template
@@ -22,6 +23,7 @@ export const styles = css`
   lr-virtual-list::part(chunk) {
     display: flex;
     flex-direction: column;
+    min-inline-size: 0;
     gap: var(--lr-size-2px);
     padding-block: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
@@ -83,6 +85,19 @@ export const styles = css`
   lr-virtual-list::part(score-fill-danger) {
     background: var(--lr-color-danger);
   }
+  /* Forced colors repaint both background-only layers with the page background, hiding the score.
+     The track keeps an edge and the fill a system colour; after the tone rules, so it wins. */
+  @media (forced-colors: active) {
+    [part~='score-bar'],
+    lr-virtual-list::part(score-bar) {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part~='score-fill'],
+    lr-virtual-list::part(score-fill) {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
   [part~='open-button'],
   lr-virtual-list::part(open-button) {
     display: block;
@@ -96,6 +111,8 @@ export const styles = css`
     font: inherit;
     font-weight: var(--lr-font-weight-medium);
     text-align: start;
+    /* A file name or URL title is one unbreakable token; wrap it inside a narrow allocation. */
+    overflow-wrap: anywhere;
     cursor: pointer;
     ${interactiveTransition}
   }

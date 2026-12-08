@@ -443,10 +443,14 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    */
   @property() label?: string;
 
+  /** The host `aria-label` attribute, observed so a change re-renders the list's name. It is the
+   *  declared replacement for the retired `accessible-label` attribute. */
+  @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
+
   /** The list's accessible name: host `aria-label` (an explicit empty one included, a blank one
    *  ignored), then `label`, then the generated summary. */
   private listName(summary: string): string {
-    return hostAriaLabel(this) ?? normalizeLabel(this.label) ?? summary;
+    return (this.hostAccessibleLabel === null ? null : hostAriaLabel(this)) ?? normalizeLabel(this.label) ?? summary;
   }
 
   /**

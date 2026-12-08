@@ -1,4 +1,7 @@
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -110,11 +113,19 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!changed.has('items')) return;
+    const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     const active = shadowFocusTarget(this);
-    if (!active) return;
+    if (!active) {
+      // Slotted empty-state content (a reload action) leaves the flat tree once rows replace it.
+      const empty = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="empty"]');
+      const focused = empty && this.rows.length ? deepActiveElementIn(this.ownerDocument) : null;
+      if (focused && empty?.assignedElements({ flatten: true }).some((node) => composedContains(node, focused))) {
+        repairComposedFocus(this, heading);
+      }
+      return;
+    }
     const row = active.closest<HTMLElement>('[data-notification-id]');
     const item = row && this.rows.find(({ id }) => id === row.dataset['notificationId']);
-    const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
 
     if ((row && !item) || (active.hasAttribute('data-read-all') && !this.unreadCount)) {
       repairComposedFocus(active, heading);
@@ -148,6 +159,11 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     const date = epoch == null ? undefined : resolveDateSource(epoch);
     const href = safeLinkHref(item.href);
     const open = (event: MouseEvent): void => this.requestOpen(event, item.id, href);
+    // Caller titles are bounded so a long record never makes each action announce all of it, and
+    // the visible action text always leads the name (label in name) whatever a catalog does.
+    const context = boundedAccessibleContext(item.title) || item.id;
+    const openText = this.localize('open');
+    const readText = this.localize('notificationListMarkRead');
     return html`
       <li part=${item.read ? 'item' : 'item item-unread'} data-notification-id=${item.id}>
         <div class="summary">
@@ -166,20 +182,24 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
         <div class="actions">
           <lr-button data-open size="s" appearance="plain" .href=${href ?? undefined}
             .variant=${item.variant ?? 'neutral'}
-            aria-label=${this.localize('mediaCardOpenName', undefined, { name: item.title })}
-            @click=${open} @auxclick=${open} wrap>${this.localize('open')}</lr-button>
+            aria-label=${contextualActionName(openText, this.localize('mediaCardOpenName', undefined, { name: context }))}
+            @click=${open} @auxclick=${open} wrap>${openText}</lr-button>
           ${item.read ? nothing : html`
             <lr-button data-read-one size="s" appearance="plain"
-              aria-label=${this.localize('notificationListMarkReadFor', undefined, { title: item.title })}
-              @click=${() => this.requestRead(item.id)} wrap>${this.localize('notificationListMarkRead')}</lr-button>`}
+              aria-label=${contextualActionName(readText, this.localize('notificationListMarkReadFor', undefined, { title: context }))}
+              @click=${() => this.requestRead(item.id)} wrap>${readText}</lr-button>`}
         </div>
       </li>`;
   }
 
   override render(): TemplateResult {
     const label = this.label ?? this.localize('toastRegion');
+    // A host aria-label names the region; a blank visible label falls back to the localized name.
+    const name = normalizeLabel(hostAriaLabel(this)) ??
+      (normalizeLabel(label) === undefined ? this.localize('toastRegion') : undefined);
     return html`
-      <section part="base" aria-labelledby="notification-label">
+      <section part="base" aria-labelledby=${name === undefined ? 'notification-label' : nothing}
+        aria-label=${name ?? nothing}>
         <div part="header">
           <span id="notification-label" part="label" tabindex="-1">${label}</span>
           ${this.unreadCount ? html`

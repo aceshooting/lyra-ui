@@ -19,6 +19,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { applyOverlayArrow, type LyraArrowPlacement } from '../overlay/overlay-arrow.js';
 import { observeOverlayAnchorRoots } from '../../../internal/overlay-shared.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { styles } from './popup.styles.js';
 
 export type {
@@ -67,6 +68,12 @@ interface ResolvedPopupAnchor {
   /** Stable identity used to reject a stale async placement after the source has been replaced. */
   identity: object;
 }
+
+type PlainAnchorRect = { x: number; y: number; width: number; height: number };
+
+/** The resolved source before a plain rect is turned into a virtual element, so identity checks on
+ *  every scroll or resize tick do not allocate one. */
+type PopupAnchorSource = ResolvedPopupAnchor | { rect: PlainAnchorRect; identity: object };
 
 export interface LyraPopupEventMap {
   'lr-reposition': CustomEvent<{ placement: Placement }>;
@@ -220,18 +227,18 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   @property({ type: Boolean }) arrow = false;
 
   /** Where the arrow sits along the popup's edge. `anchor` tracks the anchor's centre. */
-  @property({ attribute: 'arrow-placement' }) arrowPlacement: LyraArrowPlacement = 'anchor';
+  @property({ attribute: 'arrow-placement', converter: declaredDefaultConverter('anchor') })
+  arrowPlacement: LyraArrowPlacement = 'anchor';
 
   /** Keeps the arrow this far from the popup's corners, in pixels. */
   @property({ attribute: 'arrow-padding', converter: declaredDefaultConverter(10) }) arrowPadding = 10;
 
   /**
-   * Anchor against an arbitrary rectangle rather than an element — a canvas hit, a chart datum, a
-   * text-selection range. Takes precedence over `for` and the `anchor` slot. Assign `null` to go
-   * back to element anchoring.
+   * Highest-priority anchor: an arbitrary rectangle rather than an element — a canvas hit, a chart
+   * datum, a text-selection range. Takes precedence over `anchor`, `for` and the `anchor` slot.
+   * Assign `null` to go back to element anchoring. A plain rect defaults omitted dimensions to
+   * zero, clamps negative dimensions to zero, and ignores a rect containing any non-finite field.
    */
-  /** Highest-priority anchor. A plain rect defaults omitted dimensions to zero, clamps negative
-   *  dimensions to zero, and ignores a rect containing any non-finite field. */
   @property({ attribute: false })
   virtualAnchor: VirtualAnchor | { x: number; y: number; width?: number | undefined; height?: number | undefined } | null = null;
 
@@ -257,6 +264,8 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
    *  finished playing (`settlePopupHidden()`), preserving the existing fade in the meantime. */
   @state() private popupHidden = true;
   private popupHideToken = 0;
+  /** The exit-transition wait `settlePopupHidden()` started, released when superseded. */
+  private hideSettle?: { cancel(): void };
   private placingAnchorIdentity?: object;
   private positionedAnchorIdentity?: object;
   private resolvedPlacement: Placement = 'top';
@@ -283,6 +292,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     this.positionedAnchorIdentity = undefined;
     this.setPositioned(false);
     this.popupHideToken++;
+    this.cancelHideSettle();
     this.popupHidden = true;
     super.disconnectedCallback();
   }
@@ -300,7 +310,10 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     // still sees a real box instead of a zero rect. `deferredPlace()` itself loads the positioner
     // runtime asynchronously and conceals the popup meanwhile, so this state write's own re-render
     // always lands before the actual measurement -- see anchored-overlay-runtime.ts.
-    if (changed.has('active') && this.active) this.popupHidden = false;
+    if (changed.has('active') && this.active) {
+      this.cancelHideSettle();
+      this.popupHidden = false;
+    }
     // A new anchor is likewise knowable before render: `position()`/`reposition()` runs from
     // `updated()` and clears this the moment it sees the anchor differs from the one it last placed
     // against, which flips the state after the update completed and buys a second render. Deriving
@@ -332,13 +345,25 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
    *  reopen (`this.active` true again) at either await point. */
   private async settlePopupHidden(): Promise<void> {
     const token = ++this.popupHideToken;
+    this.cancelHideSettle();
     await this.updateComplete;
     if (token !== this.popupHideToken || this.active) return;
-    await waitForTransitionSettle(this.popup, this, {
+    const settle = waitForTransitionSettle(this.popup, this, {
       reducedMotion: prefersReducedMotion(this),
-    }).finished;
+    });
+    this.hideSettle = settle;
+    await settle.finished;
+    if (this.hideSettle === settle) this.hideSettle = undefined;
     if (token !== this.popupHideToken || this.active) return;
     this.popupHidden = true;
+  }
+
+  /** Releases a superseded exit wait's listeners and safety timeout; its awaiter then sees the
+   *  newer token or the reopened state and stops. */
+  private cancelHideSettle(): void {
+    const settle = this.hideSettle;
+    this.hideSettle = undefined;
+    settle?.cancel();
   }
 
   /** Recomputes the position now. Rarely needed — the popup already tracks scroll, resize and
@@ -360,15 +385,18 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       this.setPositioned(false);
     }
     this.placingAnchorIdentity = anchor.identity;
-    const arrowPadding = Math.max(0, finiteNumber(this.arrowPadding, 0));
+    const arrowPadding = Math.max(0, finiteNumber(this.arrowPadding, 10));
     this.stopPlacing = place(anchor.target, this.popup, {
       placement: rtlAwarePlacement(this.placement, this),
-      strategy: this.strategy === 'absolute' ? 'absolute' : 'fixed',
+      // Anything other than an explicit `fixed` keeps the documented `absolute` default.
+      strategy: this.strategy === 'fixed' ? 'fixed' : 'absolute',
       offset: finiteNumber(this.distance, 0),
       skidding: finiteNumber(this.skidding, 0),
       boundary: this.boundary === 'scroll' ? undefined : [],
       flip: this.flip,
-      flipFallbackPlacements: this.parsedFlipFallbackPlacements,
+      // Fallbacks mirror under RTL like the primary placement, so `left` still means the side
+      // the author wrote relative to the inline start.
+      flipFallbackPlacements: this.parsedFlipFallbackPlacements?.map((candidate) => rtlAwarePlacement(candidate, this)),
       flipFallbackStrategy:
         this.flipFallbackStrategy === 'initial' || this.flipFallbackStrategy === 'initial-placement'
           ? 'initial-placement'
@@ -387,8 +415,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       arrowPadding,
       hoverBridge: this.hoverBridge ? this.hoverBridgeElement : undefined,
       onPlaced: ({ placement, arrow }) => {
-        const currentAnchor = this.resolveAnchor();
-        if (!this.isConnected || !this.active || currentAnchor?.identity !== anchor.identity) {
+        if (!this.isConnected || !this.active || this.resolveAnchorSource()?.identity !== anchor.identity) {
           this.setPositioned(false);
           return;
         }
@@ -445,6 +472,12 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   }
 
   private resolveAnchor(): ResolvedPopupAnchor | null {
+    const source = this.resolveAnchorSource();
+    if (!source || !('rect' in source)) return source;
+    return { target: virtualAnchorFromRect(source.rect), identity: source.identity };
+  }
+
+  private resolveAnchorSource(): PopupAnchorSource | null {
     if (this.virtualAnchor) {
       const candidate = this.virtualAnchor as VirtualAnchor;
       if (typeof candidate.getBoundingClientRect === 'function') {
@@ -455,12 +488,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       const height = rect.height ?? 0;
       if (![rect.x, rect.y, width, height].every(Number.isFinite)) return null;
       return {
-        target: virtualAnchorFromRect({
-          x: rect.x,
-          y: rect.y,
-          width: Math.max(0, width),
-          height: Math.max(0, height),
-        }),
+        rect: { x: rect.x, y: rect.y, width: Math.max(0, width), height: Math.max(0, height) },
         identity: rect,
       };
     }
@@ -470,7 +498,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
         const target = root.getElementById?.(this.anchor) ?? null;
         if (target) return { target, identity: target };
       } else if (typeof this.anchor.getBoundingClientRect === 'function') {
-        if (!this.isElementAnchor(this.anchor) || this.anchor.isConnected) {
+        if (!isElementNode(this.anchor) || this.anchor.isConnected) {
           return { target: this.anchor, identity: this.anchor };
         }
       }
@@ -485,26 +513,20 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     return target?.isConnected ? { target, identity: target } : null;
   }
 
-  private isElementAnchor(anchor: Element | VirtualAnchor): anchor is Element {
-    const candidate = anchor as Element;
-    const ElementCtor = candidate.ownerDocument?.defaultView?.Element;
-    return ElementCtor ? candidate instanceof ElementCtor : candidate.nodeType === 1;
-  }
-
   private syncAnchorIdentityObservation(): void {
     this.stopAnchorIdentityObservation?.();
     this.stopAnchorIdentityObservation = undefined;
     if (!this.isConnected || !this.active || this.virtualAnchor) return;
 
     const directAnchor =
-      this.anchor && typeof this.anchor !== 'string' && this.isElementAnchor(this.anchor)
+      this.anchor && typeof this.anchor !== 'string' && isElementNode(this.anchor)
         ? this.anchor
         : undefined;
     const observesHostRoot = typeof this.anchor === 'string' || Boolean(this.for) || Boolean(directAnchor);
     if (!observesHostRoot) return;
 
     const onIdentityChange = (): void => {
-      const nextIdentity = this.resolveAnchor()?.identity;
+      const nextIdentity = this.resolveAnchorSource()?.identity;
       const currentIdentity = this.placingAnchorIdentity ?? this.positionedAnchorIdentity;
       if (nextIdentity !== currentIdentity) this.reposition();
     };
@@ -517,7 +539,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
 
   private readonly onAnchorSlotChange = (): void => {
     if (!this.active) return;
-    const nextIdentity = this.resolveAnchor()?.identity;
+    const nextIdentity = this.resolveAnchorSource()?.identity;
     const currentIdentity = this.placingAnchorIdentity ?? this.positionedAnchorIdentity;
     if (nextIdentity !== currentIdentity) this.reposition();
   };

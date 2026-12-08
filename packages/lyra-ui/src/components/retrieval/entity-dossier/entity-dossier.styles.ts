@@ -1,8 +1,9 @@
 import { css } from 'lit';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;

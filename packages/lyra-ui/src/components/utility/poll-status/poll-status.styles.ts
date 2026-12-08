@@ -19,6 +19,8 @@ export const styles = css`
   }
   [part='countdown'] {
     min-inline-size: 0;
+    /* Fixed-width digits keep the actions from shifting as the countdown ticks. */
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   [part='indicator'] {
@@ -57,7 +59,7 @@ export const styles = css`
     color: 'inherit',
     hoverBackground: 'var(--lr-poll-status-pause-hover-bg, var(--lr-color-brand-quiet))',
     hoverColor: 'var(--lr-poll-status-pause-hover-color, var(--lr-color-brand))',
-    activeBackground: `var(--lr-poll-status-pause-active-bg, ${activeFill('var(--lr-color-brand-quiet)').cssText})`,
+    activeBackground: `var(--lr-poll-status-pause-active-bg, ${activeFill('var(--lr-poll-status-pause-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
     activeColor: 'var(--lr-poll-status-pause-active-color, var(--lr-color-brand))',
   })}
   ${iconActionStyles("[part='refresh-button']", {

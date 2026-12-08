@@ -2,7 +2,8 @@ import { accessibleName } from '../../../../test/accessible-name.js';
 import { expectValidAriaRules } from '../../../../test/aria-rules.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-memory-panel.js';
 import type { LyraMemoryPanel, LyraMemoryItem } from '../../lr-memory-panel.js';
@@ -2146,4 +2147,86 @@ it('delegates memory and nested provenance disclosures with their owning scope',
   });
   child.dispatchEvent(unrelatedLegacy);
   expect(legacy).to.deep.equal([true]);
+});
+
+describe('lr-memory-panel focus continuity and pointer paint', () => {
+  it('returns focus to the row action when a clone at the same position closes its focused confirmation', async () => {
+    const item: LyraMemoryItem = { id: 'same', text: 'Same memory' };
+    const el = (await fixture(html`<lr-memory-panel .shortTerm=${[item]}></lr-memory-panel>`)) as LyraMemoryPanel;
+    const remove = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!;
+    await focusByKeyboard(remove);
+    remove.click();
+    await settleFocus(el);
+    expect(el.shadowRoot!.activeElement?.localName).to.equal('lr-confirm-bar');
+    el.shortTerm = [{ ...item }];
+    await settleFocus(el);
+    expect(el.shadowRoot!.querySelectorAll('lr-confirm-bar').length).to.equal(0);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('remove-button');
+  });
+
+  it('returns focus to the row when a replacement at the same position drops the focused disclosure', async () => {
+    const grounded: LyraMemoryItem = { id: 'g', text: 'Grounded', provenance: { entities: [{ id: 'e1', label: 'Alex', type: 'person' }] } };
+    const el = (await fixture(html`<lr-memory-panel .shortTerm=${[grounded]}></lr-memory-panel>`)) as LyraMemoryPanel;
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-toggle"]')!);
+    el.shortTerm = [{ id: 'g', text: 'Grounded' }];
+    await settleFocus(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('item');
+  });
+
+  it('leaves focus where the user moved it while a confirmation was opening', async () => {
+    const el = (await fixture(html`<div><input aria-label="Elsewhere" /><lr-memory-panel .shortTerm=${shortTermItems}></lr-memory-panel></div>`)) as HTMLDivElement;
+    const panel = el.querySelector('lr-memory-panel') as LyraMemoryPanel;
+    const elsewhere = el.querySelector('input')!;
+    const remove = panel.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!;
+    await focusByKeyboard(remove);
+    remove.click();
+    elsewhere.focus();
+    await settleFocus(panel);
+    expect(panel.shadowRoot!.querySelectorAll('lr-confirm-bar').length).to.equal(1);
+    expect(document.activeElement === elsewhere).to.equal(true);
+  });
+
+  it('ignores navigation keys on an action that was replaced by its confirmation', async () => {
+    const el = (await fixture(html`<lr-memory-panel .shortTerm=${shortTermItems}></lr-memory-panel>`)) as LyraMemoryPanel;
+    const remove = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!;
+    remove.click();
+    await el.updateComplete;
+    expect(remove.isConnected).to.equal(false);
+    for (const key of ['ArrowLeft', 'ArrowDown']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      remove.dispatchEvent(event);
+      expect(event.defaultPrevented, key).to.equal(false);
+    }
+  });
+
+  it('wraps long headings and toggles, rings a focused root, and outlines pointer targets under forced colors', async () => {
+    const grounded: LyraMemoryItem = { id: 'g', text: 'Grounded', provenance: { entities: [{ id: 'e1', label: 'Alex', type: 'person' }] } };
+    const wrapper = (await fixture(html`<div style="inline-size: 320px"><lr-memory-panel
+      style="--lr-focus-ring-width: 3px;" .shortTerm=${[grounded]}
+      .strings=${{ memoryPanelShortTermHeading: 'W'.repeat(120) }}
+    ></lr-memory-panel></div>`)) as HTMLDivElement;
+    const el = wrapper.querySelector('lr-memory-panel') as LyraMemoryPanel;
+    expect(getComputedStyle(el).maxInlineSize).to.equal('100%');
+    const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+    expect(heading.getBoundingClientRect().width).to.be.at.most(320);
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-toggle"]')!;
+    expect(getComputedStyle(toggle).textAlign).to.equal('start');
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await focusByKeyboard(base);
+    expect(getComputedStyle(base).outlineWidth).to.equal('3px');
+    const add = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-button"]')!;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      await hoverUntilMatched(add, 'pointer did not reach the add action');
+      await waitUntil(() => getComputedStyle(add).outlineStyle === 'solid', 'hover drew no forced-colors outline');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

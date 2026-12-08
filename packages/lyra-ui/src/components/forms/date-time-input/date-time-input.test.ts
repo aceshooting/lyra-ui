@@ -383,7 +383,7 @@ it('contains internal focus and blur transfers between the date and time editors
   for (let i = 0; i < 4 && time.shadowRoot!.activeElement !== hour; i++) {
     await sendKeys({ press: 'Tab' });
   }
-  expect(time.shadowRoot!.activeElement).to.equal(hour);
+  expect(time.shadowRoot!.activeElement === hour, 'focus reaches the hour segment').to.equal(true);
   expect(events, 'moving from date to time emits no intermediate blur or focus').to.deep.equal(['focus']);
   await focusByKeyboard(outside);
   expect(events, 'leaving the field emits one blur').to.deep.equal(['focus', 'blur']);

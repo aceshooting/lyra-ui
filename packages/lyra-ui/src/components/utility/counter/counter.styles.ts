@@ -5,11 +5,15 @@ export const styles = css`
   :host {
     display: inline-flex;
     position: relative;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     font-variant-numeric: tabular-nums;
   }
 
+  /* Units wrap onto another line rather than overflowing a narrow allocation. */
   [part='base'] {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--lr-counter-gap, var(--lr-size-0-5em));
     line-height: var(--lr-line-height-compact);

@@ -5,7 +5,8 @@ export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
 import { ref } from 'lit/directives/ref.js';
 import { setGraphSourceComposition, resolveGraphSourceComposition, focusGraphSourceComposition, type GraphSourceCompositionSnapshot } from '../graph/graph-source-composition.js';
@@ -14,6 +15,9 @@ import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from '../g
 export type KnowledgeGraphExplorerSource = GraphSource;
 const EMPTY_SOURCE_NODES: readonly LyraGraphNode[] = Object.freeze([]);
 const EMPTY_SOURCE_EDGES: readonly LyraGraphEdge[] = Object.freeze([]);
+interface SourceFilter { readonly nodeTypes: readonly string[]; readonly empty: boolean; readonly invalid: boolean }
+const UNFILTERED_SOURCE: SourceFilter = Object.freeze({ nodeTypes: Object.freeze([]), empty: false, invalid: false });
+const INVALID_SOURCE_FILTER: SourceFilter = Object.freeze({ nodeTypes: Object.freeze([]), empty: true, invalid: true });
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -23,7 +27,7 @@ import { property, state, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { findSourceRow } from '../../../internal/source-row.js';
-import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -74,15 +78,9 @@ import { LYRA_DEFAULT_loading, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSear
 /** Search results rendered at once; the match count still covers every match. */
 const SEARCH_RESULT_LIMIT = 50;
 
-function isElementNode(value: EventTarget): value is Element {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<Element> & { nodeType?: unknown };
-  return (
-    candidate.nodeType === 1 &&
-    typeof candidate.matches === 'function' &&
-    typeof candidate.getBoundingClientRect === 'function'
-  );
-}
+/** The dimming projection while a provider owns the scene: one shared value keeps the graph's
+ *  dimming bindings referentially stable. */
+const EMPTY_DIMMING: { readonly nodes: string[]; readonly links: string[] } = Object.freeze({ nodes: [], links: [] });
 
 /** Extra `LyraEntity` fields a plain `LyraGraphNode` doesn't carry -- merged in by node id to build
  *  the entity shown in the details popover and neighbor rows. A node with no entry here still
@@ -288,7 +286,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @csspart base - The root wrapper. It owns `role="group"` and the fallback name unless a
  *   non-empty host `aria-label` makes the host the sole overall owner.
  * @csspart toolbar - The row wrapping the search input and the type-filter legend.
- * @csspart search - The composed `lr-entity-card` search `lr-input`.
+ * @csspart search - The toolbar's search `lr-input`.
  * @csspart legend - The composed `lr-graph-legend`.
  * @csspart search-results - The search-match list, only rendered while `query` is non-empty: at most
  *   50 rows sharing one tab stop (ArrowUp/ArrowDown/Home/End); the announced count covers every match.
@@ -368,6 +366,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private sourceEpoch = 0;
   private sourceSearchVersion = 0;
   private sourceSearchIntent?: { readonly query: string; readonly version: number; readonly epoch: number };
+  private pendingSourceSearchInput = false;
   private sourceAssigned = false;
   private sourceClosing = false;
   private sourceChildBinding?: readonly unknown[];
@@ -379,7 +378,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   /** Full graph provider, passed unchanged to the child graph. Same-source assignment and
    * requestUpdate() refresh it. Unset restores legacy arrays. Controlled source selection is
    * resolved without moving the page or opening details; user activation opens details.
-   * When hiddenTypes is used, at most500 nodeTypes (2,000,000 total ID units) must declare the provider's complete type catalog.
+   * When hiddenTypes is used, at most 500 nodeTypes (2,000,000 total ID units) must declare the provider's complete type catalog.
    * Unfiltered navigation includes provider types outside that catalog. */
   @property({ attribute: false, noAccessor: true, hasChanged: () => true })
   get graphSource(): KnowledgeGraphExplorerSource | undefined { return this._graphSource; }
@@ -404,20 +403,30 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   set sourcePageSize(value: number) {
     const old = this._sourcePageSize; this._sourcePageSize = value;
     if (!Object.is(old, value)) this.sourcePage = 0;
-    const size = finiteInteger(value, 100, 1, 500);
+    const size = normalizeSourcePageSize(value);
     if (this.sourceChild && this.sourceChild.sourcePageSize !== size) this.sourceChild.sourcePageSize = size;
     this.requestUpdate('sourcePageSize', old);
   }
   /** Exact active filtered node/edge total, distinct from full-source graph totals. */
   get sourceTotal(): number | null { return this.graphSource === undefined || this.sourceFilter.invalid ? null : this.sourceFilter.empty ? 0 : this.sourceChild?.graphSource === this.graphSource ? this.sourceChild.sourceTotal : null; }
-  private get sourceFilter(): { readonly nodeTypes: readonly string[]; readonly empty: boolean; readonly invalid: boolean } {
+  private sourceFilterMemo?: readonly [readonly LyraNodeTypeStyle[], readonly string[], SourceFilter];
+  /** Memoized on the type catalog and the canonical hidden types, the two inputs it reads. */
+  private get sourceFilter(): SourceFilter {
     const hidden = this.canonicalHiddenTypes;
-    if (!hidden.length) return { nodeTypes: [], empty: false, invalid: false };
+    if (!hidden.length) return UNFILTERED_SOURCE;
+    const memo = this.sourceFilterMemo;
+    if (memo?.[0] === this.nodeTypes && memo[1] === hidden) return memo[2];
     const catalog = canonicalIdentityList(this.nodeTypes.map(type => type.id));
     let units = 0;
-    if (catalog.length > 500 || catalog.some(type => type.length > 65_536 || (units += type.length) > 2_000_000)) return { nodeTypes: [], empty: true, invalid: true };
-    const types = catalog.filter(type => !hidden.includes(type));
-    return { nodeTypes: types, empty: types.length === 0, invalid: false };
+    let filter: SourceFilter;
+    if (catalog.length > 500 || catalog.some(type => type.length > 65_536 || (units += type.length) > 2_000_000)) filter = INVALID_SOURCE_FILTER;
+    else {
+      const hiddenSet = this.hiddenTypeSet;
+      const types = catalog.filter(type => !hiddenSet.has(type));
+      filter = Object.freeze({ nodeTypes: types, empty: types.length === 0, invalid: false });
+    }
+    this.sourceFilterMemo = [this.nodeTypes, hidden, filter];
+    return filter;
   }
   private sourceCurrent(): () => boolean {
     const source = this.graphSource, epoch = this.sourceEpoch, generation = this.activationGeneration, owner = this.ownerDocument;
@@ -497,7 +506,14 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       this.internalSelectionAssignment = undefined; this.invalidateActivation();
       if (this.sourceChild?.graphSource !== undefined) this.sourceChild.graphSource = undefined;
     }
-    if (name === 'query') { this.sourceSearchVersion = (this.sourceSearchVersion ?? 0) + 1; this.sourceSearchIntent = undefined; }
+    if (name === 'query') {
+      const fromUserInput = this.pendingSourceSearchInput;
+      this.pendingSourceSearchInput = false;
+      this.sourceSearchVersion = (this.sourceSearchVersion ?? 0) + 1;
+      this.sourceSearchIntent = fromUserInput && this.graphSource !== undefined
+        ? { query: this.query, version: this.sourceSearchVersion, epoch: this.sourceEpoch }
+        : undefined;
+    }
     if (this.graphSource !== undefined && (name === 'hiddenTypes' || name === 'nodeTypes' || (name === 'selectedNodeId' && !this.sourceAssigned))) {
       this.invalidateActivation(); this.sourceInspect = undefined; this.closeSourceDetails();
       if (name === 'selectedNodeId') { this.sourceEntity = undefined; this.internalSelectionAssignment = undefined; }
@@ -722,39 +738,51 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     return canonicalIdentityList(this.hiddenTypes);
   }
 
+  private hiddenTypeSetMemo?: readonly [readonly string[], ReadonlySet<string>];
+  /** Constant-time hidden-type membership, rebuilt only when the canonical hidden list changes. */
+  private get hiddenTypeSet(): ReadonlySet<string> {
+    const hidden = this.canonicalHiddenTypes;
+    if (this.hiddenTypeSetMemo?.[0] !== hidden) this.hiddenTypeSetMemo = [hidden, new Set(hidden)];
+    return this.hiddenTypeSetMemo[1];
+  }
+
   private optionalRequest = '';
   private detailsReady = false;
   private optionalGeneration = 0;
   private optionalPending?: Promise<void>;
   private pathReady = false;
-  private optionalFailed = false;
+  /** Only the path strip's own registration failure relabels the path status. */
+  private pathFailed = false;
   private async loadOptionalPath(): Promise<void> {
     await import('../../lr-path-strip.js');
   }
   private ensureOptionalChildren(): void {
     const path = this.path.length > 0;
-    const details = this.graphSource !== undefined ? !!this.sourceEntity : !!this.selectedNodeId;
+    // Called after selection normalization, so a blank or unknown legacy id never loads details.
+    const details = this.graphSource !== undefined
+      ? !!this.sourceEntity
+      : !!this.selectedNodeId && this.nodeById.has(this.selectedNodeId);
     const request = `${path}:${details}`;
     if (request === this.optionalRequest) return;
     this.optionalRequest = request;
     const generation = ++this.optionalGeneration;
     this.optionalPending = undefined;
-    this.optionalFailed = false;
+    this.pathFailed = false;
     if ((!path || this.pathReady) && (!details || this.detailsReady)) return;
     if (this.hasUpdated) this.announcements.announcePolite(this.localize('loading'));
+    const settled = (load: Promise<unknown>): Promise<boolean> => load.then(() => true, () => false);
     const pending = Promise.all([
-      path && !this.pathReady && this.loadOptionalPath(),
-      details && !this.detailsReady && import('../../lr-entity-card.js'),
-      details && !this.detailsReady && import('../../lr-neighbor-list.js'),
+      path && !this.pathReady ? settled(this.loadOptionalPath()) : true,
+      details && !this.detailsReady
+        ? settled(Promise.all([import('../../lr-entity-card.js'), import('../../lr-neighbor-list.js')]))
+        : true,
     ])
-      .then(() => {
+      .then(([pathLoaded, detailsLoaded]) => {
         if (!this.isConnected || generation !== this.optionalGeneration) return;
-        this.pathReady ||= path;
-        this.detailsReady ||= details;
-      }, () => {
-        if (!this.isConnected || generation !== this.optionalGeneration) return;
-        this.optionalFailed = true;
-        this.announcements.announcePolite(this.localize('statusError'));
+        this.pathReady ||= path && pathLoaded;
+        this.detailsReady ||= details && detailsLoaded;
+        this.pathFailed = path && !pathLoaded;
+        if (!pathLoaded || !detailsLoaded) this.announcements.announcePolite(this.localize('statusError'));
       }).then(() => {
         if (!this.isConnected || generation !== this.optionalGeneration) return;
         this.optionalPending = undefined;
@@ -765,9 +793,16 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   protected override async getUpdateComplete(): Promise<boolean> {
     const complete = await super.getUpdateComplete();
     const pending = this.optionalPending;
-    if (!pending) return complete;
-    await pending;
-    return this.getUpdateComplete();
+    if (pending) {
+      await pending;
+      return this.getUpdateComplete();
+    }
+    const selector = `${tag('path-strip')}, ${tag('entity-card')}, ${tag('neighbor-list')}`;
+    const children = this.renderRoot?.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(selector);
+    if (children && children.length > 0) {
+      await Promise.all(Array.from(children, (child) => child.updateComplete));
+    }
+    return complete;
   }
 
   override connectedCallback(): void {
@@ -777,12 +812,13 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // A new query starts its result list's single tab stop at the first match.
+    if (changed.has('query')) this.activeResult = 0;
     if (this.hasUpdated && (changed.has('nodes') || changed.has('edges'))) {
       const messages = this.inputLimitMessages((['nodes', 'edges'] as const).filter(property => changed.has(property)));
       if (messages.length) this.announcements.announcePolite(messages.join(' '));
     }
-    this.ensureOptionalChildren();
-    if (this.graphSource !== undefined) return;
+    if (this.graphSource !== undefined) { this.ensureOptionalChildren(); return; }
     // Normalize a blank selection before rendering; assigning it from updated() would render twice.
     if (changed.has('selectedNodeId') && this.selectedNodeId !== null && !isNonBlankIdentity(this.selectedNodeId))
       this.selectedNodeId = null;
@@ -805,6 +841,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       this.setInternalSelectedNodeId(null);
       if (this.popoverEl) this.popoverEl.open = false;
     }
+    this.ensureOptionalChildren();
     // A preset query needs no announcement on mount.
     if (
       this.hasUpdated &&
@@ -1003,20 +1040,23 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     );
     const linksByNodeId = new Map<string, LyraGraphEdge[]>();
     const degrees = new Map<string, number>();
+    const add = (id: string, link: LyraGraphEdge): void => {
+      const adjacent = linksByNodeId.get(id);
+      if (adjacent) adjacent.push(link);
+      else linksByNodeId.set(id, [link]);
+      degrees.set(id, (degrees.get(id) ?? 0) + 1);
+    };
     for (const link of model.links) {
-      for (const id of new Set([link.source, link.target])) {
-        const adjacent = linksByNodeId.get(id);
-        if (adjacent) adjacent.push(link);
-        else linksByNodeId.set(id, [link]);
-        degrees.set(id, (degrees.get(id) ?? 0) + 1);
-      }
+      // A self-loop counts once for its node.
+      add(link.source, link);
+      if (link.target !== link.source) add(link.target, link);
     }
     this.linksByNodeId = linksByNodeId;
     this.degreeByNodeId = degrees;
   }
 
   private isVisibleGraphNode(node: LyraGraphNode): boolean {
-    return node.type == null || !this.canonicalHiddenTypes.includes(node.type);
+    return node.type == null || !this.hiddenTypeSet.has(node.type);
   }
 
   private isVisibleNode(id: string): boolean {
@@ -1151,8 +1191,8 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
    *  selection/hover state this component owns into `lr-graph`'s existing `dimmedNodeIds` contract
    *  instead of introducing a parallel highlighting mechanism. */
   private dimmingMemo?: { key: readonly unknown[]; nodes: string[]; links: string[] };
-  private dimmingProjection(): { nodes: string[]; links: string[] } {
-    if (this.graphSource !== undefined) return { nodes: [], links: [] };
+  private dimmingProjection(): { readonly nodes: string[]; readonly links: string[] } {
+    if (this.graphSource !== undefined) return EMPTY_DIMMING;
     const model = this.graphModel;
     const matches = this.matchingNodes();
     const focus = matches ? null : this.selectedNodeId ?? (this.highlight === 'hover' ? this.hoveredNodeId : null);
@@ -1228,11 +1268,16 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     event.stopPropagation();
     const value = event.detail.value;
     if (this.query === value) return;
-    this.query = value;
     if (this.graphSource !== undefined) {
-      this.sourceSearchIntent = { query: value, version: this.sourceSearchVersion, epoch: this.sourceEpoch };
+      this.pendingSourceSearchInput = true;
+      try {
+        this.query = value;
+      } finally {
+        this.pendingSourceSearchInput = false;
+      }
       return;
     }
+    this.query = value;
     this.emit('lr-search-change', {
       query: value,
       matchCount: this.matchingNodes()?.length ?? 0,
@@ -1438,11 +1483,19 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       ...this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="search-result"] button'),
     ];
     const index = buttons.indexOf(event.target as HTMLButtonElement);
-    const next = ({ ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[event.key];
-    if (index < 0 || next === undefined) return;
+    if (index < 0) return;
+    const next = resolveListMove(event, {
+      count: buttons.length,
+      current: index,
+      orientation: 'vertical',
+      wrap: false,
+      clamp: true,
+      isAvailable: (i) => isRovingTargetAvailable(buttons[i]!),
+    });
+    if (next === null) return;
     event.preventDefault();
-    this.activeResult = Math.max(0, Math.min(buttons.length - 1, next));
-    buttons[this.activeResult]!.focus();
+    this.activeResult = next;
+    buttons[next]?.focus();
   };
 
   private onPopoverHide = (): void => {
@@ -1454,12 +1507,15 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     this.setInternalSelectedNodeId(null);
   };
 
+  /** Legacy `nodes`/`edges` admission notices; a provider owns the scene, so source mode has none. */
   private inputLimitMessages(properties: readonly ('nodes' | 'edges')[] = ['nodes', 'edges']): string[] {
     const messages: string[] = [];
-    const format = getNumberFormat(this.effectiveLocale);
+    if (this.graphSource !== undefined) return messages;
     for (const property of properties) {
       const loss = publicCollectionTruncation(this, property);
-      if (loss) messages.push(this.localize(property === 'nodes' ? 'graphNodeLimit' : 'graphEdgeLimit', undefined, {
+      if (!loss) continue;
+      const format = getNumberFormat(this.effectiveLocale);
+      messages.push(this.localize(property === 'nodes' ? 'graphNodeLimit' : 'graphEdgeLimit', undefined, {
         shown: format.format(loss.retained), total: format.format(loss.source),
       }));
     }
@@ -1474,6 +1530,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     const groupRole = retrievalSemanticRole(this, 'group');
     const matches = this.matchingNodes();
     const detailsLimit = publicCollectionTruncation(this, 'entityDetails');
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     const model = this.graphModel;
     const pinnedNodeIds = this.canonicalPinnedNodeIds;
     const hiddenTypes = this.canonicalHiddenTypes;
@@ -1515,8 +1572,8 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
         ${this.graphSource !== undefined && sourceFilter.empty ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent()) return; this.hiddenTypes = []; this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes }); }}>${this.localize('graphExplorerClearTypes')}</button>` : nothing}
         ${this.inputLimitMessages().map(message => html`<p part="input-limit" role="note">${message}</p>`)}
         ${detailsLimit ? html`<p part="details-limit" role="note">${this.localize('graphDataListLimit', undefined, {
-          shown: getNumberFormat(this.effectiveLocale).format(detailsLimit.retained),
-          total: getNumberFormat(this.effectiveLocale).format(detailsLimit.source),
+          shown: numberFormat.format(detailsLimit.retained),
+          total: numberFormat.format(detailsLimit.source),
         })}</p>` : nothing}
         ${matches
           ? html`
@@ -1545,8 +1602,8 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                     )}
               </div>
               ${matches.length > SEARCH_RESULT_LIMIT ? html`<p part="search-limit" role="note">${this.localize('graphExplorerSearchLimit', undefined, {
-                shown: getNumberFormat(this.effectiveLocale).format(SEARCH_RESULT_LIMIT),
-                total: getNumberFormat(this.effectiveLocale).format(matches.length),
+                shown: numberFormat.format(SEARCH_RESULT_LIMIT),
+                total: numberFormat.format(matches.length),
               })}</p>` : nothing}
               <div class="sr-only" aria-hidden="true">
                 ${this.searchResultAnnouncement(matches)}
@@ -1583,7 +1640,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
               part="path"
               .path=${this.path}
             ></lr-path-strip>`
-            : html`<p part="path">${this.localize(this.optionalFailed ? 'statusError' : 'loading')}</p>`
+            : html`<p part="path">${this.localize(this.pathFailed ? 'statusError' : 'loading')}</p>`
           : nothing}
         <lr-graph
           part="graph"

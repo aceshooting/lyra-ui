@@ -9,8 +9,10 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { splitLines as splitTextLines } from '../../../internal/text-lines.js';
-import { makeScrollRegionFocusable, revealWithinScrollParent } from '../../../internal/scroll-region.js';
-import { Announcer } from '../../../internal/announcer.js';
+import { revealWithinScrollParent, trackScrollRegions } from '../../../internal/scroll-region.js';
+import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
+import { ThemeWatcher } from '../../../internal/theme-watcher.js';
+import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { advanceViewerSearchIndex, announceSearchResult, viewerSearchDetail } from '../../../internal/viewer-search.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -36,7 +38,6 @@ import type {
 } from '../../../internal/document-anchors.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget, VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../../viewers/viewer-search-limits.js';
-import { ViewerAnnouncementController } from '../../viewers/viewer-announcements.js';
 import { commonAffix, computeLineDiff, pairOpsForSplit, type LyraDiffOp, type LyraDiffSplitRow } from './diff-line-diff.js';
 import {
   loadShikiHighlighterCore,
@@ -228,10 +229,10 @@ class LyraDiffViewBase extends LyraElement<LyraDiffViewEventMap> {}
  *   `neutral`-tone `highlights` line.
  * @cssprop [--lr-diff-view-highlight-active-outline=var(--lr-color-brand)] - Outline of the line
  *   whose covering highlight is `activeHighlightId`.
- * @cssprop --lr-icon-button-bg - Resting background of the icon-only action buttons.
- * @cssprop --lr-icon-button-border - Resting border of the icon-only action buttons.
- * @cssprop --lr-icon-button-color - Resting foreground of the icon-only action buttons.
- * @cssprop --lr-icon-button-radius - Corner radius of the icon-only action buttons.
+ * @cssprop --lr-icon-button-bg - Resting background of the copy and highlight-action buttons.
+ * @cssprop --lr-icon-button-border - Resting border of the copy and highlight-action buttons.
+ * @cssprop --lr-icon-button-color - Resting foreground of the copy and highlight-action buttons.
+ * @cssprop --lr-icon-button-radius - Corner radius of the copy and highlight-action buttons.
  * @status stable
  * @since 4.0.0
  */
@@ -352,13 +353,18 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  the whole equal-run one of them belongs to renders unfolded instead of behind its marker.
    *  Reset whenever `diffOps` itself is recomputed (the previous ops are no longer reachable). */
   @state() private forcedVisibleOps: ReadonlySet<LyraDiffOp> = new Set();
-  private readonly searchAnnouncements = new ViewerAnnouncementController(this);
+  private readonly searchAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly searchAnnouncer = new Announcer({
     onFlush: (text) => this.searchAnnouncements.announcePolite(text),
   });
 
   @state() private highlightedOldLines: string[] | null = null;
   @state() private highlightedNewLines: string[] | null = null;
+  /** Shiki markup carries both themes' token colors; this selects the dark ones once highlighted
+   *  lines are shown on a dark palette. */
+  @state() private isDarkTheme = false;
+  /** Created once highlighted markup first shows; plain lines never observe the theme. */
+  private themeWatcher?: ThemeWatcher;
   private highlightToken = 0;
   private loadHighlighterCore: (languages: Record<string, ShikiLanguageInput>) => Promise<ShikiHighlighterCore | null> =
     loadShikiHighlighterCore;
@@ -384,6 +390,18 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  anchor index. Rebuilt in lockstep with `diffOps` -- every op is a fresh object literal each
    *  recompute, so a stale entry can never alias a same-shaped later op. */
   private opIndexMap = new Map<LyraDiffOp, number>();
+  /** `pairOpsForSplit()` of the current `diffOps`, reused across highlight/search/locale renders. */
+  private splitRows?: { ops: LyraDiffOp[]; rows: LyraDiffSplitRow[] };
+
+  /** Keeps every capped-height scroll body keyboard-scrollable while it overflows, re-measuring it
+   *  after each render (a layout switch or a longer line can change overflow without a resize). */
+  private readonly scrollRegions = trackScrollRegions(this, () => {
+    const name = hostAriaLabel(this) ?? this.localize('diffViewLabel');
+    return Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="base"], [part="side"]'), (el) => ({
+      el,
+      name: el.matches('[part="base"]') ? name : undefined,
+    }));
+  });
 
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has('oldText') || changed.has('newText') || changed.has('maxLines')) {
@@ -399,9 +417,13 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.oldTextSnapshot = typeof oldText === 'string' ? oldText : '';
       this.newTextSnapshot = typeof newText === 'string' ? newText : '';
     }
-    if (!this.hasUpdated || changed.has('language') || changed.has('languages') || changed.has('languageLoaders')) {
+    if (!this.hasUpdated || changed.has('language')) {
       const language = this.language;
       this.languageSnapshot = typeof language === 'string' ? language : '';
+    }
+    // Selecting another language keeps the admitted grammar snapshot, and with it the highlighter
+    // built for that snapshot; only a new grammar map re-projects it.
+    if (!this.hasUpdated || changed.has('languages') || changed.has('languageLoaders')) {
       const languages = projectLanguages<ShikiLanguageInput>(this.languages);
       if (this.languageLoaders === undefined) {
         this.languagesSnapshot = languages;
@@ -456,22 +478,30 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     ) {
       this.syncHighlight();
     }
+    if (changed.has('highlightedOldLines') || changed.has('highlightedNewLines')) this.refreshDarkTheme();
+  }
+
+  /** Resolves the palette only while highlighted markup is shown; plain lines need no theme. */
+  private refreshDarkTheme(): void {
+    const highlighted = this.highlightedOldLines !== null || this.highlightedNewLines !== null;
+    if (highlighted) this.themeWatcher ??= new ThemeWatcher(this, () => this.refreshDarkTheme());
+    this.isDarkTheme = highlighted && resolveIsDarkTheme(this);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed); // reaches DocumentAnchorTarget's own live-region wiring
-    this.syncScrollRegions();
     if (this.pendingSearchResetEvent) {
       this.pendingSearchResetEvent = false;
       this.emitSearchChange();
     }
     const locale = this.effectiveLocale;
     if (locale !== this.lastSearchLocale) {
-      const shouldRecompute = !!this.searchQuery;
+      const query = this.searchQuery;
       this.lastSearchLocale = locale;
-      if (shouldRecompute)
+      if (query)
         this.scheduleAfterUpdate(() => {
-          void this.search(this.searchQuery);
+          // A clear or a source change before this runs retired the query; never search for ''.
+          if (this.searchQuery === query) void this.search(query);
         }, 'search');
     }
   }
@@ -489,50 +519,19 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     super.connectedCallback();
     if (this.hasUpdated) {
       this.syncHighlight();
-      this.syncScrollRegions();
+      this.refreshDarkTheme();
     }
-    this.searchAnnouncements.connect();
     const ownerWindow = this.ownerDocument.defaultView;
     if (ownerWindow) this.searchAnnouncer.setTimerHost(ownerWindow);
   }
 
-  private readonly scrollRegions = new Map<Element, () => void>();
-  private scrollRegionName?: string;
-
-  /** Keeps every capped-height scroll body keyboard-scrollable while it overflows. */
-  private syncScrollRegions(): void {
-    if (!this.isConnected) return;
-    const name = hostAriaLabel(this) ?? this.localize('diffViewLabel');
-    if (name !== this.scrollRegionName) {
-      this.releaseScrollRegions();
-      this.scrollRegionName = name;
-    }
-    const bodies = new Set(this.renderRoot.querySelectorAll<HTMLElement>('[part="base"], [part="side"]'));
-    for (const [body, dispose] of this.scrollRegions) {
-      if (bodies.has(body as HTMLElement)) continue;
-      dispose();
-      this.scrollRegions.delete(body);
-    }
-    for (const body of bodies) {
-      if (this.scrollRegions.has(body)) continue;
-      this.scrollRegions.set(body, makeScrollRegionFocusable(body, body.matches('[part="base"]') ? name : undefined));
-    }
-  }
-
-  private releaseScrollRegions(): void {
-    for (const dispose of this.scrollRegions.values()) dispose();
-    this.scrollRegions.clear();
-  }
-
   override disconnectedCallback(): void {
-    this.releaseScrollRegions();
     this.highlightToken++;
     this.scrollGeneration++;
     this.searchGeneration++;
     super.disconnectedCallback(); // reaches DocumentAnchorTarget's own cleanup (anchor retry)
     this.resetCopyFeedback();
     this.searchAnnouncer.cancel();
-    this.searchAnnouncements.disconnect();
   }
 
   override adoptedCallback(): void {
@@ -694,12 +693,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   // -- anchor / search / highlights -----------------------------------------------------------
 
-  /** Force-reveals the equal-run `op` belongs to (a no-op once it is already forced), then waits
-   *  for that to render before the caller looks up the corresponding DOM line. */
-  private async revealOp(op: LyraDiffOp): Promise<void> {
-    if (!this.forcedVisibleOps.has(op)) {
+  /** Force-reveals the equal-runs `ops` belong to (a no-op once they are already forced), then
+   *  waits for that to render before the caller looks up the corresponding DOM line. */
+  private async revealOps(ops: readonly LyraDiffOp[]): Promise<void> {
+    if (ops.some((op) => !this.forcedVisibleOps.has(op))) {
       const next = new Set(this.forcedVisibleOps);
-      next.add(op);
+      for (const op of ops) next.add(op);
       this.forcedVisibleOps = next;
     }
     await this.updateComplete;
@@ -724,18 +723,29 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     );
   }
 
-  private async scrollOpIndexIntoView(index: number, isCurrent = this.scrollAuthority()): Promise<boolean> {
+  /** Reveals the op at `index` (and, for a highlight range, every op through `end`) and scrolls
+   *  the first into view inside this viewer's own scrollers. */
+  private async scrollOpIndexIntoView(index: number, isCurrent = this.scrollAuthority(), end = index): Promise<boolean> {
     const op = this.diffOps[index];
     if (!op || !isCurrent()) return false;
-    await this.revealOp(op);
+    await this.revealOps(this.diffOps.slice(index, Math.max(index, end) + 1));
     if (!isCurrent()) return false;
     const target = this.lineElementForOpIndex(index);
     if (!target) return false;
-    for (const body of this.scrollRegions.keys()) {
-      if (body.contains(target) && (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) {
-        revealWithinScrollParent(target);
-        break;
-      }
+    const bodies = this.scrollRegions.elements();
+    const overflows = (body: HTMLElement): boolean =>
+      body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth;
+    if (!bodies.some((body) => body.contains(target) && overflows(body))) return true;
+    revealWithinScrollParent(target);
+    // A split side scrolls only inline, so its nearest-scroller reveal leaves the capped base's
+    // block offset alone; bring the line into the base's block range too.
+    const inSide = bodies.some((body) => body.matches('[part="side"]') && body.contains(target));
+    const base = inSide ? bodies.find((body) => body.matches('[part="base"]')) : undefined;
+    if (base && base.scrollHeight > base.clientHeight) {
+      const box = target.getBoundingClientRect();
+      const port = base.getBoundingClientRect();
+      if (box.top < port.top) base.scrollTop -= port.top - box.top;
+      else if (box.bottom > port.bottom) base.scrollTop += box.bottom - port.bottom;
     }
     return true;
   }
@@ -748,7 +758,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     if (anchor.kind !== 'line-range') return false;
     const index = anchor.start;
     if (!Number.isInteger(index) || index < 0 || index >= this.diffOps.length) return false;
-    return this.scrollOpIndexIntoView(index);
+    // A highlight's multi-line range paints through every fold it spans, not only the first.
+    const end = Number.isInteger(anchor.end) ? Math.min(anchor.end!, this.diffOps.length - 1) : index;
+    return this.scrollOpIndexIntoView(index, this.scrollAuthority(), end);
   }
 
   /** Host-supplied `highlights` resolved against `this.diffOps`, keyed by the covered op. A
@@ -968,12 +980,13 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     marker: string,
     content: ReturnType<typeof unsafeHTML> | string,
     context: ReturnType<LyraDiffView['lineRenderContext']>,
+    allowAction = true,
   ): TemplateResult {
     const index = this.opIndexMap.get(op);
     const isMatch = index !== undefined && context.matchedOpIndexes.has(index);
     const isActiveMatch = index !== undefined && index === context.activeMatchOpIndex;
     const highlight = context.perOp.get(op);
-    const owner = highlight && context.owners.get(highlight) === op ? highlight : undefined;
+    const owner = allowAction && highlight && context.owners.get(highlight) === op ? highlight : undefined;
     const ownerLabel = owner
       ? this.highlightActionLabel(owner, context.order.get(owner) ?? 0, context.total)
       : '';
@@ -1036,7 +1049,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private renderSplit(): TemplateResult {
     const { visible, foldBefore, trailingFold } = this.computeFolds();
     const context = this.lineRenderContext();
-    const splitRows = pairOpsForSplit(this.diffOps);
+    if (this.splitRows?.ops !== this.diffOps) this.splitRows = { ops: this.diffOps, rows: pairOpsForSplit(this.diffOps) };
+    const splitRows = this.splitRows.rows;
     let oldCounter = 0;
     let newCounter = 0;
     const leftCells: TemplateResult[] = [];
@@ -1054,7 +1068,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       const rowHidden = foldOp !== null && !visible.has(foldOp);
       if (!rowHidden) {
         leftCells.push(this.renderSplitCell(row.left, row.left ? oldCounter : -1, this.highlightedOldLines, context));
-        rightCells.push(this.renderSplitCell(row.right, row.right ? newCounter : -1, this.highlightedNewLines, context));
+        // An unchanged row shows one op in both columns; only its old-side copy owns the action.
+        rightCells.push(this.renderSplitCell(
+          row.right, row.right ? newCounter : -1, this.highlightedNewLines, context, row.right?.type !== 'equal',
+        ));
       }
       if (row.left) oldCounter++;
       if (row.right) newCounter++;
@@ -1080,11 +1097,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     lineIndex: number,
     highlightedLines: string[] | null,
     context: ReturnType<LyraDiffView['lineRenderContext']>,
+    allowAction = true,
   ): TemplateResult {
     if (!op) return html`<div part="line" data-type="empty"></div>`;
     const marker = op.type === 'add' ? '+' : op.type === 'remove' ? '-' : ' ';
     const highlighted = lineIndex >= 0 ? highlightedLines?.[lineIndex] : undefined;
-    return this.renderDiffLine(op, marker, highlighted !== undefined ? unsafeHTML(highlighted) : op.text, context);
+    return this.renderDiffLine(op, marker, highlighted !== undefined ? unsafeHTML(highlighted) : op.text, context, allowAction);
   }
 
   override render(): TemplateResult {
@@ -1101,6 +1119,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     return html`
       <div
         part="base"
+        data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
         style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
       >
         ${this.copyable

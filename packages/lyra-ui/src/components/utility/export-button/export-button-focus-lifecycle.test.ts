@@ -1,0 +1,137 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import '../../lr-export-button.js';
+import type { LyraExportButton } from '../../lr-export-button.js';
+
+const trigger = (el: LyraExportButton): HTMLButtonElement =>
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+
+const describedIds = (control: HTMLElement): string[] => {
+  const elements = (control as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }).ariaDescribedByElements;
+  return elements !== undefined
+    ? [...(elements ?? [])].map((node) => node.id)
+    : (control.getAttribute('aria-describedby') ?? '').split(/\s+/u).filter(Boolean);
+};
+
+describe('lr-export-button focus and lifecycle', () => {
+  it('lets Tab leave an open menu instead of stepping through its entries', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-export-button .formats=${['csv', 'json']}></lr-export-button><input id="after" aria-label="After">
+    </div>`);
+    const el = wrapper.querySelector<LyraExportButton>('lr-export-button')!;
+    await focusByKeyboard(trigger(el));
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'menu-item', 'menu entry focused');
+    const items = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="menu-item"]')];
+    expect(items.map((item) => item.tabIndex)).to.deep.equal([-1, -1]);
+    await sendKeys({ press: 'Tab' });
+    await waitUntil(() => !el.open, 'Tab closes the menu');
+    // Native Tab leaves the menu instead of stepping through its entries. Chromium and Firefox
+    // continue to the next page control; WebKit returns from the top-layer menu to its trigger.
+    expect(el.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.not.equal('menu-item');
+  });
+
+  it('closes on disconnect without offering a lifecycle veto', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button open .formats=${['csv', 'json']}></lr-export-button>`);
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    let hides = 0;
+    el.addEventListener('lr-hide', (event) => { hides += 1; event.preventDefault(); });
+    el.remove();
+    await waitUntil(() => !el.open, 'a detached menu closes');
+    expect(hides).to.equal(0);
+  });
+
+  it('re-projects the host description onto the trigger after reconnecting', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <span id="export-hint">Exports the visible rows</span>
+      <lr-export-button aria-describedby="export-hint"></lr-export-button>
+    </div>`);
+    const el = wrapper.querySelector<LyraExportButton>('lr-export-button')!;
+    await waitUntil(() => describedIds(trigger(el)).includes('export-hint'), 'description projected');
+    el.remove();
+    expect(describedIds(trigger(el)).includes('export-hint')).to.equal(false);
+    wrapper.append(el);
+    await el.updateComplete;
+    await waitUntil(() => describedIds(trigger(el)).includes('export-hint'), 'description projected again after reconnect');
+  });
+
+  it('downloads under the declared base name once the filename attribute or value is cleared', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button filename="report" .rows=${[{ id: 'a' }]}></lr-export-button>`);
+    const names: string[] = [];
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
+    Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
+      configurable: true,
+      value(this: HTMLAnchorElement) { names.push(this.download); },
+    });
+    try {
+      el.removeAttribute('filename');
+      await el.updateComplete;
+      expect(el.filename).to.equal('export');
+      el.click();
+      (el as unknown as { filename: unknown }).filename = null;
+      await el.updateComplete;
+      el.click();
+    } finally {
+      if (descriptor) Object.defineProperty(HTMLAnchorElement.prototype, 'click', descriptor);
+      else Reflect.deleteProperty(HTMLAnchorElement.prototype, 'click');
+    }
+    expect(names).to.deep.equal(['export.csv', 'export.csv']);
+  });
+
+  it('parks focus while an emptied format list disables the trigger and restores it after', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+    await focusByKeyboard(trigger(el));
+    el.formats = [];
+    await el.updateComplete;
+    expect(document.activeElement === el).to.equal(true);
+    el.formats = ['csv'];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement === trigger(el), 'focus returns to the re-enabled trigger');
+  });
+
+  it('returns parked focus to the trigger on a host with an author tabindex', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button tabindex="0"></lr-export-button>`);
+    await focusByKeyboard(trigger(el));
+    el.loading = true;
+    await el.updateComplete;
+    expect(document.activeElement === el).to.equal(true);
+    el.loading = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === trigger(el)).to.equal(true);
+    expect(el.getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('keeps the localized trigger name in the menu label under an explicit empty aria-label', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button aria-label="" .formats=${['csv', 'json']}></lr-export-button>`);
+    expect(el.shadowRoot!.querySelector('[part="menu"]')!.getAttribute('aria-label')).to.equal('Export format');
+  });
+
+  it('ignores re-assignment of its own collection snapshots', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button
+      .rows=${[{ id: 'a' }]} .columns=${[{ key: 'id', label: 'ID' }]} .formats=${['csv', 'json']}></lr-export-button>`);
+    const { rows, columns, formats } = el;
+    el.rows = rows;
+    el.columns = columns;
+    el.formats = formats;
+    expect([el.rows === rows, el.columns === columns, el.formats === formats]).to.deep.equal([true, true, true]);
+  });
+
+  it('gives a failed trigger visible hover feedback', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button
+      .formats=${['json']} .getRows=${() => { throw new Error('Rows unavailable'); }}></lr-export-button>`);
+    el.click();
+    await el.updateComplete;
+    const control = trigger(el);
+    expect(control.getAttribute('part')).to.equal('trigger trigger-error');
+    const resting = getComputedStyle(control).borderTopColor;
+    try {
+      await hoverUntilMatched(control, 'the failed trigger did not receive hover');
+      await waitUntil(() => getComputedStyle(control).borderTopColor !== resting, 'hover repaints the failed trigger');
+    } finally {
+      await resetMouse();
+    }
+  });
+});

@@ -30,11 +30,13 @@ import { PositioningStrategyState, positioningStrategyConverter, resolveEffectiv
 import {
   deferredPlaceReady,
   syncTopLayerRelease,
+  topLayerPlacement,
   waitForDeferredPlacement,
   type DeferredOperationHandle,
 } from '../../../internal/anchored-overlay-runtime.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { virtualAnchorFromRect } from '../../../internal/positioner-geometry.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -92,12 +94,21 @@ function supportsTriggerExpansion(element: HTMLElement): boolean {
     .includes((element as HTMLInputElement).type);
 }
 
+/** Detached or partial DOM nodes can throw on `matches(':hover')` in some engines. */
+function isHovered(element: Element | null | undefined): boolean {
+  if (!element) return false;
+  try {
+    return element.matches(':hover');
+  } catch {
+    return false;
+  }
+}
+
 /** Monotonic connection order makes initial same-root ownership deterministic even when several
  * server-rendered popovers release their hydration guards in different tasks. */
 let popoverConnectionSequence = 0;
 const groupedPopovers = new WeakMap<Document, Set<LyraPopover>>();
 
-/** Semantic role vocabulary for a popover surface or mapped trigger contract. */
 /**
  * Semantic role a popover's positioned surface takes on.
  *
@@ -180,8 +191,6 @@ export type { LyraArrowPlacement, OverlayVirtualRect, PlaceStrategy };
  *  direction context. */
 export type LyraPopoverVirtualElement = VirtualAnchor;
 
-/** The `showAt()` rectangle, shared verbatim with `<lr-tooltip>` (see `src/internal/overlay-shared.ts`). */
-
 export interface LyraPopoverEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
@@ -237,9 +246,10 @@ export interface LyraPopoverEventMap {
  * never disagree. Markup that renders open from the start emits nothing.
  * Motion resolves through `popover.show`/`popover.hide` in the public animation registry.
  *
- * Positioning resolves `showAt()` virtual anchor, `.virtualElement`, direct `.anchor`, `for`, then the interaction
- * owner, in that order. Thus `anchor` can position against an element that never receives click or
- * ARIA state, while `for` owns both positioning and interaction only when no trigger is slotted.
+ * Positioning resolves `showAt()` virtual anchor, `.virtualElement`, direct `.anchor`, a connected
+ * `forElement`, `for`, then the interaction owner, in that order. Thus `anchor` can position
+ * against an element that never receives click or ARIA state, while `for` owns both positioning
+ * and interaction only when no trigger is slotted.
  * `virtualElement` positions against a virtual element -- an object with `getBoundingClientRect()`
  * and an optional `contextElement` -- ahead of `anchor`, and persists until replaced, unlike a
  * one-shot `showAt()`.
@@ -503,7 +513,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   /** Suppresses the arrow that points at the anchor, wherever it would otherwise render. */
   @property({ type: Boolean, attribute: 'without-arrow', reflect: true }) withoutArrow = false;
   /** Where the arrow sits along the popup's edge. `anchor` tracks the anchor's centre. */
-  @property({ attribute: 'arrow-placement' }) arrowPlacement: LyraArrowPlacement = 'anchor';
+  @property({ attribute: 'arrow-placement', converter: declaredDefaultConverter('anchor') })
+  arrowPlacement: LyraArrowPlacement = 'anchor';
   /** Keeps the arrow this far from the popup's corners, in pixels. */
   @property({ converter: blankNumberConverter(0), attribute: 'arrow-padding' }) arrowPadding = 0;
   /** Lays the trigger out at full width: the host becomes a block box and the `trigger` part and
@@ -684,8 +695,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private hostIdObserver?: MutationObserver;
   private hostIdObserverDocument?: Document;
   private hostIdObserverGeneration = 0;
-  /** Invalidates an in-flight `lr-after-*` wait when the opposite transition interrupts it. */
-
   private connectionSequence = 0;
   private readonly popoverInternals = attachInternalsSafely(this);
 
@@ -845,7 +854,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     // against, which flips the state after the update completed and buys a second render. Deriving
     // it here hides the popup in the *same* render that adopts the new anchor -- also the more
     // correct paint, since the old coordinates are already stale by then.
-    if (changed.has('anchor') || changed.has('virtualElement') || changed.has('for')) {
+    if (changed.has('anchor') || changed.has('virtualElement') || changed.has('for') || changed.has('forElement')) {
       this.anchorPositioned = false;
     }
   }
@@ -869,8 +878,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (changed.has('for') || changed.has('forElement') || changed.has('anchor') || changed.has('open')) {
       this.syncAnchorIdentityObservation();
     }
-    if (changed.has('for') || changed.has('forElement')) this.syncInteractionTrigger();
+    // The repositioning block below places the popup once for a changed owner.
+    if (changed.has('for') || changed.has('forElement')) this.syncInteractionTrigger(false, false);
     else if (changed.has('trigger')) this.syncTriggerA11y();
+    if (changed.has('anchor') || changed.has('virtualElement')) this.syncExternalTriggerState();
     if (changed.has('returnFocusTo') && !changed.has('open') && this.overlayHandle?.isActive()) {
       this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
     }
@@ -888,7 +899,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       changed.has('forElement') ||
       changed.has('anchor') ||
       changed.has('virtualElement') ||
-      changed.has('arrow') ||
       changed.has('withoutArrow') ||
       changed.has('arrowPlacement') ||
       changed.has('arrowPadding') ||
@@ -993,7 +1003,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     }
   }
 
-  private teardownOnDisconnect(): void {
+  protected teardownOnDisconnect(): void {
     this.connectionSequence = 0;
     this.groupMembers?.delete(this);
     this.groupMembers = undefined;
@@ -1022,6 +1032,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.cancelPendingTransition();
+    this.invalidatePositioning();
     this.anchorIdentity.stop();
     this.resetHostIdObserver();
     this.releaseTriggerA11y();
@@ -1029,10 +1041,12 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private syncAnchorIdentityObservation(): void {
     this.anchorIdentity.stop();
     // A `for` target can be inserted or replaced while closed and owns interaction, so it remains
-    // observable. A direct anchor has no interaction contract and only needs structural tracking
-    // while an open surface is actively positioned against it. Slotted triggers use slotchange.
-    const directAnchor = this.open ? (this.anchor ?? this.forElement ?? undefined) : undefined;
-    this.anchorIdentity.observe(this, directAnchor, this.for, () => this.anchor, (directAnchorRemoved) => {
+    // observable, and so does a `forElement` owner, whose removal must release its listeners and
+    // ARIA. A direct anchor has no interaction contract and only needs structural tracking while an
+    // open surface is actively positioned against it. Slotted triggers use slotchange.
+    const forElement = this.forElement ?? undefined;
+    const directAnchor = this.open ? (this.anchor ?? forElement) : forElement;
+    this.anchorIdentity.observe(this, directAnchor, this.for, () => this.anchor ?? this.forElement, (directAnchorRemoved) => {
       // The trigger's own subtree and upgrade observers re-sync an unchanged trigger.
       if (this.resolveInteractionTrigger() !== this.triggerElement) this.syncInteractionTrigger();
       if (!this.open) return;
@@ -1057,14 +1071,21 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     );
   }
 
-  private syncInteractionTrigger(slotChanged = false): void {
-    if (!this.isConnected) return;
-    const next = this.resolveInteractionTrigger();
+  /** Without a slotted trigger the host has nothing of its own to lay out when an external owner
+   *  or a persistent positioning source drives it. A transient `showAt()` anchor keeps the host
+   *  box, so opening one never shifts the surrounding layout. */
+  private syncExternalTriggerState(): void {
     setCustomState(
       this.popoverInternals,
       'external-trigger',
-      Boolean(!this.slottedTrigger && (this.for || this.forElement)),
+      Boolean(!this.slottedTrigger && (this.for || this.forElement || this.anchor || liveVirtualElement(this.virtualElement))),
     );
+  }
+
+  private syncInteractionTrigger(slotChanged = false, reposition = true): void {
+    if (!this.isConnected) return;
+    const next = this.resolveInteractionTrigger();
+    this.syncExternalTriggerState();
     if (next === this.triggerElement && !slotChanged) {
       // Re-resolve a custom trigger's real focus target after late upgrade without interpreting an
       // unrelated root mutation as the loss of an initially undistributed declarative trigger.
@@ -1092,15 +1113,15 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (this.open) {
       // A replacement trigger inherits no hover or focus hold from the node it replaced.
       const released = previous && next && this.openedByInteraction && !this.pinned &&
-        ![next, this].some((element) => element.matches(':hover')) &&
+        ![next, this].some(isHovered) &&
         !this.isWithinPopoverSurface(deepActiveElementIn(this.ownerDocument));
       if (released || !this.resolveAnchor()) {
         void this.forceClose({ focusTrigger: false });
         return;
       }
       this.updatePopoverRestoreFocusTarget();
-      this.positionPopup();
-    } else if (this.isHoverCard && next && next !== previous && next.matches(':hover')) {
+      if (reposition) this.positionPopup();
+    } else if (this.isHoverCard && next && next !== previous && isHovered(next)) {
       // The pointer is already resting on a newly assigned owner, so no mouseenter will follow.
       // Deferred: this can run from updated(), where an inline open would be a change-in-update.
       this.requestDelayedTransition(true, true);
@@ -1179,23 +1200,14 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: FocusReturnTarget | undefined; interactionBoundary?: Element | undefined },
+    options?: { returnFocusTo?: FocusReturnTarget | null | undefined; interactionBoundary?: Element | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
     const previousAnchor = this.virtualAnchor;
     const previousReturnFocusTo = this.callReturnFocusTo;
     const previousInteractionBoundary = this.virtualInteractionBoundary;
-    const bounds = new DOMRect(
-      normalizedRect.x,
-      normalizedRect.y,
-      normalizedRect.width,
-      normalizedRect.height,
-    );
-    this.virtualAnchor = {
-      getBoundingClientRect: () => bounds,
-      contextElement: normalizedRect.contextElement,
-    };
+    this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.virtualInteractionBoundary = options?.interactionBoundary;
     this.syncInteractionTrigger();
@@ -1211,13 +1223,17 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.virtualInteractionBoundary = previousInteractionBoundary;
     this.syncInteractionTrigger();
   }
-  /** Resolves what the popup is positioned against: an explicit virtual anchor first, then the
-   *  direct `anchor`, then the `for` idref, then the slotted trigger. Shared with `<lr-tooltip>`,
-   *  which resolves the identical chain. */
+  /** Resolves what the popup is positioned against: an explicit virtual anchor first, then
+   *  `virtualElement`, the direct `anchor`, a connected `forElement`, the `for` idref, and finally
+   *  the interaction owner -- so `forElement` positions the popup even beside a slotted trigger,
+   *  which still owns interaction. The shared chain is the one `<lr-tooltip>` resolves. */
   private resolveAnchor(): Element | VirtualAnchor | null {
+    const direct = this.anchor;
+    const liveDirect = direct !== null && ((direct as Partial<Element>).nodeType !== 1 || direct.isConnected);
+    const anchor = liveDirect ? direct : this.connectedForElement ?? direct;
     return resolveOverlayAnchor(this, {
       virtualAnchor: this.virtualAnchor,
-      anchor: liveVirtualElement(this.virtualElement) ? this.virtualElement : this.anchor,
+      anchor: liveVirtualElement(this.virtualElement) ? this.virtualElement : anchor,
       for: this.connectedForElement ? '' : this.for,
       trigger: this.triggerElement,
     });
@@ -1274,10 +1290,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
     const operation = deferredPlaceReady(anchor, popup, {
       placement: rtlAwarePlacement(this.placement, this),
-      // A top-layer popup lays out against the viewport, so it is always placed `fixed`.
-      strategy: this.topLayer ? 'fixed' : this.resolvedPositioningStrategy,
-      topLayer: this.topLayer,
-      offset: finiteNumber(this.distance, this.defaultDistance),
+      ...topLayerPlacement(this.topLayer, this.resolvedPositioningStrategy),
+      offset: finiteNumber(this.distance, this.defaultDistance) + this.arrowTipAllowance(arrowElement, popup),
       skidding: finiteNumber(this.skidding, 0),
       sync: this.positioningSync,
       arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
@@ -1322,6 +1336,19 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       }
     });
   }
+  /** A surface whose mapped default sits flush against its anchor (`<lr-dropdown>`) measures
+   *  `distance` to the tip of a shown arrow rather than to its panel edge, so that flush default
+   *  touches the anchor instead of the arrow covering it. The rotated square is centred on the
+   *  panel's padding edge, so its tip lies half a diagonal out, less the panel's own border. A
+   *  generic popover keeps measuring to the panel: its default gap already holds the arrow. */
+  private arrowTipAllowance(arrowElement: HTMLElement | null, popup: HTMLElement): number {
+    if (this.defaultDistance !== 0 || !this.rendersArrow || !arrowElement) return 0;
+    const square = Math.max(arrowElement.offsetWidth, arrowElement.offsetHeight);
+    const view = this.ownerDocument.defaultView;
+    const border = view ? Number.parseFloat(view.getComputedStyle(popup).borderTopWidth) || 0 : 0;
+    return Math.max(0, square * Math.SQRT1_2 - border);
+  }
+
   private syncTriggerA11y(): void {
     // SSR/hydration shims can connect the host before Lit establishes a render root. The trigger
     // still receives its state immediately; the first completed render resynchronizes `controls`
@@ -1481,7 +1508,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     // leaves, reconsider the close, while allowing a pointer still on the surface to retain it.
     const leavingHoverContent = this.openedByInteraction && popup && event.composedPath().includes(popup);
     if (!this.opensOn('focus') && !leavingHoverContent) return;
-    if (hover && (popup?.matches(':hover') || this.triggerElement?.matches(':hover'))) return;
+    if (hover && (isHovered(popup) || isHovered(this.triggerElement))) return;
     this.requestInteractionClose(event.relatedTarget);
   };
 
@@ -1835,7 +1862,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       <div id=${this.popupId} part=${this.popupPartNames} role=${popupRole ?? nothing}
         aria-label=${popupRole ? this.effectivePopupLabel : nothing}
         ?hidden=${this.popupHidden}
-        ?inert=${this.popupHidden || (this.open && !this.anchorPositioned)}
+        ?inert=${this.popupHidden || !this.open || !this.anchorPositioned}
         ?data-hidden=${!this.open || !this.anchorPositioned} ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupPointerEnter} @mouseleave=${this.onPopupPointerLeave}
         ?data-closable=${this.closable} @click=${this.onPopupClick}>

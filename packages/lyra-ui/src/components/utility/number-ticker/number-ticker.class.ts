@@ -8,7 +8,9 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
-import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
+import { decimalPlaces as exactDecimalPlaces, finiteDuration, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
+import { ownerObserverConstructor } from '../../../internal/slotted-observer.js';
 import { styles } from './number-ticker.styles.js';
 
 /** The number style a ticker formats with. */
@@ -27,10 +29,12 @@ const optionalDigits = blankNumberConverter(undefined);
 
 /** Decimal places of a number, ignoring float noise such as 0.1 + 0.2. */
 function decimalPlaces(n: number): number {
-  const text = getNumberFormat('en-US', { maximumFractionDigits: 20, useGrouping: false }).format(
-    Number(Number(n).toPrecision(15)),
-  );
-  return text.split('.')[1]?.length ?? 0;
+  return Math.min(20, exactDecimalPlaces(Number(finiteNumber(Number(n), 0).toPrecision(15))));
+}
+
+/** Orders an inverted min/max digit pair so Intl never rejects the options. */
+function orderedMax(min: number | undefined, max: number | undefined): number | undefined {
+  return min !== undefined && max !== undefined ? Math.max(min, max) : max;
 }
 
 /**
@@ -113,33 +117,42 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   @state() private displayValue: number | null = null;
 
   private readonly internals = attachInternalsSafely(this);
-  private readonly announcer = new AnnouncementSinkController(this);
+  // Pre-mounted so the first announcement does not land in a region created in the same task.
+  private readonly announcer = new AnnouncementSinkController(this, { eager: ['polite'] });
   private observer?: IntersectionObserver;
   private stopMotionWatch?: () => void;
   private intersecting = false;
   private pending = true;
   private animation?: Animation;
-  private frame = 0;
+  private readonly frame = new OwnedFrame(this);
+  private readonly delayTimer = new OwnedTimeout(this);
   private hasCounted = false;
   private run = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const view = this.ownerDocument.defaultView;
-    if (typeof view?.IntersectionObserver === 'function') {
-      // Half the ticker must be visible so a person scrolling to it sees the count.
-      const observer = new view.IntersectionObserver(
-        entries => {
-          if (!this.isConnected || observer !== this.observer) return;
-          const entry = entries[entries.length - 1];
-          if (!entry) return;
-          this.intersecting = entry.intersectionRatio >= 0.5;
-          if (this.intersecting && this.pending) this.start();
-        },
-        { threshold: 0.5 },
-      );
-      this.observer = observer;
-      observer.observe(this);
+    const IntersectionObserverCtor = ownerObserverConstructor(this.ownerDocument, 'IntersectionObserver');
+    if (typeof IntersectionObserverCtor === 'function') {
+      try {
+        // Half the ticker must be visible so a person scrolling to it sees the count.
+        const observer: IntersectionObserver = new IntersectionObserverCtor(
+          entries => {
+            if (!this.isConnected || observer !== this.observer) return;
+            const entry = entries[entries.length - 1];
+            if (!entry) return;
+            this.intersecting = entry.intersectionRatio >= 0.5;
+            // Before the first update, firstUpdated() starts the run so hydration sees the start value.
+            if (this.intersecting && this.pending && this.hasUpdated) this.start();
+          },
+          { threshold: 0.5 },
+        );
+        this.observer = observer;
+        observer.observe(this);
+      } catch {
+        // An unusable observer behaves like a missing one: the ticker starts without waiting.
+        this.observer?.disconnect();
+        this.observer = undefined;
+      }
     }
     this.stopMotionWatch = observeReducedMotion(this, reduced => {
       if (reduced && this.animation) void this.finish();
@@ -168,6 +181,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (changed.has('eager') && changed.get('eager') !== undefined && this.pending && this.canStart) this.startSoon();
     if (!changed.has('value') || changed.get('value') === undefined) return;
     this.pending = true;
     // A run in progress picks up the new value even off screen.
@@ -198,8 +212,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     const from = this.displayValue ?? finiteNumber(this.startValue, 0);
     const to = finiteNumber(this.value, 0);
     // The delay applies only when counting from the start value.
-    const delay = this.displayValue === null ? Math.max(0, finiteNumber(this.delay, 0)) : 0;
-    const duration = Math.max(0, finiteNumber(this.duration, 0));
+    const delay = this.displayValue === null ? finiteDuration(this.delay, 0, 0) : 0;
+    const duration = finiteDuration(this.duration, 2000, 0);
 
     this.stop();
     this.pending = false;
@@ -213,10 +227,16 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     try {
       animation = this.animate(null, { ...options, easing: this.easing });
     } catch {
-      animation = this.animate(null, { ...options, easing: DEFAULT_EASING });
+      try {
+        animation = this.animate(null, { ...options, easing: DEFAULT_EASING });
+      } catch {
+        void this.finish();
+        return;
+      }
     }
     this.animation = animation;
-    const view = this.ownerDocument.defaultView;
+    const finalText = this.format(to);
+    let shownText: string | undefined;
     void animation.finished.then(
       () => {
         if (this.animation === animation) void this.finish();
@@ -230,22 +250,31 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
         void this.finish();
         return;
       }
-      // displayValue stays null through the delay so an interrupted run keeps its delay.
-      if (time >= delay) {
-        const progress = animation.effect?.getComputedTiming().progress ?? 0;
-        const shown = from + (to - from) * finiteNumber(Number(progress), 0);
-        // Early settle: once the formatted text equals the final text, the remaining frames would
-        // repaint the same string, so the run ends now instead of at the full duration.
-        if (this.format(shown) === this.format(to)) {
-          void this.finish();
-          return;
-        }
-        setCustomState(this.internals, 'counting', true);
+      // displayValue stays null through the delay so an interrupted run keeps its delay; the
+      // delay itself waits on one timeout rather than a frame loop.
+      if (!(time >= delay)) {
+        const wait = finiteDuration(delay - finiteNumber(time, 0), delay, 0);
+        this.delayTimer.schedule(wait, () => this.frame.schedule(tick));
+        return;
+      }
+      const progress = finiteNumber(Number(animation.effect?.getComputedTiming().progress ?? 0), 0);
+      const span = to - from;
+      // Opposite-sign endpoints near the number limits overflow the span; interpolate by weights.
+      const shown = Number.isFinite(span) ? from + span * progress : from * (1 - progress) + to * progress;
+      const text = this.format(shown);
+      // Early settle: once the formatted text equals the final text, the remaining frames would
+      // repaint the same string, so the run ends now instead of at the full duration.
+      if (text === finalText) {
+        void this.finish();
+        return;
+      }
+      setCustomState(this.internals, 'counting', true);
+      // Only a frame that changes the visible text needs a render.
+      if (text !== shownText) {
+        shownText = text;
         this.displayValue = shown;
       }
-      if (view && typeof view.requestAnimationFrame === 'function') {
-        this.frame = view.requestAnimationFrame(tick);
-      }
+      this.frame.schedule(tick);
     };
     tick();
   }
@@ -264,8 +293,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   private stop(): void {
-    this.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
-    this.frame = 0;
+    this.frame.cancel();
+    this.delayTimer.cancel();
     setCustomState(this.internals, 'counting', false);
     const animation = this.animation;
     this.animation = undefined;
@@ -280,9 +309,9 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       const digit = (value: number | undefined, min: number, max: number): number | undefined =>
         value === undefined || !Number.isFinite(value) ? undefined : finiteInteger(value, min, min, max);
       const minFraction = digit(this.minimumFractionDigits, 0, 100);
-      const maxFraction = digit(this.maximumFractionDigits, 0, 100);
+      const maxFraction = orderedMax(minFraction, digit(this.maximumFractionDigits, 0, 100));
       const minSignificant = digit(this.minimumSignificantDigits, 1, 21);
-      const maxSignificant = digit(this.maximumSignificantDigits, 1, 21);
+      const maxSignificant = orderedMax(minSignificant, digit(this.maximumSignificantDigits, 1, 21));
       // Plain decimals keep a steady number of places while counting so the width does not jitter.
       const steady =
         type === 'decimal' &&
@@ -307,8 +336,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       }
       const formatter = getNumberFormat(this.effectiveLocale, options);
       const text = formatter.format(n);
-      // A small negative number that rounds to zero would print "-0"; show plain zero instead.
-      return n < 0 && text === formatter.format(-0) ? formatter.format(0) : text;
+      // Negative zero, or a small negative number that rounds to zero, would print "-0"; show plain zero.
+      return (n < 0 || Object.is(n, -0)) && text === formatter.format(-0) ? formatter.format(0) : text;
     } catch {
       // Invalid options or a throwing formatter render nothing instead of throwing every frame.
       return '';

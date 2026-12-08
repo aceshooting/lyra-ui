@@ -2795,3 +2795,108 @@ it('coalesces end and open writes from an end-request listener', async () => {
   tour.end();
   expect([requests, ends, tour.open]).to.deep.equal([1, 1, false]);
 });
+
+describe('<lr-tour> lifecycle and navigation guards', () => {
+  it('takes no modal overlay when a tour awaiting steps is reparented', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-tour open></lr-tour><section></section></div>`);
+    const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+    const overlayActive = (): boolean =>
+      (tour as unknown as { overlay?: { isActive(): boolean } }).overlay?.isActive() === true;
+    expect(overlayActive()).to.equal(false);
+    wrapper.querySelector('section')!.append(tour);
+    await tour.updateComplete;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(overlayActive(), 'no invisible modal overlay').to.equal(false);
+    expect(tour.open).to.equal(true);
+  });
+
+  it('restores a reparented open tour once however many synchronous moves preceded it', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><section id="a"></section><section id="b"></section>
+      <lr-tour .steps=${[{ stepId: 'missing', target: '#tour-missing-target', heading: 'Missing' }]}></lr-tour></div>`);
+    const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+    let missing = 0;
+    tour.addEventListener('lr-tour-target-missing', () => { missing++; });
+    try {
+      tour.start();
+      await tour.updateComplete;
+      await waitUntil(() => missing === 1, 'the first activation reports the missing target');
+      wrapper.querySelector('#a')!.append(tour);
+      wrapper.querySelector('#b')!.append(tour);
+      await tour.updateComplete;
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(missing).to.equal(2);
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('treats a non-integer activeIndex assigned in the same turn as its clamped step', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <button id="tour-target-0">0</button><button id="tour-target-1">1</button><button id="tour-target-2">2</button>
+      <lr-tour .steps=${makeSteps(3)}></lr-tour></div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    const requests: number[][] = [];
+    tour.addEventListener('lr-tour-step-change-request', (event) => {
+      const { index, previousIndex } = (event as CustomEvent<{ index: number; previousIndex: number }>).detail;
+      requests.push([previousIndex, index]);
+    });
+    try {
+      tour.start(1);
+      await tour.updateComplete;
+      tour.activeIndex = -1;
+      tour.next();
+      await tour.updateComplete;
+      expect(tour.activeIndex).to.equal(1);
+      tour.activeIndex = Number.NaN;
+      tour.back();
+      await tour.updateComplete;
+      expect(requests).to.deep.equal([[0, 1]]);
+      expect(tour.activeIndex).to.equal(0);
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('keeps the original opener when an lr-tour-end listener restarts the tour synchronously', async () => {
+    const root = await fixture<HTMLElement>(html`<div><button id="tour-opener">Open</button>
+      <button id="tour-target-0">Target</button><lr-tour .steps=${makeSteps(1)}></lr-tour></div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    const opener = root.querySelector<HTMLButtonElement>('#tour-opener')!;
+    await focusByKeyboard(opener);
+    tour.start();
+    await tour.updateComplete;
+    await waitUntil(() => tour.shadowRoot!.activeElement !== null, 'focus enters the step');
+    tour.addEventListener('lr-tour-end', () => tour.start(), { once: true });
+    tour.end('api');
+    await tour.updateComplete;
+    await waitUntil(() => tour.shadowRoot!.activeElement !== null, 'focus stays in the restarted step');
+    tour.end('api');
+    await waitUntil(() => document.activeElement === opener, 'focus returns to the original opener');
+  });
+
+  it('keeps the default spotlight padding for a blank or removed attribute', async () => {
+    const tour = await fixture<LyraTour>(html`<lr-tour spotlight-padding="   "></lr-tour>`);
+    expect(tour.spotlightPadding).to.equal(4);
+    tour.setAttribute('spotlight-padding', '0');
+    expect(tour.spotlightPadding).to.equal(0);
+    tour.removeAttribute('spotlight-padding');
+    expect(tour.spotlightPadding).to.equal(4);
+  });
+
+  it('wraps a long progress caption inside a narrow step panel', async () => {
+    const root = await fixture<HTMLElement>(html`<div><button id="tour-target-0">Target</button>
+      <lr-tour style="--lr-tour-popover-max-width: 180px" .steps=${makeSteps(2)}
+        .strings=${{ tourStepOf: 'Progress through this onboarding walkthrough: step {current} of {total}' }}></lr-tour></div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      tour.start();
+      await tour.updateComplete;
+      const text = (): HTMLElement | null => tour.shadowRoot!.querySelector('[part="progress-text"]');
+      const popover = (): HTMLElement => tour.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+      await waitUntil(() => (text()?.getBoundingClientRect().width ?? 0) > 0, 'the caption renders');
+      expect(text()!.getBoundingClientRect().right).to.be.at.most(popover().getBoundingClientRect().right + 0.5);
+    } finally {
+      tour.end('api');
+    }
+  });
+});

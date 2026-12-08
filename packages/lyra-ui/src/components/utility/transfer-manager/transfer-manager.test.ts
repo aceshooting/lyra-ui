@@ -314,4 +314,53 @@ describe('lr-transfer-manager', () => {
       await setReducedMotion('no-preference');
     }
   });
+  it('announces a row that arrives already finished and a reused id after it was cleared', async () => {
+    const el = await mount();
+    el.transfers = [...queue, { id: 'late', name: 'Late.tif', status: 'done', bytesDone: 5, bytesTotal: 5 }];
+    await el.updateComplete;
+    await waitUntil(() => sinkTexts('polite').some(text => text.includes('Late.tif')), 'a row added as done is announced');
+    el.transfers = [...queue];
+    await el.updateComplete;
+    el.transfers = [...queue, { id: 'late', name: 'Again.tif', status: 'done', bytesDone: 5, bytesTotal: 5 }];
+    await el.updateComplete;
+    await waitUntil(() => sinkTexts('polite').some(text => text.includes('Again.tif')), 'a reused id is announced again');
+  });
+
+  it('normalizes the placement attribute to its closed set', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager placement="floating"></lr-transfer-manager>`);
+    el.removeAttribute('placement');
+    expect(el.placement).to.equal('header');
+    el.setAttribute('placement', 'sideways');
+    expect(el.placement).to.equal('header');
+  });
+
+  it('formats a huge remaining time without overflowing to infinity', async () => {
+    const el = await mount();
+    const text = (el as unknown as { duration(seconds: number): string }).duration(Number.MAX_VALUE / 2);
+    expect(text.includes('∞')).to.equal(false);
+  });
+
+  it('moves focus into the revealed rows when Show more reveals the last page', async () => {
+    const rows = Array.from({ length: 150 }, (_, index) => ({ id: `t${index}`, name: `File ${index}`, status: 'active' as const, bytesDone: 0, bytesTotal: 10 }));
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager .transfers=${rows}></lr-transfer-manager>`);
+    const more = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-more]')!;
+    await focusByKeyboard(more);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement !== null, 'focus stays in the manager');
+    const active = el.shadowRoot!.activeElement as HTMLElement;
+    expect(active.closest<HTMLElement>('[part~="item"]')?.dataset['id'] ?? active.getAttribute('part')).to.equal('t100');
+  });
+
+  it('shows no aggregate percentage when no row counts toward it', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager></lr-transfer-manager>`);
+    const disclosure = (): HTMLElement => byPart(el.shadowRoot!, 'disclosure');
+    expect(disclosure().textContent?.includes('%')).to.equal(false);
+    el.transfers = [queue[3], queue[4]];
+    await el.updateComplete;
+    expect(disclosure().textContent?.includes('%')).to.equal(false);
+    el.transfers = queue;
+    await el.updateComplete;
+    expect(disclosure().textContent?.includes('%')).to.equal(true);
+  });
 });

@@ -1,8 +1,8 @@
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInset, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -16,6 +16,15 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
+  /* Caller set labels reach these notes and headings verbatim, so long unbroken text wraps. */
+  [part='overlap'],
+  [part='set-heading'],
+  [part='page-status'],
+  [part='input-limit'],
+  [part='result-limit'] {
+    ${wrapGuard}
+    overflow-wrap: anywhere;
+  }
   [part='sets'] {
     display: grid;
     grid-auto-columns: minmax(var(--lr-size-16rem), 1fr);
@@ -24,6 +33,9 @@ export const styles = css`
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-inline: contain;
+  }
+  [part='sets']:focus-visible {
+    ${focusRingInset}
   }
   [part='set'] {
     min-inline-size: 0;
@@ -130,6 +142,11 @@ export const styles = css`
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+  }
+  /* The plain-frame selection draws with an outline too, so keyboard focus restates the ring
+     after it in every color mode. */
+  :host([frame='plain']) [part~='chunk-selected']:focus-visible {
+    ${focusRingInsetOffset}
   }
   [part='pagination'] {
     display: flex;

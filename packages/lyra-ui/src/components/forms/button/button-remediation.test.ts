@@ -430,12 +430,12 @@ describe('lr-button alias, label and mode consistency', () => {
     const el = wrapper.querySelector<LyraButton>('lr-button')!;
     await el.updateComplete;
     const base = baseOf(el);
-    expect(base.ariaDescribedByElements?.[0]).to.equal(wrapper.querySelector('#btn-desc-note'));
+    expect(base.ariaDescribedByElements?.[0] === wrapper.querySelector('#btn-desc-note'), 'the external note describes the button').to.equal(true);
     expect(base.getAttribute('aria-describedby'), 'no stale string idref on shadow button').to.equal('');
     el.requestUpdate();
     await el.updateComplete;
     expect(base.getAttribute('aria-describedby'), 're-render does not rewrite a dangling idref string').to.equal('');
-    expect(base.ariaDescribedByElements?.[0]).to.equal(wrapper.querySelector('#btn-desc-note'));
+    expect(base.ariaDescribedByElements?.[0] === wrapper.querySelector('#btn-desc-note'), 'the external note describes the button').to.equal(true);
     expect(getComputedStyle(base).transitionProperty).to.include('border-color');
     await focusByKeyboard(el);
     el.loading = true;

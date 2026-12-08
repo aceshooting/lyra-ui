@@ -130,6 +130,37 @@ export function dateTimeFormatOptions(input: DateFormatInputs): Intl.DateTimeFor
   return options;
 }
 
+/**
+ * Formats with progressively safer inputs, so a formatter element still renders when the engine
+ * rejects its locale or an option combination: the requested locale with each option bag in
+ * order, then the page's active locale (an `undefined` locale) and finally English, both with the
+ * last and safest bag. Returns `undefined` only when every attempt throws.
+ */
+export function formatWithFallbacks<Options, Result>(
+  locale: string | undefined,
+  attempts: readonly Options[],
+  format: (locale: string | undefined, options: Options) => Result,
+): Result | undefined {
+  const requested = locale || undefined;
+  for (const options of attempts) {
+    try {
+      return format(requested, options);
+    } catch {
+      // The engine rejected this option bag; the next one is safer.
+    }
+  }
+  const safest = attempts[attempts.length - 1];
+  if (safest === undefined) return undefined;
+  for (const fallback of [undefined, 'en']) {
+    try {
+      return format(fallback, safest);
+    } catch {
+      // The engine rejected this locale as well.
+    }
+  }
+  return undefined;
+}
+
 export { byteFormat, byteUnitIndex, formatByteAmount } from '../../../internal/bytes.js';
 export type { LyraFormatDisplay, LyraFormatBytesPer, LyraFormatBytesUnit, LyraFormatBytesUnitNames } from '../../../internal/bytes.js';
 export {

@@ -45,7 +45,7 @@ export const styles = css`
   }
 
   :host(:where([canvas="auto"])) {
-    inline-size: auto;
+    inline-size: var(--lr-icon-size, auto);
   }
 
   :host(:where([canvas="square"])) {
@@ -144,11 +144,8 @@ export const styles = css`
     animation-name: var(--_lr-motion-animation, lr-icon-shake);
   }
 
-  :host(:where([animation="spin"])),
-  :host(:where([animation="spin-reverse"])),
-  :host(:where([animation="spin-snap"])),
-  :host(:where([animation="spin-snap-4"])),
-  :host(:where([animation="spin-snap-8"])) {
+  /* Depth for the two rotate3d treatments, set on the direct parent of the animated svg. */
+  :host(:where([animation="flip"], [animation="flip-360"])) .semantic-owner {
     perspective: calc(var(--lr-size-1em) * 8);
   }
 

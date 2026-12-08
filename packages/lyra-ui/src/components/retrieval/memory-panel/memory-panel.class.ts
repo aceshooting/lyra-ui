@@ -17,7 +17,6 @@ import {
   projectFrozenRows,
 } from '../../../internal/data-descriptors.js';
 import { nextId } from '../../../internal/a11y.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import type {
   LyraProvenance,
@@ -32,7 +31,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -353,7 +352,9 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     const target = event.currentTarget as HTMLButtonElement;
     const column = target.dataset['rovingColumn'];
     if (column && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-      const row = [...target.parentElement!.querySelectorAll<HTMLButtonElement>('[data-roving-column]')];
+      const actions = target.parentElement;
+      if (!actions) return;
+      const row = [...actions.querySelectorAll<HTMLButtonElement>('[data-roving-column]')];
       const next = resolveListMove(event, {
         count: row.length, current: row.indexOf(target), orientation: 'horizontal',
         direction: this.effectiveDirection, wrap: false,
@@ -365,7 +366,9 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
       return;
     }
     const selector = column ? `[data-roving-column="${column}"]` : '[data-roving-primary]';
-    const buttons = [...target.closest('[part="list"]')!.querySelectorAll<HTMLButtonElement>(selector)];
+    const list = target.closest('[part="list"]');
+    if (!list) return;
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>(selector)];
     const current = buttons.indexOf(target);
     const next = resolveListMove(event, {
       count: buttons.length, current, orientation: 'vertical',
@@ -440,11 +443,19 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     object,
     readonly CanonicalMemoryItem[]
   >();
+  /** Focus recovery after a controlled replacement. `lostFrom` marks a row that keeps its position
+   *  while its focused confirmation or disclosure closes: recovery then runs only if that element
+   *  was actually unmounted, landing on `action` in that row when it is rendered. */
   private pendingControlledFocus:
-    | { scope: MemoryScope; index: number }
+    | { scope: MemoryScope; index: number; lostFrom?: Element; action?: ItemPending['kind'] }
     | 'base'
     | 'forget-all'
     | undefined;
+
+  override disconnectedCallback(): void {
+    this.pendingControlledFocus = undefined;
+    super.disconnectedCallback();
+  }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
@@ -494,6 +505,18 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
       else this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
       return;
     }
+    if (pending.lostFrom) {
+      const { lostFrom, scope, index, action } = pending;
+      if (lostFrom.isConnected || shadowFocusTarget(this) !== null) return;
+      // After the update: focusing a roving action records it, which requests another update.
+      void this.updateComplete.then(() => {
+        if (!this.isConnected || shadowFocusTarget(this) !== null) return;
+        const row = this.itemFocusTarget(scope, index);
+        (action ? row?.querySelector<HTMLElement>(`[part="${action}-button"]`) : null)?.focus();
+        if (shadowFocusTarget(this) === null) row?.focus();
+      });
+      return;
+    }
     this.itemFocusTarget(pending.scope, pending.index)?.focus();
   }
 
@@ -522,7 +545,22 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
       const survivingIndex = focusedItem
         ? nextItems.findIndex((item) => item.id === focusedItem.id)
         : -1;
-      if (survivingIndex === oldIndex) return;
+      if (survivingIndex === oldIndex) {
+        // The row keeps its place, but the replacement can still unmount the focused control: a
+        // confirmation closes when its memory object is replaced, and a disclosure goes with its
+        // provenance.
+        const pending = this.pending;
+        const closedConfirmation = pending && pending.kind !== 'forget-all' && pending.scope === scope &&
+          active.localName === tag('confirm-bar') && !nextItems.some((item) => item.source === pending.item.source)
+          ? pending.kind
+          : undefined;
+        const lostDisclosure = !nextItems[survivingIndex]?.provenance &&
+          active.closest('[part="expand-toggle"], [part="item-body"]') !== null;
+        if (closedConfirmation || lostDisclosure) {
+          this.pendingControlledFocus = { scope, index: oldIndex, lostFrom: active, action: closedConfirmation };
+        }
+        return;
+      }
       if (
         nextItems.length === 0 &&
         this.normalizedShortTerm.length === 0 &&
@@ -609,20 +647,22 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     return `${this.idBase}-${scope}-${index}`;
   }
 
+  /** Tier boundaries resolved once per render rather than once per memory row. */
+  private renderedTiers: LyraScoreThresholds = DEFAULT_SCORE_THRESHOLDS;
+
   private tier(score: number): Tier {
-    const { high, medium } = resolveScoreTiers(DEFAULT_SCORE_THRESHOLDS, this.thresholds);
+    const { high, medium } = this.renderedTiers;
     if (score >= high) return 'high';
     if (score >= medium) return 'medium';
     return 'low';
   }
 
   private addActionLabel(
-    text: string,
+    label: string | undefined,
     index: number,
     promotionTextCounts: ReadonlyMap<string, number>,
   ): string | undefined {
-    if (promotionTextCounts.size === 0) return undefined;
-    const label = boundedAccessibleContext(collapseWhitespaceAndSoftHyphen(text));
+    if (promotionTextCounts.size === 0 || label === undefined) return undefined;
     const context = label && promotionTextCounts.get(label) === 1
       ? label
       : labelWithVisibleText(label, this.localize('memoryPanelAddPosition', undefined, {
@@ -667,6 +707,9 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
    */
   private focusPendingConfirmation(): void {
     const started = this.pending;
+    // Focus is moved only while it still rests on the activated control or was dropped with it; a
+    // destination chosen while the confirmation's module loaded wins.
+    const continuous = captureFocusContinuity(this);
     void this.updateComplete.then(async () => {
       const bar = this.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(tag('confirm-bar'));
       if (!bar) return;
@@ -675,7 +718,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
         | (HTMLElement & { updateComplete?: Promise<unknown> })
         | null;
       await deny?.updateComplete;
-      if (this.pending !== started || !bar.isConnected) return;
+      if (this.pending !== started || !bar.isConnected || !continuous()) return;
       (
         deny ?? bar.shadowRoot?.querySelector<HTMLElement>('[part="status"]')
       )?.focus();
@@ -786,6 +829,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     index: number,
     rovingActionKey: string | undefined,
     promotionTextCounts: ReadonlyMap<string, number>,
+    promotionLabel?: string,
   ): TemplateResult {
     const itemPending =
       this.pending &&
@@ -797,6 +841,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     const itemKey = this.itemKey(item, scope);
     const expanded = this.expandedIds.has(itemKey);
     const bodyId = this.itemBodyId(scope, index);
+    const context = boundedAccessibleContext(item.text);
 
     return html`
       <div
@@ -817,7 +862,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
                 type="button"
                 aria-expanded=${expanded ? 'true' : 'false'}
                 aria-controls=${bodyId}
-                aria-label=${this.localize(expanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: boundedAccessibleContext(item.text) })}
+                aria-label=${this.localize(expanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: context })}
                 @click=${() => this.toggleExpand(item, scope)}
               >
                 ${this.localize(expanded ? 'showLess' : 'showMore')}
@@ -838,8 +883,8 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
                         tabindex=${itemKey === rovingActionKey && !this.rovingRemoveByScope.has(scope) ? '0' : '-1'}
                         @focus=${() => this.rememberRovingAction(scope, itemKey, false)}
                         @keydown=${this.onPrimaryKeyDown}
-                        aria-label=${this.addActionLabel(item.text, index, promotionTextCounts) ?? nothing}
-                        aria-description=${this.localize('memoryPanelAddWithContext', undefined, { label: boundedAccessibleContext(item.text) })}
+                        aria-label=${this.addActionLabel(promotionLabel, index, promotionTextCounts) ?? nothing}
+                        aria-description=${this.localize('memoryPanelAddWithContext', undefined, { label: context })}
                         @click=${() =>
                           this.startItemPending('add', item, scope)}
                       >
@@ -856,7 +901,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
                   @focus=${() => this.rememberRovingAction(scope, itemKey, scope === 'short-term')}
                   @keydown=${this.onPrimaryKeyDown}
                   aria-label=${this.localize('removeWithContext', undefined, {
-                    label: boundedAccessibleContext(item.text),
+                    label: context,
                   })}
                   @click=${() => this.startItemPending('remove', item, scope)}
                 >
@@ -913,9 +958,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
           }}
           @lr-decision-settled=${(e: CustomEvent) => e.stopPropagation()}
           >${this.localize('memoryPanelConfirmForgetBody', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(
-              this.normalizedLongTerm.length
-            ),
+            count: this.formatLocaleNumber(this.normalizedLongTerm.length),
             pluralCount: this.normalizedLongTerm.length,
           })}</lr-confirm-bar
         >
@@ -944,10 +987,12 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
       !(this.pending && this.pending.kind !== 'forget-all' && this.pending.scope === scope && this.pending.item === item)
     );
     const promotionTextCounts = new Map<string, number>();
+    const promotionLabels = new Map<CanonicalMemoryItem, string>();
     if (scope === 'short-term' && eligibleItems.length > 1) {
       for (const item of eligibleItems) {
         // Counted on the bounded text the name carries, so rows that differ only past it stay distinct.
         const label = boundedAccessibleContext(collapseWhitespaceAndSoftHyphen(item.text));
+        promotionLabels.set(item, label);
         promotionTextCounts.set(label, (promotionTextCounts.get(label) ?? 0) + 1);
       }
     }
@@ -970,16 +1015,14 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
             ></lr-empty>`
           : html`<div part="list" role="list" aria-labelledby=${headingId}>
               ${repeat(renderedItems, (item) => this.itemKey(item, scope),
-                (item, index) => this.renderItem(item, scope, index, rovingActionKey, promotionTextCounts))}
+                (item, index) => this.renderItem(item, scope, index, rovingActionKey, promotionTextCounts, promotionLabels.get(item)))}
             </div>
             ${items.length > MAX_RENDERED_MEMORY_ITEMS
               ? html`<p part="limit" role="note">${this.localize(
                   'memoryPanelItemsLimit',
                   undefined,
                   {
-                    count: getNumberFormat(this.effectiveLocale).format(
-                      MAX_RENDERED_MEMORY_ITEMS
-                    ),
+                    count: this.formatLocaleNumber(MAX_RENDERED_MEMORY_ITEMS),
                   }
                 )}</p>`
               : nothing}`}
@@ -988,6 +1031,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   }
 
   override render(): TemplateResult {
+    this.renderedTiers = resolveScoreTiers(DEFAULT_SCORE_THRESHOLDS, this.thresholds);
     const shortTerm = this.normalizedShortTerm;
     const longTerm = this.normalizedLongTerm;
     const allEmpty = shortTerm.length === 0 && longTerm.length === 0;

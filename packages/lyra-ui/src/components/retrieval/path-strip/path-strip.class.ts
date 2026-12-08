@@ -1,7 +1,7 @@
 export type {} from '../../layout/scroller/scroller.class.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -9,7 +9,6 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 import { styles } from './path-strip.styles.js';
 import {
@@ -49,6 +48,11 @@ interface PathOccurrence {
 function adjacentNodeId(path: readonly PathOccurrence[], index: number): string | undefined {
   const element = path[index]?.element;
   return element?.kind === 'node' ? element.node.id : undefined;
+}
+
+function isValidPathElement(element: LyraPathElement | undefined): element is LyraPathElement {
+  if (element?.kind === 'node') return isNonBlankIdentity(element.node?.id);
+  return element?.kind === 'edge' && isNonBlankIdentity(element.relation);
 }
 
 function pathElementIdentity(path: readonly PathOccurrence[], index: number): string | undefined {
@@ -117,31 +121,30 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
   private pathOccurrenceSnapshot: readonly PathOccurrence[] = [];
   private renderedOccurrences: readonly PathOccurrence[] = [];
   private pathOccurrenceTotal = 0;
+  /** The node right after the rendered window, so the last rendered edge keeps its real target. */
+  private nodeIdAfterRenderedPath?: string;
 
   private get pathOccurrences(): readonly PathOccurrence[] {
     if (this.pathOccurrenceSource === this.path)
       return this.pathOccurrenceSnapshot;
     this.pathOccurrenceSource = this.path;
     const source = Array.isArray(this.path) ? this.path : [];
-    const valid = source.flatMap((element, occurrenceIndex): PathOccurrence[] => {
-      if (element?.kind === 'node') {
-        return isNonBlankIdentity(element.node?.id)
-          ? [{ element, occurrenceIndex }]
-          : [];
-      }
-      if (element?.kind === 'edge') {
-        return isNonBlankIdentity(element.relation)
-          ? [{ element, occurrenceIndex }]
-          : [];
-      }
-      return [];
-    });
-    this.pathOccurrenceTotal = valid.length;
-    this.pathOccurrenceSnapshot = Object.freeze(valid.slice(0, MAX_RENDERED_PATH_ELEMENTS));
+    const rendered: PathOccurrence[] = [];
+    let total = 0;
+    let nodeIdAfterRenderedPath: string | undefined;
+    for (let occurrenceIndex = 0; occurrenceIndex < source.length; occurrenceIndex++) {
+      const element = source[occurrenceIndex];
+      if (!isValidPathElement(element)) continue;
+      if (total < MAX_RENDERED_PATH_ELEMENTS) rendered.push({ element, occurrenceIndex });
+      else if (total === MAX_RENDERED_PATH_ELEMENTS && element.kind === 'node')
+        nodeIdAfterRenderedPath = element.node.id;
+      total++;
+    }
+    this.pathOccurrenceTotal = total;
+    this.nodeIdAfterRenderedPath = nodeIdAfterRenderedPath;
+    this.pathOccurrenceSnapshot = Object.freeze(rendered);
     return this.pathOccurrenceSnapshot;
   }
-
-
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
@@ -200,7 +203,9 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
     this.emit('lr-relation-activate', {
       relation: el.relation,
       sourceNodeId: adjacentNodeId(path, index - 1),
-      targetNodeId: adjacentNodeId(path, index + 1),
+      targetNodeId: index + 1 < path.length
+        ? adjacentNodeId(path, index + 1)
+        : this.nodeIdAfterRenderedPath,
       occurrenceIndex: occurrence.occurrenceIndex,
     });
   }
@@ -243,34 +248,35 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
       if (!e.repeat) this.activate(this.activeIndex);
       return;
     }
-    const rtl = this.effectiveDirection === 'rtl';
-    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
-    let next = this.activeIndex;
-    if (e.key === forwardKey) next = Math.min(count - 1, this.activeIndex + 1);
-    else if (e.key === backwardKey) next = Math.max(0, this.activeIndex - 1);
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = count - 1;
-    else return;
+    const next = resolveListMove(e, {
+      count,
+      current: this.activeIndex,
+      orientation: 'horizontal',
+      direction: this.effectiveDirection,
+      wrap: false,
+      clamp: true,
+    });
+    if (next === null) return;
     e.preventDefault();
     this.focusIndex(next);
   };
 
-  private renderNode(node: LyraEntity, index: number, activate: () => void): TemplateResult {
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+  private renderNode(node: LyraEntity, index: number, total: string, activate: () => void): TemplateResult {
+    // A blank or non-string label names nothing, so the node falls back to its id.
+    const label = isNonBlankIdentity(node.label) ? node.label : node.id;
     return html`<button
       part="node"
       type="button"
       aria-label=${this.localize('pathNodeStatus', undefined, {
-        label: node.label || node.id,
-        position: numberFormat.format(index + 1),
-        total: numberFormat.format(this.pathOccurrences.length),
+        label,
+        position: this.formatLocaleNumber(index + 1),
+        total,
       })}
       tabindex=${this.activeIndex === index ? '0' : '-1'}
       @click=${activate}
       @focus=${() => this.onElementFocus(index)}
     >
-      ${node.label || node.id}
+      ${label}
     </button>`;
   }
 
@@ -314,6 +320,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
         <div part="empty">${this.localize('noData')}</div>
       </div>`;
     }
+    const total = this.formatLocaleNumber(path.length);
     return html`
       <div
         part="base"
@@ -327,7 +334,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
           ${path.map(({ element }, i) => {
             const activate = (): void => this.activate(i, path);
             return element.kind === 'node'
-              ? this.renderNode(element.node, i, activate)
+              ? this.renderNode(element.node, i, total, activate)
               : this.renderEdge(element, i, activate);
           })}
         </lr-scroller>

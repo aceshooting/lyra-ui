@@ -946,3 +946,102 @@ describe('<lr-style-panel> rendered focus and disabled retries', () => {
     expect(look.topLayer).to.equal(true);
   });
 });
+
+describe('<lr-style-panel> focus delegation, naming and loader rejections', () => {
+  const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+  const doc = document as unknown as Record<symbol, unknown>;
+  let oldLoader: unknown;
+  beforeEach(() => { oldLoader = doc[loaderKey]; });
+  afterEach(() => {
+    if (oldLoader === undefined) delete doc[loaderKey];
+    else doc[loaderKey] = oldLoader;
+  });
+
+  it('focus() reaches launcher icon buttons and the custom accent picker, never a closed popover control', async () => {
+    const mode = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode" without-language without-reset></lr-style-panel>`);
+    await settled(mode);
+    mode.focus();
+    expect(mode.shadowRoot!.activeElement?.localName ?? '').to.equal('lr-icon-button');
+
+    const look = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="look" without-language></lr-style-panel>`);
+    await settled(look);
+    look.focus();
+    const active = look.shadowRoot!.activeElement;
+    expect([active?.localName ?? '', active?.getAttribute('slot') ?? '']).to.deep.equal(['lr-icon-button', 'trigger']);
+
+    const custom = await fixture<LyraStylePanel>(html`<lr-style-panel axes="custom-accent"></lr-style-panel>`);
+    await settled(custom);
+    custom.focus();
+    expect(custom.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.equal('custom-accent');
+  });
+
+  it('never forwards a removed locale as the literal "null" and ignores a blank host aria-label', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" locale="fr" label="Theme" aria-label="   "></lr-style-panel>`);
+    await settled(panel);
+    panel.removeAttribute('locale');
+    await settled(panel);
+    const picker = panel.shadowRoot!.querySelector('lr-locale-picker')!;
+    expect(picker.getAttribute('locale') === 'null').to.equal(false);
+    expect(part(panel, 'base').getAttribute('aria-label')).to.equal('Theme');
+  });
+
+  it('reports a rejected look load as a look failure', async () => {
+    const offline = new Error('offline');
+    doc[loaderKey] = { failed: '', pending: '', ensure: () => Promise.reject(offline) };
+    setLyraStyle({ look: 'shadcn' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="look"></lr-style-panel>`);
+    await settled(panel);
+    const failed = oneEvent(panel, 'lr-style-error');
+    const look = part<LyraSelect>(panel, 'look');
+    look.value = 'lyra';
+    look.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    const { detail } = (await failed) as CustomEvent<{ axis: string; value: string; error: unknown }>;
+    expect([detail.axis, detail.value, detail.error === offline]).to.deep.equal(['look', 'lyra', true]);
+    expect(getLyraStyle().look).to.equal('shadcn');
+  });
+
+  it('attributes a nameless reset rejection to a failure axis and drops a superseded rejection', async () => {
+    const pending: Array<{ value: string; resolve: (loaded: boolean) => void; reject: (error: unknown) => void }> = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField: (field: string, value: string) => field === 'surface'
+        ? new Promise<boolean>((resolve, reject) => { pending.push({ value, resolve, reject }); })
+        : undefined,
+    };
+    setLyraStyle({ surface: 'glass' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="mode surface"></lr-style-panel>`);
+    await settled(panel);
+    const axes: string[] = [];
+    panel.addEventListener('lr-style-error', (event) => { axes.push(event.detail.axis); });
+
+    part<HTMLElement>(panel, 'reset').click();
+    await waitUntil(() => pending.length === 1, 'the reset asks for the surface sheet');
+    pending[0]!.reject(new Error('offline'));
+    await waitUntil(() => axes.length === 1, 'the reset failure is reported');
+    expect(axes).to.deep.equal(['surface']);
+
+    await settled(panel);
+    await pickSegment(part<LyraSegmented>(panel, 'surface'), 'solid');
+    await waitUntil(() => pending.length === 2, 'the first pick waits');
+    await pickSegment(part<LyraSegmented>(panel, 'surface'), 'glass');
+    await waitUntil(() => pending.length === 3, 'the newer pick waits');
+    pending[2]!.resolve(true);
+    await settled(panel);
+    pending[1]!.reject(new Error('stale'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(axes, 'a superseded rejection reports nothing').to.deep.equal(['surface']);
+    expect(getLyraStyle().surface).to.equal('glass');
+  });
+
+  it('reuses the segmented and swatch items across an unrelated update', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel></lr-style-panel>`);
+    await settled(panel);
+    const before = ['mode', 'surface', 'density', 'accent-picker'].map(name => (part(panel, name) as HTMLElement & { items: unknown }).items);
+    panel.label = 'Theme';
+    await settled(panel);
+    const after = ['mode', 'surface', 'density', 'accent-picker'].map(name => (part(panel, name) as HTMLElement & { items: unknown }).items);
+    expect(after.map((items, index) => items === before[index])).to.deep.equal([true, true, true, true]);
+  });
+});

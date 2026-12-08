@@ -63,16 +63,28 @@ export class LyraSpinner extends LyraElement {
     this, [''], () => this.recomputeVisibleLabelText(),
   );
 
+  /** Whether the visible slotted label names the progressbar: it is shown, and no host
+   *  `aria-label` overrides it. Only then is its text sampled and observed. */
+  private get namedByVisibleLabel(): boolean {
+    return this.labelPlacement === 'after' && this.accessibleLabel == null;
+  }
+
   override connectedCallback(): void {
-    this.labelTextObserver.setEnabled(this.labelPlacement === 'after');
+    this.labelTextObserver.setEnabled(this.namedByVisibleLabel);
     super.connectedCallback();
-    if (this.labelPlacement !== 'after') return;
+    if (!this.namedByVisibleLabel) return;
     if (this.hasUpdated) {
       this.recomputeVisibleLabelText(true, true);
-      this.ownerDocument.defaultView?.queueMicrotask(() => {
-        if (this.isConnected && this.labelPlacement === 'after') this.recomputeVisibleLabelText();
-      });
+      this.scheduleRenderedLabelSample();
     } else this.seedFirstRenderState(() => this.recomputeVisibleLabelText(false));
+  }
+
+  /** The light-DOM probe skips composed-ancestor and layout checks; once the label wrapper is
+   *  rendered, sample it again with both. */
+  private scheduleRenderedLabelSample(): void {
+    this.ownerDocument.defaultView?.queueMicrotask(() => {
+      if (this.isConnected && this.namedByVisibleLabel) this.recomputeVisibleLabelText();
+    });
   }
 
   override adoptedCallback(): void {
@@ -89,17 +101,17 @@ export class LyraSpinner extends LyraElement {
           (node) => node.nodeType !== 1 || ((node as Element).getAttribute('slot') ?? '') === '',
         );
     const nodes = !preferLightDom && assigned.length > 0 ? assigned : direct;
-    return nodes
-      .map((node) => composedAccessibilityText(node, {
-        ancestorBoundary: this,
-        // During cross-document adoption the connected callback can run before layout has
-        // produced boxes or refreshed an old slot assignment in the new realm. The root element's
-        // own authored hidden/inert/ARIA state remains authoritative; the subsequent
-        // slotchange/observer sample restores ordinary composed-ancestor and rendered checks.
-        requireRendered: !preferLightDom,
-        skipRootAncestorValidation: preferLightDom,
-      }))
-      .join(' ')
+    if (nodes.length === 0) return '';
+    // One walk over every root, so the node and character ceilings bound the whole label.
+    return composedAccessibilityText(nodes, {
+      ancestorBoundary: this,
+      // During cross-document adoption the connected callback can run before layout has
+      // produced boxes or refreshed an old slot assignment in the new realm. The root element's
+      // own authored hidden/inert/ARIA state remains authoritative; the subsequent
+      // slotchange/observer sample restores ordinary composed-ancestor and rendered checks.
+      requireRendered: !preferLightDom,
+      skipRootAncestorValidation: preferLightDom,
+    })
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -113,21 +125,28 @@ export class LyraSpinner extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (!changed.has('labelPlacement')) return;
-    this.labelTextObserver.setEnabled(this.labelPlacement === 'after');
+    if (!changed.has('labelPlacement') && !changed.has('accessibleLabel')) {
+      // A locale or strings change leaves the slotted label and its exposure untouched.
+      if (this.hasUpdated && changed.size > 0) this.labelTextObserver.preserveBindingForNextUpdate();
+      return;
+    }
+    const named = this.namedByVisibleLabel;
+    this.labelTextObserver.setEnabled(named);
     if (!this.hasUpdated) return;
-    if (this.labelPlacement === 'after') this.recomputeVisibleLabelText(false, true);
-    else this.cachedVisibleLabelText = '';
+    if (named) {
+      this.recomputeVisibleLabelText(false, true);
+      this.scheduleRenderedLabelSample();
+    } else this.cachedVisibleLabelText = '';
   }
 
   override render(): TemplateResult {
     const label =
-      this.accessibleLabel !== null
+      this.accessibleLabel != null
         ? this.accessibleLabel
         : (this.labelPlacement === 'after' ? this.cachedVisibleLabelText : '') || this.localize('loading');
     return html`<span part="base spinner" role="progressbar" aria-label=${label}>
       <span part="spinner-indicator" aria-hidden="true"></span>
-      <span part="label" ?hidden=${this.labelPlacement === 'none'}><slot></slot></span>
+      <span part="label" ?hidden=${this.labelPlacement !== 'after'}><slot></slot></span>
     </span>`;
   }
 }

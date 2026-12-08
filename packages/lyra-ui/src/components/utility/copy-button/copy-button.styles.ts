@@ -21,7 +21,7 @@ export const styles = css`
       var(--lr-icon-button-color, var(--lr-color-text))
     );
   }
-  lr-tooltip {
+  [part='copy-button'] {
     display: inline-flex;
   }
   slot:not([name]) {

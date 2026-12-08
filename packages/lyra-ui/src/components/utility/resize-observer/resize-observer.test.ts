@@ -329,3 +329,48 @@ it('recovers when a slot temporarily cannot provide its assigned elements', asyn
   slot.dispatchEvent(new Event('slotchange'));
   expect((await resumed).detail.entries[0].target === el.firstElementChild).to.equal(true);
 });
+
+it('normalizes an unsupported or removed box and contains an unreadable entry list', async () => {
+  const originalObserver = window.ResizeObserver;
+  const instances: RecordingResizeObserver[] = [];
+  class RecordingResizeObserver implements ResizeObserver {
+    boxes: string[] = [];
+    constructor(readonly callback: ResizeObserverCallback) { instances.push(this); }
+    observe(_target: Element, options?: ResizeObserverOptions): void {
+      this.boxes.push(options?.box ?? 'none');
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  window.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
+  try {
+    const el = await fixture<LyraResizeObserver>(
+      html`<lr-resize-observer box="bogus"><div>Observed</div></lr-resize-observer>`,
+    );
+    await aTimeout(0);
+    expect(el.box).to.equal('content-box');
+    expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
+    el.box = 'border-box';
+    await el.updateComplete;
+    await aTimeout(0);
+    el.removeAttribute('box');
+    await el.updateComplete;
+    await aTimeout(0);
+    expect(el.box).to.equal('content-box');
+    expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
+    Reflect.set(el, 'box', 'bogus');
+    await el.updateComplete;
+    await aTimeout(0);
+    expect(instances.at(-1)!.boxes.at(-1)).to.equal('content-box');
+
+    const observer = instances.at(-1)!;
+    let fired = false;
+    el.addEventListener('lr-resize', () => { fired = true; });
+    const unreadable = Proxy.revocable([] as ResizeObserverEntry[], {});
+    unreadable.revoke();
+    expect(() => observer.callback(unreadable.proxy, observer)).to.not.throw();
+    expect(fired).to.equal(false);
+  } finally {
+    window.ResizeObserver = originalObserver;
+  }
+});

@@ -324,6 +324,49 @@ export class LyraGraphSample extends LyraElement {
   await rm(graphFixture, { recursive: true, force: true });
 }
 
+// A sibling helper the class loads lazily still localizes through its host, so its keys belong to
+// the host's slice; a lazily loaded class or registration module keeps its own slice.
+const lazyCatalog = `
+type Key = 'eager' | 'lazyHelper' | 'lazyClass';
+const DEFAULT_STRINGS: Record<Key, string> = { eager: 'Eager', lazyHelper: 'Lazy helper', lazyClass: 'Lazy class' };
+`;
+const lazyFixture = await mkdtemp(path.join(tmpdir(), 'lyra-default-slice-lazy-'));
+try {
+  const internal = path.join(lazyFixture, 'src', 'internal');
+  const component = path.join(lazyFixture, 'src', 'components', 'data', 'lazy-sample');
+  await mkdir(internal, { recursive: true });
+  await mkdir(component, { recursive: true });
+  await writeFile(path.join(internal, 'localization.ts'), lazyCatalog);
+  await writeFile(
+    path.join(component, 'lazy-sample.class.ts'),
+    `export class LyraLazySample extends LyraElement {
+  private view?: typeof import('./lazy-view.js');
+  async load() {
+    this.view = await import('./lazy-view.js');
+    await import('./lazy-other.class.js');
+  }
+  render() {
+    return this.localize('eager') + (this.view?.label(this) ?? '');
+  }
+}
+`,
+  );
+  await writeFile(
+    path.join(component, 'lazy-view.ts'),
+    "export const label = (h: { localize(key: string): string }) => h.localize('lazyHelper');\n",
+  );
+  await writeFile(
+    path.join(component, 'lazy-other.class.ts'),
+    "export class LyraLazyOther extends LyraElement { render() { return this.localize('lazyClass'); } }\n",
+  );
+  await generateDefaultStringSlices({ packageDir: lazyFixture, write: true, exclusions: {} });
+  const sample = await readFile(path.join(component, 'lazy-sample.class.ts'), 'utf8');
+  assert.match(sample, /lazyHelper: LYRA_DEFAULT_lazyHelper/, 'a lazily loaded sibling helper keeps its keys in the host slice');
+  assert.doesNotMatch(sample, /lazyClass: LYRA_DEFAULT_lazyClass/, 'a lazily loaded class owns its own slice');
+} finally {
+  await rm(lazyFixture, { recursive: true, force: true });
+}
+
 // reachableCatalogKeys() must only treat a literal as a localize() key when it is the actual
 // argument of a this.localize(...)/resolveLyraString(...) call -- never merely a string literal
 // that textually collides with a catalog key name (a type-union member, an object-literal tag, a

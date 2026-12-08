@@ -1,4 +1,6 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-json-viewer.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
 
@@ -69,3 +71,37 @@ for (const invalidLength of [NaN, Infinity, -1, Number.MAX_SAFE_INTEGER + 1]) {
     expect(await viewer.runSearch('kept')).to.equal(1);
   });
 }
+
+describe('lr-json-viewer search, budget, direction and limit boundaries', () => {
+  it('reports an empty string query after the attribute is removed', async () => {
+    const viewer = await fixture<LyraJsonViewer>(html`<lr-json-viewer .data=${['needle']} query="needle"></lr-json-viewer>`);
+    const changed = oneEvent(viewer, 'lr-search-change');
+    viewer.removeAttribute('query');
+    expect((await changed).detail.query).to.equal('');
+  });
+
+  it('keeps a non-empty container toggleable when the render budget runs out on its children', async () => {
+    const shared = { x: 1 };
+    const viewer = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-nodes="4" .data=${{ a: shared, b: shared }}></lr-json-viewer>`);
+    const row = [...viewer.shadowRoot!.querySelectorAll('.row')]
+      .find((candidate) => candidate.querySelector('[part="key"]')?.textContent === 'b');
+    expect(Boolean(row)).to.equal(true);
+    expect(row!.querySelector<HTMLButtonElement>('[part="toggle"]')!.hidden).to.equal(false);
+    const limit = viewer.shadowRoot!.querySelector<HTMLElement>('[part="limit"]');
+    expect(Boolean(limit)).to.equal(true);
+    const style = getComputedStyle(limit!);
+    expect([style.marginBlockStart, style.marginBlockEnd]).to.deep.equal(['0px', '0px']);
+    expect(style.paddingInlineStart).to.not.equal('0px');
+  });
+
+  it('moves ArrowRight from a toggle to the copy button under RTL, matching the left-to-right tree', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div dir="rtl"><lr-json-viewer copyable .data=${{ k: { x: 1 } }}></lr-json-viewer></div>`);
+    const viewer = wrapper.querySelector<LyraJsonViewer>('lr-json-viewer')!;
+    await viewer.updateComplete;
+    const row = viewer.shadowRoot!.querySelector('[part="tree"] .row')!;
+    const toggle = row.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    await focusByKeyboard(toggle);
+    await sendKeys({ press: 'ArrowRight' });
+    expect(viewer.shadowRoot!.activeElement?.getAttribute('part')).to.equal('copy-button');
+  });
+});

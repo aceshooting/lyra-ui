@@ -205,6 +205,7 @@ describe('TableViewerController', () => {
     const scheduled: Array<[() => void, string | undefined]> = [];
     let loads = 0;
     let locale = 'en';
+    let superseded: string[] = [];
     const table = new TableViewerController<Match>(host as never, {
       repaint: () => {},
       emitSearch: (detail) => events.push(detail),
@@ -216,8 +217,9 @@ describe('TableViewerController', () => {
       research: async () => 0,
       jump: async (match) => { jumps.push(match); },
       teardown: () => {},
+      supersededInputs: () => superseded,
     });
-    return { host, table, events, jumps, scheduled, loads: () => loads, setLocale: (next: string) => { locale = next; } };
+    return { host, table, events, jumps, scheduled, loads: () => loads, setLocale: (next: string) => { locale = next; }, supersede: (keys: string[]) => { superseded = keys; } };
   };
   const cells = ['Ada', 'Grace', 'ada'];
   const scan = (visit: (text: string, match: Match) => boolean) => {
@@ -257,6 +259,24 @@ describe('TableViewerController', () => {
     expect(scheduled.some(([, key]) => key === undefined)).to.equal(true);
     table.updated(new Map(), { kind: 'idle' });
     expect(events).to.have.lengthOf(1);
+  });
+
+  it('does not reload for a change to a superseded input', async () => {
+    const { table, scheduled, supersede } = await setup();
+    supersede(['src']);
+    table.updated(new Map([['src', '']]), { kind: 'loaded' });
+    expect(scheduled.filter(([, key]) => key === undefined).length).to.equal(0);
+    table.updated(new Map([['rows', undefined]]), { kind: 'loaded' });
+    expect(scheduled.filter(([, key]) => key === undefined).length).to.equal(1);
+  });
+
+  it('keeps a column window limit across horizontal scrolling', async () => {
+    const { table } = await setup();
+    const key = {};
+    expect(table.columnWindow(key, 200, 3).columns.length).to.equal(3);
+    table.scrollColumns(key, { scrollLeft: 1280 } as HTMLElement);
+    const windows = (table as unknown as { windows: Map<unknown, { columns: number[] }> }).windows;
+    expect(windows.get(key)!.columns.length).to.equal(3);
   });
 
   it('re-runs a live query when the effective locale changes', async () => {

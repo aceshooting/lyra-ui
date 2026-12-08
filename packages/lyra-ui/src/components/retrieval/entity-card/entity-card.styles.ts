@@ -1,9 +1,9 @@
 import { css } from 'lit';
-import { wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -66,8 +66,10 @@ export const styles = css`
   [part='actions'] {
     flex: 0 0 auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
+    max-inline-size: 100%;
   }
   [part='actions'][hidden] {
     display: none;

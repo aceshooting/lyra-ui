@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -59,9 +59,8 @@ export const styles = css`
         )
       )
     );
-    min-inline-size: var(--lr-icon-button-size);
+    ${iconHitTarget}
     max-inline-size: 100%;
-    min-block-size: var(--lr-icon-button-size);
   }
   /* Pointer cursor only while the rating is settable: readonly or disabled it is not editable by
      click/drag, so an unconditional cursor: pointer would cue an interaction setValue()
@@ -86,8 +85,8 @@ export const styles = css`
       var(--symbol-color, var(--lr-color-border-strong))
     );
   }
-  /* Pressing commits a value, so the pressed cue is on the star under the pointer, not the whole
-     row -- the row-wide hover cue says settable, this one says which. */
+  /* Pressing commits a value: while the press is held every symbol in the row takes the pressed
+     colour, distinct from the row-wide hover cue. */
   :host(:not(:disabled):not([readonly])) [part~="base"]:active [part="star"] {
     color: var(
       --lr-rating-active-color,
@@ -150,7 +149,8 @@ export const styles = css`
   :host(:disabled) [part~="base"] {
     ${disabledControl}
   }
-  :host([readonly]) [part~="base"] {
+  /* A disabled rating keeps its not-allowed cursor even when it is also readonly. */
+  :host([readonly]:not(:disabled)) [part~="base"] {
     cursor: default;
   }
   @media (forced-colors: active) {

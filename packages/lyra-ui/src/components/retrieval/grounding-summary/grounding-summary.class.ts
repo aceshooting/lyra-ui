@@ -125,7 +125,8 @@ function projectRange(value: unknown): CanonicalRange | undefined {
     if (hasUnsafeOwnDescriptor([startDescriptor, endDescriptor])) return undefined;
     const start = ownDataDescriptorValue(startDescriptor);
     const end = ownDataDescriptorValue(endDescriptor);
-    if (typeof start !== 'number' || typeof end !== 'number') return undefined;
+    if (typeof start !== 'number' || typeof end !== 'number' ||
+        !Number.isFinite(start) || !Number.isFinite(end)) return undefined;
     return Object.freeze({ start, end });
   } catch {
     return undefined;
@@ -240,7 +241,8 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
       unsupportedClaims:
         typeof unsupportedClaims === 'number' ? unsupportedClaims : 0,
       coverage: typeof coverage === 'number' ? coverage : 0,
-      ...(typeof confidence === 'number' ? { confidence } : {}),
+      // Confidence is optional, so a non-finite score is absent rather than a zero-percent danger stat.
+      ...(typeof confidence === 'number' && Number.isFinite(confidence) ? { confidence } : {}),
       warnings,
       claims,
     });
@@ -264,7 +266,8 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  * events and emits the richer `lr-citation-select` and `lr-citation-open` (`detail: { citation }`,
  * `CitationSelectEventDetail` from `src/ai/types.ts`) carrying the full `Citation` -- including its
  * `span` -- since a bare `sourceId`/`index` pair can't by itself tell a host which exact evidence
- * span to jump to. A `span` that is not a `{ start, end }` pair of numbers is treated as absent.
+ * span to jump to. A `span` that is not a `{ start, end }` pair of finite numbers is treated as
+ * absent, and so is a non-finite `assessment.confidence` (its stat is omitted).
  *
  * Public collection sequences are bounded, frozen snapshots. The assessment and admitted
  * claim/citation source identities remain opaque while descriptor-safe projections copy fields
@@ -288,12 +291,12 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  *   non-empty host `aria-label` makes the host the sole overall owner.
  * @csspart stats - Container for the claim-count/coverage/confidence `<lr-stat>` row.
  * @csspart warnings - Wrapper for the warnings section. Omitted when there are no warnings.
- * @csspart warnings-heading - The "Warnings" heading text.
+ * @csspart warnings-heading - The "Warnings" heading text (a `<span>` under `heading-level="none"`).
  * @csspart warnings-count - The warnings count.
  * @csspart warnings-list - The `<ul>` of warning messages.
  * @csspart warning - One warning `<li>`.
  * @csspart evidence - Wrapper for the evidence section. Omitted when `citations` is empty.
- * @csspart evidence-heading - The "Evidence" heading text.
+ * @csspart evidence-heading - The "Evidence" heading text (a `<span>` under `heading-level="none"`).
  * @csspart evidence-count - The evidence count.
  * @csspart evidence-item - One citation's row (badge + always-visible label/span text).
  * @csspart evidence-label - A citation's `label`, shown next to its badge (omitted when unset).
@@ -327,6 +330,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   private rovingEvidenceId = '';
 
   private onEvidenceKeyDown(event: KeyboardEvent, index: number, count: number): void {
+    if (event.defaultPrevented) return;
     const badges = this.shadowRoot?.querySelectorAll<HTMLElement>(`[part="evidence-list"] ${tag('citation-badge')}`);
     const next = resolveListMove(event, {
       count, current: index, orientation: 'vertical',
@@ -480,21 +484,43 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   ): void {
     event.stopPropagation();
     const selected = nestedEventDetailValue(event, 'citation');
-    const citation = citations.find(
-      (candidate) => candidate.input === selected
-    );
+    const citation =
+      selected !== null && typeof selected === 'object'
+        ? this.rowProjection(citations).byInput.get(selected)
+        : undefined;
     if (citation) this.emit(name, { citation: citation.source });
   }
 
-  /** One stable input array per projected row list, so the nested claim evidence keeps its inputs. */
-  private readonly inputsByRows = new WeakMap<readonly object[], object[]>();
+  /** One stable input array and reverse `input -> row` index per projected row list. */
+  private readonly projectionByRows = new WeakMap<
+    readonly object[],
+    { readonly inputs: object[]; readonly byInput: WeakMap<object, object> }
+  >();
+
+  private rowProjection<T extends { readonly input: object }>(
+    rows: readonly T[]
+  ): { readonly inputs: T['input'][]; readonly byInput: WeakMap<object, T> } {
+    let projection = this.projectionByRows.get(rows);
+    if (!projection) {
+      const inputs: object[] = [];
+      const byInput = new WeakMap<object, object>();
+      for (const row of rows) {
+        inputs.push(row.input);
+        byInput.set(row.input, row);
+      }
+      projection = { inputs, byInput };
+      this.projectionByRows.set(rows, projection);
+    }
+    return projection as {
+      readonly inputs: T['input'][];
+      readonly byInput: WeakMap<object, T>;
+    };
+  }
 
   private inputsOf<T extends { readonly input: object }>(
     rows: readonly T[]
   ): T['input'][] {
-    let inputs = this.inputsByRows.get(rows);
-    if (!inputs) this.inputsByRows.set(rows, (inputs = rows.map((row) => row.input)));
-    return inputs as T['input'][];
+    return this.rowProjection(rows).inputs;
   }
 
   private onNestedClaimSelect(
@@ -503,9 +529,10 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   ): void {
     event.stopPropagation();
     const selected = nestedEventDetailValue(event, 'claim');
-    const claim = claims.find(
-      (candidate) => candidate.input === selected
-    );
+    const claim =
+      selected !== null && typeof selected === 'object'
+        ? this.rowProjection(claims).byInput.get(selected)
+        : undefined;
     if (claim) this.emit('lr-claim-select', { claim: claim.source });
   }
 
@@ -514,12 +541,12 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     index: number,
     count: number,
     rovingEvidenceId: string | undefined,
+    numberFormat: Intl.NumberFormat,
   ): TemplateResult => {
     // The offsets are locale-formatted before interpolation, the same way every other number in
     // this component (and the adjacent citation badge's own index) is: interpolating raw JS numbers
     // into a translated sentence renders Latin digits with English grouping inside an otherwise
     // localized string.
-    const numberFormat = getNumberFormat(this.effectiveLocale);
     const spanText = citation.span
       ? this.localize('groundingSummaryEvidenceSpan', undefined, {
           start: numberFormat.format(finiteCount(citation.span.start)),
@@ -574,7 +601,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     const supportedClaims = finiteCount(a.supportedClaims);
     const unsupportedClaims = finiteCount(a.unsupportedClaims);
     const coverage = finiteRange(a.coverage, 0, 0, 1);
-    const hasConfidence = typeof a.confidence === 'number';
+    const hasConfidence = a.confidence !== undefined;
     const warnings = a.warnings;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const claims = a.claims;
@@ -660,7 +687,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
                 >
                 <ul part="evidence-list" role="list">
                   ${repeat(renderedCitations, (citation) => citation.id, (citation, index) =>
-                      this.renderEvidenceItem(citation, index, renderedCitations.length, rovingEvidenceId)
+                      this.renderEvidenceItem(citation, index, renderedCitations.length, rovingEvidenceId, numberFormat)
                     )}
                 </ul>
                 ${citations.length > MAX_RENDERED_GROUNDING_CITATIONS

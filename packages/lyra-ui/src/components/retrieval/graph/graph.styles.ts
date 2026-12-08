@@ -48,7 +48,7 @@ export const styles = css`
     font: inherit;
     color: var(--lr-color-text);
     background: var(--_lr-source-fill);
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     overflow-wrap: anywhere;
   }
   [part~="source-row"] { flex: 1 1 auto; text-align: start; }
@@ -81,7 +81,9 @@ export const styles = css`
   }
   [part="limit"],
   [part="custom-node-notice"],
-  [part="glow-notice"] {
+  [part="glow-notice"],
+  [part="engine-notice"],
+  [part="loading"] {
     flex: none;
     ${noticeText}
   }
@@ -110,7 +112,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     overflow-wrap: anywhere;
   }
   [part="spatial-control"]:where([aria-pressed="true"]),
@@ -149,7 +151,7 @@ export const styles = css`
     block-size: 0;
     min-block-size: var(--lr-icon-button-size);
     touch-action: none;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   .webgl-surface { position: relative; }
   .webgl-surface[hidden] { display: none; }

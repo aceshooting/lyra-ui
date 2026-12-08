@@ -103,18 +103,22 @@ function formatLargeScaledDecimal(formatter: Intl.NumberFormat, numerator: bigin
 
 /** Scale a base-unit quantity by decimal powers of 1000, retaining its exact decimal digits.
  * Rounding can promote a quantity to the next permitted prefix. Invalid values, blank units
- * and invalid prefix intervals return undefined. Invalid Intl digit options throw a RangeError.
+ * and invalid prefix intervals return undefined. A non-string separator uses the default narrow
+ * no-break space. Invalid Intl digit options throw a RangeError.
  */
 export function formatScaledUnit(value: LyraFormattableNumber, options: LyraScaledUnitOptions): string | undefined {
-  const { unit, locale, minPrefix = '', maxPrefix = 'T', unitSeparator = '\u202f', ...digits } = options;
+  const { unit, locale, minPrefix = '', maxPrefix = 'T', unitSeparator: separator, ...digits } = options;
+  const unitSeparator = typeof separator === 'string' ? separator : '\u202f';
   const lower = SI_PREFIXES.indexOf(minPrefix);
   const upper = SI_PREFIXES.indexOf(maxPrefix);
   if (typeof unit !== 'string' || !unit.trim() || lower < 0 || upper < lower) return undefined;
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return undefined;
   const source = Object.is(value, -0) ? '-0' : String(value).trim();
-  if (typeof value === 'string' && /e/i.test(source) && !Number.isFinite(Number(source))) return undefined;
   const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(source);
   if (!match || !(match[2] || match[3])) return undefined;
+  // A positive exponent beyond the float range would expand without bound. A non-positive one
+  // only places the decimal point within the literal's own digits, as scaled minor units do.
+  if (typeof value === 'string' && Number(match[4] ?? 0) > 0 && !Number.isFinite(Number(source))) return undefined;
   const fraction = match[3] ?? '';
   const coefficient = ((match[2] ?? '') + fraction).replace(/^0+/, '') || '0';
   const exponent = Number(match[4] ?? 0) - fraction.length;

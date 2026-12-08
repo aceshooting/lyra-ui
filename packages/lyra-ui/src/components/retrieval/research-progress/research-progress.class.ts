@@ -2,7 +2,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { progressPercent, formatProgressPercent } from '../../../internal/progress-value.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -82,7 +82,8 @@ const STATUS_LABEL_KEY: Record<DisplayStep['status'], string> = {
  * @csspart status - The localized controlled status.
  * @csspart sources - The localized number of sources for a step.
  * @csspart empty - The empty state.
- * @csspart limit - Localized notice shown when more than 100 valid steps are supplied.
+ * @csspart limit - Localized notice shown when more than 100 valid steps are supplied, or when an
+ *   assignment over the shared collection limits lost steps (its newest steps are kept).
  * @cssprop [--lr-progress-indicator-color=var(--indicator-color, var(--lr-progress-indicator-variant-color, var(--lr-color-brand-quiet)))] - Progress indicator fill.
  * @cssprop [--lr-progress-indicator-variant-color=var(--lr-color-brand-quiet)] - Progress indicator variant fill when no indicator color is supplied.
  * @cssprop [--lr-progress-track-color=var(--track-color, var(--lr-color-surface-raised))] - Progress track fill.
@@ -109,6 +110,8 @@ export class LyraResearchProgress extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['steps']);
+  /** @internal An over-limit assignment keeps its newest steps, where running and failed work sits. */
+  protected static readonly appendOrderedCollectionProperties = Object.freeze(['steps']);
 
   static override styles = [LyraElement.styles, styles];
 
@@ -163,18 +166,20 @@ export class LyraResearchProgress extends LyraElement {
     return firstByRetrievalIdentity(valid, (step) => step.id);
   }
 
-  private renderStep(step: DisplayStep): TemplateResult {
+  private renderStep(step: DisplayStep, numberFormat: Intl.NumberFormat): TemplateResult {
     const hasSources = typeof step.sources === 'number' && Number.isFinite(step.sources) && step.sources >= 0;
     const sources = hasSources ? finiteCount(step.sources!) : undefined;
     return html`
       <li part="step" data-step-id=${step.id} data-status=${step.status}>
         <div part="step-copy">
           <span part="step-label">${step.label}</span>
-          ${step.description ? html`<span part="description">${step.description}</span>` : nothing}
+          ${typeof step.description === 'string' && step.description
+            ? html`<span part="description">${step.description}</span>`
+            : nothing}
           ${sources === undefined
             ? nothing
             : html`<span part="sources">${this.localize('researchProgressSources', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(sources),
+                count: numberFormat.format(sources),
                 pluralCount: sources,
               })}</span>`}
         </div>
@@ -189,6 +194,9 @@ export class LyraResearchProgress extends LyraElement {
     const groupLabel = retrievalSemanticLabel(this, visibleLabel);
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const formattedPercent = formatProgressPercent(this.effectiveLocale, percent);
+    const numberFormat = getNumberFormat(this.effectiveLocale);
+    // The notice also discloses steps the shared collection boundary dropped on assignment.
+    const limited = count > MAX_RENDERED_STEPS || publicCollectionTruncation(this, 'steps') !== undefined;
     return html`
       <section part="base" role=${retrievalSemanticRole(this, 'group') ?? nothing} aria-label=${groupLabel ?? nothing}>
         <div part="label" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
@@ -207,11 +215,11 @@ export class LyraResearchProgress extends LyraElement {
               >
                 <span part="progress-label">${formattedPercent}</span>
               </div>
-              <ol part="list">${visible.map((step) => this.renderStep(step))}</ol>
+              <ol part="list">${visible.map((step) => this.renderStep(step, numberFormat))}</ol>
             `}
-        ${count > MAX_RENDERED_STEPS
+        ${limited
           ? html`<p part="limit" role="note">${this.localize('researchProgressLimit', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_STEPS),
+              count: numberFormat.format(visible.length),
             })}</p>`
           : nothing}
       </section>

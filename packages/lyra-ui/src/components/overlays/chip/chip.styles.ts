@@ -170,7 +170,8 @@ export const styles = css`
     border-color: var(--lr-chip-pressed-border-color, var(--lr-chip-accent, var(--_lr-chip-accent)));
   }
 
-  [part='start'] {
+  [part='start'],
+  [part='end'] {
     display: inline-flex;
     /* Shrinkable, not redundant: max-inline-size caps each adornment at 100% alone, so two
        oversized adornments only fit the allocation when they can shrink. The label's zero flex
@@ -183,18 +184,21 @@ export const styles = css`
     justify-content: center;
     font-size: var(--lr-chip-icon-size, var(--_lr-chip-icon-size));
   }
-  [part='start'] ::slotted(*) {
+  [part='start'] ::slotted(*),
+  [part='end'] ::slotted(*) {
     ${blockHost}
   }
   /* The display declaration above is author-origin, so it beats the UA's [hidden] { display: none }
      and a hidden slotted child would still paint a hit-testable box. Restated here, find-in-page
      carve-out included. */
-  [part='start'] ::slotted([hidden]:not([hidden='until-found' i])) {
+  [part='start'] ::slotted([hidden]:not([hidden='until-found' i])),
+  [part='end'] ::slotted([hidden]:not([hidden='until-found' i])) {
     display: none;
   }
-  /* Defeats [part='start']'s display: inline-flex above -- the UA [hidden] rule alone loses at
-     equal specificity. Same fix as lr-stat's slotted-adornment override. */
-  [part='start'][hidden] {
+  /* Defeats the adornment wrappers' display: inline-flex above -- the UA [hidden] rule alone loses
+     at equal specificity. Same fix as lr-stat's slotted-adornment override. */
+  [part='start'][hidden],
+  [part='end'][hidden] {
     display: none;
   }
 
@@ -213,34 +217,6 @@ export const styles = css`
     text-overflow: clip;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  [part='end'] {
-    display: inline-flex;
-    /* Shrinkable, not redundant: max-inline-size caps each adornment at 100% alone, so two
-       oversized adornments only fit the allocation when they can shrink. The label's zero flex
-       basis keeps them at their natural size until the label itself has no room left. */
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow: hidden;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--lr-chip-icon-size, var(--_lr-chip-icon-size));
-  }
-  [part='end'] ::slotted(*) {
-    ${blockHost}
-  }
-  /* The display declaration above is author-origin, so it beats the UA's [hidden] { display: none }
-     and a hidden slotted child would still paint a hit-testable box. Restated here, find-in-page
-     carve-out included. */
-  [part='end'] ::slotted([hidden]:not([hidden='until-found' i])) {
-    display: none;
-  }
-  /* Defeats [part='end']'s display: inline-flex above -- the UA [hidden] rule alone loses at equal
-     specificity. Same fix as [part='start'][hidden] above. */
-  [part='end'][hidden] {
-    display: none;
   }
 
   [part='toggle-button'] {

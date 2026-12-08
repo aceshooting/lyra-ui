@@ -1,5 +1,6 @@
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-mind-map.js';
 import type { LyraMindMap, LyraTopic } from './mind-map.class.js';
@@ -261,4 +262,37 @@ it('ignores diagram keys while a replacement source has not projected and on an 
  press('ArrowDown');press('Enter');await el.updateComplete;
  expect(empty.actions.length).to.equal(1);expect(events).to.equal(0);
  expect(el.shadowRoot!.querySelector('[part="node"]')===null).to.equal(true);
+});
+
+it('re-lays out the source diagram on inherited direction change and tracks scroll-region focusability', async () => {
+  const data = provider(12);
+  const wrapper = await fixture<HTMLDivElement>(html`<div dir="ltr">
+    <lr-mind-map style="--lr-mind-map-source-block-size: 80px;" .treeSource=${data.source}></lr-mind-map>
+  </div>`);
+  const el = wrapper.querySelector<MapElement>('lr-mind-map')!;
+  await ready(el);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length > 1, 'source diagram rendered');
+
+  const nodeX = (id: string): number => {
+    const transform = el.shadowRoot!.querySelector<SVGGElement>(`[part="node"][data-id="${id}"]`)!.style.transform;
+    const match = /translate\(([-\d.]+)px/.exec(transform);
+    return match ? Number(match[1]) : Number.NaN;
+  };
+  const before = nodeX('n1');
+  wrapper.dir = 'rtl';
+  await waitUntil(() => Number.isFinite(nodeX('n1')) && Math.abs(nodeX('n1') - before) > 1, 'inherited RTL updates source diagram layout');
+
+  const region = el.shadowRoot!.querySelector<HTMLElement>('[part="source-diagram"]')!;
+  const svg = region.querySelector<SVGElement>('[part="svg"]')!;
+  svg.style.blockSize = '300px';
+  el.requestUpdate();
+  await el.updateComplete;
+  await waitUntil(() => region.getAttribute('tabindex') === '0', 'overflowing source diagram becomes keyboard scrollable');
+  expect(region.getAttribute('role')).to.equal('region');
+  expect((region.getAttribute('aria-label') ?? '').trim().length).to.be.greaterThan(0);
+  await focusByKeyboard(region);
+  expect(getComputedStyle(region).outlineStyle).to.not.equal('none');
+  svg.style.blockSize = '40px';
+  el.requestUpdate();
+  await el.updateComplete;
 });

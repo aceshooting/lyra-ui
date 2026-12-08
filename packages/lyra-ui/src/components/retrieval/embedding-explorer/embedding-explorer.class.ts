@@ -1,7 +1,9 @@
 import { guard } from 'lit/directives/guard.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ENGINE_3D_PREFERENCE, ENGINE_3D_REASON_MESSAGE, ENGINE_3D_SHOWING_MESSAGE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
 import { LARGE_DATA_PAGE_SIZE, largeDataPage, validatePointColumns, typedColumnIssueMessage, type LyraPointColumns, type TypedColumnIssue } from '../../../internal/typed-columns.js';
@@ -86,7 +88,6 @@ interface PointScan {
   readonly candidates: Set<string>;
   readonly winners: Map<string, EmbeddingPoint>;
   cursor: number;
-  timer?: ReturnType<typeof setTimeout>;
 }
 
 function validPointId(point: unknown): string | undefined {
@@ -96,6 +97,11 @@ function validPointId(point: unknown): string | undefined {
     Number.isFinite(readOwnDataValue(point, 'x')) && Number.isFinite(readOwnDataValue(point, 'y')) &&
     (readOwnDataValue(point, 'z') === undefined || Number.isFinite(readOwnDataValue(point, 'z')))
     ? id : undefined;
+}
+
+/** Visible point name: a nonblank label, else the id. */
+function pointLabel(point: EmbeddingPoint): string {
+  return typeof point.label === 'string' && point.label.trim() ? point.label : point.id;
 }
 
 export type { EmbeddingPoint } from './embedding-explorer-data.js';
@@ -123,7 +129,6 @@ export interface LyraEmbeddingExplorerEventMap {
  * Optional cluster membership is exposed both through the plot options' descriptions and a
  * visible text legend, so cluster meaning never depends on color alone.
  *
- * @customElement lr-embedding-explorer
  * Non-null source takes precedence over pointColumns, which takes precedence over points.
  * Source mode retains its density renderer; requesting WebGL there reports an unsupported fallback.
  * Immutable pointColumns are validated once per object assignment, support up to 1,000,000 rows,
@@ -131,6 +136,7 @@ export interface LyraEmbeddingExplorerEventMap {
  * ordinary points retain their existing bounded snapshot semantics. Assign a new columns object
  * to publish changes. Column arrays remain caller-owned and must not be mutated after assignment.
  *
+ * @customElement lr-embedding-explorer
  * @event lr-point-select - A point was activated. Detail preserves point and adds id and the admitted row index (sourceIndex in source mode).
  * @event lr-engine-fallback - A renderer descended its fallback chain; detail contains from, to and reason.
  * @csspart engine - The optional WebGL canvas container.
@@ -341,6 +347,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   /** Source length of an assignment too large for one snapshot, else 0. */
   private sampledFrom = 0;
   private pointScan?: PointScan;
+  private readonly pointScanTimer = new OwnedTimeout(this);
   private pointGeneration = 0;
   private resumePointScan = false;
   private validPoints: EmbeddingPoint[] = [];
@@ -351,6 +358,10 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   private clusterIndices = new Map<string, number>();
   private projectedClusters = new Map<string, number>();
+  /** Inputs the current enhanced page or spatial overlay was projected from; an update whose
+   *  inputs are unchanged keeps the same point objects and cluster map, so per-point guards hold. */
+  private projection?: { readonly inputs: readonly unknown[]; readonly points: readonly EmbeddingPoint[] };
+  private spatialErrorShown = false;
 
   /** Projected points in host order. Non-finite coordinates are omitted. An input too large for
    *  one snapshot keeps an evenly spaced sample of the whole array, resolving each sampled id to
@@ -367,7 +378,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
 
   private cancelPointScan(): void {
     this.pointGeneration++;
-    clearTimeout(this.pointScan?.timer);
+    this.pointScanTimer.cancel();
     this.pointScan = undefined;
   }
 
@@ -390,7 +401,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       onTruncate: (report) => (truncation = report),
     }) as readonly EmbeddingPoint[];
     if (generation !== this.pointGeneration) return;
-    if (!truncation || !Array.isArray(value)) {
+    if (!truncation || !isRuntimeArray(value)) {
       this.publishPoints(snapshot, 0);
       return;
     }
@@ -411,9 +422,8 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
 
   private queuePointScan(): void {
     const scan = this.pointScan;
-    if (!scan || scan.timer !== undefined || !this.isConnected) return;
-    scan.timer = setTimeout(() => {
-      scan.timer = undefined;
+    if (!scan || this.pointScanTimer.pending || !this.isConnected) return;
+    this.pointScanTimer.schedule(0, () => {
       if (!this.isConnected || this.pointScan !== scan) return;
       const end = Math.min(scan.length, scan.cursor + 10_000);
       for (; scan.cursor < end && scan.winners.size < scan.candidates.size; scan.cursor++) {
@@ -429,7 +439,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
         this.pointScan = undefined;
         this.publishPoints(snapshot, scan.length);
       }
-    }, 0);
+    });
   }
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
@@ -441,13 +451,14 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     } else if (this.source && this.spatial) {
       if (name === 'viewport' || name === 'maxRenderedPoints') this.spatial.configure(this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)));
       if (name === 'selectedPointId') this.spatial.setSelected(this.selectedPointId);
-    } else if (name === undefined && this.pointColumns == null && this.pointsSource !== undefined) this.refreshPoints();
+    }
     super.requestUpdate(name, oldValue, options);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    super.requestUpdate('engineReconnect', undefined, { hasChanged: () => true });
+    // Only the WebGL renderer has a released engine to remount; the builtin views keep rendering.
+    if (this.engine === 'webgl') super.requestUpdate('engineReconnect', undefined, { hasChanged: () => true });
     if (this.source) this.spatial.bind(this.source, this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)), this.selectedPointId);
     else if (this.resumePointScan) this.refreshPoints();
     else this.queuePointScan();
@@ -456,8 +467,10 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   override disconnectedCallback(): void {
     this.renderer.disconnect();
     this.invalidateReveal();
-    this.spatial.reset();
-    this.spatialChanged();
+    if (this.source) {
+      this.spatial.reset();
+      this.spatialChanged();
+    }
     this.resumePointScan = this.pointScan !== undefined;
     this.cancelPointScan();
     super.disconnectedCallback();
@@ -465,10 +478,13 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.renderer.disconnect();
+    this.invalidateReveal();
     this.announcements.adopted();
-    super.requestUpdate('engineAdopted', undefined, { hasChanged: () => true });
+    this.pointScanTimer.cancel();
+    if (this.engine === 'webgl') super.requestUpdate('engineAdopted', undefined, { hasChanged: () => true });
     this.spatial.authority.adopted();
     if (this.source) this.spatial.bind(this.source, this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)), this.selectedPointId);
+    else if (this.pointScan && this.isConnected) this.queuePointScan();
   }
   /** Maximum evenly sampled points, from 1 to 10,000; invalid values use 1,000.
    *  The selected point is additionally retained when outside the sample. */
@@ -495,11 +511,22 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const updates: ReadonlyMap<PropertyKey, unknown> = changed;
     const focusOnly = updates.size === 1 && updates.has('activeIndex');
     if (this.source) {
-      if (!focusOnly) {
-        const view = this.spatial.view;
+      const { view, result, selected, revealed } = this.spatial;
+      if (!focusOnly && this.reprojects([result, selected, revealed, view])) {
+        // Positional DOM reuse would otherwise leave focus on whichever option now occupies the
+        // focused slot; follow the focused point's identity, or the focused bin's offset.
+        const active = shadowFocusTarget(this);
+        const part = active?.getAttribute('part');
+        const focusedId = part === 'point' ? active?.getAttribute('data-id') : undefined;
+        const binOffset = part === 'bin' ? Number(active?.getAttribute('data-index')) - this.renderedPoints.length : -1;
         this.renderedPoints = this.spatial.points().filter(point => !view || spatialContains(view, point));
         const clusters = [...new Set(this.renderedPoints.map(point => String(point.cluster ?? '').trim()))].sort();
         this.projectedClusters = new Map(clusters.map((cluster, index) => [cluster, index]));
+        this.projection = { inputs: [result, selected, revealed, view], points: this.renderedPoints };
+        const pointIndex = focusedId ? this.renderedPoints.findIndex(point => point.id === focusedId) : -1;
+        if (pointIndex >= 0) this.activeIndex = pointIndex;
+        else if (binOffset >= 0 && binOffset < (result?.bins.length ?? 0)) this.activeIndex = this.renderedPoints.length + binOffset;
+        if (part === 'point' || part === 'bin') this.refocusAfterUpdate = true;
       }
       this.activeIndex = Math.max(0, Math.min(this.activeIndex, this.renderedPoints.length + (this.spatial.result?.bins.length ?? 0) - 1));
       return;
@@ -507,7 +534,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const previousRenderedPoints = this.renderedPoints;
     if (changed.has('points')) {
       this.validPoints = firstByRetrievalIdentity(
-        Array.isArray(this.points) ? this.points : [],
+        isRuntimeArray(this.points) ? this.points : [],
         (point) =>
           Number.isFinite(point.x) && Number.isFinite(point.y) && (point.z === undefined || Number.isFinite(point.z))
             ? point.id
@@ -528,7 +555,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     }
     if (this.enhanced) {
       const rows = this.rows;
-      if (changed.has('pointColumns') || changed.has('points') || changed.has('engine') || (changed as Map<PropertyKey, unknown>).has('engineState')) {
+      if (changed.has('pointColumns') || changed.has('points') || changed.has('engine') || changed.has('source') || (changed as Map<PropertyKey, unknown>).has('engineState')) {
         const active = shadowFocusTarget(this);
         const id = active?.getAttribute('data-id');
         const index = id ? rows?.indices.get(id) : undefined;
@@ -537,11 +564,12 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       }
       this.activeIndex = Math.min(Math.max(0, this.activeIndex), Math.max(0, (rows?.count ?? 0) - 1));
       const page = largeDataPage(rows?.count ?? 0, Math.floor(this.activeIndex / LARGE_DATA_PAGE_SIZE));
-      if (!focusOnly || Math.floor(Number(updates.get('activeIndex')) / LARGE_DATA_PAGE_SIZE) !== page.page) {
+      if (this.reprojects([rows, page.start, page.end])) {
         this.renderedPoints = rows ? Array.from({ length: page.end - page.start }, (_, offset) => rows.point(page.start + offset)!) : [];
         this.projectedClusters = new Map(this.renderedPoints.map((point, offset) => [
           String(point.cluster ?? '').trim(), rows!.category(page.start + offset),
         ]));
+        this.projection = { inputs: [rows, page.start, page.end], points: this.renderedPoints };
       }
       return;
     }
@@ -573,6 +601,14 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     this.refocusAfterUpdate = active?.getAttribute('part') === 'point';
   }
 
+  /** Whether the rendered projection must be rebuilt: its inputs changed, or another view mode
+   *  replaced the rendered points since it was built. */
+  private reprojects(inputs: readonly unknown[]): boolean {
+    const projection = this.projection;
+    return !projection || projection.points !== this.renderedPoints || projection.inputs.length !== inputs.length ||
+      projection.inputs.some((input, index) => !Object.is(input, inputs[index]));
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (changed.has('height')) this.applyHeight();
@@ -585,6 +621,10 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       this.updatingRenderer = false;
     }
     if (this.hasCompletedUpdate && changed.has('pointColumns') && this.columnIssue && !this.source) this.announcements.announceAssertive(this.columnError());
+    // The error paragraph is not a live region, so a spatial failure after mount is announced once.
+    const spatialError = this.source !== null && this.spatial.error;
+    if (this.hasCompletedUpdate && spatialError && !this.spatialErrorShown) this.announcements.announceAssertive(this.localize('embeddingExplorerSpatialError'));
+    this.spatialErrorShown = spatialError;
     this.hasCompletedUpdate = true;
     if (!this.refocusAfterUpdate) return;
     this.refocusAfterUpdate = false;
@@ -622,7 +662,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     };
   }
 
-  private announceLabel(point: EmbeddingPoint, index: number, label = point.label || point.id): string {
+  private announceLabel(point: EmbeddingPoint, index: number, label = pointLabel(point)): string {
     return this.localize('embeddingExplorerPoint', undefined, {
       label,
       index: getNumberFormat(this.effectiveLocale).format(index + 1),
@@ -654,21 +694,15 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       if (!event.repeat) this.select(point);
       return;
     }
-    const rtl = this.effectiveDirection === 'rtl';
-    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-    let next = index;
-    if (event.key === forward || event.key === 'ArrowDown')
-      next = Math.min(total - 1, index + 1);
-    else if (event.key === backward || event.key === 'ArrowUp')
-      next = Math.max(0, index - 1);
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = total - 1;
-    else return;
+    const next = resolveListMove(event, {
+      count: total, current: index, orientation: 'both', direction: this.effectiveDirection, wrap: false, clamp: true,
+    });
+    if (next === null) return;
     event.preventDefault();
     this.activeIndex = next;
     void this.updateComplete.then(() => {
-      if (!current()) return;
+      // A later click, focus or reveal owns the roving stop now; never pull focus back from it.
+      if (!current() || this.activeIndex !== next) return;
       this.renderRoot
         .querySelector<SVGCircleElement>(`[data-index="${next}"]`)
         ?.focus();
@@ -688,6 +722,18 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     };
   }
 
+  /** Point and page controls act only while their host, view mode and current data are the ones
+   *  they rendered for, and only from a control still rendered in this shadow root. */
+  private pointActionGuard(): (event?: Event) => boolean {
+    const rows = this.rows, points = this.points, enhanced = this.enhanced, owner = this.ownerDocument;
+    return (event?: Event): boolean => {
+      const control = event?.currentTarget as Element | null | undefined;
+      return this.isConnected && this.ownerDocument === owner && !this.source && this.enhanced === enhanced &&
+        (enhanced ? rows === this.rows : points === this.points) &&
+        (!event || !!control?.isConnected && control.ownerDocument === owner && control.getRootNode() === this.renderRoot);
+    };
+  }
+
   private renderPoint(
     point: EmbeddingPoint,
     index: number,
@@ -698,7 +744,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const enhanced = this.enhanced;
     const current = this.source ? this.spatialActionGuard(() =>
       this.spatial.result?.points.includes(point as SpatialPoint) === true || this.spatial.selected === point || this.spatial.revealed === point
-    ) : () => !enhanced || this.isConnected && !this.source && rows === this.rows;
+    ) : this.pointActionGuard();
     const { x, y } = this.position(point, bounds);
     const label = this.announceLabel(point, this.source ? (point as SpatialPoint).sourceIndex : index);
     const cluster = String(point.cluster ?? '').trim();
@@ -847,7 +893,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const clusterIndices = this.projectedClusters;
     const scope = [rows, clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveLocale)];
     const textOnly = this.renderer.ready || this.renderer.selection.renderer === 'list';
-    const current = () => this.isConnected && !this.source && rows === this.rows;
+    const current = this.pointActionGuard();
     return html`<div part="base" role=${rows?.count ? nothing : 'region'} aria-label=${rows?.count ? nothing : label} aria-busy=${this.renderer.loading ? 'true' : 'false'}>
       ${this.engineNotice()}
       ${this.columnIssue ? html`<p part="error">${this.columnError()}</p>` : nothing}
@@ -864,22 +910,22 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
           ${this.renderedPoints.map((point, offset) => guard([...scope, point, page.start, this.activeIndex === page.start + offset, this.selectedPointId === point.id], () => {
             const index = page.start + offset;
             const coordinates = (point.z === undefined ? [point.x, point.y] : [point.x, point.y, point.z]).map(value => number.format(value)).join(', ');
-            const visibleLabel = [point.label || point.id, coordinates, point.cluster ?? ''].join(' ').trim();
+            const visibleLabel = [pointLabel(point), coordinates, point.cluster ?? ''].join(' ').trim();
             return html`<div part="row" role="option" data-index=${index} data-row=${index} data-id=${point.id}
               tabindex=${index === this.activeIndex ? '0' : '-1'} aria-selected=${point.id === this.selectedPointId ? 'true' : 'false'}
               aria-posinset=${index + 1} aria-setsize=${rows.count}
               aria-label=${this.announceLabel(point, index, visibleLabel)} aria-description=${String(point.cluster ?? '').trim() || nothing}
-              @focus=${() => { if (current()) this.activeIndex = index; }}
-              @click=${() => { if (current()) this.activatePoint(point, index); }}
-              @keydown=${(event: KeyboardEvent) => { if (current()) this.onPointKeyDown(event, point, index, current); }}
-            ><span>${point.label || point.id}</span> <span>${coordinates}</span> <span>${point.cluster ?? ''}</span></div>`;
+              @focus=${(event: FocusEvent) => { if (current(event)) this.activeIndex = index; }}
+              @click=${(event: MouseEvent) => { if (current(event)) this.activatePoint(point, index); }}
+              @keydown=${(event: KeyboardEvent) => { if (current(event)) this.onPointKeyDown(event, point, index, current); }}
+            ><span>${pointLabel(point)}</span> <span>${coordinates}</span> <span>${point.cluster ?? ''}</span></div>`;
           }))}
         </div>` : nothing}
         ${!textOnly ? guard([clusterIndices], () => this.renderLegend(clusterIndices)) : nothing}
         <div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
-          <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${(event: Event) => { if (current()) void this.movePage(-1, event); }}>${this.localize('previous')}</button>
+          <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${(event: Event) => { if (current(event)) void this.movePage(-1, event); }}>${this.localize('previous')}</button>
           <span>${this.localize('paginationApplied', undefined, { page: number.format(page.page + 1), totalPages: number.format(page.pageCount) })}</span>
-          <button part="page-button" type="button" ?disabled=${page.page + 1 === page.pageCount} @click=${(event: Event) => { if (current()) void this.movePage(1, event); }}>${this.localize('next')}</button>
+          <button part="page-button" type="button" ?disabled=${page.page + 1 === page.pageCount} @click=${(event: Event) => { if (current(event)) void this.movePage(1, event); }}>${this.localize('next')}</button>
         </div>` : nothing}
     </div>`;
   }

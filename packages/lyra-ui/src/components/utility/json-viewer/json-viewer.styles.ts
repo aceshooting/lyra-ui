@@ -58,6 +58,13 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     background: var(--lr-color-surface);
   }
+  [part="limit"] {
+    margin: 0;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    overflow-wrap: anywhere;
+  }
   [part="tree"] {
     padding: var(--lr-space-s);
     /* A JSON tree's key, colon, value, brackets and indentation read left-to-right whatever the

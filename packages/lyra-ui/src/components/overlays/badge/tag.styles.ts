@@ -15,7 +15,10 @@ export const styles = css`
     --_lr-tag-remove-hover-background: color-mix(in srgb, currentColor 16%, transparent);
   }
 
-  :host([with-remove]) [part~='base'] {
+  /* Both remove spellings reflect only their own attribute, so either one raises the surface to the
+     remove button's hit target. */
+  :host([with-remove]) [part~='base'],
+  :host([removable]) [part~='base'] {
     min-block-size: max(var(--lr-badge-min-height, var(--_lr-badge-min-height)), var(--lr-icon-button-size));
   }
 

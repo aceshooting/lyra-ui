@@ -15,7 +15,8 @@ import { chartValueFractionDigits } from '../../../internal/chart-number-format.
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import type { LyraProgressVariant } from '../../overlays/progress/progress-base.js';
+// Through the progress bar's class module, so the gauge's declarations keep its published tag-map entry.
+import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
 import { styles } from './gauge.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

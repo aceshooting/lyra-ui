@@ -1,16 +1,18 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
 import { SlottedAnnouncementController } from '../../../internal/announcement-text.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
   nearestExternalFocusTarget,
+  repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
@@ -32,6 +34,7 @@ import { effectiveSemanticVariant, semanticVariantConverter, type SemanticVarian
 import { styles } from './callout.styles.js';
 import {
   literalSetConverter,
+  optionalLiteralSetConverter,
   presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -65,25 +68,15 @@ const CALLOUT_HEADING_LEVEL = literalSetConverter<LyraHeadingLevel>(
   ['1', '2', '3', '4', '5', '6', 'none'],
   '3'
 );
-const CALLOUT_APPEARANCES = new Set<CalloutAppearance>([
+const CALLOUT_APPEARANCE = optionalLiteralSetConverter<CalloutAppearance>([
   'accent',
   'filled',
   'outlined',
   'filled-outlined',
   'plain',
 ]);
-const normalizeCalloutAppearance = (
-  value: unknown
-): CalloutAppearance | undefined =>
-  typeof value === 'string' &&
-  CALLOUT_APPEARANCES.has(value as CalloutAppearance)
-    ? (value as CalloutAppearance)
-    : undefined;
-const calloutAppearanceConverter = {
-  fromAttribute: normalizeCalloutAppearance,
-  toAttribute: (value: CalloutAppearance | undefined): string | null =>
-    normalizeCalloutAppearance(value) ?? null,
-};
+/** Host attributes whose change can alter the announced accessible text. */
+const ANNOUNCEMENT_HOST_ATTRIBUTES = new Set(['aria-hidden', 'aria-label', 'class', 'hidden', 'inert', 'style']);
 
 /**
  * `<lr-callout>` — an inline message surface for status, warning, and error content.
@@ -101,7 +94,7 @@ const calloutAppearanceConverter = {
  * wrapper omits its own text but may contain a descendant that restores visibility; updates while
  * the host or a composed ancestor is hidden stay silent. A nested forwarding slot contributes its
  * flattened assigned text rather than fallback content, and later assignment or assigned-content
- * mutations are observed. A nonempty host/property accessible label prefixes the visible update as
+ * mutations are observed. A nonempty host `aria-label` prefixes the visible update as
  * context instead of replacing it; the complete order and punctuation come from the localized
  * `calloutAnnouncementWithContext` message. An explicitly empty host label still leaves visible
  * text live. Property and rich-slot headings default to semantic level 3; set `heading-level`
@@ -220,19 +213,12 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   /** How much of the active `variant` palette is spent on fill, border, and text. Unset preserves
    *  the established callout treatment; every explicit Web Awesome appearance is reflected and
    *  unsupported values normalize back to the omitted state. */
-  @property({ reflect: true, converter: calloutAppearanceConverter })
+  @property({ reflect: true, converter: CALLOUT_APPEARANCE })
   get appearance(): CalloutAppearance {
     return this._appearance as CalloutAppearance;
   }
   set appearance(next: CalloutAppearance) {
-    const normalized = normalizeCalloutAppearance(next);
-    if (
-      this.hasAttribute('appearance') &&
-      this.getAttribute('appearance') !== normalized
-    ) {
-      if (normalized === undefined) this.removeAttribute('appearance');
-      else this.setAttribute('appearance', normalized);
-    }
+    const normalized = CALLOUT_APPEARANCE.normalizeReflected(this, 'appearance', next);
     const old = this._appearance;
     if (old === normalized) return;
     this._appearance = normalized;
@@ -306,7 +292,8 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
    *  presence. */
   @property({ attribute: 'aria-label' }) private hostAriaLabel: string | null = null;
   private readonly slotPresence = new SlotPresenceController(this);
-  private initialContentAnnounced = false;
+  /** Set by the first arming, whether or not that mount announced: the opt-in is read once. */
+  private initialMountSettled = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly contentAnnouncements = new SlottedAnnouncementController(this, {
     feeds: node => this.isAnnouncementSlotNode(node),
@@ -316,10 +303,9 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     canAnnounce: () => this.open && this.ownerDocument.defaultView !== null,
     waitForFrame: true,
     armed: controller => {
-      if (this.announce && this.open && !this.initialContentAnnounced) {
-        this.initialContentAnnounced = true;
-        controller.announceCurrent(true);
-      }
+      if (this.initialMountSettled) return;
+      this.initialMountSettled = true;
+      if (this.announce && this.open) controller.announceCurrent(true);
     },
   });
 
@@ -341,27 +327,23 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     if (changed.has('open') && !this.open) {
       const repair = captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
       if (repair) applyComposedFocusRepair(repair);
+    } else if (changed.has('closable') && !this.closable) {
+      // The close control is about to be hidden; hand its focus to the nearest remaining target.
+      const closeButton = (this.renderRoot as ParentNode | undefined)?.querySelector<HTMLElement>('[part="close-button"]');
+      if (closeButton) repairComposedFocus(closeButton, () => [nearestExternalFocusTarget(closeButton)]);
     }
+    if (this.open) this.updateBrowserDerivedState(this.syncSlottedHeadingSemantics);
   }
 
   private isAnnouncementMutation(record: MutationRecord): boolean {
     if (record.target === this) {
       return (
         record.type === 'childList' ||
-        (record.type === 'attributes' &&
-          [
-            'aria-hidden',
-            'aria-label',
-            'class',
-            'hidden',
-            'inert',
-            'style',
-          ].includes(record.attributeName ?? ''))
+        (record.type === 'attributes' && ANNOUNCEMENT_HOST_ATTRIBUTES.has(record.attributeName ?? ''))
       );
     }
-    let top: Node = record.target;
-    while (top.parentNode && top.parentNode !== this) top = top.parentNode;
-    if (top.parentNode !== this) return false;
+    const top = this.contentAnnouncements.topLevel(record.target);
+    if (!top) return false;
     if (
       record.type === 'attributes' &&
       record.attributeName === 'slot' &&
@@ -373,9 +355,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   }
 
   private isAnnouncementSlotNode(node: Node): boolean {
-    if (node.nodeType !== 1) return true;
-    const slotName = (node as Element).getAttribute('slot');
-    return slotName === null || slotName === '' || slotName === 'heading';
+    return isDefaultLabelNode(node) || (node as Element).getAttribute('slot') === 'heading';
   }
 
   private normalizedText(value: string | null | undefined): string {
@@ -403,11 +383,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         .map((node) => controller.collect(node)),
     ];
     const message = Array.from(this.childNodes)
-      .filter((node) => {
-        if (node.nodeType !== 1) return true;
-        const slotName = (node as Element).getAttribute('slot');
-        return slotName === null || slotName === '';
-      })
+      .filter(isDefaultLabelNode)
       .map((node) => controller.collect(node));
     const content = this.normalizedText([...heading, ...message].join(' '));
     if (!context || context === content) return content;
@@ -442,17 +418,22 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
       this.emit('lr-close', { reason: 'close-button' });
     }
   };
-  /** Whether the last render saw a heading element in the heading slot. */
-  private slottedHeadingSemantics = false;
+  /** Whether the heading slot holds its own heading element. Browser-derived: a server render
+   *  sees no light DOM, so a hydrating first render keeps the wrapper semantics the server wrote
+   *  and the corrective update drops them. */
+  @state() private slottedHeadingSemantics = false;
+
+  private readonly syncSlottedHeadingSemantics = (): void => {
+    this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
+  };
 
   private readonly onHeadingSlotChange = (): void => {
-    if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
+    this.updateBrowserDerivedState(this.syncSlottedHeadingSemantics);
   };
 
   override render(): TemplateResult {
     if (!this.open) return html``;
     const label = this.resolvedAccessibleLabel() || undefined;
-    this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
     // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
     const headingLevel = this.slottedHeadingSemantics ? undefined : resolveHeadingLevel(this.headingLevel);
     return html`<div

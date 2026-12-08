@@ -43,6 +43,32 @@ describe('graph spatial wheel ownership', () => {
     } finally { await resetMouse(); }
   });
 
+  it('releases the focus-scoped wheel listener when a focused graph leaves the document', async () => {
+    const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${nodes} .camera=${camera}></lr-graph>`);
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('canvas[part="spatial-canvas"]')!;
+    const wheelListeners = new Set<unknown>();
+    const add = canvas.addEventListener.bind(canvas), remove = canvas.removeEventListener.bind(canvas);
+    canvas.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean) => {
+      if (type === 'wheel') wheelListeners.add(listener);
+      add(type, listener, options);
+    }) as typeof canvas.addEventListener;
+    canvas.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: EventListenerOptions | boolean) => {
+      if (type === 'wheel') wheelListeners.delete(listener);
+      remove(type, listener, options);
+    }) as typeof canvas.removeEventListener;
+    try {
+      await focusByKeyboard(canvas);
+      expect(wheelListeners.size).to.equal(1);
+      const parent = graph.parentElement!;
+      graph.remove();
+      expect(wheelListeners.size).to.equal(0);
+      parent.append(graph);
+    } finally {
+      delete (canvas as Partial<HTMLCanvasElement>).addEventListener;
+      delete (canvas as Partial<HTMLCanvasElement>).removeEventListener;
+    }
+  });
+
   it('applies explicit focus zoom without changing the requested world target', async () => {
     const element = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${nodes} .camera=${camera}></lr-graph>`);
     const firstChanged = oneEvent(element, 'lr-camera-change');

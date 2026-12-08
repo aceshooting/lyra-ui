@@ -3,7 +3,6 @@ import { eventCollectionSupport } from '../../../internal/collection-snapshot.js
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import {
   applyComposedFocusRepair,
@@ -79,7 +78,9 @@ interface TrackedChipFocus {
  * presses no chip). Setting `value` is silent; `lr-change` fires only from a user press.
  * `all-value` names an optional "all" chip, the child whose `value` equals it: it is pressed while
  * the selection is empty, pressing it clears the selection, and it cannot be un-pressed. It is never
- * part of `value`. With `selection` unset the group behaves exactly as before.
+ * part of `value`, even when assigned there. A blank `all-value` names no chip. With `selection`
+ * unset the group behaves exactly as before. A blank or whitespace-only `aria-label` names nothing,
+ * so the group stays roleless.
  *
  * @customElement lr-chip-group
  * @slot - `<lr-chip>` elements (or any content, though the chip pairing is
@@ -100,9 +101,12 @@ interface TrackedChipFocus {
  * @cssprop [--lr-chip-group-overflow-expanded-border-style=solid] - Border style of
  *   `[part="overflow-indicator"]` while expanded. The resting indicator intentionally stays
  *   dashed, so this can retune the expanded state without losing that structural affordance.
- * @cssprop --lr-chip-group-overflow-bg - Overflow indicator background.
- * @cssprop --lr-chip-group-overflow-color - Overflow indicator text color.
- * @cssprop --lr-chip-group-overflow-border-color - Overflow indicator border color.
+ * @cssprop --lr-chip-group-overflow-bg - Overflow indicator background. Unset, it paints
+ *   `--lr-color-surface`.
+ * @cssprop --lr-chip-group-overflow-color - Overflow indicator text color. Unset, it paints
+ *   `--lr-color-text-quiet`.
+ * @cssprop --lr-chip-group-overflow-border-color - Overflow indicator border color. Unset, it paints
+ *   `--lr-color-border`.
  * @cssprop [--lr-chip-group-overflow-hover-border-color=var(--lr-color-brand)] - Overflow indicator
  *   border color while hovered or pressed.
  * @cssprop [--lr-chip-group-overflow-hover-color=var(--lr-color-text)] - Overflow indicator text
@@ -169,8 +173,15 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   private rawValue: string | readonly string[] | null | undefined;
 
   private parseSelection(next: string | readonly string[] | null | undefined): string[] {
-    const list = next == null ? [] : typeof next === 'string' ? (this.selection === 'multiple' ? next.split(',') : [next]) : [...next];
-    const cleaned = [...new Set(list.map((entry) => String(entry).trim()).filter((entry) => entry !== ''))];
+    // An untyped write of a non-iterable (a number, a plain object) clears rather than throwing.
+    const list: unknown[] = typeof next === 'string'
+      ? (this.selection === 'multiple' ? next.split(',') : [next])
+      : next != null && typeof (next as Partial<Iterable<unknown>>)[Symbol.iterator] === 'function'
+        ? [...(next as Iterable<unknown>)]
+        : [];
+    // The "all" chip stands for the empty selection, so its value is never part of `value`.
+    const allValue = this.activeAllValue;
+    const cleaned = [...new Set(list.map((entry) => String(entry).trim()).filter((entry) => entry !== '' && entry !== allValue))];
     return this.selection === 'multiple' ? cleaned : cleaned.slice(0, 1);
   }
 
@@ -190,8 +201,14 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.requestUpdate('value', old);
   }
 
-  /** The `value` of the optional "all" chip (selection mode only). Unset means no all chip. */
+  /** The `value` of the optional "all" chip (selection mode only). Unset or blank means no all
+   *  chip. */
   @property({ attribute: 'all-value' }) allValue?: string;
+
+  /** The "all" chip's value, or `undefined` while none is named. */
+  private get activeAllValue(): string | undefined {
+    return typeof this.allValue === 'string' && this.allValue !== '' ? this.allValue : undefined;
+  }
 
   /**
    * Accessible name for the group, forwarded to `[part="base"]`.
@@ -230,9 +247,15 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.armVisibilityObserver();
     // A synchronous disconnect/reconnect has no reactive property change, so updated() does not
     // rerun. Re-snapshot the restored author state and reapply collapse ownership immediately.
+    // Children can also change while detached, when the slotchange handler ignores them: recount
+    // them, press their selection and render the indicator for the current set.
     if (this.hasUpdated) {
+      const children = this.assignedChildren();
+      this.childCount = children.length;
       this.reconcileChildVisibilityAndFocus();
-      this.observeChipValues();
+      this.observeChipValues(children);
+      this.syncSelectedChips(children);
+      this.requestUpdate();
     }
   }
 
@@ -261,6 +284,10 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     if (!this.hasUpdated) this.seedFirstRenderState(() => {
       this.childCount = this.children.length;
     });
+    // A value assigned before `all-value` was read while no "all" chip was named.
+    if (changed.has('allValue') && this.activeAllValue !== undefined && this.selectedValues.includes(this.activeAllValue)) {
+      this.selectedValues = this.parseSelection(this.rawValue);
+    }
     // max-visible/children can change out from under an already-expanded
     // group (e.g. the consumer raises max-visible past the current count) —
     // silently resync rather than leaving `expanded` stuck true with nothing
@@ -280,9 +307,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     // Resolve forwarded slots after the first update has completed. Mutating reactive state
     // inside firstUpdated() produces Lit's "scheduled an update" warning and makes hydration
     // timing observable to consumers.
-    const slot = this.shadowRoot!.querySelector('slot') as HTMLSlotElement;
+    const slot = this.renderRoot.querySelector('slot');
     queueMicrotask(() => {
-      if (!this.isConnected) return;
+      if (!this.isConnected || !slot) return;
       this.updateBrowserDerivedState(() => {
         this.childCount = slot.assignedElements({ flatten: true }).length;
       });
@@ -291,8 +318,13 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.observeChipValues();
-    this.syncSelectedChips();
+    // Pushing toggle state onto server-rendered child chips during a hydrating first update would
+    // change their markup before they hydrate; they take it on the corrective update instead.
+    this.updateBrowserDerivedState(() => {
+      const children = this.assignedChildren();
+      this.observeChipValues(children);
+      this.syncSelectedChips(children);
+    });
     const overflowRepair = this.overflowFocusRepair;
     this.overflowFocusRepair = undefined;
     this.reconcileChildVisibilityAndFocus(overflowRepair);
@@ -567,16 +599,19 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   };
 
   /** The chips this group owns while a selection mode is active: valued, in the assigned slot. */
-  private managedChips(): (Element & { value?: string; selected: boolean; toggleable: boolean })[] {
+  private managedChips(
+    children = this.assignedChildren(),
+  ): (Element & { value?: string; selected: boolean; toggleable: boolean })[] {
     if (this.selection === 'none') return [];
-    return this.assignedChildren().filter(
+    return children.filter(
       (child): child is Element & { value?: string; selected: boolean; toggleable: boolean } =>
         'toggleable' in child && 'selected' in child && typeof (child as { value?: unknown }).value === 'string',
     );
   }
 
   private isAllChip(chip: { value?: string }): boolean {
-    return this.allValue != null && chip.value === this.allValue;
+    const allValue = this.activeAllValue;
+    return allValue !== undefined && chip.value === allValue;
   }
 
   /** Per-child observers of a chip's own `value`, which is a plain property no attribute or slot
@@ -584,8 +619,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   private readonly chipValueControllers = new Map<Element, ReactiveController>();
   private chipValueSyncQueued = false;
 
-  private observeChipValues(): void {
-    const children = new Set(this.selection === 'none' || !this.isConnected ? [] : this.assignedChildren());
+  private observeChipValues(assigned?: Element[]): void {
+    const children = new Set(this.selection === 'none' || !this.isConnected ? [] : assigned ?? this.assignedChildren());
     for (const [child, controller] of this.chipValueControllers) {
       if (children.has(child)) continue;
       (child as Element & Partial<ReactiveControllerHost>).removeController?.(controller);
@@ -619,9 +654,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   }
 
   /** Writes the selection onto the chips. Idempotent; a no-op while `selection` is `none`. */
-  private syncSelectedChips(): void {
+  private syncSelectedChips(children?: Element[]): void {
     const chosen = new Set(this.selectedValues);
-    for (const chip of this.managedChips()) {
+    for (const chip of this.managedChips(children)) {
       if (!chip.toggleable) chip.toggleable = true;
       const pressed = this.isAllChip(chip) ? chosen.size === 0 : chosen.has(chip.value as string);
       if (chip.selected !== pressed) chip.selected = pressed;
@@ -639,7 +674,11 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     if (!this.managedChips().includes(chip as never)) return;
     const value = chip.value as string;
     if (this.isAllChip(chip)) this.selectedValues = [];
-    else if (chip.selected) this.selectedValues = this.selection === 'single' ? [value] : [...this.selectedValues, value];
+    else if (chip.selected) {
+      this.selectedValues = this.selection === 'single'
+        ? [value]
+        : this.selectedValues.includes(value) ? this.selectedValues : [...this.selectedValues, value];
+    }
     else this.selectedValues = this.selectedValues.filter((entry) => entry !== value);
     this.rawValue = [...this.selectedValues];
     this.syncSelectedChips();
@@ -653,10 +692,13 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   };
 
   override render(): TemplateResult {
-    const hasAccessibleLabel = this.hasAttribute('aria-label') || Boolean(this.accessibleLabel);
-    const overflowing = this.hasOverflow;
-    const hiddenCount = overflowing ? this.eligibleChildren().length - (this.maxVisible as number) : 0;
-    const formattedHiddenCount = getNumberFormat(this.effectiveLocale).format(hiddenCount);
+    // A blank name names nothing, and an unnamed group role adds only verbosity.
+    const label = typeof this.accessibleLabel === 'string' ? this.accessibleLabel.trim() : '';
+    const max = this.maxVisible;
+    const eligibleCount = max == null || this.childCount === 0 ? 0 : this.eligibleChildren().length;
+    const overflowing = max != null && eligibleCount > max;
+    // Formatted only for a rendered indicator, so a group that never overflows reads no locale.
+    const formattedHiddenCount = overflowing ? this.formatLocaleNumber(eligibleCount - max) : '';
 
     // Resolved only for a rendered indicator, so a group that never overflows reads no overflow copy.
     // The collapsed name starts with this visible text, so speech users can say what they see.
@@ -667,8 +709,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
       <div
         part="base"
         tabindex="-1"
-        role=${hasAccessibleLabel ? 'group' : nothing}
-        aria-label=${hasAccessibleLabel ? this.accessibleLabel : nothing}
+        role=${label ? 'group' : nothing}
+        aria-label=${label || nothing}
         @focusin=${this.onFocusIn}
         @focusout=${this.onFocusOut}
         @lr-chip-toggle-request=${this.onChipToggleRequest}

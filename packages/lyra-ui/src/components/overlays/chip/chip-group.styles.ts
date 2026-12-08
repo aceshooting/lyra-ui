@@ -1,4 +1,4 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -46,10 +46,7 @@ export const styles = css`
     line-height: var(--lr-line-height-snug);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast),
-      color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   /* Dashed border marks a structural more affordance, distinct at a glance from the
      solid-bordered real chips beside it. */

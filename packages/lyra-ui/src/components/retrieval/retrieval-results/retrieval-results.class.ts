@@ -2,16 +2,17 @@ import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
+import { SourcePageController, readOwnSourceField, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { collectionSupport, publicCollectionTruncation, writeNormalizedOwnedCollection, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
 import { projectRetrievalChunk } from './retrieval-results-model.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -31,6 +32,7 @@ import {
 } from '../retrieval-semantic-owner.js';
 import { renderRetrievalMetadata } from '../retrieval-metadata.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { domParentElement } from '../../../internal/composed-tree.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -87,6 +89,32 @@ export type RetrievalResultsSource = LyraPageSource<RetrievalChunk, RetrievalRes
 
 function safeScore(score: number): number {
   return finiteRange(score, 0, 0, 1);
+}
+
+/** Locale lookups and fallback text shared by every row of one render. Messages resolve on first
+ *  use, so a render that never shows one never looks it up. */
+interface RetrievalRowContext {
+  readonly locale: string;
+  readonly numberFormat: Intl.NumberFormat;
+  readonly untitled: () => string;
+  readonly invalid: () => string;
+  readonly truncated: () => string;
+}
+
+/** Memoizes one message lookup for the render that created it. */
+function once(read: () => string): () => string {
+  let text: string | undefined;
+  return () => (text ??= read());
+}
+
+/** Reads a source revision without letting a throwing provider getter escape an update. */
+const UNREADABLE_REVISION = Symbol('unreadable-revision');
+function readRevision(source: RetrievalResultsSource): unknown {
+  try {
+    return source.revision;
+  } catch {
+    return UNREADABLE_REVISION;
+  }
 }
 
 /**
@@ -311,12 +339,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   private projectSourceChunk(record: LyraSourceRecord<unknown>, isCurrent: () => boolean): LyraSourceRecord<RetrievalChunk> {
     let units = 0;
-    const read = (input: object, key: string): unknown => {
-      if (!isCurrent()) throw new Error('Obsolete source chunk');
-      const value = readOwnDataValue(input, key);
-      if (!isCurrent()) throw new Error('Obsolete source chunk');
-      return value;
-    };
+    // An accessor-backed field fails the record closed instead of reading as absent.
+    const read = (input: object, key: string): unknown => readOwnSourceField(input, key, isCurrent);
     const fields = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Invalid source chunk');
       const copy: Record<string, unknown> = {};
@@ -447,21 +471,26 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (!this.sourceMode || !this.isConnected || !this.sourceAdapter || !this.sourceInputs) return;
     const ids = this.selectedChunkIds;
     const source = this.dataSource!;
-    const epoch = this.sourceEpoch; const revision = source.revision;
+    const epoch = this.sourceEpoch; const revision = readRevision(source);
+    if (revision === UNREADABLE_REVISION) return;
     const inputs = [source, revision, epoch, ids];
     if (this.sourceSelectionInputs && inputs.every((value, index) => value === this.sourceSelectionInputs![index])) return;
     this.sourceSelectionInputs = inputs; this.sourceSelectionFailed = false;
     const owner = this.ownerDocument; const lifecycle = this.sourceLifecycle;
     const canonicalIds = canonicalIdentityList(ids);
     void resolveSourceSelection(this.sourcePages, canonicalIds).then(records => {
-      const completedRevision = source.revision;
+      const completedRevision = readRevision(source);
       if (completedRevision !== revision || lifecycle !== this.sourceLifecycle || !this.isConnected || this.ownerDocument !== owner || this.dataSource !== source || this.sourceEpoch !== epoch || this.selectedChunkIds !== ids) return;
       if (!records) { this.sourceSelectionFailed = true; this.sourceStateVersion++; return; }
       const retained = new Set(records.map(record => record.key));
       const accepted = canonicalIds.filter(id => retained.has(id));
       const report = this.sourceSelectionEvent === ids;
       this.sourceSelectionEvent = undefined;
-      if (accepted.length !== ids.length) this.selectedChunkIds = accepted;
+      if (accepted.length !== ids.length) {
+        writeNormalizedOwnedCollection(this, 'selectedChunkIds', () => { this.selectedChunkIds = accepted; });
+        // The pruned selection is exactly what this transaction resolved; it needs no second pass.
+        this.sourceSelectionInputs = [source, revision, epoch, this.selectedChunkIds];
+      }
       const committed = this.selectedChunkIds;
       if (report) {
         const chunks = records.map(record => record.value);
@@ -489,7 +518,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (!this.activeChunkId) { this.sourceActiveInputs = undefined; return; }
     if (this.sourceBlocked) return;
     const source = this.dataSource!; const id = this.activeChunkId;
-    const inputs = [source, source.revision, this.sourceEpoch, this.effectiveLocale, ...(this.sourceQueryInputs.current ?? []), id];
+    const revision = readRevision(source);
+    if (revision === UNREADABLE_REVISION) return;
+    const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, ...(this.sourceQueryInputs.current ?? []), id];
     if (this.sourceActiveInputs && inputs.every((value, index) => value === this.sourceActiveInputs![index])) return;
     this.sourceActiveInputs = inputs;
     const version = this.sourceVersion; const owner = this.ownerDocument;
@@ -714,18 +745,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   }
 
   private chunkAnchor(start: Element | null): Element | null {
-    let current = start;
-    while (current && current !== this) {
+    for (let current = start; current && current !== this; current = domParentElement(current)) {
       if (current.hasAttribute('data-chunk-id')) return current;
-      if (current.parentElement) {
-        current = current.parentElement;
-        continue;
-      }
-      const root = current.getRootNode();
-      current =
-        root.nodeType === 11 && 'host' in root
-          ? (root as ShadowRoot).host
-          : null;
     }
     return null;
   }
@@ -747,7 +768,11 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.loadMoreHadFocus = this.deepActiveElement()?.matches('[part="load-more"]') === true;
     }
     this.syncSource();
-    if (this.sourceMode) { this.acceptSourcePage(); this.syncSourceSelection(); this.syncSourceActive(); return; }
+    if (this.sourceMode) {
+      // A retry or status change can unmount the focused control; remember to repair it.
+      this.sourceFocusRetains = this.deepActiveElement() ? captureFocusContinuity(this) : undefined;
+      this.acceptSourcePage(); this.syncSourceSelection(); this.syncSourceActive(); return;
+    }
     const refresh = this.explicitRefresh;
     this.explicitRefresh = false;
     const groupingLocaleSignature =
@@ -835,17 +860,26 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private sourceStatusInitialized = false;
   private sourceStatus = '';
 
-  private childRegistration?: Promise<unknown>;
+  private sourceFocusRetains?: () => boolean;
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  /** Moves focus that a source-mode update removed (a retry button, a replaced row) to the
+   *  results container once the internal list has also settled. */
+  private repairSourceFocus(retains: () => boolean): void {
+    void (async () => {
+      const list = this.renderRoot.querySelector<LyraVirtualList>(tag('virtual-list'));
+      await list?.updateComplete;
+      if (!this.sourceMode || !retains() || this.deepActiveElement()) return;
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
+    })();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('retrieval-results', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'retrieval-results');
     if (this.loadMoreHadFocus && changed.has('loading')) {
       this.loadMoreHadFocus = false;
       restoreComposedFocus(this, true);
@@ -853,11 +887,15 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (this.sourceMode) {
       const sourceMounting = this.isMounting;
       this.isMounting = false;
+      const retains = this.sourceFocusRetains;
+      this.sourceFocusRetains = undefined;
+      if (retains) this.repairSourceFocus(retains);
       if (!sourceMounting && changed.has('errorText') && this.errorText !== '' && this.isConnected) {
         this.initialStateAnnounced = true;
         this.announcements.announceAssertive(this.errorText);
       }
-      const status = this.sourcePages.state.pending ? this.localize('loading') : !this.sourcePages.state.result ? this.localize('tableLoadFailed')
+      // An authored error replaces the provider status, so the hidden status is not announced.
+      const status = this.errorText ? '' : this.sourcePages.state.pending ? this.localize('loading') : !this.sourcePages.state.result ? this.localize('tableLoadFailed')
         : this.sourcePages.state.selectionPending ? this.localize('sourceSelectionLoading') : this.sourceSelectionFailed ? this.localize('sourceSelectionFailed') : '';
       if (this.sourceStatusInitialized && status && status !== this.sourceStatus) this.announcements.announcePolite(status);
       this.sourceStatusInitialized = true; this.sourceStatus = status; return;
@@ -1092,12 +1130,19 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private toggleSelect(chunk: RetrievalChunk): void {
     if (!this.currentSourceRow(chunk) || this.sourceSelectionBlocked) return;
     if (this.sourceMode) {
-      const next = new Set(this.selectedChunkIds);
+      const next = new Set(canonicalIdentityList(this.selectedChunkIds));
       if (next.has(chunk.id)) next.delete(chunk.id);
       else if (next.size < MAX_SOURCE_SELECTION) next.add(chunk.id);
-      else this.announcements.announcePolite(this.localize('retrievalResultsSelectionLimit', undefined, {
-        count: getNumberFormat(this.effectiveLocale).format(MAX_SOURCE_SELECTION),
-      }));
+      else {
+        // Refused: the selection is unchanged, so nothing is resolved or reported; the repaint
+        // returns the clicked checkbox to its unchecked state.
+        this.announcements.announcePolite(this.localize('retrievalResultsSelectionLimit', undefined, {
+          count: getNumberFormat(this.effectiveLocale).format(MAX_SOURCE_SELECTION),
+          pluralCount: MAX_SOURCE_SELECTION,
+        }));
+        this.sourceStateVersion++;
+        return;
+      }
       this.selectedChunkIds = [...next]; this.sourceSelectionEvent = this.selectedChunkIds;
       return;
     }
@@ -1127,10 +1172,15 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     return row;
   }
 
-  private renderMetadata(
-    metadata?: Record<string, unknown>
-  ): TemplateResult | typeof nothing {
-    return renderRetrievalMetadata(metadata, this.effectiveLocale, this.localize('valueInvalid'), this.localize('valueTruncated'));
+  private rowContext(): RetrievalRowContext {
+    const locale = this.effectiveLocale;
+    return {
+      locale,
+      numberFormat: getNumberFormat(locale),
+      untitled: once(() => this.localize('untitledSource')),
+      invalid: once(() => this.localize('valueInvalid')),
+      truncated: once(() => this.localize('valueTruncated')),
+    };
   }
 
   private selectedMembership?: { source: readonly string[]; ids: ReadonlySet<string> };
@@ -1153,20 +1203,20 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   // wrapper is supplied by whichever caller renders it, since `<lr-virtual-list>` already supplies
   // its own per-row wrapper when virtualized and a second, nested one would double up `part="row"`
   // within the same shadow tree and duplicate `role="listitem"` semantics.
-  private renderRow = (item: unknown, index: number, total: number): TemplateResult => {
+  private renderRow = (item: unknown, index: number, total: number, context: RetrievalRowContext): TemplateResult => {
     const chunk = item as RetrievalChunk;
     const selected = this.isChunkSelected(chunk.id);
-    const rowLabel = normalizeLabel(chunk.source.name) ?? this.localize('untitledSource');
+    const rowLabel = normalizeLabel(chunk.source.name) ?? context.untitled();
     return html`
       ${!this.withoutSelection
         ? html`<lr-checkbox .strings=${this.strings}
             part="select"
             data-chunk-id=${chunk.id}
-            .checked=${selected}
+            .checked=${live(selected)}
             .disabled=${this.sourceSelectionBlocked}
             aria-label=${this.localize('retrievalResultsSelectRowOrdinal', undefined, {
-              index: getNumberFormat(this.effectiveLocale).format(index + 1),
-              total: getNumberFormat(this.effectiveLocale).format(total),
+              index: context.numberFormat.format(index + 1),
+              total: context.numberFormat.format(total),
               label: rowLabel,
             })}
             @lr-checkbox-toggle-request=${this.stopOwnedEvent}
@@ -1184,6 +1234,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
         ?data-selected=${selected}
       >
         <lr-chunk-inspector
+          .strings=${this.strings}
           data-chunk-id=${chunk.id}
           exportparts="chunk:chunk, chunk-current:chunk-current, score:chunk-score, score-current:chunk-score-current, score-bar:chunk-score-bar, score-fill:chunk-score-fill, score-fill-success:chunk-score-fill-success, score-fill-warning:chunk-score-fill-warning, score-fill-danger:chunk-score-fill-danger, open-button:chunk-open-button, title:chunk-title, text:chunk-text, text-clamped:chunk-text-clamped, toggle:chunk-toggle"
           .chunks=${this.rowChunksFor(chunk)}
@@ -1209,8 +1260,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           }}
           @lr-toggle=${(event: CustomEvent<{ itemId: string; expanded: boolean }>) => { event.stopPropagation(); if (this.currentSourceRow(chunk)) this.onChunkToggle(event); }}
         ></lr-chunk-inspector>
-        ${this.presentation === 'expanded'
-          ? this.renderMetadata(chunk.metadata)
+        ${this.presentation !== 'compact'
+          ? renderRetrievalMetadata(chunk.metadata, context.locale, context.invalid(), context.truncated())
           : nothing}
       </div>
     `;
@@ -1233,7 +1284,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     return html`
       <div part="load-more-row">
         ${this.loading
-          ? html`<lr-spinner part="spinner"></lr-spinner>`
+          ? html`<lr-spinner part="spinner" .strings=${this.strings}></lr-spinner>`
           : html`<button
               type="button"
               part="load-more"
@@ -1249,6 +1300,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const state = this.sourcePages.state; const source = this.dataSource; const version = this.sourceVersion;
     const current = () => this.isConnected && this.sourceMode && this.dataSource === source && this.sourcePages.state === state && this.sourceVersion === version;
     const rows = this.sourceRows;
+    const context = this.rowContext();
     return html`<div part="base" tabindex="-1" role=${retrievalSemanticRole(this, 'group') ?? nothing}
       aria-label=${retrievalSemanticLabel(this, this.label ?? this.localize('chunkInspectorLabel')) ?? nothing}>
       ${this.errorText ? html`<div part="error">${this.errorText}</div>` : state.pending ? html`<p part="source-status">${this.localize('loading')}</p>`
@@ -1260,7 +1312,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           exportparts="row:row, group:group-header, select:select, row-body:row-body, row-body-selected:row-body-selected, metadata:metadata, metadata-entry:metadata-entry, metadata-term:metadata-term, metadata-value:metadata-value, chunk:chunk, chunk-current:chunk-current, chunk-score:chunk-score, chunk-score-current:chunk-score-current, chunk-score-bar:chunk-score-bar, chunk-score-fill:chunk-score-fill, chunk-score-fill-success:chunk-score-fill-success, chunk-score-fill-warning:chunk-score-fill-warning, chunk-score-fill-danger:chunk-score-fill-danger, chunk-open-button:chunk-open-button, chunk-title:chunk-title, chunk-text:chunk-text, chunk-text-clamped:chunk-text-clamped, chunk-toggle:chunk-toggle"
           .items=${rows} .groups=${this.sourceGroups}
           .keyFunction=${this.retrievalChunkKey}
-          .renderItem=${(item: unknown, index: number) => this.renderRow(item, state.page * state.pageSize + index, state.result!.total)}
+          .renderItem=${(item: unknown, index: number) => this.renderRow(item, state.page * state.pageSize + index, state.result!.total, context)}
           @lr-load-more=${this.stopOwnedEvent} @lr-virtual-scroll=${this.stopOwnedEvent} @lr-visible-range-change=${this.stopOwnedEvent}
         ></lr-virtual-list>`}
       ${state.selectionPending || this.sourceSelectionFailed ? html`<p part="source-selection-status">${this.localize(state.selectionPending ? 'sourceSelectionLoading' : 'sourceSelectionFailed')}
@@ -1277,7 +1329,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   }
 
   override render(): TemplateResult {
-    if (this.selectedMembership?.source !== this.selectedChunkIds || this.errorText || this.chunks.length <= 1) {
+    if (this.selectedMembership?.source !== this.selectedChunkIds || this.errorText || this.processedChunks.chunks.length <= 1) {
       this.selectedMembership = undefined;
     }
     if (this.sourceMode) return this.renderSource();
@@ -1300,7 +1352,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       if (this.loading) {
         return html`<div part="base" tabindex="-1">
           ${this.renderInputLimit()}
-          <lr-spinner part="spinner"></lr-spinner>
+          <lr-spinner part="spinner" .strings=${this.strings}></lr-spinner>
         </div>`;
       }
       return html`<div part="base" tabindex="-1">
@@ -1326,8 +1378,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.ordinalById = new Map(processed.chunks.map((chunk, index) => [chunk.id, index]));
     }
     const ordinalById = this.ordinalById;
+    const context = this.rowContext();
     const renderVirtualRow = (item: unknown): TemplateResult =>
-      this.renderRow(item, ordinalById.get((item as RetrievalChunk).id) ?? 0, processed.chunks.length);
+      this.renderRow(item, ordinalById.get((item as RetrievalChunk).id) ?? 0, processed.chunks.length, context);
     const chunkKeys = useVirtualList ? [] : occurrenceKeys(processed.chunks, this.retrievalChunkKey);
     return html`
       <div
@@ -1357,7 +1410,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
                   (_c, index) => chunkKeys[index],
                   (c) =>
                     html`<div part="row" role="listitem">
-                      ${this.renderRow(c, ordinalById.get(c.id) ?? 0, processed.chunks.length)}
+                      ${this.renderRow(c, ordinalById.get(c.id) ?? 0, processed.chunks.length, context)}
                     </div>`
                 )}
               </div>

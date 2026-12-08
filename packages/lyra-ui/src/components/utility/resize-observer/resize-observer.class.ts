@@ -1,4 +1,5 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -6,6 +7,11 @@ import { styles } from './resize-observer.styles.js';
 import { ownerObserverConstructor, SlottedObserverController } from '../../../internal/slotted-observer.js';
 
 export type ResizeObserverBox = 'content-box' | 'border-box' | 'device-pixel-content-box';
+
+const RESIZE_OBSERVER_BOX = literalSetConverter<ResizeObserverBox>(
+  ['content-box', 'border-box', 'device-pixel-content-box'],
+  'content-box',
+);
 
 export interface LyraResizeObserverEventMap {
   'lr-resize': CustomEvent<
@@ -28,7 +34,7 @@ export interface LyraResizeObserverEventMap {
  */
 export class LyraResizeObserver extends LyraElement<LyraResizeObserverEventMap> {
   static override styles = [LyraElement.styles, styles];
-  protected static override collectionSupport = collectionSupport;
+  protected static override collectionSupport = eventCollectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-resize',
@@ -39,8 +45,9 @@ export class LyraResizeObserver extends LyraElement<LyraResizeObserverEventMap> 
 
   /** Stops observing while set. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
-  /** Box model whose size is reported: `'content-box'` (default), `'border-box'` or `'device-pixel-content-box'`. */
-  @property({ reflect: true }) box: ResizeObserverBox = 'content-box';
+  /** Box model whose size is reported: `'content-box'` (default), `'border-box'` or `'device-pixel-content-box'`.
+   *  An unsupported value, or a removed attribute, observes `'content-box'`. */
+  @property({ reflect: true, converter: RESIZE_OBSERVER_BOX }) box: ResizeObserverBox = 'content-box';
 
   // @renderController SlottedObserverController
   private readonly slotted = new SlottedObserverController<ResizeObserver>(this, {
@@ -48,13 +55,21 @@ export class LyraResizeObserver extends LyraElement<LyraResizeObserverEventMap> 
     configure: (ownerDocument) => {
       const ResizeObserverCtor = ownerObserverConstructor(ownerDocument, 'ResizeObserver');
       if (this.disabled || !ResizeObserverCtor) return undefined;
+      const box = RESIZE_OBSERVER_BOX.normalize(this.box);
       return {
         create: (session) => new ResizeObserverCtor((entries) => {
-          if (session.current()) this.emit('lr-resize', { entries: [...entries] });
+          if (!session.current()) return;
+          let snapshot: ResizeObserverEntry[];
+          try {
+            snapshot = [...entries];
+          } catch {
+            return;
+          }
+          this.emit('lr-resize', { entries: snapshot });
         }),
         observe: (observer, target) => {
           try {
-            observer.observe(target, { box: this.box });
+            observer.observe(target, { box });
           } catch {
             observer.observe(target);
           }

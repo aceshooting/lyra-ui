@@ -2,7 +2,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { activeElementIn } from '../../../internal/active-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { admitGraphNodeRenderer, GraphNodeRendererError, type LyraGraphNodeMesh, type LyraGraphNodeRenderer, type LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
 import { yieldViewerTask } from '../../../internal/resource-loader.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
@@ -342,8 +342,10 @@ export class GraphSpatialController {
     const scene = this.columnScene!, data = scene.data;
     const palette = this.options.categoryColors?.() ?? ['#808080'];
     const colors = new Float32Array(data.nodeCount * 4), edges = new Float32Array(data.source.length * 4);
-    for (let row = 0; row < data.nodeCount; row++) colors.set(this.rgba(palette[(data.categories?.[row] ?? 0) % palette.length]!), row * 4);
-    for (let row = 0; row < data.source.length; row++) edges.set(this.rgba(palette[(data.edgeCategories?.[row] ?? 0) % palette.length]!), row * 4);
+    // Resolve each palette entry once; the row loops below can span hundreds of thousands of items.
+    const tuples = palette.map((color) => this.rgba(color));
+    for (let row = 0; row < data.nodeCount; row++) colors.set(tuples[(data.categories?.[row] ?? 0) % tuples.length]!, row * 4);
+    for (let row = 0; row < data.source.length; row++) edges.set(tuples[(data.edgeCategories?.[row] ?? 0) % tuples.length]!, row * 4);
     const labelLimit = Math.min(256, Math.floor(4 * 1024 * 1024 / Math.max(1, data.nodeCount)));
     const labels = data.labels ?? Array.from(scene.nodeRows, (row) => this.columns!.columns.ids[row]!.slice(0, labelLimit));
     return { ...data, labels, nodeLabels: this.host.nodeLabels === 'always' ? 'always' as const : this.host.nodeLabels === 'none' ? 'none' as const : 'zoom' as const, withEdgeLabels: false,
@@ -486,13 +488,17 @@ export class GraphSpatialController {
     if (!canvas || !ctx || !this.engine) return;
     if (this.columnScene) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
     const ratio = Math.min(finiteRange(this.host.ownerDocument.defaultView?.devicePixelRatio ?? 1, 1, 1, 4), 8192 / Math.max(size.width, size.height));
-    canvas.width = Math.max(1, Math.round(size.width * ratio)); canvas.height = Math.max(1, Math.round(size.height * ratio)); ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.font = `${paint.fontSize}px ${paint.font}`; ctx.fillStyle = paint.text; ctx.textBaseline = 'middle';
+    const width = Math.max(1, Math.round(size.width * ratio)), height = Math.max(1, Math.round(size.height * ratio));
+    // Resizing reallocates the backing store, so an unchanged size only clears it.
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, width, height); }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.font = `${paint.fontSize}px ${paint.font}`; ctx.fillStyle = paint.text; ctx.textBaseline = 'middle'; ctx.globalAlpha = 1;
     const zoom = this.fittedDistance / this.currentCamera.distance;
     if (this.host.nodeLabels !== 'none' && (this.host.nodeLabels === 'always' || zoom >= 0.5)) {
       // The projection places the label beyond the physical right edge of the node.
-      const edgeAlignment = ctx.textAlign;
       ctx.textAlign = 'left';
+      const dimmedNodes = selectedIds(this.host.dimmedNodeIds);
       const count = this.world.length;
       for (let row = 0; row < count; row++) {
         const point = this.engine.project?.(row), position = this.engine.positionOf?.(row); if (!point || !position) continue;
@@ -500,7 +506,7 @@ export class GraphSpatialController {
         const id = this.world[row]!.node.id;
         const projected = projectSpatialPoint(position, this.currentCamera, size); const radius = this.world[row]?.radius ?? 15;
         if (!projected || point.x < -512 || point.x > size.width || point.y < 0 || point.y > size.height) continue;
-        ctx.globalAlpha = selectedIds(this.host.dimmedNodeIds).has(id) ? paint.dimmedOpacity : 1;
+        ctx.globalAlpha = dimmedNodes.has(id) ? paint.dimmedOpacity : 1;
         if (paint.labelHalo) {
           ctx.strokeStyle = paint.labelHalo;
           ctx.lineWidth = 2;
@@ -508,16 +514,30 @@ export class GraphSpatialController {
         }
         ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
       }
-      ctx.textAlign = edgeAlignment;
     }
-    if (!this.columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) for (const edge of this.edges) {
-      if (!edge.label || !paint.visibleEdges.has(graphLinkIdentity(edge))) continue;
-      const a = this.position(edge.source), b = this.position(edge.target); if (!a) continue;
-      const radius = this.worldById.get(edge.source)?.radius ?? 15;
-      const curvature = normalizeGraphCurvature(edge.curvature);
-      const anchor = edge.source === edge.target ? { x: a.x, y: a.y - radius * 3.2, z: a.z } : b ? curvature !== 0 ? graphCurvePoint(a, b, curvature, 0.5) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 } : { x: a.x + 14, y: a.y - 14, z: a.z };
-      const point = projectSpatialPoint(anchor, this.currentCamera, size); if (!point) continue;
-      ctx.globalAlpha = selectedIds(this.host.dimmedEdgeIds).has(graphLinkIdentity(edge)) ? paint.dimmedOpacity : 1; ctx.fillText(edge.label, point.x, point.y - paint.fontSize);
+    if (!this.columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
+      const engine = this.engine;
+      const dimmedEdges = selectedIds(this.host.dimmedEdgeIds);
+      // Each endpoint is read from the engine once per frame, however many labeled edges share it.
+      const positions = new Map<string, LyraGraphPosition | null | undefined>();
+      const position = (id: string): LyraGraphPosition | null | undefined => {
+        if (positions.has(id)) return positions.get(id);
+        const row = this.nodeIndexById.get(id);
+        const pos = row !== undefined ? engine.positionOf?.(row) : undefined;
+        positions.set(id, pos);
+        return pos;
+      };
+      // Edge labels keep the direction-relative anchor; a retained context may still hold 'left'.
+      ctx.textAlign = 'start';
+      for (const edge of this.edges) {
+        if (!edge.label || !paint.visibleEdges.has(graphLinkIdentity(edge))) continue;
+        const a = position(edge.source), b = position(edge.target); if (!a) continue;
+        const radius = this.worldById.get(edge.source)?.radius ?? 15;
+        const curvature = normalizeGraphCurvature(edge.curvature);
+        const anchor = edge.source === edge.target ? { x: a.x, y: a.y - radius * 3.2, z: a.z } : b ? curvature !== 0 ? graphCurvePoint(a, b, curvature, 0.5) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 } : { x: a.x + 14, y: a.y - 14, z: a.z };
+        const point = projectSpatialPoint(anchor, this.currentCamera, size); if (!point) continue;
+        ctx.globalAlpha = dimmedEdges.has(graphLinkIdentity(edge)) ? paint.dimmedOpacity : 1; ctx.fillText(edge.label, point.x, point.y - paint.fontSize);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -655,6 +675,10 @@ export class GraphSpatialController {
   }
 
   disconnect(): void {
+    // A focused surface removed from the document gets no focusout, so its focus-scoped
+    // non-passive wheel listener is released here.
+    this.canvas?.removeEventListener('wheel', this.wheel);
+    this.engineSurface?.removeEventListener('wheel', this.wheel);
     this.closeEngine(); this.meshes = undefined; this.meshKey = undefined; this.meshRenderer = undefined; this.meshFailed = false; this.meshUnavailable = false; this.noticeMounted = false; this.noticeState = ''; this.preference = undefined; this.fallback = undefined; this.engineSurface = undefined; this.observedSurface = undefined;
     this.cancelHover();
     this.builtin?.dispose(); this.builtin = undefined;
@@ -948,6 +972,10 @@ export class GraphSpatialController {
 
   private listKeyDown(item: ListItem, event: KeyboardEvent): void {
     if (item.kind !== 'node' || (event.key !== 'Enter' && event.key !== ' ') || event.repeat) return;
+    // Same gate as the 2D double-activation: a claimed, composing or Alt press never counts, and
+    // Ctrl/Meta only count where they are multiple-selection toggles.
+    if (isHandledOrComposingKey(event) || event.altKey) return;
+    if (this.host.selectionMode !== 'multiple' && (event.ctrlKey || event.metaKey)) return;
     const time = this.host.ownerDocument.defaultView?.performance.now() ?? 0;
     if (this.lastKeyActivation?.id === item.node.id && time - this.lastKeyActivation.time <= 500) {
       this.lastKeyActivation = undefined;

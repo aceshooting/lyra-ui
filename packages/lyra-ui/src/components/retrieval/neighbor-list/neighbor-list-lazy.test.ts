@@ -11,12 +11,13 @@ const row = (index: number): LyraNeighborRow => ({
 it('registers lr-virtual-list only once a list first needs it', async () => {
   await fixture(html`<lr-neighbor-list .rows=${[row(0), row(1)]}></lr-neighbor-list>`);
   expect(customElements.get('lr-virtual-list') === undefined, 'registered eagerly').to.equal(true);
-  const el = await fixture<HTMLElement>(html`<lr-neighbor-list
+  const el = await fixture<HTMLElementTagNameMap['lr-neighbor-list']>(html`<lr-neighbor-list
     .rows=${Array.from({ length: 150 }, (_, index) => row(index))}
   ></lr-neighbor-list>`);
-  await waitUntil(() => customElements.get('lr-virtual-list') !== undefined, 'virtual list registered', {
-    timeout: 5000,
-  });
+  // updateComplete (awaited by fixture) covers the virtualizer's registration and first render.
+  const virtual = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  expect(virtual.matches(':defined'), 'virtual list registered').to.equal(true);
+  expect(virtual.hasUpdated).to.equal(true);
   const escaped: string[] = [];
   for (const type of ['lr-visible-range-change', 'lr-virtual-scroll']) el.addEventListener(type, () => escaped.push(type));
   await waitUntil(

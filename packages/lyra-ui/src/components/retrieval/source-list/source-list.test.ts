@@ -727,3 +727,82 @@ it('counts forwarded sources and assigns their roles on the initial render', asy
   expect(list.sourceCount).to.equal(2);
   expect(host.querySelectorAll('[role="listitem"]').length).to.equal(2);
 });
+
+describe('lr-source-list batched and forwarded items', () => {
+  /** Mounts a list whose default slot forwards `items` from a wrapper's light DOM. */
+  async function forwardedList(...items: HTMLElement[]): Promise<{ wrapper: HTMLElement; list: LyraSourceList }> {
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    wrapper.append(...items);
+    const root = wrapper.attachShadow({ mode: 'open' });
+    const list = document.createElement('lr-source-list') as LyraSourceList;
+    list.expanded = true;
+    list.append(document.createElement('slot'));
+    root.append(list);
+    await list.updateComplete;
+    await aTimeout(0);
+    return { wrapper, list };
+  }
+
+  it('keeps every author role set on owned items in the same turn', async () => {
+    const el = await fixture<LyraSourceList>(html`<lr-source-list expanded><div>One</div><div>Two</div></lr-source-list>`);
+    const [first, second] = [...el.querySelectorAll('div')] as HTMLDivElement[];
+    await waitUntil(() => second!.getAttribute('role') === 'listitem', 'both items take the owned listitem role');
+    first!.setAttribute('role', 'article');
+    second!.setAttribute('role', 'region');
+    await aTimeout(0);
+    expect(`${first!.getAttribute('role')}|${second!.getAttribute('role')}`).to.equal('article|region');
+    expect(el.shadowRoot!.querySelector('[part="list"]')!.hasAttribute('role')).to.equal(false);
+    el.remove();
+    expect(`${first!.getAttribute('role')}|${second!.getAttribute('role')}`).to.equal('article|region');
+  });
+
+  it('re-emits a toggle from a forwarded source card at its own boundary', async () => {
+    const card = document.createElement('lr-source-card');
+    card.setAttribute('source-id', 'forwarded');
+    card.innerHTML = '<span slot="full">Full text</span>';
+    const { list } = await forwardedList(card);
+    await (card as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const seen: string[] = [];
+    list.addEventListener('lr-toggle', (event) => {
+      const detail = (event as CustomEvent<{ expanded: boolean; itemId?: string }>).detail;
+      seen.push(`${event.composedPath()[0] === list}:${detail.itemId}:${detail.expanded}`);
+    });
+    (card.shadowRoot!.querySelector('[part="toggle"]') as HTMLButtonElement).click();
+    expect(seen).to.deep.equal(['true:forwarded:true']);
+  });
+
+  it('observes author roles on forwarded items and keeps them after release', async () => {
+    const item = document.createElement('div');
+    item.textContent = 'Forwarded';
+    const { list } = await forwardedList(item);
+    await waitUntil(() => item.getAttribute('role') === 'listitem', 'the forwarded item takes the owned role');
+    item.setAttribute('role', 'button');
+    await waitUntil(
+      () => !list.shadowRoot!.querySelector('[part="list"]')!.hasAttribute('role'),
+      'an interactive forwarded item drops the list semantics',
+    );
+    list.remove();
+    expect(item.getAttribute('role')).to.equal('button');
+  });
+
+  it('falls back from a blank label-plural to label and tolerates a non-text label', async () => {
+    const el = await fixture<LyraSourceList>(html`<lr-source-list label="Evidence" label-plural="   "></lr-source-list>`);
+    const header = el.shadowRoot!.querySelector('[part="header"]')!;
+    expect(header.textContent!.trim()).to.equal('Evidence');
+    el.labelPlural = '';
+    (el as unknown as { label: unknown }).label = 42;
+    await el.updateComplete;
+    expect(header.textContent!.trim()).to.equal('Sources');
+    expect(header.getAttribute('aria-label')).to.equal('Sources');
+  });
+
+  it('breaks an unbroken header label inside a narrow panel', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 160px">
+      <lr-source-list label-plural=${'citations_'.repeat(8)}></lr-source-list>
+    </div>`);
+    const el = wrapper.querySelector('lr-source-list') as LyraSourceList;
+    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    const label = header.querySelector<HTMLElement>(':scope > span:not([part])')!;
+    expect(Math.round(label.getBoundingClientRect().right)).to.be.at.most(Math.round(header.getBoundingClientRect().right));
+  });
+});

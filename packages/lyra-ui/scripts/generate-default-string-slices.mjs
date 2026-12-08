@@ -951,6 +951,39 @@ function runtimeImports(program) {
   return imports;
 }
 
+/**
+ * Same-directory helpers a module loads lazily with a literal `import('./helper.js')`. A split-off
+ * helper still localizes through its host, so its keys belong to the host's slice. Only a sibling
+ * helper is followed: a lazy class or registration module owns its own slice, and any wider dynamic
+ * import stays outside this component's graph.
+ */
+function siblingDynamicImports(program) {
+  const found = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child);
+      return;
+    }
+    const source = node.type === 'ImportExpression' ? node.source : undefined;
+    if (
+      source?.type === 'Literal' &&
+      typeof source.value === 'string' &&
+      /^\.\/[^/]+\.js$/.test(source.value) &&
+      !source.value.endsWith('.class.js') &&
+      !source.value.startsWith('./lr-')
+    ) {
+      found.push(source.value);
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'start' || key === 'end') continue;
+      if (value && typeof value === 'object') walk(value);
+    }
+  };
+  walk(program);
+  return found;
+}
+
 function dependencyCandidates(file, specifier) {
   if (!specifier.startsWith('.')) return [];
   const absolute = path.resolve(path.dirname(file), specifier);
@@ -1026,7 +1059,7 @@ export async function reachableCatalogKeys(rootFile, catalogKeys, sourceRoot, so
     const scan = scanModule(file, clean);
     const { program } = scan;
     scan.dynamic ??= hasDynamicLocalizeKey(program, file);
-    scan.imports ??= runtimeImports(program);
+    scan.imports ??= [...runtimeImports(program), ...siblingDynamicImports(program)];
     const dynamic = scan.dynamic;
     // A dynamic key that resolves entirely to literals (module-local or through linked imports)
     // needs no whole-graph walk.

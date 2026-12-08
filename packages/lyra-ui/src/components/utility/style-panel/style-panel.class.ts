@@ -9,6 +9,8 @@ import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../interna
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { monitorIcon, moonIcon, sunIcon } from '../../../internal/icons.js';
 import { GEMSTONE_LABEL_KEYS } from '../../../internal/gemstone-labels.js';
 import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
@@ -128,8 +130,15 @@ export interface LyraStylePanelEventMap {
   'lr-locale-change': CustomEvent<LyraLocaleChangeDetail>;
 }
 
-/** Unprefixed tags of the panel's own controls, in the order focus delegation tries them. */
-const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker', 'button', 'switch', 'locale-picker'] as const;
+/** Unprefixed tags of the panel's own controls; focus delegation tries them in document order. */
+const FOCUSABLE_CONTROL_TAGS = [
+  'segmented', 'select', 'slider', 'swatch-picker', 'color-picker', 'button', 'icon-button', 'locale-picker',
+] as const;
+const FAILURE_AXES: readonly LyraStylePanelFailureAxis[] = ['look', 'surface', 'density', 'accent'];
+
+function isFailureAxis(value: unknown): value is LyraStylePanelFailureAxis {
+  return FAILURE_AXES.includes(value as LyraStylePanelFailureAxis);
+}
 
 /**
  * `<lr-style-panel>` — ready-made appearance controls bound to the document style runtime
@@ -155,7 +164,7 @@ const FOCUSABLE_CONTROL_TAGS = ['segmented', 'select', 'slider', 'swatch-picker'
  * the panel; it reports user changes through one `lr-change`. A language picked in the built-in
  * launcher locale picker is reported as `lr-locale-change`.
  *
- * In `layout="launcher"` the built-in buttons are `lr-icon-button`s, so the `--lr-icon-button-*` colour, border and radius tokens and
+ * In `layout="launcher"` the built-in buttons (accent, light/dark and the design dialog launcher) are `lr-icon-button`s, so the `--lr-icon-button-*` colour, border and radius tokens and
  * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-icon-button-size-scope`, which the launcher group
  * sets to the touch-target minimum.
  * @slot language - Optional language control in launcher layout. Defaults to a locale picker.
@@ -301,7 +310,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    *  application entries without a `labelKey` show `name`. */
   @property({ attribute: false }) looks: readonly LyraLookEntry[] = LYRA_LOOKS;
 
-  /** Accessible name of the group. Omitted, it is the localized "Appearance". */
+  /** Accessible name of the group. Omitted, it is the localized "Appearance". A non-blank host
+   *  `aria-label` takes precedence. */
   @property() label?: string;
 
   /** Hides the reset button. */
@@ -334,9 +344,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   protected override update(changed: PropertyValues): void {
     const focused = changed.has('axes') ? deepActiveElementIn(this.shadowRoot) : null;
-    const mayRestore = focused instanceof HTMLElement ? captureFocusContinuity(this) : undefined;
+    const mayRestore = isHtmlElement(focused) ? captureFocusContinuity(this) : undefined;
     super.update(changed);
-    if (focused instanceof HTMLElement && focused.isConnected && mayRestore?.() &&
+    if (isHtmlElement(focused) && focused.isConnected && mayRestore?.() &&
         deepActiveElementIn(this.shadowRoot) !== focused) {
       focused.focus({ preventScroll: true });
     }
@@ -353,18 +363,31 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * `focus()` call right after insertion still lands on a control.
    */
   override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
     const target = this.firstControl();
     if (target) target.focus(options);
-    else if (!this.hasUpdated || this.isUpdatePending) {
-      void this.updateComplete.then(() => this.firstControl()?.focus(options));
+    else if (this.isUpdatePending) {
+      // Focus that moves elsewhere, or a disconnect, before the pending render is a newer intent.
+      const mayFocus = captureFocusContinuity(this);
+      void this.updateComplete.then(() => {
+        if (mayFocus()) this.firstControl()?.focus(options);
+      });
     }
   }
 
   private firstControl(): HTMLElement | null {
     if (this.disabled) return null;
+    const popover = tag('popover');
     const controls = this.renderRoot?.querySelectorAll<HTMLElement>(FOCUSABLE_CONTROL_TAGS.map(name => tag(name)).join(', '));
     for (const control of controls ?? []) {
-      if (!(control as HTMLElement & { disabled?: boolean }).disabled && !control.closest('[inert]')) return control;
+      if ((control as HTMLElement & { disabled?: boolean }).disabled || control.closest('[inert]')) continue;
+      // A closed launcher popover keeps its controls out of reach; only its trigger takes focus.
+      const owner = control.closest<HTMLElement & { open?: boolean }>(popover);
+      if (owner && !owner.open && control.getAttribute('slot') !== 'trigger') continue;
+      // Fallback content of a slot the application filled is not rendered.
+      const slot = control.closest('slot');
+      if (slot && slot.assignedNodes().length > 0) continue;
+      return control;
     }
     return null;
   }
@@ -397,8 +420,24 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     if (detail && detail.changed.length > 0) this.emit('lr-change', detail);
   }
 
+  /** Per failure axis, the generation of its newest pick; a rejection from an older one is stale. */
+  private readonly pickGenerations = new Map<LyraStylePanelFailureAxis, number>();
+
+  /** Starts a pick of `axes` and returns a check that it is still the newest pick of `axis`. */
+  private startPick(axes: readonly string[]): (axis: LyraStylePanelFailureAxis) => boolean {
+    const started = new Map<LyraStylePanelFailureAxis, number>();
+    for (const axis of axes) {
+      if (!isFailureAxis(axis)) continue;
+      const generation = (this.pickGenerations.get(axis) ?? 0) + 1;
+      this.pickGenerations.set(axis, generation);
+      started.set(axis, generation);
+    }
+    return axis => started.get(axis) === this.pickGenerations.get(axis);
+  }
+
   private set(choices: LyraStyleChoices): void {
     if (this.disabled) return;
+    this.startPick(Object.keys(choices));
     // A direct write (the custom accent controls) is a newer pick of the failure axes it names.
     this.forgetFailures(Object.keys(choices));
     this.commit(() => setLyraStyle(choices));
@@ -410,7 +449,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   private select(selection: Parameters<typeof selectLyraStyleChange>[0]): void {
     if (this.disabled) return;
-    const axes = ('choices' in selection ? Object.keys(selection.choices) : selection.fields) as LyraStylePanelFailureAxis[];
+    const axes = ('choices' in selection ? Object.keys(selection.choices) : selection.fields).filter(isFailureAxis);
+    const newest = this.startPick(axes);
     this.forgetFailures(axes);
     const finish = (detail: LyraStyleChangeDetail | null): void => {
       if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
@@ -419,9 +459,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const result = selectLyraStyleChange(selection);
     if (result instanceof Promise) {
       void result.then(finish, (error: unknown) => {
-        const axis = (error as { axis?: LyraStylePanelFailureAxis } | null)?.axis ?? axes[0];
+        const named = (error as { axis?: unknown } | null)?.axis;
+        const axis = isFailureAxis(named) ? named : axes[0];
         const picked = 'choices' in selection && axis ? (selection.choices as Record<string, unknown>)[axis] : undefined;
-        if (axis) this.reportFailure(axis, typeof picked === 'string' ? picked : '', error, () => this.select(selection));
+        if (axis && newest(axis)) {
+          this.reportFailure(axis, typeof picked === 'string' ? picked : '', error, () => this.select(selection));
+        }
         finish(null);
       });
     } else finish(result);
@@ -489,12 +532,18 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       if (detail && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
+    const newest = this.startPick(['look']);
     this.forgetFailures(['look']);
-    const result = selectLyraLookChange(value, () => {
-      this.reportFailure('look', value, new Error('Could not load the look stylesheet.'), () => this.selectLook(value));
-    });
-    if (result instanceof Promise) void result.then(notify);
-    else notify(result);
+    const fail = (error: unknown): void => {
+      if (newest('look')) this.reportFailure('look', value, error, () => this.selectLook(value));
+    };
+    const result = selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
+    if (result instanceof Promise) {
+      void result.then(notify, (error: unknown) => {
+        fail(error);
+        notify(null);
+      });
+    } else notify(result);
   }
 
   private readonly onSurfaceChange = (event: CustomEvent<{ value: string }>): void => {
@@ -545,6 +594,22 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       : this.localize('stylePanelAccent');
   }
 
+  private readonly itemCache = new Map<string, { readonly signature: string; readonly items: readonly object[] }>();
+
+  /**
+   * The items of a segmented or swatch control, reused while their labels are unchanged: those
+   * controls skip re-snapshotting and re-rendering an identical array, so an unrelated write (a
+   * slider drag) does not rebuild every sibling control.
+   */
+  private cachedItems<T extends object>(key: string, labels: readonly string[], build: (labels: readonly string[]) => T[]): T[] {
+    const signature = labels.join('\u0000');
+    const hit = this.itemCache.get(key);
+    if (hit?.signature === signature) return hit.items as T[];
+    const items = build(labels);
+    this.itemCache.set(key, { signature, items });
+    return items;
+  }
+
   private renderSelectOptions(entries: readonly (readonly [string, string])[]): TemplateResult[] {
     return entries.map(([value, label]) => html`<lr-option value=${value}>${label}</lr-option>`);
   }
@@ -568,11 +633,13 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const topLayer = this.layout === 'launcher';
     switch (axis) {
       case 'mode': {
-        const items: LyraSegmentedItem[] = [
-          { value: 'light', label: this.localize('stylePanelModeLight'), icon: sunIcon() },
-          { value: 'dark', label: this.localize('stylePanelModeDark'), icon: moonIcon() },
-          { value: 'system', label: this.localize('stylePanelModeSystem'), icon: monitorIcon() },
-        ];
+        const items = this.cachedItems<LyraSegmentedItem>('mode', [
+          this.localize('stylePanelModeLight'), this.localize('stylePanelModeDark'), this.localize('stylePanelModeSystem'),
+        ], ([light, dark, system]) => [
+          { value: 'light', label: light!, icon: sunIcon() },
+          { value: 'dark', label: dark!, icon: moonIcon() },
+          { value: 'system', label: system!, icon: monitorIcon() },
+        ]);
         return html`<lr-segmented .strings=${this.strings} part="mode" label-display="visible" .label=${this.localize('stylePanelMode')}
           .items=${items} .value=${live(style.mode === 'unset' ? '' : style.mode)} .disabled=${this.disabled}
           @lr-change=${this.onModeChange}></lr-segmented>`;
@@ -584,10 +651,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           ${(Array.isArray(this.looks) ? this.looks : LYRA_LOOKS).map((entry) => html`<lr-option value=${entry.id}>${this.lookLabel(entry)}</lr-option>`)}
         </lr-select>`;
       case 'surface': {
-        const items: LyraSegmentedItem[] = [
-          { value: 'solid', label: this.localize('stylePanelSurfaceSolid') },
-          { value: 'glass', label: this.localize('stylePanelSurfaceGlass') },
-        ];
+        const items = this.cachedItems<LyraSegmentedItem>('surface', [
+          this.localize('stylePanelSurfaceSolid'), this.localize('stylePanelSurfaceGlass'),
+        ], ([solid, glass]) => [
+          { value: 'solid', label: solid! },
+          { value: 'glass', label: glass! },
+        ]);
         return html`<lr-segmented .strings=${this.strings} part="surface" label-display="visible" .label=${this.localize('stylePanelSurface')}
           .items=${items} .value=${live(style.surface)} .disabled=${this.disabled}
           @lr-change=${this.onSurfaceChange}
@@ -600,11 +669,14 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           .disabled=${this.disabled || style.surface !== 'glass'}
           @lr-change=${this.onOpacityChange}></lr-slider>`;
       case 'density': {
-        const items: LyraSegmentedItem[] = [
-          { value: 'compact', label: this.localize('stylePanelDensityCompact') },
-          { value: 'comfortable', label: this.localize('stylePanelDensityComfortable') },
-          { value: 'touch', label: this.localize('stylePanelDensityTouch') },
-        ];
+        const items = this.cachedItems<LyraSegmentedItem>('density', [
+          this.localize('stylePanelDensityCompact'), this.localize('stylePanelDensityComfortable'),
+          this.localize('stylePanelDensityTouch'),
+        ], ([compact, comfortable, touch]) => [
+          { value: 'compact', label: compact! },
+          { value: 'comfortable', label: comfortable! },
+          { value: 'touch', label: touch! },
+        ]);
         return html`<lr-segmented .strings=${this.strings} part="density" label-display="visible" .label=${this.localize('stylePanelDensity')}
           .items=${items} .value=${live(style.density)} .disabled=${this.disabled}
           @lr-change=${this.onDensityChange}
@@ -612,9 +684,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       }
       case 'accent': {
         const label = this.accentLabel();
-        const items: SwatchPickerItem[] = GEMSTONE_KEYS.map((key) => ({
-          value: key, color: GEMSTONES[key].fill, label: this.gemstoneName(key), gemstone: key,
-        }));
+        const items = this.cachedItems<SwatchPickerItem>('accent', GEMSTONE_KEYS.map(key => this.gemstoneName(key)),
+          names => GEMSTONE_KEYS.map((key, index) => ({
+            value: key, color: GEMSTONES[key].fill, label: names[index]!, gemstone: key,
+          })));
         return html`<div part="accent">
           <span part="accent-label" aria-hidden="true">${label}</span>
           <lr-swatch-picker .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
@@ -745,7 +818,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   override render(): TemplateResult {
-    const name = this.getAttribute('aria-label') ?? this.label ?? this.localize('stylePanelLabel');
+    const name = hostAriaLabel(this) ?? this.label ?? this.localize('stylePanelLabel');
     const axes = parseAxes(this.axes);
     if (this.layout === 'launcher') return html`<div part="base" class="launchers" role="group"
       aria-label=${name}>${this.renderLaunchers(axes)}</div>`;

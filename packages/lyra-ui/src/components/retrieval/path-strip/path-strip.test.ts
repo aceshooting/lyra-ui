@@ -726,3 +726,48 @@ it('renders at most 200 path elements and discloses the rest in a localized note
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
 });
+
+describe('blank labels, the rendered window edge and relation hover text', () => {
+  it('names a node whose label is whitespace-only by its id', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${[
+      { kind: 'node', node: { id: 'blank-node', label: '   ' } },
+      { kind: 'edge', relation: 'cites' },
+      { kind: 'node', node: { id: 'e2', label: 'Polonium' } },
+    ] as LyraPathElement[]}></lr-path-strip>`);
+    const node = el.shadowRoot!.querySelector('[part="node"]')!;
+    expect(node.textContent!.trim()).to.equal('blank-node');
+    expect(node.getAttribute('aria-label')).to.equal('blank-node, node 1 of 3');
+  });
+
+  it('reports the node after the rendered window as the last rendered edge target', async () => {
+    const long: LyraPathElement[] = Array.from({ length: 251 }, (_, index): LyraPathElement => index % 2
+      ? { kind: 'edge', relation: `r${index}` }
+      : { kind: 'node', node: { id: `n${index}`, label: `Node ${index}` } });
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${long}></lr-path-strip>`);
+    const relations = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="relation"]');
+    const pending = oneEvent(el, 'lr-relation-activate');
+    relations[relations.length - 1]!.click();
+    const { detail } = await pending;
+    expect(detail).to.deep.equal({ relation: 'r199', sourceNodeId: 'n198', targetNodeId: 'n200', occurrenceIndex: 199 });
+  });
+
+  it('may shrink inside a flex or grid parent and never exceeds its container', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
+    const style = getComputedStyle(el);
+    expect([style.minInlineSize, style.maxInlineSize]).to.deep.equal(['0px', '100%']);
+  });
+
+  it('raises relation text to the full text colour on its tinted hover fill', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path} style="--lr-transition-fast:0s"></lr-path-strip>`);
+    const node = el.shadowRoot!.querySelector<HTMLElement>('[part="node"]')!;
+    const relation = el.shadowRoot!.querySelector<HTMLElement>('[part="relation"]')!;
+    const textColour = getComputedStyle(node).color;
+    expect(getComputedStyle(relation).color).to.not.equal(textColour);
+    try {
+      await hoverUntilMatched(relation, 'hover the relation');
+      await waitUntil(() => getComputedStyle(relation).color === textColour, 'relation hover text colour');
+    } finally {
+      await resetMouse();
+    }
+  });
+});

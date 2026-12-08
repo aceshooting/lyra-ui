@@ -109,6 +109,49 @@ describe('lr-notification-list', () => {
     await host.updateComplete;
     expect(root.activeElement?.getAttribute('part')).to.equal('label');
     expect(host.unreadCount).to.equal(0);
+    const label = root.querySelector<HTMLElement>('[part="label"]')!;
+    if (label.matches(':focus-visible')) expect(getComputedStyle(label).outlineStyle).to.equal('solid');
+  });
+
+  it('moves focus from a slotted empty-state action to the heading when rows arrive', async () => {
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list>
+      <button slot="empty">Reload</button>
+    </lr-notification-list>`);
+    await focusByKeyboard(host.querySelector('button')!);
+    host.items = items;
+    await host.updateComplete;
+    expect(host.shadowRoot!.activeElement?.getAttribute('part')).to.equal('label');
+  });
+
+  it('bounds caller titles in action names and keeps the visible action text first', async () => {
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list
+      .strings=${{ mediaCardOpenName: 'View {name}' }}
+      .items=${[
+        { ...items[0], title: 'x'.repeat(300) },
+        { ...items[1], id: 'untitled', title: undefined as unknown as string },
+      ]}></lr-notification-list>`);
+    const open = action(host, '[data-open]').getAttribute('aria-label')!;
+    expect(open.startsWith('Open View x')).to.equal(true);
+    expect(open.length).to.be.below(120);
+    expect(action(host, '[data-read-one]').getAttribute('aria-label')!.length).to.be.below(120);
+    expect(action(host, '[data-notification-id="untitled"] [data-open]').getAttribute('aria-label'))
+      .to.equal('Open View untitled');
+  });
+
+  it('names the region from a host aria-label, else the localized name for a blank label', async () => {
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list label="" .items=${items}></lr-notification-list>`);
+    const base = host.shadowRoot!.querySelector('[part="base"]')!;
+    expect(base.getAttribute('aria-label')).to.equal('Notifications');
+    expect(base.hasAttribute('aria-labelledby')).to.equal(false);
+    host.setAttribute('aria-label', 'Team inbox');
+    await host.updateComplete;
+    expect(base.getAttribute('aria-label')).to.equal('Team inbox');
+    host.removeAttribute('aria-label');
+    host.label = 'Inbox';
+    await host.updateComplete;
+    expect(base.getAttribute('aria-labelledby')).to.equal('notification-label');
+    expect(base.hasAttribute('aria-label')).to.equal(false);
+    await expect(host).to.be.accessible();
   });
 
   it('rejects a stale link before rendering a newer controlled destination', async () => {

@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-document-compare.js';
 import type { LyraDocumentCompare } from '../../lr-document-compare.js';
 import type { LyraDocumentPreview } from '../document-preview/document-preview.class.js';
@@ -124,5 +124,71 @@ describe('lr-document-compare remediation', () => {
     await aTimeout(100);
     expect(results).to.have.length(1);
     expect(results[0]!.found).to.equal(true);
+  });
+});
+
+describe('lr-document-compare programmatic pane jumps', () => {
+  const frames = (count: number): Promise<void> => new Promise((resolve) => {
+    const step = (left: number): void => { if (left === 0) resolve(); else requestAnimationFrame(() => step(left - 1)); };
+    step(count);
+  });
+  const highlight = [{ id: 'h1', anchor: { kind: 'region' as const, rect: { x: 1, y: 1, width: 2, height: 2 } } }];
+  async function panes() {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side"
+      .oldVersion=${{ id: 'a', name: 'Old', mimeType: 'application/octet-stream', highlights: highlight }}
+      .newVersion=${{ id: 'b', name: 'New', mimeType: 'application/octet-stream', highlights: highlight }}></lr-document-compare>`);
+    await el.updateComplete;
+    const old = el.shadowRoot!.querySelector<HTMLElement>('[part="pane-old"]')!;
+    const next = el.shadowRoot!.querySelector<HTMLElement>('[part="pane-new"]')!;
+    const previews = [old, next].map((pane) => pane.querySelector<LyraDocumentPreview>('lr-document-preview')!);
+    for (const pane of [old, next]) pane.style.maxBlockSize = '100px';
+    previews[0]!.style.minBlockSize = '600px';
+    previews[1]!.style.minBlockSize = '300px';
+    await frames(2);
+    return { el, old, next, previews };
+  }
+
+  it('keeps the activating pane in place while the other pane jumps to the shared highlight', async () => {
+    const { old, next, previews } = await panes();
+    previews[1]!.scrollToAnchor = async () => { next.scrollTop = next.scrollHeight - next.clientHeight; return true; };
+    previews[0]!.dispatchEvent(new CustomEvent('lr-highlight-activate', { bubbles: true, composed: true, detail: { highlightId: 'h1' } }));
+    await frames(4);
+    expect([next.scrollTop > 0, old.scrollTop]).to.deep.equal([true, 0]);
+  });
+
+  it('lands each pane on its own anchor position without mirroring either jump', async () => {
+    const { el, old, next, previews } = await panes();
+    previews[0]!.scrollToAnchor = async () => { old.scrollTop = 50; return true; };
+    previews[1]!.scrollToAnchor = async () => { next.scrollTop = next.scrollHeight - next.clientHeight; return true; };
+    el.anchor = 'shared';
+    await el.updateComplete;
+    await frames(4);
+    expect([old.scrollTop, next.scrollTop]).to.deep.equal([50, next.scrollHeight - next.clientHeight]);
+  });
+
+  it('reports nothing for a pane jump retired by clearing the anchor', async () => {
+    const { el, previews } = await panes();
+    const releases: (() => void)[] = [];
+    for (const preview of previews) preview.scrollToAnchor = () => new Promise<boolean>((resolve) => { releases.push(() => resolve(true)); });
+    const results: unknown[] = [];
+    el.addEventListener('lr-anchor-result', (event) => results.push(event));
+    el.anchor = 'shared';
+    await el.updateComplete;
+    await waitUntil(() => releases.length === 2);
+    el.anchor = null;
+    await el.updateComplete;
+    for (const release of releases) release();
+    await frames(2);
+    expect(results.length).to.equal(0);
+  });
+
+  it('isolates and wraps caller-supplied pane labels', async () => {
+    const name = `${'x'.repeat(120)}.pdf`;
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side" style="inline-size: 320px"
+      .oldVersion=${{ id: 'a', name }} .newVersion=${{ id: 'b', name: 'تقرير.pdf' }}></lr-document-compare>`);
+    const headers = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="pane-header"]')];
+    expect(headers.map((header) => header.querySelector('bdi')?.getAttribute('dir'))).to.deep.equal(['auto', 'auto']);
+    expect(getComputedStyle(headers[0]!).overflowWrap).to.equal('anywhere');
+    expect(headers[0]!.scrollWidth).to.be.at.most(headers[0]!.clientWidth + 1);
   });
 });

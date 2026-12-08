@@ -1,3 +1,12 @@
+import { literalSetConverter } from '../../../internal/converters.js';
+
+/** @internal The one placement vocabulary: an unrecognized value resolves to `top-end`, for the
+ * region attribute, the imperative helper's per-placement region lookup and `create()` alike. */
+export const TOAST_PLACEMENT = literalSetConverter(
+  ['top-start', 'top-center', 'top-end', 'bottom-start', 'bottom-center', 'bottom-end'],
+  'top-end',
+);
+
 /** @internal Shared protocol between a toast region and the different element types it can own. */
 export const TOAST_REGION_ENQUEUE: unique symbol = Symbol.for(
   '@aceshooting/lyra-ui/toast-region/enqueue/v1',

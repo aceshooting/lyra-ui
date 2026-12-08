@@ -441,7 +441,7 @@ it('contains a hostile threshold option and falls back to a live observer', asyn
       rejected = true;
     }
     expect(rejected).to.equal(false);
-    expect(receivedThreshold).to.equal(0);
+    expect(receivedThreshold).to.deep.equal([0]);
   } finally {
     el?.remove();
     window.IntersectionObserver = OriginalIntersectionObserver;

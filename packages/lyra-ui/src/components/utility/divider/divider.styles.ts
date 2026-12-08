@@ -2,6 +2,12 @@ import { css } from 'lit';
 
 export const styles = css`
   :host { display: block; }
+  /* A horizontal divider is a block that may shrink inside flex and grid parents and never exceeds
+     its container, so a long label wraps rather than overflowing a narrow allocation. */
+  :host(:not(:where([orientation='vertical'], [vertical]))) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
   [part='base'] {
     border: 0;
     border-block-start: var(--width, var(--lr-border-width-thin)) solid
@@ -35,6 +41,8 @@ export const styles = css`
   }
   :host([with-label]) [part='label'] {
     flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     padding-inline: var(--label-spacing, var(--lr-space-s));
   }
   :host([with-label][label-placement='start']) [part~='line-start'],

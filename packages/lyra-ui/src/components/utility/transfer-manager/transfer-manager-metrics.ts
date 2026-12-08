@@ -43,6 +43,27 @@ function isTransferStatus(status: unknown): status is LyraTransferStatus {
   return typeof status === 'string' && statuses.has(status);
 }
 
+/** Arrays up to this length are scanned index by index; longer ones may be sparse placeholders. */
+const DENSE_SCAN_LIMIT = 10_000;
+
+function projectTransfer(row: unknown): LyraTransfer | undefined {
+  if (!row || typeof row !== 'object') return undefined;
+  const id = readOwnDataValue(row, 'id');
+  const name = readOwnDataValue(row, 'name');
+  const status = readOwnDataValue(row, 'status');
+  if (typeof id !== 'string' || !id.trim() || typeof name !== 'string' || !name.trim() || !isTransferStatus(status)) return undefined;
+  const done = readOwnDataValue(row, 'bytesDone');
+  const total = readOwnDataValue(row, 'bytesTotal');
+  const detail = readOwnDataValue(row, 'detail');
+  const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
+  const bytesDone = finiteCount(typeof done === 'number' ? done : 0, 0, bytesTotal);
+  return Object.freeze({
+    id, name, status, bytesDone,
+    ...(bytesTotal === undefined ? {} : { bytesTotal }),
+    ...(typeof detail === 'string' ? { detail } : {}),
+  });
+}
+
 /** Admit the first valid row per exact ID and retain a frozen copy of each row's data properties. */
 export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
   let indices: string[];
@@ -50,6 +71,8 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
     if (!Array.isArray(value)) return emptyTransfers;
     const length = readOwnArrayLength(value);
     if (length === undefined) return emptyTransfers;
+    // An ordinary snapshot is read index by index, without enumerating and sorting its keys.
+    if (length <= DENSE_SCAN_LIMIT) return projectFrozenRows(value, projectTransfer, length, emptyTransfers, row => row.id);
     // A sparse array may place its only transfer billions of slots into the list.
     // Visit present indices, retaining numeric order even for a proxied array.
     indices = Object.getOwnPropertyNames(value)
@@ -58,24 +81,8 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
   } catch {
     return emptyTransfers;
   }
-  return projectFrozenRows<LyraTransfer>(indices, key => {
-    const row = readOwnDataValue(value, key as string);
-    if (!row || typeof row !== 'object') return undefined;
-    const id = readOwnDataValue(row, 'id');
-    const name = readOwnDataValue(row, 'name');
-    const status = readOwnDataValue(row, 'status');
-    if (typeof id !== 'string' || !id.trim() || typeof name !== 'string' || !name.trim() || !isTransferStatus(status)) return undefined;
-    const done = readOwnDataValue(row, 'bytesDone');
-    const total = readOwnDataValue(row, 'bytesTotal');
-    const detail = readOwnDataValue(row, 'detail');
-    const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
-    const bytesDone = finiteCount(typeof done === 'number' ? done : 0, 0, bytesTotal);
-    return Object.freeze({
-      id, name, status, bytesDone,
-      ...(bytesTotal === undefined ? {} : { bytesTotal }),
-      ...(typeof detail === 'string' ? { detail } : {}),
-    });
-  }, indices.length, emptyTransfers, row => row.id);
+  return projectFrozenRows<LyraTransfer>(indices, key => projectTransfer(readOwnDataValue(value, key as string)),
+    indices.length, emptyTransfers, row => row.id);
 }
 
 export function canTransferAction(status: LyraTransferStatus, action: TransferBulkAction): boolean {

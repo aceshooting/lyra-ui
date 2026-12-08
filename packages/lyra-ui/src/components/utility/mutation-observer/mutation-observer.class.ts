@@ -1,38 +1,34 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './mutation-observer.styles.js';
 import { ownerObserverConstructor, SlottedObserverController } from '../../../internal/slotted-observer.js';
-import {
-  getOwnDataDescriptor,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-  readOwnArrayLength,
-} from '../../../internal/data-descriptors.js';
+import { projectFrozenRows } from '../../../internal/data-descriptors.js';
 
 const MAX_OBSERVER_ATTRIBUTE_FILTERS = 10_000;
+const EMPTY_FILTER: readonly string[] = Object.freeze([]);
+const OBSERVER_OPTION_KEYS = Object.freeze([
+  'disabled',
+  'childList',
+  'attr',
+  'attrOldValue',
+  'charData',
+  'charDataOldValue',
+  'withoutSubtree',
+] as const);
 
 function normalizedAttributeFilter(value: unknown): readonly string[] {
-  try {
-    if (!Array.isArray(value)) return Object.freeze([]);
-    const length = readOwnArrayLength(value);
-    if (length === undefined) return Object.freeze([]);
-    const values: string[] = [];
-    for (let index = 0; index < Math.min(length, MAX_OBSERVER_ATTRIBUTE_FILTERS); index += 1) {
-      const entry = getOwnDataDescriptor(value, String(index));
-      if (
-        entry === MISSING_OWN_DATA_DESCRIPTOR ||
-        entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof entry.value !== 'string'
-      )
-        continue;
-      values.push(entry.value);
-    }
-    return Object.freeze(values);
-  } catch {
-    return Object.freeze([]);
-  }
+  return projectFrozenRows(
+    value,
+    (entry) => (typeof entry === 'string' ? entry : undefined),
+    MAX_OBSERVER_ATTRIBUTE_FILTERS,
+    EMPTY_FILTER,
+  );
+}
+
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((name, index) => name === b[index]);
 }
 
 export interface LyraMutationObserverEventMap {
@@ -60,7 +56,7 @@ export interface LyraMutationObserverEventMap {
  */
 export class LyraMutationObserver extends LyraElement<LyraMutationObserverEventMap> {
   static override styles = [LyraElement.styles, styles];
-  protected static override collectionSupport = collectionSupport;
+  protected static override collectionSupport = eventCollectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-mutation',
@@ -75,7 +71,7 @@ export class LyraMutationObserver extends LyraElement<LyraMutationObserverEventM
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Reports additions and removals of child nodes (attribute `child-list`) on the slotted elements. Reflects to the attribute. */
   @property({ type: Boolean, attribute: 'child-list', reflect: true }) childList = false;
-  /** Mapped attribute selector: `*` observes all attributes; otherwise use space-separated names. */
+  /** Mapped attribute selector: `*` observes all attributes; otherwise use space-separated names. Reflects to the attribute. */
   @property({ reflect: true }) attr: string | null = null;
   /** Includes each attribute's previous value in the records (attribute `attr-old-value`); also enables attribute observation. Reflects to the attribute. */
   @property({ type: Boolean, attribute: 'attr-old-value', reflect: true }) attrOldValue = false;
@@ -89,16 +85,25 @@ export class LyraMutationObserver extends LyraElement<LyraMutationObserverEventM
   /** Attribute names to observe as an array; observing is limited to these names. Ignored while `attr` is set. */
   @property({
     attribute: false,
-    hasChanged: (value, old) => normalizedAttributeFilter(value).join() !== normalizedAttributeFilter(old).join(),
+    // Every assignment is compared in updated() against the snapshot the observer was configured
+    // with, so an array mutated in place after assignment cannot mask a real change.
+    hasChanged: () => true,
   })
   attributeFilter: string[] = [];
+
+  private attributeFilterSnapshot: readonly string[] = EMPTY_FILTER;
 
   // @renderController SlottedObserverController
   private readonly slotted = new SlottedObserverController<MutationObserver>(this, {
     schedule: (rebuild) => this.scheduleAfterUpdate(rebuild),
     // Records queued before a reconfiguration belong to the old options; deliver them first.
     flush: (observer) => {
-      const pending = Object.freeze(observer.takeRecords());
+      let pending: readonly MutationRecord[];
+      try {
+        pending = Object.freeze([...observer.takeRecords()]);
+      } catch {
+        return undefined;
+      }
       return pending.length > 0 ? () => this.emit('lr-mutation', { records: pending, mutationList: pending }) : undefined;
     },
     configure: (ownerDocument) => {
@@ -113,12 +118,12 @@ export class LyraMutationObserver extends LyraElement<LyraMutationObserverEventM
       const charData = this.charData === true;
       const charDataOldValue = this.charDataOldValue === true;
       const subtree = this.withoutSubtree !== true;
-      const attributeFilter = attr === null ? normalizedAttributeFilter(this.attributeFilter) : Object.freeze([]);
+      const attributeFilter = attr === null ? this.attributeFilterSnapshot : EMPTY_FILTER;
       const observesAttributes = mappedAttributes || attrOldValue || attributeFilter.length > 0;
       const observesCharacterData = charData || charDataOldValue;
       if (disabled || !MutationObserverCtor || (!childList && !observesAttributes && !observesCharacterData)) return undefined;
       const options: MutationObserverInit = { childList, attributes: observesAttributes, characterData: observesCharacterData, subtree };
-      const mappedFilter = attr === '*' ? Object.freeze([]) : Object.freeze(attrTokens);
+      const mappedFilter = attr === '*' ? EMPTY_FILTER : attrTokens;
       const effectiveFilter = attr === null ? attributeFilter : mappedFilter;
       if (effectiveFilter.length > 0) options.attributeFilter = [...effectiveFilter];
       if (attrOldValue && observesAttributes) options.attributeOldValue = true;
@@ -146,20 +151,16 @@ export class LyraMutationObserver extends LyraElement<LyraMutationObserverEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (
-      [
-        'disabled',
-        'childList',
-        'attr',
-        'attrOldValue',
-        'charData',
-        'charDataOldValue',
-        'withoutSubtree',
-        'attributeFilter',
-      ].some((key) => changed.has(key))
-    ) {
-      this.slotted.schedule();
+    let reconfigure = false;
+    if (changed.has('attributeFilter')) {
+      const next = normalizedAttributeFilter(this.attributeFilter);
+      if (!sameNames(next, this.attributeFilterSnapshot)) {
+        this.attributeFilterSnapshot = next;
+        reconfigure = true;
+      }
     }
+    for (const key of OBSERVER_OPTION_KEYS) if (changed.has(key)) reconfigure = true;
+    if (reconfigure) this.slotted.schedule();
   }
 
   override render(): TemplateResult {

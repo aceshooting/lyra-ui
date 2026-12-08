@@ -1,9 +1,10 @@
 import { css } from 'lit';
+import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
 
   [part='base'] {
@@ -24,6 +25,11 @@ export const styles = css`
 
   [part='label'] {
     align-self: center;
+  }
+
+  /* no-hover-state: the label takes focus only by script, when the focused row or action goes away. */
+  [part='label']:focus-visible {
+    ${focusRing}
   }
 
   :is([part='label'], [part='title']) {

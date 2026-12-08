@@ -2,7 +2,7 @@ import type { LyraTabularSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult } from '../../../data-sources.js';
 /** Host-owned indexed or rectangular source for this viewer. */
 export type DatasetViewerSource = LyraTabularSource;
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { TabularInputSnapshot, tabularInputLimits, type TabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { parseDelimitedRecordsYielding, snapshotViewerRows, ownTableValue } from '../../../internal/delimited-data.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -18,9 +18,9 @@ import {
   LyraResourceLimitError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { loadPapaParseCached } from '../../../internal/papaparse-loader.js';
 import { parseCellRange } from '../../../internal/cell-range.js';
@@ -78,6 +78,13 @@ export interface LyraDatasetViewerEventMap
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
 }
 
+/** A record's own string cell. Inherited members a header can name (`toString`, `__proto__`,
+ *  `constructor`) are never read through, so they render and search as empty. */
+function cellText(row: Record<string, string>, field: string): string {
+  const value: unknown = Object.hasOwn(row, field) ? row[field] : undefined;
+  return typeof value === 'string' ? value : '';
+}
+
 class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
 
 /**
@@ -126,8 +133,9 @@ class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
  *   region name; a non-empty host `aria-label` instead leaves ownership on the host, while an
  *   explicitly empty label remains explicit on this shadow owner. With neither source it stays a
  *   plain wrapper rather than an unnamed region.
- * @csspart body - The scrollable body wrapper. In `scroll-mode="self"` it becomes a named, keyboard-focusable
- *   region (`name`, else the localized "Dataset") while its rows overflow the cap, and adds no tab stop otherwise.
+ * @csspart body - The scrollable body wrapper. In `scroll-mode="self"` it becomes a keyboard-focusable
+ *   region named by the localized "Dataset" (never `name`, which already names the viewer) while its
+ *   rows overflow the cap, and adds no tab stop otherwise.
  * @csspart table - The `role="table"` container, named by the display name plus localized row
  *   count or by the localized row count alone; it never copies the host's overall name.
  * @csspart header-row - The sticky header row (`role="row"`).
@@ -146,7 +154,8 @@ class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
  * @cssprop --lr-dataset-viewer-border - Border of the viewer frame.
  * @cssprop --lr-dataset-viewer-radius - Corner radius of the viewer frame.
  * @cssprop [--lr-dataset-viewer-max-height=none] - Maximum block size of `[part="body"]` before it
- *   scrolls internally. The `maxHeight` property sets this token inline on `[part="base"]`.
+ *   scrolls internally. While the token is unset the body caps at `var(--lr-size-20rem)`.
+ *   The `maxHeight` property sets this token inline on `[part="base"]`.
  *   `scrollMode='page'` deliberately ignores the cap and hands both axes to page flow so the
  *   sticky header can use the page scrollport.
  * @cssprop [--lr-dataset-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
@@ -248,6 +257,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   get table(): DatasetTable | undefined { return this.input.value; }
   set table(value: DatasetTable | undefined) {
     const previous = this.input.value;
+    // An owned table supersedes `src` at once, so an in-flight fetch can no longer commit or fail.
+    if (value !== undefined) this.transport?.cancel();
     if (this.input.assign(value, this.limits)) this.requestUpdate('table', previous);
   }
   private snapshotTable(value: DatasetTable, limits: TabularInputLimits): DatasetTable {
@@ -257,7 +268,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     if (!fields.every(field => typeof field === 'string') || new Set(fields).size !== fields.length) throw new TypeError('Invalid table fields.');
     const records = ownTableValue(value, 'rows');
     if (!Array.isArray(records)) throw new TypeError('Invalid table rows.');
-    if (records.length > limits.rows || records.length * fields.length > 1000000) throw new LyraResourceLimitError();
+    // The header row counts toward the cell budget, so the pre-allocation check includes it.
+    if (records.length > limits.rows || (records.length + 1) * fields.length > 1000000) throw new LyraResourceLimitError();
     const grid: unknown[][] = [];
     for (let index = 0; index < records.length; index++) {
       const row = ownTableValue(records, String(index));
@@ -307,10 +319,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.tableController.lastLoadSrc) return;
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -327,6 +337,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     jump: (match) => this.jumpToCell(match.row, match.col),
     teardown: () => this.transport.cancel(),
     pageScroll: () => this.scrollMode === 'page',
+    supersededInputs: () => this.dataSource !== undefined ? ['src', 'table'] : this.input.value !== undefined ? ['src'] : [],
   });
 
   // @renderController TableViewerSourceController
@@ -360,28 +371,21 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     scrollContainer: () => this.renderRoot.querySelector('[part="body"]'),
   });
 
-  private releaseScrollRegion?: () => void;
-
   /** A capped self-scrolling body that holds no focusable cell gets its own named tab stop while
-   *  it overflows, so keyboard users can scroll it; page mode hands scrolling to the page. */
-  private syncScrollRegion(): void {
-    this.releaseScrollRegion?.();
-    const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    this.releaseScrollRegion = body && this.isConnected && this.scrollMode === 'self'
-      ? makeScrollRegionFocusable(body, this.localize('datasetViewerLabel'))
-      : undefined;
-  }
+   *  it overflows, so keyboard users can scroll it; page mode hands scrolling to the page. The
+   *  region refreshes in place on every update, so a focused body keeps its focus. */
+  private readonly scrollRegions = trackScrollRegions(this, () => {
+    const body = this.scrollMode === 'self' ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
+    return body ? [{ el: body, name: this.localize('datasetViewerLabel') }] : [];
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegion();
     this.tableController.connected();
     if (this.fetchState.kind === 'loading') this.scheduleAfterUpdate(() => { void this.load(); });
   }
 
   override disconnectedCallback(): void {
-    this.releaseScrollRegion?.();
-    this.releaseScrollRegion = undefined;
     this.tableController.disconnecting();
     super.disconnectedCallback();
     this.tableController.disconnected();
@@ -391,6 +395,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     super.adoptedCallback();
     this.provider.adopted();
     this.tableController.adopted();
+    // Re-measures under the adopting document's own observers.
+    this.scrollRegions.sync();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -402,7 +408,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.tableController.updated(changed, this.fetchState);
-    this.syncScrollRegion();
     const list = this.renderRoot.querySelector<HTMLElement & { scrollElement?: HTMLElement }>(tag('virtual-list'));
     if (list && this.scrollMode === 'self') {
       list.scrollElement = this.renderRoot.querySelector<HTMLElement>('[part="body"]') ?? undefined;
@@ -444,7 +449,12 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     if (this.transport.isStale(token)) return;
     const { fields, rows, errors } = result;
     this.fetchState = fields.length && rows.length ? { kind: 'loaded', table: { fields, rows } } : { kind: 'empty' };
-    if (this.fetchState.kind === 'loaded' && this.tableController.search.query) await this.search(this.tableController.search.query);
+    if (this.fetchState.kind === 'loaded' && this.tableController.search.query) {
+      // Replay against the rendered table so the first match can reveal its column and header cell.
+      await this.updateComplete;
+      if (this.transport.isStale(token)) return;
+      await this.search(this.tableController.search.query);
+    }
     if (errors.length && !this.transport.isStale(token)) {
       this.emit('lr-viewer-diagnostic', {
         diagnostic: Object.freeze({ code: 'delimited-parse-diagnostic', severity: 'warning', fatal: false, source: 'papaparse', cause: errors } as const),
@@ -480,7 +490,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     const last = this.fetchState.kind === 'loaded' && index === this.fetchState.table.rows.length - 1;
     return html`<div part="data-row" role="presentation" style=${styleMap(last ? { ...window.style, '--_lr-dataset-viewer-row-divider': '0' } : window.style)}>
       ${window.columns.map((col) =>
-        this.renderCell(row[fields[col]!] ?? '', col, rowHighlights, fields.length)
+        this.renderCell(cellText(row, fields[col]!), col, rowHighlights, fields.length)
       )}
     </div>`;
   };
@@ -552,7 +562,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       for (let r = 0; r < rows.length; r++) {
         const row = rows[r]!;
         for (let c = 0; c < fields.length; c++)
-          if (!visit(row[fields[c]!] ?? '', { row: r + 2, col: c })) return;
+          if (!visit(cellText(row, fields[c]!), { row: r + 2, col: c })) return;
       }
     }, this.fetchState);
   }

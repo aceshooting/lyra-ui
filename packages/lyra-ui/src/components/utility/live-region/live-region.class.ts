@@ -26,7 +26,7 @@ const LIVE_REGION_MODE = literalSetConverter<LyraLiveRegionMode>(
  * region inside a shadow root is not reliably announced (JAWS with Firefox
  * ignores one outright), so `announce()` appends to a shared, ref-counted,
  * visually-hidden region in the host document — see
- * `acquireAnnouncementSink()` in `../../../internal/announcer.js`. Every
+ * `acquireAnnouncementSink()` from `@aceshooting/lyra-ui/utilities/announcer.js`. Every
  * `<lr-live-region>` of the same `mode` in a document shares one such region,
  * and it is unmounted when the last one disconnects. The shadow
  * `part="region"` element remains as an `aria-hidden` mirror of the latest
@@ -35,15 +35,14 @@ const LIVE_REGION_MODE = literalSetConverter<LyraLiveRegionMode>(
  * Naive live regions plus token-by-token streaming text (a chat response, a
  * progress readout, ...) equals screen-reader spam: every incremental chunk
  * gets announced. This component wraps `Announcer`
- * (`../../internal/announcer.js`) so callers can fire `announce()` as often
+ * (`@aceshooting/lyra-ui/utilities/announcer.js`) so callers can fire `announce()` as often
  * as they like — only the latest text within each `throttle-ms` window
  * actually reaches assistive tech, and a `{ force: true }` call (e.g. once a
  * stream ends) always lands immediately regardless of any window in
  * progress.
  *
  * A consumer typically mounts one `<lr-live-region>` per page/surface
- * (much like `<lr-toast>` is one region per placement — see
- * `../toast/toaster.ts`) and keeps a reference to call `announce()` from
+ * (much like `<lr-toast>` is one region per placement) and keeps a reference to call `announce()` from
  * application code or a parent component:
  *
  * @example
@@ -103,7 +102,7 @@ export class LyraLiveRegion extends LyraElement {
     this.requestUpdate('mode', old);
   }
 
-  /** Throttle window in ms — see `Announcer` in `internal/announcer.ts`. */
+  /** Throttle window in ms — see `Announcer` in `@aceshooting/lyra-ui/utilities/announcer.js`. */
   @property({ converter: blankNumberConverter(500), attribute: 'throttle-ms' }) throttleMs = 500;
 
   private readonly announcer: Announcer;
@@ -144,6 +143,7 @@ export class LyraLiveRegion extends LyraElement {
     super.connectedCallback();
     const timerHost = this.ownerDocument.defaultView;
     if (timerHost) this.announcer.setTimerHost(timerHost);
+    else this.announcer.cancel();
     // Acquired on connect, not on first announcement: assistive tech has to have been observing a
     // live region *before* text arrives for the change to be announced reliably, so the shared
     // region is mounted ahead of any text this element ever writes.
@@ -180,6 +180,10 @@ export class LyraLiveRegion extends LyraElement {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcementController.adopted();
+    // Timers follow the new document's window; a pending burst moves with them.
+    const timerHost = this.ownerDocument.defaultView;
+    if (timerHost) this.announcer.setTimerHost(timerHost);
+    else this.announcer.cancel();
   }
 
   /** Keep the shared region aligned with the current mode. */
@@ -196,10 +200,16 @@ export class LyraLiveRegion extends LyraElement {
    * dropped).
    */
   announce(text: string, options?: AnnounceOptions): void {
+    // A detached element has no live sink to reach; its timer would retain it and replay stale
+    // text on a later connection.
+    if (!this.isConnected) return;
+    // The window applies from the call that sets it, before Lit's update records the change.
+    this.announcer.throttleMs = this.safeThrottleMs;
     this.announcer.announce(text, options);
   }
 
   private write(text: string): void {
+    if (!this.isConnected) return;
     // Re-resolved here rather than left to Lit's async update cycle, so a caller that sets `mode`
     // and force-announces in the same synchronous turn gets the new urgency and the new text
     // together.

@@ -1,10 +1,16 @@
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRingOffset, focusRingShorthand } from '../../../internal/interactive-control.styles.js';
+import {
+  activeFill,
+  focusRingInsetOffset,
+  focusRingOffset,
+  focusRingShorthand,
+} from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     /* Consumer-tunable scroll cap; 'none' grows with the content like every other block-level
        component here until a caller opts into an internal scrollbar via the max-height
        attribute -- same rationale as lr-json-viewer's identical --_lr-json-viewer-max-height. */
@@ -24,6 +30,10 @@ export const styles = css`
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface);
     overflow: auto;
+  }
+  [part="base"]:focus-visible,
+  [part="side"]:focus-visible {
+    ${focusRingInsetOffset}
   }
   pre {
     margin: 0;
@@ -62,6 +72,17 @@ export const styles = css`
     box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: 100%;
+  }
+  /* An empty split placeholder has no text to size it; keep it one line tall so the two
+     sides stay row-aligned once content-visibility has painted the partner line. */
+  [part="line"][data-type="empty"] {
+    min-block-size: calc(var(--lr-font-size-sm) * var(--lr-line-height-snug));
+  }
+  /* Highlighted markup carries each token's light color inline and its dark one in --shiki-dark
+     and --shiki-dark-bg; on a dark palette the dark pair wins over the inline light color. */
+  [part="base"][data-dark-theme="true"] [part="line"] span[style*='--shiki-dark'] {
+    color: var(--shiki-dark, inherit) !important;
+    background-color: var(--shiki-dark-bg, transparent) !important;
   }
   ins,
   del {
@@ -152,7 +173,8 @@ export const styles = css`
   }
   ${outlinedActionStyles('[part="line-highlight-action"]', {
     padding: 'var(--lr-size-0-125rem) var(--lr-space-xs)',
-    extra: 'display: inline-block; margin-inline-start: var(--lr-space-xs); font-size: var(--lr-font-size-xs);',
+    radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
+    extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); display: inline-block; margin-inline-start: var(--lr-space-xs); font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-highlight-action-hover-bg, var(--_lr-diff-view-highlight-background))',
     activeBackground: `var(--lr-diff-view-highlight-action-active-bg, ${activeFill('var(--_lr-diff-view-highlight-background)').cssText})`,
   })}
@@ -167,7 +189,8 @@ export const styles = css`
   }
   ${outlinedActionStyles('[part="copy-button"]', {
     padding: 'var(--lr-size-0-125rem) var(--lr-space-s)',
-    extra: 'position: sticky; inset-block-start: var(--lr-space-xs); z-index: var(--lr-layer-content); display: block; margin: var(--lr-space-xs); margin-inline-start: auto; font-size: var(--lr-font-size-xs);',
+    radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
+    extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); position: sticky; inset-block-start: var(--lr-space-xs); z-index: var(--lr-layer-content); display: block; margin: var(--lr-space-xs); margin-inline-start: auto; font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-copy-hover-bg, var(--lr-color-surface))',
     activeBackground: `var(--lr-diff-view-copy-active-bg, ${activeFill('var(--lr-color-surface)').cssText})`,
   })}

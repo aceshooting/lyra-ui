@@ -87,6 +87,11 @@ const STAGE_SPAN_KIND: Record<RetrievalStageKind, LyraSpan['kind']> = {
 };
 
 /** `this.localize()` key per stage kind. */
+/** Free-form evidence text is caller data; anything but nonempty text is omitted. */
+function evidenceText(evidence: RetrievalStageEvidence): string {
+  return typeof evidence.text === 'string' ? evidence.text : '';
+}
+
 const STAGE_LABEL: Record<RetrievalStageKind, { key: string }> = {
   'query-rewrite': { key: 'retrievalStageQueryRewrite' },
   embed: { key: 'retrievalStageEmbed' },
@@ -248,7 +253,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
     return (
       typeof evidence === 'object' &&
       evidence !== null &&
-      (Boolean(evidence.text) ||
+      (evidenceText(evidence) !== '' ||
         this.stageChunks(evidence).length > 0 ||
         hasRetrievalMetadata(evidence.metadata))
     );
@@ -326,14 +331,16 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
   private renderEvidenceBody(stage: RetrievalStage): TemplateResult {
     const evidence = stage.evidence!;
     const chunks = this.stageChunks(evidence);
+    const text = evidenceText(evidence);
     return html`
-      ${evidence.text
-        ? html`<p part="evidence-text">${evidence.text}</p>`
+      ${text
+        ? html`<p part="evidence-text">${text}</p>`
         : nothing}
       ${chunks.length > 0
         ? html`<lr-chunk-inspector
             part="chunk-inspector"
             size="s"
+            .strings=${this.strings}
             .chunks=${chunks}
             @lr-toggle=${(event: LyraChunkInspectorEventMap['lr-toggle']) => {
               if (event.composedPath()[0] !== event.currentTarget) return;
@@ -349,6 +356,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
               });
             }}
             @lr-chunk-open=${(event: LyraChunkInspectorEventMap['lr-chunk-open']) => {
+              if (event.composedPath()[0] !== event.currentTarget) return;
               event.stopPropagation();
               this.emit('lr-stage-chunk-action', {
                 stageId: stage.id,
@@ -364,7 +372,8 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
 
   private renderEvidenceRow(
     stage: RetrievalStage,
-    occurrenceIndex: number
+    occurrenceIndex: number,
+    label: string
   ): TemplateResult | typeof nothing {
     if (!this.hasEvidence(stage.evidence)) return nothing;
     const expanded = this.expandedStageIds.has(stage.id);
@@ -372,7 +381,6 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
     // the per-instance prefix keeps parallel trace instances distinct without exposing a raw
     // caller-controlled stage id in the DOM.
     const bodyId = `${this.evidenceDomIdPrefix}-${occurrenceIndex}`;
-    const label = this.stageLabel(stage);
     return html`
       <div
         part="evidence-row"
@@ -415,6 +423,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
         ${stages.length === 0 ? html`<lr-empty part="empty" heading=${this.localize('retrievalTraceEmpty')}></lr-empty>` : nothing}
         <lr-span-waterfall
           part="timeline"
+          .strings=${this.strings}
           .spans=${guard([stages, ...names], () => this.toSpans(stages, names))}
           .activeSpanId=${this.activeStageId}
           .label=${label}
@@ -422,7 +431,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
         ></lr-span-waterfall>
         ${hasAnyEvidence
           ? html`<div part="evidence-list">
-              ${repeat(stages, (stage) => stage.id, (stage, index) => this.renderEvidenceRow(stage, index))}
+              ${repeat(stages, (stage) => stage.id, (stage, index) => this.renderEvidenceRow(stage, index, names[index]!))}
             </div>`
           : nothing}
       </div>

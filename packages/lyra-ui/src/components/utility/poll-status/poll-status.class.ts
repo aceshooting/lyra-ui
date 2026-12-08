@@ -103,7 +103,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   @property({ converter: blankNumberConverter(undefined), attribute: 'next-in-ms' }) nextInMs?: number | undefined;
 
   /** Whether the poll cycle is running at all. While false, the component
-   *  clears due/countdown semantics and disables its pause action. */
+   *  clears due/countdown semantics and disables its pause and refresh actions. */
   @property({
     type: Boolean,
     reflect: true,
@@ -176,10 +176,16 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     // so targetAt is still its 0 default) must not start a ticker -- it
     // would immediately see targetAt - Date.now() <= 0 on its very first
     // tick and fire a spurious lr-poll-due for a countdown that never ran.
-    if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
+    // While an update is pending (always on first mount) willUpdate() may still
+    // compute the deadline, so arming waits for updated().
+    if (this.isUpdatePending) {
+      this.armAfterUpdate = true;
+    } else if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
       this.armTicker();
     }
   }
+
+  private armAfterUpdate = false;
 
   override disconnectedCallback(): void {
     this.disarmTicker();
@@ -215,28 +221,33 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.deadlineConsumed = false;
         this.due = false;
         this.remainingMs = nextInMs;
-        this.pausedRemainingMs = this.paused ? nextInMs : undefined;
+        this.freezeRemainder(nextInMs);
       } else {
         this.deadlineConsumed = false;
         this.due = false;
         this.remainingMs = 0;
         this.pausedRemainingMs = undefined;
+        this.inactiveRemainingMs = undefined;
       }
     }
     if (changed.has('paused')) {
       if (this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-        this.pausedRemainingMs = Math.max(0, this.targetAt - Date.now());
+        // An inactive countdown is already frozen; the pause takes over that remainder.
+        this.pausedRemainingMs = (this.active ? undefined : this.inactiveRemainingMs) ?? Math.max(0, this.targetAt - Date.now());
+        this.inactiveRemainingMs = undefined;
         this.remainingMs = this.pausedRemainingMs;
       } else if (!this.paused && changed.get('paused') === true && this.pausedRemainingMs !== undefined) {
         this.targetAt = Date.now() + this.pausedRemainingMs;
         this.remainingMs = this.pausedRemainingMs;
+        // Resuming while inactive keeps the countdown frozen until reactivation.
+        if (!this.active) this.inactiveRemainingMs = this.pausedRemainingMs;
         this.pausedRemainingMs = undefined;
       }
     }
     if (changed.has('active')) {
       if (!this.active) {
         // The countdown does not run while inactive; reactivation resumes what was left.
-        if (this.nextInMs != null && !this.deadlineConsumed && !this.paused && !changed.has('nextInMs')) {
+        if (this.nextInMs != null && !this.deadlineConsumed && !this.paused) {
           this.inactiveRemainingMs ??= Math.max(0, this.targetAt - Date.now());
         }
         this.due = false;
@@ -246,7 +257,13 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.remainingMs = this.inactiveRemainingMs;
       }
     }
-    if (this.active || changed.has('nextInMs')) this.inactiveRemainingMs = undefined;
+    if (this.active) this.inactiveRemainingMs = undefined;
+  }
+
+  /** Freezes a freshly configured delay for whichever of pause or inactivity holds it. */
+  private freezeRemainder(nextInMs: number): void {
+    this.pausedRemainingMs = this.paused ? nextInMs : undefined;
+    this.inactiveRemainingMs = !this.active && !this.paused ? nextInMs : undefined;
   }
 
   private inactiveRemainingMs?: number;
@@ -287,6 +304,12 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.disarmTicker();
       }
     }
+    if (this.armAfterUpdate) {
+      this.armAfterUpdate = false;
+      if (!this.tickTimer.pending && this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
+        this.armTicker();
+      }
+    }
   }
 
   /**
@@ -301,6 +324,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
       this.due = false;
       this.remainingMs = 0;
       this.pausedRemainingMs = undefined;
+      this.inactiveRemainingMs = undefined;
       return;
     }
     const nextInMs = finiteDuration(this.nextInMs, 0, 0);
@@ -308,7 +332,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     this.deadlineConsumed = false;
     this.due = false;
     this.remainingMs = nextInMs;
-    this.pausedRemainingMs = this.paused ? nextInMs : undefined;
+    this.freezeRemainder(nextInMs);
     if (this.isConnected && this.active && !this.paused) this.armTicker();
   }
 
@@ -317,19 +341,19 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     if (!this.isConnected || !this.active || this.paused || this.hiddenSuspended || this.nextInMs == null || this.deadlineConsumed) {
       return;
     }
-    this.scheduleTick();
+    this.scheduleTick(Math.max(0, this.targetAt - Date.now()));
   }
 
-  private scheduleTick(): void {
-    const remaining = Math.max(0, this.targetAt - Date.now());
+  private scheduleTick(remaining: number): void {
     this.remainingMs = remaining;
     const seconds = Math.ceil(remaining / 1000);
     const untilDisplayBoundary = remaining === 0 ? 0 : remaining - Math.max(0, seconds - 1) * 1000;
     const delay = remaining === 0 ? 0 : Math.max(1, Math.min(remaining, untilDisplayBoundary));
     this.tickTimer.schedule(delay, () => {
       if (!this.active || this.paused || this.hiddenSuspended || this.nextInMs == null || this.deadlineConsumed) return;
-      this.remainingMs = Math.max(0, this.targetAt - Date.now());
-      if (this.remainingMs === 0 && !this.due) {
+      const remaining = Math.max(0, this.targetAt - Date.now());
+      if (remaining === 0 && !this.due) {
+        this.remainingMs = 0;
         this.deadlineConsumed = true;
         this.due = true;
         this.pausedRemainingMs = undefined;
@@ -337,7 +361,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.emit('lr-poll-due');
         this.announce(this.localize('pollRefreshingAnnounce'));
       } else {
-        this.scheduleTick();
+        this.scheduleTick(remaining);
       }
     });
   }

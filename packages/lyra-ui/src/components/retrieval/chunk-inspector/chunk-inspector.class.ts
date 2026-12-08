@@ -7,15 +7,16 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeSize, type LyraSize } from '../../../internal/variants.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import {
   finiteCount,
-  finiteNumber,
   finiteRange,
 } from '../../../internal/numbers.js';
 import {
@@ -31,7 +32,7 @@ import {
 import { DEFAULT_SCORE_THRESHOLDS, resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_showMore, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -90,8 +91,20 @@ export interface LyraChunkInspectorEventMap {
 type Tier = 'high' | 'medium' | 'low';
 type ChunkAction = 'open-button' | 'toggle';
 
+interface ChunkRenderContext {
+  readonly tiers: LyraScoreThresholds;
+  readonly numberFormat: Intl.NumberFormat;
+  readonly listFormat: Intl.ListFormat;
+  readonly count: number;
+}
+
+/** One shared options bag, so each row's list-format lookup reuses it instead of a fresh literal. */
+const SHORT_CONJUNCTION: Intl.ListFormatOptions = Object.freeze({ style: 'short', type: 'conjunction' });
+
 /** How `<lr-chunk-inspector>` orders the chunks it was given. */
 export type ChunkInspectorSort = 'score' | 'none';
+
+const CHUNK_INSPECTOR_SORT = literalSetConverter<ChunkInspectorSort>(['score', 'none'], 'score');
 
 /** Whether a `size` sits on the dense tier uses for dense rendering. */
 function isDenseSize(size: LyraSize): boolean {
@@ -197,8 +210,9 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   @property({ attribute: false }) chunks: readonly LyraChunk[] = [];
   /** Score boundaries used to classify each chunk as high, medium, or low relevance. */
   @property({ attribute: false }) thresholds: LyraScoreThresholds = DEFAULT_SCORE_THRESHOLDS;
-  /** Ordering applied before rendering the supplied chunks. */
-  @property() sort: ChunkInspectorSort = 'score';
+  /** Ordering applied before rendering the supplied chunks. A removed or unrecognized `sort`
+   *  attribute keeps the default score order. */
+  @property({ converter: CHUNK_INSPECTOR_SORT }) sort: ChunkInspectorSort = 'score';
   /** Marks the chunk currently open in the viewer. */
   @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
   /** Row count at which rendering switches to the internal virtual list. */
@@ -261,17 +275,18 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   private chunkOrdinalById = new Map<string, number>();
 
   private sortedChunks(): readonly LyraChunk[] {
+    const sort = CHUNK_INSPECTOR_SORT.normalize(this.sort);
     const cached = this.sortedChunksCache;
-    if (cached && cached.source === this.chunks && cached.sort === this.sort)
+    if (cached && cached.source === this.chunks && cached.sort === sort)
       return cached.result;
     const canonical = firstByRetrievalIdentity(this.chunks, (chunk) => chunk.id);
     const result =
-      this.sort === 'score'
+      sort === 'score'
         ? canonical.sort(
             (a, b) => this.safeScore(b.score) - this.safeScore(a.score)
           )
         : canonical;
-    this.sortedChunksCache = { source: this.chunks, sort: this.sort, result };
+    this.sortedChunksCache = { source: this.chunks, sort, result };
     this.chunkOrdinalById = new Map(result.map((chunk, index) => [chunk.id, index]));
     return result;
   }
@@ -285,11 +300,10 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     return finiteRange(score, 0, 0, 1);
   }
 
-  private tier(score: number): Tier {
+  private tier(score: number, tiers: LyraScoreThresholds): Tier {
     const safeScore = this.safeScore(score);
-    const { high, medium } = resolveScoreTiers(DEFAULT_SCORE_THRESHOLDS, this.thresholds);
-    if (safeScore >= high) return 'high';
-    if (safeScore >= medium) return 'medium';
+    if (safeScore >= tiers.high) return 'high';
+    if (safeScore >= tiers.medium) return 'medium';
     return 'low';
   }
 
@@ -328,7 +342,16 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     const current = this.rovingChunk;
     const currentIndex = current ? this.chunkOrdinalById.get(current.id) : undefined;
     const currentAction = this.dense || currentIndex === undefined ? 'open-button' : current!.action;
-    return index === (currentIndex ?? 0) && action === currentAction ? 0 : -1;
+    return index === (currentIndex ?? this.fallbackTabStopIndex()) && action === currentAction ? 0 : -1;
+  }
+
+  /** Row that holds the Tab stop when none is remembered (or the remembered chunk is gone). While
+   *  virtualized, row 0 may be scrolled out of the mounted window, so the first visible row keeps
+   *  the list reachable instead of leaving no mounted Tab stop. */
+  private fallbackTabStopIndex(): number {
+    const range = this.virtualRange;
+    const count = this.sortedChunks().length;
+    return range && count > this.effectiveVirtualizeAt && range.start < count ? range.start : 0;
   }
 
   private rememberChunkAction(id: string, action: ChunkAction): void {
@@ -367,7 +390,8 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     this.virtualRange = event.detail;
     const pending = this.pendingChunkFocus;
     if (pending) {
-      const root = (event.currentTarget as LyraVirtualList).shadowRoot!;
+      const root = (event.currentTarget as LyraVirtualList).shadowRoot;
+      if (!root) return;
       if (pending.chunks !== this.sortedChunks() || deepActiveElementIn(root) !== pending.from) {
         this.pendingChunkFocus = undefined;
       } else {
@@ -380,7 +404,9 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     if (!deepActiveElementIn(this.shadowRoot)?.closest('[data-chunk-index]')) this.rebaseVirtualTabStop();
   };
 
-  private rebaseVirtualTabStop(): void {
+  private rebaseVirtualTabStop(event?: FocusEvent): void {
+    const related = event?.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) return;
     const range = this.virtualRange;
     if (!range || !this.rovesChunkActions) return;
     const current = this.chunkOrdinalById.get(this.rovingChunk?.id ?? '') ?? 0;
@@ -399,21 +425,22 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   private chunkTemplate(
     chunk: LyraChunk,
     index: number,
-    virtualized: boolean
+    virtualized: boolean,
+    context: ChunkRenderContext,
   ): TemplateResult {
-    const tier = this.tier(chunk.score);
+    const { tiers, numberFormat, listFormat, count } = context;
+    const tier = this.tier(chunk.score, tiers);
     const tone = this.tierTone(tier);
     const percent = Math.round(this.safeScore(chunk.score) * 100);
-    const formattedPercent = getNumberFormat(this.effectiveLocale).format(
-      percent
-    );
+    const formattedPercent = numberFormat.format(percent);
     const titleText = chunk.title || this.localize('untitledSource');
+    // A non-finite number (NaN, Infinity) or any other runtime value is no page locator at all,
+    // never a "p. NaN" suffix; string locators stay verbatim.
+    const page: unknown = chunk.page;
     const formattedPage =
-      typeof chunk.page === 'number' && Number.isFinite(chunk.page)
-        ? getNumberFormat(this.effectiveLocale).format(
-            finiteNumber(chunk.page, 0)
-          )
-        : chunk.page;
+      typeof page === 'number'
+        ? Number.isFinite(page) ? numberFormat.format(page) : undefined
+        : typeof page === 'string' ? page : undefined;
     const titleWithPage =
       formattedPage == null || formattedPage === ''
         ? titleText
@@ -425,9 +452,9 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
       ? index + 1
       : Math.max(1, finiteCount(this.ordinalIndex, 1));
     const ordinalTotal = this.ordinalTotal === undefined
-      ? this.sortedChunks().length
+      ? count
       : Math.max(ordinalIndex, finiteCount(this.ordinalTotal, ordinalIndex));
-    const expanded = this.isChunkExpanded(chunk.id);
+    const expanded = this.isChunkExpanded(chunk.id, count);
     const current = this.activeChunkId === chunk.id;
     return html`
       <div
@@ -456,13 +483,10 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
           tabindex=${this.chunkTabIndex(index, 'open-button')}
           @focus=${() => this.rememberChunkAction(chunk.id, 'open-button')}
           @keydown=${(event: KeyboardEvent) => this.onChunkActionKey(event, index, 'open-button')}
-          aria-label=${getListFormat(this.effectiveLocale, {
-            style: 'short',
-            type: 'conjunction',
-          }).format([
+          aria-label=${listFormat.format([
             this.localize('chunkInspectorOpenOrdinal', undefined, {
-              index: getNumberFormat(this.effectiveLocale).format(ordinalIndex),
-              total: getNumberFormat(this.effectiveLocale).format(ordinalTotal),
+              index: numberFormat.format(ordinalIndex),
+              total: numberFormat.format(ordinalTotal),
             }),
             titleWithPage,
             this.tierLabel(tier),
@@ -506,10 +530,10 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
 
   private expandedMembership?: { source: readonly string[]; ids: ReadonlySet<string> };
 
-  private isChunkExpanded(id: string): boolean {
+  private isChunkExpanded(id: string, count: number): boolean {
     const source = this.expandedChunkIds;
     // Embedded inspectors usually render one chunk from a much larger expansion collection.
-    if (source.length === 0 || this.sortedChunks().length <= 1) {
+    if (source.length === 0 || count <= 1) {
       this.expandedMembership = undefined;
       return source.includes(id);
     }
@@ -524,9 +548,9 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
    *  those changes identity, but treats a new `renderItem` as nothing more than "re-paint the
    *  visible rows" -- which is exactly the signal a change to this component's own row-affecting
    *  state (expansion, the active row, thresholds, locale) needs, at none of the cost. */
-  private virtualRenderItem(): (item: unknown, index: number) => TemplateResult {
+  private virtualRenderItem(context: ChunkRenderContext): (item: unknown, index: number) => TemplateResult {
     // The virtual list provides the listitem wrapper.
-    return (item, index) => this.chunkTemplate(item as LyraChunk, index, true);
+    return (item, index) => this.chunkTemplate(item as LyraChunk, index, true, context);
   }
 
   /** The internal virtual list's scroll and range events are not part of this component's surface. */
@@ -534,17 +558,14 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     event.stopPropagation();
   };
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('chunk-inspector', this.renderRoot) ?? this.childRegistration;
+    // Only the virtualized path renders the lazily registered list, so other updates skip the query.
+    if (this.sortedChunks().length > this.effectiveVirtualizeAt) ensureLazyChildren(this, 'chunk-inspector');
   }
 
   override render(): TemplateResult {
@@ -566,6 +587,13 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
         ></lr-empty>
       </div>`;
     }
+    const locale = this.effectiveLocale;
+    const renderContext: ChunkRenderContext = {
+      tiers: resolveScoreTiers(DEFAULT_SCORE_THRESHOLDS, this.thresholds),
+      numberFormat: getNumberFormat(locale),
+      listFormat: getListFormat(locale, SHORT_CONJUNCTION),
+      count: sorted.length,
+    };
     return html`
       <div
         part="base"
@@ -576,7 +604,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
           ? html`<lr-virtual-list
               exportparts="chunk:chunk, chunk-current:chunk-current, score:score, score-current:score-current, score-bar:score-bar, score-fill:score-fill, score-fill-success:score-fill-success, score-fill-warning:score-fill-warning, score-fill-danger:score-fill-danger, open-button:open-button, title:title, text:text, text-clamped:text-clamped, toggle:toggle"
               .items=${sorted}
-              .renderItem=${this.virtualRenderItem()}
+              .renderItem=${this.virtualRenderItem(renderContext)}
               .keyFunction=${this.chunkKey}
               .activeItemId=${this.activeChunkId || ''}
               @lr-virtual-scroll=${this.stopOwnedEvent}
@@ -584,7 +612,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
               @focusout=${this.rebaseVirtualTabStop}
             ></lr-virtual-list>`
           : html`<div role=${embedded ? nothing : 'list'}>
-              ${repeat(sorted, (chunk) => chunk.id, (chunk, index) => this.chunkTemplate(chunk, index, embedded))}
+              ${repeat(sorted, (chunk) => chunk.id, (chunk, index) => this.chunkTemplate(chunk, index, embedded, renderContext))}
             </div>`}
       </div>
     `;

@@ -19,6 +19,7 @@ export const styles = css`
     justify-content: center;
     box-sizing: border-box;
     ${iconHitTarget}
+    max-inline-size: 100%;
     /* The target keeps its full size but contributes only one line to the surrounding prose. */
     margin-block: min(0px, calc((1lh - var(--lr-icon-button-size)) / 2));
     padding: 0 var(--lr-size-6px);
@@ -55,7 +56,31 @@ export const styles = css`
   [part='base']:focus-visible {
     ${focusRing}
   }
+  /* A long unbroken name wraps inside the pill instead of overflowing a narrow prose column. */
+  [part='label'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   [part='popover'] {
     ${anchoredPreviewPanel}
+  }
+  /* Forced colors keep a transparent resting border invisible and replace the hover and press
+     fills, so the pill gets a system-colour edge and its pointer states an edge and underline. */
+  @media (forced-colors: active) {
+    [part='base'] {
+      border-color: CanvasText;
+    }
+    [part='base']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    [part='base']:not(:disabled):hover {
+      border-color: Highlight;
+      text-decoration: underline;
+    }
+    [part='base']:not(:disabled):active {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+    }
   }
 `;

@@ -11,10 +11,16 @@ import {
   progressSafeValue,
   resolveProgressLabel,
 } from './progress-shared.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 
 /** The library's one semantic-tone vocabulary. */
 export type LyraProgressVariant = LyraVariant;
+
+/** Properties whose changes leave the slotted label's content and exposure as they were, so the
+ *  label observer can keep its binding across the frequent value ticks of a running task. */
+const LABEL_NEUTRAL_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
+  'value', 'max', 'variant', 'size', 'label', 'hostAriaLabel',
+]);
 
 /** State and label plumbing the bar and the ring share, so they cannot disagree about the same numbers. */
 export abstract class LyraProgressBase extends LyraElement {
@@ -33,7 +39,7 @@ export abstract class LyraProgressBase extends LyraElement {
    *  default slot's fallback content on the ring. */
   @property({ type: Boolean, attribute: 'with-value' }) withValue = false;
   /** Mapped accessible-name property. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** The host `aria-label`: names the progressbar ahead of every other source, by presence, so an
    *  explicitly empty value stays empty. */
   @property({ attribute: 'aria-label' }) protected hostAriaLabel: string | null = null;
@@ -57,6 +63,8 @@ export abstract class LyraProgressBase extends LyraElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('variant')) this.variant = normalizeProgressVariant(this.variant);
+    if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every((key) => LABEL_NEUTRAL_PROPERTIES.has(key)))
+      this.labelTextObserver.preserveBindingForNextUpdate();
   }
 
   override connectedCallback(): void {
@@ -100,7 +108,7 @@ export abstract class LyraProgressBase extends LyraElement {
       hostAriaLabel: this.hostAriaLabel,
       label: this.label,
       visibleText: this.cachedVisibleLabelText,
-      localizedFallback: this.localize('progress'),
+      localizedFallback: () => this.localize('progress'),
     });
   }
 

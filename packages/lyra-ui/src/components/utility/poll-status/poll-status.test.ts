@@ -746,12 +746,12 @@ describe('poll-status timer and adoption hardening', () => {
   it('re-arms the ticker when adoptedCallback runs while still connected (manual invocation)', async () => {
     const el = (await fixture(html`<lr-poll-status next-in-ms="10000"></lr-poll-status>`)) as LyraPollStatus;
     await el.updateComplete;
-    expect((el as unknown as { tickTimer?: number }).tickTimer).to.not.equal(undefined);
+    expect(ownedTimerPending(el, 'tickTimer')).to.equal(true);
     (el as unknown as { adoptedCallback(): void }).adoptedCallback();
     expect(
-      (el as unknown as { tickTimer?: number }).tickTimer,
+      ownedTimerPending(el, 'tickTimer'),
       're-arming after a still-connected adoptedCallback schedules a fresh timer',
-    ).to.not.equal(undefined);
+    ).to.equal(true);
   });
 
   it('restart() clears pending countdown state when next-in-ms is unset instead of restarting a phantom cycle', async () => {

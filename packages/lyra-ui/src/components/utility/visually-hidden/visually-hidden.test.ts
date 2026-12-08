@@ -48,3 +48,29 @@ it('sizes its hidden box from the shared --lr-size-1px token, not the unrelated 
   expect(sized.inlineSize).to.equal('3px');
   expect(sized.blockSize).to.equal('3px');
 });
+
+it('zeroes author margins while hidden and lets consumer reveal styling apply once focused', async () => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    'lr-visually-hidden.probe { margin: 24px; } lr-visually-hidden.probe:focus-within { padding: 8px; border: 2px solid; }'
+  );
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  try {
+    const el = await fixture<TestVisuallyHidden>(
+      html`<lr-visually-hidden class="probe"><a href="#main">Skip to content</a></lr-visually-hidden>`
+    );
+    const hidden = getComputedStyle(el);
+    expect(hidden.marginBlockStart).to.equal('0px');
+    expect(hidden.marginInlineStart).to.equal('0px');
+    expect(hidden.paddingInlineStart).to.equal('0px');
+    el.querySelector('a')!.focus();
+    await el.updateComplete;
+    const revealed = getComputedStyle(el);
+    expect(revealed.position).to.equal('static');
+    expect(revealed.paddingInlineStart).to.equal('8px');
+    expect(revealed.borderInlineStartWidth).to.equal('2px');
+    expect(el.getBoundingClientRect().height).to.be.greaterThan(1);
+  } finally {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(entry => entry !== sheet);
+  }
+});

@@ -1,4 +1,5 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove, isRovingTargetAvailable } from '../../../internal/list-navigation.js';
@@ -9,7 +10,7 @@ import { live } from 'lit/directives/live.js';
 import { ref } from 'lit/directives/ref.js';
 import { setSourcePageScope } from '../../../internal/source-page-scope.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { CancelEventDetail, RetryEventDetail } from '../../../ai/types.js';
@@ -114,7 +115,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   private _ingestionSource?: IngestionQueueSource;
   private forwardGeneration = 0;
   private readonly bindSourcePageScope = (child: Element | undefined): void => {
-    if (child instanceof HTMLElement) setSourcePageScope(child, this);
+    if (isHtmlElement(child)) setSourcePageScope(child, this);
   };
 
   /** Opaque inventory provider, forwarded only while Sources is active. Undefined restores sources.
@@ -177,7 +178,8 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   /** Semantic level of the heading, with the nested source inventory's heading one level below it;
    *  `none` removes heading semantics from both. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
-  /** Hides the ingestion tab and queue. An active/focused ingestion tab moves to Sources. */
+  /** Hides the ingestion tab and queue. An active ingestion tab moves to Sources, and focus on the
+   *  ingestion tab or inside its queue moves to the Sources tab. */
   @property({ type: Boolean, attribute: 'without-ingestion' }) withoutIngestion =
     false;
 
@@ -210,8 +212,15 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
       this.activeTab !== 'sources' && this.activeTab !== 'ingestion';
     const unavailableIngestion =
       this.withoutIngestion && this.activeTab === 'ingestion';
+    // Hiding ingestion unmounts its tab and panel: focus on either moves to the Sources tab.
+    if (this.withoutIngestion && changed.has('withoutIngestion')) {
+      const active = shadowFocusTarget(this);
+      if (active && (active.id === this.tabId('ingestion') ||
+          this.shadowRoot?.getElementById(this.panelId('ingestion'))?.contains(active)))
+        this.focusSourcesAfterUpdate = true;
+    }
     if (!invalidTab && !unavailableIngestion) return;
-    this.focusSourcesAfterUpdate =
+    this.focusSourcesAfterUpdate ||=
       shadowFocusTarget(this)?.matches('[role="tab"]') ?? false;
     this.activeTab = 'sources';
     this.scheduleAfterUpdate(() => {
@@ -241,25 +250,25 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     const property = this.activeView === 'ingestion' ? 'ingestionItems' : 'sources';
     if (property === 'sources' ? this.dataSource !== undefined : this.ingestionSource !== undefined) return '';
     const loss = publicCollectionTruncation(this, property);
+    if (!loss) return '';
     const format = getNumberFormat(this.effectiveLocale);
-    return loss ? this.localize('knowledgeBaseAdminInputLimit', undefined, {
+    return this.localize('knowledgeBaseAdminInputLimit', undefined, {
       collection: this.localize(property === 'sources' ? 'knowledgeBaseAdminSourcesTab' : 'knowledgeBaseAdminIngestionTab'),
       count: format.format(loss.retained), total: format.format(loss.source),
-    }) : '';
+    });
   }
 
-  private childRegistration?: Promise<unknown>;
+  /** The notice the latest render showed, announced from updated() without recomputing it. */
+  private renderedInputNotice = '';
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('knowledge-base-admin', this.renderRoot) ?? this.childRegistration;
-    const notice = this.inputLimitMessage();
+    ensureLazyChildren(this, 'knowledge-base-admin');
+    const notice = this.renderedInputNotice;
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
     this.lastInputNotice = notice;
     this.inputNoticeMounted = true;
@@ -294,7 +303,9 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     const origin = shadowFocusTarget(this);
     this.setTab(next);
     if (!origin) return;
-    void this.updateComplete.then(() => {
+    // The shell's own update renders both tab buttons; a lazily registered panel child must not
+    // hold the roving focus back while its module loads.
+    void super.getUpdateComplete().then(() => {
       if (this.activeTab !== next || shadowFocusTarget(this) !== origin) return;
       this.shadowRoot?.querySelector<HTMLButtonElement>(`#${this.tabId(next)}`)?.focus();
     });
@@ -334,10 +345,11 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     const generation = this.forwardGeneration; const owner = this.ownerDocument;
     const current = (event: Event) => () => this.isConnected && this.ownerDocument === owner && this.forwardGeneration === generation && this.activeView === tab && event.currentTarget === this.activeChild();
     const notice = this.inputLimitMessage();
+    this.renderedInputNotice = notice;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const childLevel = level ? (String(Math.min(6, +level + 1)) as LyraHeadingLevel) : 'none';
     return html`<section part="base">
-      <div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
+      <div part="heading" ?hidden=${!visibleLabel} role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
       ${notice ? html`<p part="input-limit" role="note">${notice}</p>` : nothing}
       <div part="tabs" role="tablist" aria-label=${tablistLabel}>
         <button

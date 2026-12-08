@@ -1,9 +1,10 @@
 import { css } from 'lit';
-import { activeFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     --_lr-mind-map-ring-gap: var(--lr-size-6rem);
   }
   [part="base"] {
@@ -13,6 +14,9 @@ export const styles = css`
     block-size: var(--lr-mind-map-source-block-size, var(--lr-size-20rem));
     min-inline-size: 0;
     overflow: auto;
+  }
+  [part="source-diagram"]:focus-visible {
+    ${focusRingInset}
   }
   [part="source-diagram"] [part="base"] {
     block-size: 100%;
@@ -76,10 +80,9 @@ export const styles = css`
     padding: var(--lr-space-m);
     color: var(--lr-color-text-quiet);
   }
-  [part='input-limit'] {
-    margin-block: var(--lr-space-xs);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
+  [part='input-limit'],
+  [part='limit'] {
+    ${noticeText}
   }
   /* Forced colours repaint author strokes, so the hover and press halo and the focus ring take
      Highlight against the ButtonText nodes rather than merging with them. */

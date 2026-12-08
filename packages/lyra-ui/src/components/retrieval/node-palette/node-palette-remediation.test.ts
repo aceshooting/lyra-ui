@@ -132,3 +132,76 @@ it('scrolls the list inside a definite-height host instead of overflowing it', a
   expect(list.scrollHeight).to.be.greaterThan(list.clientHeight);
   expect(el.shadowRoot!.querySelector<HTMLElement>('[part="search-field"]')!.getBoundingClientRect().top).to.be.at.least(el.getBoundingClientRect().top);
 });
+
+describe('blank categories, reconnect announcements and narrow layout', () => {
+  const reorderDown = (row: HTMLElement): void => {
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+  };
+  const typeQuery = (el: LyraNodePalette, value: string): void => {
+    const input = el.shadowRoot!.querySelector('input')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('keeps blank and whitespace-only categories in the uncategorized group', async () => {
+    const items = [{ type: 'a', label: 'Alpha' }, { type: 'b', label: 'Beta', category: '' }, { type: 'c', label: 'Gamma', category: '   ' }];
+    const el = await fixture<LyraNodePalette>(html`<lr-node-palette reorderable .items=${items}></lr-node-palette>`);
+    expect(el.shadowRoot!.querySelectorAll('[part="group-header"], [role="group"]').length).to.equal(0);
+    const requests: unknown[] = [];
+    el.addEventListener('lr-reorder', (event) => requests.push((event as CustomEvent).detail));
+    const rows = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]');
+    reorderDown(rows[0]!);
+    reorderDown(rows[1]!);
+    expect(requests).to.deep.equal([
+      { type: 'a', category: null, fromIndex: 0, toIndex: 1 },
+      { type: 'b', category: null, fromIndex: 1, toIndex: 2 },
+    ]);
+  });
+
+  it('leaves a palette removed before a move confirmation settles without stale live text', async () => {
+    const items = [{ type: 'a', label: 'Alpha' }, { type: 'b', label: 'Beta' }];
+    const host = await fixture<HTMLDivElement>(html`<div><lr-node-palette reorderable .items=${items}></lr-node-palette></div>`);
+    const el = host.querySelector<LyraNodePalette>('lr-node-palette')!;
+    reorderDown(el.shadowRoot!.querySelector<HTMLElement>('[part="item"]')!);
+    el.items = [items[1]!, items[0]!];
+    // Registered before the confirming update runs, so the removal lands first.
+    void el.updateComplete.then(() => el.remove());
+    await el.updateComplete;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    host.append(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="live-region"]')!.textContent!.trim()).to.equal('');
+  });
+
+  it('announces an unchanged result count again after the palette reconnects', async () => {
+    const items = [{ type: 'api', label: 'API call' }, { type: 'b', label: 'Beta' }];
+    const host = await fixture<HTMLDivElement>(html`<div><lr-node-palette .items=${items}></lr-node-palette></div>`);
+    const el = host.querySelector<LyraNodePalette>('lr-node-palette')!;
+    const liveText = (): string => el.shadowRoot!.querySelector('[part="live-region"]')!.textContent!.trim();
+    typeQuery(el, 'API');
+    await waitUntil(() => liveText() === '1 item', 'the first filter result is announced', { timeout: 3000 });
+    el.remove();
+    host.append(el);
+    await el.updateComplete;
+    expect(liveText()).to.equal('');
+    typeQuery(el, 'API call');
+    await waitUntil(() => liveText() === '1 item', 'the reconnected palette announces its result', { timeout: 3000 });
+  });
+
+  it('centres an icon beside a label that has no description', async () => {
+    const items = [{ type: 'a', label: 'Alpha', icon: html`<svg width="16" height="16"></svg>` }];
+    const el = await fixture<LyraNodePalette>(html`<lr-node-palette .items=${items}></lr-node-palette>`);
+    const centre = (part: string): number => {
+      const rect = el.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    };
+    expect(Math.abs(centre('item-label') - centre('item-icon'))).to.be.below(1);
+  });
+
+  it('wraps a long unbroken category heading inside a narrow palette', async () => {
+    const items = [{ type: 'a', label: 'Alpha', category: 'X'.repeat(120) }];
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 200px"><lr-node-palette .items=${items}></lr-node-palette></div>`);
+    const header = wrapper.querySelector('lr-node-palette')!.shadowRoot!.querySelector<HTMLElement>('[part="group-header"]')!;
+    expect(header.scrollWidth).to.be.at.most(header.clientWidth + 1);
+  });
+});

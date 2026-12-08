@@ -1,5 +1,6 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, render, type TemplateResult } from 'lit';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
+import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -13,6 +14,7 @@ import { styles } from './toast.styles.js';
 import type { LyraToastItem, LyraToastVariant } from './toast-item.class.js';
 import {
   isToastRegionEntry,
+  TOAST_PLACEMENT,
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_EVICT,
   TOAST_REGION_REJECT,
@@ -92,7 +94,7 @@ export interface LyraToastEventMap {
  * @slot - `<lr-toast-item>` elements.
  * @event lr-toast-overflow - Noncancelable notification that queued items were discarded to keep
  *   the stack bounded. Synchronous losses are coalesced into `detail: { count }`.
- * @csspart stack - The fl-column container holding the items.
+ * @csspart stack - The flex-column container holding the items.
  * @cssprop --gap - Mapped alias for `--lr-toast-gap`.
  * @cssprop --width - Mapped alias for `--lr-toast-width`.
  * @cssprop [--lr-toast-inset-block=var(--lr-space-l)] - Distance between the region and the
@@ -135,12 +137,11 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Where the stack anchors on screen. */
-  @property({ reflect: true, converter: declaredDefaultConverter('top-end') })
+  /** Where the stack anchors on screen. An unrecognized value anchors like `top-end`. */
+  @property({ reflect: true, converter: TOAST_PLACEMENT })
   placement: LyraToastPlacement = 'top-end';
 
   private readonly toastInternals = attachInternalsSafely(this);
-  private childObserver?: MutationObserver;
   private readonly managedEntries = new Set<ToastRegionEntry>();
   private readonly activeEntries: ToastRegionEntry[] = [];
   private readonly queuedEntries: ToastRegionEntry[] = [];
@@ -149,6 +150,8 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   private readonly overflowSink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private pendingOverflowCount = 0;
   private overflowNotificationScheduled = false;
+  private readonly overflowFrame = new OwnedFrame(this);
+  private readonly overflowTimeout = new OwnedTimeout(this);
   /** Whether the stack holds toast items, so it exposes its labelled region landmark. */
   @state() private holdsToasts = false;
 
@@ -165,25 +168,24 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     this.holdsToasts = hasToast;
   };
 
+  constructor() {
+    super();
+    new HostChildrenObserver(this, {
+      onChange: () => this.reconcileEntries(),
+    });
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.connectionGeneration += 1;
-    const MutationObserverConstructor =
-      this.ownerDocument.defaultView?.MutationObserver;
-    if (MutationObserverConstructor) {
-      this.childObserver = new MutationObserverConstructor(
-        this.reconcileEntries
-      );
-      this.childObserver.observe(this, { childList: true });
-    }
     this.reconcileEntries();
     this.syncVisibleState();
   }
 
   override disconnectedCallback(): void {
     const connectionGeneration = ++this.connectionGeneration;
-    this.childObserver?.disconnect();
-    this.childObserver = undefined;
+    this.overflowFrame.cancel();
+    this.overflowTimeout.cancel();
     this.pendingOverflowCount = 0;
     this.overflowNotificationScheduled = false;
     setCustomState(this.toastInternals, 'visible', false);
@@ -371,13 +373,19 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     // the next opportunity, and by the time ITS rendering update has completed and the following
     // opportunity's rAF queue is serviced, this task's DOM mutations have gone through one real
     // paint. This still guarantees exactly one flush per coalesced burst, just one frame later.
+    //
+    // Both frames and the timeout belong to this connection: a disconnect cancels them, so a flush
+    // scheduled before a reconnect can never consume a later burst's count ahead of its own paint.
     const view = this.ownerDocument.defaultView;
     if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
-      view.requestAnimationFrame(() => view.requestAnimationFrame(notify));
+      this.overflowFrame.schedule(() => this.overflowFrame.schedule(notify));
     } else if (view) {
-      view.setTimeout(notify, 0);
+      this.overflowTimeout.schedule(0, notify);
     } else {
-      queueMicrotask(notify);
+      const generation = this.connectionGeneration;
+      queueMicrotask(() => {
+        if (generation === this.connectionGeneration) notify();
+      });
     }
   }
 
@@ -403,7 +411,10 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
         'Toast ownerDocument must match the region owner document.'
       );
     }
-    if (options.placement && options.placement !== this.placement) {
+    if (
+      options.placement &&
+      TOAST_PLACEMENT.normalize(options.placement) !== TOAST_PLACEMENT.normalize(this.placement)
+    ) {
       throw new TypeError('Toast placement must match the region placement.');
     }
     const itemTag = tag('toast-item');
@@ -457,10 +468,13 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
       item.append(iconHost);
     }
     if (options.action) {
+      // Read once: the listener retains only the callback, not the whole options bag, and a later
+      // caller mutation of `options.action` cannot retarget an already-shown toast.
+      const { label, onClick } = options.action;
       const action = this.ownerDocument.createElement('button');
       action.type = 'button';
-      action.textContent = options.action.label;
-      action.addEventListener('click', () => options.action?.onClick(item));
+      action.textContent = label;
+      action.addEventListener('click', () => onClick(item));
       item.append(action);
     }
     if (!isToastRegionEntry(item)) {

@@ -5,7 +5,9 @@ import { registerDocumentRenderer, type LyraDocumentFile } from '../document-vie
 export const CONTACT_VIEWER_TAG = tag('contact-viewer');
 
 registerDocumentRenderer('text/vcard', {
-  matches: (file: LyraDocumentFile) => /\.vcf$/i.test(file.name),
+  // `text/x-vcard` is the legacy media type many servers still send for extensionless cards.
+  matches: (file: LyraDocumentFile) => /\.vcf$/i.test(file.name)
+    || file.mimeType.split(';', 1)[0]!.trim().toLowerCase() === 'text/x-vcard',
   capabilities: { anchors: ['text-quote', 'fragment'], search: true, textSelect: true },
   load: () => import('../../lr-contact-viewer.js').then(() => ({
     render: (file: LyraDocumentFile) => html`<lr-contact-viewer

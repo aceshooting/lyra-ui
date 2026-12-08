@@ -303,7 +303,7 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
     output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 91, clientX: 10, clientY: 10, bubbles: true, composed: true }));
     window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 91, bubbles: true, composed: true }));
     await canvas.updateComplete;
-    expect(canvas.shadowRoot!.querySelector('[part="connection-line"]')).to.equal(null);
+    expect(canvas.shadowRoot!.querySelector('[part="connection-line"]') === null).to.equal(true);
     expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl).to.equal(undefined);
 
     // Start a fresh gesture right after an aborted one before updateComplete settles: the second gesture owns the line.

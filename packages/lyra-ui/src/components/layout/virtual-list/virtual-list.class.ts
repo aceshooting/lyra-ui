@@ -1606,8 +1606,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   protected override update(changed: PropertyValues): void {
     // The shadow render commits here; bracketing with try/finally ensures a throwing renderItem()
     // never leaves `committingRows` stuck on. A first update has no rows yet (and under SSR no focus).
-    if (this.hasUpdated) this.commitRows(() => super.update(changed));
-    else super.update(changed);
+    const bracket = this.hasUpdated;
+    if (bracket) this.beginRowCommit();
+    try {
+      super.update(changed);
+    } finally {
+      if (bracket) this.endRowCommit();
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -2858,7 +2863,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // scroller itself, or out of the list -- releases it on the next render.
     const row = this.rowContaining(event.relatedTarget);
     if (row?.getAttribute('data-row-index') === String(this.pinnedRow)) return;
-    super.requestUpdate();
+    // Deferred: a consumer may move focus from inside this list's own update (an
+    // lr-visible-range-change listener runs in updated()), and a request made synchronously there
+    // would schedule a second update from within the first.
+    queueMicrotask(() => {
+      if (this.isConnected) super.requestUpdate();
+    });
   };
 
   private renderRow(

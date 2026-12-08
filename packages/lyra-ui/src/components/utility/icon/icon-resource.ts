@@ -17,6 +17,8 @@ const MAX_ICON_BYTES = 1024 * 1024;
 const ICON_CACHE_ENTRIES = 128;
 const SANITIZE_PROFILE = 'passive-svg-v1';
 const resources = new BoundedResourceCache<SVGSVGElement | null>(ICON_CACHE_ENTRIES);
+// Bundled documents are keyed by their own markup, so identical icons share one sanitizer pass.
+const inlineResources = new BoundedResourceCache<SVGSVGElement | null>(ICON_CACHE_ENTRIES);
 const ownerDocumentIds = new WeakMap<Document, number>();
 let nextOwnerId = 1;
 
@@ -92,18 +94,33 @@ export function acquireSanitizedIconResource(target: OwnerFetchTarget): Resource
 }
 
 /** Applies the response byte cap to a bundled document before using the shared sanitizer. */
-export async function sanitizeInlineIconResource(raw: string): Promise<SVGSVGElement | null> {
+async function sanitizeInlineIconResource(raw: string): Promise<SVGSVGElement | null> {
   if (raw.length > MAX_ICON_BYTES || new TextEncoder().encode(raw).byteLength > MAX_ICON_BYTES) {
     throw new IconResourceError('too-large');
   }
   return sanitizeIconMarkup(raw);
 }
 
+/**
+ * Acquires the canonical sanitized node of a bundled SVG document. Identical markup shares one
+ * byte-capped sanitizer pass; as with fetched icons, callers clone the node before changing it.
+ */
+export function acquireSanitizedInlineIconResource(raw: string): ResourceCacheLease<SVGSVGElement | null> {
+  return inlineResources.acquire(raw, () => sanitizeInlineIconResource(raw));
+}
+
 async function sanitizeIconMarkup(raw: string): Promise<SVGSVGElement | null> {
   if (raw.trim() === '') return null;
   const sanitizer = await loadDompurify();
   if (!sanitizer) throw new IconResourceError('sanitizer');
-  const fragment = sanitizePassiveMarkupFragment(sanitizer, raw, document, 'passive-svg');
+  let fragment: DocumentFragment;
+  try {
+    fragment = sanitizePassiveMarkupFragment(sanitizer, raw, document, 'passive-svg');
+  } catch (error) {
+    // Excessive <use> fan-out is a size limit, reported like an oversized response.
+    if (isResourceLimitError(error)) throw new IconResourceError('too-large', error);
+    throw error;
+  }
   const node = fragment.firstElementChild;
   if (!(node instanceof SVGSVGElement)) {
     throw new IconResourceError('load', new Error('resource is not an SVG document'));
@@ -115,4 +132,5 @@ async function sanitizeIconMarkup(raw: string): Promise<SVGSVGElement | null> {
 /** @internal Test isolation for the process-wide canonical SVG cache. */
 export function __clearIconResourceCacheForTesting(): void {
   resources.clear();
+  inlineResources.clear();
 }

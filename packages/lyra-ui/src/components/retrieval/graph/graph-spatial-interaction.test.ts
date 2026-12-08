@@ -146,6 +146,21 @@ describe('graph spatial views', () => {
     expect(expansions).to.equal(1);
   });
 
+  it('does not count composing, Alt-modified or already-handled Enter presses toward list expansion', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="list" .nodes=${[{ id: 'expand-me', label: 'Expand me' }]}></lr-graph>`);
+    const item = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-node-id="expand-me"]')!;
+    let expansions = 0;
+    el.addEventListener('lr-node-expand', () => { expansions++; });
+    const claim = (event: Event) => event.preventDefault();
+    for (const init of [{ isComposing: true }, { altKey: true }, { cancelable: true }]) {
+      if (init.cancelable) el.shadowRoot!.addEventListener('keydown', claim, { capture: true });
+      for (let press = 0; press < 2; press++)
+        item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, ...init }));
+    }
+    el.shadowRoot!.removeEventListener('keydown', claim, { capture: true });
+    expect(expansions).to.equal(0);
+  });
+
   it('activates a focused list node with Space and ignores unrelated keys when counting expansion', async () => {
     const el = await fixture<LyraGraph>(html`<lr-graph view="list" .nodes=${[{ id: 'space-node', label: 'Space node' }]}></lr-graph>`);
     const item = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-node-id="space-node"]')!;

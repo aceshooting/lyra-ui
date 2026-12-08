@@ -536,3 +536,60 @@ it('isolates only the caller value inside the localized typed-value template und
     expect(el.shadowRoot!.querySelector('[part="contact-tel"] li')!.textContent).to.equal('+1-404 (Work)');
   } finally { window.fetch = originalFetch; }
 });
+
+describe('lr-contact-viewer untrusted card text', () => {
+  const contactFixture = async (body: string): Promise<LyraContactViewer> => {
+    const original = window.fetch;
+    window.fetch = async () => response(body);
+    try {
+      const el = await fixture<LyraContactViewer>(html`<lr-contact-viewer src="https://example.test/card.vcf"></lr-contact-viewer>`);
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="contact"], [part="error"]') !== null);
+      return el;
+    } finally { window.fetch = original; }
+  };
+
+  it('renders object-prototype TYPE names as plain text', async () => {
+    const el = await contactFixture(['BEGIN:VCARD', 'VERSION:4.0', 'FN:Proto', 'TEL;TYPE=constructor,__proto__,toString:+1-555', 'END:VCARD'].join('\r\n'));
+    expect(el.shadowRoot!.querySelector('[part="contact-tel"] li')?.textContent).to.equal('+1-555 (constructor, __proto__, and tostring)');
+  });
+
+  it('names a whitespace-only FN with the localized fallback', async () => {
+    const el = await contactFixture(['BEGIN:VCARD', 'VERSION:4.0', 'FN:   ', 'END:VCARD'].join('\r\n'));
+    expect(el.shadowRoot!.querySelector('[part="contact-name"]')?.textContent).to.equal('Unnamed contact');
+  });
+
+  it('never reports the failure of a fetch superseded by a src change', async () => {
+    const original = window.fetch;
+    const rejects: ((reason: unknown) => void)[] = [];
+    window.fetch = ((input: RequestInfo | URL) => String(input).endsWith('/old.vcf')
+      ? new Promise<Response>((_resolve, reject) => { rejects.push(reject); })
+      : Promise.resolve(response(CARD))) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraContactViewer>(html`<lr-contact-viewer src="https://example.test/old.vcf"></lr-contact-viewer>`);
+      await waitUntil(() => rejects.length === 1);
+      const errors: unknown[] = [];
+      el.addEventListener('lr-render-error', (event) => { errors.push(event.detail.error); });
+      el.src = 'https://example.test/new.vcf';
+      rejects[0]!(new TypeError('stale network failure'));
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="contact"]') !== null);
+      expect(errors.length).to.equal(0);
+    } finally { window.fetch = original; }
+  });
+
+  it('draws an inset tokenized focus ring on the keyboard-focused scroll body', async () => {
+    const el = await contactFixture(Array.from({ length: 12 }, () => CARD).join('\r\n'));
+    el.maxHeight = '100px';
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.getAttribute('tabindex') === '0');
+    await focusByKeyboard(body);
+    const style = getComputedStyle(body);
+    expect([style.outlineStyle !== 'none', parseFloat(style.outlineOffset) < 0]).to.deep.equal([true, true]);
+  });
+
+  it('routes an extensionless legacy text/x-vcard file to the contact renderer', async () => {
+    const { findDocumentRenderer } = await import('../document-viewer/registry.js');
+    const vcard = getDefaultDocumentRendererRegistry().get('text/vcard');
+    const found = findDocumentRenderer({ name: 'download', mimeType: 'Text/X-VCard; charset=utf-8', src: 'https://example.test/download' }, getDefaultDocumentRendererRegistry());
+    expect([vcard?.matches !== undefined, found?.matches === vcard?.matches]).to.deep.equal([true, true]);
+  });
+});

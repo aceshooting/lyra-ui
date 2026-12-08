@@ -1,6 +1,6 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
-import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { html, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -11,7 +11,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { closeIcon } from '../../../internal/icons.js';
+import { iconFrame } from '../../../internal/icons.js';
 import { getSegmenter } from '../../../internal/intl-cache.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
@@ -20,11 +20,13 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
+  focusFirstAvailable,
   isActionableElement,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import {
+  LYRA_SIZE_VALUES,
   normalizeSize,
   type LyraSize,
   type LyraSizeStep,
@@ -68,20 +70,22 @@ function truncateGraphemes(
   // legacy engines instead of manufacturing a broken close-name context.
   if (typeof Intl.Segmenter !== 'function')
     return { snippet: value, truncated: false };
-  let graphemes: string[];
+  let segmenter: Intl.Segmenter;
   try {
-    graphemes = [
-      ...getSegmenter(locale, { granularity: 'grapheme' }).segment(value),
-    ].map(({ segment }) => segment);
+    segmenter = getSegmenter(locale, { granularity: 'grapheme' });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    graphemes = [
-      ...getSegmenter(undefined, { granularity: 'grapheme' }).segment(value),
-    ].map(({ segment }) => segment);
+    segmenter = getSegmenter(undefined, { granularity: 'grapheme' });
   }
-  return graphemes.length > limit
-    ? { snippet: graphemes.slice(0, limit).join(''), truncated: true }
-    : { snippet: value, truncated: false };
+  // Stop at the first grapheme past the limit instead of materializing the whole message.
+  let snippet = '';
+  let count = 0;
+  for (const { segment } of segmenter.segment(value)) {
+    if (count === limit) return { snippet, truncated: true };
+    snippet += segment;
+    count += 1;
+  }
+  return { snippet: value, truncated: false };
 }
 
 export interface LyraToastItemEventMap {
@@ -215,12 +219,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   @property({ reflect: true }) size: LyraToastSize = 'm';
   private get effectiveSize(): LyraSizeStep {
     const value = this.size as string;
-    if (
-      !['2xs', 'xs', 's', 'm', 'l', 'xl', 'small', 'medium', 'large'].includes(
-        value
-      )
-    )
-      return 'm';
+    if (!(LYRA_SIZE_VALUES as readonly string[]).includes(value)) return 'm';
     return normalizeSize(value as LyraSize);
   }
 
@@ -272,6 +271,10 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   @state() private messageTextTruncated = false;
   @state() private hiding = false;
   @state() private progressRun = 0;
+  /** Elapsed countdown time the current ring animation started from. It changes only together
+   * with `progressRun`: rewriting the delay of a running or paused CSS animation adds it on top of
+   * the time that animation has already played, so the ring would jump ahead of the countdown. */
+  private progressStartElapsedMs = 0;
   @state() private surfaceMounted = false;
   @state() private interactionReady = false;
 
@@ -290,7 +293,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.setAttribute('data-effective-size', this.effectiveSize);
+    const effectiveSize = this.effectiveSize;
+    if (this.getAttribute('data-effective-size') !== effectiveSize)
+      this.setAttribute('data-effective-size', effectiveSize);
     // `elapsedMs`/`duration` are re-read fresh every time the timer is
     // (re)scheduled, so a `duration` change while paused (hovering/focused)
     // or before the timer has ever started needs no action here -- the next
@@ -318,6 +323,14 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       this.pauseTimer();
       this.resumeTimer();
     }
+    // A new duration rescales the ring; restart it from the countdown's elapsed time. A running
+    // timer was just re-based above, so `elapsedMs` is current in every branch.
+    if (changed.has('duration') && this.timerStarted) this.resyncProgressRing();
+  }
+
+  private resyncProgressRing(): void {
+    this.progressStartElapsedMs = this.elapsedMs;
+    this.progressRun += 1;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -342,9 +355,6 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         this.announceMessage();
       }
     }
-    this.shadowRoot
-      ?.querySelector<SVGElement>('[part~="close-icon"] svg')
-      ?.setAttribute('part', 'close-icon__svg');
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -370,6 +380,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     else this.seedFirstRenderState(() => this.recomputeMessageText());
     this.requestRegionAdmission();
     if (!this.hasUpdated) return;
+    // Reinsertion restarts the ring's CSS animation; the countdown was paused by the disconnect.
+    if (this.timerStarted && this.hasAttribute('data-visible')) this.resyncProgressRing();
     if (this.hiding) {
       void this.completeHide();
       return;
@@ -438,22 +450,24 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.admitted = active;
     this.toggleAttribute('data-toast-queued', !active);
     if (!active) {
-      const focusTarget = this.adjacentToastOrReturnTarget();
+      const candidates = this.focusRepairCandidates();
       const activeElement = deepActiveElement(this.ownerDocument);
       const repair =
         this.pendingFocusRepair ??
         (activeElement &&
         typeof (activeElement as HTMLElement).focus === 'function'
-          ? captureComposedFocusRepair(this, focusTarget)
+          ? captureComposedFocusRepair(this, candidates[0] ?? null)
           : null);
       this.cancelPendingShow();
       this.pauseTimer();
       this.setSurfaceAvailability(false);
-      if (repair) applyComposedFocusRepair(repair, focusTarget);
+      if (repair) applyComposedFocusRepair(repair, candidates);
       this.pendingFocusRepair = undefined;
       return;
     }
     if (this.hasAttribute('data-visible') && !this.hiding) {
+      // A hidden surface dropped its ring animation; it restarts from the countdown's elapsed time.
+      const promoted = !this.surfaceMounted;
       this.setSurfaceAvailability(true);
       if (this.pendingFocusRepair) {
         applyComposedFocusRepair(this.pendingFocusRepair);
@@ -465,7 +479,13 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         !this.hovering &&
         !this.focused
       ) {
+        // Re-assertion of an already-running countdown banks its elapsed time first; resuming
+        // alone would restart it from the last pause and extend the toast's lifetime.
+        this.pauseTimer();
+        if (promoted) this.resyncProgressRing();
         this.resumeTimer();
+      } else if (promoted && this.timerStarted) {
+        this.resyncProgressRing();
       }
       void this.completeShow();
       return;
@@ -636,9 +656,17 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     }
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+    this.focusReturnTarget = undefined;
+    this.pendingFocusRepair = undefined;
+  }
+
   private startTimer(): void {
     this.timerStarted = true;
     this.elapsedMs = 0;
+    if (this.progressStartElapsedMs !== 0) this.resyncProgressRing();
     this.resumeTimer();
   }
 
@@ -692,6 +720,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   private onVisibilityChange = (): void => {
     this.pauseTimer();
+    // The ring's CSS animation keeps advancing in a hidden document while the countdown is paused,
+    // so a returning page restarts it from the countdown's elapsed time.
+    if (!this.ownerDocument.hidden && this.timerStarted) this.resyncProgressRing();
     this.resumeTimer();
   };
 
@@ -775,6 +806,11 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   };
 
   private onFocusOut = (event: FocusEvent): void => {
+    // Focus moving between this toast's own controls (a slotted action and the close button) never
+    // releases the focus pause: resuming here, before the matching focusin, could expire a duration
+    // shortened while focused and dismiss the toast mid-Tab.
+    const next = event.relatedTarget as Node | null;
+    if (next?.nodeType === 1 && composedContains(this, next as Element)) return;
     if (event.relatedTarget === null && this.hasAttribute('data-visible')) {
       const parent = this.parentElement;
       const clearIfStillOwned = (): void => {
@@ -784,11 +820,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       const view = this.ownerDocument.defaultView;
       if (view) view.queueMicrotask(clearIfStillOwned);
       else queueMicrotask(clearIfStillOwned);
-    } else if (
-      (event.relatedTarget as Node | null)?.nodeType === 1 &&
-      !composedContains(this, event.relatedTarget as Element)
-    )
-      this.pendingFocusRepair = undefined;
+    } else if (next?.nodeType === 1) this.pendingFocusRepair = undefined;
     this.focused = false;
     if (!this.hovering && !this.hiding) this.resumeTimer();
   };
@@ -960,7 +992,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         // Recreate the SVG animation in the same transaction as the timer reset. Merely changing
         // elapsedMs leaves the finished CSS animation attached to its existing DOM node, making
         // the ring look expired for the entire retry interval.
-        this.progressRun += 1;
+        this.resyncProgressRing();
         if (this.isConnected && !this.hovering && !this.focused)
           this.resumeTimer();
       }
@@ -1024,53 +1056,58 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.focusAdjacentToastOrReturn();
   }
 
-  private adjacentToastOrReturnTarget(): HTMLElement | null {
-    const findAdjacent = (
+  /** Ordered focus targets for a toast leaving the stack: the close buttons of the following and
+   * then the preceding visible toasts, nearest first, and finally the control focus arrived from.
+   * Every eligible candidate is listed so the shared focus helpers can skip one that cannot take
+   * focus (an inert or hidden host, say) instead of stranding focus on the body. */
+  private focusRepairCandidates(): HTMLElement[] {
+    const candidates: HTMLElement[] = [];
+    const collect = (
       direction: 'nextElementSibling' | 'previousElementSibling'
-    ) => {
-      let element = this[direction];
-      while (element) {
-        if (element.localName === tag('toast-item')) {
-          const item = element as LyraToastItem;
-          const surface = item.shadowRoot?.querySelector<HTMLElement>(
-            '[part="toast-item"]'
-          );
-          if (
-            !item.hasAttribute('data-hiding') &&
-            !item.hasAttribute('data-toast-queued') &&
-            item.hasAttribute('data-visible') &&
-            item.isConnected &&
-            surface &&
-            !surface.hidden &&
-            !surface.inert
-          ) {
-            return (
-              item.shadowRoot?.querySelector<HTMLButtonElement>(
-                '[part="close-button"]'
-              ) ?? null
-            );
-          }
-        }
-        element = element[direction];
+    ): void => {
+      for (let element = this[direction]; element; element = element[direction]) {
+        if (element.localName !== tag('toast-item')) continue;
+        const item = element as LyraToastItem;
+        const surface = item.shadowRoot?.querySelector<HTMLElement>(
+          '[part="toast-item"]'
+        );
+        if (
+          item.hasAttribute('data-hiding') ||
+          item.hasAttribute('data-toast-queued') ||
+          !item.hasAttribute('data-visible') ||
+          !surface ||
+          surface.hidden ||
+          surface.inert
+        )
+          continue;
+        const close = item.shadowRoot?.querySelector<HTMLButtonElement>(
+          '[part="close-button"]'
+        );
+        if (close) candidates.push(close);
       }
-      return null;
     };
-    return (
-      findAdjacent('nextElementSibling') ??
-      findAdjacent('previousElementSibling') ??
-      (this.focusReturnTarget?.isConnected &&
-      !composedContains(this, this.focusReturnTarget)
-        ? this.focusReturnTarget
-        : null)
-    );
+    collect('nextElementSibling');
+    collect('previousElementSibling');
+    const returnTarget = this.focusReturnTarget;
+    if (
+      returnTarget?.isConnected &&
+      returnTarget.ownerDocument === this.ownerDocument &&
+      !composedContains(this, returnTarget)
+    )
+      candidates.push(returnTarget);
+    return candidates;
   }
 
   private focusAdjacentToastOrReturn(): void {
-    this.adjacentToastOrReturnTarget()?.focus();
+    focusFirstAvailable(this.focusRepairCandidates());
   }
 
   private renderCloseControl(): TemplateResult {
-    const close = html`<span part="close-icon">${closeIcon()}</span>`;
+    // The glyph's own part is part of the template, so server-rendered markup carries it too.
+    const close = html`<span part="close-icon">${iconFrame(svg`
+      <line x1="18" y1="6" x2="6" y2="18"></line>
+      <line x1="6" y1="6" x2="18" y2="18"></line>
+    `, 'close-icon__svg')}</span>`;
     const duration = this.safeDuration;
     if (!Number.isFinite(duration) || duration <= 0) return close;
 
@@ -1099,7 +1136,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
                 pathLength="1"
                 style=${styleMap({
                   'animation-duration': `${duration}ms`,
-                  'animation-delay': `-${Math.min(this.elapsedMs, duration)}ms`,
+                  'animation-delay': `-${Math.min(this.progressStartElapsedMs, duration)}ms`,
                 })}
               ></circle>
             </svg>

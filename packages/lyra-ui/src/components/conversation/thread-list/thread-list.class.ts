@@ -20,6 +20,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { isCompiledTemplateResult, isTemplateResult } from 'lit/directive-helpers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { srOnly } from '../../../internal/a11y.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
@@ -431,7 +432,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['threads', 'groupOrder', 'collapsedGroupIds', 'rowActions']);
   protected static override readonly identityCollectionProperties = Object.freeze(['threads']);
 
-  static override styles = [LyraElement.styles, contextualSizes, styles];
+  static override styles = [LyraElement.styles, contextualSizes, srOnly, styles];
   private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
   private get inputLimitMessage(): string {
     if (this.sourceMode) return '';

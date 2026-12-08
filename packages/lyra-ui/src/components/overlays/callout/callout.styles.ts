@@ -60,10 +60,10 @@ export const styles = css`
     text-transform: none;
     letter-spacing: normal;
   }
-  :host(:not([appearance='outlined']):not([appearance='plain']):not([appearance='accent'])) [part='base'] {
+  :host(:not([inline]):not([appearance='outlined']):not([appearance='plain']):not([appearance='accent'])) [part='base'] {
     ${tintedQuietText}
   }
-  :host([appearance='accent']) [part='base'] {
+  :host([appearance='accent']:not([inline])) [part='base'] {
     --lr-color-text-quiet: var(--_lr-callout-on-solid);
   }
   [part='base'] {
@@ -126,8 +126,7 @@ export const styles = css`
      wrapping, so the host needs no size containment (which would collapse a shrink-to-fit host). */
   [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); min-inline-size: 0; }
   :host([closable]) [part='body'] { align-self: stretch; }
-  [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, var(--lr-size-14rem)); min-inline-size: 0; overflow-wrap: break-word; }
-  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; }
+  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; min-inline-size: 0; max-inline-size: 100%; }
   [part='actions'][hidden] { display: none; }
   /* Beside a close control or actions the row is at least that control tall. The content stretches
      to its line and centres its column, so a one-line message sits on the centre line of the close
@@ -135,7 +134,7 @@ export const styles = css`
      its top, and actions wrapped below leave the message line alone. The icon centres in a band of
      the tallest control's height at the row start (actions are taken at the default control
      height), so it stays on the first line either way. */
-  [part='content'] { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
+  [part='content'] { flex: 1 1 var(--lr-callout-actions-message-min-size, var(--lr-size-14rem)); min-inline-size: 0; overflow-wrap: break-word; display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
   :host([closable]) [part='icon'] { align-items: center; min-block-size: var(--lr-icon-button-size); }
   [part='base']:has([part='actions']:not([hidden])) [part='icon'] { align-items: center; min-block-size: var(--_lr-callout-actions-band); }
   :host([closable]) [part='base']:has([part='actions']:not([hidden])) [part='icon'] { min-block-size: max(var(--lr-icon-button-size), var(--_lr-callout-actions-band)); }
@@ -157,6 +156,11 @@ export const styles = css`
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+  /* The inline treatment drops the accent fill, so its text returns to the tone's ink instead of
+     the on-solid colour that only reads against that fill. */
+  :host([inline][appearance='accent']) {
+    --_lr-callout-color: var(--_lr-callout-ink);
   }
   :host(:where([inline])) [part='base'] { --_lr-callout-item-gap: var(--lr-space-xs); }
   :host(:where([inline])) [part='icon'] { font-size: var(--lr-font-size-m); }

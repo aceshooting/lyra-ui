@@ -40,4 +40,21 @@ describe('lr-json-viewer copy affordance over a provider source', () => {
     await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part~="source-row"]')), 'source row mounts');
     expect(el.shadowRoot!.querySelectorAll('[part="toolbar"] [part="copy-button"]').length).to.equal(1);
   });
+
+  it('lets Escape from a source copy button reach enclosing overlays and names the source tree JSON', async () => {
+    const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .treeSource=${sourceWith('function')}></lr-json-viewer>`);
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="toolbar"] [part="copy-button"]')), 'toolbar copy mounts');
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!;
+    const keys: string[] = [];
+    const listener = (event: Event) => keys.push((event as KeyboardEvent).key);
+    document.addEventListener('keydown', listener);
+    try {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+    } finally {
+      document.removeEventListener('keydown', listener);
+    }
+    expect(keys).to.deep.equal(['Escape']);
+    expect(el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-label')).to.equal('JSON');
+  });
 });

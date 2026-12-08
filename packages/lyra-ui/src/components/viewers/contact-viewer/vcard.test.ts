@@ -253,3 +253,22 @@ describe('parseVCards delimiter and framing edge cases', () => {
       .to.throw(/NUL byte/);
   });
 });
+
+describe('parseVCards folding and parameter lists', () => {
+  it('keeps a folded continuation that reads like a framing marker inside its property', () => {
+    const source = ['BEGIN:VCARD', 'VERSION:4.0', 'FN:Ann', 'NOTE:see', ' END:VCARD', '\tBEGIN:VCARD', 'END:VCARD'].join('\r\n');
+    expect(parseVCards(source).map((contact) => contact.fn)).to.deep.equal(['Ann']);
+  });
+
+  it('splits RFC 6350 individually quoted parameter list items', () => {
+    const types = (parameter: string): string[] =>
+      first(first(parseVCards(['BEGIN:VCARD', 'VERSION:4.0', `TEL;TYPE=${parameter}:+1`, 'END:VCARD'].join('\r\n'))).tel).types;
+    expect([types('"work","voice"'), types('"work",voice'), types('work,"voice"')])
+      .to.deep.equal([['work', 'voice'], ['work', 'voice'], ['work', 'voice']]);
+  });
+
+  it('honors a quoted-printable ENCODING parameter folded onto a later line', () => {
+    const source = ['BEGIN:VCARD', 'VERSION:2.1', 'FN;CHARSET=UTF-8;', ' ENCODING=QUOTED-PRINTABLE:Hello=', 'World', 'END:VCARD'].join('\r\n');
+    expect(first(parseVCards(source)).fn).to.equal('HelloWorld');
+  });
+});

@@ -1,10 +1,10 @@
 import { activeFill, focusRing, focusRingInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { noticeText } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     block-size: var(--lr-canvas-reserved-height, var(--lr-size-24rem));
     /* Capture the shared host setting before composed Lyra hosts establish their own fallback. */
     --_lr-knowledge-graph-explorer-detail-clamp: var(
@@ -36,16 +36,18 @@ export const styles = css`
   }
   [part='source-clear'] {
     ${iconHitTarget}
+    padding: var(--lr-space-2xs) var(--lr-space-s);
     font: inherit;
     color: var(--lr-color-text);
     background: var(--lr-color-surface-raised);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part='source-clear']:hover { background: var(--lr-knowledge-graph-explorer-source-action-hover-bg, var(--lr-color-brand-quiet)); }
-  [part='source-clear']:active { background: ${activeFill('var(--lr-color-brand-quiet)')}; }
+  /* Pressed mixes from the configured hover fill, so a retinted hover keeps its hue while held. */
+  [part='source-clear']:active { background: ${activeFill('var(--lr-knowledge-graph-explorer-source-action-hover-bg, var(--lr-color-brand-quiet))')}; }
   [part='source-clear']:focus-visible { ${focusRing} }
   [part='source-status'] { overflow-wrap: anywhere; margin-block: var(--lr-space-xs); }
   [part='search-results'] {
@@ -140,5 +142,13 @@ export const styles = css`
   [part='search-limit'],
   p[part='path'] {
     ${noticeText}
+  }
+  /* Forced colours replace the hover and pressed fills with the system background, so pointer
+     feedback on the explorer's own buttons becomes a system outline the focus ring still outranks. */
+  @media (forced-colors: active) {
+    :is([part='source-clear'], [part='search-result'] button):is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 `;

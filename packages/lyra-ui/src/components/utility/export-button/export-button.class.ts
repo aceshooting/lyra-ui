@@ -5,7 +5,7 @@ import { html, nothing, type ComplexAttributeConverter, type TemplateResult, typ
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import {
   writeOptionalSize,
   optionalSizeConverter,
@@ -25,6 +25,7 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { buildCsv, downloadBlob, type LyraCsvColumn } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './export-button.styles.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
@@ -283,7 +284,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   set rows(next: readonly Readonly<Record<string, unknown>>[]) {
-    if (next === this.rowsSource) return;
+    if (next === this.rowsSource || next === this._rows) return;
     this.rowsSource = next;
     const previous = this._rows;
     const source = isRuntimeArray(next) ? next : [];
@@ -303,7 +304,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   set columns(next: readonly LyraCsvColumn[]) {
-    if (next === this.columnsSource) return;
+    if (next === this.columnsSource || next === this._columns) return;
     this.columnsSource = next;
     const previous = this._columns;
     const source = isRuntimeArray(next) ? next : [];
@@ -330,7 +331,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   @property({ attribute: false }) getRows?: () => readonly Record<string, unknown>[];
 
   /** Base name of the downloaded file, without extension; the chosen format is appended (`export.csv`, `export.json`). Defaults to `export`. */
-  @property() filename = 'export';
+  @property({ converter: declaredDefaultConverter('export') }) filename = 'export';
   /** Prepends a UTF-8 byte-order mark (U+FEFF) to the built-in CSV download only. Excel on
    *  Windows ignores a downloaded file's MIME charset and decodes a BOM-less CSV with the
    *  system ANSI code page, so accented, Arabic, CJK, and typographic characters render as
@@ -357,7 +358,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   set formats(next: readonly LyraExportFormatInput[]) {
-    if (next === this.formatsSource) return;
+    if (next === this.formatsSource || next === this._formats) return;
     this.formatsSource = next;
     const previous = this._formats;
     const source = formatArrayLength(next);
@@ -481,6 +482,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private forcedMenuClose?: 'invalid-open' | 'formats' | 'state';
   /** Tracks only the temporary focus-rescue tabindex this component added itself. */
   private injectedHostTabIndex = false;
+  /** Whether focus was moved to the host because the focused trigger or menu item became unusable;
+   *  independent of the tabindex, which an author may own. */
+  private parkedHostFocus = false;
   private restoreFocusOnMenuClose = false;
 
   override connectedCallback(): void {
@@ -489,11 +493,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.connectionGeneration += 1;
     this.connectedDocument = this.ownerDocument;
     super.connectedCallback();
+    // The description lease was released on disconnect; a reconnect without a render re-projects it.
+    if (this.hasUpdated) this.syncHostDescription();
     if (pendingDisconnectDocument) {
       if (pendingDisconnectDocument === this.ownerDocument) {
         this.deactivateMenuOverlay(false);
         this.restoreFocusOnMenuClose = false;
-        this.open = false;
+        this.forceMenuClosed();
         return;
       }
       if (this.hasUpdated && this.open) {
@@ -536,8 +542,16 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       this.pendingDisconnectDocument = undefined;
       this.deactivateMenuOverlay(false);
       this.restoreFocusOnMenuClose = false;
-      this.open = false;
+      this.forceMenuClosed();
     });
+  }
+
+  /** Closes the menu for a reason this component imposes (losing its document), which offers no
+   *  `lr-hide` veto: no listener may keep a menu open that has no live overlay behind it. */
+  private forceMenuClosed(): void {
+    if (!this.open) return;
+    this.forcedMenuClose = 'state';
+    this.open = false;
   }
 
   override adoptedCallback(): void {
@@ -684,7 +698,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (shouldIgnoreNavigationKey(e) || e.shiftKey) return;
     if (this.formats.length <= 1 || this.disabled || this.loading) return;
 
     const items = this.menuItemEls();
@@ -725,7 +739,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     super.willUpdate(changed);
     this._isFirstUpdate = !this.hasUpdated;
     this.setAttribute('aria-busy', String(this.loading));
-    if ((changed.has('disabled') || changed.has('loading')) && (this.disabled || this.loading)) {
+    if (
+      (changed.has('disabled') || changed.has('loading') || changed.has('formats')) &&
+      this.triggerUnavailable()
+    ) {
+      // The focused trigger or menu item is about to be disabled or removed: park focus on the
+      // host so it is not dropped to the document, and hand it back once the trigger returns.
       const active = shadowFocusTarget(this);
       if (
         active === this.triggerEl ||
@@ -739,12 +758,15 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
         const nativeFocus = ownerHTMLElement
           ? Reflect.get(ownerHTMLElement.prototype, 'focus', this)
           : undefined;
-        if (typeof nativeFocus === 'function') nativeFocus.call(this, { preventScroll: true });
+        if (typeof nativeFocus === 'function') {
+          nativeFocus.call(this, { preventScroll: true });
+          this.parkedHostFocus = true;
+        }
       }
-      if (this.open) {
-        this.open = false;
-        this.forcedMenuClose = 'state';
-      }
+    }
+    if ((changed.has('disabled') || changed.has('loading')) && (this.disabled || this.loading) && this.open) {
+      this.open = false;
+      this.forcedMenuClose = 'state';
     }
     if (changed.has('formats')) {
       const active = shadowFocusTarget(this);
@@ -812,14 +834,15 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     super.updated(changed);
     this.syncHostDescription();
     if (
-      (changed.has('disabled') || changed.has('loading')) &&
-      !this.disabled &&
-      !this.loading &&
-      this.injectedHostTabIndex
+      (changed.has('disabled') || changed.has('loading') || changed.has('formats')) &&
+      !this.triggerUnavailable() &&
+      (this.injectedHostTabIndex || this.parkedHostFocus)
     ) {
-      const parked = deepActiveElementIn(this.ownerDocument) === this && !shadowFocusTarget(this);
-      if (this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
+      const parked = this.parkedHostFocus &&
+        deepActiveElementIn(this.ownerDocument) === this && !shadowFocusTarget(this);
+      if (this.injectedHostTabIndex && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
       this.injectedHostTabIndex = false;
+      this.parkedHostFocus = false;
       if (parked) this.triggerEl?.focus({ preventScroll: true });
     }
     const forcedMenuClose = this.forcedMenuClose;
@@ -899,8 +922,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   /** Applies the same `columns` allow-list CSV exports use, so JSON can't leak fields CSV hides.
    *  A column named after an `Object.prototype` member (`constructor`, `toString`, ...) reads only an
    *  own value; any other key reads through the row, so class-instance getters still export. */
-  private rowsForExport(rows: readonly Readonly<Record<string, unknown>>[]): Record<string, unknown>[] {
-    const keys = this.effectiveColumns(rows).map((c) => c.key);
+  private rowsForExport(
+    rows: readonly Readonly<Record<string, unknown>>[],
+    columns: readonly Readonly<LyraCsvColumn>[] = this.effectiveColumns(rows),
+  ): Record<string, unknown>[] {
+    const keys = columns.map((c) => c.key);
     return rows.map((row) => {
       const picked = Object.create(null) as Record<string, unknown>;
       for (const key of keys) {
@@ -944,17 +970,20 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       const rows = this.rowsToExport();
       if (generation !== this.connectionGeneration) return;
       const csv = format === 'csv';
+      const columns = this.effectiveColumns(rows);
       const contents = csv
-        ? buildCsv(this.rowsForExport(rows), this.effectiveColumns(rows), {
+        ? buildCsv(this.rowsForExport(rows, columns), columns, {
           bom: this.bom,
           delimiter: this.resolveCsvDelimiter(),
           lineEnding: this.lineEnding === '\n' ? '\n' : '\r\n',
         })
-        : JSON.stringify(this.rowsForExport(rows), null, 2);
+        : JSON.stringify(this.rowsForExport(rows, columns), null, 2);
       if (generation !== this.connectionGeneration) return;
+      // An untyped null or blank name still downloads under the documented default.
+      const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'export';
       downloadBlob(
         contents,
-        `${this.filename}.${format}`,
+        `${filename}.${format}`,
         csv ? 'text/csv;charset=utf-8;' : 'application/json',
         this.ownerDocument,
       );
@@ -965,6 +994,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       this.sink.announcePolite(this.localize('exportFailed'));
       this.emit('lr-export-error', Object.freeze({ format, error }));
     }
+  }
+
+  /** Whether the trigger is disabled: by `disabled`, by `loading`, or by having no format to export. */
+  private triggerUnavailable(): boolean {
+    return this.disabled || this.loading || this.formats.length === 0;
   }
 
   private onTriggerClick(): void {
@@ -1004,11 +1038,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       this.accessibleLabel ?? (labelNamesTrigger ? label : this.localize('exportButtonLabel'));
     const triggerAriaLabel =
       this.iconOnly || this.accessibleLabel !== null || !labelNamesTrigger ? accessibleLabel : nothing;
+    // An explicit empty host name stays authoritative on the trigger but cannot name the menu.
+    const menuFallbackLabel = labelNamesTrigger ? label : this.localize('exportButtonLabel');
     return html`
       <button
         part=${this.exportFailed ? 'trigger trigger-error' : 'trigger'}
         type="button"
-        ?disabled=${this.disabled || this.loading || this.formats.length === 0}
+        ?disabled=${this.triggerUnavailable()}
         aria-label=${triggerAriaLabel}
         aria-busy=${this.loading ? 'true' : 'false'}
         aria-haspopup=${this.formats.length > 1 ? 'menu' : nothing}
@@ -1027,7 +1063,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
             ?data-positioned=${this.menuPositioned}
             role="menu"
             aria-label=${this.localize('exportFormatMenuLabel', undefined, {
-              label: accessibleLabel,
+              label: accessibleLabel.trim() ? accessibleLabel : menuFallbackLabel,
             })}
           >
             <span class="glass-scroll-layer" aria-hidden="true"></span>
@@ -1039,6 +1075,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
                   part="menu-item"
                   role="menuitem"
                   type="button"
+                  tabindex="-1"
                   ?disabled=${this.disabled || this.loading}
                   @click=${() => this.doExport(f)}
                 >

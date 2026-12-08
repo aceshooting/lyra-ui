@@ -9,10 +9,10 @@ import { repeat } from 'lit/directives/repeat.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
 import {
   firstByRetrievalIdentity,
   isNonBlankIdentity,
@@ -75,7 +75,8 @@ const MAX_SLICE_CONTROLS = 500;
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  * Blank metric/run ids and later duplicates are ignored before fallback selection, filters,
- * counts, rendering, or actions. The first record for an id wins.
+ * counts, rendering, or actions. The first record for an id wins. A metric row needs string
+ * `label` and `category` values; a blank or non-string run `slice` adds no slice control.
  *
  * At most the 500 most recent of the currently filtered runs (the array end is newest) render as
  * `[part="run"]` buttons and feed the trend chart; a filtered set past that length renders a
@@ -184,7 +185,14 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
       this.metricsCache = {
         source: this.metrics,
         value: firstByRetrievalIdentity(
-          Array.isArray(this.metrics) ? this.metrics : [],
+          Array.isArray(this.metrics)
+            ? this.metrics.filter(
+                (metric): metric is LyraRagEvaluationMetric =>
+                  isRecord(metric) &&
+                  typeof metric['label'] === 'string' &&
+                  typeof metric['category'] === 'string'
+              )
+            : [],
           (metric) => metric.id
         ),
       };
@@ -212,7 +220,9 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
-  private lastInputNotice = '';
+  private focusRepair?: ControlFocusRepairController;
+  private lastInputLimitNotice = '';
+  private lastSlicesLimitNotice = '';
   private inputNoticeMounted = false;
   private derivationCache?: {
     runs: readonly LyraRagEvaluationRun[];
@@ -228,6 +238,11 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // A removed run, slice or metric button hands focus to the run that now holds the Tab stop.
+    this.focusRepair ??= repairControlFocusOnUpdate(this, () => [
+      this.renderRoot.querySelector<HTMLElement>('[part="run"][tabindex="0"]'),
+      ...this.renderRoot.querySelectorAll<HTMLElement>('[part="run"]'),
+    ]);
     if (this.hasUpdated) this.requestUpdate();
   }
 
@@ -241,18 +256,26 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    // A detached update must not become the baseline the next connection stays quiet against.
+    if (!this.isConnected) return;
     const derived = this.derivationCache;
-    const notice = [this.inputLimitMessage(), derived ? this.slicesLimitMessage(derived.visibleSlices.length, derived.slices.length) : ''].filter(Boolean).join(' ');
-    if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
-    this.lastInputNotice = notice;
+    const inputNotice = this.inputLimitMessage();
+    const slicesNotice = derived ? this.slicesLimitMessage(derived.visibleSlices.length, derived.slices.length) : '';
+    // Each localized notice is its own message: an unchanged one is not read again.
+    if (this.inputNoticeMounted) {
+      if (inputNotice && inputNotice !== this.lastInputLimitNotice) this.inputAnnouncements.announcePolite(inputNotice);
+      if (slicesNotice && slicesNotice !== this.lastSlicesLimitNotice) this.inputAnnouncements.announcePolite(slicesNotice);
+    }
+    this.lastInputLimitNotice = inputNotice;
+    this.lastSlicesLimitNotice = slicesNotice;
     this.inputNoticeMounted = true;
   }
   private inputLimitMessage(): string {
     const loss = publicCollectionTruncation(this, 'runs');
-    const format = getNumberFormat(this.effectiveLocale);
-    return loss ? this.localize('ragEvalDashboardInputLimit', undefined, {
-      count: format.format(loss.retained), total: format.format(loss.source),
-    }) : '';
+    if (!loss) return '';
+    return this.localize('ragEvalDashboardInputLimit', undefined, {
+      count: this.formatLocaleNumber(loss.retained), total: this.formatLocaleNumber(loss.source),
+    });
   }
 
   private derived(runs: readonly LyraRagEvaluationRun[], metrics: readonly LyraRagEvaluationMetric[]) {
@@ -284,13 +307,12 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private slices(runs: readonly LyraRagEvaluationRun[]): string[] {
-    return [
-      ...new Set(
-        runs
-          .map((run) => run.slice)
-          .filter((slice): slice is string => Boolean(slice))
-      ),
-    ];
+    // A blank or non-string slice would render an unnamed filter button.
+    const slices = new Set<string>();
+    for (const run of runs) {
+      if (isNonBlankIdentity(run.slice)) slices.add(run.slice);
+    }
+    return [...slices];
   }
 
   private filteredRuns(
@@ -335,6 +357,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private onRunKeyDown(event: KeyboardEvent, index: number, count: number): void {
+    if (event.defaultPrevented) return;
     const buttons = this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[part="run"]');
     const next = resolveListMove(event, {
       count, current: index, orientation: 'vertical',
@@ -347,7 +370,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
 
   private slicesLimitMessage(count: number, total: number): string {
     return total > count ? this.localize('ragEvalDashboardSlicesLimit', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(count), total: getNumberFormat(this.effectiveLocale).format(total),
+      count: this.formatLocaleNumber(count), total: this.formatLocaleNumber(total),
     }) : '';
   }
 
@@ -398,13 +421,15 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     const runsLevel = level && String(Math.min(6, +level + 1));
     const label = retrievalSemanticLabel(this, visibleLabel);
     const role = retrievalSemanticRole(this, 'region');
+    const inputLimit = this.inputLimitMessage();
+    const inputLimitNote = inputLimit ? html`<p part="input-limit" role="note">${inputLimit}</p>` : nothing;
     if (!runs.length) {
       return html`<section
         part="base"
         role=${role ?? nothing}
         aria-label=${label ?? nothing}
       >
-        ${this.inputLimitMessage() ? html`<p part="input-limit" role="note">${this.inputLimitMessage()}</p>` : nothing}
+        ${inputLimitNote}
         <lr-empty
           part="empty"
           heading=${this.localize('ragEvalDashboardEmpty')}
@@ -420,7 +445,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
           role=${role ?? nothing}
           aria-label=${label ?? nothing}
         >
-          ${this.inputLimitMessage() ? html`<p part="input-limit" role="note">${this.inputLimitMessage()}</p>` : nothing}
+          ${inputLimitNote}
           <div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
           ${this.renderSlices(derived.visibleSlices, slices.length)}
           <lr-empty
@@ -448,10 +473,10 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
         role=${role ?? nothing}
         aria-label=${label ?? nothing}
       >
-        ${this.inputLimitMessage() ? html`<p part="input-limit" role="note">${this.inputLimitMessage()}</p>` : nothing}
+        ${inputLimitNote}
         <div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
         ${this.renderSlices(derived.visibleSlices, slices.length)}
-        <div part="metrics">
+        ${metrics.length ? html`<div part="metrics">
           ${metrics.map((metric) => {
             const selected = metric.id === active?.id;
             const metricPart = selected ? 'metric metric-selected' : 'metric';
@@ -475,7 +500,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
               </button>
             `;
           })}
-        </div>
+        </div>` : nothing}
         ${!active && this.metricId
           ? html`<lr-empty
               part="metric-unavailable"
@@ -513,7 +538,12 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
                 part="run"
                 type="button"
                 tabindex=${run.id === rovingRunId ? '0' : '-1'}
-                @focus=${() => { if (this.rovingRunId === run.id) return; this.rovingRunId = run.id; this.requestUpdate(); }}
+                @focus=${() => {
+                  // The first run already holds the Tab stop by default; recording it needs no render.
+                  const moved = run.id !== rovingRunId;
+                  this.rovingRunId = run.id;
+                  if (moved) this.requestUpdate();
+                }}
                 @keydown=${(event: KeyboardEvent) => this.onRunKeyDown(event, index, renderedRuns.length)}
                 @click=${() => this.activateRun(run)}
               >
@@ -533,7 +563,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
             ? html`<p part="limit" role="note">${this.localize(
                 'ragEvalDashboardRunsLimit',
                 undefined,
-                { count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_RUNS) }
+                { count: this.formatLocaleNumber(MAX_RENDERED_RUNS) }
               )}</p>`
             : nothing}
         </section>

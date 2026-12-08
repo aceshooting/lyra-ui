@@ -1,6 +1,6 @@
-import { activeFill, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -47,8 +47,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-semibold);
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   /* A size tier is forwarded to the composed lr-input and lr-segmented, which resolve it inside
      their own shadow roots; this native button has to be tiered here instead. Explicit-only, so a
@@ -110,16 +109,12 @@ export const styles = css`
     align-self: flex-start;
   }
   [part='error'] {
+    ${wrapGuard}
+    overflow-wrap: anywhere;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-danger);
   }
   [part='empty'] {
     align-self: stretch;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='submit'] {
-      transition: none !important;
-    }
   }
 `;

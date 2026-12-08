@@ -1,9 +1,10 @@
 import { activeFill, disclosureChevron, focusRingInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part="base"] {
     display: flex;
@@ -11,8 +12,15 @@ export const styles = css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
   }
+  /* no-hover-state: the root takes focus only by script, when the focused row, search or
+     select-all control disappears with nothing left to receive it, and is not a pointer target. */
+  [part="base"]:focus-visible {
+    ${focusRingInset}
+  }
+  /* The summary drops below the select-all control instead of overflowing a narrow sidebar. */
   [part="select-all"] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
     padding-block: var(--lr-space-xs);
@@ -35,6 +43,8 @@ export const styles = css`
     );
   }
   [part="summary"] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
   }

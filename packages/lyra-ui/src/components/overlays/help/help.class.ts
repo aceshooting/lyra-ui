@@ -6,7 +6,9 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 import { helpIcon } from '../../../internal/icons.js';
 import { isBuiltInIconName } from '../../../internal/builtin-icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { getIconLibrary } from '../../../internal/icon-library.js';
+import { getIconLibrary, subscribeIconLibrary } from '../../../internal/icon-library.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './help.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -24,13 +26,15 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  * an `<lr-popover>` holding the slotted explanation. Place it beside a heading, a table header,
  * or in the `actions` slot of `<lr-stat>` and the `header-actions` slot of `<lr-card>`.
  *
- * The trigger is named by `label`, or by the localized `details` message when `label` is empty,
- * and never by colour or the glyph alone. A click or Enter/Space opens the explanation and pins it
+ * The trigger, and the explanation popup with it, is named by a host `aria-label`, then by `label`,
+ * or by the localized `details` message when neither carries text, and never by colour or the
+ * glyph alone. A click or Enter/Space opens the explanation and pins it
  * until a second activation, Escape, or a click outside; keyboard focus alone also reveals it
  * without moving focus, following the tooltip pattern, while pointer focus does not. Escape closes
  * it through the shared overlay manager and keeps focus on the trigger.
  *
- * `trigger` forwards the `<lr-popover>` trigger vocabulary (default `click focus`). Add `hover`
+ * `trigger` forwards the `<lr-popover>` trigger vocabulary (default `click focus`), including
+ * `hover-card`. Add `hover`
  * (`trigger="hover focus click"`) to reveal on pointer rest as well: `show-delay` and `hide-delay`
  * pace the reveal and the close, `hover-bridge` keeps the bubble reachable while the pointer
  * crosses the gap onto it, and a click still pins it. `focus` stays keyboard-focus-only in every
@@ -45,10 +49,13 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  * layer, for a help inside a fixed or sticky header or toolbar whose stacking context would
  * otherwise cover it.
  *
+ * The composed `<lr-popover>`'s `lr-show`, `lr-after-show`, `lr-hide` and `lr-after-hide` events
+ * bubble out of this element unchanged; their target is this element.
+ *
  * @customElement lr-help
  * @slot - The explanation shown in the popover.
  * @slot icon - Decorative glyph replacing the built-in "?" (and the `icon` glyph). It is hidden
- *   from assistive technology; name the trigger with `label`.
+ *   from assistive technology and inert; name the trigger with `label`.
  * @csspart trigger - The `<lr-icon-button>` trigger host.
  * @csspart trigger-control - The trigger's native button, forwarded from `<lr-icon-button>`.
  * @csspart popover - The `<lr-popover>` host.
@@ -81,7 +88,7 @@ export class LyraHelp extends LyraElement {
   placement: Placement = 'top';
 
   /** Space-separated interactions that open the explanation, with `<lr-popover>`'s `trigger`
-   *  vocabulary (`click`, `hover`, `focus`, `manual`). `focus` means keyboard focus only. A click
+   *  vocabulary (`click`, `hover`, `focus`, `manual`, `hover-card`). `focus` means keyboard focus only. A click
    *  on a hover- or focus-revealed explanation pins it until a second click, Escape or a click
    *  outside. */
   @property({ converter: declaredDefaultConverter('click focus') }) trigger = 'click focus';
@@ -126,14 +133,48 @@ export class LyraHelp extends LyraElement {
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
+  private readonly slotPresence = new SlotPresenceController(this);
+  private stopLibrarySubscription?: () => void;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Whether `icon` resolves depends on the registered libraries, so a library registered or
+    // removed after this renders re-renders the trigger glyph.
+    this.stopLibrarySubscription ??= subscribeIconLibrary((name) => {
+      if (this.icon && name === (this.library || 'default')) this.requestUpdate();
+    });
+  }
+
+  override disconnectedCallback(): void {
+    this.stopLibrarySubscription?.();
+    this.stopLibrarySubscription = undefined;
+    super.disconnectedCallback();
+  }
+
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.focus(options);
+  }
+
+  override blur(): void {
+    this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.blur();
+  }
+
+  override click(): void {
+    this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.click();
+  }
+
   override render(): TemplateResult {
-    const named = iconResolves(this.icon, this.library);
+    // Slotted icon content replaces both the "?" and a named glyph.
+    const slottedIcon = this.slotPresence.hasResolved('icon');
+    const named = !slottedIcon && iconResolves(this.icon, this.library);
     // Warned once per library and name (devWarnOnce dedupes), so re-renders stay quiet.
-    if (this.icon && !named) {
+    if (this.icon && !named && !slottedIcon) {
       devWarnOnce(`lr-help-icon:${this.library || 'default'}:${this.icon}`, `<lr-help icon="${this.icon}"> names no glyph in the ${this.library || 'default'} icon library; the default "?" is shown instead.`);
     }
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
-    const name = this.label || this.localize('details');
+    const fallbackName = this.localize('details');
+    const name = resolveAccessibleName(this, this.label, fallbackName) ?? fallbackName;
     return html`<lr-popover
       part="popover"
       exportparts="popup, content"
@@ -152,7 +193,7 @@ export class LyraHelp extends LyraElement {
         aria-label=${name}
         .icon=${named ? this.icon : ''}
         .library=${this.library}
-        ><span class="glyph" aria-hidden="true"><slot name="icon">${named ? nothing : helpIcon()}</slot></span></lr-icon-button
+        ><span class="glyph" aria-hidden="true" inert><slot name="icon">${named ? nothing : helpIcon()}</slot></span></lr-icon-button
       ><slot></slot
     ></lr-popover>`;
   }

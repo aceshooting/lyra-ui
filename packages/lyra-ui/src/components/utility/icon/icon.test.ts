@@ -7,6 +7,7 @@ import { LyraIcon } from '../../lr-icon.js';
 import {
   getIconLibrary,
   registerIconLibrary,
+  setDefaultIconFamily,
   subscribeIconLibrary,
   unregisterIconLibrary,
 } from './icon-library.js';
@@ -1807,6 +1808,161 @@ it('keeps native SVG text and its updates when cloning caller-supplied custom gl
   expect(copy.getAttribute('x')).to.equal('2');
   text.textContent = '43';
   await waitUntil(() => el.shadowRoot!.querySelector('svg > g > text')?.textContent === '43');
+  (text.firstChild as Text).data = '44';
+  await waitUntil(() => el.shadowRoot!.querySelector('svg > g > text')?.textContent === '44');
   expect(el.shadowRoot!.querySelector('.semantic-owner')?.getAttribute('aria-label')).to.equal('Count');
   await expect(el).to.be.accessible();
+});
+
+describe('lr-icon naming, cloning and resolution hardening', () => {
+  afterEach(() => {
+    __clearIconResourceCacheForTesting();
+    unregisterIconLibrary('hardening-lib');
+    setDefaultIconFamily('', '');
+  });
+
+  it('treats inherited object keys as unknown built-in names', async () => {
+    for (const name of ['constructor', 'toString', '__proto__']) {
+      const el = await fixture<LyraIcon>(html`<lr-icon name=${name}></lr-icon>`);
+      expect(partCount(el, 'svg path'), name).to.equal(0);
+      expect(partCount(el, 'slot'), name).to.equal(1);
+    }
+  });
+
+  it('never names the semantic owner with blank text and keeps the empty aria-label opt-out', async () => {
+    const el = await fixture<LyraIcon>(html`<lr-icon name="search" label="   "></lr-icon>`);
+    const owner = (): Element => el.shadowRoot!.querySelector('.semantic-owner')!;
+    expect([owner().getAttribute('role'), owner().getAttribute('aria-hidden')]).to.deep.equal([null, 'true']);
+    el.label = ' Search ';
+    el.setAttribute('aria-label', '   ');
+    await el.updateComplete;
+    expect([owner().getAttribute('role'), owner().getAttribute('aria-label')]).to.deep.equal(['img', 'Search']);
+    await expect(el).to.be.accessible();
+    el.setAttribute('aria-label', '');
+    await el.updateComplete;
+    expect([owner().getAttribute('role'), owner().getAttribute('aria-hidden')]).to.deep.equal([null, 'true']);
+  });
+
+  it('keeps cloned geometry unfocusable, honours a mixed-case xlink:href and reuses clones across unrelated updates', async () => {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const el = await fixture<LyraIcon>(html`<lr-icon></lr-icon>`);
+    const circle = document.createElementNS(namespace, 'circle');
+    circle.setAttribute('r', '4');
+    const use = document.createElementNS(namespace, 'use');
+    use.setAttribute('XLink:Href', '#dot');
+    el.append(circle, use);
+    await waitUntil(() => partCount(el, 'svg > circle') === 1 && partCount(el, 'svg > use') === 1);
+    circle.setAttribute('tabindex', '0');
+    circle.setAttribute('autofocus', '');
+    await waitUntil(() => el.shadowRoot!.querySelector('svg > circle')?.getAttribute('r') === '4');
+    await aTimeout(0);
+    const copy = el.shadowRoot!.querySelector('svg > circle')!;
+    expect([copy.hasAttribute('tabindex'), copy.hasAttribute('autofocus')]).to.deep.equal([false, false]);
+    expect(el.shadowRoot!.querySelector('svg > use')!.getAttribute('href')).to.equal('#dot');
+    el.label = 'Dot';
+    el.rotate = 90;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('svg > circle') === copy).to.equal(true);
+  });
+
+  it('re-resolves on a default style change only the icons that read the default', async () => {
+    const seen: string[] = [];
+    registerIconLibrary('hardening-lib', {
+      resolver: (name, family, variant) => {
+        seen.push(`${name}|${family}|${variant}`);
+        return '';
+      },
+    });
+    const restore = stubFetch(() => Promise.resolve(svgResponse(CIRCLE_SVG)));
+    try {
+      const direct = await fixture<LyraIcon>(html`<lr-icon src="https://icons.test/default-style.svg"></lr-icon>`);
+      await waitUntil(() => partCount(direct, '[part="svg"] circle') === 1);
+      let loads = 0;
+      direct.addEventListener('lr-load', () => loads++);
+      await fixture(html`<div>
+        <lr-icon library="hardening-lib" name="own" family="f" variant="v"></lr-icon>
+        <lr-icon library="hardening-lib" name="inherits" family="f"></lr-icon>
+      </div>`);
+      await waitUntil(() => seen.length === 2);
+      seen.length = 0;
+      setDefaultIconFamily('', 'bold');
+      await waitUntil(() => seen.length >= 1);
+      await aTimeout(10);
+      expect(seen).to.deep.equal(['inherits|f|bold']);
+      expect(loads).to.equal(0);
+      expect(partCount(direct, '[part="svg"] circle')).to.equal(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('does not resolve an icon that another library listener detached during the same notification', async () => {
+    const seen: string[] = [];
+    let detach: Element | undefined;
+    const resolver = (name: string): string => {
+      seen.push(name);
+      if (name === 'first') detach?.remove();
+      return '';
+    };
+    registerIconLibrary('hardening-lib', { resolver });
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-icon library="hardening-lib" name="first"></lr-icon>
+      <lr-icon library="hardening-lib" name="second"></lr-icon>
+    </div>`);
+    await waitUntil(() => seen.length === 2);
+    seen.length = 0;
+    detach = wrapper.querySelectorAll('lr-icon')[1];
+    registerIconLibrary('hardening-lib', { resolver });
+    await aTimeout(0);
+    expect(seen).to.deep.equal(['first']);
+  });
+
+  it('sanitizes identical bundled markup once while each icon mutates its own copy', async () => {
+    let sanitized = 0;
+    clearIconSanitizerCache();
+    __setDompurifyImporterForTesting(async () => {
+      const purify = (await import('dompurify')).default as unknown as { sanitize(raw: string, config?: unknown): unknown };
+      return { sanitize: (raw: string, config?: unknown) => { sanitized++; return purify.sanitize(raw, config); } };
+    });
+    let mutations = 0;
+    registerIconLibrary('hardening-lib', {
+      inlineSvg: true,
+      resolver: () => RECT_SVG,
+      mutator: (node) => node.setAttribute('data-copy', String(++mutations)),
+    });
+    try {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-icon library="hardening-lib" name="a"></lr-icon>
+        <lr-icon library="hardening-lib" name="b"></lr-icon>
+      </div>`);
+      const icons = [...wrapper.querySelectorAll<LyraIcon>('lr-icon')];
+      await waitUntil(() => icons.every((icon) => partCount(icon, '[part="svg"] rect') === 1));
+      expect(sanitized).to.equal(1);
+      expect(icons.map((icon) => icon.shadowRoot!.querySelector('[part="svg"]')!.getAttribute('data-copy')).sort())
+        .to.deep.equal(['1', '2']);
+    } finally {
+      __setDompurifyImporterForTesting(undefined);
+      clearIconSanitizerCache();
+    }
+  });
+
+  it('paints an unfilled sprite symbol with the text color', async () => {
+    registerIconLibrary('hardening-lib', { resolver: (name) => `/package.json#${name}`, spriteSheet: true });
+    const el = await fixture<LyraIcon>(html`<lr-icon library="hardening-lib" name="star" style="color: rgb(1, 2, 3)"></lr-icon>`);
+    await waitUntil(() => partCount(el, 'use') === 1);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="svg"]')!).fill).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('sizes the auto canvas from --lr-icon-size and gives only the 3D flips depth', async () => {
+    const auto = await fixture<LyraIcon>(html`<lr-icon name="search" canvas="auto" style="--lr-icon-size: 40px"></lr-icon>`);
+    const box = auto.getBoundingClientRect();
+    expect([Math.round(box.width), Math.round(box.height)]).to.deep.equal([40, 40]);
+    const spin = await fixture<LyraIcon>(html`<lr-icon name="search" animation="spin"></lr-icon>`);
+    const flip = await fixture<LyraIcon>(html`<lr-icon name="search" animation="flip"></lr-icon>`);
+    const depth = (el: LyraIcon): string[] =>
+      [getComputedStyle(el).perspective, getComputedStyle(el.shadowRoot!.querySelector('.semantic-owner')!).perspective];
+    expect(depth(spin)).to.deep.equal(['none', 'none']);
+    expect(depth(flip)[0]).to.equal('none');
+    expect(depth(flip)[1]).to.not.equal('none');
+  });
 });

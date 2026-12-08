@@ -864,3 +864,32 @@ describe('streaming XML complexity inspector', () => {
     }
   });
 });
+
+describe('ZIP64 extra-field bounds', () => {
+  it('reads ZIP64 size slots only from the ZIP64 field itself, not from a following extra field', async () => {
+    const entry = await zipEntry('document.xml', '<root/>');
+    const sizes = new Uint8Array(8);
+    new DataView(sizes.buffer).setUint32(0, entry.uncompressedSize, true);
+    const timestamp = new Uint8Array([1, 0x78, 0x56, 0x34, 0x12]);
+    const extra = concatBytes(extraField(0x0001, sizes), extraField(0x5455, timestamp));
+    const emptyZip64 = concatBytes(extraField(0x0001, new Uint8Array(0)), extraField(0x5455, timestamp));
+    for (const fields of [extra, emptyZip64]) {
+      const local = localRecord(entry, { extra: fields });
+      const central = centralRecord(entry, 0, { extra: fields });
+      const source = toArrayBuffer(concatBytes(
+        local,
+        central,
+        endRecord({ records: 1, directorySize: central.length, directoryOffset: local.length }),
+      ));
+      const names: string[] = [];
+      await assertZipArchiveWithinLimits(source, {
+        ...options,
+        createInspector: (parsed) => {
+          names.push(parsed.name);
+          return { write: () => {}, close: () => {} };
+        },
+      });
+      expect(names).to.deep.equal(['document.xml']);
+    }
+  });
+});

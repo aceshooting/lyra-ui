@@ -2,7 +2,8 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { promoteToTopLayer, releaseTopLayer } from '../../../internal/top-layer-escape.js';
@@ -98,7 +99,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
    * A selector list. Matching elements, and everything in their composed subtrees, are ignored by
    * hit testing and keyboard navigation. Invalid selectors exclude nothing.
    */
-  @property() exclude = '';
+  @property({ converter: declaredDefaultConverter('') }) exclude = '';
 
   @state() private highlighted: Element | null = null;
   @state() private rect: DOMRectReadOnly | null = null;
@@ -107,6 +108,8 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   private overlay?: OverlayHandle;
   private readonly announcements = new AnnouncementSinkController(this);
   private pressed = false;
+  /** The highlighted element's description, computed once per highlight rather than per frame. */
+  private highlightedLabel = '';
 
   /** The element currently highlighted, or `null`. */
   get highlightedElement(): Element | null {
@@ -115,11 +118,16 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.active) this.startSession(false);
+    if (!this.active) return;
+    this.startSession(false);
+    // Removal auto-hid the layer and released its promotion; promote it again on the next render.
+    if (this.hasUpdated) this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     this.stopSession();
+    const layer = this.layer;
+    if (layer) releaseTopLayer(layer);
     super.disconnectedCallback();
   }
 
@@ -134,13 +142,18 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
       if (this.active) this.startSession(this.hasUpdated);
       else this.stopSession();
     }
+    if (changed.has('exclude') && this.highlighted && this.isExcluded(this.highlighted)) {
+      this.highlighted = null;
+      this.highlightedLabel = '';
+      this.rect = null;
+    }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     const layer = this.layer;
     if (!layer) return;
-    if (this.active) promoteToTopLayer(layer, this);
+    if (this.active) promoteToTopLayer(layer);
     else releaseTopLayer(layer);
   }
 
@@ -150,7 +163,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   /** Whether `element` is the picker itself, its UI, or matches `exclude`, through composed ancestry. */
   private readonly isExcluded = (element: Element): boolean => {
-    const key = this.exclude.trim();
+    const key = typeof this.exclude === 'string' ? this.exclude.trim() : '';
     for (let current: Element | null = element; current; current = composedParentElement(current)) {
       if (current === this) return true;
       if (key && this.matchesExclude(current, key)) return true;
@@ -180,11 +193,11 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     const view = doc.defaultView;
     view?.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true, signal: session.signal });
     view?.addEventListener('resize', this.onViewportChange, { passive: true, signal: session.signal });
-    this.overlay = activateOverlay({
+    // A press released outside this window never reaches the document; leaving the window ends it.
+    view?.addEventListener('blur', this.onWindowBlur, { signal: session.signal });
+    this.overlay = activateNonmodalOverlay({
       host: this,
       panel: () => this.layer,
-      modal: false,
-      trapFocus: false,
       onEscape: () => this.cancelPicking(),
     });
     if (announceActivation) this.announcements.announcePolite(this.localize('elementPickerActive'));
@@ -198,6 +211,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     this.overlay = undefined;
     this.pressed = false;
     this.highlighted = null;
+    this.highlightedLabel = '';
     this.rect = null;
   }
 
@@ -213,8 +227,10 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (element === this.highlighted) return;
     this.highlighted = element;
     this.rect = element ? element.getBoundingClientRect() : null;
+    this.highlightedLabel = '';
     if (!element || !this.rect) return;
     const label = describePickedElement(element);
+    this.highlightedLabel = label;
     if (source === 'keyboard') this.announce(label);
     this.emit('lr-element-hover', { element, rect: this.rect, label });
   }
@@ -243,7 +259,11 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     event.stopPropagation();
     this.pressed = false;
     const element = this.hitAt(event.clientX, event.clientY) ?? this.highlighted;
-    if (element) this.pick(element);
+    if (element?.isConnected) this.pick(element);
+  };
+
+  private readonly onWindowBlur = (): void => {
+    this.pressed = false;
   };
 
   private readonly onViewportChange = (): void => {
@@ -259,6 +279,8 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
+    // A keyboard activation is not the release of an earlier pointer press: its click is the page's.
+    if (key === 'Enter' || key === ' ') this.pressed = false;
     if (key === 'Enter') {
       const element = this.highlighted;
       if (!element) return;
@@ -298,7 +320,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
       candidate = composedParentElement(candidate);
     }
     if (!candidate || candidate === doc.documentElement) candidate = doc.body;
-    return candidate && hasLayoutBox(candidate) ? candidate : null;
+    return candidate && !this.isExcluded(candidate) && hasLayoutBox(candidate) ? candidate : null;
   }
 
   private pick(element: Element): void {
@@ -330,6 +352,11 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     const end = viewportInline - start - rect.width;
     const alignEnd = end < start;
     const above = rect.bottom + TOOLTIP_FLIP_MARGIN > viewportBlock && rect.top > TOOLTIP_FLIP_MARGIN;
+    // A target spanning (or outside) the viewport keeps its tooltip on screen: below placement is
+    // clamped into the viewport's block range, and above placement never starts past its end.
+    const blockStart = above
+      ? Math.min(rect.top, viewportBlock)
+      : Math.min(Math.max(rect.bottom, 0), Math.max(0, viewportBlock - TOOLTIP_FLIP_MARGIN));
     const px = (value: number): string => `${Math.round(value * 100) / 100}px`;
     return {
       outline: {
@@ -339,7 +366,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
         'block-size': px(rect.height),
       },
       tooltip: {
-        'inset-block-start': px(above ? rect.top : rect.bottom),
+        'inset-block-start': px(blockStart),
         [alignEnd ? 'inset-inline-end' : 'inset-inline-start']: px(Math.max(0, alignEnd ? end : start)),
       },
       above,
@@ -348,7 +375,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   override render(): TemplateResult {
     const geometry = this.active && this.highlighted ? this.geometry() : null;
-    const label = geometry && this.highlighted ? describePickedElement(this.highlighted) : '';
+    const label = geometry ? this.highlightedLabel : '';
     return html`<div class="layer" ?hidden=${!this.active}>${geometry
       ? html`<div part="outline" aria-hidden="true" style=${styleMap(geometry.outline)}></div><div
             part="tooltip"

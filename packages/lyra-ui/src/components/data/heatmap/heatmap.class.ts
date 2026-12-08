@@ -1,8 +1,7 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { parseIsoDate as parseIsoDateParts } from '../../../internal/calendar-date.js';
 import { matrixRectangle } from './heatmap-matrix-source.js';
-import type { HeatmapMatrixSourceController } from './heatmap-matrix-source-controller.js';
-import type { HeatmapSourceHost } from './heatmap-source-view.js';
+import type { HeatmapMatrixSourceController, HeatmapSourceHost, HeatmapSourceMessages } from './heatmap-source-view.js';
 import type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile } from './heatmap-matrix-source.js';
 export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile, LyraHeatmapMatrixRangeSelectDetail } from './heatmap-matrix-source.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -83,7 +82,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_heatmapCalendarCellLabel, LYRA_DEFAULT_heatmapCalendarLabel, LYRA_DEFAULT_heatmapDecorationLimit, LYRA_DEFAULT_heatmapDefaultColLabel, LYRA_DEFAULT_heatmapDefaultRowLabel, LYRA_DEFAULT_heatmapInputLimit, LYRA_DEFAULT_heatmapMatrixCellLabel, LYRA_DEFAULT_heatmapMatrixLabel, LYRA_DEFAULT_heatmapNoDataValue, LYRA_DEFAULT_heatmapProjectionLimit, LYRA_DEFAULT_heatmapSelectedCellLabel, LYRA_DEFAULT_heatmapSelectedCount, LYRA_DEFAULT_heatmapSourceError, LYRA_DEFAULT_heatmapSourceExactWindow, LYRA_DEFAULT_heatmapSourceKeyboardHelp, LYRA_DEFAULT_heatmapSourceMax, LYRA_DEFAULT_heatmapSourceMean, LYRA_DEFAULT_heatmapSourceMin, LYRA_DEFAULT_heatmapSourceRangeLabel, LYRA_DEFAULT_heatmapSourceSummary, LYRA_DEFAULT_heatmapValueLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
@@ -359,7 +358,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     heatmapSourceSummary: LYRA_DEFAULT_heatmapSourceSummary,
     heatmapValueLabel: LYRA_DEFAULT_heatmapValueLabel,
     loading: LYRA_DEFAULT_loading,
-    noData: LYRA_DEFAULT_noData,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -426,24 +424,38 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return super.scheduleUpdate();
   }
 
-  private async loadMatrixSourceAndScheduleUpdate(): Promise<unknown> {
+  // @renderController HeatmapMatrixSourceController
+  private loadSourceView(): Promise<typeof import('./heatmap-source-view.js')> {
+    return import('./heatmap-source-view.js');
+  }
+
+  private createMatrixController(
+    Controller: typeof HeatmapMatrixSourceController,
+  ): HeatmapMatrixSourceController {
+    return new Controller(
+      this,
+      () => { this.sourceResult++; },
+      () => this.effectiveLocale,
+    );
+  }
+
+  private loadMatrixSourceAndScheduleUpdate(): Promise<unknown> {
     this.sourceModuleFailed = false;
-    try {
-      const mod = this.sourceView ?? await import('./heatmap-source-view.js');
-      this.sourceView = mod;
-      if (this.isConnected && this.matrixSource && !this.matrixController) {
-        this.matrixController = new mod.HeatmapMatrixSourceController(
-          this,
-          () => { this.sourceResult++; },
-          () => this.effectiveLocale,
-        );
-      }
-    } catch {
-      if (this.isConnected && this.matrixSource) {
-        this.sourceModuleFailed = true;
-      }
-    }
-    return super.scheduleUpdate();
+    return this.loadSourceView().then(
+      ({ HeatmapMatrixSourceController, ...rest }) => {
+        this.sourceView = { HeatmapMatrixSourceController, ...rest };
+        if (this.isConnected && this.matrixSource && !this.matrixController) {
+          this.matrixController = this.createMatrixController(HeatmapMatrixSourceController);
+        }
+        return super.scheduleUpdate();
+      },
+      () => {
+        if (this.isConnected && this.matrixSource) {
+          this.sourceModuleFailed = true;
+        }
+        return super.scheduleUpdate();
+      },
+    );
   }
 
   /** Focus an exact source coordinate without selecting it. Pans an explicit viewport when needed. */
@@ -2287,6 +2299,21 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private formatNumericValue(value: number): string {
     return formatCallerChartValue(this.valueFormatter, value, this.effectiveLocale);
   }
+
+  private readonly sourceMessages: HeatmapSourceMessages = {
+    reducerLabel: () =>
+      this.localize(
+        this.matrixReducer === 'min'
+          ? 'heatmapSourceMin'
+          : this.matrixReducer === 'max'
+            ? 'heatmapSourceMax'
+            : 'heatmapSourceMean',
+      ),
+    rangeLabel: values => this.localize('heatmapSourceRangeLabel', undefined, values),
+    summary: values => this.localize('heatmapSourceSummary', undefined, values),
+    exactWindow: values => this.localize('heatmapSourceExactWindow', undefined, values),
+    keyboardHelp: () => this.localize('heatmapSourceKeyboardHelp'),
+  };
 
   // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
   // whichever internal element currently owns the role (`[part="canvas"]`'s `role="application"`,
@@ -5255,7 +5282,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const label = (axis === 'row' ? this.matrixRowLabels : this.matrixColLabels)[index] ||
         this.localize(axis === 'row' ? 'heatmapDefaultRowLabel' : 'heatmapDefaultColLabel', undefined, { n: this.formatLocaleNumber(index + 1) });
       return html`<button
-        part=${pressed ? `${axis}-label ${axis}-label-pressed` : `${axis}-label`}
+        part=${axis === 'row'
+          ? (pressed ? 'row-label row-label-pressed' : 'row-label')
+          : (pressed ? 'col-label col-label-pressed' : 'col-label')}
         class="axis-target"
         type="button"
         data-axis=${axis}
@@ -5358,7 +5387,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         return html`<div part="base"><p part="source-error">${this.localize('heatmapSourceError')}</p></div>`;
       }
       return this.matrixController && this.sourceView
-        ? this.sourceView.renderSource(this as unknown as HeatmapSourceHost)
+        ? this.sourceView.renderSource(this as unknown as HeatmapSourceHost, this.sourceMessages)
         : html`<div part="source-status">${this.localize('loading')}</div>`;
     }
     const range = this.cachedValueRange;

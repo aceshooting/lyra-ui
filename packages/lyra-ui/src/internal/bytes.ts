@@ -65,7 +65,11 @@ export function byteFormat(
   let index = byteUnitIndex(value, step, ladder.length);
   if (index < ladder.length - 1) {
     const factor = 10 ** fractionDigits;
-    const rounded = Math.round(Math.abs(value / step ** index) * factor) / factor;
+    const scaled = Math.abs(value / step ** index);
+    // A product past the float range would round to Infinity and falsely promote the rung; at that
+    // magnitude the fraction digits cannot change the comparison, so the scaled amount decides.
+    const product = scaled * factor;
+    const rounded = Number.isFinite(product) ? Math.round(product) / factor : scaled;
     if (rounded >= step) index += 1;
   }
   return {
@@ -122,15 +126,20 @@ function formatIecAmount(locale: string, amount: number | string, result: ByteFo
   );
   const parts = (getNumberFormat(locale, options) as unknown as PartsFormat).formatToParts(amount);
   if (!per) return parts.map(part => part.type === 'unit' ? label : part.value).join('');
-  // CLDR may abbreviate a compound's numerator differently from the standalone unit.
-  const numerators = [options.unitDisplay, 'short', 'narrow', 'long'].map(style => {
-    const format = getNumberFormat(locale, { ...options, unit: numerator, unitDisplay: style as LyraFormatDisplay });
+  // CLDR may abbreviate a compound's numerator differently from the standalone unit. The requested
+  // display usually matches, so the other styles are formatted only when it does not.
+  const styles = [...new Set<LyraFormatDisplay>([options.unitDisplay as LyraFormatDisplay, 'short', 'narrow', 'long'])];
+  const numeratorText = (style: LyraFormatDisplay): string | undefined => {
+    const format = getNumberFormat(locale, { ...options, unit: numerator, unitDisplay: style });
     return (format as unknown as PartsFormat).formatToParts(amount).find(part => part.type === 'unit')?.value;
-  });
+  };
   return parts.map(part => {
     if (part.type !== 'unit') return part.value;
-    const match = numerators.find(unit => unit && part.value.includes(unit));
-    return match ? part.value.replace(match, () => label) : label + '/' + unitText(locale, per, 'narrow');
+    for (const style of styles) {
+      const unit = numeratorText(style);
+      if (unit && part.value.includes(unit)) return part.value.replace(unit, () => label);
+    }
+    return label + '/' + unitText(locale, per, 'narrow');
   }).join('');
 }
 
@@ -141,13 +150,21 @@ export function formatByteAmount(locale: string | undefined, amount: number | st
   const language = resolveActiveOrExplicitLocale(locale);
   if (result.iec) return formatIecAmount(resolveIntlLocale(language), amount, result, formatUnitLabel);
   const formatter = getNumberFormat(language, result.options);
+  const [numerator = '', per] = String(result.options.unit).split('-per-');
   const symbol = result.index === 0 && result.options.unitDisplay === 'short' &&
-    (result.options.unit === 'byte' || result.options.unit === 'bit')
-    ? baseUnitSymbol(formatter, String(result.options.unit))
+    (numerator === 'byte' || numerator === 'bit')
+    ? baseUnitSymbol(formatter, numerator)
     : '';
   if (!symbol) return formatter.format(amount as number);
+  // A rate swaps only its numerator (`20 B/s` beside `1.5 kB/s`); a compound whose numerator is
+  // not the standalone short wording keeps Intl's text.
+  const word = per ? unitText(formatter.resolvedOptions().locale, numerator, 'short') : '';
   return (formatter as unknown as PartsFormat).formatToParts(amount)
-    .map((part) => (part.type === 'unit' ? symbol : part.value))
+    .map((part) => {
+      if (part.type !== 'unit') return part.value;
+      if (!per) return symbol;
+      return word && part.value.includes(word) ? part.value.replace(word, () => symbol) : part.value;
+    })
     .join('');
 }
 

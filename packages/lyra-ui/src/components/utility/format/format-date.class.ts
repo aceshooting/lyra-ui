@@ -1,11 +1,14 @@
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { bdi } from '../../../internal/bidi.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
+import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './format.styles.js';
-import { formatDate as formatDateValue } from '../../../utilities/format.js';
 import {
   dateTimeFormatOptions,
   dateSourceConverter,
+  formatWithFallbacks,
   resolveDateSource,
   type LyraFormatDateHour,
   type LyraFormatDateMonth,
@@ -71,31 +74,21 @@ export class LyraFormatDate extends LyraElement {
 
   override render(): TemplateResult {
     const value = resolveDateSource(this.date);
+    if (!value) return html`<slot></slot>`;
     const options = dateTimeFormatOptions(this);
-    let text = '';
-    if (value) {
-      try {
-        text = formatDateValue(value, this.effectiveLocale || undefined, options) ?? '';
-      } catch {
-        const localOptions = { ...options };
-        delete localOptions.timeZone;
-        try {
-          text = formatDateValue(value, this.effectiveLocale || undefined, localOptions) ?? '';
-        } catch {
-          const safeOptions: Intl.DateTimeFormatOptions = {};
-          try {
-            // Invalid formatting options must not silently erase an otherwise-valid locale.
-            text = formatDateValue(value, this.effectiveLocale || undefined, safeOptions) ?? '';
-          } catch {
-            // Only a malformed locale itself reaches this final runtime-locale fallback.
-            text = formatDateValue(value, undefined, safeOptions) ?? '';
-          }
-        }
-      }
+    const attempts: Intl.DateTimeFormatOptions[] = [options];
+    if (options.timeZone !== undefined) {
+      // A rejected zone falls back to local time before any other option is discarded.
+      const local = { ...options };
+      delete local.timeZone;
+      attempts.push(local);
     }
-    return text && value
-      ? html`<time datetime=${value.toISOString()}>${text}</time>`
-      : html`<slot></slot>`;
+    // Rejected options must not silently erase an otherwise-valid locale.
+    attempts.push({});
+    const text = formatWithFallbacks(this.effectiveLocale, attempts, (locale, attempt) =>
+      getDateTimeFormat(resolveActiveOrExplicitLocale(locale), attempt).format(value),
+    );
+    return text ? html`<time datetime=${value.toISOString()}>${bdi(text)}</time>` : html`<slot></slot>`;
   }
 }
 declare global {

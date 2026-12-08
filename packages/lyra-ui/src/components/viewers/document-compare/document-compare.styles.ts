@@ -72,6 +72,8 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     text-transform: uppercase;
     letter-spacing: var(--lr-size-0-02em);
+    /* A long unbreakable file name wraps instead of being clipped by the pane's hidden x-overflow. */
+    overflow-wrap: anywhere;
   }
 
   [part="pane-empty"] {

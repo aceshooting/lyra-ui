@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { createPreviewDisclosure } from '../../../internal/preview-disclosure-controller.js';
 import { nextId } from '../../../internal/a11y.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -52,8 +52,9 @@ const STATUS_MESSAGE_KEY: Record<CitationBadgeStatus, string | null> = {
 };
 
 // A short grace period before the popover actually hides on pointer-leave/
-// focus-out, so moving the mouse from the badge into the popover itself (to
-// select/copy its text) doesn't make it vanish mid-move. Cancelled outright
+// focus-out, so moving the pointer from the badge onto the popover to keep
+// reading it doesn't make it vanish mid-move (the panel is inert, so its text
+// is for reading, not selecting). Cancelled outright
 // if hover or keyboard focus returns before it fires. No delay on Escape or explicit
 // keyboard blur — those are intentional dismissals, not transient pointer
 // travel, so they close immediately.
@@ -235,36 +236,39 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     return this.slotPresence.has();
   }
 
-  private get accessibleLabel(): string {
-    const index = getNumberFormat(this.effectiveLocale).format(this.index);
+  private accessibleLabel(index: string): string {
     if (this.label) {
       return this.localize('citationWithCustomLabel', undefined, {
         index,
         label: this.label,
       });
     }
-    const key = STATUS_MESSAGE_KEY[this.status];
-    const statusText = key ? this.localize(key) : '';
-    const citationLabel = this.localize('citation', undefined, { index });
-    return statusText
+    // An own-key lookup: an arbitrary runtime status (`toString`, `constructor`) must not resolve
+    // to an inherited Object.prototype member and reach localize() as a message key.
+    const key = Object.hasOwn(STATUS_MESSAGE_KEY, this.status)
+      ? STATUS_MESSAGE_KEY[this.status]
+      : null;
+    return key
       ? this.localize('citationWithStatus', undefined, {
           index,
-          status: statusText,
+          status: this.localize(key),
         })
-      : citationLabel;
+      : this.localize('citation', undefined, { index });
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    // Suppress the native click because Space opens the source without activating the badge.
-    if (e.key === ' ' && !shouldIgnoreActivationKey(e) && e.target === this.buttonEl) {
-      e.preventDefault();
-      this.emitOpen();
-    }
+    if (e.key !== ' ' || shouldIgnoreNavigationKey(e) || e.target !== this.buttonEl) return;
+    // Suppress the native click because Space opens the source without activating the badge. A
+    // held Space's auto-repeats are suppressed too, or the button would click on key-up; only the
+    // first press opens.
+    e.preventDefault();
+    if (!isRepeatedActivationKey(e)) this.emitOpen();
   };
 
+  // Removing the `source-id` attribute makes Lit write `null`; event details keep their string type.
   private onClick = (): void => {
     this.emit('lr-citation-activate', {
-      sourceId: this.sourceId,
+      sourceId: this.sourceId ?? '',
       index: this.index,
     });
   };
@@ -275,7 +279,7 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
 
   private emitOpen(): void {
     this.emit('lr-citation-open', {
-      sourceId: this.sourceId,
+      sourceId: this.sourceId ?? '',
       index: this.index,
       href: this.href || undefined,
     });
@@ -297,8 +301,8 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
         <button
           part="base"
           type="button"
-          tabindex=${this.rovingTabIndex ?? 0}
-          aria-label=${this.accessibleLabel}
+          tabindex=${this.rovingTabIndex == null ? 0 : finiteInteger(this.rovingTabIndex, 0)}
+          aria-label=${this.accessibleLabel(formattedIndex)}
           aria-describedby=${this.hasPreviewSlot ? this.popoverId : nothing}
           @click=${this.onClick}
           @dblclick=${this.onDblClick}

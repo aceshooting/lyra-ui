@@ -214,6 +214,33 @@ describe('intersection observer option and lifecycle edges', () => {
     expect(latestObserver().thresholds).to.deep.equal([0]);
   });
 
+  it('treats a bare # root as the viewport and equivalent scalar/string/array thresholds as unchanged', async () => {
+    const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer root="#" threshold="0"><div>Target</div></lr-intersection-observer>`);
+    await aTimeout(0);
+    expect(latestObserver().root === null).to.equal(true);
+    expect(latestObserver().observed.length).to.equal(1);
+    const count = BoundaryObserver.instances.length;
+    wrapper.threshold = 0;
+    await wrapper.updateComplete;
+    wrapper.threshold = [0];
+    await wrapper.updateComplete;
+    await aTimeout(0);
+    expect(BoundaryObserver.instances.length).to.equal(count);
+  });
+
+  it('removes applied intersect-class tokens from a consumed once target when the class option changes', async () => {
+    const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer once intersect-class="seen"><div>Target</div></lr-intersection-observer>`);
+    await aTimeout(0);
+    const observer = latestObserver();
+    const target = wrapper.firstElementChild!;
+    observer.callback([entry(target)], observer);
+    expect(target.classList.contains('seen')).to.equal(true);
+    wrapper.intersectClass = 'other';
+    await wrapper.updateComplete;
+    await aTimeout(0);
+    expect(target.classList.contains('seen')).to.equal(false);
+  });
+
   it('ignores a callback delivered to an observer retired by disconnection', async () => {
     const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer><div>Target</div></lr-intersection-observer>`);
     await aTimeout(0);

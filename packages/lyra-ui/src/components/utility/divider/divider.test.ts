@@ -159,6 +159,31 @@ describe('label', () => {
   it('normalizes an unsupported label-placement to center', async () => {
     const el = await fixture<LyraDivider>(html`<lr-divider label-placement="nope">Or</lr-divider>`);
     expect(el.labelPlacement).to.equal('center');
+    expect(el.getAttribute('label-placement')).to.equal('center');
+    (el as unknown as { labelPlacement: string }).labelPlacement = 'diagonal';
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('center');
+    expect(el.getAttribute('label-placement')).to.equal('center');
+  });
+
+  it('names the separator from visible default-slot text and follows later text edits', async () => {
+    const el = await fixture<LyraDivider>(html`<lr-divider>  Or
+      else<span hidden>hidden</span><span aria-hidden="true">decor</span><span slot="other">foreign</span></lr-divider>`);
+    const name = () => el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label');
+    expect(name()).to.equal('Or else');
+    el.firstChild!.textContent = 'And';
+    await waitUntil(() => name() === 'And', 'edited label text renames the separator');
+  });
+
+  it('wraps a long unbroken label inside a narrow container instead of overflowing it', async () => {
+    const row = await fixture<HTMLElement>(html`<div style="display:flex;inline-size:120px">
+      <lr-divider style="flex:1 1 auto">Supercalifragilisticexpialidocious</lr-divider>
+    </div>`);
+    const divider = row.querySelector('lr-divider')!;
+    const label = divider.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    const edge = row.getBoundingClientRect().right + 0.5;
+    expect(divider.getBoundingClientRect().right).to.be.at.most(edge);
+    expect(label.getBoundingClientRect().right).to.be.at.most(edge);
   });
 
   it('lays a vertical labeled divider out as a column', async () => {

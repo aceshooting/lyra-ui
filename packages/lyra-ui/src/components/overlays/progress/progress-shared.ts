@@ -15,7 +15,6 @@
 
 import {
   composedAccessibilityText,
-  composedAccessibleVisibleText,
   type ComposedAccessibilityTextOptions,
 } from '../../../internal/accessibility-visibility.js';
 
@@ -59,17 +58,32 @@ function primeVisibilityCascade(nodes: readonly Node[]): void {
   }
 }
 
-/** Collapses the accessible, visible text of `nodes` into one whitespace-normalized string. */
+/**
+ * Collapses the accessible, visible text of `nodes` into one whitespace-normalized string. One walk
+ * covers every root, so the node and character ceilings bound the whole label rather than each root.
+ */
 export function joinAccessibleVisibleText(
   nodes: Iterable<Node>,
   options?: ComposedAccessibilityTextOptions,
 ): string {
   const boundedRoots = Array.from(nodes).slice(0, 256);
+  if (boundedRoots.length === 0) return '';
   primeVisibilityCascade(boundedRoots);
-  const text = options
-    ? composedAccessibilityText(boundedRoots, options)
-    : boundedRoots.map(composedAccessibleVisibleText).join(' ');
-  return text.replace(/\s+/g, ' ').trim();
+  return composedAccessibilityText(boundedRoots, options).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The host's light-DOM children that the default or `label` slot would receive, for the probe that
+ * runs before the render root has slots to ask.
+ */
+export function progressLabelLightNodes(host: Element): Node[] {
+  // Lit's server DOM shim hands an element no child list at all.
+  const children = (host as { childNodes?: NodeListOf<ChildNode> }).childNodes;
+  return Array.from(children ?? []).filter((node) => {
+    if (node.nodeType !== 1) return true;
+    const slotName = (node as Element).getAttribute('slot') ?? '';
+    return slotName === '' || slotName === 'label';
+  });
 }
 
 /**
@@ -77,17 +91,17 @@ export function joinAccessibleVisibleText(
  *
  * A host `aria-label` wins by attribute *presence*, so an explicitly empty value stays empty rather
  * than reviving a fallback. Otherwise: the mapped `label` property, then the visible slotted label
- * text, then the localized default the caller passes in (never a literal
- * string here -- the caller resolves it through `localize()` so `registerLyraLocale()` keeps
- * working).
+ * text, then the localized default the caller resolves (never a literal string here -- the caller
+ * resolves it through `localize()` so `registerLyraLocale()` keeps working), only when needed.
  */
 export function resolveProgressLabel(parts: {
   /** The host `aria-label` attribute's value, `null` while it is absent. */
   hostAriaLabel: string | null;
   label: string;
   visibleText: string;
-  localizedFallback: string;
+  /** Read only when no other source names the role. */
+  localizedFallback: () => string;
 }): string {
   if (parts.hostAriaLabel !== null) return parts.hostAriaLabel;
-  return parts.label || parts.visibleText || parts.localizedFallback;
+  return parts.label || parts.visibleText || parts.localizedFallback();
 }

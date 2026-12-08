@@ -7,7 +7,8 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isNonBlankIdentity, firstByRetrievalIdentity } from '../retrieval-identity.js';
+import { isNonBlankIdentity } from '../retrieval-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { normalizeSize, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -39,6 +40,9 @@ export interface LyraCommunityCardEventMap {
   'lr-drill': CustomEvent<{ communityId: string }>;
   'lr-entity-select': CustomEvent<{ entityId: string }>;
 }
+
+/** Member identity reader, hoisted so the memoized first-wins projection is reused per snapshot. */
+const memberId = (member: LyraEntity): unknown => member?.id;
 
 /** Whether a `size` sits on the dense tier uses for dense rendering. */
 function isDenseSize(size: LyraSize): boolean {
@@ -96,7 +100,10 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['members']);
+  protected static override readonly ownedCollectionProperties = Object.freeze([
+    'community',
+    'members',
+  ]);
 
   static override styles = [LyraElement.styles, styles];
 
@@ -158,11 +165,8 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
       </div>`;
     }
     const community = this.community;
-    const members = firstByRetrievalIdentity(
-      this.members,
-      (member) => member?.id
-    );
-    const titleText = community.label || this.localize('untitledCommunity');
+    const members = firstByIdentityMemo(this.members, memberId);
+    const titleText = isNonBlankIdentity(community.label) ? community.label : this.localize('untitledCommunity');
     const suppliedMemberCount = community.memberCount;
     const memberCount = Math.max(
       members.length,
@@ -177,13 +181,10 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
 
-    return html`
-      <div part="base">
+    return html`<div part="base">
         <div part="header">
           <span part="title" role=${titleLevel ? 'heading' : nothing} aria-level=${titleLevel ?? nothing}
-            ><button type="button" @click=${this.onDrill}>
-              ${titleText}
-            </button></span
+            ><button type="button" @click=${this.onDrill}>${titleText}</button></span
           >
           <span part="member-count"
             >${this.localize('communityMemberCount', undefined, {
@@ -202,7 +203,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
             >
           </div>
         </div>
-        ${!this.dense && community.summary
+        ${!this.dense && isNonBlankIdentity(community.summary)
           ? html`<p part="summary">${community.summary}</p>`
           : nothing}
         ${!this.dense
@@ -213,7 +214,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
                   type="button"
                   @click=${() => this.emit('lr-entity-select', { entityId: m.id })}
                 >
-                  <lr-chip>${m.label || m.id}</lr-chip>
+                  <lr-chip>${isNonBlankIdentity(m.label) ? m.label : m.id}</lr-chip>
                 </button>`
               )}
               ${overflowCount > 0
@@ -231,8 +232,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
                 : nothing}
             </div>`
           : nothing}
-      </div>
-    `;
+      </div>`;
   }
 }
 

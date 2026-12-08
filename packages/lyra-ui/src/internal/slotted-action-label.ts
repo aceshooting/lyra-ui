@@ -1,0 +1,107 @@
+import { composedAccessibilityText, isAccessibilitySubtreeExcluded } from './accessibility-visibility.js';
+import { isClosedDetailsBranchBounded, isShadowRootNode } from './dom-guards.js';
+
+const UNBOUNDED = (): boolean => true;
+
+/** The composed parent of a node: its parent element, or the host of the shadow root holding it. */
+function sourceParent(node: Node): Element | null {
+  if (node.parentElement) return node.parentElement;
+  const parent = node.parentNode;
+  return isShadowRootNode(parent) ? parent.host : null;
+}
+
+/**
+ * Whether label content forwarded into a host from outside it is still exposed where it lives:
+ * connected, outside every authored hidden/inert/`aria-hidden`/`display: none` branch and outside a
+ * closed `<details>` body. `cache` memoizes each composed ancestor's answer for one extraction, so
+ * sibling nodes sharing ancestors read each computed style once.
+ */
+export function isLabelSourceAvailable(node: Node, cache?: Map<Element, boolean>): boolean {
+  const target = node.nodeType === 1 ? (node as Element) : sourceParent(node);
+  if (!target?.isConnected) return false;
+  const visited: Element[] = [];
+  let available = true;
+  for (let current: Element | null = target; current; ) {
+    const known = cache?.get(current);
+    if (known !== undefined) {
+      available = known;
+      break;
+    }
+    visited.push(current);
+    const parent = sourceParent(current);
+    if (
+      isAccessibilitySubtreeExcluded(current) ||
+      (parent !== null && isClosedDetailsBranchBounded(parent, current, UNBOUNDED))
+    ) {
+      available = false;
+      break;
+    }
+    current = parent;
+  }
+  for (const element of visited) cache?.set(element, available);
+  return available;
+}
+
+/**
+ * The accessible text of a host's default-slot label nodes, used to name the host's own action
+ * control (a remove or toggle button). `fencePart` is the host's shadow wrapper around the default
+ * slot: its presentation state must not erase the label, while authored hidden label branches still
+ * prune. `preferLightDom` samples before layout (a first render or a reconnect), when an
+ * element-wrapped label reports as unrendered and would otherwise drop out of the name.
+ * Visibility inherited from outside the host is ignored, so the name survives a closed popup.
+ */
+export function slottedActionLabel(
+  host: HTMLElement,
+  renderRoot: Node | undefined,
+  nodes: readonly Node[],
+  fencePart: string,
+  preferLightDom: boolean,
+): string {
+  const availability = new Map<Element, boolean>();
+  return nodes
+    .map((node) =>
+      composedAccessibilityText(node, {
+        ancestorBoundary: host,
+        isSubtreeExcluded: (element) =>
+          element.getRootNode() === renderRoot &&
+          element.getAttribute('part')?.split(/\s+/).includes(fencePart)
+            ? false
+            : isAccessibilitySubtreeExcluded(element),
+        requireRendered: preferLightDom
+          ? false
+          : node.nodeType !== 1 || (node as Element).localName !== 'slot',
+        shouldPruneNode: (candidate) =>
+          !host.contains(candidate) && !isLabelSourceAvailable(candidate, availability),
+        ignoreInheritedVisibility: true,
+      }),
+    )
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The aggregate `role="group"` an interactive host takes while a host `aria-label` names it. An
+ * authored role always wins: the group role is only written while the host has none, and only a
+ * role this helper wrote is ever removed.
+ */
+export class HostGroupRole {
+  private managed = false;
+
+  constructor(private readonly host: Element) {}
+
+  /** Writes or releases the managed group role. */
+  sync(needed: boolean): void {
+    if (!needed) this.release();
+    else if (!this.host.hasAttribute('role')) {
+      this.host.setAttribute('role', 'group');
+      this.managed = true;
+    }
+  }
+
+  /** Removes the group role this helper wrote, leaving any authored role alone. */
+  release(): void {
+    if (this.managed && this.host.getAttribute('role') === 'group') this.host.removeAttribute('role');
+    this.managed = false;
+  }
+}

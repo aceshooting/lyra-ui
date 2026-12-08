@@ -585,7 +585,7 @@ describe('catalog-picker-base realm, positioning and layout hardening', () => {
     picker.searchable = true;
     await waitUntil(() => picker.shadowRoot!.querySelector('[part="search-retry"]') !== null,
       'fails closed when iframe registry lacks lr-combobox');
-    expect(picker.shadowRoot!.querySelector('lr-combobox')).to.equal(null);
+    expect(picker.shadowRoot!.querySelector('lr-combobox') === null).to.equal(true);
   });
 
   it('avoids getComputedStyle during render and defaults unset searchable combobox to absolute while honoring --lr-positioning-strategy', async () => {

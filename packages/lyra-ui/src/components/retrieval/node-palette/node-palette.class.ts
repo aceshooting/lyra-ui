@@ -15,11 +15,12 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { FLOW_PALETTE_MIME_TYPE } from '../../../internal/flow-palette-mime.js';
 import { styles } from './node-palette.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';
+import { createHaystackMemo } from '../../../internal/search-haystack.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_nodePaletteDragHint, LYRA_DEFAULT_nodePaletteEmpty, LYRA_DEFAULT_nodePaletteLabel, LYRA_DEFAULT_nodePalettePlaceholder, LYRA_DEFAULT_nodePaletteResultCount } from '../../../internal/default-strings/retrieval.generated.js';
@@ -32,7 +33,8 @@ export interface LyraPaletteItem {
   /** Nonblank text used as the option's visible and accessible name. */
   label: string;
   description?: string | undefined;
-  /** Items group under localized-by-host category headings, in first-appearance array order. */
+  /** Items group under localized-by-host category headings, in first-appearance array order. A
+   *  blank or whitespace-only value stays in the uncategorized group. */
   category?: string | undefined;
   keywords?: string[] | undefined;
   /** Optional TemplateResult glyph (`TreeItem.icon` precedent). */
@@ -137,7 +139,9 @@ function projectPaletteItem(
       type: typeDescriptor.value,
       label: labelDescriptor.value,
       description,
-      category,
+      // A blank heading names nothing, so it joins the uncategorized group rather than splitting
+      // it with an invisible boundary or rendering an empty group heading.
+      category: category !== undefined && category.trim() !== '' ? category : undefined,
       keywords,
       icon,
       disabled: disabled ?? false,
@@ -151,6 +155,11 @@ function projectPaletteItems(value: unknown): readonly CanonicalPaletteItem[] {
   return projectFrozenRows(value, projectPaletteItem, MAX_PALETTE_ITEMS,
     EMPTY_CANONICAL_PALETTE_ITEMS);
 }
+
+/** Case-folded search text per projected item, built once per item snapshot and locale rather
+ *  than on every keystroke. Plain locale case folding keeps locale-specific letters distinct. */
+const paletteSearchText = createHaystackMemo<CanonicalPaletteItem>((item, locale) =>
+  [item.label, item.category ?? '', ...item.keywords].join(' ').toLocaleLowerCase(resolveIntlLocale(locale)));
 
 export interface LyraNodePaletteEventMap {
   'lr-palette-place': CustomEvent<{ type: string }>;
@@ -366,17 +375,12 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     ) {
       return cache.result;
     }
-    const result: CanonicalPaletteItem[] = [];
-    for (const item of items) {
-      if (
-        q &&
-        ![item.label, item.category ?? '', ...item.keywords]
-          .join(' ')
-          .toLocaleLowerCase(locale)
-          .includes(q)
-      )
-        continue;
-      result.push(item);
+    const result: CanonicalPaletteItem[] = q ? [] : [...items];
+    if (q) {
+      const haystack = paletteSearchText(items, locale);
+      for (let index = 0; index < items.length; index++) {
+        if (haystack[index]!.includes(q)) result.push(items[index]!);
+      }
     }
     this.filteredCache = { items, query: q, locale, result };
     return result;
@@ -460,6 +464,8 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     this.pendingReorder = undefined;
     this.announcer.cancel();
     this.liveText = '';
+    // The cleared live text starts a new announcement baseline for the next connection.
+    this.lastAnnouncedCount = '';
     this.isMounting = true;
     super.disconnectedCallback();
   }
@@ -692,9 +698,9 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     // A discrete, user-initiated action, so it bypasses the result-count throttle window rather
     // than collapsing into it -- but only once this update has settled: a forced flush from inside
     // updated() writes the mirrored live text mid-cycle and schedules a second update.
-    void this.updateComplete.then(() =>
-      this.announcer.announce(text, { force: true })
-    );
+    void this.updateComplete.then(() => {
+      if (this.isConnected) this.announcer.announce(text, { force: true });
+    });
   }
 
   private place(item: CanonicalPaletteItem): void {

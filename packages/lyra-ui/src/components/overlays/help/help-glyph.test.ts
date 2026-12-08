@@ -3,6 +3,7 @@ import type { LyraHelp } from './help.class.js';
 import type { LyraPopover } from '../../lr-popover.js';
 import type { LyraIconButton } from '../../lr-icon-button.js';
 import '../../lr-help.js';
+import { registerIconLibrary, unregisterIconLibrary } from '../../../internal/icon-library.js';
 
 function parts(el: LyraHelp) {
   const popover = el.shadowRoot!.querySelector<LyraPopover>('[part~="popover"]')!;
@@ -110,5 +111,48 @@ describe('lr-help top layer and trigger glyph', () => {
     unknown.icon = 'calendar';
     await settle(unknown);
     expect(parts(unknown).trigger.icon).to.equal('calendar');
+  });
+
+  it('follows a library registered or removed after it renders', async () => {
+    const previousWarn = console.warn;
+    console.warn = () => {};
+    let el: LyraHelp;
+    try {
+      el = await settle(await fixture<LyraHelp>(html`<lr-help icon="gear" library="help-late">Body</lr-help>`));
+    } finally {
+      console.warn = previousWarn;
+    }
+    const before = parts(el).trigger.icon;
+    try {
+      registerIconLibrary('help-late', { resolver: () => '' });
+      await settle(el);
+      const registered = parts(el).trigger.icon;
+      unregisterIconLibrary('help-late');
+      await settle(el);
+      expect([before, registered, parts(el).trigger.icon]).to.deep.equal(['', 'gear', '']);
+      expect(parts(el).iconSlot.querySelector('svg') !== null, 'the "?" returns').to.equal(true);
+    } finally {
+      unregisterIconLibrary('help-late');
+    }
+  });
+
+  it('lets slotted icon content replace a named icon and keeps that glyph inert', async () => {
+    const el = await settle(await fixture<LyraHelp>(html`<lr-help icon="calendar"
+      ><svg slot="icon" tabindex="0" viewBox="0 0 24 24" width="1em" height="1em"><circle cx="12" cy="12" r="9"></circle></svg
+      >Body</lr-help
+    >`));
+    const { trigger, glyph } = parts(el);
+    expect([trigger.icon, trigger.shadowRoot!.querySelector('lr-icon') === null, glyph.inert]).to.deep.equal(['', true, true]);
+  });
+
+  it('names the trigger and popup from a host aria-label and ignores a blank label', async () => {
+    const named = await settle(await fixture<LyraHelp>(html`<lr-help aria-label="About pricing" label="Ignored">Body</lr-help>`));
+    const blank = await settle(await fixture<LyraHelp>(html`<lr-help label="   ">Body</lr-help>`));
+    expect([
+      parts(named).control().getAttribute('aria-label'),
+      parts(named).popover.accessibleLabel,
+      parts(blank).control().getAttribute('aria-label'),
+      parts(blank).popover.accessibleLabel,
+    ]).to.deep.equal(['About pricing', 'About pricing', 'Details', 'Details']);
   });
 });

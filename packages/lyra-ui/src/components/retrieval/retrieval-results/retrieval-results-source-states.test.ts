@@ -4,6 +4,8 @@ import type { LyraRetrievalResults, RetrievalResultsSource } from './retrieval-r
 import type { LyraSourceRecord } from '../../../data-sources.js';
 import type { RetrievalChunk } from '../../../ai/types.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sendKeys } from '@web/test-runner-commands';
 
 const entry = (order: number): LyraSourceRecord<RetrievalChunk> => ({
   key: `c${order}`,
@@ -117,5 +119,42 @@ describe('lr-retrieval-results presentation-only host changes', () => {
     expect(calls).to.equal(1);
     el.requestUpdate();
     await waitUntil(() => calls === 2);
+  });
+});
+
+describe('lr-retrieval-results provider status under an authored error', () => {
+  it('does not announce a provider status hidden behind errorText', async () => {
+    let calls = 0;
+    const el = await fixture<LyraRetrievalResults>(html`
+      <lr-retrieval-results
+        error-text="Search is unavailable"
+        .strings=${{ loading: 'Fetching a hidden page' }}
+        .dataSource=${provider(() => (++calls === 1 ? Promise.resolve({ total: 1, rows: [entry(0)] }) : new Promise(() => undefined)))}
+      ></lr-retrieval-results>
+    `);
+    await waitUntil(() => el.sourceTotal !== null);
+    el.requestUpdate();
+    await waitUntil(() => calls === 2);
+    await el.updateComplete;
+    expect(sinkTexts('polite')).not.to.include('Fetching a hidden page');
+    expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Search is unavailable');
+  });
+
+  it('keeps keyboard focus in the results when the focused retry control is replaced', async () => {
+    let attempts = 0;
+    const el = await fixture<LyraRetrievalResults>(html`
+      <lr-retrieval-results
+        .dataSource=${provider(async () => {
+          attempts += 1;
+          if (attempts === 1) throw new Error('first attempt fails');
+          return new Promise(() => undefined);
+        })}
+      ></lr-retrieval-results>
+    `);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-retry"]') !== null);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]')!);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => attempts === 2 && el.shadowRoot!.querySelector('[part="source-retry"]') === null);
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'base');
   });
 });

@@ -157,4 +157,37 @@ describe('grounding summary schema projection', () => {
       expect(Math.abs(top(heading) - top(count)), heading).to.be.lessThan(8);
     }
   });
+
+  it('resolves nested claim and citation events by exact projected identity and ignores forged details', async () => {
+    const firstCitation: Citation = { id: 'c1', label: 'First' };
+    const secondCitation: Citation = { id: 'c2', label: 'Second' };
+    const firstClaim: GroundedClaim = { id: 'k1', text: 'One', status: 'supported', citationIds: ['c1'] };
+    const secondClaim: GroundedClaim = { id: 'k2', text: 'Two', status: 'supported', citationIds: ['c2'] };
+    const summary = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary
+      .assessment=${{ ...assessment, claims: [firstClaim, secondClaim] }}
+      .citations=${[firstCitation, secondCitation]}
+    ></lr-grounding-summary>`);
+    const evidence = summary.shadowRoot!.querySelector('lr-claim-evidence')! as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      claims: readonly GroundedClaim[];
+      citations: readonly Citation[];
+    };
+    await evidence.updateComplete;
+    const selectedClaims: unknown[] = [];
+    const selectedCitations: unknown[] = [];
+    summary.addEventListener('lr-claim-select', (event) => selectedClaims.push((event as CustomEvent<{ claim: unknown }>).detail.claim));
+    summary.addEventListener('lr-citation-select', (event) => selectedCitations.push((event as CustomEvent<{ citation: unknown }>).detail.citation));
+
+    evidence.dispatchEvent(new CustomEvent('lr-claim-select', { detail: { claim: evidence.claims[1] }, bubbles: true, composed: true }));
+    evidence.dispatchEvent(new CustomEvent('lr-claim-select', { detail: { claim: { ...evidence.claims[1] } }, bubbles: true, composed: true }));
+    evidence.dispatchEvent(new CustomEvent('lr-claim-select', { detail: { claim: 'not-an-object' }, bubbles: true, composed: true }));
+    evidence.dispatchEvent(new CustomEvent('lr-citation-select', { detail: { citation: evidence.citations[1] }, bubbles: true, composed: true }));
+    evidence.dispatchEvent(new CustomEvent('lr-citation-select', { detail: { citation: { ...evidence.citations[1] } }, bubbles: true, composed: true }));
+    evidence.dispatchEvent(new CustomEvent('lr-citation-select', { detail: { citation: null }, bubbles: true, composed: true }));
+
+    expect(selectedClaims.length).to.equal(1);
+    expect(selectedClaims[0] === secondClaim).to.equal(true);
+    expect(selectedCitations.length).to.equal(1);
+    expect(selectedCitations[0] === secondCitation).to.equal(true);
+  });
 });

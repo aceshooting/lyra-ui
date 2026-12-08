@@ -11,7 +11,8 @@ import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { firstByRetrievalIdentity, isNonBlankIdentity } from '../retrieval-identity.js';
+import { isNonBlankIdentity, isRecord } from '../retrieval-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
@@ -50,6 +51,9 @@ export interface LyraEntityCardEventMap {
   /** Canonical name for the "user picked this entity" gesture. */
   'lr-entity-select': CustomEvent<{ entityId: string }>;
 }
+
+/** Type identity reader, hoisted so the memoized first-wins projection is reused per snapshot. */
+const typeId = (entry: LyraNodeTypeStyle): unknown => entry?.id;
 
 /** Derives themeable `--lr-badge-*` overrides from a data-driven type color -- the same "type
  *  color is data-driven by design" exception `lr-graph`'s `nodeTypes` colors already have,
@@ -168,9 +172,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
   private resolvedType(type: string): LyraNodeTypeStyle | undefined {
-    return firstByRetrievalIdentity(this.types, (entry) => entry?.id).find(
-      (entry) => entry.id === type
-    );
+    return firstByIdentityMemo(this.types, typeId).find((entry) => entry.id === type);
   }
 
   private onFocusClick = (): void => {
@@ -186,10 +188,13 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
       </div>`;
     }
     const entity = this.entity;
-    const titleText = entity.label || this.localize('untitledEntity');
-    const resolved = entity.type ? this.resolvedType(entity.type) : undefined;
-    const badgeLabel = resolved?.label ?? entity.type;
-    const properties = Object.entries(entity.properties ?? {});
+    const titleText = isNonBlankIdentity(entity.label) ? entity.label : this.localize('untitledEntity');
+    const type = isNonBlankIdentity(entity.type) ? entity.type : undefined;
+    const resolved = type ? this.resolvedType(type) : undefined;
+    const badgeLabel = isNonBlankIdentity(resolved?.label) ? resolved.label : type;
+    const properties = isRecord(entity.properties) ? Object.entries(entity.properties) : [];
+    const communityId = isNonBlankIdentity(entity.communityId) ? entity.communityId : undefined;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
 
     // The degree/community rows route their localized labels through `lr-result-field`'s
@@ -197,8 +202,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     // presentation that belongs to `lr-result-field` (a single, locale-adjustable place), not a
     // literal joined into this template. The community *value* stays slotted because it's rich
     // content (a chip), which the default slot handles by design.
-    return html`
-      <div part="base">
+    return html`<div part="base">
         <div part="header">
           ${badgeLabel
             ? html`<lr-badge
@@ -223,10 +227,11 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
               : nothing}
           </div>
         </div>
-        ${entity.description
+        ${isNonBlankIdentity(entity.description)
           ? html`<p part="description">${entity.description}</p>`
           : nothing}
-        <div part="properties">
+        ${properties.length > 0 || entity.degree != null || communityId
+          ? html`<div part="properties">
           ${repeat(
             properties,
             ([key]) => key,
@@ -234,9 +239,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
               part="property"
               label=${key}
               value=${typeof value === 'number'
-                ? getNumberFormat(this.effectiveLocale).format(
-                    finiteNumber(value, 0)
-                  )
+                ? numberFormat.format(finiteNumber(value, 0))
                 : String(value)}
             ></lr-result-field>`
           )}
@@ -244,24 +247,22 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
             ? html`<lr-result-field
                 part="degree"
                 label=${this.localize('entityDegree')}
-                value=${getNumberFormat(this.effectiveLocale).format(
-                  finiteCount(entity.degree)
-                )}
+                value=${numberFormat.format(finiteCount(entity.degree))}
               ></lr-result-field>`
             : nothing}
-          ${entity.communityId
+          ${communityId
             ? html`<lr-result-field
                 part="community"
                 label=${this.localize('entityCommunity')}
                 ><lr-chip
-                  >${this.communityLabel || entity.communityId}</lr-chip
+                  >${isNonBlankIdentity(this.communityLabel) ? this.communityLabel : communityId}</lr-chip
                 ></lr-result-field
               >`
             : nothing}
-        </div>
+        </div>`
+          : nothing}
         <slot></slot>
-      </div>
-    `;
+      </div>`;
   }
 }
 

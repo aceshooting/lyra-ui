@@ -1,10 +1,11 @@
 export type {} from '../../overlays/empty/empty.class.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { GraphSource } from '../graph/graph.class.js';
 import type { LyraGraphNode } from '../graph/graph-model.js';
 import type { LyraGraphSourceQuery, LyraGraphSourceSummary, LyraSourceRecord } from '../../../data-sources.js';
 import { SourcePageController } from '../../../internal/source-page-controller.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { findSourceRow } from '../../../internal/source-row.js';
 
@@ -78,9 +79,12 @@ import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_neighborExpand, LYRA_DEFA
 import { LYRA_DEFAULT_loading, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-// Source navigation registers the pager the first time it renders.
-const NEIGHBOR_LIST_CHILDREN = { pagination: () => import('../../lr-pagination.js') };
-let virtualListRegistration: Promise<unknown> | undefined;
+// Source navigation registers the pager, and a long list the virtualizer, the first time either
+// renders, so bundles whose lists stay short never load the virtualizer.
+const NEIGHBOR_LIST_CHILDREN = {
+  pagination: () => import('../../lr-pagination.js'),
+  'virtual-list': () => import('../../lr-virtual-list.js'),
+};
 
 export interface LyraNeighborRow {
   /** Edge label, e.g. `'works_for'`. */
@@ -367,18 +371,18 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     super.requestUpdate(...args);
   }
 
-  /** The pager's registration and first render, settled by `updateComplete`. */
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  /** Settles the pager's and the virtualizer's registration and first render. */
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     this.syncSource();
+    // A different neighborhood, page or row set starts its single tab stop at the first row,
+    // unless a row control holds focus and keeps the stop it already has.
+    if ((['rows', 'graphSource', 'centerKey', 'sourcePage', 'sourceDirection', 'sourceNodeTypes'] as const).some(name => changed.has(name)) &&
+        !this.rowHasFocus()) this.activeRow = 0;
     if (this.graphSource !== undefined) {
       const state = this.sourcePages.state;
       if (state.result && this.sourcePage !== state.page) {
@@ -420,11 +424,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       this.presentationDeps = presentationDeps;
       this.renderRow = (item, index) => this.renderNeighborRow(item as LyraNeighborRow, index);
     }
-    // Registered on first need, so bundles whose lists stay short never load the virtualizer.
-    if (this.sortedRowsCache.length > this.effectiveVirtualizeAt)
-      virtualListRegistration ??= import('../../lr-virtual-list.js').catch(
-        () => (virtualListRegistration = undefined)
-      );
+  }
+
+  private rowHasFocus(): boolean {
+    const active = shadowFocusTarget(this);
+    return active !== null && (active.hasAttribute('data-row') || active.localName === tag('virtual-list'));
   }
 
   private sortedRows(): readonly LyraNeighborRow[] {
@@ -518,23 +522,51 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     current = () => this.isConnected && this.graphSource === undefined,
   ): Promise<void> => {
     if (shouldIgnoreNavigationKey(event) || !current()) return;
+    const continuous = captureFocusContinuity(this);
     const button = event.currentTarget as HTMLButtonElement;
     const index = Number(button.dataset['row']);
     let expand = button.part.contains('expand-button');
-    let next = resolveListMove(event, { orientation: 'vertical', count, current: index, wrap: false });
+    const virtual = this.renderRoot.querySelector<LyraVirtualList>(tag('virtual-list'));
+    const part = expand ? 'expand-button' : 'node-label';
+    const buttons = virtual
+      ? undefined
+      : [...this.renderRoot.querySelectorAll<HTMLButtonElement>(`[part="${part}"][data-row]`)];
+    let next = resolveListMove(event, {
+      orientation: 'vertical',
+      count,
+      current: index,
+      wrap: false,
+      ...(buttons
+        ? {
+            isAvailable: (candidate: number) => {
+              const target = buttons[candidate];
+              return Boolean(target && isRovingTargetAvailable(target));
+            },
+          }
+        : {}),
+    });
     if (next === null) {
       if (!this.expandable || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-      expand = event.key === (this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+      const targetExpand = event.key === (this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+      if (!virtual) {
+        const sibling = this.renderRoot.querySelector<HTMLButtonElement>(
+          `[data-row="${index}"][part="${targetExpand ? 'expand-button' : 'node-label'}"]`
+        );
+        if (!sibling || !isRovingTargetAvailable(sibling)) return;
+      }
+      expand = targetExpand;
       next = index;
     }
     event.preventDefault();
     this.activeRow = next;
     this.expandFocused = expand;
-    const virtual = this.renderRoot.querySelector<LyraVirtualList>(tag('virtual-list'));
-    virtual?.scrollToIndex(next, { behavior: 'auto' });
+    // Before its definition loads, the element has no virtualizer methods yet.
+    const upgraded = typeof virtual?.scrollToIndex === 'function' ? virtual : undefined;
+    upgraded?.scrollToIndex(next, { behavior: 'auto' });
     await this.updateComplete;
-    if (virtual) await virtual.updateComplete;
-    if (!current() || this.activeRow !== next || this.expandFocused !== expand) return;
+    if (upgraded) await upgraded.updateComplete;
+    // A focus destination chosen while the row rendered wins over the roving move.
+    if (!current() || !continuous() || this.activeRow !== next || this.expandFocused !== expand) return;
     const root = virtual?.shadowRoot ?? this.renderRoot;
     root.querySelector<HTMLButtonElement>(`[data-row="${next}"][part="${expand ? 'expand-button' : 'node-label'}"]`)?.focus();
   };
@@ -565,12 +597,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const meta = [
       nodeType && (this.typeLabels[1].get(nodeType) ?? nodeType),
       row.node.degree != null
-        ? getNumberFormat(this.effectiveLocale).format(
-            finiteCount(row.node.degree)
-          )
+        ? this.formatLocaleNumber(finiteCount(row.node.degree))
         : undefined,
     ].filter((v): v is string => typeof v === 'string' && v !== '');
-    const metaText = getListFormat(this.effectiveLocale, {
+    // A list format is only needed to join two values.
+    const metaText = meta.length < 2 ? meta[0] ?? '' : getListFormat(this.effectiveLocale, {
       style: 'short',
       type: 'unit',
     }).format(meta);
@@ -626,11 +657,12 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const role = retrievalSemanticRole(this, 'group');
     const status = this.centerKey === null ? this.localize('neighborSourceChoose') : failed ? this.localize('neighborSourceError') : state.pending ? this.localize('loading') : rows.length ? '' : this.localize('neighborListEmpty');
     const total = this.sourceTotal;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}>
       ${status ? html`<p part="source-status">${status}</p>` : nothing}
       ${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}
-      ${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: getNumberFormat(this.effectiveLocale).format(rows.length), total: getNumberFormat(this.effectiveLocale).format(total) })}</p>` : nothing}
-      <div role="list">${repeat(rows, (row) => row.key, (row, index) => {
+      ${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}
+      ${rows.length ? html`<div role="list">${repeat(rows, (row) => row.key, (row, index) => {
         const visible = row.value.label || row.value.id;
         const custom = normalizeLabel(row.value.accessibleLabel);
         const name = custom === undefined ? visible
@@ -642,7 +674,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
           ${this.expandable ? html`<button part="expand-button" data-row=${index} tabindex=${this.rowTabIndex(index, true, rows.length)}
             @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" aria-label=${this.localize('neighborExpand', undefined, { label: name })}
             @click=${() => { if (valid() && this.expandable && rows.includes(row)) this.emit('lr-node-expand', { nodeId: row.value.id }); }}>${expandIcon()}</button>` : nothing}</div>`;
-      })}</div>
+      })}</div>` : nothing}
       ${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${total ?? -1} .disabled=${failed || state.pending || total === null}
         .strings=${this.strings} @lr-before-page-change=${(event: Event) => { event.stopPropagation(); }}
@@ -653,7 +685,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren(NEIGHBOR_LIST_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, NEIGHBOR_LIST_CHILDREN);
     if (this.graphSource !== undefined) {
       const state = this.sourcePages.state;
       const status = this.sourceError || state.error ? 'error' : state.pending ? 'loading' : 'ready';
@@ -663,10 +695,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   private inputLimitMessage(): string {
     const loss = publicCollectionTruncation(this, 'rows');
+    if (!loss) return '';
     const format = getNumberFormat(this.effectiveLocale);
-    return loss ? this.localize('graphDataListLimit', undefined, {
+    return this.localize('graphDataListLimit', undefined, {
       shown: format.format(loss.retained), total: format.format(loss.source),
-    }) : '';
+    });
   }
 
   private renderInputLimit(): TemplateResult | typeof nothing {

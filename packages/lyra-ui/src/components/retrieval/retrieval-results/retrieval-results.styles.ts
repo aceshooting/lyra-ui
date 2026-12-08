@@ -1,14 +1,17 @@
-import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='error'] {
     padding: var(--lr-space-m);
     color: var(--lr-color-danger);
     font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
   }
   /* Two rendering paths, one presentation. Ungrouped and below 'virtualize-at', rows commit into
      this component's own shadow root and a plain [part~='x'] selector matches. Grouped mode, and
@@ -141,24 +144,7 @@ export const styles = css`
     min-inline-size: 0;
     padding: var(--lr-space-s);
   }
-  [part='source-retry'], [part='source-selection-retry'] {
-    ${iconHitTarget}
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius);
-    padding: var(--lr-space-xs) var(--lr-space-s);
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-    font: inherit;
-    cursor: pointer;
-    transition: var(--lr-transition-interactive);
-  }
-  [part='source-retry']:hover, [part='source-selection-retry']:hover {
-    background: ${hoverFill('var(--lr-color-surface)')};
-  }
-  [part='source-retry']:active, [part='source-selection-retry']:active {
-    background: ${activeFill('var(--lr-color-surface)')};
-  }
-  [part='source-retry']:focus-visible, [part='source-selection-retry']:focus-visible {
-    ${focusRing}
-  }
+  ${outlinedActionStyles(":is([part='source-retry'], [part='source-selection-retry'])", {
+    padding: 'var(--lr-space-xs) var(--lr-space-s)',
+  })}
 `;

@@ -130,3 +130,27 @@ describe('builtin graph spatial renderer curved arrows', () => {
     f.engine.dispose();
   });
 });
+
+describe('builtin graph spatial renderer label alignment', () => {
+  it('anchors edge labels physically under an inherited right-to-left direction', async () => {
+    const f = await setup();
+    f.canvas.dir = 'rtl';
+    const left: SpatialWorldNode = { ...f.node, node: { id: 'a' }, radius: 6, position: { x: -60, y: 0, z: 0 } };
+    const right: SpatialWorldNode = { ...f.node, node: { id: 'b' }, radius: 6, position: { x: 60, y: 0, z: 0 } };
+    const edge = { id: 'labelled', source: 'a', target: 'b', label: 'Edge' };
+    const alignments: string[] = [];
+    const fillText = f.context.fillText.bind(f.context);
+    f.context.fillText = ((text: string, x: number, y: number) => {
+      if (text === 'Edge') alignments.push(f.context.textAlign);
+      fillText(text, x, y);
+    }) as CanvasRenderingContext2D['fillText'];
+    try {
+      f.engine.draw({ ...f.frame, world: [left, right], edges: [edge], withEdgeLabels: true,
+        paint: { ...f.frame.paint, edges: new Map([['labelled', '#00ff00']]), visibleEdges: new Set(['labelled']) } });
+    } finally {
+      Reflect.deleteProperty(f.context, 'fillText');
+      f.engine.dispose();
+    }
+    expect(alignments).to.deep.equal(['left']);
+  });
+});

@@ -10,6 +10,10 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     overflow-wrap: anywhere;
   }
+  /* The note closes the wrapping slice row on a line of its own. */
+  [part='slices-limit'] {
+    flex-basis: 100%;
+  }
 
   :host {
     ${containerHost}
@@ -21,6 +25,7 @@ export const styles = css`
   }
   [part='heading'],
   [part='runs-heading'] {
+    ${wrapGuard}
     margin: 0;
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-lg);
@@ -43,8 +48,10 @@ export const styles = css`
     cursor: pointer;
     ${interactiveTransition}
   }
+  /* Caller slice names may be long and unbroken; the button wraps inside its row instead. */
   [part~='slice'] {
-    min-inline-size: var(--lr-icon-button-size);
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   [part~='metric'] {

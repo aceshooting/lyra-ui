@@ -5,7 +5,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { LyraProgressBase, type LyraProgressVariant } from './progress-base.js';
-import { joinAccessibleVisibleText } from './progress-shared.js';
+import { joinAccessibleVisibleText, progressLabelLightNodes } from './progress-shared.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './progress.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -68,19 +69,14 @@ export class LyraProgressBar extends LyraProgressBase {
    *  same height, from a slender `0.25rem` at `2xs` up to a bold `1.5rem` at `xl`; an explicit
    *  `--lr-progress-track-height` (or the upstream `--track-height`/`--height` aliases) still wins
    *  over any tier. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: declaredDefaultConverter('m') }) size: LyraSize = 'm';
 
   protected override computeVisibleLabelText(): string {
     const renderRoot = (this as unknown as { renderRoot?: ParentNode }).renderRoot;
     const renderedSlots = renderRoot?.querySelectorAll<HTMLSlotElement>('slot');
-    const lightDomNodes = (this as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
     const nodes = renderedSlots && renderedSlots.length > 0
       ? [...renderedSlots].flatMap((slot) => slot.assignedNodes({ flatten: true }))
-      : Array.from(lightDomNodes ?? []).filter((node) => {
-          if (node.nodeType !== 1) return true;
-          const slotName = (node as Element).getAttribute('slot') ?? '';
-          return slotName === '' || slotName === 'label';
-        });
+      : progressLabelLightNodes(this);
     // The shadow label wrapper is hidden when this semantic probe is empty. Starting the bounded
     // owned traversal at the assigned roots avoids letting that derived presentation state form a
     // false-empty cycle; each authored root's own hidden/inert/ARIA/CSS state is still enforced.
@@ -104,7 +100,10 @@ export class LyraProgressBar extends LyraProgressBase {
 
   override render(): TemplateResult {
     const label = this.resolvedLabel;
-    const hasVisibleLabel = Boolean(this.cachedVisibleLabelText) || this.withValue;
+    // Slotted text the server cannot sample stays exposed until the browser resolves it; the
+    // percentage only joins the row while determinate.
+    const hasVisibleLabel = this.renderSlotPresence(Boolean(this.cachedVisibleLabelText)) ||
+      (this.withValue && !this.indeterminate);
     return html`<div part="base progress-bar" role="progressbar" aria-label=${label}
       aria-valuemin="0" aria-valuemax=${this.safeMax} aria-valuenow=${this.progressValueNow}
       aria-valuetext=${this.progressValueText}>

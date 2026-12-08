@@ -1774,14 +1774,14 @@ describe('lr-video public contract', () => {
     try {
       const el = await fixture<LyraVideo>(html`<lr-video autoplay-on-visible></lr-video>`);
       const stub = stubPlayback(nativeVideo(el), false);
-      callback([{ target: el, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback([{ target: el as Element, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       expect(stub.playCalls).to.equal(0);
       callback(
-        [{ target: el, isIntersecting: true } as IntersectionObserverEntry, { target: el, isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el as Element, isIntersecting: true } as IntersectionObserverEntry, { target: el as Element, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(stub.pauseCalls).to.equal(1);
-      callback([{ target: el, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback([{ target: el as Element, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       await aTimeout(0);
       expect(stub.playCalls).to.equal(1);
       const parent = el.parentElement!;
@@ -1922,7 +1922,7 @@ describe('lr-video public contract', () => {
       expect(frameConstructions, 'the observer is rebuilt from the owner window').to.equal(1);
       const pauseCallsBeforeStaleDelivery = playback.pauseCalls;
       mainCallback?.(
-        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el as Element, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'a queued source-realm delivery is ignored after adoption').to.equal(
@@ -1930,7 +1930,7 @@ describe('lr-video public contract', () => {
       );
       playback.paused = false;
       frameCallback?.(
-        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el as Element, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'the current owner-realm delivery still controls playback').to.equal(
@@ -2790,7 +2790,7 @@ describe('lr-video coverage gap-filling', () => {
       expect(observerCount).to.equal(1);
       const playback = stubPlayback(nativeVideo(el), false);
       callback(
-        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el as Element, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'visibility owns the pause').to.equal(1);
@@ -2810,7 +2810,7 @@ describe('lr-video coverage gap-filling', () => {
 
       (el as unknown as { mediaRef: (element?: Element) => void }).mediaRef(undefined);
       expect(() => callback(
-        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el as Element, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       )).to.not.throw();
     } finally {

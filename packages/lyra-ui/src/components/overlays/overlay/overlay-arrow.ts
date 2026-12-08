@@ -69,16 +69,19 @@ export function applyOverlayArrow(
   const padding = `${options.arrowPadding}px`;
   const onInlineEdge = side === 'top' || side === 'bottom';
 
-  if (options.arrowPlacement === 'anchor') {
-    if (options.coords?.x !== undefined) style.left = `${options.coords.x}px`;
-    if (options.coords?.y !== undefined) style.top = `${options.coords.y}px`;
-  } else if (options.arrowPlacement === 'center') {
+  // A removed attribute (`null`) or an unknown value keeps the documented `anchor` default rather
+  // than falling through to one pinned end.
+  const arrowPlacement: unknown = options.arrowPlacement;
+  if (arrowPlacement === 'center') {
     if (onInlineEdge) style.left = `calc(50% - ${half})`;
     else style.top = `calc(50% - ${half})`;
-  } else {
-    const atStart = options.arrowPlacement === 'start';
+  } else if (arrowPlacement === 'start' || arrowPlacement === 'end') {
+    const atStart = arrowPlacement === 'start';
     if (onInlineEdge) style.setProperty(atStart !== options.rtl ? 'left' : 'right', padding);
     else style.setProperty(atStart ? 'top' : 'bottom', padding);
+  } else {
+    if (options.coords?.x !== undefined) style.left = `${options.coords.x}px`;
+    if (options.coords?.y !== undefined) style.top = `${options.coords.y}px`;
   }
 
   // The arrow protrudes from the edge facing the anchor, which is the side opposite the popup's

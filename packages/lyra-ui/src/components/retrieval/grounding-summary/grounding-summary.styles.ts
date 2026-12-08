@@ -1,11 +1,11 @@
 import { css } from 'lit';
-import { wrapGuard, limitNote } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, wrapGuard, limitNote } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
+    box-sizing: border-box;
     inline-size: 100%;
-    min-inline-size: 0;
   }
   [part="base"] {
     display: flex;
@@ -33,6 +33,7 @@ export const styles = css`
     background: var(--lr-color-warning-quiet);
   }
   [part="warnings-heading"] {
+    ${wrapGuard}
     margin: 0;
     font-weight: var(--lr-font-weight-semibold);
     color: var(--lr-color-text);
@@ -62,6 +63,7 @@ export const styles = css`
     row-gap: var(--lr-space-s);
   }
   [part="evidence-heading"] {
+    ${wrapGuard}
     margin: 0;
     font-size: var(--lr-font-size-xs);
     font-weight: var(--lr-font-weight-semibold);
@@ -95,10 +97,12 @@ export const styles = css`
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
   [part="evidence-label"] {
+    ${wrapGuard}
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text);
   }
   [part="evidence-span"] {
+    ${wrapGuard}
     font-size: var(--lr-font-size-sm);
     font-family: var(--lr-font-mono);
     color: var(--lr-color-text-quiet);

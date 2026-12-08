@@ -1,11 +1,11 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part='source-summary'], [part='source-status'] {
     margin-block: var(--lr-space-xs);
@@ -14,13 +14,14 @@ export const styles = css`
   }
   [part='source-retry'] {
     ${iconHitTarget}
+    padding: var(--lr-space-2xs) var(--lr-space-s);
     font: inherit;
     color: var(--lr-color-text);
     background: var(--lr-color-surface-raised);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part='source-retry']:hover { background: var(--lr-color-brand-quiet); }
   [part='source-retry']:active { background: ${activeFill('var(--lr-color-brand-quiet)')}; }
@@ -112,10 +113,7 @@ export const styles = css`
   lr-virtual-list::part(expand-button) {
     flex: 0 0 auto;
     display: inline-flex;
-    /* Keep the glyph compact while giving the interactive box the shared minimum target size --
-       same split as lr-code-block's own [part='toggle']. */
-    inline-size: var(--lr-size-1-25rem);
-    block-size: var(--lr-size-1-25rem);
+    /* Give the icon button the shared minimum interactive target size. */
     ${iconHitTarget}
     border: none;
     border-radius: var(--lr-radius-xs);
@@ -152,8 +150,26 @@ export const styles = css`
     text-transform: uppercase;
   }
   [part='limit'] {
-    margin-block: var(--lr-space-xs);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
+    ${noticeText}
+  }
+  /* Forced colours replace the hover and pressed fills with the system background, so pointer
+     feedback on every row action and the retry action becomes a system outline the focus ring
+     still outranks. */
+  @media (forced-colors: active) {
+    :is([part='node-label'], [part='expand-button'], [part='source-retry']):is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    /* Only user-action pseudo-classes may follow ::part(), so the virtualized twins list each one. */
+    lr-virtual-list::part(node-label):hover,
+    lr-virtual-list::part(expand-button):hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    lr-virtual-list::part(node-label):active,
+    lr-virtual-list::part(expand-button):active {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 `;

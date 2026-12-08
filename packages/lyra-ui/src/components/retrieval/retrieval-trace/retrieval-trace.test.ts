@@ -1312,3 +1312,66 @@ it('wraps a long unbroken disclosure label in both directions', async () => {
     expect(toggle.scrollWidth, dir).to.be.at.most(toggle.clientWidth + 1);
   }
 });
+
+describe('lr-retrieval-trace containment and forwarding', () => {
+  async function expanded(stages: RetrievalStage[], id: string, template = html`<lr-retrieval-trace .stages=${stages}></lr-retrieval-trace>`): Promise<LyraRetrievalTrace> {
+    const el = await fixture<LyraRetrievalTrace>(template);
+    el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-id="${id}"] [part="evidence-toggle"]`)!.click();
+    await el.updateComplete;
+    return el;
+  }
+
+  it('re-emits only chunk-open events the evidence inspector dispatches itself', async () => {
+    const el = await expanded(STAGES, 'retrieve');
+    const inspector = el.shadowRoot!.querySelector<LyraChunkInspector>('[data-id="retrieve"] lr-chunk-inspector')!;
+    await inspector.updateComplete;
+    const actions: unknown[] = [];
+    el.addEventListener('lr-stage-chunk-action', (event) => actions.push((event as CustomEvent).detail));
+    const nested = inspector.shadowRoot!.querySelector('[part~="open-button"]')!;
+    nested.dispatchEvent(new CustomEvent('lr-chunk-open', { detail: { chunkId: 'c1', sourceId: 's1' }, bubbles: true, composed: true }));
+    expect(actions.length).to.equal(0);
+    inspector.dispatchEvent(new CustomEvent('lr-chunk-open', { detail: { chunkId: 'c1', sourceId: 's1' }, bubbles: true, composed: true }));
+    expect(actions).to.deep.equal([{ stageId: 'retrieve', action: 'open', chunkId: 'c1', sourceId: 's1' }]);
+  });
+
+  it('forwards per-instance strings to the timeline and the evidence inspector', async () => {
+    const el = await expanded(STAGES, 'retrieve', html`<lr-retrieval-trace .stages=${STAGES} .strings=${{ spanWaterfall: 'Chronologie', showMore: 'Afficher plus' }}></lr-retrieval-trace>`);
+    const waterfall = el.shadowRoot!.querySelector<LyraSpanWaterfall>('lr-span-waterfall')!;
+    const inspector = el.shadowRoot!.querySelector<LyraChunkInspector>('[data-id="retrieve"] lr-chunk-inspector')!;
+    expect(waterfall.strings.spanWaterfall).to.equal('Chronologie');
+    expect(inspector.strings.showMore).to.equal('Afficher plus');
+  });
+
+  it('marks the active evidence row under forced colors', async () => {
+    const { setForcedColors } = await import('../../../../test/wtr-media.js');
+    const el = await fixture<LyraRetrievalTrace>(html`<lr-retrieval-trace .stages=${STAGES} active-stage-id="rewrite"></lr-retrieval-trace>`);
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[part="evidence-row"][data-active]')!;
+    expect(getComputedStyle(row).outlineStyle).to.equal('none');
+    try {
+      await setForcedColors('active');
+      expect(getComputedStyle(row).outlineStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('keeps a long unbroken metadata key beside its value', async () => {
+    const key = `key_${'k'.repeat(300)}`;
+    const stages: RetrievalStage[] = [{ id: 'embed', kind: 'embed', startMs: 0, endMs: 10, status: 'success', evidence: { metadata: { [key]: 'value' } } }];
+    const el = await expanded(stages, 'embed', html`<lr-retrieval-trace style="inline-size: 480px" .stages=${stages}></lr-retrieval-trace>`);
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[part~="evidence-metadata"]')!;
+    const value = el.shadowRoot!.querySelector<HTMLElement>('[part~="evidence-metadata-value"]')!;
+    expect(list.scrollWidth).to.be.at.most(list.clientWidth + 1);
+    expect(value.getBoundingClientRect().width).to.be.greaterThan(0);
+  });
+
+  it('shows evidence text only when it is text', async () => {
+    const stages = [
+      { id: 'a', kind: 'embed', startMs: 0, endMs: 1, status: 'success', evidence: { text: { value: 'object' } } },
+      { id: 'b', kind: 'embed', startMs: 1, endMs: 2, status: 'success', evidence: { text: 'Readable' } },
+    ] as unknown as RetrievalStage[];
+    const el = await expanded(stages, 'b');
+    expect(el.shadowRoot!.querySelectorAll('[part="evidence-row"]').length).to.equal(1);
+    expect(el.shadowRoot!.querySelector('[part="evidence-text"]')!.textContent).to.equal('Readable');
+  });
+});

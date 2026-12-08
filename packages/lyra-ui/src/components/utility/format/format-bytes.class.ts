@@ -21,7 +21,7 @@ const DEFAULT_DECIMALS = 1;
  * `<lr-format-bytes>` — locale-aware byte-size formatting.
  *
  * The short base rung uses the locale's narrow symbol when the short kilo rung abbreviates to it
- * (`20 B` beside `1.5 kB`), rather than Intl's short `20 byte`.
+ * (`20 B` beside `1.5 kB`, `20 B/s` beside `1.5 kB/s`), rather than Intl's short `20 byte`.
  *
  * @customElement lr-format-bytes
  * @slot - Fallback content when the value is not finite.
@@ -69,12 +69,19 @@ export class LyraFormatBytes extends LyraElement {
         this.per,
         this.unitNames,
       );
+      const format = (locale: string | undefined): string =>
+        formatByteAmount(locale, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
       try {
-        text = formatByteAmount(this.effectiveLocale || undefined, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
+        text = format(this.effectiveLocale || undefined);
       } catch {
-        // A malformed runtime locale is reachable from untyped JS/markup. The unit/options are
-        // already normalized above, so retrying with the runtime locale keeps the value useful.
-        text = formatByteAmount(undefined, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
+        // An engine without data for the requested locale keeps the value useful in the runtime
+        // locale; one that cannot format the unit at all renders the fallback slot instead of
+        // throwing out of render().
+        try {
+          text = format(undefined);
+        } catch {
+          text = '';
+        }
       }
     }
     return text ? bdi(text) : html`<slot></slot>`;

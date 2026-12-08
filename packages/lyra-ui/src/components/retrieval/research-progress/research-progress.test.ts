@@ -1,6 +1,11 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-research-progress.js';
 import type { LyraResearchProgress, ResearchStep } from './research-progress.class.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+
+expectDevWarning(collectionTruncationWarningKey('lr-research-progress', 'steps'));
 
 const steps: ResearchStep[] = [
   { id: 'query', label: 'Search the library', status: 'completed', sources: 4 },
@@ -316,8 +321,42 @@ describe('blank label', () => {
       const progress = el.shadowRoot!.querySelector<HTMLElement>('[part="progress"]')!;
       const fill = getComputedStyle(progress, '::before');
       expect(fill.backgroundColor).to.not.equal(getComputedStyle(progress).backgroundColor);
+      // One system edge from the shared track paint, and a backplate under the percentage text.
+      expect(getComputedStyle(progress).borderTopWidth).to.equal('0px');
+      expect(getComputedStyle(progress).outlineStyle).to.equal('solid');
+      const label = el.shadowRoot!.querySelector<HTMLElement>('[part="progress-label"]')!;
+      expect(getComputedStyle(label).backgroundColor).to.equal(resolvedInShadow(el, 'background-color: Canvas', 'background-color'));
     } finally {
       await setForcedColors('none');
     }
+  });
+
+  it('keeps the newest steps of an over-limit assignment and discloses any admission loss', async () => {
+    const many: ResearchStep[] = Array.from({ length: 10_001 }, (_, index) => ({
+      id: `s${index}`, label: `Step ${index}`, status: index === 10_000 ? 'running' : 'completed',
+    }));
+    const el = await fixture<LyraResearchProgress>(html`<lr-research-progress .steps=${many}></lr-research-progress>`);
+    const ids = [...el.shadowRoot!.querySelectorAll('[part="step"]')].map((step) => step.getAttribute('data-step-id'));
+    expect(ids).to.include('s10000');
+    const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+    expect(getComputedStyle(limit).marginBlockStart).to.equal(resolvedInShadow(el, 'margin-block-start: var(--lr-space-xs)', 'margin-block-start'));
+
+    // Rich rows can exhaust the shared copy budget long before the rendered-row cap.
+    el.steps = Array.from({ length: 8 }, (_, index) => ({
+      id: `r${index}`, label: `Rich ${index}`, status: 'completed', extra: new Array<number>(10_000).fill(index),
+    }) as ResearchStep);
+    await el.updateComplete;
+    const rows = el.shadowRoot!.querySelectorAll('[part="step"]').length;
+    expect(rows).to.be.greaterThan(0);
+    expect(rows).to.be.lessThan(8);
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.contain(String(rows));
+  });
+
+  it('renders a description only when it is text', async () => {
+    const el = await fixture<LyraResearchProgress>(html`<lr-research-progress .steps=${[
+      { id: 'a', label: 'A', status: 'completed', description: { text: 'object' } },
+      { id: 'b', label: 'B', status: 'completed', description: 'Readable' },
+    ] as unknown as ResearchStep[]}></lr-research-progress>`);
+    expect([...el.shadowRoot!.querySelectorAll('[part="description"]')].map((node) => node.textContent)).to.deep.equal(['Readable']);
   });
 });

@@ -5,6 +5,8 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import '../../lr-knowledge-graph-explorer.js';
 import type { LyraKnowledgeGraphExplorer } from '../../lr-knowledge-graph-explorer.js';
 import type { LyraGraph } from '../../lr-graph.js';
+import type { GraphSource } from '../graph/graph.class.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraPathStrip } from '../../lr-path-strip.js';
 import type { LyraPopover } from '../../lr-popover.js';
 import type { LyraInput } from '../../lr-input.js';
@@ -167,4 +169,129 @@ it('keeps people visible and lets other types toggle in the legend request story
   expect(explorer.hiddenTypes).to.deep.equal([]);
   buttons.find(button => button.textContent?.includes('Organization'))!.click();
   expect(explorer.hiddenTypes).to.deep.equal(['org']);
+});
+
+it('starts a new query at its first result and leaves non-navigation keys alone', async () => {
+  const many = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Alpine' }, { id: 'c', label: 'Alto' }];
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer query="Al" .nodes=${many}></lr-knowledge-graph-explorer>`);
+  const stops = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="search-result"] button')].map(button => button.tabIndex);
+  const buttons = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="search-result"] button');
+  await focusByKeyboard(buttons()[0]!);
+  await sendKeys({ press: 'End' });
+  await el.updateComplete;
+  expect(stops()).to.deep.equal([-1, -1, 0]);
+  const inherited = new KeyboardEvent('keydown', { key: 'toString', bubbles: true, cancelable: true });
+  buttons()[2]!.dispatchEvent(inherited);
+  await el.updateComplete;
+  expect(inherited.defaultPrevented).to.equal(false);
+  expect(stops()).to.deep.equal([-1, -1, 0]);
+  el.query = 'Alp';
+  await el.updateComplete;
+  expect(stops()).to.deep.equal([0, -1]);
+});
+
+it('pads the source clear action and mixes its pressed fill from the configured hover fill', async () => {
+  const source: GraphSource = { revision: 1, records: { revision: 1,
+    query: async () => ({ rows: [], total: 0, summary: { nodes: 0, edges: 0 } }), lookup: async () => [], locate: async () => null },
+    scene: async () => ({ nodes: [], edges: [], total: { nodes: 0, edges: 0 }, coverage: 'complete', worldBounds: null }) };
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer
+    style="--lr-transition-interactive: none; --lr-space-s: 13px;"
+    .graphSource=${source} .nodeTypes=${[{ id: 'topic', label: 'Topic' }]} .hiddenTypes=${['topic']}
+  ></lr-knowledge-graph-explorer>`);
+  expect(getComputedStyle(el).maxInlineSize).to.equal('100%');
+  const clearAction = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-clear"]')!;
+  expect(getComputedStyle(clearAction()).paddingInlineStart).to.equal('13px');
+  const pressedFill = async (differsFrom?: string): Promise<string> => {
+    const clear = clearAction();
+    try {
+      await hoverUntilMatched(clear, 'pointer did not reach the clear action');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => clear.matches(':active'), 'the clear action never reported :active');
+      if (differsFrom !== undefined) {
+        await waitUntil(() => getComputedStyle(clear).backgroundColor !== differsFrom, 'the pressed fill ignored the hover token');
+      }
+      return getComputedStyle(clear).backgroundColor;
+    } finally {
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+    }
+  };
+  // Pressing clears the hidden types, so each press gets its own filtered state.
+  const pressedDefault = await pressedFill();
+  el.style.setProperty('--lr-knowledge-graph-explorer-source-action-hover-bg', 'rgb(200, 0, 0)');
+  el.hiddenTypes = ['topic'];
+  await el.updateComplete;
+  expect(await pressedFill(pressedDefault)).to.not.equal(pressedDefault);
+});
+
+it('outlines a hovered search result under forced colors', async () => {
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer query="a" .nodes=${nodes}></lr-knowledge-graph-explorer>`);
+  const result = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-result"] button')!;
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    await hoverUntilMatched(result, 'pointer did not reach the search result');
+    await waitUntil(() => getComputedStyle(result).outlineStyle === 'solid', 'hover drew no forced-colors outline');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});
+
+it('skips disabled or inert search results during roving keyboard navigation', async () => {
+  const many = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Alpine' }, { id: 'c', label: 'Alto' }];
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer query="Al" .nodes=${many}></lr-knowledge-graph-explorer>`);
+  const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="search-result"] button')];
+  expect(buttons.length).to.equal(3);
+  buttons[1]!.disabled = true;
+  await focusByKeyboard(buttons[0]!);
+  await sendKeys({ press: 'ArrowDown' });
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === buttons[2]).to.equal(true);
+});
+
+it('emits lr-search-change even when source composition accepts synchronously during search input', async () => {
+  const source: GraphSource = {
+    revision: 1,
+    records: {
+      revision: 1,
+      query: async () => ({ rows: [], total: 0, summary: { nodes: 0, edges: 0 } }),
+      lookup: async () => [],
+      locate: async () => null,
+    },
+    scene: async () => ({ nodes: [], edges: [], total: { nodes: 0, edges: 0 }, coverage: 'complete', worldBounds: null }),
+  };
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer
+    .graphSource=${source}
+  ></lr-knowledge-graph-explorer>`);
+  await el.updateComplete;
+  const searchEvents: unknown[] = [];
+  el.addEventListener('lr-search-change', (event) => searchEvents.push((event as CustomEvent).detail));
+  const internal = el as unknown as {
+    bindSourceChild: (element?: Element) => void;
+    sourceAccepted: (snapshot: unknown) => void;
+    sourceChild?: Element;
+  };
+  const originalBind = internal.bindSourceChild;
+  internal.bindSourceChild = (element?: Element) => {
+    originalBind(element);
+    internal.sourceAccepted({
+      query: { kind: 'nodes', search: el.query, centerKey: null, direction: 'both', nodeTypes: [] },
+      page: 0,
+      pageSize: 100,
+      total: 4,
+      current: () => true,
+    });
+  };
+  try {
+    const input = el.shadowRoot!.querySelector<LyraInput>('[part="search"]')!;
+    input.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'beta' }, bubbles: true, composed: true }));
+    expect(searchEvents).to.deep.equal([{ query: 'beta', matchCount: 4, matchCountExact: true, activeIndex: -1 }]);
+  } finally {
+    internal.bindSourceChild = originalBind;
+  }
 });

@@ -24,6 +24,7 @@ import { clampSteppedValue } from '../../../internal/step-value.js';
 import {
   getFormOwner,
   isBarredFromValidation,
+  isLiveDisabled,
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
@@ -32,12 +33,13 @@ import {
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
 import {
+  LYRA_SIZE_VALUES,
   normalizeSize,
   type LyraSize,
   type LyraSizeStep,
 } from '../../../internal/variants.js';
 import { styles } from './rating.styles.js';
-import { omittedEmptyStringConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { omittedEmptyStringConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import {
   installFormControlLabelSupport,
@@ -114,27 +116,27 @@ export interface LyraRatingEventMap {
 // `currentColor`-filled solid clipped to the filled fraction -- so a
 // fractional `precision` (e.g. `0.5`) can render a partial fill instead of
 // only ever snapping to the nearest whole star.
-const STAR_POINTS =
-  '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2';
-function starOutline(): SVGTemplateResult {
-  return svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points=${STAR_POINTS}></polygon></svg>`;
-}
-function starSolid(): SVGTemplateResult {
-  return svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><polygon points=${STAR_POINTS}></polygon></svg>`;
-}
+// Static template results with the points inlined: every position reuses the same two templates,
+// with no per-star binding to update.
+const STAR_OUTLINE: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+const STAR_SOLID: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
 
 /**
  * `<lr-rating>` — a keyboard-accessible star rating control. Pointer position within a symbol is
  * mirrored under RTL and snapped to `precision`, matching keyboard/value fractional selection.
  *
- * Form-associated through `ElementInternals` directly rather than through the shared
- * `FormAssociated` mixin: this control's `value` is a number, not the plain string that mixin's
- * contract assumes, so the mixin would force every consumer through string round-tripping for what
- * is natively a numeric score. The submitted entry is the clamped value stringified (`"0"` while
- * unrated), and `required` reports `valueMissing` until a rating above zero is set. As with a
- * native range-like controls and both mirrored rating elements, the `value` content attribute and
- * IDL property control the live score. `defaultValue` / `default-value` independently own the form
- * reset target, so changing `value` never silently rewrites what `form.reset()` restores.
+ * Form-associated through `ElementInternals` and the shared `FormControlController` directly rather
+ * than through the `FormAssociated` mixin, whose reflected `value` attribute is the reset default:
+ * here, as with native range-like controls and both mirrored rating elements, the `value` content
+ * attribute and IDL property control the live score, while `defaultValue` / `default-value`
+ * independently own the form reset target, so changing `value` never silently rewrites what
+ * `form.reset()` restores. The submitted entry is the clamped value stringified (`"0"` while
+ * unrated), and `required` reports `valueMissing` until a rating above zero is set.
+ *
+ * It is deliberately a bare form primitive with no `hint`/`errorText` chrome (no `hint`/`error`
+ * slots or `form-control`/`hint`/`error` parts): like the mirrored rating elements, it is a single
+ * row of symbols whose optional `label` is its only text. Describe it with external content, and
+ * reference that content through the host's ARIA attributes when it should be announced.
  *
  * The host is the single focusable `role="slider"` owner and carries its value/name/state ARIA,
  * including explicit `aria-invalid="true"|"false"`: intrinsic/custom invalidity is exposed once the
@@ -160,8 +162,9 @@ function starSolid(): SVGTemplateResult {
  *   instead resolve the request by assigning `value` itself, which also suppresses the built-in
  *   commit. A refused or redirected request emits no `lr-activate`. A gesture that would not move
  *   the value requests nothing.
- * @event lr-activate - Fired on every interactive commit of a rating -- a click on a symbol, or an
- *   Arrow/Page/Home/End key -- whether or not the value actually moved, unless
+ * @event lr-activate - Fired on every interactive commit of a rating -- a click on a symbol, an
+ *   Arrow/Page/Home/End key, or with `clearable` a Delete or Backspace key -- whether or not the
+ *   value actually moved, unless
  *   `lr-change-request` refused or redirected it. `detail: { value }` carries the
  *   committed rating. Bubbling and composed, so a host outside the shadow tree receives it.
  *   Not cancelable: it is a notification that the user committed a rating, not a veto point, and
@@ -199,8 +202,9 @@ function starSolid(): SVGTemplateResult {
  * @cssprop [--lr-rating-size=var(--lr-font-size-xl)] - Symbol size. Its private default follows each
  * `size` step; an inherited or direct public value wins. The `m` default uses the base symbol size.
  * @cssprop [--lr-rating-gap=var(--symbol-spacing,var(--lr-space-xs))] - Gap between symbols. It
- * takes precedence over the `--symbol-spacing` compatibility hook while preserving that hook and
- * the shared spacing token as fallbacks.
+ * takes precedence over the `--symbol-spacing` compatibility hook. With neither set, the gap is the
+ * larger of `--lr-space-xs` and whatever keeps adjacent symbol centres 1.5rem apart (WCAG 2.5.8);
+ * set either property to go tighter.
  * @cssprop [--lr-rating-active-color=color-mix(in oklab, var(--lr-rating-empty-color, var(--symbol-color, var(--lr-color-border-strong))), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed-symbol color. Set it independently of
  *   `--lr-rating-empty-color` to recolor the pressed state without changing resting or hover
  *   symbols.
@@ -282,7 +286,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    * explicitly empty host attribute is preserved instead of restoring a fallback name. */
   @property({ attribute: false }) accessibleLabel = '';
   /** Accessible name for the control, also shown above the symbols with `with-label`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Display the supplied label above the symbols. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** Clear the value by clicking the selected value again or pressing Delete or Backspace. */
@@ -290,15 +294,10 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   /** Visual density; changes the private fallback behind `--lr-rating-size`. An inherited or
    * direct public value wins. Valid upstream long-form sizes remain observable verbatim rather
    * than being reflected back as a different token. */
-  @property({ reflect: true }) size: LyraRatingSize = 'm';
+  @property({ reflect: true, converter: declaredDefaultConverter('m') }) size: LyraRatingSize = 'm';
   private get effectiveSize(): LyraSizeStep {
     const value = this.size as string;
-    if (
-      !['2xs', 'xs', 's', 'm', 'l', 'xl', 'small', 'medium', 'large'].includes(
-        value
-      )
-    )
-      return 'm';
+    if (!(LYRA_SIZE_VALUES as readonly string[]).includes(value)) return 'm';
     return normalizeSize(value as LyraSize);
   }
   /** Renders a consumer-supplied decorative symbol per position instead of the built-in star.
@@ -309,12 +308,13 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    * supported JS property remains `defaultValue`; this accessor is not public API.
    * @internal
    * @default 0 */
-  @property({ attribute: 'default-value', converter: blankNumberConverter(0) })
+  @property({ attribute: 'default-value', converter: blankNumberConverter(null) })
   get defaultValueAlias(): number {
     return this.defaultValue;
   }
   set defaultValueAlias(next: number | null) {
-    this.defaultValue = finiteNumber(next ?? 0, 0);
+    // A removed (or blank) attribute clears the default instead of writing `default-value="0"` back.
+    this.defaultValue = next == null ? null : finiteNumber(next, 0);
   }
 
   /** The rating the current pointer position would commit; only meaningful while `hovering`. */
@@ -343,8 +343,8 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    *  A silent `checkValidity()` alone never counts. Gates the `user-valid`/`user-invalid` custom
    *  states: a pristine `required` rating IS invalid, but painting it red before anyone has touched
    *  it is hostile. Mirrors the `FormAssociated` mixin's own flag; this control drives
-   *  `ElementInternals` directly (its value is a number, not the string that mixin assumes) so it
-   *  has to track the flag itself. */
+   *  `ElementInternals` directly (its `value` attribute is the live score, not the reset default)
+   *  so it has to track the flag itself. */
   private _hasInteracted = false;
   private authorAriaLabel: string | null = null;
   private syncingHostSemantics = false;
@@ -468,7 +468,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     if (this.reflectingDefaultValue) return;
     const old = this._defaultValue;
     this._defaultValue =
-      next == null ? 0 : typeof next === 'number' ? next : Number(next);
+      next == null ? 0 : finiteNumber(typeof next === 'number' ? next : Number(next), 0);
     this.reflectingDefaultValue = true;
     try {
       if (next == null) this.removeAttribute('default-value');
@@ -650,21 +650,22 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     return finiteRange(this.value, 0, 0, this.safeMax);
   }
 
-  /** `precision`, normalized to a finite number and kept within `[MIN_PRECISION, safeMax]` — a
-   *  `<= 0` precision would otherwise divide-by-zero in `setValue`'s `next / precision` step. */
+  /** `precision`, normalized to a finite positive number kept within `[MIN_PRECISION, safeMax]` —
+   *  a non-positive request falls back to whole steps, as documented, before the clamp; a `<= 0`
+   *  precision would otherwise divide-by-zero in `setValue`'s `next / precision` step. */
   private get safePrecision(): number {
-    const precision = finiteRange(
-      this.precision,
+    const requested = finiteNumber(this.precision, DEFAULT_PRECISION);
+    return finiteRange(
+      requested > 0 ? requested : DEFAULT_PRECISION,
       DEFAULT_PRECISION,
       MIN_PRECISION,
       this.safeMax
     );
-    return precision > 0 ? precision : DEFAULT_PRECISION;
   }
 
   /** Whether pointer/keyboard input can currently change the value. */
   private get interactive(): boolean {
-    return !this.effectiveDisabled && !this.readonly;
+    return !isLiveDisabled(this) && !this.readonly;
   }
 
   private syncFormValue(): void {
@@ -722,7 +723,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   /** `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered. */
   private markBlurInteracted = (): void => {
-    if (this.effectiveDisabled || this.matches(':disabled')) return;
+    if (isLiveDisabled(this)) return;
     this.markInteracted();
   };
 
@@ -733,22 +734,27 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     // interaction even though it changes nothing.
     this.markInteracted();
     const clamped = clampSteppedValue(next, 0, this.safeMax, this.safePrecision);
-    if (clamped !== this.value) {
-      const request = requestThenCommit({
-        requestDetail: { value: clamped, previousValue: this.value },
+    // Compared with the rating the control shows: an out-of-range or non-finite raw `value` is
+    // already displayed and submitted at its clamped bound, so re-committing that bound is a no-op.
+    const current = this.safeValue;
+    if (clamped !== current) {
+      let committed = false;
+      requestThenCommit({
+        requestDetail: { value: clamped, previousValue: current },
         emitRequest: (request, init: { cancelable: true }) =>
           this.emit('lr-change-request', request, init),
         guard: this.changeGuard,
         commit: () => {
           if (!this.interactive) return;
+          committed = true;
           this.value = clamped;
           const detail = { value: this.value };
           emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
           emitValueEvents(this, 'change', detail, detail => this.emit('lr-change', detail));
         },
       });
-      // Refused, or resolved by the listener to another rating: nothing was committed here.
-      if (request.defaultPrevented || this.value !== clamped) return;
+      // Refused, or resolved by the listener itself: nothing was committed here.
+      if (!committed) return;
     }
     // Every interactive commit reports, including the re-commit of the current rating that
     // `lr-change` is defined to stay silent for. See the class doc's `lr-activate` entry.
@@ -761,10 +767,19 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    * rather than the control's, since the symbols are centred inside a hit-area floor that is
    * usually wider than they are.
    */
-  private pointerValue(event: MouseEvent): number | null {
-    const target = (event.target as HTMLElement | null)?.closest?.(
+  private pointerValue(event: MouseEvent, hitTest = false): number | null {
+    let target = (event.target as HTMLElement | null)?.closest?.(
       '[data-value]'
     ) as HTMLElement | null;
+    if (!target && hitTest) {
+      // `pointerenter` does not bubble, so the row's listener only ever sees the row as its
+      // target; ask the render root which symbol is actually under the pointer.
+      const root = this.renderRoot as ShadowRoot | undefined;
+      const hit = typeof root?.elementFromPoint === 'function'
+        ? root.elementFromPoint(event.clientX, event.clientY)
+        : null;
+      target = (hit?.closest?.('[data-value]') as HTMLElement | null | undefined) ?? null;
+    }
     if (!target) return null;
     const star = Number(target.dataset['value']);
     if (!Number.isFinite(star)) return null;
@@ -795,7 +810,9 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   private onPointerEnter = (event: PointerEvent): void => {
     if (!this.interactive) return;
     this.hovering = true;
-    this.hoverValue = this.pointerValue(event) ?? this.hoverValue;
+    // Over the gap around the symbols the preview starts from the committed rating, never from
+    // whatever an earlier gesture left behind.
+    this.hoverValue = this.pointerValue(event, true) ?? this.safeValue;
     this.emit('lr-hover', { phase: 'start', value: this.hoverValue });
   };
 
@@ -820,8 +837,9 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    *  scrolling, or palm rejection, ends with `pointercancel` and no `pointerleave` at all. */
   private onPointerEnd = (): void => {
     if (!this.hovering) return;
-    this.hovering = false;
-    this.emit('lr-hover', { phase: 'end', value: this.hoverValue });
+    const value = this.hoverValue;
+    this.resetHover();
+    this.emit('lr-hover', { phase: 'end', value });
   };
 
   /** Drops the preview without announcing an end phase, for teardown paths the user didn't drive. */
@@ -871,7 +889,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!this.effectiveDisabled) super.focus(options);
+    if (!isLiveDisabled(this)) super.focus(options);
   }
 
   /** Removes focus from the rating. Declared here so the mirrored public method surface lists it. */
@@ -880,7 +898,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   }
 
   override click(): void {
-    if (!this.effectiveDisabled) super.click();
+    if (!isLiveDisabled(this)) super.click();
   }
 
   private onBlur = (event: FocusEvent): void => {
@@ -916,46 +934,36 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     this.captureHostNameProvenance();
     const safeMax = this.safeMax;
     const safeValue = this.safeValue;
-    const label =
-      typeof this.label === 'string' && this.label.trim() === ''
-        ? ''
-        : this.label;
-    const generatedLabel =
-      this.accessibleLabel || label || this.localize('rating');
+    // Only a changed value is written so an unchanged host attribute costs a read, not a DOM mutation.
+    const write = (name: string, value: string): void => {
+      if (this.getAttribute(name) !== value) this.setAttribute(name, value);
+    };
     this.syncingHostSemantics = true;
     try {
-      this.setAttribute('role', 'slider');
-      this.setAttribute('tabindex', this.effectiveDisabled ? '-1' : '0');
-      this.setAttribute('aria-valuemin', '0');
-      this.setAttribute('aria-valuemax', String(safeMax));
-      this.setAttribute('aria-valuenow', String(safeValue));
-      this.setAttribute(
-        'aria-valuetext',
-        getNumberFormat(this.effectiveLocale).format(safeValue)
-      );
-      this.setAttribute(
-        'aria-disabled',
-        this.effectiveDisabled ? 'true' : 'false'
-      );
-      this.setAttribute('aria-readonly', this.readonly ? 'true' : 'false');
-      this.setAttribute('aria-required', this.required ? 'true' : 'false');
-      this.setAttribute(
-        'aria-invalid',
-        this._hasInteracted && !this.internals.validity.valid ? 'true' : 'false'
-      );
-      this.setAttribute('data-effective-size', this.effectiveSize);
-      if (
-        !this.externalLabelNameActive &&
-        this.authorAriaLabel === null &&
-        this.getAttribute('aria-label') !== generatedLabel
-      ) {
-        this.setAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE, generatedLabel);
-        this.setAttribute('aria-label', generatedLabel);
-      } else if (
-        !this.externalLabelNameActive &&
-        this.authorAriaLabel === null
-      ) {
-        this.setAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE, generatedLabel);
+      write('role', 'slider');
+      write('tabindex', this.effectiveDisabled ? '-1' : '0');
+      write('aria-valuemin', '0');
+      write('aria-valuemax', String(safeMax));
+      write('aria-valuenow', String(safeValue));
+      write('aria-valuetext', getNumberFormat(this.effectiveLocale).format(safeValue));
+      write('aria-disabled', this.effectiveDisabled ? 'true' : 'false');
+      write('aria-readonly', this.readonly ? 'true' : 'false');
+      write('aria-required', this.required ? 'true' : 'false');
+      write('aria-invalid', this._hasInteracted && !this.internals.validity.valid ? 'true' : 'false');
+      write('data-effective-size', this.effectiveSize);
+      if (!this.externalLabelNameActive && this.authorAriaLabel === null) {
+        const label =
+          typeof this.label === 'string' && this.label.trim() === ''
+            ? ''
+            : this.label;
+        const generatedLabel =
+          this.accessibleLabel || label || this.localize('rating');
+        if (this.getAttribute('aria-label') !== generatedLabel) {
+          this.setAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE, generatedLabel);
+          this.setAttribute('aria-label', generatedLabel);
+        } else {
+          write(MANAGED_ARIA_LABEL_ATTRIBUTE, generatedLabel);
+        }
       }
     } finally {
       this.syncingHostSemantics = false;
@@ -968,7 +976,11 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     // `formDisabledCallback`, and `readonly` is a plain reactive property — so a rating that
     // becomes non-settable mid-hover drops its preview here.
     if (changed.has('readonly') && !this.interactive) this.resetHover();
-    this.syncHostSemantics();
+    const hoverOnly =
+      this.hasUpdated &&
+      changed.size > 0 &&
+      [...changed.keys()].every((key) => key === 'hoverValue' || key === 'hovering');
+    if (!hoverOnly) this.syncHostSemantics();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -986,7 +998,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   /** One symbol: the consumer's `getSymbol` when set, otherwise the built-in star. */
   private symbol(star: number, selected: boolean): unknown {
     if (this.getSymbol) return this.getSymbol(star, selected);
-    return selected ? starSolid() : starOutline();
+    return selected ? STAR_SOLID : STAR_OUTLINE;
   }
 
   /** Wraps renderer output so a consumer-supplied control cannot compete with the one slider

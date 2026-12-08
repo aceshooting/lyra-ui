@@ -129,6 +129,10 @@ export interface TableViewerHooks<M> {
   /** Drops pending work on a genuine disconnect or adoption. */
   teardown(): void;
   pageScroll?(): boolean;
+  /** Input property names a higher-precedence input currently supersedes (for example `src` while
+   *  owned rows are set); a change to one of them still resets search but does not reload, so the
+   *  displayed document is neither re-admitted nor re-announced with another `lr-load`. */
+  supersededInputs?(): readonly string[];
 }
 
 /** Lifecycle, search state, highlights and scrolling shared by the csv, dataset and spreadsheet viewers. */
@@ -152,7 +156,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
   private readonly rowHighlights = new Map<string, ResolvedCellHighlight[]>();
   private readonly columnHighlights = new WeakMap<ResolvedCellHighlight[], Map<number, ResolvedCellHighlight[]>>();
-  private readonly windows = new Map<unknown, { start: number; end: number; count: number; width: number; offset: number; columns: number[]; style: StyleInfo }>();
+  private readonly windows = new Map<unknown, { start: number; end: number; count: number; width: number; limit: number; offset: number; columns: number[]; style: StyleInfo }>();
   private readonly renderers = new Map<unknown, { inputs: readonly unknown[]; render: (row: unknown, index: number) => TemplateResult }>();
   private resize?: ResizeObserver;
   private pageView?: Window;
@@ -336,7 +340,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
       state.kind,
       state.message?.() ?? this.hooks.localize('loadingDocument'),
     );
-    if (['dataSource', 'src', 'rows', 'table', 'workbook', 'maxRows', 'maxColumns', 'maxBytes'].some(key => changed.has(key))) this.hooks.schedule(() => { void this.hooks.load(); });
+    if (['dataSource', 'src', 'rows', 'table', 'workbook', 'maxRows', 'maxColumns', 'maxBytes'].some(key => this.reloads(changed, key))) this.hooks.schedule(() => { void this.hooks.load(); });
     if (this.pendingResetEvent) {
       this.pendingResetEvent = false;
       this.search.emit();
@@ -346,6 +350,10 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.lastLocale = locale;
       if (this.search.query) this.hooks.schedule(() => { void this.hooks.research(this.search.query); }, 'search');
     }
+  }
+
+  private reloads(changed: PropertyValues, key: string): boolean {
+    return changed.has(key) && this.hooks.supersededInputs?.().includes(key) !== true;
   }
 
   setActiveRow(key: number | ''): void {
@@ -441,8 +449,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
     const offset = this.hooks.pageScroll?.() ? this.forcedPageOffset ?? this.pageOffset : window?.offset ?? 0;
     const start = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor(offset / width) - 2));
     const end = Math.min(count, start + Math.max(1, limit), Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
-    if (!window || window.count !== count || window.width !== width || window.start !== start || window.end !== end) {
-      window = { start, end, count, width, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` } };
+    if (!window || window.count !== count || window.width !== width || window.limit !== limit || window.start !== start || window.end !== end) {
+      window = { start, end, count, width, limit, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` } };
       this.windows.set(key, window);
     }
     return window;
@@ -457,7 +465,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     if (!window || window.offset === offset) return;
     window.offset = offset;
     const previous = window.columns;
-    const next = this.columnWindow(key, window.count);
+    const next = this.columnWindow(key, window.count, window.limit);
     if (next.columns !== previous) this.hooks.repaint();
   }
 

@@ -36,7 +36,7 @@ export const styles = css`
        task as activation would report an active popup as hidden. On show it therefore flips at
        once, and on hide it holds 'visible' through the fade and flips when the fade ends. */
     transition-property: opacity, visibility;
-    transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-duration-fast)), 0s);
+    transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-duration-fast))), 0s;
     transition-delay: 0s, 0s;
     transition-timing-function: var(--lr-easing-standard);
   }
@@ -44,8 +44,9 @@ export const styles = css`
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
-    transition-duration: var(--_lr-motion-duration, var(--hide-duration, var(--lr-duration-fast)), 0s);
-    transition-delay: 0s, var(--hide-duration, var(--lr-duration-fast));
+    /* A reduced-motion scope shortens the visibility flip with the fade it waits for. */
+    transition-duration: var(--_lr-motion-duration, var(--hide-duration, var(--lr-duration-fast))), 0s;
+    transition-delay: 0s, var(--_lr-motion-duration, var(--hide-duration, var(--lr-duration-fast)));
   }
   [part~='popup'][data-awaits-position] {
     /* An active request without a live, placed anchor is not a hide transition -- fading the old
@@ -69,9 +70,13 @@ export const styles = css`
     background: var(--arrow-color, var(--lr-color-surface-raised));
     border: var(--popup-border-width, var(--lr-border-width-thin)) solid var(--lr-color-border);
     /* Only the two outward-facing edges of the rotated square should read as the popup's border;
-       the other two sit under the panel. */
+       the other two sit under the panel. The clip keeps the triangle rotate: 45deg points down;
+       each other resolved side turns it to face the anchor. */
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
   }
+  [part~='arrow-bottom'] { rotate: 225deg; }
+  [part~='arrow-left'] { rotate: -45deg; }
+  [part~='arrow-right'] { rotate: 135deg; }
   @media (prefers-reduced-motion: reduce) {
     [part~='popup'] {
       transition: none !important;

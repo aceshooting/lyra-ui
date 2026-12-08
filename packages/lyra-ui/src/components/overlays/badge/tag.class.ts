@@ -1,10 +1,8 @@
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { html, nothing, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import {
-  composedAccessibilityText,
-  isAccessibilitySubtreeExcluded,
-} from '../../../internal/accessibility-visibility.js';
+import { isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
+import { HostGroupRole, slottedActionLabel } from '../../../internal/slotted-action-label.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -29,33 +27,6 @@ export interface LyraTagEventMap {
 
 /** Badge tones plus Shoelace's tag-only plain-text treatment. */
 export type TagVariant = BadgeVariant | 'text';
-
-function sourceParent(node: Node): Element | null {
-  if (node.parentElement) return node.parentElement;
-  const root = node.getRootNode() as Document | ShadowRoot;
-  return 'host' in root ? root.host : null;
-}
-
-function isClosedSourceDetailsBranch(details: Element, branch: Element | null): boolean {
-  if (details.localName !== 'details' || details.hasAttribute('open') || branch === null) return false;
-  return Array.from(details.children).find((child) => child.localName === 'summary') !== branch;
-}
-
-function isSourceLabelAvailable(node: Node): boolean {
-  const target = node.nodeType === 1 ? node as Element : sourceParent(node);
-  if (!target?.isConnected) return false;
-  let branch: Element | null = target;
-  let current = sourceParent(target);
-  if (isAccessibilitySubtreeExcluded(target)) return false;
-  while (current) {
-    if (isAccessibilitySubtreeExcluded(current) || isClosedSourceDetailsBranch(current, branch)) {
-      return false;
-    }
-    branch = current;
-    current = sourceParent(current);
-  }
-  return true;
-}
 
 /** `<lr-tag>` — the compact badge treatment with tag semantics: the same `variant`/`size`/
  * `appearance`/`pill`/`attention` surface as `<lr-badge>`, plus an optional remove affordance for
@@ -179,7 +150,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
       this.updateBrowserDerivedState(() => this.recomputeLabelText());
     }, ['slot', 'role'], false,
   );
-  private managedActionGroupRole = false;
+  private readonly actionGroupRole = new HostGroupRole(this);
   // A server renderer cannot inspect projected light DOM. Cache the browser-derived label so a
   // hydrating mount can reproduce the server's bare remove name first, then add context without
   // replacing the action node on the corrective update.
@@ -187,8 +158,8 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
   private readonly onLabelSlotChange = (event: Event): void => {
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
-    this.labelTextObserver.bind();
     if (!this.withRemove) return;
+    this.labelTextObserver.bind();
     this.updateBrowserDerivedState(() => this.recomputeLabelText());
   };
 
@@ -196,19 +167,18 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     super.connectedCallback();
     this.addEventListener('slotchange', this.onLabelSlotChange);
     this.syncLabelObserver();
-    if (this.hasUpdated) {
-      if (this.withRemove) this.recomputeLabelText(true);
-      this.ownerDocument.defaultView?.queueMicrotask(() => {
-        if (this.isConnected && this.withRemove) this.recomputeLabelText();
-      });
-    } else {
-      this.seedFirstRenderState(() => this.recomputeLabelText(true));
-    }
+    // The first mount seeds from willUpdate() once `withRemove` is known; a plain tag never reads
+    // its label.
+    if (!this.hasUpdated) return;
+    if (this.withRemove) this.recomputeLabelText(true);
+    this.ownerDocument.defaultView?.queueMicrotask(() => {
+      if (this.isConnected && this.withRemove) this.recomputeLabelText();
+    });
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener('slotchange', this.onLabelSlotChange);
-    this.releaseHostActionRole();
+    this.actionGroupRole.release();
     super.disconnectedCallback();
   }
 
@@ -225,49 +195,20 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
   // remove button, so a light-DOM child moving to or from the decorative `start`/`end` slots
   // changes the name. Mirrors `<lr-chip>`'s identical binding.
   // Only the default slot's own content names the remove button -- text living in the decorative
-  // `start`/`end` slots must not leak into "Remove {label}", which is what the node selection below
-  // is for. The extraction itself is the library's shared `composedAccessibleVisibleText()`: it
-  // walks slots, honors hidden/inert/`aria-hidden`/CSS-hidden branches, and counts only Text and
-  // Element nodes. That last part matters here: when a consumer interpolates the label through a
-  // lit-html expression rather than a static string, lit-html inserts a marker comment alongside
-  // the text node, and that comment's own data is internal bookkeeping, not label content.
+  // `start`/`end` slots, or in a named slot this tag does not render, must not leak into
+  // "Remove {label}". When a consumer interpolates the label through a lit-html expression, the
+  // marker comment beside the text is bookkeeping, not label content; the shared extraction counts
+  // only Text and Element nodes. A first-render or reconnect sample can precede layout, so it
+  // reads light DOM without requiring rendered boxes, and the ordinary rendered sample replaces it
+  // on slotchange.
   private recomputeLabelText(preferLightDom = false): void {
     const renderRoot = (this as unknown as { renderRoot?: ParentNode }).renderRoot;
     const slot = renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
     const lightDomNodes = (this as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
     const nodes = slot
       ? slot.assignedNodes({ flatten: true })
-      : Array.from(lightDomNodes ?? []).filter((node) => {
-          if (node.nodeType !== 1) return true;
-          const slotName = (node as Element).getAttribute('slot');
-          return slotName !== 'start' && slotName !== 'end';
-        });
-    this.labelText = nodes
-      .map((node) => composedAccessibilityText(node, {
-        ancestorBoundary: this,
-        // The content wrapper is presentation chrome. Its state must not erase light-DOM text
-        // used to name the sibling remove action, while authored hidden label branches still prune.
-        isSubtreeExcluded: (element) =>
-          element.getRootNode() === this.renderRoot &&
-          element.getAttribute('part')?.split(/\s+/).includes('content')
-            ? false
-            : isAccessibilitySubtreeExcluded(element),
-        // A first-render or reconnect sample can precede layout, when an element-wrapped label
-        // reports as unrendered and would drop out of the name entirely. It still honors authored
-        // hidden/inert/ARIA state, and the ordinary rendered sample replaces it on slotchange.
-        // Mirrors `<lr-chip>`'s identical pre-layout allowance.
-        requireRendered: preferLightDom
-          ? false
-          : node.nodeType !== 1 || (node as Element).localName !== 'slot',
-        shouldPruneNode: (candidate) =>
-          !this.contains(candidate) && !isSourceLabelAvailable(candidate),
-        // The remove action's name must survive the tag sitting inside a closed popup or any other
-        // visibility-hidden container; authored hidden branches still prune above.
-        ignoreInheritedVisibility: true,
-      }))
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+      : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);
+    this.labelText = slottedActionLabel(this, renderRoot, nodes, 'content', preferLightDom);
   }
 
   private get accessibleRemoveLabel(): string {
@@ -307,7 +248,20 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     this.removeButtonEl?.click();
   }
 
+  /** A removable tag owns an action inside its surface, so it never takes the badge base's
+   *  dot-only `role="img"`, which would make the remove button presentational. */
+  protected override get allowsDotImageRole(): boolean {
+    return !this.withRemove;
+  }
+
+  private get needsActionGroup(): boolean {
+    return this.withRemove && this.hasAttribute('aria-label');
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
+    // Release a group role that no longer applies before the badge base settles its own host role,
+    // so a tag that stops being removable can take the dot-only image role in the same update.
+    if (!this.needsActionGroup) this.actionGroupRole.release();
     super.willUpdate(changed);
     if ((changed.has('withRemove') && !this.withRemove) || (changed.has('disabled') && this.disabled)) {
       const button = this.removeButtonEl;
@@ -315,7 +269,9 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     }
     if (changed.has('withRemove')) {
       this.syncLabelObserver();
-      if (this.withRemove && this.hasUpdated) this.recomputeLabelText();
+      if (!this.withRemove) this.labelText = '';
+      else if (this.hasUpdated) this.recomputeLabelText();
+      else this.seedFirstRenderState(() => this.recomputeLabelText(true));
     }
   }
 
@@ -325,18 +281,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
   }
 
   private syncHostActionRole(): void {
-    const needsGroup = this.withRemove && this.hasAttribute('aria-label');
-    if (needsGroup && !this.hasAttribute('role')) {
-      this.setAttribute('role', 'group');
-      this.managedActionGroupRole = true;
-    } else if (!needsGroup) {
-      this.releaseHostActionRole();
-    }
-  }
-
-  private releaseHostActionRole(): void {
-    if (this.managedActionGroupRole && this.getAttribute('role') === 'group') this.removeAttribute('role');
-    this.managedActionGroupRole = false;
+    this.actionGroupRole.sync(this.needsActionGroup);
   }
 
   protected override renderTrailing(): unknown {

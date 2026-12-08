@@ -106,3 +106,31 @@ it('forwards placement and sits in the lr-stat actions slot without entering a s
   help.remove();
   await waitUntil(() => actions.hidden, 'removing the action collapses the slot');
 });
+
+it('forwards focus, blur, and click to its trigger button, including before first render', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-help') as LyraHelp;
+  el.textContent = 'Explanation text.';
+  host.append(el);
+  el.focus();
+  await waitUntil(() => {
+    const trigger = el.shadowRoot?.querySelector<HTMLElement>('[part~="trigger"]');
+    const button = trigger?.shadowRoot?.querySelector('button');
+    return Boolean(trigger && button && trigger.shadowRoot!.activeElement === button);
+  }, 'deferred host focus lands on the inner trigger button');
+
+  el.blur();
+  expect(document.activeElement === el).to.equal(false);
+
+  const { popover } = parts(el);
+  await popover.updateComplete;
+  const shown = oneEvent(popover, 'lr-after-show');
+  el.click();
+  await shown;
+  expect(popover.open).to.equal(true);
+
+  const hidden = oneEvent(popover, 'lr-after-hide');
+  el.click();
+  await hidden;
+  expect(popover.open).to.equal(false);
+});

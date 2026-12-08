@@ -1,4 +1,4 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { anchoredPreviewPanel } from '../../../internal/overlay-surface.styles.js';
 
@@ -75,8 +75,7 @@ export const styles = css`
     line-height: var(--lr-line-height-normal);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="base"]:hover {
     border-color: var(
@@ -107,11 +106,5 @@ export const styles = css`
      preview tracking the pointer/focus target should appear instantly, not chase a fade. */
   [part="popover"] {
     ${anchoredPreviewPanel}
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part="base"] {
-      transition: none !important;
-    }
   }
 `;

@@ -724,3 +724,35 @@ describe('lr-graph-legend style-src CSP', () => {
     expect(fills).to.deep.equal(['circle rgb(1, 2, 3)', 'rect rgb(4, 5, 6)', 'polygon rgb(7, 8, 9)']);
   });
 });
+
+it('renders counts only from own entries, never from inherited object keys', async () => {
+  const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend
+    .types=${[{ id: 'toString', label: 'Text' }, { id: 'constructor', label: 'Builder' }, { id: 'valueOf', label: 'Value' }]}
+    .counts=${{ valueOf: 4 }}
+  ></lr-graph-legend>`);
+  expect([...el.shadowRoot!.querySelectorAll('[part="count"]')].map((count) => count.textContent)).to.deep.equal(['4']);
+});
+
+it('follows a host role="list" added or removed after the first render', async () => {
+  const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend without-interaction .types=${types}></lr-graph-legend>`);
+  const roles = () => [
+    el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('role'),
+    ...[...el.shadowRoot!.querySelectorAll('[part="item"]')].map((item) => item.getAttribute('role')),
+  ];
+  expect(roles()).to.deep.equal(['group', null, null]);
+  el.setAttribute('role', 'list');
+  await el.updateComplete;
+  expect(roles()).to.deep.equal([null, 'listitem', 'listitem']);
+  el.removeAttribute('role');
+  await el.updateComplete;
+  expect(roles()).to.deep.equal(['group', null, null]);
+});
+
+it('lets the limit note wrap long words with only a block-start margin', async () => {
+  const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend
+    .types=${Array.from({ length: 201 }, (_unused, index) => ({ id: `t${index}`, label: `T${index}` }))}
+  ></lr-graph-legend>`);
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  const style = getComputedStyle(limit);
+  expect([style.overflowWrap, style.marginBlockEnd, style.marginInlineStart]).to.deep.equal(['break-word', '0px', '0px']);
+});

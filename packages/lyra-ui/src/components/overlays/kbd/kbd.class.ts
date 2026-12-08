@@ -1,8 +1,8 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, state } from 'lit/decorators.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { property } from 'lit/decorators.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { detectPlatform } from '../../../internal/platform.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { styles } from './kbd.styles.js';
@@ -26,6 +26,8 @@ export type EffectiveKbdPlatform = Exclude<KbdPlatform, 'auto'>;
 // little cost, however small) from re-detecting it on every <lr-kbd>
 // instance or every re-render.
 const AUTO_PLATFORM = detectPlatform();
+
+const KBD_PLATFORM = literalSetConverter<KbdPlatform>(['auto', 'mac', 'windows', 'linux'], 'auto');
 
 function isEffectivePlatform(value: string | null): value is EffectiveKbdPlatform {
   return value === 'mac' || value === 'windows' || value === 'linux';
@@ -70,9 +72,10 @@ function isEffectivePlatform(value: string | null): value is EffectiveKbdPlatfor
  * `keys`-driven rendering. Leave empty to use `keys`.
  * @csspart base - The chip's root element.
  * @csspart key - Each rendered key cap (one per token in `keys`).
- * @cssprop --lr-kbd-key-bg - Key background.
- * @cssprop --lr-kbd-key-color - Key text color.
- * @cssprop --lr-kbd-key-border-color - Key edge and inset shadow color.
+ * @cssprop --lr-kbd-key-bg - Key background. Unset, the key uses `--lr-color-surface`.
+ * @cssprop --lr-kbd-key-color - Key text color. Unset, the key uses `--lr-color-text`.
+ * @cssprop --lr-kbd-key-border-color - Key edge and inset shadow color. Unset, the key uses
+ *   `--lr-color-border-subtle`.
  * @status stable
  * @since 4.0.0
  */
@@ -118,8 +121,9 @@ export class LyraKbd extends LyraElement {
   @property() keys = '';
 
   /** Platform used for the platform-neutral `mod` and `alt` tokens. `auto` performs browser
-   * detection; an explicit value is deterministic across browsers, SSR, screenshots, and tests. */
-  @property({ reflect: true, converter: declaredDefaultConverter('auto') }) platform: KbdPlatform = 'auto';
+   * detection; an explicit value is deterministic across browsers, SSR, screenshots, and tests. An
+   * empty or unsupported value behaves as `auto`. */
+  @property({ reflect: true, converter: KBD_PLATFORM }) platform: KbdPlatform = 'auto';
 
   // The browser-only default is snapshotted into rendered output. Hydration adopts that serialized
   // choice rather than re-sniffing in a different realm and replacing server-rendered key caps.
@@ -127,17 +131,19 @@ export class LyraKbd extends LyraElement {
 
   /** The concrete, serializable platform currently used to render the shortcut. */
   get effectivePlatform(): EffectiveKbdPlatform {
-    return this.platform === 'auto' ? this.autoPlatform : this.platform;
+    // An unsupported or untyped value written before the next update still resolves like `auto`.
+    return isEffectivePlatform(this.platform) ? this.platform : this.autoPlatform;
   }
 
-  // Real (non-whitespace) light-DOM content overrides the keys-driven
-  // rendering below — same "seed synchronously, refine on slotchange"
-  // pattern as lr-checkbox's hasLabelSlot/lr-citation-badge's
-  // hasPreviewSlot, so a declaratively-slotted override doesn't flash the
-  // keys rendering for one frame before the first slotchange event.
-  @state() private hasCustomContent = false;
+  // Real (non-whitespace) light-DOM content overrides the keys-driven rendering below. Presence is
+  // seeded from the light DOM before the first render, so a declaratively slotted override never
+  // flashes the keys rendering, and a hydrating chip reproduces the server's keys rendering first
+  // and adopts slotted content on the very next update.
+  private readonly slotPresence = new SlotPresenceController(this);
 
   protected override willUpdate(changed: PropertyValues): void {
+    // An empty, unsupported or untyped platform resolves and reflects as `auto`.
+    if (changed.has('platform')) this.platform = KBD_PLATFORM.normalize(this.platform);
     super.willUpdate(changed);
     if (!this.hasUpdated && this.platform === 'auto') {
       const serialized = this.renderRoot
@@ -145,16 +151,7 @@ export class LyraKbd extends LyraElement {
         ?.getAttribute('data-effective-platform') ?? null;
       if (isEffectivePlatform(serialized)) this.autoPlatform = serialized;
     }
-    // A server render sees no light-DOM children, so a hydrating chip reproduces the server's
-    // keys rendering first and adopts slotted content on the very next update instead.
-    this.seedFirstRenderState(() => {
-      this.hasCustomContent = hasSlotContent(this);
-    });
   }
-
-  private onSlotChange = (): void => {
-    this.hasCustomContent = hasSlotContent(this);
-  };
 
   override render(): TemplateResult {
     const explicitLabel = hostAriaLabel(this);
@@ -166,7 +163,8 @@ export class LyraKbd extends LyraElement {
     // fallback slot would short-circuit resolveLyraString() before it ever
     // consults a registerLyraLocale()-registered translation. Passing only `key`
     // is intentional (KbdLocalize callers may ignore trailing params).
-    const tokens = this.hasCustomContent
+    const hasCustomContent = this.slotPresence.hasResolved();
+    const tokens = hasCustomContent
       ? []
       : parseShortcut(this.keys ?? '', this.effectivePlatform === 'mac', (key) => this.localize(key));
     // role="img" treats the chip as one opaque unit (matching
@@ -181,7 +179,10 @@ export class LyraKbd extends LyraElement {
     // explicit empty string. Keep that presence signal alongside the string:
     // an absent label and no tokens also produce an empty string, but must
     // remain the hidden, non-image state.
-    const ariaLabel = explicitLabel ?? tokens.map((t) => t.word).join(this.localize('kbdShortcutSeparator'));
+    // The spoken separator is looked up only when there is something to join.
+    const ariaLabel = explicitLabel ?? (tokens.length > 1
+      ? tokens.map((t) => t.word).join(this.localize('kbdShortcutSeparator'))
+      : tokens[0]?.word ?? '');
     const hasAriaLabel = explicitLabel !== null || tokens.length > 0;
 
     // One outer template for both renderings, with the branch inside it. Slotted content is only
@@ -190,21 +191,21 @@ export class LyraKbd extends LyraElement {
     return html`
       <span
         part="base"
-        ?data-shortcut=${!this.hasCustomContent}
+        ?data-shortcut=${!hasCustomContent}
         data-effective-platform=${this.effectivePlatform}
         role=${hasAriaLabel ? 'img' : nothing}
-        aria-hidden=${!this.hasCustomContent && !hasAriaLabel ? 'true' : nothing}
+        aria-hidden=${!hasCustomContent && !hasAriaLabel ? 'true' : nothing}
         aria-label=${hasAriaLabel ? ariaLabel : nothing}
       >
-        ${this.hasCustomContent
-          ? html`<slot @slotchange=${this.onSlotChange}></slot>`
+        ${hasCustomContent
+          ? html`<slot></slot>`
           : html`${tokens.map(
               (t, i) => html`
                 ${i > 0 ? html`<span class="sep" aria-hidden="true">+</span>` : nothing}
                 <span part="key">${t.visual}</span>
               `,
             )}
-            <slot @slotchange=${this.onSlotChange} hidden></slot>`}
+            <slot hidden></slot>`}
       </span>
     `;
   }

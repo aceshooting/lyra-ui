@@ -39,7 +39,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
-import { formatIsoDate, localDate, parseIsoDate } from '../../../internal/calendar-date.js';
+import { formatISO, parseISO } from '../../../internal/calendar-core.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import {
@@ -55,18 +55,6 @@ import { LYRA_DEFAULT_knownDateDay } from '../../../internal/default-strings/uti
 /** An explicit empty label is a caller opt-out; a whitespace-only one falls back to the default. */
 function fieldLabelText(label: string | undefined): string | undefined {
   return label === '' ? '' : normalizeLabel(label);
-}
-
-function parseISO(value: string): Date | null {
-  const parts = parseIsoDate(value.trim());
-  return parts ? localDate(parts.y, parts.m - 1, parts.d) : null;
-}
-
-function formatISO(date: Date): string {
-  const year = date.getFullYear();
-  return Number.isFinite(date.getTime()) && year >= 0 && year <= 9999
-    ? formatIsoDate(year, date.getMonth() + 1, date.getDate())
-    : '';
 }
 
 export type LyraKnownDateField = 'day' | 'month' | 'year';
@@ -185,9 +173,9 @@ function addEventDetail<T extends Event>(
  * @event lr-invalid - The composite date failed a validity check; cancelable. Calling
  *   `preventDefault()` also cancels the native `invalid` event it aliases, suppressing the
  *   browser's own validation bubble and `reportValidity()`'s focus/scroll.
- * @slot label - Custom label/legend content, alongside the `label` attribute.
- * @slot hint - Custom hint content, alongside the `hint` attribute.
- * @slot error - Custom error content, alongside the `errorText` attribute.
+ * @slot label - Custom label/legend content; replaces the `label` attribute's text when slotted.
+ * @slot hint - Custom hint content; replaces the `hint` attribute's text when slotted.
+ * @slot error - Custom error content; replaces the `errorText` attribute's text when slotted.
  * @csspart base - Compatibility name for the outer wrapper; use `known-date`.
  * @csspart known-date - The outer wrapper around legend, fieldset, hint, and error. It is the same
  *   node as `base` and `form-control`.
@@ -227,7 +215,7 @@ function addEventDetail<T extends Event>(
  *   ladder `lr-input`/`lr-date-input` sit on, so a birthdate field in a form row beside those
  *   controls renders at the same height. The `max()` floors the two smallest tiers at WCAG 2.2
  *   SC 2.5.8's 24px pointer-target minimum. At the small tiers the floor exceeds the field's own
- *   content height and actively pins the rendered box; at `l`/`xl` the content height stays under
+ *   content height and actively pins the rendered box; at `l`/`xl` the content height already clears
  *   it, so those two tiers are unaffected. An inherited or direct public value wins in every tier.
  * @cssprop --lr-known-date-field-height - Exact block size of each `field-input`. Undeclared by
  *   default, so the field grows to fit its content, floored by `--lr-known-date-field-min-height`.
@@ -249,7 +237,6 @@ function addEventDetail<T extends Event>(
  * marker.
  * @cssstate blank - The composite value is empty or incomplete.
  * @cssstate disabled - The control is disabled directly or through an ancestor fieldset.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-known-date:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -490,8 +477,15 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
 
   set parts(next: LyraKnownDateParts) {
     if (next === this.partsSource) return;
+    let fields: LyraKnownDateParts;
+    try {
+      fields = { day: next?.day ?? '', month: next?.month ?? '', year: next?.year ?? '' };
+    } catch {
+      // A hostile or revoked object leaves the current fields untouched.
+      return;
+    }
+    this.setParts(fields, true);
     this.partsSource = next;
-    this.setParts(next, true);
   }
 
   private setParts(
@@ -748,19 +742,9 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // cheap and always correct.
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
-    if (
-      changed.has('touched') ||
-      changed.has('required') ||
-      changed.has('value') ||
-      changed.has('min') ||
-      changed.has('max') ||
-      changed.has('readonly')
-    ) {
-      this.toggleAttribute(
-        'data-invalid',
-        this.touched && !this.internals.validity.valid
-      );
-    }
+    // Unconditional for the same reason: disablement, custom validity and partial field edits
+    // change validity without changing any one tracked property.
+    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
     this.announceVisibleError();
   }
 
@@ -869,6 +853,10 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     return normalizeLocaleDigits(value, locale, this.digitMapCache.map).replace(/\D/g, '');
   }
 
+  // The field whose composition just committed; the trailing native input for the same text is
+  // the second half of that one edit.
+  private composedCommit?: { field: LyraKnownDateField; text: string };
+
   private onFieldInput = (field: LyraKnownDateField, e: Event): void => {
     e.stopPropagation();
     if ((e as Partial<InputEvent>).isComposing) return;
@@ -876,7 +864,12 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     if (isLiveDisabled(this)) return;
     const maxLength = field === 'year' ? 4 : 2;
     const digits = this.normalizeFieldDigits(input.value).slice(0, maxLength);
+    const committed = this.composedCommit;
+    this.composedCommit = undefined;
+    if (e.type === 'compositionend') this.composedCommit = { field, text: digits };
     if (input.value !== digits) input.value = digits;
+    if (e.type !== 'compositionend' && committed?.field === field && committed.text === digits &&
+        this.textFor(field) === digits) return;
     this.setFieldText(field, digits);
     this.lastEditedField = field;
     this.commitFromFields();
@@ -973,9 +966,9 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     relayNativeEvent(this, e);
   };
 
-  /** Focuses the first field in locale order. */
+  /** Focuses the first empty field in locale order, or the first field when all are filled. */
   override focus(options?: FocusOptions): void {
-    if (this.deferFocusUntilRendered(options)) return;
+    if (this.deferFocusUntilRendered(options) || isLiveDisabled(this)) return;
     const target =
       this.fieldOrder.find((field) => this.textFor(field) === '') ??
       this.fieldOrder[0]!;
@@ -991,6 +984,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
 
   /** Activates the first native field in locale order. */
   override click(): void {
+    if (isLiveDisabled(this)) return;
     this.fieldInputElement(this.fieldOrder[0]!)?.click();
   }
 

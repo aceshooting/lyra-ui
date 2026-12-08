@@ -468,6 +468,40 @@ it('refreshes sync relative time immediately after an exact future auto-unit bou
   }
 });
 
+it('schedules one sync refresh on mount and wakes when a numeric zero passes into the past', async () => {
+  const originalNow = Date.now;
+  const originalSetTimeout = window.setTimeout;
+  const originalClearTimeout = window.clearTimeout;
+  let now = Date.UTC(2030, 0, 1);
+  let wake: (() => void) | undefined;
+  const delays: number[] = [];
+  let el: LyraRelativeTime | undefined;
+  Date.now = () => now;
+  window.setTimeout = ((handler: TimerHandler, milliseconds?: number) => {
+    if (typeof handler === 'function' && (milliseconds ?? 0) >= 1_000) wake = () => handler();
+    delays.push(milliseconds ?? 0);
+    return delays.length;
+  }) as typeof window.setTimeout;
+  window.clearTimeout = () => {};
+  try {
+    el = await fixture<LyraRelativeTime>(html`
+      <lr-relative-time .date=${now + 5_000} unit="day" numeric="always" sync locale="en-US"></lr-relative-time>
+    `);
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('in 0 days');
+    // One timer for the instant the target passes, not a second one replacing it after the first update.
+    expect(delays.filter((delay) => delay >= 4_000 && delay <= 6_000)).to.have.length(1);
+    now += 5_001;
+    wake?.();
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('0 days ago');
+  } finally {
+    el?.remove();
+    Date.now = originalNow;
+    window.setTimeout = originalSetTimeout;
+    window.clearTimeout = originalClearTimeout;
+  }
+});
+
 it('schedules and clears relative-time refreshes through the adopted owner window', async () => {
   const el = (await fixture(html`<lr-relative-time></lr-relative-time>`)) as LyraRelativeTime;
   el.remove();

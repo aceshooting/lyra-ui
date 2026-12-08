@@ -500,6 +500,90 @@ describe('<lr-element-picker>', () => {
       await setReducedMotion('no-preference');
     }
   });
+
+  it('keeps picking after the exclude attribute is removed and drops a newly excluded highlight', async () => {
+    const { picker, root } = await stage('#first');
+    await activate(picker);
+    picker.removeAttribute('exclude');
+    await picker.updateComplete;
+    expect(picker.exclude).to.equal('');
+    await moveTo(root.querySelector('#first')!);
+    await waitUntil(() => highlightedId(picker) === 'first', 'an un-excluded element highlights');
+    picker.exclude = '#first';
+    await picker.updateComplete;
+    expect(highlightedId(picker)).to.equal('');
+    expect(Boolean(outline(picker))).to.equal(false);
+  });
+
+  it('releases its top-layer promotion on disconnect and restores it on reconnect', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const layer = picker.shadowRoot!.querySelector<HTMLElement>('.layer')!;
+    const promoted = layer.hasAttribute('popover');
+    picker.remove();
+    expect(layer.hasAttribute('popover')).to.equal(false);
+    root.append(picker);
+    await picker.updateComplete;
+    expect(layer.hasAttribute('popover')).to.equal(promoted);
+    expect(getComputedStyle(layer).display).to.not.equal('none');
+  });
+
+  it('never starts keyboard navigation on an excluded body', async () => {
+    const { picker } = await stage('body');
+    await activate(picker);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(picker.highlightedElement === null).to.equal(true);
+    expect(picker.active).to.equal(true);
+  });
+
+  it('never picks a highlighted element that left the document', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    const [x, y] = center(para);
+    para.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, isPrimary: true, button: 0, clientX: x, clientY: y }));
+    expect(highlightedId(picker)).to.equal('para');
+    let picks = 0;
+    picker.addEventListener('lr-element-pick', () => { picks += 1; });
+    para.remove();
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: -50, clientY: -50 }));
+    expect(picks).to.equal(0);
+    expect(picker.active).to.equal(true);
+  });
+
+  it('leaves a keyboard click to the page after a press whose release never arrived', async () => {
+    const { picker, root } = await stage();
+    const button = root.querySelector<HTMLButtonElement>('#first')!;
+    await focusByKeyboard(button);
+    await activate(picker);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    const [x, y] = center(para);
+    para.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, isPrimary: true, button: 0, clientX: x, clientY: y }));
+    let picks = 0;
+    let clicks = 0;
+    picker.addEventListener('lr-element-pick', () => { picks += 1; });
+    button.addEventListener('click', () => { clicks += 1; });
+    await sendKeys({ press: 'Space' });
+    expect([picks, clicks]).to.deep.equal([0, 1]);
+    expect(picker.active).to.equal(true);
+  });
+
+  it('keeps the tooltip inside the viewport for a target taller than the viewport', async () => {
+    const root = await fixture<HTMLElement>(html`
+      <div>
+        <div id="tall" style="position:fixed;inset-block-start:0;inset-inline-start:0;inline-size:200px;block-size:200vh"></div>
+        <lr-element-picker active></lr-element-picker>
+      </div>
+    `);
+    const picker = root.querySelector<LyraElementPicker>('lr-element-picker')!;
+    await sendMouse({ type: 'move', position: [100, 100] });
+    await waitUntil(() => highlightedId(picker) === 'tall', 'tall target highlighted');
+    await picker.updateComplete;
+    const tooltip = picker.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    const box = tooltip.getBoundingClientRect();
+    expect(box.top).to.be.at.least(0);
+    expect(box.bottom).to.be.at.most(document.documentElement.clientHeight + 0.5);
+  });
 });
 
 it('names an input from its hidden associated label', async () => {

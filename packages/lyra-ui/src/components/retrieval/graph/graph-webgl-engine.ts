@@ -1,7 +1,7 @@
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeGraphCurvature } from './graph-curvature.js';
 import { ownGraphValue as own } from './graph-spatial-model.js';
-import { graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
+import { admittedLinkDash, graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
 import type { SpatialWorldNode } from './graph-spatial.js';
 import type { GraphBuiltin3dPaint } from './graph-builtin-3d-engine.js';
 
@@ -32,7 +32,8 @@ export function graphWebglData(world: readonly SpatialWorldNode[], edges: readon
     source[row] = rows.get(edge.source)!; target[row] = rows.get(edge.target) ?? source[row]!; dangling[row] = rows.has(edge.target) ? 0 : 1; directed[row] = edge.directed ? 1 : 0;
     const id = graphLinkIdentity(edge); widths[row] = paint.visibleEdges.has(id) ? finiteRange(edge.width ?? 1.5, 1.5, 0, 1000) : 0;
     edgeColors.set(rgba(paint.edges.get(id) ?? paint.text), row * 4);
-    dashes.push(Array.isArray(edge.dash) && edge.dash.length <= 32 && edge.dash.every((v) => Number.isFinite(v) && v >= 0 && v <= 1e7) ? [...edge.dash] : []); });
+    const dash = admittedLinkDash(edge.dash, 32);
+    dashes.push(dash && dash.every((v) => v <= 1e7) ? [...dash] : []); });
   return { nodeCount: count, positions, sizes, source, target, directed, nodeLabels: 'none' as const, withEdgeLabels: false,
     spatialAppearance: { sizeUnits: 'world' as const, nodeShapes: shapes, expandable, nodeColors: colors, edgeColors, edgeWidths: widths, edgeDashes: dashes, ...(edgeCurvatures === undefined ? {} : { edgeCurvatures }), dangling, dimmedOpacity: paint.dimmedOpacity } };
 }

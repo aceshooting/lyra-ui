@@ -388,7 +388,8 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   @property({ attribute: 'root-margin', converter: declaredDefaultConverter('0px') }) rootMargin = '0px';
   private readonly thresholdSnapshot = new SnapshotProperty<number | readonly number[]>(0, snapshotVisibilityThreshold);
   /** Intersection thresholds for `playOnVisible`; arrays are bounded, filtered, and frozen.
-   *  Assigning the same source or the published snapshot again is a no-op. */
+   *  Assigning the same source or the published snapshot again is a no-op.
+   *  @default 0 */
   @property({ attribute: false })
   get threshold(): number | readonly number[] {
     return this.thresholdSnapshot.read();

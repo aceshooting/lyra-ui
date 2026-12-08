@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-mention-popover.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraMentionPopover } from '../../lr-mention-popover.js';
 
 async function popover() {
@@ -163,4 +164,72 @@ it('ignores a same-array items assignment and takes a new array', async () => {
   expect(viewer.items.length).to.equal(1);
   viewer.items = [...source];
   expect(viewer.items.length).to.equal(2);
+});
+
+describe('lr-mention-popover admission, focus transfer and teardown boundaries', () => {
+  it('admits rows through own descriptors when a Proxy length getter or one field descriptor throws', async () => {
+    const viewer = await fixture<LyraMentionPopover>(html`<lr-mention-popover></lr-mention-popover>`);
+    const row = new Proxy({ suggestionId: 'ada', label: 'Ada', description: 'x' } as Record<string, unknown>, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'description') throw new TypeError('hostile field');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const list = new Proxy([row], {
+      get(target, key, receiver) {
+        if (key === 'length') throw new TypeError('hostile length');
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    viewer.items = list as never;
+    expect(viewer.filteredItems.map((item) => item.label)).to.deep.equal(['Ada']);
+  });
+
+  it('transfers focus for a same-turn open before the first option has rendered', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div><textarea aria-label="Message"></textarea><lr-mention-popover></lr-mention-popover></div>`);
+    const textarea = root.querySelector('textarea')!;
+    const viewer = root.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+    textarea.focus();
+    viewer.anchor = textarea;
+    viewer.items = [{ suggestionId: 'ada', label: 'Ada' }];
+    viewer.open = true;
+    expect(await viewer.focusActiveOption()).to.equal(true);
+    expect(viewer.shadowRoot!.activeElement?.getAttribute('part')).to.equal('option');
+  });
+
+  it('emits no lr-mention-close when an open popover is disconnected', async () => {
+    const { viewer } = await popover();
+    let closes = 0;
+    viewer.addEventListener('lr-mention-close', () => closes++);
+    viewer.remove();
+    await viewer.updateComplete;
+    await Promise.resolve();
+    expect(closes).to.equal(0);
+  });
+
+  it('removes the caret point when the anchor switches from a text control to an element', async () => {
+    const { viewer, input } = await popover();
+    const caretPoints = () => [...input.ownerDocument.body.children]
+      .filter((child) => child instanceof HTMLDivElement && child.style.pointerEvents === 'none' && child.style.position === 'fixed').length;
+    expect(caretPoints()).to.equal(1);
+    const button = document.createElement('button');
+    button.textContent = 'Anchor';
+    input.after(button);
+    viewer.anchor = button;
+    await viewer.updateComplete;
+    expect(caretPoints()).to.equal(0);
+  });
+
+  it('announces no position while every visible suggestion is disabled', async () => {
+    const { viewer } = await popover();
+    const texts = () => [...document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}]`)]
+      .map((node) => node.textContent ?? '').join(' ');
+    viewer.items = [
+      ...Array.from({ length: 50 }, (_, index) => ({ suggestionId: String(index), label: `Person ${index}`, disabled: true })),
+      { suggestionId: 'last', label: 'Person last' },
+    ];
+    await viewer.updateComplete;
+    await waitUntil(() => texts().includes('51'), 'the count announcement did not land');
+    expect(texts().includes('51 of')).to.equal(false);
+  });
 });

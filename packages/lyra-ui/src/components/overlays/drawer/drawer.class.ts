@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { property } from 'lit/decorators.js';
 import type { PropertyValues } from 'lit';
 import { LyraDialog } from '../dialog/dialog.class.js';
@@ -6,6 +6,8 @@ import type { RegisteredAnimationSpec } from '../../../internal/registered-anima
 import { styles } from './drawer.styles.js';
 
 export type LyraDrawerPlacement = 'start' | 'end' | 'top' | 'bottom';
+
+const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end', 'top', 'bottom'], 'end');
 
 /**
  * `<lr-drawer>` — a modal panel anchored to one logical edge of the
@@ -89,8 +91,9 @@ export class LyraDrawer extends LyraDialog {
   static override styles = [LyraDialog.styles, styles];
 
   /** Which edge the drawer slides in from. `end` by default, matching `wa-drawer`; it used to be
-   *  `start`, so a mechanical rename silently moved every migrated drawer to the other side. */
-  @property({ reflect: true, converter: declaredDefaultConverter('end') })
+   *  `start`, so a mechanical rename silently moved every migrated drawer to the other side. An
+   *  empty or unsupported value behaves as `end`. */
+  @property({ reflect: true, converter: DRAWER_PLACEMENT })
   placement: LyraDrawerPlacement = 'end';
 
   /** Positions inside the nearest containing block without modal inerting, focus trapping,
@@ -159,6 +162,8 @@ export class LyraDrawer extends LyraDialog {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // An empty, unsupported or untyped placement lays out, animates and reflects as `end`.
+    if (changed.has('placement')) this.placement = DRAWER_PLACEMENT.normalize(this.placement);
     super.willUpdate(changed);
     if (!changed.has('contained') || !this.open) return;
     if (this.modalSurface && this.isConnected) this.activateOverlay();

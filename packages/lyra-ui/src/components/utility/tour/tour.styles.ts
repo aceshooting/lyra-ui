@@ -103,7 +103,8 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
   [part="progress-text"] {
-    white-space: nowrap;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   .dots {
     display: inline-flex;

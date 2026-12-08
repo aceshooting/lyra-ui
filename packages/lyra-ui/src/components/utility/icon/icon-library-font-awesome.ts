@@ -174,11 +174,14 @@ export function createFontAwesomeIconResolver(
   const version = options.version ?? FONT_AWESOME_DEFAULT_VERSION;
   const basePath = options.basePath === undefined ? undefined : withoutTrailingSlashes(options.basePath);
   const kitCode = options.kitCode;
+  // Snapshot the validated defaults too, so a later write to the caller's options cannot bypass validation.
+  const defaultFamily = options.defaultFamily;
+  const defaultVariant = options.defaultVariant;
   return (name, family, variant) => {
     const iconName = name.startsWith('fa-') ? name.slice(3) : name;
     if (!ICON_NAME.test(iconName)) throw new RangeError(`Invalid Font Awesome icon name: ${name}`);
-    const resolvedFamily = family || options.defaultFamily || 'classic';
-    const resolvedVariant = variant || (family ? '' : (options.defaultVariant ?? ''));
+    const resolvedFamily = family || defaultFamily || 'classic';
+    const resolvedVariant = variant || (family ? '' : (defaultVariant ?? ''));
     const folder = fontAwesomeIconFolder(resolvedFamily, resolvedVariant);
     if (basePath !== undefined) return `${basePath}/${folder}/${iconName}.svg`;
     if (kitCode) {

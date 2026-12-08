@@ -1736,3 +1736,36 @@ it('keeps descriptions on the current trigger when a retired icon button finishe
   await Promise.resolve();
   expect(current.ariaDescribedByElements?.map(node => node.id)).to.deep.equal(['current-help']);
 });
+
+it('projects host descriptions onto the inner button again after a move', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><span id="moved-help">Copies the key</span>
+    <lr-copy-button value="x" aria-describedby="moved-help"></lr-copy-button></div>`);
+  const host = wrapper.querySelector<LyraCopyButton>('lr-copy-button')!;
+  await settle(host);
+  const described = (): string[] =>
+    ((paintedControl(host) as HTMLButtonElement).ariaDescribedByElements ?? []).map(node => node.id);
+  await waitUntil(() => described().includes('moved-help'), 'the host description reaches the inner button');
+  // The tooltip is a flex item of the inline-flex host, so its inline-flex is blockified to flex
+  // (an unstyled tooltip would read block).
+  expect(getComputedStyle(tooltip(host)).display).to.equal('flex');
+  host.remove();
+  wrapper.append(host);
+  await waitUntil(() => described().includes('moved-help'), 'the description is projected again after the move');
+});
+
+it('drops the outcome of a write that settles after the button was disabled', async () => {
+  let finishWrite!: () => void;
+  await withClipboard({ writeText: () => new Promise<void>(resolve => { finishWrite = resolve; }) }, async () => {
+    const el = await fixture<LyraCopyButton>(html`<lr-copy-button value="secret"></lr-copy-button>`);
+    const events: string[] = [];
+    for (const name of ['lr-copy', 'lr-error', 'lr-copy-error']) el.addEventListener(name, () => events.push(name));
+    baseButton(el).click();
+    el.disabled = true;
+    await el.updateComplete;
+    finishWrite();
+    await settle(el);
+    expect(events).to.deep.equal([]);
+    expect(partTokens(baseButton(el))).to.not.include('base-success');
+    expect(feedbackText(el)).to.equal('');
+  });
+});

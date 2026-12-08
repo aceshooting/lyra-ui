@@ -5,11 +5,13 @@ import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { composedParentElement } from '../../../internal/active-element.js';
+import {
+  composedParentElement,
+  deepActiveElementIn as deepActiveElement,
+} from '../../../internal/active-element.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement, isShadowRootNode } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraSize } from '../../../internal/variants.js';
@@ -112,9 +114,9 @@ const claimed = new WeakSet<Event>();
 
 const now = (): number => Date.now();
 
-function isElementNode(value: unknown): value is Element {
-  return typeof value === 'object' && value !== null && (value as Node).nodeType === 1;
-}
+/** Overlay surfaces whose open content is not part of this region. Tag names, not classes, so two
+ *  library copies agree. */
+const FOREIGN_SURFACE_TAGS = new Set([tag('popover'), tag('dropdown')]);
 
 function firstElement(path: readonly EventTarget[]): Element | null {
   for (const entry of path) if (isElementNode(entry)) return entry;
@@ -279,7 +281,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    * Non-finite coordinates, a disabled instance and a disconnected host are ignored.
    */
   showAt(point: LyraContextMenuPoint, options?: { returnFocusTo?: HTMLElement | undefined }): void {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (this.disabled || !this.isConnected) return;
     const contextElement = point.contextElement;
     if (this.open) {
@@ -344,27 +346,31 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   // ---- gesture arbitration -------------------------------------------------------------------
 
   /** True when the event started inside an open popover or dropdown surface placed in the region
-   *  (as opposed to on its slotted trigger). Tag names, not classes, so two library copies agree. */
+   *  (as opposed to on its slotted trigger). */
   private inForeignOpenSurface(event: Event): boolean {
     const path = event.composedPath();
-    const surfaceTags = new Set([tag('popover'), tag('dropdown')]);
     for (let index = 0; index < path.length; index += 1) {
       const entry = path[index];
       if (entry === this) break;
-      if (!isElementNode(entry) || !surfaceTags.has(entry.localName)) continue;
+      if (!isElementNode(entry) || !FOREIGN_SURFACE_TAGS.has(entry.localName)) continue;
       if ((entry as Element & { open?: unknown }).open !== true) continue;
-      const child = path
-        .slice(0, index)
-        .find((node): node is Element => isElementNode(node) && node.parentElement === entry);
+      let child: Element | undefined;
+      for (let inner = 0; inner < index && !child; inner += 1) {
+        const node = path[inner];
+        if (isElementNode(node) && node.parentElement === entry) child = node;
+      }
       if (!child || child.getAttribute('slot') !== 'trigger') return true;
     }
     return false;
   }
 
-  /** The event's composed path, innermost first, up to and including the region element. */
+  /** The event's composed path, innermost first, up to and including the region element. Never
+   *  continues past this host, so an event that did not come through a region element cannot
+   *  expose ancestors outside it. */
   private regionPath(path: readonly EventTarget[]): Element[] {
     const elements: Element[] = [];
     for (const entry of path) {
+      if (entry === this || entry === this.shadowRoot) break;
       if (!isElementNode(entry)) continue;
       elements.push(entry);
       if (entry.parentElement === this) break;
@@ -437,8 +443,9 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   private onRegionKeyDown = (event: KeyboardEvent): void => {
     this.gesture = undefined;
     if (claimed.has(event) || isHandledOrComposingKey(event)) return;
-    if (this.inForeignOpenSurface(event)) return;
+    // Cheap key checks first: every keystroke typed in the region passes through here.
     if (!isContextMenuKey(event) || this.disabled) return;
+    if (this.inForeignOpenSurface(event)) return;
     claimed.add(event);
     const path = event.composedPath();
     const anchor = firstElement(path);
@@ -468,9 +475,11 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     this.gesture = undefined;
     this.swallowClickUntil = 0;
     if (this.press) this.cancelPress();
-    if (claimed.has(event) || this.disabled || this.inForeignOpenSurface(event)) return;
+    if (claimed.has(event) || this.disabled) return;
+    // Cheap pointer checks first: every mouse press in the region passes through here.
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
     if (!event.isPrimary || event.button !== 0) return;
+    if (this.inForeignOpenSurface(event)) return;
     claimed.add(event);
     const path = event.composedPath();
     const target = firstElement(path);
@@ -489,15 +498,19 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
       editableTarget: isEditableTarget(target),
       view,
     };
+    // Drift and scrolling only cancel an undecided press. A decided one stays recorded, deduplicating
+    // the platform's follow-up contextmenu, until its pointer actually ends.
     const onMove = (move: PointerEvent): void => {
-      if (move.pointerId !== press.pointerId) return;
+      if (move.pointerId !== press.pointerId || press.decided) return;
       const distance = Math.hypot(move.clientX - press.startX, move.clientY - press.startY);
       if (distance > LONG_PRESS_TOLERANCE_PX) this.endPress(press);
     };
     const onEnd = (end: PointerEvent): void => {
       if (end.pointerId === press.pointerId) this.endPress(press);
     };
-    const onScroll = (): void => this.endPress(press);
+    const onScroll = (): void => {
+      if (!press.decided) this.endPress(press);
+    };
     press.release = listenUntilPointerEnd(ownerDocument, onEnd, {
       capture: true,
       passive: true,
@@ -544,14 +557,15 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     if (anchorElement && composedContains(this, anchorElement)) selection.removeAllRanges();
   }
 
-  /** Stops listening for the press; a decided press stays recorded for deduplication until the
-   *  next pointerdown or keydown. */
+  /** Stops listening for the press and forgets it, so neither its nodes nor a veto outlive the
+   *  pointer. A vetoed press's platform follow-up after release is absorbed by the time-bounded
+   *  gesture record instead. */
   private endPress(press: PendingPress): void {
     if (press.timer !== undefined) press.view?.clearTimeout(press.timer);
     press.timer = undefined;
     press.release?.();
     press.release = undefined;
-    if (this.press === press && !press.decided) this.press = undefined;
+    if (this.press === press) this.press = undefined;
   }
 
   private cancelPress(): void {
@@ -711,9 +725,11 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   // ---- anchor watcher ------------------------------------------------------------------------
 
   /** Watches only what can strand a point-anchored menu: scrolling, viewport resize and removal.
-   *  Layout shift and the anchor's own size or transform changes are deliberately ignored. */
+   *  Layout shift and the anchor's own size or transform changes are deliberately ignored. An
+   *  anchor that is already detached has nothing to track, so the menu simply stays at its point. */
   private startWatching(anchor: Element): void {
     this.stopWatching();
+    if (!anchor.isConnected) return;
     const ownerDocument = anchor.ownerDocument;
     const view = ownerDocument.defaultView;
     this.anchorElement = anchor;
@@ -721,7 +737,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const roots = new Set<Document | ShadowRoot>([ownerDocument]);
     for (let current: Element | null = anchor; current; current = composedParentElement(current)) {
       const root = current.getRootNode();
-      if (root !== ownerDocument && (root as ShadowRoot).host) roots.add(root as ShadowRoot);
+      if (isShadowRootNode(root)) roots.add(root);
     }
     const onScroll = (event: Event): void => {
       const target = event.target;
@@ -736,11 +752,23 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     view?.addEventListener('resize', onResize, { passive: true });
     const visualViewport = view?.visualViewport;
     visualViewport?.addEventListener('resize', onResize, { passive: true });
+    // Removal is observed on the anchor's own ancestor chain (one childList record source per
+    // ancestor), so DOM churn elsewhere in the document never wakes the watcher. An ancestor that
+    // moves while the anchor stays connected rebinds the chain.
     const Observer = view?.MutationObserver;
     const observer = Observer ? new Observer(() => {
       if (!anchor.isConnected) this.checkAnchor(anchor);
+      else observeChain();
     }) : undefined;
-    for (const root of roots) observer?.observe(root, { childList: true, subtree: true });
+    const observeChain = (): void => {
+      if (!observer) return;
+      observer.disconnect();
+      for (let parent = anchor.parentNode; parent; ) {
+        observer.observe(parent, { childList: true });
+        parent = isShadowRootNode(parent) ? parent.host : parent.parentNode;
+      }
+    };
+    observeChain();
     this.watchCleanup = () => {
       for (const root of roots) root.removeEventListener('scroll', onScroll, listen);
       view?.removeEventListener('resize', onResize);
@@ -752,6 +780,8 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   private stopWatching(): void {
     const cleanup = this.watchCleanup;
     this.watchCleanup = undefined;
+    this.anchorElement = undefined;
+    this.anchorRect = undefined;
     cleanup?.();
   }
 
@@ -782,8 +812,13 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     } finally {
       this.closingForMove = false;
     }
-    if (!shell.open && focusWasInMenu && returnFocusTo?.isConnected) {
-      returnFocusTo.focus({ preventScroll: true });
+    if (!shell.open && focusWasInMenu && returnFocusTo?.isConnected && returnFocusTo.ownerDocument === this.ownerDocument) {
+      // An lr-hide listener may already have moved focus somewhere deliberate; restore only focus
+      // that the close dropped or left inside the closed menu.
+      const ownerDocument = this.ownerDocument;
+      const active = deepActiveElement(ownerDocument);
+      const dropped = active === null || active === ownerDocument.body || active === ownerDocument.documentElement;
+      if (dropped || composedContains(shell, active)) returnFocusTo.focus({ preventScroll: true });
     }
   }
 

@@ -1,8 +1,8 @@
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { tag } from '../../../internal/prefix.js';
@@ -10,7 +10,6 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { TextViewerTarget, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import { fileIcon, folderIcon } from '../../../internal/icons.js';
-import { LyraUserFacingError } from '../../../internal/resource-loader.js';
 import { buildQuoteAnchor, scopeFromElement, TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
 import { createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import { formatFileSize } from '../../../internal/bytes.js';
@@ -39,6 +38,9 @@ export interface LyraArchiveViewerEventMap extends LyraTextViewerTargetEventMap 
   'lr-render-error': CustomEvent<{ error: unknown }>; }
 
 const MAX_ARCHIVE_ENTRIES = 10_000;
+/** Shared, never-mutated style maps, so rendering a row allocates none. */
+const EMPTY_STYLE: Readonly<Record<string, string>> = Object.freeze({});
+const LAST_ENTRY_STYLE: Readonly<Record<string, string>> = Object.freeze({ '--_lr-archive-viewer-entry-divider': '0' });
 // The listing never inflates, so a declared expanded size is not a resource.
 const MAX_ARCHIVE_UNCOMPRESSED_BYTES = Number.POSITIVE_INFINITY;
 class LyraArchiveViewerBase extends LyraElement<LyraArchiveViewerEventMap> {}
@@ -81,7 +83,8 @@ const ArchiveTextViewerTargetBase = TextViewerTarget(LyraArchiveViewerBase, 'hig
  * @csspart highlight - A painted entry-path highlight (`<mark>` fallback path only).
  * @csspart spinner - The visible tokenized loading treatment and ordinary text label.
  * @csspart error - The error region.
- * @cssprop [--lr-archive-viewer-max-height=none] - Maximum block size of the scrollable body.
+ * @cssprop [--lr-archive-viewer-max-height=none] - Maximum block size of the scrollable body. Unset, the
+ *   virtualized listing still stops at `--lr-virtual-list-height` (default `24rem`).
  *   Also settable via the `max-height` property.
  * @cssprop --lr-archive-viewer-highlight-accent-bg - Accent highlight background.
  * @cssprop --lr-archive-viewer-highlight-success-bg - Success highlight background.
@@ -126,7 +129,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
    * the active virtualized row into view. Queries are capped at 4,096 code units and one pass scans
    * at most 4,000,000 path code units; `matchCountExact=false` identifies a truncated lower bound. */
   override async search(query: string): Promise<number> {
-    this.archiveSearchQuery = query;
+    this.archiveSearchQuery = typeof query === 'string' ? query : '';
     this.lastSearchLocale = this.effectiveLocale;
     this.recomputeArchiveSearch();
     await this.updateComplete;
@@ -174,10 +177,8 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -324,10 +325,8 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       // data-resolved entry by its rendered text content instead, scoped to the row this method
       // already confirmed is mounted.
       const root = this.textContentRoot();
-      const target = root
-        ? Array.from(root.querySelectorAll<HTMLElement>('[part~="entry-name"]'))
-          .find((el) => el.textContent === resolvedName)
-        : null;
+      const name = root?.querySelector<HTMLElement>(`[data-row-index="${index}"] [part~="entry-name"]`);
+      const target = name?.textContent === resolvedName ? name : null;
       // The optional call is a silent no-op when nothing matched, so the found-state of this query
       // -- not an unconditional `true` -- is this branch's real result.
       if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this, 'auto'));
@@ -392,7 +391,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // DOM id (the canonical DOM-clobbering primitive). applyAnchor() resolves a fragment anchor
     // by matching entry.name against the loaded DATA and then, for the exact scroll target,
     // against rendered text content -- never against a DOM id -- so no id was ever needed here.
-    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${styleMap(last ? { '--_lr-archive-viewer-entry-divider': '0' } : {})}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.effectiveLocale)}</span>`}</div>`;
+    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${styleMap(last ? LAST_ENTRY_STYLE : EMPTY_STYLE)}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.effectiveLocale)}</span>`}</div>`;
   };
 
   /** Windowing events only need a host update until the nested list's text root and highlight
@@ -436,7 +435,6 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       adoptStyles(listRoot, virtualListHighlightStyles.cssText);
       this.styledVirtualListRoot = listRoot;
     }
-
   }
 
   private recomputeArchiveSearch(): void {
@@ -470,10 +468,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     if (this.fetchState.kind !== 'loaded') return;
     const index = this.archiveSearchMatches[this.archiveSearchActiveIndex];
     if (index === undefined) return;
-    const list = this.renderRoot.querySelector(tag('virtual-list')) as
-      | { scrollToIndex(index: number, options?: { behavior?: ScrollBehavior }): void }
-      | null;
-    list?.scrollToIndex(index, { behavior: 'auto' });
+    this.archiveVirtualList()?.scrollToIndex(index, { behavior: 'auto' });
   }
 
   /** The active search match's row identity, keyed the same occurrence-safe way as
@@ -503,7 +498,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? null);
     const role = viewerSemanticRole(this, label !== null || viewerHostOwnsName(this) ? 'region' : null);
     const maxHeight = sanitizeCssLength(this.maxHeight);
-    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-archive-viewer-max-height': maxHeight } : {})}><div part="body">${this.renderBody()}</div>${this.renderAnchorLiveRegion()}</div>`;
+    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-archive-viewer-max-height': maxHeight } : EMPTY_STYLE)}><div part="body">${this.renderBody()}</div>${this.renderAnchorLiveRegion()}</div>`;
   }
 }
 

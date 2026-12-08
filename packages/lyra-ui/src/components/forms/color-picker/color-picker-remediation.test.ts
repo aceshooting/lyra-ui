@@ -466,6 +466,6 @@ describe('color picker readonly, reset and naming boundaries', () => {
     expect(events).to.deep.equal(['input', 'lr-input']);
     expect(priv.hasEyeDropper).to.equal(!hadMainEyeDropper);
     expect(priv.normalizedSwatches()).to.not.equal(beforeSwatches);
-    expect(priv.swatchDocument).to.equal(doc);
+    expect(priv.swatchDocument === doc, 'swatches resolve in the adopted document').to.equal(true);
   });
 });

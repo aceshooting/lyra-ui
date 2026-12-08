@@ -1,10 +1,10 @@
-import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
+import { activeFill, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -69,6 +69,11 @@ export const styles = css`
   [part='toggle']:focus-visible {
     ${focusRing}
   }
+  /* no-hover-state: the card surface takes focus only by script, when disabling the card disables
+     the focused title or toggle, and is not a pointer target. The ring stays inside it. */
+  [part='base']:focus-visible {
+    ${focusRingInset}
+  }
   [part='excerpt'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -83,6 +88,9 @@ export const styles = css`
     align-self: flex-start;
     box-sizing: border-box;
     ${iconHitTarget}
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    text-align: start;
     border: none;
     background: none;
     padding: 0;

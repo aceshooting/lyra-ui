@@ -140,6 +140,7 @@ expectLocaleFallback('ar-u-nu-arab', [
   'fieldRequired',
   'retrievalFiltersLabel',
   'valueInvalid',
+  'valueTruncated',
   'retrievalFilterChipLabel',
   'removeWithContext',
 ]);
@@ -1437,4 +1438,56 @@ it('exposes the host clear label on the composed query input', async () => {
   const field = el.shadowRoot!.querySelector('lr-input')!;
   await field.updateComplete;
   expect(field.shadowRoot!.querySelector('[part="clear-button"]')?.getAttribute('aria-label')).to.equal('Remove query');
+});
+
+describe('presented-state announcements and forwarding', () => {
+  it('announces an error only once loading stops presenting the spinner', async () => {
+    const el = (await fixture(html`<lr-retrieval-search announce loading error-text="Stale failure"></lr-retrieval-search>`)) as LyraRetrievalSearch;
+    await settleInitialAnnouncement(el);
+    expect(sinkOf('assertive').children.length, 'a loading search presents no error').to.equal(0);
+    el.errorText = 'Hidden failure';
+    await el.updateComplete;
+    expect(sinkOf('assertive').children.length, 'an error hidden by loading stays silent').to.equal(0);
+    el.loading = false;
+    await el.updateComplete;
+    expect(Array.from(sinkOf('assertive').children, (child) => child.textContent)).to.deep.equal(['Hidden failure']);
+  });
+
+  it('uses the localized truncation sentinel for long filter values', async () => {
+    const el = (await fixture(html`<lr-retrieval-search
+      .strings=${{ valueTruncated: '[more]' }}
+      .filters=${{ note: 'n'.repeat(400) }}
+    ></lr-retrieval-search>`)) as LyraRetrievalSearch;
+    const chip = el.shadowRoot!.querySelector('[part="filters"] lr-chip')!;
+    expect(chip.textContent).to.contain('[more]');
+  });
+
+  it('forwards per-instance strings to its chips and spinner', async () => {
+    const strings = { removeWithContext: 'Retirer {label}', loading: 'Chargement' };
+    const el = (await fixture(html`<lr-retrieval-search loading .scope=${['docs']} .strings=${strings}></lr-retrieval-search>`)) as LyraRetrievalSearch;
+    const chip = el.shadowRoot!.querySelector<HTMLElement & { strings: Record<string, unknown> }>('[part="filters"] lr-chip')!;
+    const spinner = el.shadowRoot!.querySelector<HTMLElement & { strings: Record<string, unknown> }>('[part="spinner"]')!;
+    expect([chip.strings['removeWithContext'], spinner.strings['loading']]).to.deep.equal(['Retirer {label}', 'Chargement']);
+  });
+
+  it('wraps a long unbroken error inside a 320px allocation', async () => {
+    const wrapper = await fixture(html`<div style="inline-size: 320px"><lr-retrieval-search error-text=${'e'.repeat(300)}></lr-retrieval-search></div>`);
+    const el = wrapper.querySelector('lr-retrieval-search') as LyraRetrievalSearch;
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(error.scrollWidth).to.be.at.most(error.clientWidth + 1);
+  });
+
+  it('animates the submit label color with the shared transition and stops under reduced motion', async () => {
+    const { setReducedMotion } = await import('../../../../test/wtr-media.js');
+    const el = (await fixture(html`<lr-retrieval-search></lr-retrieval-search>`)) as LyraRetrievalSearch;
+    const submit = submitButtonOf(el);
+    expect(getComputedStyle(submit).transitionProperty.split(', ')).to.include('color');
+    try {
+      await setReducedMotion('reduce');
+      const durations = getComputedStyle(submit).transitionDuration.split(', ').map(parseFloat);
+      expect(Math.max(...durations)).to.be.at.most(0.001);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
 });

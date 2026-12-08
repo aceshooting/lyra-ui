@@ -53,20 +53,22 @@ export const styles = css`
     pointer-events: none;
   }
 
-  :host(:is([placement^="top"], :not([placement]))) [part="stack"] {
+  /* Exact placement values: an absent or unrecognized one anchors like top-end, the property's own
+     fallback, instead of leaving the stack stretched along the inline-start edge. */
+  :host(:not([placement="bottom-start"], [placement="bottom-center"], [placement="bottom-end"])) [part="stack"] {
     align-self: start;
   }
-  :host([placement^="bottom"]) [part="stack"] {
+  :host(:is([placement="bottom-start"], [placement="bottom-center"], [placement="bottom-end"])) [part="stack"] {
     align-self: end;
     flex-direction: column-reverse;
   }
-  :host([placement$="start"]) [part="stack"] {
+  :host(:is([placement="top-start"], [placement="bottom-start"])) [part="stack"] {
     justify-self: start;
   }
-  :host([placement$="center"]) [part="stack"] {
+  :host(:is([placement="top-center"], [placement="bottom-center"])) [part="stack"] {
     justify-self: center;
   }
-  :host(:is([placement$="end"], :not([placement]))) [part="stack"] {
+  :host(:not([placement="top-start"], [placement="bottom-start"], [placement="top-center"], [placement="bottom-center"])) [part="stack"] {
     justify-self: end;
   }
 `;

@@ -21,7 +21,7 @@ import {
   firstByRetrievalIdentity,
   isValidRetrievalChunk,
 } from '../retrieval-identity.js';
-import { finiteCount, finiteRange } from '../../../internal/numbers.js';
+import { finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { styles } from './retrieval-compare.styles.js';
 import {
@@ -29,6 +29,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalCompareDenseScore, LYRA_DEFAULT_retrievalCompareEmpty, LYRA_DEFAULT_retrievalCompareFinalScore, LYRA_DEFAULT_retrievalCompareInputLimit, LYRA_DEFAULT_retrievalCompareLabel, LYRA_DEFAULT_retrievalCompareOverlap, LYRA_DEFAULT_retrievalCompareRank, LYRA_DEFAULT_retrievalCompareRerankScore, LYRA_DEFAULT_retrievalCompareResultLimit, LYRA_DEFAULT_retrievalCompareSparseScore, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -40,6 +41,20 @@ const MAX_COMPARISON_RESULTS = 100;
 
 interface ComparisonOverlap { readonly left: string; readonly right: string; readonly ratio: number; }
 interface RankedComparison { readonly topK: number; readonly chunks: RetrievalChunk[]; readonly total: number; readonly ranks: ReadonlyMap<RetrievalChunk, number>; }
+/** Locale and label lookups shared by every column and row of one render. Messages resolve on
+ *  first use, so a render that never shows one never looks it up. */
+interface ComparisonRenderContext {
+  readonly locale: string;
+  readonly numberFormat: Intl.NumberFormat;
+  readonly headingLevel: string | undefined;
+  readonly untitled: () => string;
+  readonly scoreLabels: () => readonly [dense: string, sparse: string, rerank: string, final: string];
+}
+
+/** A set label is caller text; anything else reads as empty rather than as coerced text. */
+function setLabel(set: RetrievalComparisonSet): string {
+  return typeof set.label === 'string' ? set.label : '';
+}
 
 export interface RetrievalComparisonSet {
   id: string;
@@ -69,7 +84,7 @@ export interface LyraRetrievalCompareEventMap {
  * @csspart pagination - Internal comparison page controls.
  * @csspart page-status - Localized current page and page count.
  * @csspart page-button - One page navigation button.
- * @csspart sets - Horizontally scrollable set grid.
+ * @csspart sets - Horizontally scrollable set grid; it takes a keyboard stop while it overflows.
  * @csspart set - One result-set column.
  * @csspart set-heading - A caller-supplied result-set label.
  * @csspart chunks - One ranked list.
@@ -127,6 +142,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   private readonly rovingChunkBySet = new Map<string, string>();
 
   private onChunkKeyDown(event: KeyboardEvent, index: number, count: number): void {
+    if (event.defaultPrevented) return;
     const buttons = (event.currentTarget as HTMLElement).closest('[part="chunks"]')
       ?.querySelectorAll<HTMLButtonElement>('[part~="chunk"]');
     const next = resolveListMove(event, {
@@ -167,6 +183,16 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
 
   private readonly headingIdPrefix = nextId('retrieval-compare');
 
+  constructor() {
+    super();
+    // The column grid scrolls inline; while it overflows it takes a keyboard stop of its own, so
+    // columns without a focusable result stay reachable.
+    trackScrollRegions(this, () => {
+      const el = this.renderRoot.querySelector<HTMLElement>('[part="sets"]');
+      return [el && { el, role: false }];
+    });
+  }
+
   private get effectiveTopK(): number {
     return Math.min(MAX_COMPARISON_RESULTS, Math.max(1, finiteCount(this.topK, 10)));
   }
@@ -187,7 +213,8 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
     const ranked = firstByRetrievalIdentity(
       Array.isArray(set.chunks) ? set.chunks.filter(isValidRetrievalChunk) : [], chunk => chunk.id,
     ).map((chunk, index) => ({ chunk, index, rank: this.rank(chunk, index) }))
-      .sort((a, b) => a.rank - b.rank || b.chunk.score - a.chunk.score || a.index - b.index);
+      // A non-finite score sorts as zero, as it is displayed, so the comparator stays consistent.
+      .sort((a, b) => a.rank - b.rank || finiteNumber(b.chunk.score, 0) - finiteNumber(a.chunk.score, 0) || a.index - b.index);
     const visible = ranked.slice(0, this.effectiveTopK);
     const chunks = visible.map(({ chunk }) => chunk);
     this.rankedBySet.set(set, { topK: this.effectiveTopK, chunks, total: ranked.length,
@@ -238,8 +265,11 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
       if (page) { if (current !== page) page.focus(); return; }
     }
     const buttons = [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-chunk-id]') ?? [])];
-    const target = buttons.find(button => button.dataset['chunkId'] === pending.chunkId &&
-      button.closest<HTMLElement>('[data-set-id]')?.dataset['setId'] === pending.setId) ?? buttons[0] ?? this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+    const inSet = (button: HTMLButtonElement): boolean => button.closest<HTMLElement>('[data-set-id]')?.dataset['setId'] === pending.setId;
+    // A removed chunk hands focus to its own column's roving stop before any other column.
+    const target = buttons.find(button => button.dataset['chunkId'] === pending.chunkId && inSet(button)) ??
+      buttons.find(button => inSet(button) && button.tabIndex === 0) ?? buttons.find(inSet) ??
+      buttons[0] ?? this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
     if (current !== target) target?.focus();
   }
 
@@ -285,8 +315,8 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
     }).format(finiteRange(ratio, 0, 0, 1));
   }
 
-  private formatScore(value: number): string {
-    return formatAdaptiveShare(this.effectiveLocale, finiteRange(value, 0, 0, 1));
+  private formatScore(value: number, locale: string): string {
+    return formatAdaptiveShare(locale, finiteRange(value, 0, 0, 1));
   }
 
   private overlaps(sets: readonly RetrievalComparisonSet[], ordered: ReadonlyMap<string, RetrievalChunk[]>): ComparisonOverlap[] {
@@ -299,38 +329,57 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
         let intersection = 0;
         for (const id of left) if (right.has(id)) intersection++;
         const union = left.size + right.size - intersection;
-        summaries.push({ left: sets[leftIndex]!.label, right: sets[rightIndex]!.label, ratio: union ? intersection / union : 0 });
+        summaries.push({ left: setLabel(sets[leftIndex]!), right: setLabel(sets[rightIndex]!), ratio: union ? intersection / union : 0 });
       }
     }
     return summaries;
   }
 
-  private scoreEntries(chunk: RetrievalChunk): Array<[string, number]> {
+  private scoreEntries(chunk: RetrievalChunk, labels: ReturnType<ComparisonRenderContext['scoreLabels']>): Array<[string, number]> {
     const scores: RetrievalScoreBreakdown = chunk.scores ?? {
       final: chunk.score,
     };
     return [
-      [this.localize('retrievalCompareDenseScore'), scores.dense],
-      [this.localize('retrievalCompareSparseScore'), scores.sparse],
-      [this.localize('retrievalCompareRerankScore'), scores.rerank],
-      [this.localize('retrievalCompareFinalScore'), scores.final],
+      [labels[0], scores.dense],
+      [labels[1], scores.sparse],
+      [labels[2], scores.rerank],
+      [labels[3], scores.final],
     ].filter(
       (entry): entry is [string, number] => typeof entry[1] === 'number'
     );
   }
 
+  private renderContext(): ComparisonRenderContext {
+    const locale = this.effectiveLocale;
+    let untitled: string | undefined;
+    let scoreLabels: ReturnType<ComparisonRenderContext['scoreLabels']> | undefined;
+    return {
+      locale,
+      numberFormat: getNumberFormat(locale),
+      headingLevel: resolveHeadingLevel(this.headingLevel),
+      untitled: () => (untitled ??= this.localize('untitledSource')),
+      scoreLabels: () => (scoreLabels ??= [
+        this.localize('retrievalCompareDenseScore'),
+        this.localize('retrievalCompareSparseScore'),
+        this.localize('retrievalCompareRerankScore'),
+        this.localize('retrievalCompareFinalScore'),
+      ]),
+    };
+  }
+
   private renderSet = (
     set: RetrievalComparisonSet,
     setIndex: number,
-    chunks: readonly RetrievalChunk[]
+    chunks: readonly RetrievalChunk[],
+    context: ComparisonRenderContext
   ): TemplateResult => {
     const headingId = `${this.headingIdPrefix}-set-${setIndex}`;
-    const level = resolveHeadingLevel(this.headingLevel);
+    const level = context.headingLevel;
     const remembered = this.rovingChunkBySet.get(set.id);
     const rovingChunkId = chunks.some((chunk) => chunk.id === remembered) ? remembered : chunks[0]?.id;
     return html`
       <section part="set" data-set-id=${set.id} aria-labelledby=${headingId}>
-        <div part="set-heading" id=${headingId} role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${set.label}</div>
+        <div part="set-heading" id=${headingId} role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${setLabel(set)}</div>
         <ol part="chunks">
           ${repeat(chunks, chunk => chunk.id, (chunk, index) => {
             const selected = chunk.id === this.selectedChunkId;
@@ -357,19 +406,19 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
                 >
                   <span part="chunk-rank" id="${id}-rank"
                     >${this.localize('retrievalCompareRank', undefined, {
-                      rank: getNumberFormat(this.effectiveLocale).format(rank),
+                      rank: context.numberFormat.format(rank),
                     })}</span
                   >
                   <strong part="chunk-title" id="${id}-title"
-                    >${normalizeLabel(chunk.source.name) ?? this.localize('untitledSource')}</strong
+                    >${normalizeLabel(chunk.source.name) ?? context.untitled()}</strong
                   >
                   <span part="chunk-text" id="${id}-text">${chunk.text}</span>
                   <span part="scores" id="${id}-scores">
-                    ${this.scoreEntries(chunk).map(
+                    ${this.scoreEntries(chunk, context.scoreLabels()).map(
                       ([scoreLabel, value]) => html`
                         <span part="score"
                           ><span>${scoreLabel}</span>
-                          <span>${this.formatScore(value)}</span></span
+                          <span>${this.formatScore(value, context.locale)}</span></span
                         >
                       `
                     )}
@@ -380,8 +429,8 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
           })}
         </ol>
         ${(this.rankedBySet.get(set)?.total ?? 0) > chunks.length ? html`<p part="result-limit" role="note">${this.localize('retrievalCompareResultLimit', undefined, {
-          shown: getNumberFormat(this.effectiveLocale).format(chunks.length),
-          total: getNumberFormat(this.effectiveLocale).format(this.rankedBySet.get(set)!.total),
+          shown: context.numberFormat.format(chunks.length),
+          total: context.numberFormat.format(this.rankedBySet.get(set)!.total),
         })}</p>` : nothing}
       </section>
     `;
@@ -410,6 +459,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
         ></lr-empty>
       </section>`;
     }
+    const context = this.renderContext();
     return html`
       <section
         part="base"
@@ -424,7 +474,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
         })}</p>`)}
         <div part="sets">
           ${repeat(sets, set => set.id, (set, index) =>
-            this.renderSet(set, this.page * COMPARISON_PAGE_SIZE + index, this.visibleOrdered.get(set.id) ?? [])
+            this.renderSet(set, this.page * COMPARISON_PAGE_SIZE + index, this.visibleOrdered.get(set.id) ?? [], context)
           )}
         </div>
       </section>

@@ -77,6 +77,15 @@ export const styles = css`
     cursor: pointer;
     ${interactiveTransition}
   }
+  /* Present alongside 'trigger' after a built-in CSV/JSON export fails, until the next attempt --
+     see the matching 'lr-export-error' JSDoc. Paired with a live-region announcement of the same
+     failure, since color alone is not an accessible signal. Placed after the resting rule it
+     overrides but before the equal-specificity hover and press rules, so a failed trigger still
+     shows pointer feedback. */
+  [part~='trigger-error'] {
+    border-color: var(--lr-color-danger);
+    color: var(--lr-color-danger);
+  }
   /* :where() zeroes the wrapped selectors' specificity, leaving :hover alone at (0,1,0). Unwrapped,
      [part='trigger']:hover:not(:disabled) is (0,3,0) and out-ranks the source-later :active rule
      below, swallowing the pressed state. */
@@ -136,13 +145,6 @@ export const styles = css`
   }
   [part~='trigger']:focus-visible {
     ${focusRing}
-  }
-  /* Present alongside 'trigger' after a built-in CSV/JSON export fails, until the next attempt --
-     see the matching 'lr-export-error' JSDoc. Paired with a live-region announcement of the same
-     failure, since color alone is not an accessible signal. */
-  [part~='trigger-error'] {
-    border-color: var(--lr-color-danger);
-    color: var(--lr-color-danger);
   }
   /* Settled closed (no exit transition playing, gated by JS clearing 'hidden' only once the
      opacity/transform fade has actually finished -- see settleMenuHidden()): out of layout

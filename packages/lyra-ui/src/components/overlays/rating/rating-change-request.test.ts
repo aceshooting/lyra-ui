@@ -8,13 +8,14 @@ describe('lr-rating change request', () => {
   it('lets a listener veto or resolve a rating before anything commits', async () => {
     const el = await fixture<LyraRating>(html`<lr-rating label="Score" value="2"></lr-rating>`);
     const log: string[] = [];
-    let mode: 'veto' | 'resolve' | 'same' | 'allow' = 'veto';
+    let mode: 'veto' | 'resolve' | 'same' | 'proposed' | 'allow' = 'veto';
     el.addEventListener('lr-change-request', (event) => {
       const { value, previousValue } = event.detail;
       log.push(`request:${value}:${previousValue}:${el.value}:${String(event.cancelable)}`);
       if (mode === 'veto') event.preventDefault();
       if (mode === 'resolve') el.value = 5;
       if (mode === 'same') el.value = 2;
+      if (mode === 'proposed') el.value = value;
     });
     for (const name of ['input', 'lr-input', 'change', 'lr-change', 'lr-activate']) {
       el.addEventListener(name, () => log.push(name));
@@ -43,7 +44,16 @@ describe('lr-rating change request', () => {
     expect(log, 'a refused or redirected request activates nothing').to.deep.equal(['request:3:2:2:true']);
 
     log.length = 0;
+    mode = 'proposed';
+    el.value = 2;
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(el.value, 'writing the proposed value still counts as listener-resolved').to.equal(3);
+    expect(log, 'a controlled resolution to the proposed value emits no lr-activate').to.deep.equal(['request:3:2:2:true']);
+
+    log.length = 0;
     mode = 'allow';
+    el.value = 2;
     await sendKeys({ press: 'ArrowRight' });
     await el.updateComplete;
     expect(el.value).to.equal(3);

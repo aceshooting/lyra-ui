@@ -1,9 +1,10 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
-import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
+import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from '../../../internal/heading-semantics.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -168,6 +169,12 @@ export class LyraEmpty extends LyraElement {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.contentText.adopted();
+    this.announcements.adopted();
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.announceCurrentContent();
@@ -205,23 +212,9 @@ export class LyraEmpty extends LyraElement {
     if (text) this.announcements.announcePolite(text);
   }
 
-  /** Elements assigned to the heading slot, flattened through forwarding slots. Before the first
-   *  render the slot does not exist yet, so the host's own direct `slot="heading"` children stand
-   *  in; a server render has no light DOM to read and keeps the configured level. */
-  private headingSlotElements(): Element[] {
-    if (isServer) return [];
-    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="heading"]');
-    if (slot) return slot.assignedElements({ flatten: true });
-    return Array.from(this.children).filter((child) => child.getAttribute('slot') === 'heading');
-  }
-
   private readonly onHeadingSlotChange = (): void => {
-    if (this.headingSlotHasSemantics() !== this.slottedHeadingSemantics) this.requestUpdate();
+    if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
   };
-
-  private headingSlotHasSemantics(): boolean {
-    return this.headingSlotElements().some(hasHeadingSemantics);
-  }
 
   /**
    * Moves focus to the rendered heading, for an app that focuses a new view's main heading after
@@ -236,8 +229,9 @@ export class LyraEmpty extends LyraElement {
   focusHeading(options?: FocusOptions): boolean {
     const wrapper = this.shadowRoot?.querySelector<HTMLElement>('[part="heading"]');
     if (!wrapper || wrapper.hidden) return false;
-    const slotted = this.headingSlotElements().find(hasHeadingSemantics);
-    if (slotted instanceof HTMLElement) {
+    const slotted = slottedElements(this, 'heading').find(hasHeadingSemantics);
+    // Realm-neutral: a heading created in another document is still an HTML element.
+    if (isHtmlElement(slotted)) {
       if (!slotted.hasAttribute('tabindex') && slotted.tabIndex < 0) slotted.setAttribute('tabindex', '-1');
       slotted.focus(options);
       return slotted.matches(':focus');
@@ -250,9 +244,11 @@ export class LyraEmpty extends LyraElement {
   override render(): TemplateResult {
     const hasHeading = this.slotPresence.has('heading') || (this.heading ?? '').length > 0;
     const hasDescription = this.slotPresence.has('description') || (this.description ?? '').length > 0;
-    this.slottedHeadingSemantics = this.headingSlotHasSemantics();
+    this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
     // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
     const headingLevel = this.slottedHeadingSemantics ? undefined : resolveHeadingLevel(this.headingLevel);
+    // The text-bearing parts bind their slots flush, so an inherited white-space that preserves
+    // breaks never renders the template's own indentation.
     return html`
       <div part="base">
         ${renderInertPresentation(html`<slot></slot>`, {
@@ -264,15 +260,14 @@ export class LyraEmpty extends LyraElement {
           role=${headingLevel ? 'heading' : nothing}
           aria-level=${headingLevel ?? nothing}
           ?hidden=${!hasHeading}
+          ><slot name="heading" @slotchange=${this.onHeadingSlotChange}>${this.heading}</slot></div
         >
-          <slot name="heading" @slotchange=${this.onHeadingSlotChange}>${this.heading}</slot>
-        </div>
-        <p part="description" ?hidden=${!hasDescription}>
-          <slot name="description">${this.description}</slot>
-        </p>
-        <div part="actions" ?hidden=${!this.slotPresence.has('actions')}>
-          <slot name="actions"></slot>
-        </div>
+        <p part="description" ?hidden=${!hasDescription}
+          ><slot name="description">${this.description}</slot></p
+        >
+        <div part="actions" ?hidden=${!this.slotPresence.has('actions')}
+          ><slot name="actions"></slot></div
+        >
       </div>
     `;
   }

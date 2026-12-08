@@ -3,12 +3,13 @@ export type {} from '../neighbor-list/neighbor-list.class.js';
 export type {} from '../../data/stat/stat.class.js';
 export type {} from '../../layout/tab-group/tab-group.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isNonBlankIdentity, isRecord } from '../retrieval-identity.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 export type { LyraEntity } from '../entity-card/entity-card.class.js';
 import type {
@@ -44,6 +45,11 @@ import { LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/def
 /** The three tab ids this component renders -- also `lr-tab-group`' own `slot`/`tabId` values, so a
  *  `lr-tab-show` listener can switch on these literally. */
 export type LyraEntityDossierTab = 'relationships' | 'chunks' | 'provenance';
+
+const DOSSIER_TABS: ReadonlySet<string> = new Set<LyraEntityDossierTab>(['relationships', 'chunks', 'provenance']);
+
+/** Shared empty breakdown, so a confidence without rows keeps one stable `lr-stat.rows` value. */
+const NO_STAT_ROWS: readonly StatRow[] = Object.freeze([]);
 
 /**
  * The headline confidence KPI shown next to the entity summary. Every field here is caller-supplied
@@ -83,13 +89,14 @@ export type LyraEntityDossierDisclosureDetail =
 
 /**
  * `<lr-entity-dossier>` — a full entity detail surface: a persistent header (`lr-entity-card` plus
- * an optional confidence `lr-stat`) above a `lr-tab-group` strip for Relationships (`lr-neighbor-list`),
- * Supporting chunks (`lr-chunk-inspector`), and Provenance (`lr-provenance-panel`). Pure layout —
+ * an optional confidence `lr-stat`) above a `lr-tab-group` strip whose default tab labels are
+ * Relationships (`lr-neighbor-list`), Retrieved chunks (`lr-chunk-inspector`, the supporting chunks),
+ * and Grounding (`lr-provenance-panel`). Pure layout —
  * it never fetches, ranks, or mutates graph or document state.
  *
- * `chunks`/`thresholds` (the "supporting chunks" tab) and `provenance` (the "Provenance" tab) are
+ * `chunks`/`thresholds` (the Retrieved chunks tab) and `provenance` (the Grounding tab) are
  * deliberately separate inputs even though `lr-provenance-panel` can itself also show a chunks
- * section: the "Supporting chunks" tab is the evidence for *this entity's own* summary/properties,
+ * section: the Retrieved chunks tab is the evidence for *this entity's own* summary/properties,
  * while `provenance` is the broader grounding chain (which may span other entities, relationships,
  * and communities, and may or may not reuse the same chunk set) — a host is free to pass the same
  * array to both when the two concepts genuinely coincide.
@@ -113,7 +120,8 @@ export type LyraEntityDossierDisclosureDetail =
  *   the provenance panel's community card or path strip. `detail: { entityId, occurrenceIndex? }`.
  * @event lr-node-expand - Surfaced unchanged from the embedded neighbor list.
  *   `detail: { nodeId }`.
- * @event lr-chunk-open - Surfaced unchanged from the embedded chunk inspector.
+ * @event lr-chunk-open - Surfaced unchanged from the embedded chunk inspector or the provenance
+ *   panel's chunks.
  *   `detail: { chunkId, sourceId, anchor? }`.
  * @event lr-retrieval-disclosure-change - A section or chunk disclosure changed. Detail
  *   includes `kind`, `section`, `expanded`, `origin` and, for a chunk, `chunkId`.
@@ -133,8 +141,8 @@ export type LyraEntityDossierDisclosureDetail =
  * @csspart confidence - The nested confidence `lr-stat`, only rendered when `confidence` is set.
  * @csspart tabs - The nested `lr-tab-group` strip.
  * @csspart neighbor-list - The nested `lr-neighbor-list`, inside the Relationships tab.
- * @csspart chunk-inspector - The nested `lr-chunk-inspector`, inside the Supporting chunks tab.
- * @csspart provenance-panel - The nested `lr-provenance-panel`, inside the Provenance tab.
+ * @csspart chunk-inspector - The nested `lr-chunk-inspector`, inside the Retrieved chunks tab.
+ * @csspart provenance-panel - The nested `lr-provenance-panel`, inside the Grounding tab.
  * @csspart empty - The empty state shown when `entity` is `null`.
  * @status stable
  * @since 4.1.0
@@ -210,30 +218,31 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
 
   @state() private activeTab: LyraEntityDossierTab = 'relationships';
   private readonly visitedTabs = new Set<LyraEntityDossierTab>();
-  private childRegistration?: Promise<boolean>;
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.visitedTabs.size > 0) {
-      this.childRegistration = loadLazyChildren('entity-dossier', this.renderRoot);
-    }
+    if (this.visitedTabs.size > 0) ensureLazyChildren(this, 'entity-dossier');
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  // Only the tab strip's own events are rewritten or contained; a descendant's event of the same
+  // name is its own, and keeps propagating unchanged.
   private onTabsChange = (e: CustomEvent<{ name: string }>): void => {
+    if (e.composedPath()[0] !== e.currentTarget) return;
     e.stopPropagation();
-    const tabId = e.detail.name as LyraEntityDossierTab;
-    if (tabId !== 'relationships') this.visitedTabs.add(tabId);
-    this.activeTab = tabId;
-    this.emit('lr-tab-show', { tabId });
+    const tabId = e.detail.name;
+    if (!DOSSIER_TABS.has(tabId)) return;
+    const tab = tabId as LyraEntityDossierTab;
+    if (tab !== 'relationships') this.visitedTabs.add(tab);
+    this.activeTab = tab;
+    this.emit('lr-tab-show', { tabId: tab });
   };
 
   private containTabsEvent = (e: Event): void => {
+    if (e.composedPath()[0] !== e.currentTarget) return;
     e.stopPropagation();
   };
 
@@ -262,20 +271,19 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     const label = hostOwnsName
       ? nothing
       : authored === '' || this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('details');
-    if (!this.entity) {
+    if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base" role=${role} aria-label=${label}>
         <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const entity = this.entity;
-    const c = this.confidence;
+    const c = isRecord(this.confidence) ? this.confidence : null;
     // Only the host attribute owns the dossier name. The JS property names the tab strip.
     const tabsLabel = this.hasAttribute('aria-label')
       ? nothing
       : this.accessibleLabel ?? nothing;
 
-    return html`
-      <div part="base" role=${role} aria-label=${label}>
+    return html`<div part="base" role=${role} aria-label=${label}>
         <div part="header">
           <lr-entity-card
             part="entity-card"
@@ -294,7 +302,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
                 .variant=${c.variant ?? 'neutral'}
                 .exactValue=${c.exactValue ?? ''}
                 .caption=${c.caption ?? ''}
-                .rows=${c.rows ?? []}
+                .rows=${c.rows ?? NO_STAT_ROWS}
               ></lr-stat>`
             : nothing}
         </div>
@@ -304,6 +312,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
           .active=${this.activeTab}
           @lr-tab-show=${this.onTabsChange}
           @lr-activate=${this.containTabsEvent}
+          @lr-tab-group-select-request=${this.containTabsEvent}
         >
           <lr-tab panel="relationships"
             >${this.localize('neighborListLabel')}</lr-tab
@@ -314,35 +323,34 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
           <lr-tab panel="provenance"
             >${this.localize('provenancePanelLabel')}</lr-tab
           >
-          <lr-tab-panel name="relationships">
-            <lr-neighbor-list
+          <lr-tab-panel name="relationships"
+            ><lr-neighbor-list
               part="neighbor-list"
               .rows=${this.neighbors}
               .types=${this.types}
               .groupByRelation=${this.groupByRelation}
               .expandable=${this.expandable}
-            ></lr-neighbor-list>
-          </lr-tab-panel>
-          <lr-tab-panel name="chunks">
-            ${this.visitedTabs.has('chunks') ? html`<lr-chunk-inspector
+            ></lr-neighbor-list
+          ></lr-tab-panel>
+          <lr-tab-panel name="chunks"
+            >${this.visitedTabs.has('chunks') ? html`<lr-chunk-inspector
               part="chunk-inspector"
               .chunks=${this.chunks}
               .thresholds=${this.thresholds}
               @lr-toggle=${this.onSupportingChunkToggle}
-            ></lr-chunk-inspector>` : nothing}
-          </lr-tab-panel>
-          <lr-tab-panel name="provenance">
-            ${this.visitedTabs.has('provenance') ? html`<lr-provenance-panel
+            ></lr-chunk-inspector>` : nothing}</lr-tab-panel
+          >
+          <lr-tab-panel name="provenance"
+            >${this.visitedTabs.has('provenance') ? html`<lr-provenance-panel
               part="provenance-panel"
               .provenance=${this.provenance}
               .types=${this.types}
               .thresholds=${this.thresholds}
               @lr-retrieval-disclosure-change=${this.onProvenanceDisclosure}
-            ></lr-provenance-panel>` : nothing}
-          </lr-tab-panel>
+            ></lr-provenance-panel>` : nothing}</lr-tab-panel
+          >
         </lr-tab-group>
-      </div>
-    `;
+      </div>`;
   }
 }
 

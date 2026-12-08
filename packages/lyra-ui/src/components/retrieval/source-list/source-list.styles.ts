@@ -1,11 +1,10 @@
-import { disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, disclosureChevron, focusRingInsetOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { blockHost, disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
+import { activeFill, disclosureChevron, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part='base'] {
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -41,7 +40,12 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     font-size: var(--lr-font-size-md-sm);
 
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
+  }
+  /* The label shrinks and breaks inside the header instead of being clipped by the base. */
+  [part='header'] > span:not([part]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   [part='header']:hover {
     background: var(--lr-source-list-header-hover-bg, var(--lr-color-brand-quiet));
@@ -63,9 +67,8 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-s);
-    padding: 0 var(--lr-space-m) var(--lr-space-m);
+    padding: var(--lr-space-m);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
-    padding-block-start: var(--lr-space-m);
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }

@@ -3,6 +3,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 
@@ -112,6 +113,26 @@ describe('virtual-list focused row across a long jump', () => {
       expect(focusedItem()).to.equal('0');
     });
   }
+
+  it('releases the retained row without a nested update when a range listener moves focus', async () => {
+    const items = Array.from({ length: 10000 }, (_, index) => index);
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height: 200px"
+      row-height="40" .items=${items} .keyFunction=${numberKey}
+      .renderItem=${(item: unknown) => html`<button type="button" data-item=${item as number}>row ${item}</button>`}></lr-virtual-list>`);
+    const button = (index: number): HTMLButtonElement | null => el.shadowRoot!.querySelector(`button[data-item="${index}"]`);
+    el.scrollToIndex(9999, { align: 'end', behavior: 'instant' });
+    await waitUntil(() => button(9999) !== null, 'the last row renders');
+    await focusByKeyboard(button(9990)!);
+    // A consumer roving its tab stop from the range notification, which the list emits in updated().
+    el.addEventListener('lr-visible-range-change', () => button(0)?.focus(), { once: true });
+    const warnings = await captureReentrantUpdateWarning('lr-virtual-list', async () => {
+      el.scrollToIndex(0, { align: 'start', behavior: 'instant' });
+      await waitUntil(() => button(9990) === null, 'the retained row unmounts');
+      await el.updateComplete;
+    });
+    expect(warnings).to.equal(0);
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-item')).to.equal('0');
+  });
 });
 
 describe('virtual-list attributes and paint', () => {

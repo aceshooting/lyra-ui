@@ -26,7 +26,7 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import { formatBoundedRetrievalValue } from '../retrieval-value-format.js';
+import { formatBoundedRetrievalValue, type BoundedRetrievalValueFormatOptions } from '../retrieval-value-format.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -36,7 +36,7 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { canonicalIdentityList, isRecord } from '../retrieval-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_retrievalFilterChipLabel, LYRA_DEFAULT_retrievalFiltersLabel, LYRA_DEFAULT_retrievalModeHybrid, LYRA_DEFAULT_retrievalModeKeyword, LYRA_DEFAULT_retrievalModeLabel, LYRA_DEFAULT_retrievalModeVector, LYRA_DEFAULT_retrievalSearchEmptyDescription, LYRA_DEFAULT_retrievalSearchLabel } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_retrievalFilterChipLabel, LYRA_DEFAULT_retrievalFiltersLabel, LYRA_DEFAULT_retrievalModeHybrid, LYRA_DEFAULT_retrievalModeKeyword, LYRA_DEFAULT_retrievalModeLabel, LYRA_DEFAULT_retrievalModeVector, LYRA_DEFAULT_retrievalSearchEmptyDescription, LYRA_DEFAULT_retrievalSearchLabel, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -75,9 +75,9 @@ export interface LyraRetrievalSearchEventMap {
  * Fully controlled, like every other Lyra input: `query`/`mode`/`filters`/`scope` are host-owned
  * properties. This component never performs retrieval itself -- it only emits `lr-search`; the
  * host owns the actual fetch and toggles `loading` around it. Because this component has no way
- * to know when a request resolves (only `loading`, set from outside), submitting again (Enter, or
- * clicking the button) while `loading` is already `true` is treated as **superseding** the
- * in-flight request: `lr-cancel` fires immediately before the new `lr-search`. The submit button
+ * to know when a request resolves (only `loading`, set from outside), submitting again with Enter
+ * while `loading` is already `true` is treated as **superseding** the in-flight request:
+ * `lr-cancel` fires immediately before the new `lr-search`. The submit button
  * itself doubles as an explicit Cancel affordance while `loading` -- clicking it only emits
  * `lr-cancel`, without resubmitting, the same "just stop" action `<lr-chat-composer>`'s Stop
  * button offers for its own `stoppable` busy state.
@@ -150,6 +150,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     retrievalSearchLabel: LYRA_DEFAULT_retrievalSearchLabel,
     search: LYRA_DEFAULT_search,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
+    valueTruncated: LYRA_DEFAULT_valueTruncated,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -268,6 +269,8 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   private searchGeneration = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
   private wasEmptyPresented = false;
+  /** The error text the last update presented (empty while loading hides it). */
+  private lastPresentedError = '';
   private chipFocusGeneration = 0;
 
   override connectedCallback(): void {
@@ -289,8 +292,16 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     this.isMounting = true;
     this.connectionGeneration += 1;
     this.searchGeneration += 1;
+    this.chipFocusGeneration += 1;
     this.wasEmptyPresented = false;
+    this.lastPresentedError = '';
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    this.chipFocusGeneration += 1;
+    this.announcements.adopted();
+    super.adoptedCallback();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -306,16 +317,18 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     this.isMounting = false;
     // Either live branch below retires the still-pending opt-in mount announcement: without the
     // latch, a transition landing between the first update and the deferred frame would be read
-    // twice.
+    // twice. Loading hides the error, so an error is announced when it is actually presented.
+    const presentedError = this.loading ? '' : this.errorText;
     if (
       !wasMounting &&
-      changed.has('errorText') &&
-      this.errorText !== '' &&
+      presentedError !== '' &&
+      presentedError !== this.lastPresentedError &&
       this.isConnected
     ) {
       this.initialStateAnnounced = true;
-      this.announcements.announceAssertive(this.errorText);
+      this.announcements.announceAssertive(presentedError);
     }
+    this.lastPresentedError = presentedError;
     const emptyPresented = this.empty && !this.loading && this.errorText === '';
     if (
       !wasMounting &&
@@ -329,15 +342,16 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     this.wasEmptyPresented = emptyPresented;
   }
 
-  /** Announce whichever state this search is presenting right now, at that state's own urgency.
-   *  `errorText` wins, mirroring the render branch order; a search still `loading` has not
-   *  settled on either state, so it announces nothing. */
+  /** Announce whichever state this search is presenting right now, at that state's own urgency,
+   *  mirroring the render branch order: a search still `loading` has not settled on either state,
+   *  so it announces nothing; otherwise `errorText` wins over the empty state. */
   private announcePresentedState(): void {
+    if (this.loading) return;
     if (this.errorText !== '') {
       this.announcements.announceAssertive(this.errorText);
       return;
     }
-    if (this.empty && !this.loading)
+    if (this.empty)
       this.announcements.announcePolite(this.localize('noMatches'));
   }
 
@@ -365,12 +379,13 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     return items;
   }
 
-  private formatFilterValue(value: unknown): string {
-    return formatBoundedRetrievalValue(value, {
+  /** Locale and sentinel text for one render's filter chips, resolved once rather than per chip. */
+  private filterValueFormat(): BoundedRetrievalValueFormatOptions {
+    return {
       locale: this.effectiveLocale,
       invalid: this.localize('valueInvalid'),
-      truncated: '…',
-    });
+      truncated: this.localize('valueTruncated'),
+    };
   }
 
   private get normalizedFilters(): Readonly<Record<string, unknown>> {
@@ -496,6 +511,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     const filters = this.normalizedFilters;
     const scope = this.normalizedScope;
     const hasFilters = Object.keys(filters).length > 0 || scope.length > 0;
+    const valueFormat = hasFilters ? this.filterValueFormat() : undefined;
 
     return html`
       <div
@@ -549,6 +565,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
                 scope,
                 (s) => s,
                 (s) => html`<lr-chip
+                  .strings=${this.strings}
                   variant="brand"
                   removable
                   value=${s}
@@ -567,6 +584,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
                 Object.entries(filters),
                 ([k]) => k,
                 ([k, v]) => html`<lr-chip
+                  .strings=${this.strings}
                   removable
                   value=${k}
                   @lr-remove=${(event: Event) => {
@@ -579,14 +597,14 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
                   }}
                   >${this.localize('retrievalFilterChipLabel', undefined, {
                     key: k,
-                    value: this.formatFilterValue(v),
+                    value: formatBoundedRetrievalValue(v, valueFormat!),
                   })}</lr-chip
                 >`
               )}
             </lr-chip-group>`
           : nothing}
         ${this.loading
-          ? html`<lr-spinner part="spinner"></lr-spinner>`
+          ? html`<lr-spinner part="spinner" .strings=${this.strings}></lr-spinner>`
           : this.errorText
           ? html`<div part="error">${this.errorText}</div>`
           : this.empty

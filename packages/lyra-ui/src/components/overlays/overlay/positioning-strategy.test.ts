@@ -366,10 +366,13 @@ describe('top-layer on lr-popover', () => {
       'the exit transition is playing',
     );
     expect(popup.matches(':popover-open'), 'mid-transition the popup is still in the top layer').to.equal(true);
-    // A closing popup is pointer-transparent (`[data-hidden]`); lift that for this probe only, so
-    // the hit test reads paint order: beneath the sibling it would hit `search`.
+    // A closing popup is pointer-transparent (`[data-hidden]`) and inert; lift both for this probe
+    // only, so the hit test reads paint order: beneath the sibling it would hit `search`.
+    expect(popup.inert, 'the closing popup is inert').to.equal(true);
     popup.style.setProperty('pointer-events', 'auto');
+    popup.inert = false;
     const paintsAbove = hitBelongsTo(el, x, y);
+    popup.inert = true;
     popup.style.removeProperty('pointer-events');
     expect(paintsAbove, 'mid-transition the popup still paints above the sibling').to.equal(true);
     expect(exitAnimation()?.playState, 'both reads above were taken mid-transition').to.equal('running');

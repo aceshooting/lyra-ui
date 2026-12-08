@@ -11,7 +11,6 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 import type {
@@ -36,7 +35,7 @@ import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
-import { firstByRetrievalIdentity } from '../retrieval-identity.js';
+import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
@@ -216,9 +215,28 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
   private sectionsCache?: {
     source: unknown;
     value: ReturnType<typeof deriveSections>;
+    limitedEntities: readonly LyraEntity[];
+    limitedCommunities: readonly LyraCommunity[];
     limitedChunks: readonly LyraChunk[];
     relationshipRows: ReturnType<typeof relationshipRows>;
   };
+  private typeLabelsCache?: { source: unknown; value: ReadonlyMap<string, string> };
+
+  /** One lookup per `types` snapshot. A row without a string label is malformed and never claims
+   *  its id, so a later valid record for the same id still resolves. */
+  private get typeLabels(): ReadonlyMap<string, string> {
+    const types = this.types;
+    if (this.typeLabelsCache?.source !== types) {
+      const valid = firstByRetrievalIdentity(types, (type) =>
+        isRecord(type) && typeof type.label === 'string' ? type.id : undefined
+      );
+      this.typeLabelsCache = {
+        source: types,
+        value: new Map(valid.map((type) => [type.id, type.label])),
+      };
+    }
+    return this.typeLabelsCache.value;
+  }
   private relationshipFocus: ReturnType<typeof captureComposedFocusRepair> = null;
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -263,14 +281,12 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         >
           <span part="toggle" aria-hidden="true">${chevronIcon()}</span>
           <span>${this.localize(titleKey)}</span>
-          <span part="count"
-            >${getNumberFormat(this.effectiveLocale).format(count)}</span
-          >
+          <span part="count">${this.formatLocaleNumber(count)}</span>
         </button>
         <div part="body" id=${bodyId} ?hidden=${!expanded}>
           ${expanded ? body() : nothing}
           ${expanded && count > MAX_SECTION_ROWS ? html`<p part="limit" role="note">${this.localize('provenancePanelLimit', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(MAX_SECTION_ROWS),
+            count: this.formatLocaleNumber(MAX_SECTION_ROWS),
           })}</p>` : nothing}
         </div>
       </div>
@@ -284,18 +300,15 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
       this.sectionsCache = {
         source: p,
         value,
+        limitedEntities: value.entities.slice(0, MAX_SECTION_ROWS),
+        limitedCommunities: value.communities.slice(0, MAX_SECTION_ROWS),
         limitedChunks: value.chunks.slice(0, MAX_SECTION_ROWS),
         relationshipRows: relationshipRows(value.relationships),
       };
     }
     const sections = this.sectionsCache;
     const { entities, relationships, communities, chunks } = sections.value;
-    const typeLabels = new Map(
-      firstByRetrievalIdentity(this.types, (type) => type?.id).map((type) => [
-        type.id,
-        type.label,
-      ])
-    );
+    const typeLabels = this.typeLabels;
     const allEmpty =
       entities.length === 0 &&
       relationships.length === 0 &&
@@ -331,7 +344,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           'provenanceEntities',
           entities.length,
           () => html`<div part="entity-row" class="entity-row">
-            ${repeat(entities.slice(0, MAX_SECTION_ROWS), (entity) => entity.id, (entity) => {
+            ${repeat(sections.limitedEntities, (entity) => entity.id, (entity) => {
               const typeLabel =
                 typeLabels.get(entity.type as string) ?? entity.type ?? '';
               return html`<lr-entity-chip
@@ -359,7 +372,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           communities.length,
           () => html`<div class="stack">
             ${repeat(
-              communities.slice(0, MAX_SECTION_ROWS),
+              sections.limitedCommunities,
               (c) => c.id,
               (c) =>
                 html`<lr-community-card

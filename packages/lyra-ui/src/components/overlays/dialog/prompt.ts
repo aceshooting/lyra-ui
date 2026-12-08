@@ -1,17 +1,14 @@
-import { LyraDialog, type DialogCloseReason } from './dialog.class.js';
+import type { DialogCloseReason } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
-import { resolveLyraString } from '../../../internal/localization-runtime.js';
-import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { LyraButton } from '../../forms/button/button.class.js';
 import { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
-
-const PROMPT_DEFAULT_STRINGS = Object.freeze({
-  cancel: LYRA_DEFAULT_cancel,
-  confirm: LYRA_DEFAULT_confirm,
-});
+import {
+  appendTransientDescription,
+  createTransientAction,
+  createTransientDialog,
+  transientActionLabel,
+} from './transient-dialog.js';
 
 export interface PromptOptions {
   /** Dialog title, rendered as the dialog's own header title (`[part~="heading"]`), which also
@@ -45,27 +42,10 @@ export interface PromptOptions {
 }
 
 // Zero-specificity defaults, so any application rule (for example through `className`) wins.
-// Adopted as a constructed stylesheet on the dialog's document rather than a `<style>` element, so
-// it applies under a style-src Content-Security-Policy without 'unsafe-inline'.
 const DESCRIPTION_ATTRIBUTE = `data-${tag('prompt-description')}`;
 const ACTION_ATTRIBUTE = `data-${tag('prompt-action')}`;
 const FIELD_ATTRIBUTE = `data-${tag('prompt-field')}`;
-const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0 0 var(--lr-space-m); color: var(--lr-color-text-quiet); }`;
-
-function createAction(
-  action: 'cancel' | 'confirm',
-  label: string,
-  onClick: () => void,
-): LyraButton {
-  const button = document.createElement(tag('button')) as LyraButton;
-  button.variant = action === 'cancel' ? 'neutral' : 'brand';
-  button.appearance = action === 'cancel' ? 'outlined' : 'accent';
-  button.textContent = label;
-  button.slot = 'footer';
-  button.setAttribute(ACTION_ATTRIBUTE, action);
-  button.addEventListener('click', onClick);
-  return button;
-}
+const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin-block: 0 var(--lr-space-m); margin-inline: 0; color: var(--lr-color-text-quiet); }`;
 
 /**
  * Ask for one line of text in a modal, resolving the submitted string, or `null` when the prompt
@@ -100,8 +80,6 @@ function createAction(
 export function prompt(options: PromptOptions): Promise<string | null> {
   // The root re-exports this helper, so registration belongs to invocation rather than module
   // evaluation. This keeps a bare root import pure without making the synchronous API async.
-  defineElement('dialog', LyraDialog);
-  defineElement('button', LyraButton);
   defineElement('input', LyraInput);
   const {
     title,
@@ -118,23 +96,8 @@ export function prompt(options: PromptOptions): Promise<string | null> {
   } = options;
 
   return new Promise<string | null>((resolve) => {
-    const dialog = document.createElement(tag('dialog')) as LyraDialog;
-    // Backdrop dismissal is opt-in on `<lr-dialog>`; this helper documents it as a cancel path.
-    dialog.lightDismiss = true;
-    // Cancel, Escape and the backdrop already dismiss, so the header carries only the title.
-    dialog.withoutCloseButton = true;
-    dialog.label = title;
-    dialog.headingLevel = headingLevel ?? '2';
-    if (size) dialog.size = size;
-    if (className) dialog.classList.add(...className.split(/\s+/).filter(Boolean));
-
-    if (description) {
-      adoptStyles(document, PROMPT_STYLE);
-      const desc = document.createElement('p');
-      desc.textContent = description;
-      desc.setAttribute(DESCRIPTION_ATTRIBUTE, '');
-      dialog.append(desc);
-    }
+    const dialog = createTransientDialog({ title, size, headingLevel, className });
+    if (description) appendTransientDescription(dialog, description, DESCRIPTION_ATTRIBUTE, PROMPT_STYLE);
 
     const field = document.createElement(tag('input')) as LyraInput;
     field.label = label;
@@ -158,9 +121,12 @@ export function prompt(options: PromptOptions): Promise<string | null> {
       field.errorText = '';
       accepted = current;
       void dialog.close('confirm');
+      // A vetoed close keeps the prompt open; a later close must not resolve this stale value.
+      if (dialog.open) accepted = null;
     };
 
     field.addEventListener('lr-input', () => {
+      accepted = null;
       if (field.errorText) field.errorText = '';
     });
     field.addEventListener('keydown', (event) => {
@@ -183,21 +149,10 @@ export function prompt(options: PromptOptions): Promise<string | null> {
       const reason = (event as CustomEvent<{ reason: DialogCloseReason }>).detail.reason;
       resolve(reason === 'confirm' ? (accepted ?? field.value) : null);
     });
-    dialog.addEventListener('lr-after-hide', (event) => {
-      if (event.target === dialog) dialog.remove();
-    });
 
     dialog.append(
-      createAction(
-        'cancel',
-        resolveLyraString(dialog, 'cancel', undefined, cancelLabel, undefined, PROMPT_DEFAULT_STRINGS),
-        () => void dialog.close('cancel'),
-      ),
-      createAction(
-        'confirm',
-        resolveLyraString(dialog, 'confirm', undefined, confirmLabel, undefined, PROMPT_DEFAULT_STRINGS),
-        submit,
-      ),
+      createTransientAction(ACTION_ATTRIBUTE, 'cancel', transientActionLabel('cancel', cancelLabel), 'neutral', () => void dialog.close('cancel')),
+      createTransientAction(ACTION_ATTRIBUTE, 'confirm', transientActionLabel('confirm', confirmLabel), 'brand', submit),
     );
 
     dialog.open = true;

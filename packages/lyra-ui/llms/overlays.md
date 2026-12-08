@@ -47,8 +47,9 @@ Four surfaces deliberately keep their own lifecycle instead of the four-event sh
 `lr-after-hide` once rendered (the veto is `lr-close-request`); `lr-tour` follows
 `start()`/`end()` with `lr-tour-start`, `lr-tour-end-request` and `lr-tour-end`, and an `open`
 write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
-commit as `lr-mention-select`; `lr-toast-item` is created and shown by `lr-toaster`, so it has
-no `show()` or `open`, and emits `lr-show`, `lr-after-show`, `lr-hide` and `lr-after-hide` itself.
+commit as `lr-mention-select`; `lr-toast-item` shows itself once connected (usually created by
+`toast()` or an `<lr-toast>` region's `create()`), so it has no `show()` or `open`, and emits
+`lr-show`, `lr-after-show`, `lr-hide`, `lr-close-request`, `lr-close` and `lr-after-hide` itself.
 
 `lr-dialog` and `lr-drawer` retain upstream `lr-initial-focus` and `lr-request-close` veto
 points. After `lr-hide`, the Lyra-specific `lr-close-request` proposes dismissal with
@@ -102,9 +103,9 @@ at UI scale with either strategy. The full-viewport modal surfaces that are not 
 An ancestor that is only a **stacking context** does not trap an overlay, so it is not promoted: a
 popover inside a `position: fixed` (or `sticky`) header with `z-index: 1000` still paints beneath a
 sibling surface at `z-index: 1100`, and no `z-index` on the popup can lift it out of the header's
-context. For that case `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-select`, `lr-combobox`,
-`lr-locale-picker`, `lr-navigation-menu` (every item panel) and `lr-app-rail-item` (its icon-only
-label flyout) take an explicit opt-in, `top-layer`: the open popup is always shown in the browser
+context. For that case `lr-popover`, `lr-dropdown`, `lr-context-menu`, `lr-tooltip`, `lr-select`,
+`lr-combobox`, `lr-locale-picker`, `lr-navigation-menu` (every item panel) and `lr-app-rail-item`
+(its icon-only label flyout) take an explicit opt-in, `top-layer`: the open popup is always shown in the browser
 top layer, placed `fixed`, with anchoring, the arrow, RTL placement, focus, Escape, light dismiss
 and the transitions unchanged, and no DOM node moved. Stacking contexts are deliberately not
 detected automatically: every `fixed` or `sticky` ancestor creates one, and so does almost every
@@ -136,8 +137,10 @@ overlay opens — including one inside a slotted custom element's own open shado
 after the first pass (for example `<lr-style-panel autofocus>`) is retried once on the next frame while
 focus has not moved elsewhere. With nothing marked, a modal (`lr-dialog`,
 modal `lr-drawer`) prefers the first focusable body control and otherwise focuses the panel itself,
-so the default close button never wins merely because it appears first in shadow DOM. A non-modal
-`lr-popover` or `lr-dropdown` deliberately leaves focus on the trigger.
+so the default close button never wins merely because it appears first in shadow DOM. With nothing
+marked, a non-modal `lr-popover` deliberately leaves focus on the trigger, while an `lr-dropdown`
+opened by click or ArrowDown/ArrowUp focuses its menu's active item; a hover- or focus-opened one
+leaves focus on the trigger. A marked control wins over the dropdown's active item.
 
 **Arrows and external anchors.** `lr-popover`, `lr-dropdown`, `lr-tooltip` and the low-level
 `lr-popup` share one anchoring vocabulary.
@@ -179,12 +182,14 @@ Stacking toast/notification region. Mirrors `<wa-toast>`/`<wa-toast-item>` under
 ### `lr-toast`
 
 A placement-specific region. The imperative helper maintains one region for each
-`ownerDocument` + `placement` pair; manually authored regions remain independent.
+`ownerDocument`, active native-modal context and `placement`; manually authored regions remain
+independent.
 
 **Properties:**
 
 - `placement: LyraToastPlacement = 'top-end'` (reflected) — one of `'top-start'|'top-center'|'top-end'|
-'bottom-start'|'bottom-center'|'bottom-end'`. Every placement resolves inside one logical usable
+'bottom-start'|'bottom-center'|'bottom-end'`; an unrecognized value anchors like `'top-end'`, and
+  `toast()` files it under the `'top-end'` region. Every placement resolves inside one logical usable
   rectangle whose four edges are the greater of `--lr-space-l` and the matching safe-area token.
   Start/end follow direction, center placements use that rectangle's midpoint even when the inline
   safe-area insets are asymmetric, and an oversized stack is capped to its usable inline size.
@@ -239,14 +244,15 @@ element, so scope either token to one region with a placement selector, for exam
 `lr-toast[placement^='bottom'] { --lr-toast-inset-block: var(--lr-space-m); }`.
 The mapped `--gap` and `--width` names are compatibility aliases for those two Lyra-prefixed
 properties; an explicitly set Lyra-prefixed property continues to take precedence.
-Every `<lr-toast-item>` property below is also documented on the region, because custom properties
-inherit into the items slotted inside it: one declaration on `<lr-toast>` retunes the whole stack.
+Custom properties inherit into the items slotted inside the region, so every `<lr-toast-item>`
+custom property below can be set once on `<lr-toast>` to retune the whole stack; the region's own
+reference repeats only the most common ones.
 
 **Optional peer deps:** none.
 
 ### `lr-toast-item`
 
-The dismiss control is a composed `<lr-icon-button>`, so it is themed through the shared tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`.
+The dismiss control is a native `<button part="close-button">` styled with the shared icon-button recipe, so it is themed through the shared tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`.
 
 A single notification.
 
@@ -485,8 +491,8 @@ consumer explicitly sets this token; it falls back to `--lr-empty-heading-font-s
 `--lr-empty-heading-font-weight` (every density; unset, semibold at the default density and
 `var(--lr-font-weight-normal)` at the compact density), `--lr-empty-heading-color` (default
 `var(--lr-color-text)`) and `--lr-empty-description-color` (default `var(--lr-color-text-quiet)`),
-all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-xs/-s/-l`,
-`--lr-color-text-quiet/-border/-text`).
+all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-2xs/-xs/-s/-l`,
+`--lr-color-text-quiet/-text`).
 
 **Optional peer deps:** none.
 
@@ -596,7 +602,9 @@ timing.
   placeholder or provide one parent status; leave every other child unannounced.
 - no `lines`/`count` shorthand for "N lines of skeleton text" — stamp out N elements
   yourself.
-- Respects `prefers-reduced-motion` (both effects) — safe to leave as-is for that concern.
+- Respects `prefers-reduced-motion` and the application reduced-motion preference (both effects;
+  a stopped sheen leaves no static highlight band) — safe to leave as-is for that concern. Under
+  forced colors the placeholder keeps a `CanvasText` inset edge.
 
 ---
 
@@ -614,7 +622,8 @@ the slide animation are its own.
 
 - `open: boolean = false` (attribute `open`, reflected) — assigning it runs the same lifecycle as
   `show()`/`hide()`, so the property, the reflected attribute and the two methods can never disagree
-- `placement: 'start'|'end'|'top'|'bottom' = 'end'` (attribute `placement`, reflected).
+- `placement: 'start'|'end'|'top'|'bottom' = 'end'` (attribute `placement`, reflected). An empty
+  or unsupported value behaves as `end`.
 - `contained: boolean = false` (attribute `contained`, reflected) — position within the nearest
   containing block without a backdrop, page inerting, focus trap, scroll lock, top-layer
   promotion, or global Escape ownership
@@ -623,7 +632,7 @@ the slide animation are its own.
   (from the containing block's edges with `contained`; the safe-area insets still win where
   larger) and rounds its corners with `--lr-overlay-radius` (default `var(--lr-radius-container)`).
   Off by default, so the drawer stays square and edge-flush.
-- `heading?: string`, `label: string`,
+- `heading?: string`, `label: string = ''`,
   `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected),
   `noHeader: boolean = false` (attribute `no-header`, Shoelace's spelling, reflected),
   `withoutHeader: boolean = false` (attribute `without-header`, Web Awesome's spelling, reflected;
@@ -642,7 +651,12 @@ the slide animation are its own.
   unaffected, since those axes are already unconditionally `100%`). At the `m` default the 32rem
   cap exceeds the panel's own 24rem default inline size, so it stays a no-op unless set. Distinct
   from the drawer-specific `--size` CSS custom property below, which maps to this same panel's own
-  `inline-size`/`block-size` for the active axis.
+  `inline-size`/`block-size` for the active axis. As on `lr-dialog`, an assertive width (`--size`,
+  `--lr-drawer-width`, `--width` or `--lr-dialog-width`) is never clipped by the tier cap; only an
+  explicit `--lr-dialog-max-width` and the viewport limit it.
+- `fillBody: boolean = false` (attribute `fill-body`, reflected), `fullscreenNarrow: boolean = false`
+  (attribute `fullscreen-narrow`, reflected) and `modal: LyraDialogModalController` (property only)
+  — inherited unchanged from `lr-dialog`; see the notes below and the `lr-dialog` reference.
 
 More properties: `with-label`: see the component JSDoc.
 
@@ -745,11 +759,12 @@ Further custom properties:
 - `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`): Border shorthand of the header's bottom rule; `none` removes it. The footer rule keeps `--lr-dialog-divider-color`.
 - `--lr-dialog-heading-line-height` (default `inherit`): Line height of the visible header title.
 
-## `lr-dialog`
+## `lr-dialog` / `confirm()` / `prompt()`
 
-Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus. / `confirm()`
+General-purpose modal/overlay plus promise-based confirmation and text-entry helpers built on top
+of it.
 
-General-purpose modal/overlay plus a promise-based confirmation helper built on top of it.
+Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus.
 
 Removing `label` safely omits its fallback title. Open dialog and drawer names follow supported name
 and exclusion attribute changes on direct unslotted headings, while host naming retains precedence;
@@ -830,7 +845,7 @@ chrome remains visible. The fallback order appears below.
   resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
   property for this opening only and is forgotten on close; passed while already open, it re-targets
-  the pending close.
+  the pending close, and an explicit `null` there clears it back to the property or the opener.
 
 ```js
 menuItem.addEventListener('click', () => {
@@ -846,7 +861,7 @@ menuItem.addEventListener('click', () => {
   That second pass only acts while focus is still inside the dialog or has fallen to `<body>` —
   focus moved elsewhere in the meantime is never taken back — and when the opener still cannot take
   focus, focus is left where it is. `lr-drawer` inherits the same behavior.
-  `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'api' | 'unmount' | string` —
+  `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
   `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
   set); `'close-action'` by a declarative `data-dialog="close"` (or, in a drawer,
@@ -940,7 +955,9 @@ rendered inside `[part="heading"]` and used as the panel's accessible name, winn
 plain-string `label` and legacy `heading` properties), `header-actions` (extra header controls,
 rendered in the header row _before_
 the built-in close button), `footer` (action buttons, rendered in a bottom row, hidden entirely when
-empty).
+empty). A wrapper's forwarding `<slot>` child fills `label`, `header-actions` or `footer` only with
+what it actually renders (its assigned content or its own fallback), so an empty forward adds no
+empty row.
 
 **CSS parts:** `base`; `backdrop overlay`; `panel dialog`; `header`; `heading title label`;
 `header-actions`; `close-button close-button__base`; `close-button-control`; `body`; `footer`.
@@ -956,7 +973,8 @@ so it carries `tabindex="0"` **only while its content actually overflows** — a
 content is nothing but prose, a table, or a rendered document used to
 be scrollable with a mouse and completely unreachable from the keyboard, because a scroll container
 with no focusable child is not a stop of its own. A short body keeps `tabindex="-1"` and never
-becomes a gratuitous stop. Resize and content changes update the body's tabindex as its overflow
+becomes a gratuitous stop, and so does a body set to `--lr-dialog-body-overflow: hidden`, which
+hands scrolling to its content. Resize and content changes update the body's tabindex as its overflow
 changes; `<lr-drawer>` uses the same behavior.
 
 It takes focus like any other stop, so it styles like one: `::part(body):focus-visible` draws the
@@ -976,8 +994,9 @@ chain, resolved by ordinary custom-property inheritance regardless of whether th
 relays a default for that same property, so setting it on this element or an ancestor reaches the
 close control exactly as the background/color/radius tokens do. A component with no resting
 border simply has no default to relay, which is different from border theming being broken. Size
-remains the one exception that does not cross this way: use `--lr-theme-icon-button-size`, never
-`--lr-icon-button-size`, as noted above.
+remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or the
+application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
+`--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
 Further CSS parts: `close-button__button`: Web Awesome-named alias of `close-button-control`: the
 close button's own native control.
@@ -1302,9 +1321,10 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   leave `selected` unset for an initially unpressed chip.
   For a pressed-state button in control chrome (with `appearance`, the size ladder and a grouped
   single tab stop) rather than filter-pill chrome, use `lr-toggle` / `lr-toggle-group`.
-- `value?: string` — opaque consumer bookkeeping value, never read, validated, or rendered by this
-  component itself, only ever echoed back verbatim (including `undefined` if never set) in
-  `lr-remove`'s detail
+- `value?: string` — opaque consumer bookkeeping value, never validated or rendered by this
+  component itself, only echoed back verbatim (including `undefined` if never set) in the
+  `lr-remove`, `lr-chip-toggle-request` and `lr-chip-change` details; an `lr-chip-group` with a
+  `selection` mode reads it to decide which chips it presses
 - `wrap: boolean = false` (reflected) — wraps `[part='label']` onto multiple lines instead of
   ellipsis-truncating it to one line. `false` (the default) reproduces the chip's original
   single-line, ellipsis-truncated label exactly. Matches `<lr-suggestion-chips>`'s identical `wrap`
@@ -1379,8 +1399,8 @@ family; set a monospace stack for code or version chips), the height pair `--lr-
 `--lr-chip-height` (below),
 `--lr-chip-radius` (default `var(--lr-radius)`; `pill` changes its private default to
 `var(--lr-radius-pill)`) — the
-corner radius of both `[part='base']` and `[part='remove-button']`, kept in sync so retuning one
-retunes both, retunable without a `::part()` rule, and unlike the density quintet above it does not
+corner radius of `[part='base']`, `[part='remove-button']` and `[part='toggle-button']`, kept in
+sync so retuning one retunes them all, retunable without a `::part()` rule, and unlike the density quintet above it does not
 vary by `size`; the same `--lr-button-radius` pattern —
 `--lr-chip-remove-hover-bg` (default `color-mix(in srgb, currentColor 16%, transparent)`) — the
 remove button's hover fill, which its pressed fill mixes from, like `lr-tag`'s
@@ -1423,7 +1443,7 @@ plus shared tokens (`--lr-space-xs`, `--lr-space-s`,
 
 ### `lr-chip-group`
 
-The collapsed overflow button shows `showMoreCollapsed` (`+2`). Its accessible name is `showMoreOverflowLabel` (`+2 Show 2 more`), whose `{visible}` placeholder keeps that visible text at the start. Set `--lr-chip-group-overflow-bg`, `--lr-chip-group-overflow-color`, and `--lr-chip-group-overflow-border-color` to style it. While it is hovered or pressed, `--lr-chip-group-overflow-hover-border-color` (default `var(--lr-color-brand)`) and `--lr-chip-group-overflow-hover-color` (default `var(--lr-color-text)`) set its border and text; `--lr-chip-group-overflow-hover-bg` sets the hover background (default: its resting fill), and `--lr-chip-group-overflow-active-bg` the pressed background (default: the hover background mixed by the press step).
+The collapsed overflow button shows `showMoreCollapsed` (`+2`). Its accessible name is `showMoreOverflowLabel` (`+2 Show 2 more`), whose `{visible}` placeholder keeps that visible text at the start. Set `--lr-chip-group-overflow-bg` (unset: `--lr-color-surface`), `--lr-chip-group-overflow-color` (unset: `--lr-color-text-quiet`), and `--lr-chip-group-overflow-border-color` (unset: `--lr-color-border`) to style it. While it is hovered or pressed, `--lr-chip-group-overflow-hover-border-color` (default `var(--lr-color-brand)`) and `--lr-chip-group-overflow-hover-color` (default `var(--lr-color-text)`) set its border and text; `--lr-chip-group-overflow-hover-bg` sets the hover background (default: its resting fill), and `--lr-chip-group-overflow-active-bg` the pressed background (default: the hover background mixed by the press step).
 
 A flex-wrap container for a set of `<lr-chip>` children — plain light-DOM composition, direct
 children are the chips (the same shape `<lr-multi-split>`'s panels / `<lr-source-list>`'s cards take,
@@ -1445,11 +1465,17 @@ no `.items` array prop).
   container stays roleless, because an unnamed group role adds verbosity without information.
   A host `aria-label` does **not** reach a shadow root on its own — this property is what makes it
   reach `[part='base']`, the element that owns the role. Mirrors how `lr-radio-group` and
-  `lr-segmented` name their own `radiogroup`.
+  `lr-segmented` name their own `radiogroup`. A blank or whitespace-only name names nothing.
+- `allValue?: string` (attribute `all-value`) — the `value` of the optional "all" chip in a
+  selection mode. Unset or blank means no "all" chip.
 - `maxVisible?: number` (attribute `max-visible`) — maximum number of assigned children shown before
   the rest collapse behind a "+N" indicator; flattened slot-forwarded children count the same as
   direct children. Author-hidden or inert children do not consume capacity or inflate the hidden
   count. Unset means no limit.
+- `selection: LyraChipGroupSelection = 'none'` (reflected) — `none`, `single` or `multiple`;
+  unsupported values fall back to `none`. See **Selection** above.
+- `value: string | string[] = ''` — the pressed chips' values: a string in `single` (empty when
+  none), a `string[]` in `multiple`. `null`/`undefined` clears; assigning it is silent.
 
 **Events:** `lr-overflow-toggle` (`detail: { expanded }` — the overflow indicator was activated,
 revealing or re-collapsing the excess children; fires only from that click, i.e. only when
@@ -1558,6 +1584,7 @@ render and name themselves verbatim; recognized modifiers keep their localized l
   (single letters/digits upper-cased).
 - `platform: 'auto'|'mac'|'windows'|'linux' = 'auto'` (reflected) — `auto` detects the current
   runtime once; an explicit value makes SSR, screenshots, documentation, and tests deterministic.
+  An empty or unsupported value behaves as `auto`.
 - `effectivePlatform: 'mac'|'windows'|'linux'` (read-only) — the concrete platform currently used.
   It is serialized as `data-effective-platform` on `[part="base"]`; hydration adopts a server's
   serialized auto choice instead of re-sniffing and replacing its key caps in another realm.
@@ -1569,7 +1596,9 @@ string, fallback: string) => string`.
 resolves a single token, parameterized on `isMac` so both platform branches are unit-testable
 without spoofing `navigator`; the optional callback localizes spoken key names.
 `parseShortcut(keys: string, isMac: boolean, localize?: KbdLocalize): KbdKeyLabel[]` splits and
-resolves a full `keys` string with the same optional localization callback.
+resolves a full `keys` string with the same optional localization callback. Inside a `LyraElement`
+subclass pass `(key) => this.localize(key)`; forwarding `fallback` as `localize()`'s second
+argument returns the English text before a `registerLyraLocale()` translation is consulted.
 
 **Events:** none — purely presentational.
 
@@ -1584,8 +1613,10 @@ absent.
 
 **CSS parts:** `base` (the chip root), `key` (one per rendered token).
 
-**Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-surface`/
-`-border-subtle`/`-text`/`-text-quiet`, `--lr-radius`, `--lr-font`.
+**Themeable custom properties:** `--lr-kbd-key-bg` (unset, `--lr-color-surface`),
+`--lr-kbd-key-color` (unset, `--lr-color-text`) and `--lr-kbd-key-border-color` (unset,
+`--lr-color-border-subtle`; also the cap's inset shadow), plus shared tokens — `--lr-space-xs`,
+`--lr-color-text-quiet`, `--lr-radius`, `--lr-font`.
 
 **Optional peer deps:** none.
 
@@ -1859,7 +1890,9 @@ If the import fails, leave the native disclosure visible and usable.
   ```
 - `anchor: Element | null = null` (property only) — positioning-only element anchor, taking
   priority over `for` and the interaction owner but never receiving click listeners or generated
-  ARIA; a `showAt()` virtual anchor and a `virtualElement` still win.
+  ARIA; a `showAt()` virtual anchor and a `virtualElement` still win. Without a slotted trigger, a
+  popover driven by `for`, `forElement`, `anchor` or `virtualElement` lays its host out as
+  `display: contents`, so it leaves no empty box (or flex/grid gap) in the page.
 - `virtualElement: LyraPopoverVirtualElement | null = null` (property only) — positioning-only
   virtual element: any object with `getBoundingClientRect()` and an optional `contextElement`
   (scroll, scale and direction context), such as a text-selection range or a cursor point. It wins
@@ -1938,6 +1971,10 @@ If the import fails, leave the native disclosure visible and usable.
   closes an already-open popover, and initial `disabled` plus `open` normalizes closed in either
   attribute order. `lr-dropdown` now inherits this from `lr-popover` rather than declaring its own;
   its consumer-facing behavior is unchanged
+- `closable: boolean = false` (reflected) — shows a localized `close-button` above the content; it
+  closes through `hide()`, so the cancelable lifecycle and focus return apply
+- `group: string = ''` (reflected) — named document-wide dismissal group shared with dropdowns:
+  opening a member closes open peers with the same nonempty name. Changes apply to later openings
 
 To preserve the previous Lyra-shaped defaults explicitly, use
 `placement="bottom-start" distance="4" without-arrow`; origin-aware migration emits those tokens.
@@ -2054,7 +2091,7 @@ Rendering the arrow switches `[part~="popup"]` to
 `overflow: visible` so it is not clipped, moving the scroll container onto `[part~="content"]`.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). The arrow takes the fill and the
 edge but never the radius — its corners are already cut by its clip path. None of the four is
@@ -2275,9 +2312,10 @@ bubble even when the trigger sits in a `nowrap` context such as a table header; 
 
 **Themeable custom properties:** mapped `--max-width`, `--show-delay`, `--hide-delay`, and
 `--arrow-size`; retained `--lr-tooltip-max-inline-size`, `--lr-tooltip-bg`,
-`--lr-tooltip-color`, and `--lr-tooltip-arrow-size` remain fallbacks. A tooltip popup has no inner
-scroll wrapper to move overflow onto, so its default arrow trades internal scrolling for a visible
-arrow — use `<lr-popover>` when a floating surface needs both.
+`--lr-tooltip-color`, and `--lr-tooltip-arrow-size` remain fallbacks. With the default arrow,
+`[part~="body"]` is the inner scroll wrapper: it caps its block size to the available space and
+scrolls, while the popup itself lets the arrow protrude. Under `forced-colors: active` the bubble
+and its arrow draw a `CanvasText` edge, since forced colors drop the fill contrast and the shadow.
 
 The bubble paints its high-contrast label with `--lr-tooltip-bg` and `--lr-tooltip-color`.
 Its corner radius follows `--lr-overlay-radius` (default `--lr-radius-xs`) and its shadow follows
@@ -2439,7 +2477,9 @@ its surface.
 - `open: boolean = false` (reflected), `placement: Placement = 'bottom-start'`,
   `distance: number = 0`, `skidding: number = 0`, and `for: string = ''` — the same positioning
   vocabulary as `lr-popover`, except the mapped dropdown sits flush against its trigger by default.
-  An explicit distance still wins, and generic `lr-popover` keeps its own default of `8`.
+  An explicit distance still wins, and generic `lr-popover` keeps its own default of `8`. While the
+  arrow is shown, a dropdown measures `distance` to the arrow tip instead of the panel edge, so the
+  default arrow touches the trigger without covering it.
 - `size: LyraSize = 'm'` (reflected) — propagated to directly owned mapped items. Accepts the
   six-step Lyra ladder and `small`/`medium`/`large` aliases.
 - `disabled: boolean = false` (reflected) — prevents pointer/keyboard/programmatic opening and
@@ -2470,6 +2510,9 @@ its surface.
   pointer. Set `without-arrow` to preserve the previous omitted-arrow appearance.
 - `arrowPlacement`, `arrowPadding`, `fullWidthTrigger` (`full-width-trigger`), and
   `accessibleLabel` (`aria-label`) are inherited from `lr-popover`.
+- `closable: boolean = false` (reflected) and `group: string = ''` (reflected) are inherited from
+  `lr-popover`: the localized `close-button` action, and the named dismissal group shared with
+  popovers.
 - `popupRole: 'menu'` (attribute `popup-role`) is the narrowed inherited surface. Dropdowns cannot
   be changed into dialogs; use `lr-popover popup-role="dialog"` for arbitrary dialog-like content.
 
@@ -2477,7 +2520,9 @@ its surface.
 `hide(options?: { focusTrigger?: boolean }): Promise<void>` use the same cancelable before-events,
 after-events, focus return, and settlement rules as `lr-popover`. `reposition(): void` immediately
 recomputes placement after an imperative anchor/layout change. `focusOnTrigger(options?): void`
-focuses the first assigned trigger, and `getMenu(): LyraMenu | null` returns the live generated or
+focuses the interaction owner (the slotted trigger, else a connected `forElement`, else the `for`
+target) at its focusable control, so a wrapper around a button focuses the button, and
+`getMenu(): LyraMenu | null` returns the live generated or
 consumer-supplied contained menu engine. `showAt()` remains available for Lyra's virtual-anchor
 compatibility surface.
 
@@ -2501,7 +2546,8 @@ only keyframes. Passing `null` disables motion without skipping the after-event 
 `lr-menu`; that menu may use its own `header`/`footer` regions). **CSS parts:** `trigger`;
 `popup dialog popup-popup base base__popup panel` (all six tokens on the neutral positioned
 popup, preserving the popover, Web Awesome and Shoelace wrapper names on the same node); `menu`
-(the contained semantic/controller owner); `content body`; the retained optional
+(the contained semantic/controller owner); `content body`; the inherited `close-button` (shown when
+`closable` is set); the retained optional
 `arrow popup-arrow` token set; and the inherited `hover-bridge` — the invisible quad the positioner
 clips across the `distance` gap between trigger and popup, rendered only while a `hover`-triggered
 dropdown with `hover-bridge` set is open, so a pointer travelling from the trigger to the popup
@@ -2681,9 +2727,10 @@ focus tabs away. Tab still moves between a consumer `lr-menu`'s header / footer 
 rows without closing. Scrolling or a viewport resize that moves the anchor by more than 2 px, or
 removing the anchor, closes the menu (once, even if `lr-hide` is vetoed); focus then returns
 without scrolling, and only if it was inside the menu. Layout shift, the anchor's own resize and
-transforms (a hover lift, a press spring-back) never close it. The removal check observes the
-anchor's box, so an anchor with no box of its own (an inline text run, `display: contents`) is
-not noticed until the next scroll.
+transforms (a hover lift, a press spring-back) never close it. Removal is noticed as soon as the
+anchor leaves the document, whether or not it has a box of its own (an inline text run,
+`display: contents`). A `showAt()` `contextElement` that is already detached is not watched: the
+menu stays at its point.
 
 **Keyboard.** In the region, Shift+F10 or the ContextMenu key (no Ctrl / Alt / Meta) opens the
 menu below the focused element and focuses the first enabled row; while open it silently
@@ -2712,7 +2759,7 @@ parent; set `lr-context-menu { display: block }` to get a box.
 **Themeable custom properties** (inherited into the composed surface; set them on
 `lr-context-menu` or any ancestor): `--max-width`
 (`var(--lr-overlay-max-inline-size, var(--lr-size-20rem))`), `--lr-overlay-surface`
-(`var(--lr-color-surface-overlay)`), `--lr-overlay-border` (`var(--lr-color-border-subtle)`),
+(`var(--lr-color-surface-container-high)`), `--lr-overlay-border` (`var(--lr-color-border-subtle)`),
 `--lr-overlay-radius` (`var(--lr-radius-container)`), `--lr-overlay-shadow-anchored` (`var(--lr-shadow-m)`),
 `--lr-overlay-max-inline-size` (`var(--lr-size-20rem)`), `--lr-context-menu-min-inline-size`
 (the menu's minimum inline size, capped by the available space; it wins over the shared
@@ -2720,8 +2767,9 @@ parent; set `lr-context-menu { display: block }` to get a box.
 `--show-duration` / `--hide-duration` (`var(--lr-transition-fast)`). Row styling uses the `--lr-menu-item-*` properties on your rows.
 The popup always uses fixed positioning (the anchor is a viewport point), so the cascading
 `--lr-positioning-strategy` is not consulted. Like `lr-dropdown`, it is promoted to the top layer
-only when a transformed, filtered or contained ancestor (such as an `lr-virtual-list` row) would
-trap it; otherwise it stacks like `lr-dropdown` (`--lr-overlay-stack-index`). Motion uses the `dropdown.show` /
+when a transformed, filtered or contained ancestor (such as an `lr-virtual-list` row) would trap
+it, or always while `top-layer` is set; otherwise it stacks like `lr-dropdown`
+(`--lr-overlay-stack-index`). Motion uses the `dropdown.show` /
 `dropdown.hide` registry entries, flattened under `prefers-reduced-motion`; overriding those
 entries also affects context menus.
 
@@ -2849,9 +2897,9 @@ descendants are excluded from that name. A `visibility:hidden|collapse` wrapper 
 text while a descendant that restores `visibility:visible` remains part of the name.
 These rules and live mutation tracking cross nested forwarding slots, including assigned-node
 replacement; no wrapper re-render is required.
-`'none'` (the default) applies the native `hidden` state to the label wrapper, removing it from both
-rendering and the accessibility tree; the progressbar then uses `aria-label` or the localized
-"Loading…" fallback.
+`'none'` (the default), like any value other than `'after'`, applies the native `hidden` state to
+the label wrapper, removing it from both rendering and the accessibility tree; the progressbar then
+uses `aria-label` or the localized "Loading…" fallback.
 
 **CSS parts:** `base` and `spinner` are aliases on the same indeterminate `role="progressbar"`
 outer wrapper (no `aria-valuenow` and no live-region semantics);
@@ -2860,8 +2908,10 @@ outer wrapper (no `aria-valuenow` and no live-region semantics);
 **Themeable custom properties:** `--lr-spinner-size` (default `var(--lr-size-1-25rem)` — both
 dimensions), `--lr-spinner-track-width` (default `var(--lr-border-width-medium)` — ring thickness),
 `--lr-spinner-duration` (default `var(--lr-transition-ambient)` — the duration _and_ easing of one
-full rotation; the animation is dropped entirely under `prefers-reduced-motion: reduce`). The ring
-colors come from `--lr-color-brand`/`-brand-quiet`. Upstream aliases are `--track-width`,
+full rotation; the animation is dropped entirely under `prefers-reduced-motion: reduce`),
+`--lr-spinner-track-color` and `--lr-spinner-indicator-color` (the ring colors, falling back to the
+upstream `--track-color`/`--indicator-color` aliases, then `--lr-color-brand-quiet`/`--lr-color-brand`;
+forced colors repaint them as `GrayText`/`Highlight`). Upstream aliases are `--track-width`,
 `--track-color`, `--indicator-color`, and `--speed`.
 
 ## `lr-progress-bar`
@@ -2869,7 +2919,7 @@ colors come from `--lr-color-brand`/`-brand-quiet`. Upstream aliases are `--trac
 A determinate or indeterminate progress bar with an independently visible label and optional
 formatted percentage.
 
-**Properties:** `value` (reflected), `max`, `indeterminate`, `variant`, `withValue` (`with-value`),
+**Properties:** `value` (reflected), `max`, `indeterminate` (reflected), `variant` (reflected), `withValue` (`with-value`),
 `label` (mapped accessible-name property), the read-only `indicator` element and `indicatorOffset` (the unfilled
 percentage of the track; `65` while indeterminate), shared with the ring, and `size: LyraSize = 'm'` (reflected) —
 `'2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' |
@@ -2880,7 +2930,8 @@ upstream `--track-height`/`--height` aliases) still wins over every tier.
 
 The rendered progressbar exposes `aria-valuemin`, `aria-valuemax`, and `aria-valuenow` when
 determinate. Slotted label content is always visible and names the progressbar unless an explicit
-label overrides it; `with-value` controls only whether the locale-formatted percentage is appended.
+label overrides it; `with-value` controls only whether the locale-formatted percentage is appended
+while determinate. The label row collapses when it has neither visible label text nor a percentage.
 Live label mutations and reassignment stay synchronized through nested forwarding slots. Hidden,
 inert, CSS-hidden and `aria-hidden` branches do not name the role; a visible descendant can restore
 text suppressed only by an ancestor's `visibility:hidden|collapse`. Host `aria-label` precedence is
@@ -2939,7 +2990,8 @@ Non-finite/out-of-range `value`/`max` are normalized (`max <= 0` falls
 back to `100`, `value` clamps to `[0, max]`) rather than producing NaN geometry.
 **Slots:** default — replaces the built-in center label, which otherwise renders the rounded
 percentage **only when `with-value` is set** (and nothing at all while `indeterminate`); `label` —
-named alias for center content, matching `lr-progress-bar`.
+named alias for center content, matching `lr-progress-bar`. Visible text in either slot replaces the
+percentage.
 The percentage is opt-in via `with-value` (default `false`), matching `lr-progress-bar`.
 `aria-valuetext` carries it regardless, so the accessible value is unaffected.
 Its accessible text uses the same visibility filtering, forwarding-slot mutation/reassignment
@@ -2982,7 +3034,7 @@ Authors can opt a genuinely changing badge into live semantics with `role="statu
 other author-supplied role remain authoritative across updates, hydration, and reconnect.
 
 **Properties** (all are declared by `lr-badge` and inherited by `lr-tag`; `lr-tag` adds the
-`variant="text"` spelling plus `withRemove` / `removable`):
+`variant="text"` spelling plus `withRemove` / `removable`, `value` and `disabled`):
 
 - `variant: 'neutral' | 'brand' | 'primary' | 'success' | 'warning' | 'danger' = 'neutral'`
   (reflected) — the semantic palette. `primary` renders through the same brand palette while
@@ -3030,7 +3082,8 @@ other author-supplied role remain authoritative across updates, hydration, and r
   treatment while the `attention` attribute is omitted. Any explicit attention value wins. Lyra's
   intentional `variant="neutral"` and `appearance="filled-outlined"` defaults remain unchanged
   because the two pinned upstreams disagree on both defaults.
-- `value?: string` — opaque bookkeeping value echoed in `lr-remove`'s detail; never rendered.
+- `value?: string` — **`lr-tag` only.** Opaque bookkeeping value echoed in `lr-remove`'s detail;
+  never rendered.
 - `withRemove: boolean = false` (attribute `with-remove`, reflected) — **`lr-tag` only.** Renders the remove affordance. `lr-badge` never renders one, even if the attribute is
   present on the markup.
 - `removable: boolean = false` (attribute `removable`) — **`lr-tag` only.** Shoelace-compatible
@@ -3076,8 +3129,8 @@ declarative content never flashes hidden for a frame.
 
 **CSS parts:** `base` and `badge` are aliases on the same badge/tag surface; `start` and `end` (the slot wrappers, hidden entirely
 while empty), `dot` (the decorative status dot, rendered only while `dot` is set), `content` (the wrapper around the default slot — this is the part that truncates with
-an ellipsis, deliberately not `base`, so the tag's oversized remove hit target can overhang the
-compact surface without being clipped), and `remove-button` (`lr-tag` only, rendered only while
+an ellipsis, deliberately not `base`, so truncating the label never clips the tag's remove
+button, whose full hit target takes part in layout), and `remove-button` (`lr-tag` only, rendered only while
 `withRemove` / `removable`). The button also carries Shoelace's `remove-button__base` alias and the
 upstream `remove-button__button` name, so any of the three part names styles the same native button.
 
@@ -3459,12 +3512,13 @@ Readonly transitions synchronize validity and `aria-invalid` in the same complet
 reset restores the independent `default-value` rather than the live `value` attribute.
 
 It is form-associated through `ElementInternals` directly rather than through the shared
-`FormAssociated` mixin, because its `value` is a number and the mixin's contract assumes a plain
-string — routing through it would force every consumer into string round-tripping for what is
-natively a numeric score. The submitted entry is the clamped value stringified (`"0"` while
-unrated), and `required` reports `valueMissing` until a rating above zero is set. The `value`
-content attribute and IDL property both control the live score. `defaultValue` and its
-`default-value` attribute independently own the reset target that `form.reset()` restores.
+`FormAssociated` mixin, whose reflected `value` attribute is the reset default: here the `value`
+content attribute and IDL property both control the live score, while `defaultValue` and its
+`default-value` attribute independently own the reset target that `form.reset()` restores. The
+submitted entry is the clamped value stringified (`"0"` while unrated), and `required` reports
+`valueMissing` until a rating above zero is set. It is deliberately a bare form primitive with no
+`hint`/`errorText` chrome (no `hint`/`error` slots or `form-control`/`hint`/`error` parts); describe
+it with external content referenced through the host's ARIA attributes.
 
 **Properties:** live `value: number = 0` (attribute `value`);
 `defaultValue: number = 0` (attribute `default-value`, the current reset target); `customError: string |
@@ -3540,8 +3594,8 @@ Left unset, the built-in star outline/solid pair is unchanged.
   clamped value is unchanged, nor on a programmatic `value` write. It fires immediately after the
   native `change` event for the same user commit.
 - `lr-activate` — `detail: { value }`, the committed rating. Fired on **every** interactive commit
-  (a click on a symbol, or an Arrow/PageUp/PageDown/Home/End key), whether or not the value
-  actually moved.
+  (a click on a symbol, an Arrow/PageUp/PageDown/Home/End key, or with `clearable` a
+  Delete/Backspace key), whether or not the value actually moved.
   Bubbling, composed, not cancelable — it reports that the user committed a rating and gates
   nothing. Use it for the re-commit of the current rating that `lr-change` deliberately stays silent
   for; from the keyboard that case is otherwise unobservable, because End on an already-maximum
@@ -3608,7 +3662,7 @@ are `--symbol-color` (inactive symbols), `--symbol-color-active` (filled symbols
 (symbol size), and `--symbol-spacing` (the gap around symbols). The Lyra-prefixed color, size, and
 gap names win if both a Lyra property and its compatibility alias are set. `--symbol-size` otherwise
 feeds the active `size` step, while `--symbol-spacing` remains the fallback for
-`--lr-rating-gap` before the shared `--lr-space-xs` default.
+`--lr-rating-gap` before the 1.5rem-centre spacing floor described above.
 
 Pointer selection resolves the position within the clicked star and snaps upward to `precision`
 (with the physical fraction mirrored under RTL), so half/quarter-star precision applies to pointer
@@ -3797,12 +3851,13 @@ button around a popover.
 
 **Properties:**
 
-- `label: string = ''` — accessible name of the trigger. Empty uses the localized `details`
-  message (`'Details'` in English).
+- `label: string = ''` — accessible name of the trigger and its explanation popup. A host
+  `aria-label` with text wins over it; blank uses the localized `details` message (`'Details'` in
+  English).
 - `placement: Placement = 'top'` (reflected) — preferred side of the explanation; flips when space
   is short and mirrors under RTL.
 - `trigger: string = 'click focus'` — space-separated interactions that open the explanation, with
-  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`).
+  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`, `hover-card`).
 - `showDelay: number = 0` (`show-delay`) and `hideDelay: number = 0` (`hide-delay`) — milliseconds
   before a hover or focus reveal, and before the close once that interaction ends.
 - `hoverBridge: boolean = false` (`hover-bridge`, reflected) — with `hover` in `trigger`, bridges
@@ -3812,7 +3867,8 @@ button around a popover.
 - `icon: string = ''` and `library?: string` — a named glyph (resolved like `<lr-icon-button>`'s
   `icon`) that replaces the built-in "?". Decorative; the trigger keeps its `label` or localized
   name. A name that resolves in no library keeps the "?", and a development build warns once per
-  name. `lr-help.js` registers `<lr-icon>`, so a built-in name renders without another import.
+  name; registering or removing that library later updates the glyph. `lr-help.js` registers
+  `<lr-icon>`, so a built-in name renders without another import.
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
   top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
   header or toolbar whose stacking context would otherwise cover the bubble.
@@ -3825,9 +3881,12 @@ trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap 
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
 is not announced twice.
 
+**Events:** none of its own. The composed `<lr-popover>`'s `lr-show`, `lr-after-show`, `lr-hide`
+and `lr-after-hide` bubble out of `<lr-help>`, targeted at it.
+
 **Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
-`icon` glyph), hidden from assistive technology and sized by `--lr-help-icon-size` when it uses
-`em` units.
+`icon` glyph), hidden from assistive technology, inert, and sized by `--lr-help-icon-size` when it
+uses `em` units.
 
 **CSS parts:** `trigger` (the `<lr-icon-button>` host), `trigger-control` (its native button),
 `popover` (the `<lr-popover>` host), `popup` and `content` (forwarded from the popover).
@@ -3867,6 +3926,8 @@ occurrence of each nonblank ID wins.
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
   variant applies to the unread badge and Open action.
 - `label?: string` supplies the visible panel label and accessible name. The default is localized.
+  A host `aria-label` names the panel instead, and a blank `label` keeps the localized name.
+  Action names quote at most 80 characters of a title, after the visible action text.
 - `unreadCount: number` is a read-only count of displayed unread items for an external badge.
 - The `empty` slot replaces the default blank-state message.
 

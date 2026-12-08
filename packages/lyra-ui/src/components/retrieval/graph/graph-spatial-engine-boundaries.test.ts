@@ -628,3 +628,41 @@ it('ignores queued resize work from a disconnected observer and retains the repl
     finally { window.ResizeObserver = Original; }
   }
 });
+
+it('skips edge-endpoint lookups when edge labels are disabled and resolves them directly from the engine when enabled', async () => {
+  const value = setup();
+  value.graph.nodeLabels = 'none';
+  value.graph.withEdgeLabels = false;
+  value.graph.edgeLabelMinZoom = 0.001;
+  value.graph.edges = [{ id: 'e', source: 'a', target: 'b', label: 'Links' }];
+  await mount(value);
+  const controller = (value.graph as unknown as { spatial?: { prepare(): void; position(id: string): unknown } }).spatial!;
+  let prepareCalls = 0;
+  let positionCalls = 0;
+  const origPrepare = controller.prepare.bind(controller);
+  const origPosition = controller.position.bind(controller);
+  controller.prepare = () => { prepareCalls++; origPrepare(); };
+  controller.position = (id: string) => { positionCalls++; return origPosition(id); };
+  let enginePositionReads = 0;
+  const origEnginePos = value.engine!.positionOf!.bind(value.engine!);
+  value.engine!.positionOf = (row: number) => { enginePositionReads++; return origEnginePos(row); };
+  try {
+    value.graph.camera = { ...camera(), distance: 505 };
+    await settle(value.graph);
+    expect(enginePositionReads).to.equal(0);
+    expect(positionCalls).to.equal(0);
+
+    prepareCalls = 0;
+    positionCalls = 0;
+    enginePositionReads = 0;
+    value.graph.withEdgeLabels = true;
+    await settle(value.graph);
+    expect(enginePositionReads).to.be.greaterThan(0);
+    expect(positionCalls).to.equal(0);
+    expect(prepareCalls).to.be.at.most(2);
+  } finally {
+    controller.prepare = origPrepare;
+    controller.position = origPosition;
+    value.engine!.positionOf = origEnginePos;
+  }
+});

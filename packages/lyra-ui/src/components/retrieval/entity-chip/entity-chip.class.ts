@@ -97,6 +97,7 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
     isOpen: () => this.popoverOpen,
     setOpen: (open) => { this.popoverOpen = open; },
     hideDelayMs: HIDE_DELAY_MS,
+    isDisabled: () => !isNonBlankIdentity(this.entityId),
   });
 
   /** Focuses the chip button when the entity ID is nonblank. */
@@ -137,7 +138,12 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.preview.handleEscape(e)) return;
-    if (e.key === ' ' && !shouldIgnoreActivationKey(e) && e.target === this.buttonEl) {
+    if (
+      e.key === ' ' &&
+      !shouldIgnoreActivationKey(e) &&
+      e.target === this.buttonEl &&
+      isNonBlankIdentity(this.entityId)
+    ) {
       e.preventDefault();
       this.emitOpen();
     }
@@ -158,16 +164,16 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
   }
 
   override render(): TemplateResult {
-    return html`
-      <span
+    // Bound flush: the chip is inline flow content, so formatting whitespace between these nodes
+    // would render inside a white-space preserving prose ancestor.
+    return html`<span
         class="wrapper"
         @pointerenter=${() => this.preview.pointerEnter()}
         @pointerleave=${() => this.preview.pointerLeave()}
         @focusin=${(event: FocusEvent) => this.preview.focusIn(event)}
         @focusout=${() => this.preview.focusOut()}
         @keydown=${this.onKeyDown}
-      >
-        <button
+        ><button
           part="base"
           type="button"
           ?disabled=${!isNonBlankIdentity(this.entityId)}
@@ -177,18 +183,14 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
           @dblclick=${this.onDblClick}
         >
           <span part="label">${this.text}</span>
-        </button>
-        <div
+        </button><div
           part="popover"
           id=${this.popoverId}
           role="tooltip"
           inert
           ?hidden=${!this.popoverOpen}
-        >
-          <slot></slot>
-        </div>
-      </span>
-    `;
+        ><slot></slot></div></span
+      >`;
   }
 }
 

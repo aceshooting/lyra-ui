@@ -1,7 +1,7 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { graphSourceCountText } from '../../../internal/graph-source-messages.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
@@ -41,7 +41,6 @@ import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocu
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { isRtl } from '../../../internal/rtl.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { styles } from './graph.styles.js';
@@ -98,6 +97,7 @@ export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import {
+  admittedLinkDash,
   copyGraphLinkIdentity,
   graphLengthConverter,
   graphLinkIdentity,
@@ -281,15 +281,8 @@ function sanitizeNodeColor(color: string | undefined): string | undefined {
   return sanitizeCssColor(color);
 }
 
-function normalizeLinkDash(
-  dash: readonly number[] | undefined
-): string | undefined {
-  if (
-    !dash?.length ||
-    dash.some((value) => !Number.isFinite(value) || value < 0)
-  )
-    return undefined;
-  return dash.join(' ');
+function normalizeLinkDash(dash: unknown): string | undefined {
+  return admittedLinkDash(dash)?.join(' ');
 }
 
 /** Assigns a typed node with no explicit color a slot from the ordered categorical fallback
@@ -440,6 +433,8 @@ export interface LyraGraphEventMap {
  * @csspart source-coverage - Full-source totals and current diagram coverage.
  * @csspart custom-node-notice - Localized custom mesh availability or refusal notice.
  * @csspart glow-notice - Localized optional halo availability notice.
+ * @csspart engine-notice - Localized notice naming why the 3D engine fell back and what is shown instead.
+ * @csspart loading - Localized status text while the spatial view or its optional engine loads.
  * @customElement lr-graph
  * Empty/blank node, link, node-type, and community identities are omitted, and later duplicate
  * effective identities are first-wins before layout, keyed DOM, selection, focus, or events.
@@ -828,8 +823,16 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   private sourceAuthority(): () => boolean {
     const source = this.graphSource, epoch = this.sourceEpoch, owner = this.ownerDocument, navigation = this.sourceNavigation;
-    const revision = source?.revision;
-    return () => source?.revision === revision && this.isConnected && this.ownerDocument === owner &&
+    // A throwing provider revision is a binding failure syncGraphSource() already reports; it
+    // revokes authority instead of escaping from render or an async continuation.
+    const unreadable = Symbol('unreadable');
+    const readRevision = (): unknown => {
+      try { return source?.revision; } catch { return unreadable; }
+    };
+    const revision = readRevision();
+    if (revision === unreadable) return () => false;
+    // The revision is read first: a provider getter may itself replace graphSource.
+    return () => readRevision() === revision && this.isConnected && this.ownerDocument === owner &&
       this.graphSource === source && this.sourceEpoch === epoch && this.sourceNavigation === navigation;
   }
 
@@ -1044,8 +1047,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         const scene = this.sourceBindingError ? undefined : this.sourceScene.state.scene;
         const nodes = Object.freeze(scene?.nodes.map(entry => entry.value) ?? []);
         const ids = new Set(nodes.map(node => node.id));
-        this.sourceModel = Object.freeze({ nodes, links: Object.freeze(scene?.edges.map(entry => entry.value) ?? []), nodeTypes: this.nodeTypes,
-          communities: Object.freeze(this.communities.map(community => Object.freeze({ ...community, memberIds: Object.freeze(community.memberIds.filter(id => ids.has(id))) }))) });
+        // Styles and communities follow the same first-wins identity policy as the local model.
+        const { nodeTypes, communities } = normalizeGraphModel([], [], this.nodeTypes, this.communities);
+        this.sourceModel = Object.freeze({ nodes, links: Object.freeze(scene?.edges.map(entry => entry.value) ?? []), nodeTypes,
+          communities: Object.freeze(communities.map(community => Object.freeze({ ...community, memberIds: Object.freeze(community.memberIds.filter(id => ids.has(id))) }))) });
       }
       return this.sourceModel;
     }
@@ -1412,9 +1417,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   )[] = [];
   private canvasDragNode?: SimNode;
   private canvasPointerId?: number;
-  private canvasDragFrame?: number;
-  private canvasDragFrameOwner?: Window;
-  private canvasDragGeneration = 0;
+  private readonly canvasDragFrame = new OwnedFrame(this);
   private pendingCanvasDrag?: { x: number; y: number };
 
   private canvasPointerDownAt?: { x: number; y: number };
@@ -1430,8 +1433,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         id: string;
         detail: LyraGraphEventMap['lr-edge-enter']['detail'];
       };
-  private hoverRafId?: number;
-  private hoverRafOwner?: BrowserWindow;
+  private readonly hoverFrame = new OwnedFrame(this);
   /** The SVG node under the pointer: a rebuild that removes it still sends its `lr-node-leave`. */
   private svgHoverNodeId?: string;
   /** Cached world-space draw scene, reused for camera-only repaints (pan/zoom moves the camera,
@@ -1443,7 +1445,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  camera-dependent at exactly two thresholds (`edgeLabelMinZoom`, `NODE_LABEL_MIN_ZOOM`),
    *  so a camera-only draw that crosses either must rebuild instead of reusing the cache. */
   private canvasSceneHasEdgeLabels = false;
-  /** The in-flight `requestAnimationFrame` id for a camera tween (`focusNode()`/`fit()`), if any --
+  /** The in-flight animation frame of a camera tween (`focusNode()`/`fit()`), if any --
    *  canceled by a new tween request or a user pan/zoom gesture (see `applyInteractions()`'s zoom
    *  `'start'` handler). */
   private cameraTweenId?: number;
@@ -1459,11 +1461,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  within one frame rather than staying true for the tween's real duration the way an actual
    *  user gesture does. */
   private isCameraTweening = false;
-  /** Pending rAF id for the coalesced `lr-viewport-change` emission — see
+  /** Pending frame for the coalesced `lr-viewport-change` emission — see
    *  `scheduleViewportChange()`. Only one is ever outstanding at a time regardless of how many
    *  zoom/tick callbacks request one within the same frame. */
-  private viewportChangeRafId?: number;
-  private viewportChangeRafOwner?: BrowserWindow;
+  private readonly viewportChangeFrame = new OwnedFrame(this);
   private linkEls: SVGLineElement[] = [];
   private linkHitEls: SVGLineElement[] = [];
   private linkLabelEls: (SVGTextElement | null)[] = [];
@@ -1540,12 +1541,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     return pending;
   }
 
-  /** The pager's registration and first render, settled by `updateComplete`. */
-  private childRegistration?: Promise<unknown>;
-
+  /** Also settles the source pager's lazy registration and first render. */
   protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
+    const complete = await awaitLazyChildren(this, super.getUpdateComplete());
     const pending = this.view !== '2d' ? this.spatialLoad : this.layout === 'layered' ? this.layeredLoad : undefined;
     if (pending) {
       await pending;
@@ -1814,6 +1812,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.simulation?.stop();
     this.finishCanvasNodeDrag(undefined, true, false);
     this.takeCanvasPointerDown();
+    this.isDragging = false;
+    this.isPanning = false;
     // Retiring the tween also settles pending focusNode() and fit() calls.
     this.cancelCameraTween();
     this.intersectionObserver?.disconnect();
@@ -1824,22 +1824,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.stopCanvasDpr?.();
     this.stopCanvasDpr = undefined;
     this.canvasDrawFrame.cancel();
-    if (this.hoverRafId != null) {
-      this.hoverRafOwner?.cancelAnimationFrame(this.hoverRafId);
-      this.hoverRafId = undefined;
-      this.hoverRafOwner = undefined;
-    }
+    this.hoverFrame.cancel();
     this.pendingHover = undefined;
     this.canvasHover = undefined;
+    this.retireSvgHover();
     this.canvasTooltipEl?.setAttribute('hidden', '');
     this.pendingGraphItemFocus = undefined;
-    if (this.viewportChangeRafId != null) {
-      this.viewportChangeRafOwner?.cancelAnimationFrame(
-        this.viewportChangeRafId
-      );
-      this.viewportChangeRafId = undefined;
-      this.viewportChangeRafOwner = undefined;
-    }
+    this.viewportChangeFrame.cancel();
   }
 
   override adoptedCallback(): void {
@@ -1856,14 +1847,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  can fire far more often than once per frame (a wheel-zoom gesture, a settling simulation). */
   private scheduleViewportChange(): void {
     if (this.view !== '2d') return;
-    if (this.viewportChangeRafId != null) return;
-    const frameOwner = this.ownerWindow;
-    if (!frameOwner) return;
-    this.viewportChangeRafOwner = frameOwner;
-    this.viewportChangeRafId = frameOwner.requestAnimationFrame(() => {
-      this.viewportChangeRafId = undefined;
-      this.viewportChangeRafOwner = undefined;
-      if (!this.isConnected || this.ownerWindow !== frameOwner) return;
+    if (this.viewportChangeFrame.pending) return;
+    this.viewportChangeFrame.schedule(() => {
       const transform =
         this.renderer === 'canvas' || !this.d3 || !this.zoomedEl
           ? this.canvasCamera
@@ -2307,7 +2292,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.cameraTweenResolve = resolve;
       this.isCameraTweening = true;
       const frameOwner = this.ownerWindow;
-      if (!frameOwner) {
+      if (!frameOwner || !this.isConnected) {
         this.isCameraTweening = false;
         this.cameraTweenResolve = undefined;
         resolve(false);
@@ -2358,6 +2343,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           resolve(true);
         }
       };
+      // A raw frame, not an owned one: a realm change must still run step() so it settles false.
       this.cameraTweenFrameOwner = frameOwner;
       this.cameraTweenId = frameOwner.requestAnimationFrame(step);
     });
@@ -2747,7 +2733,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           y2: coords.y2,
           color: resolveColor(own ?? linkColorDefault),
           width: this.safeLinkWidth(l),
-          dash: l.dash,
+          dash: admittedLinkDash(l.dash),
           directed: l.directed,
           selected: this.isSelected('link', this.linkKey(l)),
           dimmed: this.isDimmed('link', this.linkKey(l)),
@@ -3080,31 +3066,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private onCanvasPointerMove = (e: PointerEvent): void => {
     if (this.canvasDragNode && this.canvasPointerId === e.pointerId) {
       this.pendingCanvasDrag = { x: e.clientX, y: e.clientY };
-      if (this.canvasDragFrame === undefined) {
-        const owner = this.ownerWindow;
-        if (owner) {
-          const generation = this.canvasDragGeneration;
-          this.canvasDragFrameOwner = owner;
-          this.canvasDragFrame = owner.requestAnimationFrame(() => {
-            if (generation !== this.canvasDragGeneration) return;
-            this.flushCanvasDrag();
-          });
-        }
-      }
+      if (!this.canvasDragFrame.pending) this.canvasDragFrame.schedule(() => this.flushCanvasDrag());
       return;
     }
     // Coalesce hover hit-testing to one per animation frame (see pendingHover's doc) -- only the
     // latest position matters, and running the readback-per-pointermove would multiply the cost
     // by however many moves the browser delivers between paints.
     this.pendingHover = { x: e.clientX, y: e.clientY };
-    if (this.hoverRafId != null) return;
-    const frameOwner = this.ownerWindow;
-    if (!frameOwner) return;
-    this.hoverRafOwner = frameOwner;
-    this.hoverRafId = frameOwner.requestAnimationFrame(() => {
-      this.hoverRafId = undefined;
-      this.hoverRafOwner = undefined;
-      if (!this.isConnected || this.ownerWindow !== frameOwner) return;
+    if (this.hoverFrame.pending) return;
+    this.hoverFrame.schedule(() => {
       const pending = this.pendingHover;
       this.pendingHover = undefined;
       if (!pending) return;
@@ -3155,10 +3125,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   };
 
   private flushCanvasDrag(redraw = true): void {
-    this.canvasDragGeneration++;
-    if (this.canvasDragFrame !== undefined) this.canvasDragFrameOwner?.cancelAnimationFrame(this.canvasDragFrame);
-    this.canvasDragFrame = undefined;
-    this.canvasDragFrameOwner = undefined;
+    this.canvasDragFrame.cancel();
     const pending = this.pendingCanvasDrag;
     this.pendingCanvasDrag = undefined;
     if (!pending || !redraw || !this.isConnected || !this.canvasEl) return;
@@ -3235,11 +3202,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // Drop any coalesced hover still waiting on its frame -- letting it run after the pointer
     // already left would re-show the tooltip this handler is about to hide.
     this.pendingHover = undefined;
-    if (this.hoverRafId != null) {
-      this.hoverRafOwner?.cancelAnimationFrame(this.hoverRafId);
-      this.hoverRafId = undefined;
-      this.hoverRafOwner = undefined;
-    }
+    this.hoverFrame.cancel();
     this.updateCanvasTooltip(undefined, 0, 0);
     if (this.canvasHoverSuppressed()) this.canvasHover = undefined;
     else this.updateCanvasHover(undefined);
@@ -3509,14 +3472,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.cancelCameraTween();
         this.finishCanvasNodeDrag(undefined, true, false);
         this.takeCanvasPointerDown();
+        this.isDragging = false;
+        this.isPanning = false;
         this.canvasDrawFrame.cancel();
-        if (this.hoverRafId != null) this.hoverRafOwner?.cancelAnimationFrame(this.hoverRafId);
-        this.hoverRafId = undefined;
-        this.hoverRafOwner = undefined;
+        this.hoverFrame.cancel();
         this.pendingHover = undefined;
-        if (this.viewportChangeRafId != null) this.viewportChangeRafOwner?.cancelAnimationFrame(this.viewportChangeRafId);
-        this.viewportChangeRafId = undefined;
-        this.viewportChangeRafOwner = undefined;
+        this.canvasHover = undefined;
+        // SVG hover belongs to the 2D surface being left; returning starts from no hover.
+        this.retireSvgHover();
+        this.viewportChangeFrame.cancel();
         this.stopCanvasDpr?.();
         this.stopCanvasDpr = undefined;
         this.intersectionObserver?.disconnect();
@@ -3530,6 +3494,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.connect2d();
         if (this.d3) this.rebuildSimulation();
       }
+    }
+    if (changed.has('renderer') && changed.get('renderer') !== undefined) {
+      this.finishCanvasNodeDrag(undefined, true, false);
+      this.takeCanvasPointerDown();
+      this.isDragging = false;
+      this.isPanning = false;
     }
     this.loading = this.view === '2d' && !this.loadFailed &&
       (!this.d3 || (this.layout === 'layered' && !this.layeredEngine));
@@ -3639,7 +3609,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.svgHoverNodeId = undefined;
         this.emit('lr-node-leave', { nodeId: hovered });
       }
-      if (this.canvasHover?.kind === 'node' && !this.simNodeById.has(this.canvasHover.id))
+      const hover = this.canvasHover;
+      if (
+        hover?.kind === 'node' ? !this.simNodeById.has(hover.id)
+          : hover?.kind === 'link' && !this.simLinks.some((link) => this.linkKey(link) === hover.id)
+      )
         this.updateCanvasHover(undefined);
       // rebuildSimulation() reassigns simLinks -- the unconditional clear at the top of this
       // method already ran before that reassignment (previousIndex above can call
@@ -3701,7 +3675,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.loadFailed || this.view !== '2d') this.finishDeferredCamera(false);
-    if (this.sourceMode) this.childRegistration = loadLazyChildren(GRAPH_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    if (this.sourceMode) ensureLazyChildren(this, GRAPH_CHILDREN);
     this.publishSourceComposition();
     if (this.sourceMode && !this.sourcePages.state.pending && this.sourceRestoreFocus) {
       const repair = this.sourceRestoreFocus;
@@ -3873,6 +3847,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       // measures through that same observer and still needs it in svg mode.
       this.syncHostResizeObserver();
       this.canvasHover = undefined;
+      this.svgHoverNodeId = undefined;
       this.zoomedEl = svgEl;
       // Both queries always find a match here: the outer <g> and the focus-halo <circle> are
       // unconditional parts of the same svg template that just produced svgEl above, not
@@ -3927,6 +3902,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // 'always' to 'zoom' (or back) only takes visible effect on the next pan/zoom gesture.
     if (changed.has('nodeLabels') && this.zoomedEl) {
       this.updateNodeLabelZoomGate(this.d3.zoomTransform(this.zoomedEl).k);
+    }
+    if (changed.has('edgeLabelMinZoom') && this.zoomedEl) {
+      this.updateEdgeLabelZoomGate(this.d3.zoomTransform(this.zoomedEl).k);
     }
 
     if (
@@ -4027,10 +4005,24 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                 }
               })
           );
+          this.hasNodeDragBindings = true;
         }
       });
+    } else if (this.hasNodeDragBindings) {
+      // Layered placement is not draggable, yet a layout switch keeps the rendered node elements:
+      // drop their force-layout drag listeners so presses reach the pan gesture again.
+      this.hasNodeDragBindings = false;
+      for (const target of [...nodeEls, ...this.nodeHitEls]) {
+        const selection = this.d3.select<Element, SimNode>(target) as unknown as {
+          on?(type: string, listener: null): unknown;
+        };
+        selection.on?.('.drag', null);
+      }
     }
   }
+
+  /** Whether any rendered node may still carry a d3-drag binding from a force layout. */
+  private hasNodeDragBindings = false;
 
   /**
    * Keeps SVG pointer strokes at their tokenized screen-space size. WebKit computes
@@ -4056,6 +4048,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.renderer !== 'canvas' || !this.canvasEl) return;
     if (this.canvasEl !== this.zoomedEl) {
       this.zoomedEl = this.canvasEl;
+      // Any SVG surface this replaces took its hovered node with it.
+      this.svgHoverNodeId = undefined;
       this.setUpCanvasSurface();
     }
     const bounds = this.effectiveZoomBounds;
@@ -4584,6 +4578,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.emit('lr-node-leave', { nodeId: node.id });
   }
 
+  /** Forgets SVG hover silently when its surface leaves the document or the 2D view: no pointer
+   *  leave arrives for a detached element, so the next entry starts a fresh hover. */
+  private retireSvgHover(): void {
+    this.svgHoverNodeId = undefined;
+    for (const element of this.renderRoot.querySelectorAll('[data-hovered]')) element.removeAttribute('data-hovered');
+  }
+
   private onNodeDblClick(node: SimNode, e: MouseEvent): void {
     // Stops the dblclick from also reaching the svg's own d3-zoom double-click-to-zoom-in
     // listener -- background double-click (not on a node) keeps that default behavior.
@@ -4918,7 +4919,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   /**
    * The forward physical arrow key (`ArrowRight` in LTR, `ArrowLeft` under
-   * `dir="rtl"` — see `isRtl()`) moves to the next roving-tabindex item, the
+   * `dir="rtl"` — see `effectiveDirection`) moves to the next roving-tabindex item, the
    * backward one to the previous, in flat array order (`simNodes` then
    * `simLinks`) — the same `forwardKey`/`backwardKey` swap this library's
    * other "physical arrow key drives sequential previous/next" components
@@ -4956,7 +4957,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (shouldIgnoreNavigationKey(e)) return;
     const count = this.graphItemCount();
     if (!count) return;
-    const rtl = isRtl(this);
+    const rtl = this.effectiveDirection === 'rtl';
     const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
     let next = index;
@@ -5087,6 +5088,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
               <!-- hit-area-exempt: offscreen virtual cursor; the canvas owns pointer hit targets. -->
               <button
                 part="cursor-item"
+                type="button"
                 tabindex="0"
                 aria-label=${node ? this.nodeAccessibleText(node) : link ? this.linkAccessibleText(link) : this.graphItemText(index)}
                 aria-pressed=${identity.kind !== 'community' && this.selectionMode !== 'none'
@@ -5236,17 +5238,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                   }
                   aria-hidden=${interactive ? nothing : 'true'}
                   aria-pressed=${
-                    this.selectionMode !== 'none'
+                    interactive && this.selectionMode !== 'none'
                       ? String(this.isSelected('link', this.linkKey(l)))
                       : nothing
                   }
-                  aria-current=${this.paintedCurrent('link', this.linkKey(l))}
+                  aria-current=${interactive ? this.paintedCurrent('link', this.linkKey(l)) : nothing}
                   ?data-selected=${this.isSelected('link', this.linkKey(l))}
                   ?data-dimmed=${this.isDimmed('link', this.linkKey(l))}
                   stroke-width=${this.safeLinkWidth(l)}
                   stroke-dasharray=${dash ?? nothing}
                   marker-end=${
-                    l.directed ? `url(#${this.arrowMarkerId})` : nothing
+                    l.directed && this.safeLinkWidth(l) > 0 ? `url(#${this.arrowMarkerId})` : nothing
                   }
                   style=${styleMap(color ? { '--lr-graph-edge-color': color } : {})}
                   x1=${coordinates.x1}

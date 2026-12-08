@@ -162,3 +162,25 @@ it('forwards current native ingestion retries while revoking retained row button
   child.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!.click();
   expect(seen).to.deep.equal([{ itemId: 'i0', attempt: 3 }, { itemId: 'i0', attempt: 3 }]); expect(next.pages.length).to.equal(1);
 });
+
+it('binds cross-realm child page scope cleanly after document adoption and tab switch', async () => {
+  const data = knowledge(); const items = ingestion();
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <iframe title="Adopted admin host"></iframe>
+    <lr-knowledge-base-admin .dataSource=${data.source} .ingestionSource=${items.source}></lr-knowledge-base-admin>
+  </div>`);
+  const host = wrapper.querySelector<LyraKnowledgeBaseAdmin>('lr-knowledge-base-admin')!;
+  await inventory(host);
+  const foreign = wrapper.querySelector('iframe')!.contentDocument!;
+  foreign.body.appendChild(foreign.adoptNode(host));
+  await inventory(host);
+  const bind = (host as unknown as { bindSourcePageScope(child: Element | undefined): void }).bindSourcePageScope;
+  const foreignChild = foreign.createElement('div');
+  expect(() => bind(foreignChild)).to.not.throw();
+  host.activeTab = 'ingestion';
+  await queue(host);
+  expect(items.pages.length).to.equal(1);
+  host.activeTab = 'sources';
+  await inventory(host);
+  expect(data.pages.length).to.equal(3);
+});

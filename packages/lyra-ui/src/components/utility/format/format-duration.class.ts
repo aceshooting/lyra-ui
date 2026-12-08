@@ -6,6 +6,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { formatDuration, type LyraDurationUnit } from '../../../internal/elapsed-duration.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './format.styles.js';
+import { formatWithFallbacks } from './format-options.js';
 
 export type { LyraDurationUnit } from '../../../internal/elapsed-duration.js';
 
@@ -33,12 +34,16 @@ export class LyraFormatDuration extends LyraElement {
   @property({ attribute: 'max-units', converter: blankNumberConverter(4) }) maxUnits = 4;
 
   override render(): TemplateResult {
-    const text = formatDuration(this.value, this.effectiveLocale, {
+    const options = {
       style: this.display,
       largestUnit: this.largestUnit,
       smallestUnit: this.smallestUnit,
       maxUnits: this.maxUnits,
-    });
+    };
+    // formatDuration() normalizes every option, so only a locale the engine rejects can throw.
+    const text = formatWithFallbacks(this.effectiveLocale, [options], (locale, attempt) =>
+      formatDuration(this.value, locale, attempt),
+    );
     return text === undefined ? html`<slot></slot>` : bdi(text);
   }
 }

@@ -52,7 +52,10 @@ for (const direction of ['ltr', 'rtl']) {
         const anchorRect = trigger.getBoundingClientRect();
         const popupRect = popup.getBoundingClientRect();
         expect(getComputedStyle(popup).position).to.equal('absolute');
-        expect(popupRect.top).to.be.closeTo(anchorRect.bottom + dropdown.distance, 2);
+        // With an arrow shown, a dropdown measures `distance` to the arrow tip, not the panel edge.
+        const arrow = dropdown.shadowRoot!.querySelector<HTMLElement>('[part~="arrow"]');
+        const leadingEdge = arrow ? arrow.getBoundingClientRect().top : popupRect.top;
+        expect(leadingEdge).to.be.closeTo(anchorRect.bottom + dropdown.distance, 2);
         expect(direction === 'rtl' ? popupRect.right : popupRect.left).to.be.closeTo(
           direction === 'rtl' ? anchorRect.right : anchorRect.left, 2,
         );

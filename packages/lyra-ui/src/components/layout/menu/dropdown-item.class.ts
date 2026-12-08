@@ -98,22 +98,21 @@ export class LyraDropdownItem extends LyraMenuItem {
     oldValue: string | null,
     newValue: string | null
   ): void {
-    if (name !== 'submenuopen' && name !== 'submenu-open') {
-      super.attributeChangedCallback(name, oldValue, newValue);
-      return;
-    }
-    if (this.syncingSubmenuAttributes || oldValue === newValue) return;
+    const isSubmenuAttr = name === 'submenuopen' || name === 'submenu-open';
+    const isActiveSubmenuRequest =
+      isSubmenuAttr && !this.syncingSubmenuAttributes && oldValue !== newValue;
     const requestedOpen = newValue !== null;
+    if (isActiveSubmenuRequest) {
+      this.authoredOpenRequestPending =
+        requestedOpen && !this.interactionDisabled;
+    }
+    super.attributeChangedCallback(name, oldValue, newValue);
+    if (!isActiveSubmenuRequest) return;
     if (requestedOpen && this.interactionDisabled) {
-      this.authoredOpenRequestPending = false;
       this.syncSubmenuAttributes(false);
       return;
     }
-    this.authoredOpenRequestPending = requestedOpen;
-    // The canonical spelling goes through Lit's own attribute conversion; the alias drives the
-    // same property directly.
-    if (name === 'submenu-open') super.attributeChangedCallback(name, oldValue, newValue);
-    else this.submenuOpen = requestedOpen;
+    if (name === 'submenuopen') this.submenuOpen = requestedOpen;
     this.syncSubmenuAttributes(requestedOpen);
     if (requestedOpen && this.submenuOpen) this.authoredOpenRequestPending = false;
   }
@@ -131,6 +130,7 @@ export class LyraDropdownItem extends LyraMenuItem {
     return super.submenuOpen;
   }
   override set submenuOpen(next: boolean) {
+    if (this.syncingSubmenuAttributes) return;
     const normalized = Boolean(next);
     if (normalized === super.submenuOpen) {
       if (!normalized) {

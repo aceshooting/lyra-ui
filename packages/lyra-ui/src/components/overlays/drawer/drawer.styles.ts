@@ -16,7 +16,9 @@ export const styles = css`
   :host([contained]) [part~="backdrop"] {
     display: none;
   }
-  :host(:is([placement="end"], :not([placement]))) {
+  /* The end placement, default and fallback: an empty or unsupported placement attribute lays
+     out as end, matching the property's own normalization. */
+  :host(:not([placement="start"], [placement="top"], [placement="bottom"])) {
     justify-content: flex-end;
   }
   :host([placement="top"]) {
@@ -42,10 +44,20 @@ export const styles = css`
     /* Falls back to the inherited size ladder's private tier value (set by the size property
        lr-drawer inherits unchanged from lr-dialog -- see dialog.styles.ts) instead of an
        unconditional 100%, so size caps the panel exactly as it does on lr-dialog. An explicit
-       --lr-dialog-max-width override still wins over the tier. At the 'm' default this cap
-       (32rem) already exceeds the panel's own inline-size formula above (24rem), so it stays a
-       no-op and unset rendering is unchanged. */
-    max-inline-size: min(var(--lr-dialog-max-width, var(--_lr-dialog-max-width)), 100%);
+       --lr-dialog-max-width override still wins over the tier, and, as on lr-dialog, an assertive
+       width (--size, --lr-drawer-width, --width or --lr-dialog-width) is never clipped by the tier
+       default. At the 'm' default this cap (32rem) already exceeds the panel's own inline-size
+       formula above (24rem), so it stays a no-op and unset rendering is unchanged. */
+    max-inline-size: min(
+      var(
+        --lr-dialog-max-width,
+        var(
+          --size,
+          var(--lr-drawer-width, var(--width, var(--lr-dialog-width, var(--_lr-dialog-max-width))))
+        )
+      ),
+      100%
+    );
     max-block-size: 100%;
     /* Square by default: an edge-mounted sheet is flush with the viewport. --lr-drawer-radius rounds
        it explicitly; floating (below) supplies --lr-overlay-radius as the private default. */
@@ -80,7 +92,7 @@ export const styles = css`
     box-sizing: border-box;
     padding-block: var(--lr-safe-area-top) var(--lr-safe-area-bottom);
   }
-  :host(:not([contained]):is([placement="end"], :not([placement]))) [part~="panel"] {
+  :host(:not([contained]):not([placement="start"], [placement="top"], [placement="bottom"])) [part~="panel"] {
     padding-inline-end: var(--lr-safe-area-inline-end);
   }
   :host(:not([contained])[placement="start"]) [part~="panel"] {
@@ -95,7 +107,7 @@ export const styles = css`
   :host(:not([contained])[placement="bottom"]) [part~="panel"] {
     padding-block-start: 0;
   }
-  :host(:is([placement="end"], :not([placement]))) [part~="panel"] {
+  :host(:not([placement="start"], [placement="top"], [placement="bottom"])) [part~="panel"] {
     --_lr-drawer-enter-x: var(--lr-size-1rem);
   }
   /* translateX is a physical transform with no logical equivalent, so the enter-from offset flips
@@ -105,7 +117,7 @@ export const styles = css`
   :host(:dir(rtl)) [part~="panel"] {
     --_lr-drawer-enter-x: var(--lr-size-1rem);
   }
-  :host(:dir(rtl):is([placement="end"], :not([placement]))) [part~="panel"] {
+  :host(:dir(rtl):not([placement="start"], [placement="top"], [placement="bottom"])) [part~="panel"] {
     --_lr-drawer-enter-x: calc(-1 * var(--lr-size-1rem));
   }
   :host([placement="bottom"]) [part~="panel"] {
@@ -139,5 +151,20 @@ export const styles = css`
      --lr-dialog-height existed. */
   [part="body"] {
     flex: 0 1 auto;
+  }
+  /* fullscreen-narrow fills the viewport whatever the placement or floating treatment: the edge
+     and floating rules above match the inherited full-screen rules' specificity and come later, so
+     they are restated here. The host drops the floating gap, a viewport-mounted panel carries every
+     safe-area inset itself, and a contained panel, which never touches the viewport edges, carries
+     none. */
+  :host([fullscreen-narrow][data-fullscreen]) {
+    padding: 0;
+  }
+  :host(:not([contained])[fullscreen-narrow][data-fullscreen]) [part~="panel"] {
+    padding-block: var(--lr-safe-area-top) var(--lr-safe-area-bottom);
+    padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
+  }
+  :host([contained][fullscreen-narrow][data-fullscreen]) [part~="panel"] {
+    padding: 0;
   }
 `;

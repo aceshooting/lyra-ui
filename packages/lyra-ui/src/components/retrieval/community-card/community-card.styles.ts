@@ -1,10 +1,10 @@
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -90,8 +90,10 @@ export const styles = css`
   [part='actions'] {
     flex: 0 0 auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
+    max-inline-size: 100%;
   }
   [part='summary'] {
     margin: 0;
@@ -108,6 +110,7 @@ export const styles = css`
   [part='overflow'] {
     box-sizing: border-box;
     ${iconHitTarget}
+    max-inline-size: 100%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -129,5 +132,17 @@ export const styles = css`
   [part='member']:focus-visible,
   [part='overflow']:focus-visible {
     ${focusRing}
+  }
+  /* Forced colors replace the hover and press fills above with the system background, so a
+     system-colour outline carries both states instead; a keyboard focus ring keeps precedence. */
+  @media (forced-colors: active) {
+    [part='member']:hover:not(:focus-visible),
+    [part='overflow']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='member']:active:not(:focus-visible),
+    [part='overflow']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid Highlight;
+    }
   }
 `;

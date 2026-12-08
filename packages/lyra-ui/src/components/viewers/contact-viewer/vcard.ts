@@ -40,6 +40,9 @@ const MAX_RENDERED_CONTACT_CHARS = 2 * 1024 * 1024;
 const MAX_LOGICAL_LINES = 100_000;
 const MAX_PROPERTIES_PER_CONTACT = 10_000;
 const MAX_PROPERTY_CHARS = 1_048_576;
+/** A folded parameter list longer than this is not re-scanned for a late ENCODING parameter. */
+const MAX_FOLDED_HEADER_CHARS = 4096;
+const UTF8 = new TextEncoder();
 const BEGIN_MARKER = /^BEGIN:VCARD$/i;
 const END_MARKER = /^END:VCARD$/i;
 const SUPPORTED_VERSIONS = new Set(['2.1', '3.0', '4.0']);
@@ -123,7 +126,6 @@ function unquoteParameter(value: string): string {
 
 function decodeQuotedPrintable(value: string, charset: string): string {
   const bytes: number[] = [];
-  const encoder = new TextEncoder();
   for (let index = 0; index < value.length;) {
     if (value[index] === '=') {
       const hex = value.slice(index + 1, index + 3);
@@ -134,7 +136,7 @@ function decodeQuotedPrintable(value: string, charset: string): string {
     }
     const codePoint = value.codePointAt(index)!;
     const character = String.fromCodePoint(codePoint);
-    bytes.push(...encoder.encode(character));
+    bytes.push(...UTF8.encode(character));
     index += character.length;
   }
   try {
@@ -194,8 +196,11 @@ function parseProperty(line: string): ParsedProperty {
     }
     const key = rawParameter.slice(0, equals).trim().toUpperCase();
     if (!/^[A-Z][A-Z0-9-]*$/.test(key)) throw malformed('invalid parameter name');
-    const rawValue = unquoteParameter(rawParameter.slice(equals + 1));
-    const values = splitOutsideQuotes(rawValue, ',').map((item) => item.trim()).filter(Boolean);
+    // RFC 6350 quotes each list item separately; a legacy list quoted as a whole (one quoted
+    // INTERNET,WORK value) still splits once its quotes are removed.
+    const values = splitOutsideQuotes(rawParameter.slice(equals + 1), ',')
+      .flatMap((item) => splitOutsideQuotes(unquoteParameter(item), ','))
+      .map((item) => item.trim()).filter(Boolean);
     if (!values.length) throw malformed(`empty ${key} parameter`);
     parameters.set(key, [...(parameters.get(key) ?? []), ...values]);
     if (key === 'TYPE') types.push(...values.map((item) => item.toLowerCase()));
@@ -230,6 +235,8 @@ function unfoldBlockLines(physicalLines: string[]): string[] {
   let pieces: string[] = [];
   let length = 0;
   let quotedPrintable = false;
+  // Whether the current property's parameter list may still continue on a folded line.
+  let headerOpen = false;
   const append = (piece: string): void => {
     length += piece.length;
     if (length > MAX_PROPERTY_CHARS) throw new LyraResourceLimitError('A vCard property is too large.');
@@ -247,7 +254,14 @@ function unfoldBlockLines(physicalLines: string[]): string[] {
     }
     if (folded) {
       if (!last) throw malformed('orphan folded line');
-      append(physicalLine.slice(1));
+      const piece = physicalLine.slice(1);
+      append(piece);
+      // An ENCODING parameter folded onto a later line still governs this property's soft breaks.
+      if (headerOpen && piece.includes(':')) {
+        const joined = pieces.join('');
+        headerOpen = propertyColon(joined) < 0 && joined.length <= MAX_FOLDED_HEADER_CHARS;
+        quotedPrintable = isQuotedPrintable(joined);
+      } else if (headerOpen && length > MAX_FOLDED_HEADER_CHARS) headerOpen = false;
       continue;
     }
     if (!physicalLine) continue;
@@ -259,6 +273,7 @@ function unfoldBlockLines(physicalLines: string[]): string[] {
     length = 0;
     append(physicalLine);
     quotedPrintable = isQuotedPrintable(physicalLine);
+    headerOpen = propertyColon(physicalLine) < 0;
   }
   if (pieces.length) lines.push(pieces.join(''));
   return lines;
@@ -354,6 +369,14 @@ export function parseContactDocument(text: string, limit: number): VCardContact[
   let renderedChars = 0;
   let block: string[] | null = null;
   for (const physicalLine of physicalLines) {
+    // A folded continuation belongs to the current property even when it reads like a marker.
+    if (block && (physicalLine.startsWith(' ') || physicalLine.startsWith('\t'))) {
+      block.push(physicalLine);
+      if (block.length > MAX_PROPERTIES_PER_CONTACT * 2) {
+        throw new LyraResourceLimitError('The vCard contains too many properties.');
+      }
+      continue;
+    }
     const marker = physicalLine.trim();
     if (BEGIN_MARKER.test(marker)) {
       if (block) throw malformed('nested BEGIN:VCARD');

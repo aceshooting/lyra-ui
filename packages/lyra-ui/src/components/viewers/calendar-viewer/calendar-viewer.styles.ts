@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -8,6 +9,11 @@ export const styles = css`
     box-sizing: border-box;
     max-block-size: var(--lr-calendar-viewer-max-height, none);
     overflow: auto;
+  }
+  /* no-hover-state: a scroll region is not a pointer target; the inset ring marks keyboard focus
+     only, drawn inside the body so the clipping frame cannot cut it off. */
+  [part="body"]:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part="event-list"] {
     display: flex;

@@ -1,7 +1,8 @@
 import { mentionBindings } from './mention-binding.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
+import { getOwnDataDescriptor, readOwnArrayLength } from '../../../internal/data-descriptors.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
@@ -98,16 +99,16 @@ interface AnchorRelationship {
   selectionDirection?: SelectionDirection | null;
 }
 
+// Brand and local-name checks, not realm instanceof: an adopted control keeps its original
+// realm's prototype while its ownerDocument changes.
 function isTextControl(el: Element): el is TextControl {
-  const view = el.ownerDocument.defaultView;
-  if (!view) return false;
-  if (el instanceof view.HTMLTextAreaElement) return true;
-  return el instanceof view.HTMLInputElement && (el.type === 'text' || el.type === 'search');
+  if (!el.ownerDocument.defaultView || !isHtmlElement(el)) return false;
+  if (el.localName === 'textarea') return true;
+  return el.localName === 'input' && ((el as HTMLInputElement).type === 'text' || (el as HTMLInputElement).type === 'search');
 }
 
 function isTextareaAnchor(el: Element): el is HTMLTextAreaElement {
-  const view = el.ownerDocument.defaultView;
-  return Boolean(view && el instanceof view.HTMLTextAreaElement);
+  return Boolean(el.ownerDocument.defaultView) && isHtmlElement(el) && el.localName === 'textarea';
 }
 
 // Computed-style properties that affect text layout/measurement, copied
@@ -183,7 +184,7 @@ function caretClientRect(el: TextControl): DOMRect | null {
   // <textarea> soft-wraps; a single-line <input> never does -- mismatching
   // this makes the mirror wrap where the real control wouldn't (or vice
   // versa), throwing off every offset past the first line/character run.
-  mirror.style.whiteSpace = el instanceof view.HTMLTextAreaElement ? 'pre-wrap' : 'pre';
+  mirror.style.whiteSpace = el.localName === 'textarea' ? 'pre-wrap' : 'pre';
   mirror.style.overflowWrap = 'break-word';
   for (const prop of MIRROR_CSS_PROPS) {
     mirror.style.setProperty(prop, computed.getPropertyValue(prop));
@@ -194,7 +195,9 @@ function caretClientRect(el: TextControl): DOMRect | null {
   const after = el.value.slice(index) || '​';
   if (prefix.textContent !== before) prefix.textContent = before;
   if (suffix.textContent !== after) suffix.textContent = after;
-  owner.body.appendChild(mirror);
+  const mount = owner.body ?? owner.documentElement;
+  if (!mount) return null;
+  mount.appendChild(mirror);
 
   const mirrorRect = mirror.getBoundingClientRect();
   const markerRect = marker.getBoundingClientRect();
@@ -254,7 +257,7 @@ export interface LyraMentionPopoverEventMap {
  * `<input>`, this component measures exactly where the caret currently
  * paints (`caretClientRect()`, the standard hidden-mirror-element technique
  * — see that function's own doc) and positions against that single point
- * with `internal/positioner.js`'s `place()`, so the popup tracks the caret
+ * with the shared anchored positioner, so the popup tracks the caret
  * rather than sitting under the whole textarea. Any other `anchor` element
  * (or a text control this component fails to measure, e.g. one with
  * `display: none`) falls back to `place(anchor, popup)` against the whole
@@ -435,21 +438,27 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   private normalizeItems(next: unknown): readonly Readonly<LyraMentionItem>[] {
-    const source = isRuntimeArray(next) ? next : [];
-    this.inputLimited = source.length > MAX_MENTION_ITEMS;
-    const rows: Readonly<LyraMentionItem>[] = new Array(Math.min(source.length, MAX_MENTION_ITEMS));
+    const source: object = isRuntimeArray(next) ? next : [];
+    // An own data length only: a hostile Proxy length or accessor fails closed to no rows.
+    const length = readOwnArrayLength(source) ?? 0;
+    this.inputLimited = length > MAX_MENTION_ITEMS;
+    const count = Math.min(length, MAX_MENTION_ITEMS);
+    const rows: Readonly<LyraMentionItem>[] = new Array(count);
     this.itemPositions = new WeakMap();
-    for (let index = 0; index < Math.min(source.length, MAX_MENTION_ITEMS); index++) {
+    for (let index = 0; index < count; index++) {
       const descriptor = getOwnDataDescriptor(source, String(index));
       if (typeof descriptor === 'symbol') continue;
       const item = descriptor.value;
       const copy: Record<string, unknown> = {};
       if (item && typeof item === 'object') {
         let keys: string[] = [];
-        try { keys = Object.keys(item); } catch { /* Invalid rows remain unselectable. */ }
+        // Own names cross only [[OwnPropertyKeys]]; each descriptor read below fails closed on its
+        // own, so one hostile key cannot drop its siblings.
+        try { keys = Object.getOwnPropertyNames(item); } catch { /* Invalid rows remain unselectable. */ }
         for (const key of keys) {
           const field = getOwnDataDescriptor(item, key);
-          if (typeof field !== 'symbol') Object.defineProperty(copy, key, {value:field.value,enumerable:true});
+          if (typeof field !== 'symbol' && field.enumerable)
+            Object.defineProperty(copy, key, { value: field.value, enumerable: true });
         }
       }
       const snapshot = Object.freeze(copy) as unknown as Readonly<LyraMentionItem>;
@@ -532,6 +541,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   // identical lr-hide handling) can tell a successful-selection close
   // apart from every other close and skip the event for that one case.
   private _silentClose = false;
+  private closeGeneration = 0;
   // A textarea session always moves real focus onto its active option. That
   // keeps focus and the option in this component's shadow tree without
   // assigning a cross-root relationship to the native textarea.
@@ -607,6 +617,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.limitMounted = true;
     if (changed.has('open')) {
       if (this.open) {
+        this.closeGeneration += 1;
         this.reposition();
       } else {
         this.cleanup?.();
@@ -627,7 +638,10 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         // inside this update would make that a change-in-update. The microtask still runs
         // before `updateComplete` resolves, so hosts awaiting it observe the same ordering.
         if (!this._isFirstUpdate && !this._silentClose) {
-          queueMicrotask(() => this.emit('lr-mention-close'));
+          const closeToken = ++this.closeGeneration;
+          queueMicrotask(() => {
+            if (closeToken === this.closeGeneration && this.isConnected && !this.open) this.emit('lr-mention-close');
+          });
         }
         this._silentClose = false;
       }
@@ -698,6 +712,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this._ownsFocus = false;
     this._focusOwnerPredicate = undefined;
     this.detachAnchorRelationship();
+    this.cleanup?.();
+    this.cleanup = undefined;
+    this.virtualAnchor?.remove();
+    this.virtualAnchor = null;
+    this.listboxHideToken++;
+    this.listboxHidden = true;
     this.open = false;
   }
 
@@ -709,15 +729,17 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private announceResultState(): void {
     if (!this.open) return;
     const rows = this.filteredItems;
+    const numbers = getNumberFormat(this.effectiveLocale);
     const resultState = rows.length === 0
       ? this.localize('noMatches')
-      : this.localize('mentionResultCount', undefined, { count: rows.length });
-    const index = this.clampedIndex(rows);
+      : this.localize('mentionResultCount', undefined, { count: numbers.format(rows.length), pluralCount: rows.length });
+    // The position names a row that can actually be highlighted: the bounded visible rows.
+    const index = this.clampedIndex(this.visibleItems);
     const position = index < 0
       ? undefined
       : this.localize('mentionResultPosition', undefined, {
-          current: index + 1,
-          total: rows.length,
+          current: numbers.format(index + 1),
+          total: numbers.format(rows.length),
         });
     // A picker supplied as initially-open markup must not announce its
     // mount state, but later inherited-context updates still need the same
@@ -1019,8 +1041,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   /** The currently highlighted shadow option. */
   get activeDescendantElement(): HTMLElement | null {
     const id = this.activeDescendantId;
-    const escape = this.ownerDocument.defaultView?.CSS.escape;
-    return id && escape ? this.renderRoot.querySelector<HTMLElement>(`#${escape(id)}`) : null;
+    const root = this.renderRoot as ShadowRoot | undefined;
+    return id && root?.getElementById ? (root.getElementById(id) as HTMLElement | null) : null;
   }
 
   /**
@@ -1060,7 +1082,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    */
   async focusActiveOption(options: LyraMentionFocusOptions = {}): Promise<boolean> {
     const ownsFocus = options.ownsFocus ?? (this._ownsFocus ? this._focusOwnerPredicate : undefined);
-    if (!this.open || !this.isConnected || !this.activeDescendantElement || !this.callFocusOwner(ownsFocus)) {
+    // The logical active row decides; its option may not be rendered until the awaited update.
+    if (!this.open || !this.isConnected || !this.activeDescendantId || !this.callFocusOwner(ownsFocus)) {
       return false;
     }
     const generation = ++this._focusTransferGeneration;
@@ -1281,7 +1304,10 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  class doc's "Positioning" section. */
   private resolveAnchorElement(): HTMLElement | null {
     const anchor = this.anchor;
-    if (!anchor) return null;
+    if (!anchor) {
+      this.virtualAnchor?.remove();
+      return null;
+    }
     if (isTextControl(anchor)) {
       const rect = caretClientRect(anchor);
       if (rect) {
@@ -1297,10 +1323,15 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         virtual.style.width = '0';
         virtual.style.height = `${rect.height}px`;
         virtual.style.pointerEvents = 'none';
-        if (!virtual.isConnected) owner.body.appendChild(virtual);
-        return virtual;
+        const mount = owner.body ?? owner.documentElement;
+        if (mount) {
+          if (!virtual.isConnected) mount.appendChild(virtual);
+          return virtual;
+        }
       }
     }
+    // Whole-element anchoring never keeps a caret point from an earlier text-control anchor.
+    this.virtualAnchor?.remove();
     return anchor;
   }
 

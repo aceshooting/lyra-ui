@@ -8,6 +8,15 @@ import {
 } from '../../../internal/overlay-surface.styles.js';
 import { hoverBridgeGeometry } from '../../../internal/hover-bridge.styles.js';
 
+/* The clip below keeps the lower triangle of the square, which rotate: 45deg turns to point down:
+   right for a popup above its anchor. Each other resolved side turns that same triangle to face
+   its anchor, so the protruding tip and the two outward edges are the ones that stay visible. */
+const arrowSideRotation = css`
+  [part~='arrow-bottom'] { rotate: 225deg; }
+  [part~='arrow-left'] { rotate: -45deg; }
+  [part~='arrow-right'] { rotate: 135deg; }
+`;
+
 const overlayHostTriggerStyles = css`
   :host { display: inline-block; }
   [part='trigger'] { display: inline-block; }
@@ -135,6 +144,7 @@ export const styles = css`
        other two sit under the panel. */
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
   }
+  ${arrowSideRotation}
 `;
 
 export const tooltipStyles = css`
@@ -166,5 +176,18 @@ export const tooltipStyles = css`
     block-size: calc(2 * var(--arrow-size, var(--lr-tooltip-arrow-size, var(--lr-size-0-375rem))));
     rotate: 45deg;
     background: var(--lr-tooltip-bg, var(--lr-color-neutral));
+  }
+  ${arrowSideRotation}
+  /* Forced colors repaint the bubble with the page Canvas and drop its shadow, which would leave
+     it with no visible boundary over the text behind it: draw the edge, and the arrow's two
+     outward edges, in CanvasText. */
+  @media (forced-colors: active) {
+    [part~='popup'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part~='arrow'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+      clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    }
   }
 `;

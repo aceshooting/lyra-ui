@@ -129,6 +129,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
+      if (this.src !== this.lastLoadSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
@@ -174,7 +175,11 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src') || changed.has('maxContacts')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('src') || changed.has('maxContacts')) {
+      // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
+      if (changed.has('src')) this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (this.isConnected && changed.has('fetchState') && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
 
@@ -186,7 +191,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const source = await this.transport.readText(response);
-    if (this.transport.isStale(token)) return;
+    if (this.transport.isStale(token) || this.src !== this.lastLoadSrc) return;
     const contacts = parseContactDocument(source, this.maxContacts);
     this.fetchState = contacts.length ? { kind: 'loaded', contacts } : { kind: 'empty' };
   }
@@ -211,7 +216,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   }
 
   private formatType(type: string): string {
-    const key = {
+    const keys = {
       home: 'contactViewerTypeHome',
       work: 'contactViewerTypeWork',
       cell: 'contactViewerTypeCell',
@@ -220,7 +225,10 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
       internet: 'contactViewerTypeInternet',
       pref: 'contactViewerTypePreferred',
       preferred: 'contactViewerTypePreferred',
-    }[type.toLowerCase()];
+    };
+    // Own keys only: a caller TYPE such as `constructor` or `__proto__` is plain text, not a lookup.
+    const normalized = type.toLowerCase();
+    const key = Object.hasOwn(keys, normalized) ? keys[normalized as keyof typeof keys] : undefined;
     return key ? this.localize(key) : type;
   }
 
@@ -251,7 +259,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
         part="contact-name"
         role=${headingLevel ? 'heading' : nothing}
         aria-level=${headingLevel ?? nothing}
-      >${bdi(contact.fn || this.localize('contactViewerUnnamedContact'))}</div>
+      >${bdi(contact.fn.trim() ? contact.fn : this.localize('contactViewerUnnamedContact'))}</div>
       ${contact.org.length ? html`<p part="contact-org">${this.renderIsolatedValue('contactViewerOrganization', this.formatList(contact.org))}</p>` : nothing}
       ${contact.tel.length ? html`<ul part="contact-tel" aria-label=${this.localize('contactViewerPhoneLabel')}>${contact.tel.map((tel) => html`<li>${this.renderTypedValue(tel.value, tel.types)}</li>`)}</ul>` : nothing}
       ${contact.email.length ? html`<ul part="contact-email" aria-label=${this.localize('contactViewerEmailLabel')}>${contact.email.map((email) => html`<li>${this.renderTypedValue(email.value, email.types)}</li>`)}</ul>` : nothing}

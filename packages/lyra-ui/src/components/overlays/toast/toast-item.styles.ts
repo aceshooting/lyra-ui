@@ -1,5 +1,5 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
-import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { overlaySurfaceFill } from '../../../internal/overlay-surface.styles.js';
@@ -174,9 +174,20 @@ export const styles = css`
     color: var(--lr-color-on-quiet);
     text-decoration: underline;
     cursor: pointer;
+    ${interactiveTransition}
   }
-  ::slotted(button:hover) {
+  ::slotted(button:not(:disabled):not([aria-disabled="true"]):hover) {
     color: var(--lr-color-text);
+  }
+  /* The press thickens the underline beside the hover tone, so a held inline action reads as
+     engaged without growing a box it does not otherwise have. */
+  ::slotted(button:not(:disabled):not([aria-disabled="true"]):active) {
+    color: var(--lr-color-text);
+    text-decoration-thickness: var(--lr-border-width-medium);
+  }
+  ::slotted(button:disabled),
+  ::slotted(button[aria-disabled="true"]) {
+    ${disabledControl}
   }
   ::slotted(button:focus-visible) {
     ${focusRing}
@@ -198,12 +209,10 @@ export const styles = css`
       ${activeFill('transparent')});
     position: relative;
     display: inline-grid;
-    place-items: center;
     flex: 0 0 auto;
     margin-inline-start: auto;
 
     font-size: var(--lr-size-1em);
-    line-height: var(--lr-line-height-none);
     padding: var(--lr-space-xs);
     ${iconHitTarget}
     ${iconCentring}
@@ -282,6 +291,23 @@ export const styles = css`
     [part="progress-ring__indicator"] {
       animation: none !important;
       stroke-dashoffset: 1;
+    }
+  }
+
+  /* Forced colors replace the background-only accent bar with the page background and give the
+     ring's track and indicator one colour; system colours keep both readable. */
+  @media (forced-colors: active) {
+    [part="accent"] {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+    [part="progress-ring__track"] {
+      forced-color-adjust: none;
+      stroke: GrayText;
+    }
+    [part="progress-ring__indicator"] {
+      forced-color-adjust: none;
+      stroke: Highlight;
     }
   }
 

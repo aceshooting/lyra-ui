@@ -1,9 +1,10 @@
-import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     --_lr-ingestion-queue-max-height: none;
   }
   [part="base"] {
@@ -131,7 +132,7 @@ export const styles = css`
     cursor: pointer;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part="source-retry"]:hover:where(:not(:disabled)),
   [part="retry-button"]:hover:where(:not(:disabled)),
@@ -179,17 +180,6 @@ export const styles = css`
   lr-virtual-list::part(cancel-button):disabled,
   lr-virtual-list::part(item-action-button):disabled {
     ${disabledControl}
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="source-retry"],
-  [part="retry-button"],
-    lr-virtual-list::part(retry-button),
-    [part="cancel-button"],
-    lr-virtual-list::part(cancel-button),
-    [part='item-action-button'],
-    lr-virtual-list::part(item-action-button) {
-      transition: none !important;
-    }
   }
   [part='source-pagination'] {
     display: block;

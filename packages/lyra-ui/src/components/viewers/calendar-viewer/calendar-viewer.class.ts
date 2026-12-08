@@ -75,8 +75,13 @@ const DEFAULT_MAX_CALENDAR_EVENTS = 250;
 const MAX_CALENDAR_EVENTS = 2500;
 const MAX_CALENDAR_RENDERED_CHARS = 2 * 1024 * 1024;
 
+// RFC 5545 permits a line fold (CRLF plus one space or tab) between any two octets, including
+// inside the BEGIN:VEVENT marker itself, so the pre-parse count matches folded markers too.
+const FOLD = '(?:\\r?\\n[ \\t])*';
+const VEVENT_MARKER = new RegExp(`^${[...'BEGIN:VEVENT'].join(FOLD)}${FOLD}\\r?$`, 'gim');
+
 function exceedsEventCount(source: string, limit: number): boolean {
-  const pattern = /^BEGIN:VEVENT\r?$/gim;
+  const pattern = new RegExp(VEVENT_MARKER);
   let count = 0;
   while (pattern.exec(source)) if (++count > limit) return true;
   return false;
@@ -181,7 +186,8 @@ function retainCalendarEvents(fields: readonly CalendarEventFields[]): ParsedCal
     }
     return {
       uid,
-      summary,
+      // A whitespace-only title renders the localized fallback, whichever source supplied it.
+      summary: summary.trim() ? summary : '',
       start: start?.value ?? null,
       end: end?.value ?? null,
       startKind: start?.kind ?? null,
@@ -204,7 +210,7 @@ function recordEvents(records: unknown, limit: number): ParsedCalendarEvent[] {
     const title = recordText(record, 'title');
     fields.push({
       uid: recordText(record, 'id'),
-      summary: title.trim() ? title : '',
+      summary: title,
       start: parseRecordTime(Object.getOwnPropertyDescriptor(record, 'start')?.value, allDay),
       end: parseRecordTime(Object.getOwnPropertyDescriptor(record, 'end')?.value, allDay),
       location: recordText(record, 'location'),
@@ -299,6 +305,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
+      if (this.sourceSuperseded()) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
@@ -315,7 +322,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
     super.connectedCallback();
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
-    if (this.hasUpdated && this.src) {
+    if (this.hasUpdated && this.src && this.events == null) {
       this.requestUpdate();
       if (this.src === this.lastLoadSrc) this.scheduleAfterUpdate(() => { void this.load(); });
     }
@@ -344,7 +351,13 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src') || changed.has('maxEvents') || changed.has('events')) this.scheduleAfterUpdate(() => { void this.load(); });
+    // While `events` is set, `src` is ignored: changing it neither cancels nor repeats the load.
+    const srcChanged = changed.has('src') && this.events == null;
+    if (srcChanged || changed.has('maxEvents') || changed.has('events')) {
+      // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
+      if (srcChanged || this.events != null) this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
@@ -365,12 +378,17 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
     return this.transport.begin(this.src);
   }
 
+  /** True once `events` took over or `src` changed after the current fetch began. */
+  private sourceSuperseded(): boolean {
+    return this.events != null || this.src !== this.lastLoadSrc;
+  }
+
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const ical = await loadIcal();
-    if (this.transport.isStale(token)) return;
+    if (this.transport.isStale(token) || this.sourceSuperseded()) return;
     if (!ical) throw new LyraUserFacingError(this.localize('calendarViewerMissingParser'), localize => localize('calendarViewerMissingParser'));
     const source = await this.transport.readText(response);
-    if (this.transport.isStale(token)) return;
+    if (this.transport.isStale(token) || this.sourceSuperseded()) return;
     const events = this.parse(source, ical);
     this.fetchState = { kind: 'loaded', events };
   }

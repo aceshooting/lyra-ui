@@ -1,7 +1,7 @@
-import { activeFill, focusRingInwardOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost, limitNote } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, limitNote, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -40,9 +40,7 @@ export const styles = css`
      container -- the same escape hatch as sibling lr-source-card's and lr-entity-card's identical
      frame='plain' rule. */
   :host([frame='plain']) [part~='claim'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   :host([frame='plain']) [part~='claim-selected'] {
     outline: var(--lr-border-width-medium) solid var(--lr-color-brand);
@@ -79,12 +77,17 @@ export const styles = css`
   [part='claim-trigger']:active {
     background: ${activeFill('var(--lr-color-surface-raised)')};
   }
+  /* Drawn wholly inside the trigger: the claim row clips its overflow, so any outward part of the
+     ring (a themed offset narrower than the ring, or none) would be cut off. */
   [part='claim-trigger']:focus-visible {
-    ${focusRingInwardOffset}
+    ${focusRingInsetOffset}
   }
+  /* Caller prose may be RTL inside an LTR page or the reverse; isolate keeps its edge punctuation
+     in place on every engine (WebKit does not isolate these boxes by default). */
   [part='claim-text'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
   [part='confidence'] {
     color: var(--lr-color-text-quiet);
@@ -93,10 +96,13 @@ export const styles = css`
   }
   [part='explanation'], [part='evidence'] { grid-column: 1 / -1; }
   [part='explanation'] {
+    min-inline-size: 0;
     margin: 0;
     padding: 0 var(--lr-space-s) var(--lr-space-s);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
   [part='evidence'] {
     display: flex;
@@ -111,10 +117,21 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
+  /* One stacked column: the status badge keeps its own width instead of stretching across the row,
+     and a long localized confidence wraps rather than being clipped. */
   @container ${compactContainerQuery} {
     [part='list'], [part='claim-trigger'] {
       grid-template-columns: minmax(0, 1fr);
+    }
+    [part='status'] {
+      justify-self: start;
+    }
+    [part='confidence'] {
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
   [part='limit'] {

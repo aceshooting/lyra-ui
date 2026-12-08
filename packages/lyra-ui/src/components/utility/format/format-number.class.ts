@@ -7,6 +7,7 @@ import { numberFormatAttribute, numberFormatInput } from '../../../internal/numb
 import { styles } from './format.styles.js';
 import { formatNumber, formatScaledUnit, type LyraSiPrefix } from '../../../utilities/format.js';
 import {
+  formatWithFallbacks,
   numberFormatOptions,
   type LyraFormatCurrencyDisplay,
   type LyraFormatNumberNotation,
@@ -27,7 +28,9 @@ const optionalPrecision = blankNumberConverter(undefined);
  * `<lr-format-number>` — locale-aware `Intl.NumberFormat` output.
  *
  * @customElement lr-format-number
- * @slot - Fallback content when the value is not finite.
+ * @slot - Fallback content when the value cannot be formatted: a non-finite or malformed value,
+ *   invalid `minorUnits` or a fractional value with positive `minorUnits`, or, with `scale="si"`,
+ *   a missing `unit` or an invalid prefix interval.
  * @status stable
  * @since 4.0.0
  */
@@ -148,23 +151,21 @@ export class LyraFormatNumber extends LyraElement {
     const value = numberFormatInput(this.value, this.minorUnits);
     if (value === undefined) return html`<slot></slot>`;
     if (this.scale === 'si') {
-      const scaled = formatScaledUnit(value, {
-        ...options, unit: this.unit, locale: this.effectiveLocale,
-        minPrefix: this.minPrefix ?? '', maxPrefix: this.maxPrefix ?? 'T',
-        unitSeparator: this.unitSeparator ?? '\u202f',
-      });
+      const scale = {
+        unit: this.unit,
+        minPrefix: this.minPrefix ?? '',
+        maxPrefix: this.maxPrefix ?? 'T',
+        unitSeparator: typeof this.unitSeparator === 'string' ? this.unitSeparator : '\u202f',
+      };
+      // Digit options the engine rejects fall back to its default precision for the same scale.
+      const scaled = formatWithFallbacks(this.effectiveLocale, [{ ...options, ...scale }, scale], (locale, attempt) =>
+        formatScaledUnit(value, { ...attempt, locale }),
+      );
       return scaled === undefined ? html`<slot></slot>` : bdi(scaled);
     }
-    let text: string;
-    try {
-      text = formatNumber(value, this.effectiveLocale || undefined, options);
-    } catch {
-      try {
-        text = formatNumber(value, this.effectiveLocale || undefined, { style: 'decimal' });
-      } catch {
-        text = formatNumber(value, undefined, { style: 'decimal' });
-      }
-    }
+    const text = formatWithFallbacks(this.effectiveLocale, [options, { style: 'decimal' } as Intl.NumberFormatOptions], (locale, attempt) =>
+      formatNumber(value, locale, attempt),
+    );
     return text ? bdi(text) : html`<slot></slot>`;
   }
 }

@@ -163,6 +163,11 @@ export class ScrollRegionController implements ReactiveController {
     }
   }
 
+  /** The bodies currently tracked (as of the last sync), in resolve order. */
+  elements(): HTMLElement[] {
+    return [...this.regions.keys()];
+  }
+
   private release(): void {
     for (const region of this.regions.values()) region.handle();
     this.regions.clear();

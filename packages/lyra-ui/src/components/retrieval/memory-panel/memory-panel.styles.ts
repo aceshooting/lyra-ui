@@ -1,16 +1,19 @@
-import { limitNote } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, limitNote, plainFrameSurface, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-l);
+  }
+  /* The root takes programmatic focus when a controlled replacement removes every row. */
+  [part='base']:focus-visible {
+    ${focusRing}
   }
   [part='section'] {
     display: flex;
@@ -26,6 +29,7 @@ export const styles = css`
     gap: var(--lr-space-xs);
   }
   [part='heading'] {
+    ${wrapGuard}
     margin: 0;
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
@@ -94,6 +98,7 @@ export const styles = css`
     color: var(--lr-color-brand);
     font: inherit;
     font-size: var(--lr-font-size-xs);
+    text-align: start;
     cursor: pointer;
     ${interactiveTransition}
   }
@@ -166,8 +171,14 @@ export const styles = css`
     padding: var(--lr-space-xs);
   }
   :host([frame='plain']) [part='item'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
+  }
+  /* Forced colours replace the hover and pressed fills with the system background, so pointer
+     feedback on the panel's buttons becomes a system outline the focus ring still outranks. */
+  @media (forced-colors: active) {
+    :is([part='add-button'], [part='remove-button'], [part='forget-all-button'], [part='expand-toggle']):is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 `;

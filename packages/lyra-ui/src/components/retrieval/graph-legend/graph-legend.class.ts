@@ -152,6 +152,20 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     super.disconnectedCallback();
   }
 
+  /** A host `role="list"` switches the read-only rows to list items, so it re-renders on change. */
+  static override get observedAttributes(): string[] {
+    return [...new Set([...super.observedAttributes, 'role'])];
+  }
+
+  override attributeChangedCallback(
+    name: string,
+    oldValue: string | null,
+    value: string | null
+  ): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'role' && oldValue !== value) this.requestUpdate();
+  }
+
   private toggle(type: LyraNodeTypeStyle): void {
     if (this.withoutInteraction) return;
     const { types, hiddenTypes: previous } = this;
@@ -209,6 +223,8 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     );
     const groupRole = list ? null : retrievalSemanticRole(this, 'group');
     const hiddenTypes = new Set(canonicalIdentityList(this.hiddenTypes));
+    const counts = this.counts;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`
       <div
         part="base"
@@ -219,7 +235,8 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
           const visible = !hiddenTypes.has(type.id);
           // The graph's own live palette, so a theme switch repaints both alike.
           const color = sanitizeCssColor(type.color) ?? `var(--lr-graph-cat-${(index % 8) + 1})`;
-          const count = this.counts?.[type.id];
+          // Own entries only: an inherited key such as `toString` is not a count.
+          const count = counts && Object.hasOwn(counts, type.id) ? counts[type.id] : undefined;
           const content = html`
             <svg
               part="swatch"
@@ -236,9 +253,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
             <span part="label">${type.label}</span>
             ${count != null
               ? html`<span part="count"
-                  >${getNumberFormat(this.effectiveLocale).format(
-                    finiteCount(count)
-                  )}</span
+                  >${numberFormat.format(finiteCount(count))}</span
                 >`
               : nothing}
           `;

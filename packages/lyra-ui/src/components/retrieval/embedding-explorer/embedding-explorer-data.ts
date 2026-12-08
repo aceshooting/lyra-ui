@@ -18,6 +18,8 @@ export class EmbeddingRows {
   readonly indices = new Map<string, number>();
   readonly bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   readonly clusters: string[];
+  /** Ordinary points' cluster name to its sorted index, built once instead of scanned per point. */
+  private readonly clusterIndices?: ReadonlyMap<string, number>;
   private minZ = Infinity;
   private maxZ = -Infinity;
   private hasZ = false;
@@ -38,6 +40,7 @@ export class EmbeddingRows {
       if (!columns) clusters.add(String(points[index]!.cluster ?? '').trim());
     }
     this.clusters = columns ? [...(columns.clusters ?? [])] : [...clusters].sort();
+    if (!columns) this.clusterIndices = new Map(this.clusters.map((cluster, index) => [cluster, index]));
   }
 
   point(index: number): EmbeddingPoint | undefined {
@@ -56,7 +59,7 @@ export class EmbeddingRows {
   /** Category indices come from the admitted shell, never from mutable object properties. */
   category(index: number): number {
     if (this.columns) return this.columns.cluster?.[index] ?? 0;
-    return Math.max(0, this.clusters.indexOf(String(this.points[index]?.cluster ?? '').trim()));
+    return this.clusterIndices?.get(String(this.points[index]?.cluster ?? '').trim()) ?? 0;
   }
 
   /** Uniformly normalize finite caller coordinates into the engine's bounded world space.
@@ -69,7 +72,6 @@ export class EmbeddingRows {
     const scale = Math.max(halfX, halfY, halfZ) || 1;
     const centerX = b.maxX / 2 + b.minX / 2, centerY = b.maxY / 2 + b.minY / 2;
     const centerZ = this.maxZ / 2 + this.minZ / 2;
-    const indices = new Map(this.clusters.map((cluster, index) => [cluster, index]));
     const categories = this.columns?.cluster ?? (this.columns ? undefined : new Uint16Array(this.count));
     for (let index = 0; index < this.count; index++) {
       const x = this.columns ? this.columns.x[index]! : this.points[index]!.x;
@@ -79,7 +81,7 @@ export class EmbeddingRows {
       positions[index * 3] = x / scale - centerX / scale;
       positions[index * 3 + 1] = -(y / scale - centerY / scale);
       positions[index * 3 + 2] = z / scale - centerZ / scale;
-      if (!this.columns && categories) categories[index] = indices.get(String(this.points[index]!.cluster ?? '').trim()) ?? 0;
+      if (!this.columns && categories) categories[index] = this.clusterIndices?.get(String(this.points[index]!.cluster ?? '').trim()) ?? 0;
     }
     return { positions, ...(categories ? { categories } : {}), mode: this.hasZ ? '3d' : '2d' };
   }

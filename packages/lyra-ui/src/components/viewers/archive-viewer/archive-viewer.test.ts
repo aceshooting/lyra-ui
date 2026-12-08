@@ -1446,3 +1446,30 @@ it('outlines an archive highlight in forced colors', async () => {
     await setForcedColors('none');
   }
 });
+
+describe('<lr-archive-viewer> search input and live labels', () => {
+  it('reports a non-string search query as an empty one', async () => {
+    const { el, restore } = await listingWithEntries(['sample.txt']);
+    try {
+      const change = oneEvent(el, 'lr-search-change');
+      await el.search(null as unknown as string);
+      const { detail } = (await change) as CustomEvent<{ query: unknown }>;
+      expect(detail.query).to.equal('');
+    } finally {
+      restore();
+    }
+  });
+
+  it('relabels mounted rows when the strings change after loading', async () => {
+    const { el, list, restore } = await listingWithEntries(['folder/', 'sample.txt']);
+    try {
+      const kinds = (): string[] => Array.from(list.shadowRoot!.querySelectorAll('[part~="entry-kind"]'), node => node.textContent ?? '');
+      expect(kinds()).to.include('File');
+      el.strings = { archiveViewerFile: 'Fichier', archiveViewerFolder: 'Dossier' };
+      await el.updateComplete;
+      await waitUntil(() => kinds().includes('Fichier') && kinds().includes('Dossier'), 'the rows take the new labels');
+    } finally {
+      restore();
+    }
+  });
+});

@@ -1,5 +1,5 @@
 export type {} from '../../overlays/empty/empty.class.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -9,7 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { firstByRetrievalIdentity } from '../retrieval-identity.js';
+import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
 import type {
   Citation,
   CitationSelectEventDetail,
@@ -192,17 +192,13 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     super.disconnectedCallback();
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('rag-answer', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'rag-answer');
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (
@@ -233,7 +229,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   private citationsCache?: { source: unknown; value: Citation[] };
 
   private get normalizedCitations(): Citation[] {
-    if (this.citationsCache?.source !== this.citations)
+    if (!this.citationsCache || this.citationsCache.source !== this.citations)
       this.citationsCache = {
         source: this.citations,
         value: firstByRetrievalIdentity(
@@ -244,11 +240,18 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     return this.citationsCache.value;
   }
 
+  private sourcesCache?: { source: unknown; value: DocumentRef[] };
+
   private get normalizedSources(): DocumentRef[] {
-    return firstByRetrievalIdentity(
-      Array.isArray(this.sources) ? this.sources : [],
-      (source) => source.id
-    );
+    if (!this.sourcesCache || this.sourcesCache.source !== this.sources)
+      this.sourcesCache = {
+        source: this.sources,
+        value: firstByRetrievalIdentity(
+          Array.isArray(this.sources) ? this.sources : [],
+          (source) => source.id
+        ),
+      };
+    return this.sourcesCache.value;
   }
 
   private assessmentCache?: {
@@ -258,11 +261,14 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
 
   private get normalizedAssessment(): Readonly<GroundingAssessment> | null {
     const assessment = this.assessment;
-    if (this.assessmentCache?.source !== assessment) {
+    if (!this.assessmentCache || this.assessmentCache.source !== assessment) {
       this.assessmentCache = {
         source: assessment,
-        value:
-          !assessment || assessment.claims === undefined
+        // A runtime value that is not an assessment record is no assessment: it must neither
+        // claim the citations nor suppress the empty state.
+        value: !isRecord(assessment)
+          ? null
+          : assessment.claims === undefined
             ? assessment
             : {
                 ...assessment,
@@ -282,7 +288,8 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   private answerCitationHandler(action: CitationAction) {
     return (event: Event): void => {
       event.stopPropagation();
-      const citation = this.renderedCitations.get(event.currentTarget!)!;
+      const citation = event.currentTarget ? this.renderedCitations.get(event.currentTarget) : undefined;
+      if (!citation) return;
       this.emit('lr-citation-select', { citation, section: 'answer', action });
     };
   }
@@ -327,14 +334,16 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
         : nothing}
     </lr-source-card>`;
   }
-  private renderSourceItems(
-    sources: readonly DocumentRef[]
-  ): TemplateResult | TemplateResult[] {
-    if (this.hasSlot('sources')) return html`<slot name="sources"></slot>`;
+  private renderSourceItems(sources: readonly DocumentRef[]): unknown {
+    // Resolved presence, not the server-render override: data-driven cards stay in server markup
+    // until the browser proves the slot is filled.
+    if (this.slotPresence.hasResolved('sources') || sources.length === 0)
+      return html`<slot name="sources"></slot>`;
     // Keep generated cards as direct light-DOM children. Putting them in the fallback of a nested
     // forwarding slot makes the child list first see one slot and later see N flattened cards,
-    // forcing a redundant post-update reconciliation when N differs from one.
-    return sources.map((source) => this.renderSource(source));
+    // forcing a redundant post-update reconciliation when N differs from one. Keyed by id, so a
+    // reordered source keeps its own card and that card's disclosure state.
+    return repeat(sources, (source) => source.id, (source) => this.renderSource(source));
   }
   override render(): TemplateResult {
     const citations = this.normalizedCitations;
@@ -349,6 +358,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     const state = this.presentationState();
     const busy = state === 'loading';
     const groundingOwnsCitations = assessment !== null;
+    const hasVisibleSources = !this.withoutSources && (sources.length > 0 || this.hasSlot('sources'));
     const level = resolveHeadingLevel(this.headingLevel);
     return html`<article
       part="base"
@@ -369,24 +379,26 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
               >${this.localize('ragAnswerRetry')}</lr-button
             >`
         : nothing}
-      ${state === 'idle' && citations.length === 0 && sources.length === 0 && !this.hasSlot('sources') && assessment === null
+      ${state === 'idle' && citations.length === 0 && !hasVisibleSources && assessment === null
         ? html`<lr-empty part="empty" heading=${this.localize('ragAnswerEmpty')}></lr-empty>`
         : nothing}
       ${this.answer || this.hasSlot('answer')
         ? html`<div part="answer">
             <slot name="answer"
-              ><lr-markdown
-                .content=${this.answer}
-                @lr-render-error=${this.stopOwnedEvent}
-                @lr-link-activate=${this.stopOwnedEvent}
-                @lr-highlight-activate=${this.stopOwnedEvent}
-                @lr-text-select=${this.stopOwnedEvent}
-                @lr-anchor-result=${this.stopOwnedEvent}
-                @lr-content-settled=${this.stopOwnedEvent}
-                @lr-copy=${this.stopOwnedEvent}
-                @lr-copy-error=${this.stopOwnedEvent}
-              ></lr-markdown
-            ></slot>
+              >${this.slotPresence.hasResolved('answer')
+                ? nothing
+                : html`<lr-markdown
+                    .content=${this.answer}
+                    @lr-render-error=${this.stopOwnedEvent}
+                    @lr-link-activate=${this.stopOwnedEvent}
+                    @lr-highlight-activate=${this.stopOwnedEvent}
+                    @lr-text-select=${this.stopOwnedEvent}
+                    @lr-anchor-result=${this.stopOwnedEvent}
+                    @lr-content-settled=${this.stopOwnedEvent}
+                    @lr-copy=${this.stopOwnedEvent}
+                    @lr-copy-error=${this.stopOwnedEvent}
+                  ></lr-markdown>`}</slot
+            >
           </div>`
         : nothing}
       ${assessment
@@ -422,7 +434,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
             </div>
           </section>`
         : nothing}
-      ${!this.withoutSources && (sources.length > 0 || this.hasSlot('sources'))
+      ${hasVisibleSources
         ? html`<section part="sources">
             <div part="section-heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${this.localize('ragAnswerSources')}</div>
             <lr-source-list

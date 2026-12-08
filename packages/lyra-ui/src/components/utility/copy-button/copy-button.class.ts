@@ -1,4 +1,3 @@
-import { tag } from '../../../internal/prefix.js';
 import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -10,6 +9,8 @@ import { acquireResolvedAriaRelationship } from '../../../internal/aria-controls
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { finiteDuration } from '../../../internal/numbers.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import {
@@ -55,23 +56,6 @@ export type LyraCopyButtonTooltip = 'full' | 'copy' | 'none';
 export type LyraCopyButtonTooltipPlacement = 'top' | 'right' | 'bottom' | 'left';
 
 type CopyStatus = 'rest' | 'pending' | 'success' | 'error';
-
-function isElementValue(value: unknown): value is Element {
-  if (value === null || typeof value !== 'object') return false;
-  const candidate = value as Partial<Element>;
-  return candidate.nodeType === 1 && typeof candidate.getAttribute === 'function';
-}
-
-function isHtmlElementValue(value: unknown): value is HTMLElement {
-  if (!isElementValue(value)) return false;
-  const candidate = value as Partial<HTMLElement>;
-  return (
-    candidate.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-    typeof candidate.focus === 'function' &&
-    typeof candidate.blur === 'function' &&
-    typeof candidate.click === 'function'
-  );
-}
 
 /** A missing/empty source is an activation failure, but not a platform clipboard failure. */
 class CopySourceError extends Error {
@@ -123,8 +107,10 @@ export interface LyraCopyButtonEventMap {
  * @slot error-icon - Failure icon for the built-in button.
  * @event lr-copy - Clipboard writing fulfilled. The frozen shared outcome detail is
  *   `{ ok: true, text }`. Failed writes emit `lr-copy-error` instead.
- * @event lr-error - When handling a bubbling event, compare its origin with this button to distinguish a nested icon failure.  The source could not be resolved or clipboard writing failed. A bubbling,
- *   composed, non-cancelable `CustomEvent` with no detail, matching the mapped notification.
+ * @event lr-error - The source could not be resolved or clipboard writing failed. A bubbling,
+ *   composed, non-cancelable `CustomEvent` with no detail, matching the mapped notification. When
+ *   handling a bubbling `lr-error`, compare its origin with this button to tell it from a failure
+ *   of a nested icon.
  * @event lr-copy-error - Source resolution or clipboard writing failed. The frozen detail is
  *   `{ ok: false, text, reason, error }`, where
  *   `reason` is `'unsupported' | 'denied' | 'failed'` and `error` is the platform error (a
@@ -271,7 +257,8 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     this.internals.role = 'group';
   }
 
-  private copyTimer?: { owner: Window; handle: number; generation: number };
+  /** Reverts the copied or failed feedback; owned by the current document's window. */
+  private readonly feedbackTimer = new OwnedTimeout(this);
 
   /** Bumped by every activation, every source change, and every disconnect, so an in-flight
    *  clipboard promise that settles late can tell whether its outcome still describes the text
@@ -300,13 +287,13 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** Projects the host's own `aria-describedby`/`aria-labelledby` onto the inner native button. */
   private syncHostRelationships(): void {
-    const iconButton = this.renderRoot.querySelector<LyraIconButton>(tag('icon-button'));
+    const iconButton = this.buttonEl;
     if (!iconButton) {
       this.releaseHostRelationships();
       return;
     }
     void iconButton.updateComplete.then(() => {
-      if (!iconButton.isConnected || iconButton.getRootNode() !== this.renderRoot) return;
+      if (!this.isConnected || !iconButton.isConnected || iconButton.getRootNode() !== this.renderRoot) return;
       const target = iconButton.control;
       if (this.hostRelationshipLeases.length === 0) {
         this.hostRelationshipLeases = [
@@ -359,6 +346,9 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     // hydration strips every marked attribute; dropping the marker keeps this same role fallback.
     if (this.getAttribute('hydrate-internals-role') === this.getAttribute('role'))
       this.removeAttribute('hydrate-internals-role');
+    // Disconnecting released the projected host relationships, and a plain move schedules no
+    // update to restore them.
+    if (this.hasUpdated) this.syncHostRelationships();
     // Acquired on connect, not on the first outcome: assistive tech has to have been observing a
     // live region *before* text arrives for the change to be announced at all, and the first copy
     // can land in the same task this element is appended in.
@@ -381,9 +371,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   }
 
   private cancelFeedbackTimer(): void {
-    const timer = this.copyTimer;
-    this.copyTimer = undefined;
-    if (timer) timer.owner.clearTimeout(timer.handle);
+    this.feedbackTimer.cancel();
   }
 
   private resetFeedback(): void {
@@ -401,7 +389,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   }
 
   private customTrigger(): HTMLElement | undefined {
-    return this.defaultSlot?.assignedElements({ flatten: true }).find(isHtmlElementValue);
+    return this.defaultSlot?.assignedElements({ flatten: true }).find(isHtmlElement);
   }
 
   private activeTrigger(): HTMLElement | undefined {
@@ -493,13 +481,13 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
       typeof (root as Partial<Document | ShadowRoot>).getElementById === 'function'
     ) {
       const source = (root as Document | ShadowRoot).getElementById(id);
-      if (isElementValue(source)) return source;
+      if (isElementNode(source)) return source;
     }
     // A shadow-root-local id wins so duplicate ids cannot unexpectedly cross a component
     // boundary. The mapped `from` contract is nevertheless document-scoped when no local
     // candidate exists, matching ordinary author markup and remaining correct after adoption.
     const documentSource = this.ownerDocument.getElementById(id);
-    return isElementValue(documentSource) ? documentSource : null;
+    return isElementNode(documentSource) ? documentSource : null;
   }
 
   private resolveCopyText(): string {
@@ -544,27 +532,11 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     // each announcement as its own node, so copying twice in a row is read twice instead of the
     // second one being a silent no-op.
     this.sink.announcePolite(this.statusLabel(status));
-    this.cancelFeedbackTimer();
     // A NaN/negative feedbackDuration (a bad attribute, or a stray programmatic assignment) must
-    // not reach setTimeout() unsanitized -- self-heals to the constructed default instead.
+    // not reach setTimeout() unsanitized -- self-heals to the constructed default instead. Any
+    // earlier pending revert is replaced, and a reset, disconnect or adoption cancels this one.
     const duration = finiteDuration(this.feedbackDuration, DEFAULT_FEEDBACK_DURATION, 0);
-    const generation = this.copyGeneration;
-    let handle = 0;
-    handle = owner.setTimeout(() => {
-      const timer = this.copyTimer;
-      if (
-        timer?.owner !== owner ||
-        timer.handle !== handle ||
-        timer.generation !== generation ||
-        generation !== this.copyGeneration ||
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== owner
-      )
-        return;
-      this.copyTimer = undefined;
-      this.setStatus('rest');
-    }, duration);
-    this.copyTimer = { owner, handle, generation };
+    this.feedbackTimer.schedule(duration, () => this.setStatus('rest'));
   }
 
   private reportCopy(outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
@@ -592,7 +564,8 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     }
     if (!owner) return;
     const outcome = await writeClipboardText(owner, text);
-    this.reportCopy(outcome, () => this.isCurrentCopy(generation, owner));
+    // Disabling while the write is in flight drops its outcome, as on the provider path.
+    this.reportCopy(outcome, () => this.isCurrentCopy(generation, owner) && !this.disabled);
   }
 
   private async copyFromProvider(
@@ -652,7 +625,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    * a second call that resolves the exact same element finds nothing new and is a silent no-op.
    */
   private onDefaultSlotChangeFromSlot(slot: HTMLSlotElement): void {
-    const trigger = slot.assignedElements({ flatten: true }).find(isHtmlElementValue);
+    const trigger = slot.assignedElements({ flatten: true }).find(isHtmlElement);
     if (this.triggerCollected && trigger === this.lastObservedTrigger) return;
     this.triggerCollected = true;
     this.lastObservedTrigger = trigger;

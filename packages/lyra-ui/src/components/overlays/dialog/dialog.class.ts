@@ -28,7 +28,8 @@ import {
   type FocusReturnTarget,
 } from '../../../internal/deferred-focus-return.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hasRealContent, hostAriaLabel as authoredHostLabel, nextId } from '../../../internal/a11y.js';
+import { isSlotElement } from '../../../internal/slot-content.js';
 import {
   composedAccessibilityText,
   composedAccessibilityTextResult,
@@ -68,6 +69,7 @@ export type DialogCloseReason =
   | 'escape'
   | 'backdrop'
   | 'close-button'
+  | 'close-action'
   | 'api'
   | 'unmount'
   | (string & Record<never, never>);
@@ -142,8 +144,9 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * over a page default, while keyframes-only overrides retain the dialog's token-derived timing.
  *
  * Accessible naming and visible-title precedence are independent. A host `aria-label` wins by
- * attribute presence, including an explicitly empty value, followed by the text of a direct
- * light-DOM heading. Otherwise the visible title wrapper names the panel.
+ * attribute presence, including an explicitly empty value (a whitespace-only one counts as
+ * absent), followed by a direct light-DOM heading's own non-blank `aria-label` or its text.
+ * Otherwise the visible title wrapper names the panel.
  * Within that wrapper the rich `label` slot wins over the `label` property, which wins over the
  * legacy `heading` property. Explicit accessible-only naming never suppresses that visible title.
  *
@@ -189,6 +192,10 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * dialogs beneath it stay open and untouched until the one on top closes.
  *
  * Removing label safely omits its fallback title. Open dialog and drawer names follow supported name and exclusion attribute changes on direct unslotted headings, while host naming retains precedence; nested and slot-empty headings remain outside automatic discovery.
+ *
+ * A wrapper's forwarding `<slot>` child fills `label`, `header-actions` or `footer` only with what
+ * it actually renders -- its assigned content or its own fallback -- so forwarding an empty slot
+ * adds no empty title, actions or footer row.
  *
  * @customElement lr-dialog
  * @slot - The dialog body.
@@ -347,6 +354,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   constructor() {
     super();
     new GlassScrollLayer(this, '[part~="panel"]', () => this.open);
+    this.addEventListener('slotchange', this.onLightDomSlotChange);
   }
 
   static override styles = [LyraElement.styles, styles, nativeModalCarrierStyles];
@@ -431,9 +439,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   @property({ reflect: true }) size: LyraSize = 'm';
 
   /** Host-level `aria-label` override for the panel's accessible name — wins by attribute
-   *  presence, including an explicitly empty value, over every other naming source (a slotted
-   *  heading, the `label` slot, `heading`, the `label` property) without suppressing visible
-   *  heading chrome. See the class doc for
+   *  presence, including an explicitly empty value (a whitespace-only one counts as absent), over
+   *  every other naming source (a slotted heading, the `label` slot, `heading`, the `label`
+   *  property) without suppressing visible heading chrome. See the class doc for
    *  the full precedence order. Set as a plain `aria-label` attribute on `<lr-dialog>` itself, not
    *  a public JS property. */
   @property({ attribute: 'aria-label' }) private hostAriaLabel: string | null = null;
@@ -506,6 +514,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  the opposite transition (or by a disconnect) never announces a completion that never
    *  happened. */
   private transitionToken = 0;
+  /** Bumped on every connect and disconnect, so a queued removal check acts only for the latest. */
+  private connectionGeneration = 0;
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private readonly openRequest = new ModalOpenRequest();
   private transitionAnimations: Animation[] = [];
@@ -569,15 +579,20 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       // A hydrating first render must reproduce the server markup, which never saw the light DOM;
       // the seed then re-reads the children right after it, so a slotted footer is revealed.
       this.seedFirstRenderState(() => {
-        this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+        this.hasFooterSlot = this.hasNamedSlotContent('footer');
         this.detectLightDomChrome();
       });
     } else if (changed.has('open') && this.open) {
-      this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+      this.hasFooterSlot = this.hasNamedSlotContent('footer');
       this.detectLightDomChrome();
     }
     if (this.open && (changed.has('open') || changed.has('contained'))) {
       this.nativeModal.prepare(this.modalSurface);
+    }
+    // A nonmodal surface promoted to modal while open starts trapping focus now: whatever held
+    // focus outside it at this moment is what the eventual close returns to.
+    if (this.open && !changed.has('open') && changed.has('contained') && this.modalSurface && this.hasUpdated) {
+      this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
     }
     if (changed.has('open')) {
       this.flushPendingScrollLockRelease();
@@ -635,13 +650,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
     }
     if (changed.has('open')) this.armHeadingObserver();
+    const opening = changed.has('open') && this.open && this.isConnected;
+    // The body is measured once the panel is shown: a native modal carrier renders nothing until
+    // it enters the top layer, and initial focus reads the body's resulting tab stop.
+    if (opening && this.modalSurface) this.enterTopLayer();
     this.syncBodyTabIndex();
     this.armBodyOverflowObserver();
-    if (changed.has('open') && this.open && this.isConnected) {
-      if (this.modalSurface) {
-        this.enterTopLayer();
-        this.focusInitial();
-      }
+    if (opening) {
+      if (this.modalSurface) this.focusInitial();
       // Referenced heading names require rendered content; the opening willUpdate still sees
       // the closed panel. Project again after this update without bypassing exclusion checks.
       queueMicrotask(() => {
@@ -650,14 +666,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     }
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
+  private bindDeclarativeActions(): void {
     this.releaseDeclarativeActions?.();
     this.releaseDeclarativeActions = registerDeclarativeOverlay(this, {
       kind: () => this.declarativeKind,
       open: () => void this.show(),
       close: (source) => void this.closeFrom('close-action', source),
     });
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.connectionGeneration++;
+    this.bindDeclarativeActions();
     this.syncFullscreenQuery();
     this.armHeadingObserver();
     this.syncBodyTabIndex();
@@ -718,7 +739,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       // any way other than its own close() (a consumer's own DOM cleanup, a
       // parent re-render that drops it, etc.) never fires
       // `lr-close`, so e.g. confirm()'s returned promise hangs forever.
+      // Only the latest disconnect decides: removing, re-adding and removing again in one turn
+      // queues one check per removal, and the earlier ones must not announce a second hide.
+      const generation = ++this.connectionGeneration;
       queueMicrotask(() => {
+        if (generation !== this.connectionGeneration) return;
         if (!this.isConnected && this.open) {
           // Dialog removal cannot be vetoed because the element is already gone. A mapped drawer,
           // however, promises an always-cancelable hide request; vetoing that request keeps its
@@ -728,6 +753,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
             { source: this },
             { cancelable: this.disconnectHideCancelable },
           );
+          // A detached surface owns nothing in the document meanwhile: release its stack entry and
+          // rendered-state tracking before settling the close or preserving open state for reconnect.
+          this.deactivateOverlay({ restoreFocus: false });
           if (hide.defaultPrevented) {
             this.syncOpenAttribute();
             return;
@@ -743,9 +771,13 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
+    this.releaseDeclarativeActions?.();
+    this.releaseDeclarativeActions = undefined;
+    this.syncFullscreenQuery();
     this.resetHeadingObserver();
     this.resetBodyOverflowObserver();
     if (this.isConnected) {
+      this.bindDeclarativeActions();
       this.armHeadingObserver();
       this.armBodyOverflowObserver();
       this.syncBodyTabIndex();
@@ -755,6 +787,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private headingChanged(): void {
     this.detectLightDomChrome();
     this.syncBodyTabIndex();
+    // A closed dialog observes only its own child list, which a rebuild would restore unchanged.
+    if (!this.open && this.headingObserver.active) return;
     this.resetHeadingObserver();
     this.armHeadingObserver();
   }
@@ -804,10 +838,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private syncBodyTabIndex(): void {
     const body = this.renderRoot?.querySelector<HTMLElement>('[part="body"]');
     if (!body) return;
+    // Only an axis the body can actually scroll counts: `--lr-dialog-body-overflow: hidden` hands
+    // scrolling to slotted content, and a stop there could never scroll anything.
+    const style = this.open ? getComputedStyle(body) : undefined;
+    const scrolls = (value: string | undefined): boolean => value === 'auto' || value === 'scroll';
     const overflowing =
       this.open &&
-      ((body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0) ||
-        (body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0));
+      ((scrolls(style?.overflowY) && body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0) ||
+        (scrolls(style?.overflowX) && body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0));
     const next = overflowing ? 0 : -1;
     if (body.tabIndex !== next) body.tabIndex = next;
   }
@@ -860,7 +898,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   // forwarding-slot chain nested inside the assigned element (see `<lr-switch>`'s equivalent
   // fix), even though the assigned child's own `slot` attribute never changed.
   private onFooterSlotChange = (): void => {
-    this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+    this.hasFooterSlot = this.hasNamedSlotContent('footer');
   };
 
   // Only direct children are scanned -- a heading nested several layers deep
@@ -876,10 +914,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const heading = children.find(
       (el) => el.getAttribute('slot') === null && el.matches(HEADING_SELECTOR),
     ) as HTMLElement | undefined;
+    const headingLabel = heading?.getAttribute('aria-label') ?? '';
     if (!heading || isAccessibilitySubtreeExcluded(heading)) {
       this.headingText = undefined;
-    } else if (heading.hasAttribute('aria-label')) {
-      this.headingText = heading.getAttribute('aria-label') ?? '';
+    } else if (headingLabel.trim()) {
+      // An empty or whitespace-only aria-label names nothing; the heading's other sources apply.
+      this.headingText = headingLabel;
     } else if (heading.hasAttribute('aria-labelledby')) {
       // A reference on the light-DOM heading itself can still be resolved by the composed text
       // helper. For ordinary text, read the heading's children instead: the heading is assigned
@@ -891,9 +931,29 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         ancestorBoundary: heading,
       }).trim() || undefined;
     }
-    this.hasLabelSlot = children.some((el) => el.getAttribute('slot') === 'label');
-    this.hasHeaderActionsSlot = children.some((el) => el.getAttribute('slot') === 'header-actions');
+    this.hasLabelSlot = this.hasNamedSlotContent('label');
+    this.hasHeaderActionsSlot = this.hasNamedSlotContent('header-actions');
   }
+
+  /** Whether a direct child fills the named slot. A forwarding `<slot>` counts only for what it
+   *  actually renders -- its assigned content, or its own fallback while nothing is assigned -- so
+   *  a wrapper forwarding an empty slot renders no empty title, actions or footer row. */
+  private hasNamedSlotContent(name: string): boolean {
+    return Array.from(this.children).some((el) =>
+      el.getAttribute('slot') === name && (!isSlotElement(el) || hasRealContent(el.assignedNodes({ flatten: true }))),
+    );
+  }
+
+  /** Content forwarded through a wrapper's `<slot>` child changes without touching this element's
+   *  own children, and the title and actions slots it may fill are not rendered until it does. The
+   *  forwarding slot's `slotchange` bubbles to this host from the light tree either way. */
+  private onLightDomSlotChange = (event: Event): void => {
+    if ((event.target as Node | null)?.parentNode !== this) return;
+    this.updateBrowserDerivedState(() => {
+      this.hasFooterSlot = this.hasNamedSlotContent('footer');
+      this.detectLightDomChrome();
+    });
+  };
 
   /**
    * Open the dialog. Emits `lr-show` first — a listener calling `preventDefault()` leaves the
@@ -904,13 +964,16 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    * dialog opened from an element that will not be focusable when it closes, such as a menu item.
    * Use a callback to find a replacement at close. This option wins over the `returnFocusTo`
    * property for this opening and writes no ARIA on the target. Passed while already open, it
-   * re-targets the pending close. A later bare `show()` uses the property or the opener.
+   * re-targets the pending close, and an explicit `null` clears it back to the property or the
+   * opener. A later bare `show()` uses the property or the opener.
    */
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (this.openRequest.coalesce(true)) return this.transitionCompletion?.promise ?? Promise.resolve();
     if (this._open) {
-      if (returnFocusTo) {
+      // An explicit `returnFocusTo` re-targets this opening, and an explicit `null` clears it back
+      // to the property or the opener; an omitted option leaves the current target alone.
+      if (options && 'returnFocusTo' in options) {
         this.callReturnFocusTo = returnFocusTo;
         this.overlay?.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
       }
@@ -1218,10 +1281,16 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     // Naming precedence (see class doc): host aria-label, a direct light-DOM heading, then the
     // shadow-owned visible title. Only the final case uses aria-labelledby.
     const suppressHeader = this.withoutHeader || this.noHeader;
+    // `with-label` stands in for the label slot only while its content cannot be read: on the server
+    // and in the hydrating first render, which must reproduce the server's titled header.
     const renderHeading =
-      !suppressHeader && !this.headingText && (this.hasLabelSlot || (isServer && this.withLabel) || (this.label ?? '').length > 0 || !!this.heading);
-    const hasHostName = this.hostAriaLabel !== null;
-    const explicitName = hasHostName ? this.hostAriaLabel : this.headingText;
+      !suppressHeader && !this.headingText &&
+      (this.hasLabelSlot || (this.withLabel && (isServer || this.renderSlotPresence(false))) || (this.label ?? '').length > 0 || !!this.heading);
+    // The reactive attribute mirror reports presence; the shared reading treats a whitespace-only
+    // value as absent while keeping an explicitly empty one.
+    const hostName = this.hostAriaLabel === null ? null : authoredHostLabel(this);
+    const hasHostName = hostName !== null;
+    const explicitName = hasHostName ? hostName : this.headingText;
     const hasExplicitName = hasHostName || Boolean(explicitName);
     const useHeadingForName = !hasExplicitName && renderHeading;
     const showHeader =

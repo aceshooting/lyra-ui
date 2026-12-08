@@ -4,10 +4,10 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import type { LyraBarList } from './bar-list.class.js';
+import type { LyraBarList, LyraBarListItem } from './bar-list.class.js';
 import '../../lr-bar-list.js';
 
-const rows = [
+const rows: readonly LyraBarListItem[] = [
   { key: 'a', label: 'Alpha', value: 10, color: 'rgb(13, 47, 83)', variant: 'danger', markerValue: 3, secondary: 'Three provisional', hint: 'Collected yesterday' },
   { key: 'b', label: 'Beta', value: 8 },
 ];
@@ -269,8 +269,8 @@ it('cancels stale hint loads across mode switch or disconnect and tears down hin
   await Promise.resolve();
   transient.hintMode = 'disclosure';
   await transient.updateComplete;
-  expect(transient.shadowRoot!.querySelector('[role="tooltip"]')).to.equal(null);
-  expect(transient.shadowRoot!.querySelector('[part="hint-trigger"]')).to.not.equal(null);
+  expect(transient.shadowRoot!.querySelector('[role="tooltip"]') === null).to.equal(true);
+  expect(transient.shadowRoot!.querySelector('[part="hint-trigger"]') !== null).to.equal(true);
   transient.remove();
 
   // Adopting a connected bar-list with an open hint tooltip into another document tears down the active hint.

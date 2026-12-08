@@ -22,6 +22,8 @@ export interface PlacedTopic {
   angle: number;
   parentId: string | null;
   hasChildren: boolean;
+  /** Direct children in the topic data, whether or not they are expanded or rendered. */
+  childCount: number;
   /** Always `false` for a leaf (`hasChildren: false`). */
   expanded: boolean;
 }
@@ -56,9 +58,9 @@ export interface DecimatedMindMapLayout {
  * Invalid/duplicate roots drop their subtree; duplicate descendants are omitted from the later
  * parent. Retained ids and labels are never trimmed or rewritten. */
 function normalizeMindMapTopics(
-  topics: readonly LyraTopic[]
+  topics: readonly LyraTopic[],
+  seen = new Set<string>(),
 ): readonly LyraTopic[] {
-  const seen = new Set<string>();
   const normalize = (values: readonly LyraTopic[]): readonly LyraTopic[] => {
     const source = Array.isArray(values) ? values : [];
     const retained: LyraTopic[] = [];
@@ -99,15 +101,8 @@ function labelHalfWidth(label: string): number {
   return (Array.from(label).length * LABEL_CHAR_WIDTH) / 2;
 }
 
-function syntheticHubIdentity(topics: readonly LyraTopic[]): string {
-  const ids = new Set<string>();
-  const collect = (values: readonly LyraTopic[]): void => {
-    for (const topic of values) {
-      ids.add(topic.id);
-      collect(topic.children ?? []);
-    }
-  };
-  collect(topics);
+/** An implicit hub id distinct from every retained topic id. */
+function syntheticHubIdentity(ids: ReadonlySet<string>): string {
   let identity = '__hub__';
   while (ids.has(identity)) identity = `_${identity}`;
   return identity;
@@ -146,7 +141,7 @@ function place(
   const y = cy - r * Math.cos(angle);
   const hasChildren = node.children.length > 0;
   const expanded = hasChildren && opts.isExpanded(node.id, depth);
-  out.push({ id: node.id, label: node.label, depth, x, y, angle, parentId, hasChildren, expanded });
+  out.push({ id: node.id, label: node.label, depth, x, y, angle, parentId, hasChildren, childCount: node.children.length, expanded });
   if (parentId) links.push({ fromId: parentId, toId: node.id });
   if (!hasChildren || !expanded) return;
 
@@ -176,11 +171,14 @@ function place(
 /** @internal Prepare immutable topic identities once; each geometry pass gets fresh expansion counts. */
 export function createMindMapLayout(topics: readonly LyraTopic[]):
 (hubLabel: string, opts: MindMapLayoutOptions) => MindMapLayoutResult {
-  const normalizedTopics = normalizeMindMapTopics(topics);
-  return (hubLabel, opts) => layoutNormalizedMindMap(normalizedTopics, hubLabel, opts);
+  const ids = new Set<string>();
+  const normalizedTopics = normalizeMindMapTopics(topics, ids);
+  // The hub id depends only on the retained ids, so expansion and resize relayouts reuse it.
+  const hubId = normalizedTopics.length > 1 ? syntheticHubIdentity(ids) : '';
+  return (hubLabel, opts) => layoutNormalizedMindMap(normalizedTopics, hubId, hubLabel, opts);
 }
 
-function layoutNormalizedMindMap(normalizedTopics: readonly LyraTopic[], hubLabel: string, opts: MindMapLayoutOptions): MindMapLayoutResult {
+function layoutNormalizedMindMap(normalizedTopics: readonly LyraTopic[], hubId: string, hubLabel: string, opts: MindMapLayoutOptions): MindMapLayoutResult {
   if (normalizedTopics.length === 0)
     return {
       placed: [],
@@ -199,7 +197,7 @@ function layoutNormalizedMindMap(normalizedTopics: readonly LyraTopic[], hubLabe
           children: normalizedTopics[0]!.children ?? [],
         }
       : {
-          id: syntheticHubIdentity(normalizedTopics),
+          id: hubId,
           label: hubLabel,
           children: normalizedTopics,
         };

@@ -4,6 +4,7 @@ import type { LyraRagAnswer } from './rag-answer.class.js';
 import type { LyraSourceCard } from '../source-card/source-card.class.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 
 function assertiveSink(): HTMLElement {
   return document.querySelector<HTMLElement>(
@@ -1043,4 +1044,59 @@ it('announces the first error that arrives after the element was moved', async (
   await el.updateComplete;
   const sink = document.querySelector('[data-lr-live-region="assertive"]')!;
   expect(sink.lastElementChild?.textContent).to.equal('Failure after the move');
+});
+
+describe('runtime assessments, source cards and update settling', () => {
+  it('treats a runtime assessment that is not a record as no assessment', async () => {
+    for (const assessment of [undefined, 'bad', []]) {
+      const el = await fixture<LyraRagAnswer>(html`<lr-rag-answer
+        answer="Answer"
+        .citations=${[{ id: 'c1', sourceId: 'd1' }]}
+        .assessment=${assessment as never}
+      ></lr-rag-answer>`);
+      expect(el.shadowRoot!.querySelectorAll('[part="citations"]').length, String(assessment)).to.equal(1);
+      expect(el.shadowRoot!.querySelectorAll('lr-grounding-summary').length, String(assessment)).to.equal(0);
+    }
+  });
+
+  it('shows the idle empty state when without-sources hides the only content', async () => {
+    const el = await fixture<LyraRagAnswer>(html`<lr-rag-answer without-sources .sources=${[{ id: 'd1', name: 'guide.md' }]}></lr-rag-answer>`);
+    expect(el.shadowRoot!.querySelectorAll('[part="empty"]').length).to.equal(1);
+    expect(el.shadowRoot!.querySelectorAll('[part="sources"]').length).to.equal(0);
+  });
+
+  it('keeps each generated source card with its own source when sources reorder', async () => {
+    const first = { id: 'd1', name: 'guide.md' };
+    const second = { id: 'd2', name: 'spec.md' };
+    const el = await fixture<LyraRagAnswer>(html`<lr-rag-answer answer="Answer" .sources=${[first, second]}></lr-rag-answer>`);
+    const cards = (): LyraSourceCard[] => [...el.shadowRoot!.querySelectorAll<LyraSourceCard>('lr-source-card')];
+    cards()[0]!.setAttribute('data-probe', 'd1');
+    el.sources = [second, first];
+    await el.updateComplete;
+    expect(cards().map((card) => [card.sourceId, card.getAttribute('data-probe')])).to.deep.equal([['d2', null], ['d1', 'd1']]);
+  });
+
+  it('renders data-driven source cards while slot presence is still unresolved', async () => {
+    const el = await fixture<LyraRagAnswer>(html`<lr-rag-answer answer="Answer" .sources=${[{ id: 'd1', name: 'guide.md' }]}></lr-rag-answer>`);
+    // The server render and the hydrating first update cannot see light DOM yet.
+    Object.defineProperty(el, SLOT_PRESENCE_UNRESOLVED, { configurable: true, value: () => true });
+    try {
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('lr-source-card').length).to.equal(1);
+    } finally {
+      delete (el as unknown as Record<symbol, unknown>)[SLOT_PRESENCE_UNRESOLVED];
+    }
+  });
+
+  it('returns the same updateComplete promise while idle', async () => {
+    const el = await fixture<LyraRagAnswer>(html`<lr-rag-answer answer="Answer"></lr-rag-answer>`);
+    expect(el.updateComplete === el.updateComplete).to.equal(true);
+  });
+
+  it('wraps a long unbroken error inside a narrow answer', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px"><lr-rag-answer error-text=${'x'.repeat(300)}></lr-rag-answer></div>`);
+    const error = wrapper.querySelector('lr-rag-answer')!.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(error.scrollWidth).to.be.at.most(error.clientWidth + 1);
+  });
 });

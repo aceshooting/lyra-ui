@@ -1,8 +1,12 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { nextFrame } from '../../../../test/frames.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-ingestion-queue.js';
-import type { IngestionQueueItem, LyraIngestionQueue } from '../../lr-ingestion-queue.js';
+import type { IngestionQueueItem, IngestionQueueSource, LyraIngestionQueue } from '../../lr-ingestion-queue.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 
 // Locale/numbering fixtures intentionally use English fallback text.
@@ -121,5 +125,73 @@ describe('lr-ingestion-queue without-announcements', () => {
     await el.updateComplete;
     await waitUntil(() => sinkTexts('assertive').includes('Loud again'), 'clearing the flag restores the announcement');
     expect(sinkTexts('assertive').includes('Quiet again')).to.equal(false);
+  });
+});
+
+describe('lr-ingestion-queue row and focus boundaries', () => {
+  const rows = (count: number) => Array.from({ length: count }, (_, index) => queued(`v${index}`));
+  const focusedRow = (root: ShadowRoot | null | undefined) => root?.activeElement?.getAttribute('data-ingestion-item') ?? null;
+  const single = (value: IngestionQueueItem): IngestionQueueSource => {
+    const record = { key: value.id, order: 0, value };
+    return { revision: 1, query: async () => ({ total: 1, rows: [record] }), lookup: async () => [record], locate: async () => 0 };
+  };
+
+  it('omits the meta wrapper when only embeddedChunkCount is set', async () => {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue
+      .items=${[{ id: 'e', document: { id: 'e', name: 'Doc' }, stage: 'embedding', embeddedChunkCount: 3 }]}
+    ></lr-ingestion-queue>`);
+    expect(el.shadowRoot!.querySelector('[part="item-meta"]') === null).to.equal(true);
+  });
+
+  it('keeps keyboard focus on the same row action when the list crosses virtualize-at both ways', async () => {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue virtualize-at="2" .items=${rows(2)}></lr-ingestion-queue>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-ingestion-item="v0"][part="retry-button"]')!);
+    el.items = rows(3);
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    await waitUntil(() => focusedRow(list.shadowRoot) === 'v0', 'focus follows the row into the virtual list');
+    el.items = rows(2);
+    await el.updateComplete;
+    await waitUntil(() => focusedRow(el.shadowRoot) === 'v0', 'focus follows the row back into the plain list');
+  });
+
+  it('moves a focused row action to the provider retry when the source fails synchronously', async () => {
+    let broken = false;
+    const provider = single(queued('f'));
+    const source = { ...provider, get revision() { if (broken) throw new Error('revision unavailable'); return 1; } } as IngestionQueueSource;
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${source}></lr-ingestion-queue>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="retry-button"]') !== null);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!);
+    broken = true;
+    el.requestUpdate();
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'source-retry', 'focus lands on the provider retry');
+  });
+
+  it('shows a nonstring source failure once a blank failed-stage override is replaced', async () => {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue
+      .dataSource=${single({ ...queued('n'), error: {} as string })} .strings=${{ ingestionStageFailed: '' }}
+    ></lr-ingestion-queue>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="item"]') !== null);
+    expect(el.shadowRoot!.querySelector('[part="item-error"]') === null).to.equal(true);
+    el.strings = { ingestionStageFailed: 'Ingestion failed' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="item-error"]')?.textContent).to.equal('Ingestion failed');
+  });
+
+  it('fits its allocation and keeps the shared action transition, flattened under reduced motion', async () => {
+    await setReducedMotion('no-preference');
+    try {
+      const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .items=${[queued('t')]}></lr-ingestion-queue>`);
+      const host = getComputedStyle(el);
+      expect([host.minInlineSize, host.maxInlineSize]).to.deep.equal(['0px', '100%']);
+      const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+      expect(getComputedStyle(retry).transitionProperty).to.equal('background-color, color, border-color');
+      await setReducedMotion('reduce');
+      await nextFrame();
+      const durations = getComputedStyle(retry).transitionDuration.split(',').map((value) => parseFloat(value));
+      expect(durations.every((value) => value < 0.01)).to.equal(true);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
   });
 });

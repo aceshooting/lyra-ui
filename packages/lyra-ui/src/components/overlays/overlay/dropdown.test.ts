@@ -9,6 +9,7 @@ import { LyraDropdown } from './dropdown.class.js';
 import type { LyraDropdownItem } from '../../layout/menu/dropdown-item.class.js';
 import type { LyraMenu } from '../../layout/menu/menu.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse, sendWheel } from '../../../../test/wtr-mouse.js';
+import { focusAfterPointer } from '../../../../test/wtr-focus.js';
 
 function trigger(el: LyraDropdown): HTMLButtonElement {
   return el.querySelector('[slot="trigger"]') as HTMLButtonElement;
@@ -1387,7 +1388,7 @@ it('defers detached slot changes and collects the latest consumer menu on reconn
   replacement.innerHTML = '<lr-menu-item value="replacement">Replacement</lr-menu-item>';
   original.replaceWith(replacement);
   slot.dispatchEvent(new Event('slotchange'));
-  expect(el.getMenu() === original).to.equal(true);
+  expect(el.getMenu() === null).to.equal(true);
   expect(original.dropdownOwner === null).to.equal(true);
   expect(original.dropdownContained).to.equal(false);
   expect(replacement.dropdownOwner === null).to.equal(true);
@@ -1402,6 +1403,45 @@ it('defers detached slot changes and collects the latest consumer menu on reconn
   replacement.querySelector<HTMLElement>('lr-menu-item')!.click();
   expect((await selected as CustomEvent<{ item: HTMLElement }>).detail.item.getAttribute('value')).to.equal('replacement');
   await el.hide();
+});
+
+it('defers a re-entrant reconnect triggered while releasing its consumer menu on disconnect', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div>
+    <lr-dropdown aria-label="Actions">
+      <button slot="trigger">Actions</button>
+      <lr-menu><lr-menu-item value="one">One</lr-menu-item></lr-menu>
+    </lr-dropdown>
+  </div>`);
+  const el = parent.querySelector<LyraDropdown>('lr-dropdown')!;
+  const menu = el.querySelector<LyraMenu>('lr-menu')!;
+  await waitUntil(() => el.getMenu() === menu);
+  await el.updateComplete;
+
+  let reentered = false;
+  let current = menu.dropdownOwner;
+  Object.defineProperty(menu, 'dropdownOwner', {
+    configurable: true,
+    get: () => current,
+    set: (value: LyraMenu['dropdownOwner']) => {
+      current = value;
+      if (value === null && !reentered) {
+        reentered = true;
+        parent.append(el);
+      }
+    },
+  });
+  try {
+    el.remove();
+    await waitUntil(() => el.getMenu() === menu && menu.dropdownOwner === el, 'replayed connect re-adopts the menu');
+    expect(reentered).to.equal(true);
+    expect(menu.dropdownContained).to.equal(true);
+    trigger(el).click();
+    await waitUntil(() => el.open && menu.dropdownOpen, 'trigger interaction survives re-entrant reconnect');
+    await el.hide();
+  } finally {
+    Reflect.deleteProperty(menu, 'dropdownOwner');
+    menu.dropdownOwner = current;
+  }
 });
 
 it('leaves modified, composing, and consumed trigger arrows to their owner', async () => {
@@ -1438,4 +1478,133 @@ it('keeps menu trigger ARIA under the popover-only hover-card keyword and opens 
   expect(el.open).to.be.true;
   expect(button.getAttribute('aria-expanded')).to.equal('true');
   await resetMouse();
+});
+
+it('keeps the flush distance default for a blank or removed distance attribute', async () => {
+  const el = await basic();
+  el.setAttribute('distance', '');
+  expect(el.distance).to.equal(0);
+  el.setAttribute('distance', '4');
+  expect(el.distance).to.equal(4);
+  el.removeAttribute('distance');
+  expect(el.distance).to.equal(0);
+});
+
+it('leaves focus on an authored autofocus control instead of the active item on click open', async () => {
+  const el = (await fixture(html`
+    <lr-dropdown style="--show-duration:0ms;--hide-duration:0ms">
+      <button slot="trigger">Actions</button>
+      <lr-menu>
+        <input slot="header" aria-label="Filter actions" autofocus />
+        <lr-dropdown-item value="rename">Rename</lr-dropdown-item>
+      </lr-menu>
+    </lr-dropdown>
+  `)) as LyraDropdown;
+  const filter = el.querySelector('input')!;
+  await focusAfterPointer(trigger(el));
+  const shown = oneEvent(el, 'lr-after-show');
+  trigger(el).click();
+  await shown;
+  await waitUntil(() => document.activeElement === filter, 'the autofocus control lost focus to the menu item');
+  await nextFrame();
+  expect(document.activeElement?.localName).to.equal('input');
+  await el.hide({ focusTrigger: false });
+});
+
+it('focuses a for, forElement, or wrapped trigger control from focusOnTrigger()', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <button id="dropdown-focus-owner">Owner</button>
+      <button id="dropdown-element-owner">Element owner</button>
+      <lr-dropdown for="dropdown-focus-owner"><lr-dropdown-item>One</lr-dropdown-item></lr-dropdown>
+      <lr-dropdown><div slot="trigger"><button id="dropdown-wrapped">Wrapped</button></div><lr-dropdown-item>One</lr-dropdown-item></lr-dropdown>
+    </div>
+  `);
+  const [external, wrapped] = Array.from(wrapper.querySelectorAll('lr-dropdown'));
+  await external!.updateComplete;
+  external!.focusOnTrigger();
+  expect(document.activeElement?.id).to.equal('dropdown-focus-owner');
+  external!.forElement = wrapper.querySelector<HTMLButtonElement>('#dropdown-element-owner');
+  await external!.updateComplete;
+  external!.focusOnTrigger();
+  expect(document.activeElement?.id).to.equal('dropdown-element-owner');
+  await wrapped!.updateComplete;
+  wrapped!.focusOnTrigger();
+  expect(document.activeElement?.id).to.equal('dropdown-wrapped');
+});
+
+describe('default arrow geometry', () => {
+  for (const placement of ['top', 'bottom', 'left', 'right'] as const) {
+    it(`lets the default arrow tip touch, not cover, the trigger on the ${placement}`, async () => {
+      const el = (await fixture(html`
+        <lr-dropdown placement=${placement}
+          style="position: fixed; left: 300px; top: 260px; --show-duration: 0ms; --hide-duration: 0ms">
+          <button slot="trigger">Actions</button>
+          <lr-dropdown-item value="one">One</lr-dropdown-item>
+        </lr-dropdown>
+      `)) as LyraDropdown;
+      expect(el.distance).to.equal(0);
+      const popup = el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+      const arrow = el.shadowRoot!.querySelector<HTMLElement>('[part~="arrow"]')!;
+      try {
+        await el.show();
+        await waitUntil(() => !popup.hasAttribute('data-hidden'), 'the popup was never placed');
+        await waitUntil(() => (arrow.getAttribute('part') ?? '').split(' ').includes(`arrow-${placement}`));
+        const button = trigger(el).getBoundingClientRect();
+        const tip = arrow.getBoundingClientRect();
+        // Positive when the tip stops short of the trigger edge, negative when it covers it.
+        const gap = {
+          bottom: tip.top - button.bottom,
+          top: button.top - tip.bottom,
+          left: button.left - tip.right,
+          right: tip.left - button.right,
+        }[placement];
+        expect(gap, `arrow tip to trigger edge on the ${placement}`).to.be.at.least(-1);
+        expect(gap, `arrow tip to trigger edge on the ${placement}`).to.be.at.most(1);
+      } finally {
+        await el.hide({ focusTrigger: false });
+      }
+    });
+  }
+
+  it('lets the default arrow tip touch the trigger inside zoomed content', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="zoom: 2; inline-size: 200px; block-size: 120px">
+        <lr-dropdown style="--show-duration: 0ms; --hide-duration: 0ms">
+          <button slot="trigger" style="margin: 10px">Actions</button>
+          <lr-dropdown-item value="one">One</lr-dropdown-item>
+        </lr-dropdown>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-dropdown') as LyraDropdown;
+    const popup = el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[part~="arrow"]')!;
+    try {
+      await el.show();
+      await waitUntil(() => !popup.hasAttribute('data-hidden') && popup.style.left !== '', 'the popup was never placed');
+      await waitUntil(
+        () => Math.abs(arrow.getBoundingClientRect().top - trigger(el).getBoundingClientRect().bottom) <= 1,
+        'the zoomed arrow tip does not meet the trigger edge',
+      );
+    } finally {
+      await el.hide({ focusTrigger: false });
+    }
+  });
+
+  it('keeps the panel flush against the trigger without an arrow', async () => {
+    const el = (await fixture(html`
+      <lr-dropdown without-arrow style="position: fixed; left: 300px; top: 260px; --show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger">Actions</button>
+        <lr-dropdown-item value="one">One</lr-dropdown-item>
+      </lr-dropdown>
+    `)) as LyraDropdown;
+    const popup = el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+    try {
+      await el.show();
+      await waitUntil(() => !popup.hasAttribute('data-hidden'), 'the popup was never placed');
+      expect(popup.getBoundingClientRect().top - trigger(el).getBoundingClientRect().bottom).to.be.closeTo(0, 1);
+    } finally {
+      await el.hide({ focusTrigger: false });
+    }
+  });
 });

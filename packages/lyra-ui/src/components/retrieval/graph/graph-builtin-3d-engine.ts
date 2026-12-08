@@ -1,5 +1,5 @@
 import { finiteRange } from '../../../internal/numbers.js';
-import { graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
+import { admittedLinkDash, graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
 import { SpatialHitIndex, SpatialProjectionWorkspace, projectSpatialScene, type SpatialHit, type SpatialProjectedNode, type SpatialScene, type SpatialSegment, type SpatialViewport, type SpatialWorldNode } from './graph-spatial.js';
 
 const EMPTY_DASH = { values: [] as number[], key: '' };
@@ -114,6 +114,8 @@ export class GraphBuiltin3dEngine {
     ctx.save();
     ctx.font = `${paint.fontSize}px ${paint.font}`;
     ctx.textBaseline = 'middle';
+    // Label coordinates and cull boxes are physical: 'start' would mirror under an inherited RTL.
+    ctx.textAlign = 'left';
     const selectedNodes = selectedIds(frame.selectedNodeIds), selectedEdges = selectedIds(frame.selectedEdgeIds);
     const dimmedNodes = selectedIds(frame.dimmedNodeIds), dimmedEdges = selectedIds(frame.dimmedEdgeIds);
     const zoom = frame.fittedDistance / frame.camera.distance;
@@ -168,7 +170,8 @@ export class GraphBuiltin3dEngine {
         // Repeated translucent strokes accumulate coverage, so only opaque runs may share a path.
         const opaque = alpha === 1 && (/^rgb\([\d.,\s]+\)$/.test(color) || /^#[\da-f]{6}$/i.test(color));
         if (!entry.edge.directed && !labeled && width > 0 && opaque) {
-          const style = `${color}|${width + (selected ? 2 : 0)}|${alpha}|${dash.key}|${entry.offset}`;
+          // A solid stroke ignores its dash offset, so its curve segments share one path.
+          const style = `${color}|${width + (selected ? 2 : 0)}|${alpha}|${dash.key}|${dash.key === '' ? 0 : entry.offset}`;
           if (strokeStyle !== style) {
             flushStroke(); ctx.beginPath(); strokeStyle = style;
             ctx.strokeStyle = color; ctx.lineWidth = width + (selected ? 2 : 0);
@@ -209,9 +212,8 @@ export class GraphBuiltin3dEngine {
     if (dangling) return DANGLING_DASH;
     const cached = this.edgeDashes.get(edge);
     if (cached) return cached;
-    const dash = edge.dash;
-    const result = Array.isArray(dash) && dash.length > 0 && dash.length <= 32 && dash.every(value => Number.isFinite(value) && value >= 0)
-      ? { values: [...dash], key: dash.join(',') } : EMPTY_DASH;
+    const dash = admittedLinkDash(edge.dash, 32);
+    const result = dash ? { values: [...dash], key: dash.join(',') } : EMPTY_DASH;
     if (Object.isFrozen(edge)) this.edgeDashes.set(edge, result);
     return result;
   }

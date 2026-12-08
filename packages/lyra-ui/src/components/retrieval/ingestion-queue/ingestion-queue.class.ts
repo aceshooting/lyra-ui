@@ -10,15 +10,15 @@ import { repeat } from 'lit/directives/repeat.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
+import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 import { projectIngestionPresentation, ingestionActionKey, type IngestionPresentationProjection,
   type IngestionQueueAction, type IngestionQueueStagePresentation, type IngestionItemActionEventDetail } from './ingestion-queue-presentation.js';
 export type { IngestionQueueAction, IngestionQueueStagePresentation, IngestionItemActionEventDetail } from './ingestion-queue-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import {
-  firstByRetrievalIdentity,
   isNonBlankIdentity,
   isRecord,
 } from '../retrieval-identity.js';
@@ -28,8 +28,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
-import { SourcePageController, type SourcePageState } from '../../../internal/source-page-controller.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { readOwnSourceField, SourcePageController, type SourcePageState } from '../../../internal/source-page-controller.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import {
@@ -254,7 +253,7 @@ const DEFAULT_VIRTUALIZE_AT = 100;
  * @csspart item-stage - The row's `<lr-badge>` showing the localized stage label; its `variant`
  *   tracks `stage`.
  * @csspart item-progress - The row's `<lr-progress-bar>`, only rendered for an active (uploading
- *   through indexing) stage.
+ *   through indexing) stage, or a `stage="custom"` row whose `customStage.showProgress` is true.
  * @csspart item-meta - Wrapper around the chunk-count/embedding-status/attempt-count text.
  * @csspart item-chunk-count - The chunk count, only rendered once `chunkCount` is set.
  * @csspart item-embedding-status - The "N of M chunks embedded" text, only rendered once both
@@ -370,18 +369,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   private projectSourceItem(record: LyraSourceRecord<unknown>, isCurrent: () => boolean): LyraSourceRecord<IngestionQueueItem> {
     const assertCurrent = (): void => { if (!isCurrent()) throw new TypeError('Obsolete source record'); };
-    const descriptorOf = (target: object, key: PropertyKey) => {
-      assertCurrent();
-      const descriptor = getOwnDataDescriptor(target, key);
-      assertCurrent();
-      return descriptor;
-    };
     assertCurrent();
     const field = (value: unknown, key: string): unknown => {
       if (!isRecord(value)) throw new TypeError('Invalid source item');
-      const descriptor = descriptorOf(value, key);
-      if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('Invalid source field');
-      return descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+      return readOwnSourceField(value, key, isCurrent);
     };
     let units = 0;
     const text = (value: unknown, required = false): string | undefined => {
@@ -526,17 +517,14 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   private sourceStatusInitialized = false;
   private previousSourceStatus = '';
-  private childRegistration?: Promise<unknown>;
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('ingestion-queue', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'ingestion-queue');
     this.restoreActionFocus();
     if (this.sourceMode) {
       const status = this.sourceFailed ? this.localize('tableLoadFailed')
@@ -571,12 +559,14 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   private normalizeItems(value: unknown): IngestionQueueItem[] {
     const rows: IngestionQueueItem[] = [];
+    // The first admitted row for an id wins, so a later duplicate is skipped before its projection.
+    const admitted = new Set<string>();
     for (const valueItem of Array.isArray(value) ? value : []) {
       try {
         if (!isRecord(valueItem)) continue;
         const id = readOwnDataValue(valueItem, 'id');
         const source = readOwnDataValue(valueItem, 'document');
-        if (!isNonBlankIdentity(id) || !isRecord(source)) continue;
+        if (!isNonBlankIdentity(id) || admitted.has(id) || !isRecord(source)) continue;
         const documentId = readOwnDataValue(source, 'id');
         const name = readOwnDataValue(source, 'name');
         if (!isNonBlankIdentity(documentId) || typeof name !== 'string') continue;
@@ -594,9 +584,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         this.presentations.set(row, presentation);
         if (error != null && typeof error !== 'string') this.fallbackFailureItems.add(row);
         rows.push(row);
+        admitted.add(id);
       } catch { continue; }
     }
-    return firstByRetrievalIdentity(rows, item => item.id);
+    return rows;
   }
 
   // Memoizes the normalized view for as long as neither input actually changed.
@@ -737,10 +728,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     }
   }
 
-  private chunkCountText(count: number): string {
+  private chunkCountText(count: number, number: Intl.NumberFormat): string {
     const safeCount = finiteCount(count);
     return this.localize('ingestionChunkCount', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(safeCount),
+      count: number.format(safeCount),
       pluralCount: safeCount,
     });
   }
@@ -762,9 +753,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   private rowActions(item: IngestionQueueItem): readonly IngestionQueueAction[] {
     const stage = this.itemStage(item);
     if (stage === 'unknown') return NO_ACTIONS;
-    const actions = item.actions ?? (stage === 'failed' ? DEFAULT_RETRY_ACTIONS
-      : CANCELABLE_STAGES.includes(stage) ? DEFAULT_CANCEL_ACTIONS : NO_ACTIONS);
-    return actions.filter(action => action.type === 'custom' ||
+    // The frozen stage-derived defaults are already eligible for their stage.
+    if (item.actions === undefined) return stage === 'failed' ? DEFAULT_RETRY_ACTIONS
+      : CANCELABLE_STAGES.includes(stage) ? DEFAULT_CANCEL_ACTIONS : NO_ACTIONS;
+    return item.actions.filter(action => action.type === 'custom' ||
       (action.type === 'retry' ? stage === 'failed' : CANCELABLE_STAGES.includes(stage)));
   }
 
@@ -795,7 +787,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const key = active.getAttribute('data-ingestion-action')!;
     const rows = this.currentRows();
     const current = rows.find(row => row.id === itemId);
-    if (current && this.rowActions(current).some(action => ingestionActionKey(action) === key && !action.disabled)) return;
+    // Crossing virtualize-at swaps the plain list for the virtual list (or back) and replaces the
+    // focused button even when its row and action survive.
+    const surfaceSwaps = (rows.length > this.effectiveVirtualizeAt) !== (this.renderRoot.querySelector(tag('virtual-list')) !== null);
+    if (current && !surfaceSwaps && this.rowActions(current).some(action => ingestionActionKey(action) === key && !action.disabled)) return;
     const snapshot = captureComposedFocusRepair(this, active as HTMLElement);
     if (!snapshot) return;
     const siblings = rendered.filter(button => button.getAttribute('data-ingestion-item') === itemId);
@@ -812,7 +807,16 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const generation = this.focusRepairGeneration;
     void this.updateComplete.then(async () => {
       const virtual = this.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(tag('virtual-list'));
-      if (virtual) await virtual.updateComplete;
+      // A newly mounted virtual list renders its rows once it has measured its viewport, so a
+      // surviving row gets a few frames to appear before focus falls back to a neighbor.
+      for (let frame = 0; virtual && frame < 4; frame++) {
+        await virtual.updateComplete;
+        if (!this.isConnected || generation !== this.focusRepairGeneration) return;
+        const row = this.currentRows().find(candidate => candidate.id === pending.itemId);
+        if (!row || !this.rowActions(row).some(action => !action.disabled) ||
+          this.renderedActionButtons().some(button => button.getAttribute('data-ingestion-item') === pending.itemId)) break;
+        await afterFrameOrHidden(this.ownerDocument);
+      }
       if (!this.isConnected || generation !== this.focusRepairGeneration) return;
       const available = this.renderedActionButtons().filter(button => !button.disabled);
       const sameRow = available.filter(button => button.getAttribute('data-ingestion-item') === pending.itemId);
@@ -822,7 +826,8 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       const nearby = available.filter(button => button.getAttribute('data-ingestion-item') === nearId);
       const list = this.renderRoot.querySelector<HTMLElement>('[part="list"]');
       const virtualBase = virtual?.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-      applyComposedFocusRepair(pending.snapshot, [target, ...sameRow, ...nearby, virtualBase, list]);
+      const sourceRetry = this.renderRoot.querySelector<HTMLElement>('[part="source-retry"]');
+      applyComposedFocusRepair(pending.snapshot, [target, ...sameRow, ...nearby, virtualBase, list, sourceRetry]);
     });
   }
 
@@ -838,11 +843,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       >${custom ? nothing : action.type === 'retry' ? retryIcon() : closeIcon()}<span>${label}</span></button>`;
   }
 
-  private renderActionLimit(item: IngestionQueueItem, name: string): TemplateResult | typeof nothing {
+  private renderActionLimit(item: IngestionQueueItem, name: string, number: Intl.NumberFormat): TemplateResult | typeof nothing {
     const limit = this.presentations.get(item)?.actionLimit;
     if (!limit) return nothing;
     devWarnOnce(`lyra-ingestion-action-limit:${this.localName}`, `<${this.localName}>: a row retained ${limit.retained} of ${limit.source} actions; only the first 32 action positions are inspected.`);
-    const number = getNumberFormat(this.effectiveLocale);
     return html`<p part="item-action-limit" role="note">${this.localize('ingestionQueueActionLimit', undefined,
       { count: number.format(limit.retained), total: number.format(limit.source), label: name })}</p>`;
   }
@@ -859,10 +863,13 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const showProgress = stage === 'custom' ? item.customStage!.showProgress === true : ACTIVE_STAGES.includes(stage as IngestionStage);
     const actions = this.rowActions(item);
     const attempts = this.normalizedAttempts(item);
-    const hasMeta =
-      item.chunkCount !== undefined ||
-      item.embeddedChunkCount !== undefined ||
-      attempts > 0;
+    const number = getNumberFormat(this.effectiveLocale);
+    // The embedding status needs chunkCount too, so embeddedChunkCount alone renders no meta text.
+    const hasMeta = item.chunkCount !== undefined || attempts > 0;
+    // A nonstring failure detail resolves its localized fallback at render time, so a strings
+    // change reaches rows whose projection is retained.
+    const errorText = stage !== 'failed' ? ''
+      : this.fallbackFailureItems.has(item) ? this.localize('ingestionStageFailed') : item.error ?? '';
     const indeterminate =
       item.progress === undefined || !Number.isFinite(item.progress);
 
@@ -897,40 +904,32 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
           ? html`<div part="item-meta">
               ${item.chunkCount !== undefined
                 ? html`<span part="item-chunk-count"
-                    >${this.chunkCountText(item.chunkCount)}</span
+                    >${this.chunkCountText(item.chunkCount, number)}</span
                   >`
                 : nothing}
               ${item.chunkCount !== undefined &&
               item.embeddedChunkCount !== undefined
                 ? html`<span part="item-embedding-status"
                     >${this.localize('ingestionEmbeddedOfTotal', undefined, {
-                      embedded: getNumberFormat(this.effectiveLocale).format(
-                        finiteCount(item.embeddedChunkCount)
-                      ),
-                      total: getNumberFormat(this.effectiveLocale).format(
-                        finiteCount(item.chunkCount)
-                      ),
+                      embedded: number.format(finiteCount(item.embeddedChunkCount)),
+                      total: number.format(finiteCount(item.chunkCount)),
                     })}</span
                   >`
                 : nothing}
               ${attempts > 0
                 ? html`<span part="item-attempts"
                     >${this.localize('ingestionAttemptCount', undefined, {
-                      count: getNumberFormat(this.effectiveLocale).format(
-                        attempts
-                      ),
+                      count: number.format(attempts),
                     })}</span
                   >`
                 : nothing}
             </div>`
           : nothing}
-        ${stage === 'failed' && item.error
-          ? html`<p part="item-error">${this.fallbackFailureItems.has(item) ? this.localize('ingestionStageFailed') : item.error}</p>`
-          : nothing}
+        ${errorText ? html`<p part="item-error">${errorText}</p>` : nothing}
         ${actions.length
           ? html`<div part="item-actions">${repeat(actions, ingestionActionKey, action => this.renderRowAction(item, action, name))}</div>`
           : nothing}
-        ${this.renderActionLimit(item, name)}
+        ${this.renderActionLimit(item, name, number)}
       </div>
     `;
   };

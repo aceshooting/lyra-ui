@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-dataset-viewer.js';
 import type { LyraDatasetViewer } from '../../lr-dataset-viewer.js';
 
@@ -82,4 +83,88 @@ it('leaves the frame as the only edge below the last row while earlier rows keep
   // Rows settle after their first measurement; the frame then hugs the last row.
   const frame = parseFloat(getComputedStyle(base).borderBottomWidth);
   await waitUntil(() => base.getBoundingClientRect().bottom - last!.getBoundingClientRect().bottom <= frame + 0.5, 'the frame did not close on the last row');
+});
+
+describe('lr-dataset-viewer input precedence, replay and untrusted headers', () => {
+  function pendingFetch(): { settle(url: string, outcome: string | Error): void; started(url: string): boolean; restore(): void } {
+    const original = window.fetch;
+    const pending = new Map<string, { resolve(response: Response): void; reject(reason: unknown): void }>();
+    window.fetch = ((input: RequestInfo | URL) => new Promise<Response>((resolve, reject) => {
+      pending.set(new URL(String(input), location.href).pathname, { resolve, reject });
+    })) as typeof window.fetch;
+    return {
+      settle(url, outcome) {
+        const entry = pending.get(url)!;
+        if (outcome instanceof Error) entry.reject(outcome);
+        else entry.resolve(new Response(outcome));
+      },
+      started: (url) => pending.has(url),
+      restore: () => { window.fetch = original; },
+    };
+  }
+  const cellTexts = (el: LyraDatasetViewer): string[] => {
+    const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+    return [...list.shadowRoot!.querySelectorAll('[part~="cell"]')].map((cell) => cell.textContent?.trim() ?? '');
+  };
+
+  it('never reads inherited members through header names', async () => {
+    const proto = `data:text/csv,${encodeURIComponent('id,toString,__proto__,constructor\n1\n2,b,c,d')}`;
+    const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer src=${proto}></lr-dataset-viewer>`);
+    await waitUntil(() => !!el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part~="cell"]'));
+    expect(await el.search('native code')).to.equal(0);
+    expect(await el.search('object')).to.equal(0);
+    expect(cellTexts(el).filter((text) => /function|object/.test(text))).to.deep.equal([]);
+  });
+
+  it('keeps keyboard focus on the scroll body across updates and draws an inset ring', async () => {
+    const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer max-height="160px" src=${source}></lr-dataset-viewer>`);
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.getAttribute('tabindex') === '0');
+    await focusByKeyboard(body);
+    el.name = 'Renamed';
+    await el.updateComplete;
+    el.highlights = [{ id: 'h', anchor: { kind: 'cell-range', range: 'A2' } }];
+    await el.updateComplete;
+    const style = getComputedStyle(body);
+    expect([el.shadowRoot!.activeElement === body, body.getAttribute('tabindex'), style.outlineStyle !== 'none', parseFloat(style.outlineOffset) < 0])
+      .to.deep.equal([true, '0', true, true]);
+  });
+
+  it('replays a pending search against the rendered table so a header match reveals its column', async () => {
+    const network = pendingFetch();
+    const wide = [Array.from({ length: 60 }, (_, col) => (col === 50 ? 'needle' : `c${col}`)).join(','), Array.from({ length: 60 }, (_, col) => `v${col}`).join(',')].join('\n');
+    try {
+      const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer src="/wide.csv"></lr-dataset-viewer>`);
+      await waitUntil(() => network.started('/wide.csv'));
+      expect(await el.search('needle')).to.equal(0);
+      network.settle('/wide.csv', wide);
+      const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      await waitUntil(() => body.scrollLeft > 0, 'the header match column was never revealed');
+    } finally { network.restore(); }
+  });
+
+  it('retires an in-flight src fetch as soon as a table is assigned and then never reloads for src', async () => {
+    const network = pendingFetch();
+    try {
+      const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer src="/slow.csv"></lr-dataset-viewer>`);
+      await waitUntil(() => network.started('/slow.csv'));
+      const errors: unknown[] = [];
+      el.addEventListener('lr-render-error', (event) => errors.push(event));
+      el.table = { fields: ['Name'], rows: [{ Name: 'Ada' }, { Name: 'Grace' }] };
+      network.settle('/slow.csv', new TypeError('stale failure'));
+      await waitUntil(() => el.shadowRoot!.querySelector('[role="columnheader"]')?.textContent?.trim() === 'Name');
+      const events: string[] = [];
+      el.addEventListener('lr-load', () => events.push('lr-load'));
+      el.src = '/ignored.csv';
+      await el.updateComplete;
+      await el.updateComplete;
+      expect([errors.length, network.started('/ignored.csv'), ...events]).to.deep.equal([0, false]);
+    } finally { network.restore(); }
+  });
+
+  it('rounds the page-mode sticky header with the viewer radius token', async () => {
+    const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer scroll-mode="page" style="--lr-dataset-viewer-radius: 0px" src=${source}></lr-dataset-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="header-row"]') !== null);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="header-row"]')!).borderTopLeftRadius).to.equal('0px');
+  });
 });

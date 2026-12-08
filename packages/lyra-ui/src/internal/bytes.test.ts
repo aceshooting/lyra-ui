@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
   byteFormat,
   byteUnitIndex,
+  formatByteAmount,
   formatByteSize,
   formatFileSize,
   safeByteUnitStep,
@@ -39,6 +40,29 @@ describe('byte unit ladder', () => {
     expect([hostile.options.unit, hostile.options.unitDisplay, hostile.options.maximumFractionDigits])
       .to.deep.equal(['byte', 'short', 1]);
     expect(byteFormat(1, 'byte', 'narrow', 1000, 40).options.maximumFractionDigits).to.equal(10);
+  });
+
+  it('keeps a huge amount on its own rung when the rounding product overflows', () => {
+    const huge = byteFormat(1e305, 'byte', 'short', 1e308, 5);
+    expect([huge.index, huge.amount]).to.deep.equal([0, 1e305]);
+  });
+});
+
+describe('formatByteAmount rates', () => {
+  const rate = (value: number, locale: string, per: 'second' | 'minute' | 'hour' = 'second', unit: 'byte' | 'bit' = 'byte') => {
+    const result = byteFormat(value, unit, 'short', 1000, 1, per);
+    return formatByteAmount(locale, result.amount, result).replace(/\s/gu, ' ');
+  };
+
+  it('words the short base rate with the symbol its kilo rate abbreviates to', () => {
+    expect([rate(20, 'en'), rate(1500, 'en')]).to.deep.equal(['20 B/s', '1.5 kB/s']);
+    expect(rate(20, 'en', 'minute')).to.equal('20 B/min');
+    expect(rate(20, 'de')).to.equal('20 B/s');
+    // A bit rung or a locale whose kilo rung is a word keeps Intl's own compound wording.
+    const intl = (locale: string, unit: string) =>
+      new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }).format(20).replace(/\s/gu, ' ');
+    expect(rate(20, 'en', 'second', 'bit')).to.equal(intl('en', 'bit-per-second'));
+    expect(rate(20, 'ar')).to.equal(intl('ar', 'byte-per-second'));
   });
 });
 

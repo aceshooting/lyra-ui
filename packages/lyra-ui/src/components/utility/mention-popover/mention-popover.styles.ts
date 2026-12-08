@@ -6,7 +6,7 @@ import {
   overlaySurface,
   overlaySurfaceControlEdge,
 } from '../../../internal/overlay-surface.styles.js';
-import { activeFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -89,6 +89,11 @@ export const styles = css`
   [part='option']:where(:not([aria-disabled='true'])):active {
     background: ${activeFill('var(--lr-mention-popover-option-active-bg, var(--lr-color-brand-quiet))')};
   }
+  /* Real focus lands on the active option (or the emptied listbox) during a textarea session. */
+  [part='option']:focus-visible,
+  [part='listbox']:focus-visible {
+    ${focusRing}
+  }
   [part='option'][aria-selected='true'] {
     color: var(--lr-mention-popover-option-active-color, var(--lr-color-brand));
   }
@@ -136,6 +141,14 @@ export const styles = css`
   }
 
   [part='empty'] {
+    padding: var(--lr-space-s) var(--lr-space-m);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-md-sm);
+    overflow-wrap: anywhere;
+  }
+
+  [part='limit'] {
+    margin: 0;
     padding: var(--lr-space-s) var(--lr-space-m);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);

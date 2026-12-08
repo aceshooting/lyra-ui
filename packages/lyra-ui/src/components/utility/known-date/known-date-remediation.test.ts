@@ -137,3 +137,49 @@ for (const mode of ['own', 'fieldset'] as const) {
     });
   }
 }
+
+describe('lr-known-date validity presentation, composition and lifecycle boundaries', () => {
+  it('keeps data-invalid aligned with custom validity and disablement once touched', async () => {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date></lr-known-date>`);
+    el.setCustomValidity('Taken');
+    el.addEventListener('invalid', (event) => event.preventDefault());
+    el.reportValidity();
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+    el.setCustomValidity('');
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('emits one input event for a composition commit followed by its trailing native input', async () => {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date></lr-known-date>`);
+    const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-field="year"]')!;
+    let inputs = 0;
+    el.addEventListener('input', () => (inputs += 1));
+    field.value = '19';
+    field.dispatchEvent(new CompositionEvent('compositionend', { data: '19' }));
+    field.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', data: '19' }));
+    expect(inputs).to.equal(1);
+    field.value = '199';
+    field.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '9' }));
+    expect(inputs).to.equal(2);
+  });
+
+  it('does not focus a field when an ancestor fieldset is disabled in the same turn', async () => {
+    const form = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-known-date></lr-known-date></fieldset>`);
+    const el = form.querySelector<LyraKnownDate>('lr-known-date')!;
+    form.disabled = true;
+    el.focus();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('contains a revoked parts object without changing the current fields', async () => {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date></lr-known-date>`);
+    el.parts = { day: '3', month: '4', year: '2001' };
+    expect(el.value).to.equal('2001-04-03');
+    const revoked = Proxy.revocable({ day: '1', month: '1', year: '2000' }, {});
+    revoked.revoke();
+    el.parts = revoked.proxy;
+    expect(el.value).to.equal('2001-04-03');
+  });
+});

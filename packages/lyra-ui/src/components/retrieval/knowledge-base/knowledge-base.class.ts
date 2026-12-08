@@ -1,10 +1,10 @@
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { SourcePageController } from '../../../internal/source-page-controller.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { readOwnSourceField, SourcePageController } from '../../../internal/source-page-controller.js';
+import { sourceCount } from '../../../internal/source-request-controller.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, getCollectionDateTime } from '../../../internal/collection-snapshot.js';
 import {
   html,
   nothing,
@@ -81,7 +81,8 @@ export interface KnowledgeSource {
   permission?: KnowledgeSourcePermission;
   documentCount?: number;
   /** A `Date` or an ISO-8601 string, matching `LyraChatThread`/`ChatMessage`'s own `Date | string`
-   *  timestamp convention elsewhere in this library. Omitted/unparseable renders as "never synced". */
+   *  timestamp convention elsewhere in this library. Omitted, unparseable or any other runtime value
+   *  (`null`, a number, a boolean) renders as "never synced". */
   lastSyncedAt?: Date | string;
   /** Shown only while `syncStatus` is `'error'`. Caller-supplied data, not routed through
    *  `localize()`. */
@@ -102,20 +103,8 @@ export interface KnowledgeBaseSourceSummary {
 }
 export type KnowledgeBaseSource = LyraPageSource<KnowledgeSource, KnowledgeBaseSourceQuery, KnowledgeBaseSourceSummary>;
 
-function sourceField(value: unknown, key: string, current: () => boolean, required = false): unknown {
-  if (!current()) throw new Error('Source record revoked');
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid source value');
-  const descriptor = getOwnDataDescriptor(value, key);
-  if (!current()) throw new Error('Source record revoked');
-  if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR || (required && descriptor === MISSING_OWN_DATA_DESCRIPTOR)) throw new TypeError('Invalid source field');
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-}
-function sourceCount(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new TypeError('Invalid source count');
-  return value;
-}
 function projectKnowledgeSource(record: LyraSourceRecord<unknown>, current: () => boolean): KnowledgeSource {
-  const read = (key: string, required = false) => sourceField(record.value, key, current, required);
+  const read = (key: string, required = false) => readOwnSourceField(record.value, key, current, required);
   const id = read('id', true); const name = read('name', true); const type = read('type');
   const syncStatus = read('syncStatus', true); const indexingHealth = read('indexingHealth'); const permission = read('permission');
   const documentCount = read('documentCount'); const timestamp = read('lastSyncedAt'); const errorMessage = read('errorMessage');
@@ -141,8 +130,19 @@ function projectKnowledgeSource(record: LyraSourceRecord<unknown>, current: () =
     indexingHealth: indexingHealth as KnowledgeSourceIndexingHealth | undefined, permission: permission as KnowledgeSourcePermission | undefined,
     documentCount: documentCount as number | undefined, lastSyncedAt, errorMessage: errorMessage as string | undefined });
 }
+/** Synced, syncing and needs-attention counts in one pass; attention may overlap the lifecycle counts. */
+function lifecycleCounts<T>(rows: readonly T[], read: (row: T) => KnowledgeSource): { synced: number; syncing: number; attention: number } {
+  let synced = 0; let syncing = 0; let attention = 0;
+  for (const row of rows) {
+    const source = read(row);
+    if (source.syncStatus === 'synced') synced++;
+    else if (source.syncStatus === 'syncing') syncing++;
+    if (source.syncStatus === 'error' || source.indexingHealth === 'failed' || source.indexingHealth === 'degraded') attention++;
+  }
+  return { synced, syncing, attention };
+}
 function projectKnowledgeSummary(value: unknown, current: () => boolean): KnowledgeBaseSourceSummary {
-  const read = (key: string) => sourceCount(sourceField(value, key, current, true));
+  const read = (key: string) => sourceCount(readOwnSourceField(value, key, current, true));
   return Object.freeze({ total: read('total'), synced: read('synced'), syncing: read('syncing'), attention: read('attention') });
 }
 
@@ -184,6 +184,11 @@ const PERMISSION_VARIANT: Record<KnowledgeSourcePermission, BadgeVariant> = {
   viewer: 'neutral',
   restricted: 'warning',
 };
+
+/** Own-key lookup, so an unrecognized runtime value such as `'toString'` never reaches the prototype. */
+function variantFor<K extends string>(map: Readonly<Record<K, BadgeVariant>>, key: unknown): BadgeVariant | undefined {
+  return typeof key === 'string' && Object.hasOwn(map, key) ? map[key as K] : undefined;
+}
 
 const TABLE_EXPORT_PARTS = [
   'name-cell:name-cell',
@@ -228,12 +233,12 @@ function kebabIcon(): SVGTemplateResult {
   `;
 }
 
-function normalizeTimestamp(
-  value: Date | string | undefined
-): Date | undefined {
-  if (value === undefined) return undefined;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
+/** A string or a Date from any realm (including a readonly collection snapshot); any other runtime
+ *  value is treated as absent rather than coerced to an epoch-relative date. */
+function normalizeTimestamp(value: unknown): Date | undefined {
+  const time = typeof value === 'string' ? Date.parse(value)
+    : typeof value === 'object' && value !== null ? getCollectionDateTime(value) : undefined;
+  return time === undefined || !Number.isFinite(time) ? undefined : new Date(time);
 }
 
 /**
@@ -403,6 +408,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   private sourceTableShown = false;
   private sourceSortKey: string | null = null;
   private sourceSortDir: 'asc' | 'desc' = 'asc';
+  /** The provider the current sort was chosen for; a different provider starts unsorted. */
+  private sortedSource?: KnowledgeBaseSource;
   private sortRequest?: { target: EventTarget | null; version: number; columns: readonly TableColumn<KnowledgeSource>[]; key: string; dir: 'asc' | 'desc' };
   private readonly sourcePages = new SourcePageController<KnowledgeSource, KnowledgeBaseSourceQuery, KnowledgeBaseSourceSummary>(this, {
     normalizeRecord: (record, isCurrent) => {
@@ -413,8 +420,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     validateMetadata: result => {
       const summary = result.summary!;
       if (summary.total !== result.total || summary.synced > summary.total || summary.syncing > summary.total || summary.attention > summary.total || summary.synced + summary.syncing > summary.total) throw new TypeError('Invalid source summary');
-      const rows = result.rows.map(record => record.value);
-      if (rows.filter(row => row.syncStatus === 'synced').length > summary.synced || rows.filter(row => row.syncStatus === 'syncing').length > summary.syncing || rows.filter(row => row.syncStatus === 'error' || row.indexingHealth === 'failed' || row.indexingHealth === 'degraded').length > summary.attention) throw new TypeError('Inconsistent source summary');
+      const page = lifecycleCounts(result.rows, record => record.value);
+      if (page.synced > summary.synced || page.syncing > summary.syncing || page.attention > summary.attention) throw new TypeError('Inconsistent source summary');
     },
     onChange: () => { this.sourceStateVersion++; },
   });
@@ -447,7 +454,10 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   override connectedCallback(): void { this.detached.cancel(); super.connectedCallback(); this.syncSource(); }
   /** A same-task DOM move keeps the accepted page; a real disconnect clears it. */
   private readonly detached = new DeferredTeardown(() => this.clearSourceLifecycle());
-  override adoptedCallback(): void { this.detached.cancel(); this.clearSourceLifecycle(); this.sourcePages.adopted(); super.adoptedCallback(); this.syncSource(); }
+  override adoptedCallback(): void {
+    this.detached.cancel(); this.clearSourceLifecycle(); this.sourcePages.adopted(); this.statusAnnouncements.adopted();
+    super.adoptedCallback(); this.syncSource();
+  }
   protected override willUpdate(changed: PropertyValues): void { super.willUpdate(changed); this.syncSource(); }
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.sourceInputs = undefined;
@@ -461,6 +471,9 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     const source = this.dataSource; const epoch = this.sourceEpoch; const owner = this.ownerDocument;
     const current = () => this.isConnected && this.ownerDocument === owner && this.dataSource === source && this.sourceEpoch === epoch;
     try {
+      if (source !== this.sortedSource) {
+        this.sortedSource = source; this.sourceSortKey = null; this.sourceSortDir = 'asc'; this.sortRequest = undefined;
+      }
       if (source === undefined) {
         if (this.sourceInputs || this.sourceFailure) this.clearSourceLifecycle();
         return;
@@ -479,7 +492,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       if (!current() || this.sourceVersion !== version) return;
       void this.loadSourcePage(version, Object.freeze({ sortKey: this.sourceSortKey, sortDir: this.sourceSortDir }), page, size);
     } catch (error) {
-      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = error; this.closeActionMenus(); this.sourcePages.bind(undefined); }
+      // A reconnect or adoption has no pending update of its own, so the failure schedules one.
+      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = error; this.closeActionMenus(); this.sourcePages.bind(undefined); this.sourceStateVersion++; }
     } finally {
       this.sourceSyncing = false;
       if (this.sourceResync) { this.sourceResync = false; this.syncSource(); }
@@ -641,7 +655,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       <div part="sync-cell">
         <lr-badge
           part="sync-badge"
-          variant=${SYNC_STATUS_VARIANT[source.syncStatus] ?? 'neutral'}
+          variant=${variantFor(SYNC_STATUS_VARIANT, source.syncStatus) ?? 'neutral'}
           >${this.syncStatusLabel(source.syncStatus)}</lr-badge
         >
         <span part="sync-timestamp">
@@ -663,7 +677,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     const health = source.indexingHealth ?? 'unknown';
     return html`
       <div part="health-cell">
-        <lr-badge part="health-badge" variant=${HEALTH_VARIANT[health] ?? 'neutral'}
+        <lr-badge part="health-badge" variant=${variantFor(HEALTH_VARIANT, health) ?? 'neutral'}
           >${this.healthLabel(health)}</lr-badge
         >
         ${source.documentCount != null
@@ -683,7 +697,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     if (!source.permission) return html``;
     return html`<lr-badge
       part="permission-badge"
-      variant=${PERMISSION_VARIANT[source.permission] ?? 'neutral'}
+      variant=${variantFor(PERMISSION_VARIANT, source.permission) ?? 'neutral'}
       >${this.permissionLabel(source.permission)}</lr-badge
     >`;
   }
@@ -711,14 +725,22 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     const menu = dropdown.querySelector<LyraMenu>(tag('menu'));
     const admitted = this.openActionMenus.get(dropdown);
     const source = this.sourceMode ? (admitted?.current() ? admitted.source : undefined) : this.normalizedSources.find((row) => row.id === sourceId);
-    if (!menu || !source) return;
+    if (!menu) return;
+    if (!source) {
+      // The row is gone: close its retained menu instead of leaving stale actions open.
+      (dropdown as HTMLElement & { open: boolean }).open = false;
+      renderLit(nothing, menu);
+      this.openActionMenus.delete(dropdown);
+      return;
+    }
     menu.label = this.localize('knowledgeBaseRowActionsLabel', undefined, { name: this.sourceName(source) });
     const canPause = source.syncStatus === 'syncing';
-    const canSync = SYNC_STATUS_VARIANT[source.syncStatus] !== undefined && !canPause;
+    const canSync = variantFor(SYNC_STATUS_VARIANT, source.syncStatus) !== undefined && !canPause;
     renderLit(this.renderActionItems(canSync, canPause), menu);
   }
 
-  private readonly statusAnnouncements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  // Source status only ever speaks politely (loading); a failed page is announced by the nested table.
+  private readonly statusAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -741,7 +763,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   private renderActionsCell(source: KnowledgeSource): TemplateResult {
     const sourceMode = this.sourceMode; const authority = this.sourceCurrent();
-    const current = () => sourceMode ? authority() && this.sourceMode && this.sourceRows.includes(source) : !this.sourceMode;
+    const current = () => sourceMode ? authority() && this.sourceMode && this.sourceRows.includes(source)
+      : this.isConnected && !this.sourceMode && this.normalizedSources.some((row) => row.id === source.id);
     const label = this.localize('knowledgeBaseRowActionsLabel', undefined, {
       name: this.sourceName(source),
     });
@@ -813,62 +836,66 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   private columnsCache?: {
     locale: string;
     strings: unknown;
+    labels: readonly string[];
     source: boolean;
     value: TableColumn<KnowledgeSource>[];
   };
 
-  // Rebuilt only when the locale or the strings change, so the table keeps its caches otherwise.
+  // Rebuilt only when the locale, the strings, a resolved header label or the source mode changes,
+  // so the table keeps its caches otherwise. The resolved labels also cover a catalog registered
+  // after mount, which changes neither the locale nor the strings.
   private tableColumns(): TableColumn<KnowledgeSource>[] {
     const { effectiveLocale: locale, strings } = this;
+    const labels = [
+      this.localize('knowledgeBaseNameColumn'),
+      this.localize('knowledgeBaseSyncColumn'),
+      this.localize('knowledgeBaseHealthColumn'),
+      this.localize('knowledgeBasePermissionColumn'),
+      this.localize('knowledgeBaseActionsColumn'),
+    ] as const;
     const cached = this.columnsCache;
-    if (cached?.locale === locale && cached.strings === strings && cached.source === this.sourceMode) return cached.value;
+    if (cached?.locale === locale && cached.strings === strings && cached.source === this.sourceMode &&
+      cached.labels.every((label, index) => label === labels[index])) return cached.value;
     const value: TableColumn<KnowledgeSource>[] = [
       {
         key: 'name',
         sortable: this.sourceMode,
-        label: this.localize('knowledgeBaseNameColumn'),
+        label: labels[0],
         cell: (row) => this.renderNameCell(row),
       },
       {
         key: 'sync',
         sortable: this.sourceMode,
-        label: this.localize('knowledgeBaseSyncColumn'),
+        label: labels[1],
         cell: (row) => this.renderSyncCell(row),
       },
       {
         key: 'health',
         sortable: this.sourceMode,
-        label: this.localize('knowledgeBaseHealthColumn'),
+        label: labels[2],
         cell: (row) => this.renderHealthCell(row),
       },
       {
         key: 'permission',
         sortable: this.sourceMode,
-        label: this.localize('knowledgeBasePermissionColumn'),
+        label: labels[3],
         cell: (row) => this.renderPermissionCell(row),
       },
       {
         key: 'actions',
-        label: this.localize('knowledgeBaseActionsColumn'),
+        label: labels[4],
         align: 'end',
         cell: (row) => this.renderActionsCell(row),
       },
     ];
-    this.columnsCache = { locale, strings, source: this.sourceMode, value };
+    this.columnsCache = { locale, strings, labels, source: this.sourceMode, value };
     return value;
   }
 
   private renderSummary(sources: readonly KnowledgeSource[]): TemplateResult {
     const summary = this.sourceMode ? this.sourceResult?.summary : undefined;
     const total = summary?.total ?? sources.length;
-    const synced = summary?.synced ?? sources.filter((s) => s.syncStatus === 'synced').length;
-    const syncing = summary?.syncing ?? sources.filter((s) => s.syncStatus === 'syncing').length;
-    const attention = summary?.attention ?? sources.filter(
-      (s) =>
-        s.syncStatus === 'error' ||
-        s.indexingHealth === 'failed' ||
-        s.indexingHealth === 'degraded'
-    ).length;
+    const { synced, syncing, attention } = summary ?? lifecycleCounts(sources, (source) => source);
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`
       <div part="summary">
@@ -962,10 +989,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           .rowKey=${this.rowKey}
           aria-label=${tableLabel}
           empty-heading=${this.localize('knowledgeBaseEmptyHeading')}
-          empty-description=${this.localize(
-            'knowledgeBaseEmptyDescription',
-            undefined
-          )}
+          empty-description=${this.localize('knowledgeBaseEmptyDescription')}
           ?error=${this.error || failed}
           error-heading=${this.errorHeading ?? nothing}
           error-description=${this.errorDescription}

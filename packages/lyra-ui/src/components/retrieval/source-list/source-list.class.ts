@@ -2,6 +2,7 @@ import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
@@ -22,6 +23,9 @@ export interface SourceListToggleDetail {
 export interface LyraSourceListEventMap {
   'lr-toggle': CustomEvent<SourceListToggleDetail>;
 }
+
+/** Author attributes that decide whether a slotted item can take list semantics. */
+const ITEM_SEMANTIC_ATTRIBUTES = ['role', 'tabindex', 'contenteditable'];
 
 /**
  * `<lr-source-list>` — a collapsible "Sources" panel for one chat message,
@@ -145,29 +149,40 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   }
 
   private onRoleMutations(records: MutationRecord[]): void {
+    let assigned: ReadonlySet<Element> | undefined;
+    let changed = false;
     for (const record of records) {
       const element = record.target as Element;
-      if (element.parentElement !== this || element.getAttribute('slot'))
-        continue;
+      const isItem = element.parentElement === this
+        ? !element.getAttribute('slot')
+        : (assigned ??= new Set(this.assignedItems())).has(element);
+      if (!isItem) continue;
       if (record.attributeName === 'role' && this.previousRoles.has(element)) {
         this.previousRoles.set(element, element.getAttribute('role'));
       }
-      this.reconcileAssignedItems();
-      return;
+      changed = true;
     }
+    // Record every author role in the batch before reconciling: releasing on the first record
+    // alone would restore a stale baseline over a later item's new role.
+    if (changed) this.reconcileAssignedItems();
   }
 
-  private observeRoleChanges(): void {
+  private observeRoleChanges(items: readonly Element[] = []): void {
     if (!this.isConnected) return;
     this.roleObserver.observe(this, {
       attributes: true,
-      attributeFilter: ['role', 'tabindex', 'contenteditable'],
+      attributeFilter: ITEM_SEMANTIC_ATTRIBUTES,
       subtree: true,
     });
+    // An item forwarded through a slot lives in another host's light DOM, outside this subtree.
+    for (const item of items) {
+      if (!this.contains(item))
+        this.roleObserver.observe(item, { attributes: true, attributeFilter: ITEM_SEMANTIC_ATTRIBUTES });
+    }
   }
 
   private syncItemRoles(elements: Element[]): void {
-    this.roleObserver.disconnect();
+    this.roleObserver.clear();
     const assigned = new Set(elements);
     const hasListSemantics = elements.every((element) =>
       this.isCompatibleListItem(element)
@@ -196,15 +211,20 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
         element.setAttribute('role', 'listitem');
       }
     }
-    this.observeRoleChanges();
+    this.observeRoleChanges(elements);
   }
 
-  private reconcileAssignedItems(): void {
+  /** The default slot's flattened assignment, or `undefined` before the first render. */
+  private assignedItems(): Element[] | undefined {
     const slot = this.shadowRoot?.querySelector(
       'slot'
     ) as HTMLSlotElement | null;
-    if (!slot) return;
-    const elements = slot.assignedElements({ flatten: true });
+    return slot?.assignedElements({ flatten: true });
+  }
+
+  private reconcileAssignedItems(): void {
+    const elements = this.assignedItems();
+    if (!elements) return;
     this.slottedCount = elements.length;
     this.syncItemRoles(elements);
   }
@@ -317,21 +337,21 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   private onCardToggle = (event: CustomEvent<{ expanded: boolean; itemId: string }>): void => {
     const origin = event.composedPath()[0] as Node | undefined;
     const detail = event.detail;
+    // A card forwarded through a slot is an item of this list too, though not a descendant.
     if (!origin || !isElement(origin) || origin.localName !== tag('source-card') ||
-      !this.contains(origin) || !detail || typeof detail.expanded !== 'boolean' ||
+      !(this.contains(origin) || (this.assignedItems() ?? []).some((item) => item.contains(origin))) ||
+      !detail || typeof detail.expanded !== 'boolean' ||
       typeof detail.itemId !== 'string' || detail.itemId !== (origin as Element & { sourceId?: unknown }).sourceId) return;
     event.stopPropagation();
     this.emit('lr-toggle', { expanded: detail.expanded, itemId: detail.itemId });
   };
 
   override render(): TemplateResult {
-    const requestedHeaderText =
-      this.labelPlural ||
-      (this.label == null ? this.localize('sourceListDefaultLabel') : this.label);
+    // A blank or non-text label-plural falls through to label, and a blank label to the default.
     const headerText =
-      requestedHeaderText.trim() === ''
-        ? this.localize('sourceListDefaultLabel')
-        : requestedHeaderText;
+      normalizeLabel(this.labelPlural) ??
+      normalizeLabel(this.label) ??
+      this.localize('sourceListDefaultLabel');
 
     return html`
       <div part="base">

@@ -13,6 +13,9 @@ export interface PreviewDisclosureOptions {
   isOpen: () => boolean;
   setOpen: (open: boolean) => void;
   hideDelayMs: number;
+  /** Whether the button is about to render disabled. A focused button that becomes disabled loses
+   *  focus without a `focusout`, so its keyboard hold on the preview is released before render. */
+  isDisabled?: () => boolean;
 }
 
 /** Shared hover/focus ownership and anchored, nonmodal lifecycle for small preview controls. */
@@ -70,6 +73,11 @@ export class PreviewDisclosureController {
   focusOut(): void {
     this.focused = false;
     if (!this.hovering) this.closeNow();
+  }
+
+  /** Ends a keyboard hold whose button can no longer keep focus; hover ownership is unaffected. */
+  releaseFocus(): void {
+    if (this.focused) this.focusOut();
   }
 
   /** Some preview wrappers route Escape locally as well as through the shared overlay stack. */
@@ -131,7 +139,10 @@ export function createPreviewDisclosure(
   const preview = new PreviewDisclosureController({ ...options, host });
   let renderedOpen = false;
   host.addController({
-    hostUpdate: () => preview.ensureContent(),
+    hostUpdate: () => {
+      if (options.isDisabled?.()) preview.releaseFocus();
+      preview.ensureContent();
+    },
     hostUpdated: () => {
       const open = options.isOpen();
       if (open === renderedOpen) return;

@@ -263,3 +263,73 @@ it('schedules coarse counters at the next visible boundary and keeps their timer
     window.setTimeout = priorSchedule;
   }
 });
+
+describe('<lr-counter> hardening', () => {
+  it('renders zeros on a hydrating first render and starts counting after it', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-counter') as LyraCounter;
+    el.withoutLabels = true;
+    el.date = new Date(Date.now() + 2 * 86_400_000 + 5_000);
+    // A shadow root that exists before the first connect is how a server-rendered one arrives.
+    el.attachShadow({ mode: 'open' });
+    host.append(el);
+    await el.updateComplete;
+    expect(texts(el, 'value')).to.deep.equal(['00', '00', '00', '00']);
+    await waitUntil(() => texts(el, 'value')[0] === '02', 'the counter starts once the hydrating render completes');
+  });
+
+  it('does not treat a forwarded empty finished slot fallback as finished content', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = wrapper.attachShadow({ mode: 'open' });
+    const el = document.createElement('lr-counter') as LyraCounter;
+    el.withoutLabels = true;
+    el.date = new Date(Date.now() - 5_000);
+    const forward = document.createElement('slot');
+    forward.name = 'done';
+    forward.slot = 'finished';
+    forward.textContent = 'Wrapper fallback';
+    el.append(forward);
+    root.append(el);
+    await el.updateComplete;
+    await aTimeout(0);
+    await el.updateComplete;
+    expect(el.matches(':state(finished)')).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="base"]') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="finished"]')!.hasAttribute('hidden')).to.equal(true);
+  });
+
+  it('reads hostile, boolean and out-of-range date sources as invalid instead of throwing or rendering NaN', async () => {
+    const revocable = Proxy.revocable({}, {});
+    revocable.revoke();
+    for (const date of [revocable.proxy, Symbol('date'), Object.create(null), false, true]) {
+      const el = await fixture<LyraCounter>(html`<lr-counter direction="up" without-labels></lr-counter>`);
+      el.date = date as unknown as Date;
+      await el.updateComplete;
+      expect(texts(el, 'value').join()).to.equal('00,00,00,00');
+    }
+    const huge = await fixture<LyraCounter>(html`<lr-counter without-labels .duration=${1e18}></lr-counter>`);
+    expect(texts(huge, 'value').join()).to.equal('00,00,00,00');
+  });
+
+  it('names the timer from a host aria-label and never from a blank label', async () => {
+    const date = new Date(Date.now() + 90_000);
+    const named = await fixture<LyraCounter>(
+      html`<lr-counter aria-label="Doors open" label="Unused" .date=${date}></lr-counter>`,
+    );
+    expect(named.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Doors open');
+    const blank = await fixture<LyraCounter>(html`<lr-counter label="   " .date=${date}></lr-counter>`);
+    expect(blank.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('aria-label')).to.equal(false);
+  });
+
+  it('wraps its units inside a narrow allocation', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 120px">
+      <lr-counter lang="de" .date=${new Date(Date.now() + 2 * 86_400_000 + 3_723_000)}></lr-counter>
+    </div>`);
+    const el = wrapper.querySelector('lr-counter') as LyraCounter;
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
+    expect(getComputedStyle(base).flexWrap).to.equal('wrap');
+    expect(Math.round(el.getBoundingClientRect().width)).to.be.at.most(120);
+    expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
+  });
+});

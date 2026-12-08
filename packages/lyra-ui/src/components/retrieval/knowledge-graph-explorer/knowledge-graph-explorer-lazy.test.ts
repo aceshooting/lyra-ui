@@ -3,6 +3,15 @@ import type { LyraKnowledgeGraphExplorer } from './knowledge-graph-explorer.clas
 import '../../lr-knowledge-graph-explorer.js';
 describe('optional explorer children', function () {
  this.retries(0);
+ it('loads no detail components for a blank or unknown selection', async () => {
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer .nodes=${[{id:'a',label:'Alpha'}]}></lr-knowledge-graph-explorer>`);
+  for (const id of ['   ', 'missing']) {
+   el.selectedNodeId = id;
+   await el.updateComplete;
+   expect(customElements.get('lr-entity-card') === undefined, JSON.stringify(id)).to.equal(true);
+   expect(customElements.get('lr-neighbor-list') === undefined, JSON.stringify(id)).to.equal(true);
+  }
+ });
  it('registers detail components when the first selected entity appears', async () => {
   const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer .nodes=${[{id:'a',label:'Alpha'}]}></lr-knowledge-graph-explorer>`);
   expect(customElements.get('lr-entity-card') === undefined).to.equal(true);
@@ -12,7 +21,10 @@ describe('optional explorer children', function () {
   const card = el.shadowRoot!.querySelector('lr-entity-card')!;
   expect(card.matches(':defined')).to.equal(true);
   expect(card.entity?.label).to.equal('Alpha');
-  expect(el.shadowRoot!.querySelector('lr-neighbor-list')?.matches(':defined')).to.equal(true);
+  expect(card.shadowRoot!.querySelector('[part="label"]')?.textContent?.trim()).to.equal('Alpha');
+  const neighbors = el.shadowRoot!.querySelector('lr-neighbor-list')!;
+  expect(neighbors.matches(':defined')).to.equal(true);
+  expect(neighbors.shadowRoot!.querySelector('[part="base"]') !== null).to.equal(true);
 });
 
 it('loads the path child only when its data is present', async () => {
@@ -23,7 +35,9 @@ it('loads the path child only when its data is present', async () => {
   expect(customElements.get('lr-path-strip')===undefined).to.equal(true);
   el.path=[{kind:'node',node:{id:'a',label:'A'}}];await el.updateComplete;
   expect(typeof customElements.get('lr-path-strip')).to.equal('function');
-  expect(el.shadowRoot!.querySelector('lr-path-strip')!==null).to.equal(true);
+  const strip = el.shadowRoot!.querySelector('lr-path-strip')!;
+  expect(strip !== null).to.equal(true);
+  expect(strip.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(1);
  });
 
 const path = [{kind:'node' as const,node:{id:'a',label:'A'}}];

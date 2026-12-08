@@ -447,3 +447,24 @@ it('waits for its own close and exit events when slotted content dismisses', asy
   expect(connected).to.equal(true);
   expect(await result).to.equal(true);
 });
+
+it('labels its actions in the language of the body it mounts into', async () => {
+  registerLyraLocale('x-test-confirm-body', {
+    cancel: 'Abbrechen',
+    close: 'Schliessen',
+    confirm: 'Bestätigen',
+    fieldRequired: 'Pflichtfeld',
+  });
+  document.body.setAttribute('lang', 'x-test-confirm-body');
+  try {
+    const promise = confirm({ title: 'Proceed?' });
+    const dialog = getMountedDialog();
+    await dialog.updateComplete;
+    const labels = footerButtons(dialog).map((button) => button.textContent);
+    await press(footerButtons(dialog)[0]);
+    await promise;
+    expect(labels).to.deep.equal(['Abbrechen', 'Bestätigen']);
+  } finally {
+    document.body.removeAttribute('lang');
+  }
+});

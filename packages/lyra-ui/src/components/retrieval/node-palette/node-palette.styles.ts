@@ -1,11 +1,11 @@
 import { nativeSearchStyles } from '../../../internal/native-search.styles.js';
 import { activeFill, disabledControl, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -19,15 +19,13 @@ export const styles = css`
     position: relative;
     display: flex;
     min-inline-size: 0;
-  }
-  [part='search-field'] {
     --_search-height: max(var(--lr-icon-button-size), var(--lr-node-palette-search-min-height, var(--lr-input-control-height, var(--lr-input-control-min-height, var(--lr-form-control-height, var(--lr-icon-button-size))))));
     --_search-padding-block: var(--lr-node-palette-search-padding-block, var(--lr-input-padding-block, var(--lr-form-control-padding-block, var(--lr-space-xs))));
     --_search-padding-inline: var(--lr-node-palette-search-padding-inline, var(--lr-input-padding-inline, var(--lr-form-control-padding-inline, var(--lr-space-s))));
     --_search-radius: var(--lr-node-palette-search-radius, var(--lr-input-radius, var(--lr-form-control-radius, var(--lr-radius))));
     --_search-font-size: var(--lr-node-palette-search-font-size, var(--lr-input-font-size, var(--lr-form-control-font-size, inherit)));
+    --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs));
   }
-  [part='search-field'] { --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs)); }
   ${nativeSearchStyles}
   [part='list'] {
     display: flex;
@@ -45,6 +43,8 @@ export const styles = css`
     font-weight: var(--lr-font-weight-medium);
     color: var(--lr-color-text-quiet);
     text-transform: uppercase;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   [part='item'] {
     display: grid;
@@ -84,12 +84,17 @@ export const styles = css`
   }
   [part='item-icon'] {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     inline-size: var(--lr-size-1-25rem);
     margin-inline-end: var(--lr-space-xs);
+  }
+  /* The icon spans the description row only when one renders; otherwise an empty implicit row
+     would take a share of the row's free space and pull the label above the icon's centre. */
+  [part='item']:has(> [part='item-description']) > [part='item-icon'] {
+    grid-row: 1 / span 2;
   }
   [part='item-label'],
   [part='item-description'] {

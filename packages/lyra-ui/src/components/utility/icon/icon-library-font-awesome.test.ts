@@ -7,6 +7,7 @@ import {
   createFontAwesomeIconResolver,
   fontAwesomeIconFolder,
   registerFontAwesomeIconLibrary,
+  type LyraFontAwesomeIconLibraryOptions,
 } from './icon-library-font-awesome.js';
 import { __clearIconResourceCacheForTesting } from './icon-resource.js';
 
@@ -84,6 +85,14 @@ describe('Font Awesome folder and URL resolution', () => {
     // An icon (or global) family wins and keeps that family's own default variant.
     expect(resolve(options, 'house', 'duotone')).to.contain('/duotone/house.svg');
     expect(resolve(options, 'house', '', 'light')).to.contain('/sharp-light/house.svg');
+  });
+
+  it('keeps the validated defaults when the caller later mutates its options object', () => {
+    const options: LyraFontAwesomeIconLibraryOptions = { kitCode: 'k1', defaultFamily: 'sharp', defaultVariant: 'thin' };
+    const resolver = createFontAwesomeIconResolver(options);
+    options.defaultFamily = 'material' as never;
+    options.defaultVariant = 'semibold' as never;
+    expect(resolver('house', '', '')).to.contain('/sharp-thin/house.svg');
   });
 });
 

@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -13,9 +14,10 @@ export const styles = css`
     max-block-size: var(--lr-contact-viewer-max-height, none);
     padding: var(--lr-space-m);
   }
-  [part="body"] > .empty-note,
-  [part="body"] > [part="error"] {
-    padding: 0;
+  /* no-hover-state: a scroll region is not a pointer target; the inset ring marks keyboard focus
+     only, drawn inside the body so the clipping frame cannot cut it off. */
+  [part="body"]:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part="contact"] {
     display: flex;
@@ -59,15 +61,14 @@ export const styles = css`
     flex-wrap: wrap;
     gap: var(--lr-space-2xs);
   }
+  /* The body's own padding insets these notes, so they add none of their own. */
   .empty-note,
   [part="error"] {
     margin: 0;
-    padding: var(--lr-space-m);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
   }
   [part="error"] {
-    padding: var(--lr-space-l);
     color: var(--lr-color-danger);
     text-align: center;
   }

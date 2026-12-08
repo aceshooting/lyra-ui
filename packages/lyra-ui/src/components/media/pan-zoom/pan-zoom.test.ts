@@ -455,7 +455,10 @@ describe('anchored overlays in zoomed content', () => {
     await waitUntil(() => {
       const t = trigger.getBoundingClientRect();
       const p = popup.getBoundingClientRect();
-      return Math.abs(p.left - t.left) < 1.5 && Math.abs(p.top - t.bottom) < 1.5;
+      // A dropdown measures its distance to a shown arrow's tip; other overlays to the panel edge.
+      const tip = popup.querySelector<HTMLElement>('[part~="arrow"]')?.getBoundingClientRect().top ?? p.top;
+      const gap = Math.min(Math.abs(p.top - t.bottom), Math.abs(tip - t.bottom));
+      return Math.abs(p.left - t.left) < 1.5 && gap < 1.5;
     }, 'the popup opens at its trigger in zoomed content');
   }
 

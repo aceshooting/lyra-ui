@@ -266,9 +266,11 @@ function assertExtraFields(
     }
     if (id === ZIP_EXTRA_ZIP64) {
       const declared = [entry.uncompressedBytes, entry.compressedBytes];
+      // Only this field's own data holds size slots; the next extra field is not a size.
+      const fieldEnd = dataOffset + fieldLength;
       for (let slot = 0; slot < declared.length; slot++) {
         const at = dataOffset + slot * 8;
-        if (at + 8 > end) break;
+        if (at + 8 > fieldEnd) break;
         const value = view.getUint32(at, true) + view.getUint32(at + 4, true) * 2 ** 32;
         if (value !== 0 && value !== declared[slot]) {
           throw new LyraResourceLimitError(`The ${description} archive is malformed or uses ZIP64.`);

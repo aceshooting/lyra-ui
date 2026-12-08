@@ -118,6 +118,8 @@ describe('graph column view transitions', () => {
     await listed(element, 'column');
     expect(element.shadowRoot!.querySelectorAll('[part="engine-notice"]').length).to.equal(1);
     expect(element.shadowRoot!.querySelector('[part="engine-notice"]')!.textContent!.trim().length).to.be.greaterThan(0);
+    // The notice wraps caller-length text like the other graph notices.
+    expect(getComputedStyle(element.shadowRoot!.querySelector('[part="engine-notice"]')!).overflowWrap).to.equal('break-word');
     expect(element.shadowRoot!.querySelectorAll('canvas[part="spatial-canvas"]').length).to.equal(0);
     element.shadowRoot!.querySelector<HTMLButtonElement>('[data-spatial-action="list"]')!.click();
     await settled(element);

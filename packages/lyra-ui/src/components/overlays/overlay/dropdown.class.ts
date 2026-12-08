@@ -1,5 +1,10 @@
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import {
+  resolveOverlayAccessibleTrigger,
+  resolveOverlayInteractionTrigger,
+} from '../../../internal/overlay-shared.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
@@ -105,7 +110,11 @@ interface ConsumerMenuSnapshot {
  */
 export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   static override styles = [LyraPopover.styles, styles];
-  /** Dropdowns sit flush against their trigger by default; generic popovers retain eight pixels. */
+  /** Dropdowns sit flush against their trigger by default; generic popovers retain eight pixels.
+   *  While the arrow is shown the distance is measured to its tip, so the default arrow touches the
+   *  trigger rather than covering it. A blank or removed attribute keeps this flush default rather
+   *  than the popover's. */
+  @property({ converter: blankNumberConverter(0) })
   override distance = 0;
 
   /** Action menus retain their mapped below-trigger placement. */
@@ -227,10 +236,14 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   }
 
   protected override onPopupPositioned(): void {
+    const focusBefore = deepActiveElementIn(this.ownerDocument);
     super.onPopupPositioned();
     // Same rule as the base class's autofocus: a surface a hover or keyboard-focus interaction
     // opened must not pull the caret into its menu.
     if (this.openedByInteraction) return;
+    // An authored [autofocus] control (a filter field in a consumer menu's header) that the base
+    // class just focused wins over the menu's active item.
+    if (deepActiveElementIn(this.ownerDocument) !== focusBefore) return;
     const menu = this.menuEngine;
     if (!menu?.dropdownOpen) return;
     // The contained engine establishes the correct roving tabindex synchronously while the outer
@@ -340,12 +353,17 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     this.positionPopup();
   }
 
-  /** Focus the assigned trigger, when one is present. */
+  /** Focus the interaction owner -- the slotted trigger, else a connected `forElement`, else the
+   *  `for` target -- at its focusable control, so a wrapper around a button focuses the button. */
   focusOnTrigger(options?: FocusOptions): void {
-    const trigger = this.renderRoot
+    const slotted = this.renderRoot
       ?.querySelector<HTMLSlotElement>('slot[name="trigger"]')
       ?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
-    trigger?.focus(options);
+    const forElement = this.forElement?.isConnected && this.forElement.ownerDocument === this.ownerDocument
+      ? this.forElement
+      : undefined;
+    const trigger = resolveOverlayInteractionTrigger(this, undefined, slotted ?? forElement, this.for);
+    if (trigger) resolveOverlayAccessibleTrigger(trigger).focus(options);
   }
 
   /** Return the active generated or consumer-supplied menu engine. */
@@ -372,9 +390,10 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     });
   }
 
-  override disconnectedCallback(): void {
+  protected override teardownOnDisconnect(): void {
     this.releaseConsumerMenu(this.consumerMenu);
-    super.disconnectedCallback();
+    this.consumerMenu = undefined;
+    super.teardownOnDisconnect();
   }
 
   protected override renderPopupContent(): TemplateResult {

@@ -941,3 +941,42 @@ it('wraps a long unbroken warning inside a narrow summary', async () => {
   expect(warning.getBoundingClientRect().width <= 201).to.equal(true);
   expect(warning.scrollWidth <= warning.clientWidth + 1).to.equal(true);
 });
+
+it('leaves an evidence arrow key another handler already claimed', async () => {
+  const el = (await fixture(html`<lr-grounding-summary .assessment=${ASSESSMENT} .citations=${CITATIONS}></lr-grounding-summary>`)) as LyraGroundingSummary;
+  const badges = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="evidence-list"] lr-citation-badge')];
+  await Promise.all(badges.map((badge) => (badge as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete));
+  const button = badges[0]!.shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!;
+  await focusByKeyboard(button);
+  el.shadowRoot!.addEventListener('keydown', (event) => event.preventDefault(), { capture: true, once: true });
+  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+  expect(badges[0]!.shadowRoot!.activeElement === button).to.equal(true);
+});
+
+it('omits non-finite citation spans and a non-finite confidence instead of showing zero', async () => {
+  const el = (await fixture(html`<lr-grounding-summary
+    .assessment=${{ ...ASSESSMENT, confidence: Number.NaN }}
+    .citations=${[
+      { id: 'nan', span: { start: Number.NaN, end: Number.NaN } },
+      { id: 'inf', span: { start: Number.POSITIVE_INFINITY, end: 5 } },
+      { id: 'ok', span: { start: 1, end: 2 } },
+    ]}
+  ></lr-grounding-summary>`)) as LyraGroundingSummary;
+  expect([stats(el).length, el.shadowRoot!.querySelectorAll('[part="evidence-span"]').length]).to.deep.equal([3, 1]);
+  el.assessment = { ...ASSESSMENT, confidence: Number.NEGATIVE_INFINITY };
+  await el.updateComplete;
+  expect(stats(el).length).to.equal(3);
+});
+
+it('keeps a padded host and long unbroken evidence labels inside a narrow allocation', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 240px"><lr-grounding-summary
+    style="padding: 12px; border: 2px solid"
+    .assessment=${ASSESSMENT} .citations=${[{ id: 'long', label: 'u'.repeat(200) }]}
+  ></lr-grounding-summary></div>`);
+  const el = wrapper.querySelector('lr-grounding-summary') as LyraGroundingSummary;
+  await el.updateComplete;
+  const item = el.shadowRoot!.querySelector<HTMLElement>('[part="evidence-item"]')!;
+  const label = el.shadowRoot!.querySelector<HTMLElement>('[part="evidence-label"]')!;
+  expect(el.getBoundingClientRect().width <= 241).to.equal(true);
+  expect(label.getBoundingClientRect().width <= item.getBoundingClientRect().width + 1).to.equal(true);
+});

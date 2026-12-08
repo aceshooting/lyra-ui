@@ -34,39 +34,45 @@ function isElementNode(value: unknown): value is Element {
   }
 }
 
-function normalizedThreshold(value: unknown): number | number[] {
-  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 && value <= 1 ? value : 0;
+/** Canonical bounded threshold list; invalid or empty input falls back to `[0]`. */
+function normalizedThreshold(value: unknown): number[] {
+  const accept = (candidate: unknown): candidate is number =>
+    typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 0 && candidate <= 1;
+  if (typeof value === 'number') return [accept(value) ? value : 0];
   if (typeof value === 'string') {
-    const values = value
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(Number)
-      .filter((candidate) => Number.isFinite(candidate) && candidate >= 0 && candidate <= 1);
-    return values.length > 0 ? values : 0;
+    const values: number[] = [];
+    for (const token of value.trim().split(/\s+/, MAX_OBSERVER_OPTION_VALUES)) {
+      const candidate = token ? Number(token) : Number.NaN;
+      if (accept(candidate)) values.push(candidate);
+    }
+    return values.length > 0 ? values : [0];
   }
   try {
-    if (!Array.isArray(value)) return 0;
+    if (!Array.isArray(value)) return [0];
     const length = readOwnArrayLength(value);
-    if (length === undefined) return 0;
+    if (length === undefined) return [0];
     const values: number[] = [];
     for (let index = 0; index < Math.min(length, MAX_OBSERVER_OPTION_VALUES); index += 1) {
       const entry = getOwnDataDescriptor(value, String(index));
-      if (
-        entry === MISSING_OWN_DATA_DESCRIPTOR ||
-        entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof entry.value !== 'number' ||
-        !Number.isFinite(entry.value) ||
-        entry.value < 0 ||
-        entry.value > 1
-      )
+      if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR || !accept(entry.value))
         continue;
       values.push(entry.value);
     }
-    return values.length > 0 ? values : 0;
+    return values.length > 0 ? values : [0];
   } catch {
-    return 0;
+    return [0];
   }
+}
+
+function sameThreshold(value: unknown, old: unknown): boolean {
+  const next = normalizedThreshold(value);
+  const previous = normalizedThreshold(old);
+  return next.length === previous.length && next.every((entry, index) => entry === previous[index]);
+}
+
+/** A root id with the optional leading `#` removed; empty means the viewport. */
+function normalizedRootId(value: string): string {
+  return value.trim().replace(/^#/, '');
 }
 
 function observerEntries(entries: readonly IntersectionObserverEntry[]): readonly {
@@ -123,7 +129,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
   @property({ attribute: 'root-margin' }) rootMargin = '0px';
   /** Visibility ratio or ratios (0 to 1) at which an intersection is reported: a number, an array, or a whitespace-separated string. Invalid input falls back to `0`. */
   @property({
-    hasChanged: (value, old) => JSON.stringify(normalizedThreshold(value)) !== JSON.stringify(normalizedThreshold(old)),
+    hasChanged: (value, old) => !sameThreshold(value, old),
   })
   threshold: number | number[] | string = '0';
   /** Element root or mapped element-ID string, resolved in the host's tree before the document. */
@@ -142,16 +148,49 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
   private resolveRoot(): Element | null {
     const value = this.root;
     if (typeof value !== 'string') return isElementNode(value) ? value : null;
-    const id = value.trim().replace(/^#/, '');
+    const id = normalizedRootId(value);
+    if (!id) return null;
     return (this.getRootNode() as Document | ShadowRoot).getElementById?.(id) ?? this.ownerDocument.getElementById(id);
   }
 
   private onceIntersectedTargets = new WeakSet<Element>();
-  private appliedClasses = new Map<Element, Set<string>>();
+  // Weakly held so a consumed (`once`) or removed target can be collected; the WeakRef set keeps
+  // live targets enumerable for cleanup when options change.
+  private appliedClasses = new WeakMap<Element, Set<string>>();
+  private appliedTargets = new Map<WeakRef<Element>, Set<string>>();
+  private appliedRefs = new WeakMap<Element, WeakRef<Element>>();
+
+  private recordAppliedClass(target: Element, token: string, applied: boolean): void {
+    let tokens = this.appliedClasses.get(target);
+    if (!applied) {
+      if (!tokens) return;
+      tokens.delete(token);
+      if (tokens.size === 0) {
+        this.appliedClasses.delete(target);
+        const ref = this.appliedRefs.get(target);
+        if (ref) this.appliedTargets.delete(ref);
+        this.appliedRefs.delete(target);
+      }
+      return;
+    }
+    if (!tokens) {
+      tokens = new Set<string>();
+      const ref = new WeakRef(target);
+      this.appliedClasses.set(target, tokens);
+      this.appliedRefs.set(target, ref);
+      this.appliedTargets.set(ref, tokens);
+    }
+    tokens.add(token);
+  }
 
   /** Removes intersect-class tokens this element applied that the current options no longer ask for. */
   private pruneAppliedClasses(keep: readonly string[]): void {
-    for (const [target, tokens] of this.appliedClasses) {
+    for (const [ref, tokens] of this.appliedTargets) {
+      const target = ref.deref();
+      if (!target) {
+        this.appliedTargets.delete(ref);
+        continue;
+      }
       for (const token of tokens) {
         if (keep.includes(token)) continue;
         try {
@@ -161,7 +200,11 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
         }
         tokens.delete(token);
       }
-      if (tokens.size === 0) this.appliedClasses.delete(target);
+      if (tokens.size === 0) {
+        this.appliedTargets.delete(ref);
+        this.appliedClasses.delete(target);
+        this.appliedRefs.delete(target);
+      }
     }
   }
 
@@ -214,7 +257,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
       return {
         ready: () => {
           root = this.resolveRoot();
-          if (root || typeof this.root !== 'string' || !this.root.trim()) return true;
+          if (root || typeof this.root !== 'string' || !normalizedRootId(this.root)) return true;
           const options = { subtree: true, childList: true, attributes: true, attributeFilter: ['id'] };
           const tree = this.getRootNode();
           this.pendingRoot.observe(tree, options);
@@ -234,11 +277,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
               for (const token of classes) {
                 try {
                   target.classList.toggle(token, isIntersecting);
-                  const applied = this.appliedClasses.get(target) ?? new Set<string>();
-                  if (isIntersecting) applied.add(token);
-                  else applied.delete(token);
-                  if (applied.size > 0) this.appliedClasses.set(target, applied);
-                  else this.appliedClasses.delete(target);
+                  this.recordAppliedClass(target, token, isIntersecting);
                 } catch {
                   // A custom element's class-list boundary cannot prevent later entries from emitting.
                 }

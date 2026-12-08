@@ -3,6 +3,7 @@ import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { bdi } from '../../../internal/bidi.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import type { DocumentRef } from '../../../ai/types.js';
@@ -215,7 +216,7 @@ function versionSourceIdentity(version: DocumentCompareVersion | undefined): str
  * @csspart base - The root wrapper.
  * @csspart diff - The internal `<lr-diff-view>`, rendered while `view="diff"`.
  * @csspart diff-base - The diff view’s scrollable content wrapper.
- * @csspart panes - The row (or, under 640px, column) wrapping both panes, rendered while `view="side-by-side"`.
+ * @csspart panes - The row (or, below a 40rem container inline size, column) wrapping both panes, rendered while `view="side-by-side"`.
  * @csspart pane-old - The first (old/before) version's labeled, independently-scrollable pane.
  * @csspart pane-new - The second (new/after) version's labeled, independently-scrollable pane.
  * @csspart pane-header - A pane's visible label.
@@ -265,6 +266,8 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     return this._oldVersion;
   }
   set oldVersion(value: DocumentCompareVersion | undefined) {
+    // Clearing after a rejected record also drops the reference to that rejected source.
+    if (value === undefined && this._oldVersion === undefined) this._oldVersionSource = undefined;
     if (value === this._oldVersionSource || value === this._oldVersion) return;
     const previous = this._oldVersion;
     this._oldVersionSource = value;
@@ -281,6 +284,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     return this._newVersion;
   }
   set newVersion(value: DocumentCompareVersion | undefined) {
+    if (value === undefined && this._newVersion === undefined) this._newVersionSource = undefined;
     if (value === this._newVersionSource || value === this._newVersion) return;
     const previous = this._newVersion;
     this._newVersionSource = value;
@@ -372,6 +376,9 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    // A jump or search started in the previous document reports nothing in the adopting one.
+    this.anchorGeneration++;
+    this.searchGeneration++;
     // A pending callback belongs to the browsing context that scheduled it. Adoption can happen
     // between the mirrored scroll write and that callback, so cancel through the retained owner
     // instead of leaving the suppression guard stranded in the old document.
@@ -387,20 +394,46 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     this.suppressSync = false;
   }
 
-  private scheduleSyncRelease(): void {
+  /** Releases the guard after the next frame, or, with `settle`, once both panes hold the same
+   *  scroll position for a frame (a smooth programmatic scroll spans several frames). */
+  private scheduleSyncRelease(settle = false): void {
     const view = this.ownerDocument.defaultView;
     if (!view) {
       this.suppressSync = false;
       return;
     }
-    const frame = view.requestAnimationFrame(() => {
+    let last: string | undefined;
+    let frames = 0;
+    const tick = (): void => {
       if (this.syncReleaseView !== view || this.syncReleaseFrame !== frame) return;
+      const position = `${this.paneOldEl?.scrollTop ?? 0}:${this.paneNewEl?.scrollTop ?? 0}`;
+      if (settle && position !== last && ++frames < 60) {
+        last = position;
+        frame = view.requestAnimationFrame(tick);
+        this.syncReleaseFrame = frame;
+        return;
+      }
       this.syncReleaseFrame = undefined;
       this.syncReleaseView = undefined;
       this.suppressSync = false;
-    });
+    };
+    let frame = view.requestAnimationFrame(tick);
     this.syncReleaseView = view;
     this.syncReleaseFrame = frame;
+  }
+
+  /** Runs a programmatic pane jump without letting the scroll it causes mirror onto the sibling
+   *  pane, which would pull the other pane off the target it was just sent to. */
+  private async withoutScrollSync<T>(jump: () => Promise<T>): Promise<T> {
+    this.cancelSyncRelease();
+    this.suppressSync = true;
+    try {
+      return await jump();
+    } finally {
+      // A disconnect or adoption meanwhile already released the guard; otherwise the latest jump
+      // owns the release.
+      if (this.suppressSync) this.scheduleSyncRelease(true);
+    }
   }
 
   private childRegistration?: Promise<unknown>;
@@ -415,6 +448,9 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     super.updated(changed);
     this.childRegistration = loadLazyChildren('document-compare', this.renderRoot) ?? this.childRegistration;
     const anchor = this.anchor;
+    // Leaving side-by-side, or clearing the shared anchor, retires a pane jump still in flight.
+    if ((changed.has('view') && this.view !== 'side-by-side')
+      || (changed.has('anchor') && anchor == null && changed.get('anchor') != null)) this.anchorGeneration++;
     const sourceChanged = (property: 'oldVersion' | 'newVersion'): boolean =>
       changed.has(property)
       && versionSourceIdentity(changed.get(property) as DocumentCompareVersion | undefined)
@@ -439,21 +475,26 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     }
   }
 
-  private onPaneScroll = (source: DocumentComparePaneSide): (() => void) => {
-    return () => {
-      if (this.withoutSyncScroll || this.suppressSync) return;
-      const from = source === 'old' ? this.paneOldEl : this.paneNewEl;
-      const to = source === 'old' ? this.paneNewEl : this.paneOldEl;
-      if (!from || !to) return;
-      const fromMax = from.scrollHeight - from.clientHeight;
-      const toMax = to.scrollHeight - to.clientHeight;
-      if (fromMax <= 0) return;
-      const fraction = from.scrollTop / fromMax;
-      this.suppressSync = true;
-      to.scrollTop = fraction * toMax;
-      this.scheduleSyncRelease();
-    };
-  };
+  private mirrorPaneScroll(source: DocumentComparePaneSide): void {
+    if (this.withoutSyncScroll || this.suppressSync) return;
+    const from = source === 'old' ? this.paneOldEl : this.paneNewEl;
+    const to = source === 'old' ? this.paneNewEl : this.paneOldEl;
+    if (!from || !to) return;
+    const fromMax = from.scrollHeight - from.clientHeight;
+    const toMax = to.scrollHeight - to.clientHeight;
+    // A sibling that cannot scroll produces no echo, so there is nothing to suppress.
+    if (fromMax <= 0 || toMax <= 0) return;
+    const fraction = from.scrollTop / fromMax;
+    this.suppressSync = true;
+    to.scrollTop = fraction * toMax;
+    this.scheduleSyncRelease();
+  }
+
+  // Stable listeners: a per-render closure would make Lit re-bind both on every update.
+  private readonly onOldPaneScroll = (): void => { this.mirrorPaneScroll('old'); };
+  private readonly onNewPaneScroll = (): void => { this.mirrorPaneScroll('new'); };
+  private readonly onOldHighlightActivate = (event: CustomEvent<HighlightActivateDetail>): void => { this.onHighlightActivate('old', event); };
+  private readonly onNewHighlightActivate = (event: CustomEvent<HighlightActivateDetail>): void => { this.onHighlightActivate('new', event); };
 
   /** Handles a pane's own `lr-highlight-activate` (not re-emitted -- the event bubbles through
    *  unchanged, see the class doc). When the other version has a highlight sharing this ID,
@@ -462,7 +503,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const { highlightId } = event.detail;
     const otherPreview = side === 'old' ? this.previewNewEl : this.previewOldEl;
     if (!otherPreview?.highlights.some((highlight) => highlight.id === highlightId)) return;
-    void otherPreview?.scrollToAnchor(highlightId);
+    void this.withoutScrollSync(() => otherPreview.scrollToAnchor(highlightId));
   }
 
   private anchorGeneration = 0;
@@ -481,10 +522,11 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   private async jumpPanes(target: LyraAnchor | string, generation = ++this.anchorGeneration): Promise<boolean> {
     await this.childRegistration;
     if (!this.isConnected || generation !== this.anchorGeneration) return false;
-    const results = await Promise.all([
+    // Each pane lands on its own target; neither jump's scroll may mirror onto the other pane.
+    const results = await this.withoutScrollSync(() => Promise.all([
       this.previewOldEl?.scrollToAnchor(target),
       this.previewNewEl?.scrollToAnchor(target),
-    ]);
+    ]));
     if (!this.isConnected || generation !== this.anchorGeneration) return false;
     const found = results.includes(true);
     this.emit('lr-anchor-result', { found });
@@ -497,7 +539,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   async search(query: string): Promise<number> {
     const generation = ++this.searchGeneration;
     await this.updateComplete;
-    if (generation !== this.searchGeneration) return 0;
+    if (!this.isConnected || generation !== this.searchGeneration) return 0;
     const count = await this.diffEl?.search(query);
     return generation === this.searchGeneration ? count ?? 0 : 0;
   }
@@ -550,8 +592,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         src=${version.uri ?? ''}
         .highlights=${version.highlights ?? EMPTY_HIGHLIGHTS}
         .activeHighlightId=${this.activeHighlightId}
-        @lr-highlight-activate=${(e: CustomEvent<HighlightActivateDetail>) =>
-          this.onHighlightActivate(side, e)}
+        @lr-highlight-activate=${side === 'old' ? this.onOldHighlightActivate : this.onNewHighlightActivate}
       ></lr-document-preview>
     `;
   }
@@ -566,12 +607,12 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const newName = distinct ? newLabel : this.localize('documentCompareNewVersion');
     return html`
       <div part="panes">
-        <div part="pane-old" role="region" aria-label=${oldName} @scroll=${this.onPaneScroll('old')}>
-          <div part="pane-header">${oldLabel}</div>
+        <div part="pane-old" role="region" aria-label=${oldName} @scroll=${this.onOldPaneScroll}>
+          <div part="pane-header">${bdi(oldLabel)}</div>
           ${this.renderVersionPane(this.oldVersion, 'old')}
         </div>
-        <div part="pane-new" role="region" aria-label=${newName} @scroll=${this.onPaneScroll('new')}>
-          <div part="pane-header">${newLabel}</div>
+        <div part="pane-new" role="region" aria-label=${newName} @scroll=${this.onNewPaneScroll}>
+          <div part="pane-header">${bdi(newLabel)}</div>
           ${this.renderVersionPane(this.newVersion, 'new')}
         </div>
       </div>

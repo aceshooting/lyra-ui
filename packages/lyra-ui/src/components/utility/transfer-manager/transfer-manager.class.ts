@@ -3,6 +3,8 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { finiteDuration } from '../../../internal/numbers.js';
 import { byteFormat, formatByteAmount, formatByteSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
@@ -44,6 +46,7 @@ const STATUS_LABEL = {
   error: 'statusError', cancelled: 'transferManagerCancelled',
 } as const;
 const PAGE_SIZE = 100;
+const placementConverter = literalSetConverter<LyraTransferPlacement>(['header', 'floating'], 'header');
 
 /**
  * Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
@@ -151,14 +154,20 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   /** Hide the transfer list while keeping the summary and disclosure available. */
   @property({ type: Boolean, reflect: true }) collapsed = false;
   /** Place the manager in document flow or in the logical bottom-end corner. */
-  @property({ reflect: true }) placement: LyraTransferPlacement = 'header';
+  @property({ reflect: true, converter: placementConverter }) placement: LyraTransferPlacement = 'header';
 
   @state() private visibleCount = PAGE_SIZE;
   private samples: ReadonlyMap<string, TransferSample> = new Map();
   private summary = totalTransferMetrics(this.rows, this.samples);
   private bulkActions: readonly TransferBulkAction[] = [];
   @state() private rateStale = false;
-  private staleTimer?: ReturnType<typeof setTimeout>;
+  private staleTimer?: number;
+  /** The window that scheduled `staleTimer`, so an adopted host clears it in the same realm. */
+  private staleTimerHost?: Pick<Window, 'setTimeout' | 'clearTimeout'>;
+  /** Each live row's last seen status; undefined until the first observation after connecting. */
+  private statuses?: Map<string, string>;
+  /** The first row index a "Show more" activation revealed, for focus repair. */
+  private revealedFrom = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
 
   constructor() {
@@ -169,6 +178,10 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       if (!this.collapsed && id !== undefined) {
         const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(item => item.dataset['id'] === id);
         return [row?.querySelector<HTMLButtonElement>('button'), disclosure];
+      }
+      if (!this.collapsed && control.hasAttribute('data-more')) {
+        const revealed = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].slice(this.revealedFrom);
+        return [...revealed.map(item => item.querySelector<HTMLButtonElement>('button')), disclosure];
       }
       if (!this.collapsed && control.dataset['action']) {
         return [this.renderRoot.querySelector<HTMLButtonElement>('[part="bulk-actions"] button'), disclosure];
@@ -188,12 +201,14 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.samples = new Map();
+    this.statuses = undefined;
     this.clearStaleTimer();
   }
 
   private clearStaleTimer(): void {
-    if (this.staleTimer !== undefined) clearTimeout(this.staleTimer);
+    if (this.staleTimer !== undefined) (this.staleTimerHost ?? globalThis).clearTimeout(this.staleTimer);
     this.staleTimer = undefined;
+    this.staleTimerHost = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -208,13 +223,21 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!changed.has('transfers')) return;
-    // The controller keeps the first observation of each row silent, so mounting never announces.
+    // The first observation after connecting is silent, so mounting never announces. Afterwards a
+    // row entering done or error is announced, including one that arrives already finished; the
+    // map holds only live rows, so a cleared id that returns is announced again.
+    const previous = this.statuses;
+    const next = new Map<string, string>();
     for (const row of this.rows) {
+      next.set(row.id, row.status);
+      if (!previous || previous.get(row.id) === row.status) continue;
       const politeness = row.status === 'done' ? 'polite' : row.status === 'error' ? 'assertive' : undefined;
-      this.announcements.transition(`transfer:${row.id}`, row.status, this.localize('connectorManagerStatusChanged', undefined, {
+      if (!politeness) continue;
+      this.announcements.announce(this.localize('connectorManagerStatusChanged', undefined, {
         name: row.name, status: this.localize(STATUS_LABEL[row.status]),
-      }), politeness, true);
+      }), politeness);
     }
+    this.statuses = next;
   }
 
   private sample(): void {
@@ -222,8 +245,11 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     if (this.isConnected && now !== undefined) this.samples = sampleTransfers(this.rows, this.samples, now);
     this.rateStale = false;
     this.clearStaleTimer();
-    if (this.isConnected && this.rows.some(row => row.status === 'active')) {
-      this.staleTimer = setTimeout(() => { this.staleTimer = undefined; this.rateStale = true; }, (this.constructor as typeof LyraTransferManager).staleRateMs);
+    const view = this.ownerDocument?.defaultView;
+    if (this.isConnected && view && this.rows.some(row => row.status === 'active')) {
+      const delay = finiteDuration((this.constructor as typeof LyraTransferManager).staleRateMs, 10_000);
+      this.staleTimerHost = view;
+      this.staleTimer = view.setTimeout(() => { this.staleTimer = undefined; this.staleTimerHost = undefined; this.rateStale = true; }, delay);
     }
     this.summary = totalTransferMetrics(this.rows, this.samples);
     this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferAction(row.status, action)));
@@ -260,8 +286,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     // Hours keep one decimal so 61 minutes reads 1.1 hr, never a rounded-up 2 hr.
     const step = unit === 'hour' ? 360 : unit === 'minute' ? 60 : 1;
     const divisor = unit === 'hour' ? 3600 : step;
+    // Divide before scaling so an extreme finite estimate cannot overflow to infinity.
     return getNumberFormat(this.effectiveLocale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 })
-      .format(Math.ceil(seconds / step) * step / divisor);
+      .format(Math.ceil(seconds / step) / (divisor / step));
   }
 
   private rate(bytesPerSecond: number): string {
@@ -301,7 +328,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const label = hostAriaLabel(this) ?? this.localize('transferManagerLabel');
     const count = this.rows.length;
     const countLabel = this.localize('transferManagerCount', undefined, { count: this.formatLocaleNumber(count), pluralCount: count });
-    const percent = this.summary.progress === undefined ? undefined
+    // Failed and cancelled rows leave the aggregate, so a queue of only those has no percentage.
+    const measured = this.rows.some(row => row.status !== 'error' && row.status !== 'cancelled');
+    const percent = this.summary.progress === undefined || !measured ? undefined
       // Round down so an unfinished queue never reads 100 %.
       : this.formatLocaleNumber(Math.floor(this.summary.progress) / 100, { style: 'percent', maximumFractionDigits: 0 });
     const action = this.collapsed ? this.localize('expand') : this.localize('collapse');
@@ -318,7 +347,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
         <div part="bulk-actions">${repeat(this.bulkActions, action => action, action => this.actionButton(action))}</div>
         ${count ? html`<ul part="list" role="list">${repeat(this.rows.slice(0, this.visibleCount), row => row.id,
           (row, index) => this.renderRow(row, index))}</ul>` : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}
-        ${more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.visibleCount += PAGE_SIZE; }}>
+        ${more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>
           ${this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })}</button>` : nothing}
       `}</div>
     </section>`;

@@ -1414,16 +1414,20 @@ describe('pagination', () => {
     )) as LyraRetrievalResults;
     el.chunks = chunks;
     await el.updateComplete;
-    const events: CustomEvent[] = [];
-    el.addEventListener('lr-load-more', (e) => events.push(e as CustomEvent));
-    vlist(el).dispatchEvent(
+    const list = vlist(el);
+    const reemitted: boolean[] = [];
+    // The list may also request more on its own once it measures a short viewport; every request
+    // it makes must arrive as the host's re-emit, never as the list's original event.
+    el.addEventListener('lr-load-more', (e) => reemitted.push(!e.composedPath().includes(list)));
+    list.dispatchEvent(
       new CustomEvent('lr-load-more', { bubbles: true, composed: true })
     );
     await el.updateComplete;
+    expect(reemitted.length > 0).to.equal(true);
     expect(
-      events.length,
-      'exactly one lr-load-more must reach the host, not the re-emit plus the leaked original from lr-virtual-list'
-    ).to.equal(1);
+      reemitted.every(Boolean),
+      'lr-load-more must reach the host only as the re-emit, never as the leaked original from lr-virtual-list'
+    ).to.equal(true);
   });
 });
 
@@ -2344,4 +2348,39 @@ it('isolates caller metadata keys and values under an RTL host', async () => {
   };
   expect(isolated('metadata-term')).to.equal('auto:author');
   expect(isolated('metadata-value')).to.equal('auto:M. Curie');
+});
+
+describe('lr-retrieval-results controlled rows and forwarding', () => {
+  it('returns a row checkbox to the controlled state when a host refuses the toggle', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks}></lr-retrieval-results>`);
+    el.addEventListener('lr-selection-change', () => { el.selectedChunkIds = []; });
+    const box = el.shadowRoot!.querySelector<LyraCheckbox>('[part="select"][data-chunk-id="c2"]')!;
+    box.click();
+    await el.updateComplete;
+    expect([box.checked, el.selectedChunkIds.length]).to.deep.equal([false, 0]);
+  });
+
+  it('forwards per-instance strings to each row inspector and the spinner', async () => {
+    const strings = { showMore: 'Afficher plus', loading: 'Chargement' };
+    const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks} .strings=${strings}></lr-retrieval-results>`);
+    const inspector = el.shadowRoot!.querySelector<LyraChunkInspector>('lr-chunk-inspector')!;
+    expect(inspector.strings.showMore).to.equal('Afficher plus');
+    el.chunks = [];
+    el.loading = true;
+    await el.updateComplete;
+    const spinner = el.shadowRoot!.querySelector<HTMLElement & { strings: Record<string, unknown> }>('[part="spinner"]')!;
+    expect(spinner.strings['loading']).to.equal('Chargement');
+  });
+
+  it('keeps metadata for any presentation other than compact', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks} presentation="unknown"></lr-retrieval-results>`);
+    expect(el.shadowRoot!.querySelectorAll('[part~="metadata"]').length).to.equal(1);
+  });
+
+  it('wraps a long unbroken error inside a narrow allocation', async () => {
+    const wrapper = await fixture(html`<div style="inline-size: 240px"><lr-retrieval-results error-text=${'e'.repeat(300)}></lr-retrieval-results></div>`);
+    const el = wrapper.querySelector('lr-retrieval-results') as LyraRetrievalResults;
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(error.scrollWidth).to.be.at.most(error.clientWidth + 1);
+  });
 });

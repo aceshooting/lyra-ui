@@ -1283,3 +1283,99 @@ it('does not re-place when only its own positioned state changes', async () => {
   await el.updateComplete;
   expect(calls).to.equal(1);
 });
+
+describe('popup remediation', () => {
+  it('paints the protruding arrow tip above a popup placed below its anchor', async () => {
+    const el = await fixture<LyraPopup>(html`
+      <lr-popup active arrow placement="bottom" distance="12">
+        <button slot="anchor" style="margin: 40px">A</button>
+        <div style="inline-size: 120px; block-size: 40px; background: white">Content</div>
+      </lr-popup>
+    `);
+    await settle(el);
+    await waitUntil(() => partsOf(arrowOf(el)).includes('arrow-bottom'), 'the arrow never took the bottom side');
+    const tip = arrowOf(el).getBoundingClientRect();
+    const top = popupOf(el).getBoundingClientRect().top;
+    expect(el.shadowRoot!.elementFromPoint(tip.left + tip.width / 2, top - 3) === arrowOf(el)).to.equal(true);
+  });
+
+  it('shortens both the fade and the visibility flip in a reduced-motion scope', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="--_lr-motion-duration: 0.001ms">
+        <lr-popup active style="--show-duration: 123ms; --hide-duration: 234ms">
+          <button slot="anchor">Anchor</button><div>Content</div>
+        </lr-popup>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-popup') as LyraPopup;
+    await settle(el);
+    const times = (value: string): number[] => value.split(',').map((part) => parseFloat(part));
+    const shown = times(getComputedStyle(el.popup).transitionDuration);
+    expect(shown.length).to.equal(2);
+    expect(shown[0]).to.be.below(0.001);
+    expect(shown[1]).to.equal(0);
+    el.active = false;
+    await el.updateComplete;
+    expect(times(getComputedStyle(el.popup).transitionDelay)[1]).to.be.below(0.001);
+  });
+
+  it('mirrors flip fallback placements under RTL like the primary placement', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div dir="rtl">
+        <lr-popup active flip placement="right" flip-fallback-placements="left">
+          <button slot="anchor" style="position: fixed; left: 4px; top: 200px; inline-size: 40px">A</button>
+          <div style="inline-size: 200px; block-size: 40px">Content</div>
+        </lr-popup>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-popup') as LyraPopup;
+    const placements: string[] = [];
+    el.addEventListener('lr-reposition', (event) => placements.push(event.detail.placement));
+    await settle(el);
+    await waitUntil(() => placements.length > 0, 'the popup was never placed');
+    expect(placements[placements.length - 1]).to.equal('right');
+    expect(popupOf(el).getBoundingClientRect().left).to.be.at.least(el.querySelector('button')!.getBoundingClientRect().right - 1);
+  });
+
+  it('treats a detached element adopted from another realm as an element anchor', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const foreign = document.adoptNode(frame.contentDocument!.createElement('button'));
+      const el = await fixture<LyraPopup>(html`
+        <lr-popup active placement="bottom">
+          <button slot="anchor" style="margin: 120px">Slot anchor</button>
+          <div>Content</div>
+        </lr-popup>
+      `);
+      await settle(el);
+      el.anchor = foreign;
+      await settle(el);
+      const anchor = el.querySelector('button')!.getBoundingClientRect();
+      await waitUntil(
+        () => Math.abs(popupOf(el).getBoundingClientRect().top - anchor.bottom) < 2,
+        'a detached adopted element was used as a virtual anchor',
+      );
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('keeps the absolute default for an unknown strategy and the arrow padding default for NaN', async () => {
+    const el = await fixture<LyraPopup>(html`
+      <lr-popup active arrow arrow-placement="start" placement="bottom">
+        <button slot="anchor">A</button>
+        <div style="inline-size: 240px;">Wide enough to tell start from centre</div>
+      </lr-popup>
+    `);
+    el.strategy = 'bogus' as LyraPopup['strategy'];
+    el.arrowPadding = Number.NaN;
+    await settle(el);
+    await waitUntil(() => getComputedStyle(popupOf(el)).position === 'absolute', 'an unknown strategy placed the popup fixed');
+    const half = parseFloat(getComputedStyle(arrowOf(el)).inlineSize) / 2;
+    await waitUntil(() => {
+      const arrowBox = arrowOf(el).getBoundingClientRect();
+      return Math.abs(arrowBox.left + arrowBox.width / 2 - popupOf(el).getBoundingClientRect().left - (10 + half)) < 1.5;
+    }, 'a non-finite arrow padding did not keep its default of 10');
+  });
+});

@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-toast.js';
 import type { LyraToast } from '../../lr-toast.js';
+import type { LyraToastItem } from '../../lr-toast-item.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 function deepActive(): Element | null {
@@ -40,6 +41,58 @@ describe('lr-toast-item focus return', () => {
     } finally {
       if (item.isConnected) await item.hide();
     }
+  });
+
+  it('keeps an expired countdown paused while Tab moves between the toast controls', async () => {
+    const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+    const item = await region.create({
+      message: 'Saved',
+      duration: 20000,
+      action: { label: 'Undo', onClick: () => {} },
+    });
+    let closes = 0;
+    item.addEventListener('lr-close', () => {
+      closes += 1;
+    });
+    try {
+      await waitUntil(() => item.hasAttribute('data-visible'), 'toast visible');
+      const action = item.querySelector<HTMLButtonElement>('button')!;
+      const close = item.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+      await focusByKeyboard(action);
+      // Shorter than the time already counted, so any resume would dismiss at once.
+      item.duration = 1;
+      await item.updateComplete;
+      await sendKeys({ press: 'Tab' });
+      expect(deepActive() === close).to.equal(true);
+      await item.updateComplete;
+      expect(closes, 'moving focus inside the toast never resumes its countdown').to.equal(0);
+      expect(item.hasAttribute('data-hiding')).to.equal(false);
+    } finally {
+      if (item.isConnected) await item.hide();
+    }
+  });
+
+  it('skips an inert neighbouring toast when repairing focus after a dismissal', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <lr-toast-item id="first" duration="0">First</lr-toast-item>
+        <lr-toast-item id="inert" duration="0">Inert</lr-toast-item>
+        <lr-toast-item id="last" duration="0">Last</lr-toast-item>
+      </div>
+    `);
+    const [first, inert, last] = [...wrapper.querySelectorAll<LyraToastItem>('lr-toast-item')];
+    await waitUntil(() => [first, inert, last].every((item) => item!.hasAttribute('data-visible')), 'toasts visible');
+    inert!.inert = true;
+    const firstClose = first!.shadowRoot!.querySelector<HTMLElement>('[part="close-button"]')!;
+    const lastClose = last!.shadowRoot!.querySelector<HTMLElement>('[part="close-button"]')!;
+    await focusByKeyboard(firstClose);
+
+    const hidden = oneEvent(first!, 'lr-after-hide');
+    await sendKeys({ press: 'Enter' });
+    await hidden;
+
+    expect(first!.isConnected).to.equal(false);
+    expect(deepActive() === lastClose, 'focus lands on the next toast that can take it').to.equal(true);
   });
 
   it('returns focus to the control focus arrived from when the only toast is dismissed', async () => {

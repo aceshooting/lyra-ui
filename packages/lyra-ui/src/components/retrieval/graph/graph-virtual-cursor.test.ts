@@ -135,3 +135,46 @@ for (const renderer of ['svg', 'canvas'] as const) {
     await expect(graph).to.be.accessible();
   });
 }
+
+it('gives the canvas cursor item type="button" so activating it inside a form never submits', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-graph renderer="canvas" layout="layered" width="320" height="240" style="width:320px;height:240px"></lr-graph>
+  </form>`);
+  let submitted = 0;
+  form.addEventListener('submit', (event) => { event.preventDefault(); submitted++; });
+  const graph = form.querySelector<LyraGraph>('lr-graph')!;
+  graph.nodes = [{ id: 'a', label: 'Alpha' }];
+  await waitUntil(() => !!graph.shadowRoot!.querySelector('[part="cursor-item"]'), 'cursor ready', { timeout: NODE_COUNT_TIMEOUT });
+  const cursor = graph.shadowRoot!.querySelector<HTMLButtonElement>('[part="cursor-item"]')!;
+  expect(cursor.getAttribute('type')).to.equal('button');
+  cursor.click();
+  expect(submitted).to.equal(0);
+});
+
+it('resets 2D drag, pan and canvas hover flags on disconnect, view change and renderer switch', async () => {
+  const graph = await readyGraph();
+  const state = graph as unknown as {
+    isDragging: boolean;
+    isPanning: boolean;
+    canvasHover?: unknown;
+  };
+  state.isDragging = true;
+  state.isPanning = true;
+  state.canvasHover = { kind: 'node', id: 'a' };
+  graph.view = 'list';
+  await graph.updateComplete;
+  expect([state.isDragging, state.isPanning, state.canvasHover]).to.deep.equal([false, false, undefined]);
+
+  graph.view = '2d';
+  await graph.updateComplete;
+  state.isDragging = true;
+  state.isPanning = true;
+  graph.renderer = 'svg';
+  await graph.updateComplete;
+  expect([state.isDragging, state.isPanning]).to.deep.equal([false, false]);
+
+  state.isDragging = true;
+  state.isPanning = true;
+  graph.remove();
+  expect([state.isDragging, state.isPanning]).to.deep.equal([false, false]);
+});
