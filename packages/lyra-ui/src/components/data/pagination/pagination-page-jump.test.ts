@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-pagination.js';
 import type { LyraPagination } from '../../lr-pagination.js';
 
@@ -46,5 +47,35 @@ describe('lr-pagination page-jump field', () => {
     expect(requests).to.deep.equal([]);
     expect(input.getAttribute('aria-invalid')).to.equal('true');
     expect(el.page).to.equal(1);
+  });
+
+  it('re-announces the same invalid draft after total changes or reconnect resets invalidDraft', async () => {
+    const el = await fixture<LyraPagination>(html`<lr-pagination format="compact" total="95" page-size="10"></lr-pagination>`);
+    const input = pageInput(el);
+    const beforeFirst = sinkTexts('polite').length;
+    input.value = '99';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(sinkTexts('polite').slice(beforeFirst)).to.deep.equal(['Enter a page from 1 to 10.']);
+
+    // Changing total clears invalidDraft and resets announcedInvalidDraft.
+    el.total = 50;
+    await el.updateComplete;
+    const beforeSecond = sinkTexts('polite').length;
+    input.value = '99';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(sinkTexts('polite').slice(beforeSecond)).to.deep.equal(['Enter a page from 1 to 5.']);
+
+    // Disconnecting and reconnecting also clears announcedInvalidDraft.
+    const parent = el.parentNode!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    const beforeThird = sinkTexts('polite').length;
+    pageInput(el).value = '99';
+    pageInput(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(sinkTexts('polite').slice(beforeThird)).to.deep.equal(['Enter a page from 1 to 5.']);
   });
 });

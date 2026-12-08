@@ -2920,9 +2920,11 @@ popup lifecycle remain contained at that child boundary; the panel does not decl
 selector label), `temperature-row`, `temperature-label`, `temperature-value`, `limit` (outer catalog
 input-loss notice)
 
-**Themeable custom properties:** `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`,
-`--lr-model-settings-panel-radius`, and `--lr-model-settings-panel-padding` style the panel frame
-(inheriting the surface, subtle border, radius, and medium spacing fallbacks when unset);
+**Themeable custom properties:** `--lr-model-settings-panel-bg` (default `var(--lr-color-surface)`),
+`--lr-model-settings-panel-border-color` (default `var(--lr-color-border-subtle)`),
+`--lr-model-settings-panel-radius` (default `var(--lr-radius)`), and
+`--lr-model-settings-panel-padding` (default `var(--lr-space-l)`, or `var(--lr-space-m)` in `layout="compact"`)
+style the panel frame;
 `--lr-model-settings-panel-max-inline-size` — the card's own width
 ceiling (default `var(--lr-size-28rem)`). Set a length to retune it, or `none` for a full-width
 card. `layout="compact"` uncaps the card by default and reads the same name, so a length narrows a
@@ -5308,7 +5310,7 @@ replaces the built-in composer action.
 **CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
 
-**Themeable custom properties:** `--lr-prompt-input-control-width` (default `--lr-size-12rem`) is
+**Themeable custom properties:** `--lr-prompt-input-control-width` (default `var(--lr-size-12rem)`) is
 the preferred width of each generated model, voice, and source control before wrapping.
 
 An open mention or command popup remains open only while focus is in the primary textarea or that
@@ -5381,10 +5383,10 @@ these events propose complete next values without mutating `items`.
 `Attachments for prompt {index}` (`promptQueueItemAttachments`) while several are queued. Initial input-limit notes are quiet; later changed omissions and user page changes
 are politely announced.
 
-**Slots:** none. **Themeable custom properties:** `--lr-prompt-queue-bg`,
-`--lr-prompt-queue-border-color`, `--lr-prompt-queue-radius`, and `--lr-prompt-queue-padding` style
-each queued item (inheriting surface, subtle border, radius, and small/medium spacing fallbacks when
-unset). **Optional peer deps:** none.
+**Slots:** none. **Themeable custom properties:** `--lr-prompt-queue-bg` (default `var(--lr-color-surface)`),
+`--lr-prompt-queue-border-color` (default `var(--lr-color-border-subtle)`),
+`--lr-prompt-queue-radius` (default `var(--lr-radius)`), and `--lr-prompt-queue-padding` (default
+`var(--lr-space-xs)`) style each queued item. **Optional peer deps:** none.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-prompt-queue.js";

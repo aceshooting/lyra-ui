@@ -244,7 +244,7 @@ export class LyraBreadcrumb extends LyraElement {
     const label =
       authored === '' || (authored === null && this.accessibleLabel === '')
         ? ''
-        : resolveAccessibleName(this, this.label, this.localize('breadcrumb'));
+        : resolveAccessibleName(this, this.label, this.localize('breadcrumb')) ?? '';
     return html`<nav part="base breadcrumb" aria-label=${label}>
       <div part="list" role="list"><slot @slotchange=${this.syncSeparators}></slot></div>
       <slot class="separator-source" name="separator" @slotchange=${this.syncSeparators}></slot>

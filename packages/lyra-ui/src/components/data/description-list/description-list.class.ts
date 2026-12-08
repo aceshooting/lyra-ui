@@ -5,15 +5,20 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { bdi } from '../../../internal/bidi.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './description-list.styles.js';
 
 export type LyraDescriptionListColumns = 'auto' | '1' | '2';
+
+const DESCRIPTION_LIST_COLUMNS = literalSetConverter<LyraDescriptionListColumns>(['auto', '1', '2'], 'auto');
+const DESCRIPTION_LIST_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 
 export interface LyraDescriptionListItem {
   readonly label: string;
@@ -26,31 +31,26 @@ export interface LyraDescriptionListItem {
   readonly swatch?: string;
 }
 
-/** One validated item, read once from own data properties so no caller getter runs at render. */
-interface ProjectedDescriptionListItem {
-  readonly label: string;
-  readonly value: string | number;
-  readonly align: unknown;
-  readonly icon: string | undefined;
-  readonly swatch: string | undefined;
-}
+const EMPTY_ITEMS: readonly LyraDescriptionListItem[] = Object.freeze([]);
 
-const EMPTY_ITEMS: readonly ProjectedDescriptionListItem[] = Object.freeze([]);
-
-function projectDescriptionListItem(item: unknown): ProjectedDescriptionListItem | undefined {
+function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | undefined {
   if (!isCrossRealmPlainRecord(item)) return undefined;
   const label = readOwnDataValue(item, 'label');
   const value = readOwnDataValue(item, 'value');
   if (typeof label !== 'string') return undefined;
   if (typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value))) return undefined;
-  const icon = readOwnDataValue(item, 'icon');
-  const swatch = readOwnDataValue(item, 'swatch');
+  const rawAlign = readOwnDataValue(item, 'align');
+  const align = rawAlign === 'start' || rawAlign === 'end' ? rawAlign : undefined;
+  const rawIcon = readOwnDataValue(item, 'icon');
+  const icon = typeof rawIcon === 'string' && rawIcon.trim() ? rawIcon.trim() : undefined;
+  const rawSwatch = readOwnDataValue(item, 'swatch');
+  const swatch = typeof rawSwatch === 'string' ? sanitizeCssColor(rawSwatch.trim()) : undefined;
   return Object.freeze({
     label,
     value,
-    align: readOwnDataValue(item, 'align'),
-    icon: typeof icon === 'string' && icon.trim() ? icon.trim() : undefined,
-    swatch: typeof swatch === 'string' ? sanitizeCssColor(swatch.trim()) : undefined,
+    ...(align ? { align } : {}),
+    ...(icon ? { icon } : {}),
+    ...(swatch ? { swatch } : {}),
   });
 }
 
@@ -82,37 +82,61 @@ function projectDescriptionListItem(item: unknown): ProjectedDescriptionListItem
 export class LyraDescriptionList extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
+  private readonly itemsSnapshot = new SnapshotProperty<readonly LyraDescriptionListItem[]>(
+    EMPTY_ITEMS,
+    (value) => projectFrozenRows(value, projectDescriptionListItem, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_ITEMS),
+  );
+  private _columns: LyraDescriptionListColumns = 'auto';
+  private _size: LyraSize = 'm';
+
   /** Plain label/value pairs shown when the default slot is empty. Read when assigned: reassign a
-   *  new array to change them. At most the first 10,000 entries render. */
-  @property({ attribute: false }) items: readonly LyraDescriptionListItem[] = [];
+   *  new array to change them. At most the first 10,000 entries render.
+   * @default [] */
+  @property({ attribute: false })
+  get items(): readonly LyraDescriptionListItem[] {
+    return this.itemsSnapshot.read();
+  }
+  set items(value: readonly LyraDescriptionListItem[]) {
+    this.itemsSnapshot.assign(this, 'items', value);
+  }
 
   /** One column stacks each term above its description. Two columns place them side by side.
-   *  Auto switches according to the width allocated to the list. */
-  @property({ reflect: true }) columns: LyraDescriptionListColumns = 'auto';
+   *  Auto switches according to the width allocated to the list.
+   * @default 'auto' */
+  @property({ reflect: true, converter: DESCRIPTION_LIST_COLUMNS })
+  get columns(): LyraDescriptionListColumns {
+    return this._columns;
+  }
+  set columns(next: LyraDescriptionListColumns) {
+    const normalized = DESCRIPTION_LIST_COLUMNS.normalizeReflected(this, 'columns', next);
+    const old = this._columns;
+    if (old === normalized) return;
+    this._columns = normalized;
+    this.requestUpdate('columns', old);
+  }
 
-  /** Row density on the shared size scale. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  /** Row density on the shared size scale.
+   * @default 'm' */
+  @property({ reflect: true, converter: DESCRIPTION_LIST_SIZE })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = DESCRIPTION_LIST_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Icon library handed to every generated lead icon. Omit for the default library. */
   @property({ attribute: 'icon-library' }) iconLibrary?: string;
 
   private readonly slots = new SlotPresenceController(this);
-  private projectedSource: unknown = EMPTY_ITEMS;
-  private projectedItems: readonly ProjectedDescriptionListItem[] = EMPTY_ITEMS;
   /** Whether the latest render produced a generated lead icon, whose registration may be deferred. */
   private rendersIcon = false;
 
-  /** A bounded, descriptor-only view of `items`, projected once per assigned collection. */
-  private get effectiveItems(): readonly ProjectedDescriptionListItem[] {
-    const source: unknown = this.items;
-    if (source !== this.projectedSource) {
-      this.projectedSource = source;
-      this.projectedItems = projectFrozenRows(source, projectDescriptionListItem, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_ITEMS);
-    }
-    return this.projectedItems;
-  }
-
-  private renderItem({ label, value, align, icon, swatch }: ProjectedDescriptionListItem): TemplateResult {
+  private renderItem({ label, value, align, icon, swatch }: LyraDescriptionListItem): TemplateResult {
     const numeric = typeof value === 'number';
     const endAligned = align === 'end' || (align !== 'start' && numeric);
     const text = numeric ? getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(value) : value;
@@ -136,7 +160,7 @@ export class LyraDescriptionList extends LyraElement {
 
   override render(): TemplateResult {
     this.rendersIcon = false;
-    const items = this.slots.hasResolved() ? EMPTY_ITEMS : this.effectiveItems;
+    const items = this.slots.hasResolved() ? EMPTY_ITEMS : this.items;
     return html`<dl part="base"><slot></slot>${items.map((item) => this.renderItem(item))}</dl>`;
   }
 }

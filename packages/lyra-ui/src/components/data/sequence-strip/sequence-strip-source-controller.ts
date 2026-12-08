@@ -109,7 +109,11 @@ export class SequenceStripSourceController {
     if (this.exactRunning || !this.exactIntent) return;
     const intent = this.exactIntent;
     const current = () => this.exactIntent === intent && intent.lease.isCurrent() && this.source === intent.source;
-    if (!current()) return;
+    if (!current()) {
+      intent.settle(null);
+      if (this.exactIntent === intent) this.exactIntent = undefined;
+      return;
+    }
     this.exactRunning = true;
     void Promise.resolve().then(async () => {
       let index: number | null;

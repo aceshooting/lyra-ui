@@ -853,4 +853,48 @@ describe('lr-dropdown-item submenu requests and states', () => {
     parent!.remove();
     expect(states(parent!)).to.deep.equal([]);
   });
+
+  it('drops submenu-open and submenuopen attribute writes while disabled or loading', async () => {
+    for (const mode of ['disabled', 'loading'] as const) {
+      for (const attr of ['submenu-open', 'submenuopen'] as const) {
+        const item = await submenuParent();
+        item[mode] = true;
+        await item.updateComplete;
+        item.setAttribute(attr, '');
+        await item.updateComplete;
+        await Promise.resolve();
+        expect(item.submenuOpen, `${mode}/${attr} stays closed`).to.equal(false);
+        expectSubmenuReflection(item, false);
+        item[mode] = false;
+        await item.updateComplete;
+        await Promise.resolve();
+        expect(item.submenuOpen, `${mode}/${attr} does not resurrect after re-enabling`).to.equal(false);
+        expectSubmenuReflection(item, false);
+      }
+    }
+  });
+
+  it('clears authored open attributes when a delayed authored open settles without opening', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div role="menu" aria-label="Share actions"></div>`);
+    const item = document.createElement('lr-dropdown-item') as LyraDropdownItem;
+    item.textContent = 'Share';
+    item.setAttribute('submenu-open', '');
+    wrapper.append(item);
+    await item.updateComplete;
+    const originalOpen = item.openSubmenu.bind(item);
+    item.openSubmenu = async () => undefined;
+    try {
+      const child = document.createElement('lr-dropdown-item');
+      child.slot = 'submenu';
+      child.textContent = 'Email';
+      item.append(child);
+      await untilSubmenu(item);
+      await waitForSubmenuState(item, false);
+      await Promise.resolve();
+      await Promise.resolve();
+      expectSubmenuReflection(item, false);
+    } finally {
+      item.openSubmenu = originalOpen;
+    }
+  });
 });

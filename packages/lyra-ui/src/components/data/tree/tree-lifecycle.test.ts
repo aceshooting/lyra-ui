@@ -303,4 +303,59 @@ describe('tree selection-change on data refresh', () => {
     await el.updateComplete;
     expect(events).to.deep.equal([[]]);
   });
+
+  it('coalesces syncs during collapseAll on a wide expanded tree', async () => {
+    const wide: LyraTreeNodeData[] = Array.from({ length: 60 }, (_, branch) => ({
+      id: `b${branch}`,
+      label: `Branch ${branch}`,
+      children: [{ id: `b${branch}-0`, label: 'Leaf' }],
+    }));
+    const el = await fixture<LyraTree>(html`<lr-tree label="Wide" .data=${wide}></lr-tree>`);
+    await el.expandAll();
+    await el.updateComplete;
+    let updates = 0;
+    const original = el.requestUpdate;
+    el.requestUpdate = function (this: LyraTree, ...args: Parameters<LyraTree['requestUpdate']>) {
+      updates += 1;
+      return original.apply(this, args);
+    };
+    try {
+      await el.collapseAll();
+      await el.updateComplete;
+    } finally {
+      el.requestUpdate = original;
+    }
+    expect(updates, `${updates} host updates during collapseAll`).to.be.lessThan(10);
+    const items = [...el.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
+    expect(items.every((item) => !item.expanded)).to.equal(true);
+  });
+
+  it('aborts pending sync state on disconnect and recovers after reconnecting', async () => {
+    const el = await fixture<LyraTree>(html`<lr-tree label="Files" selection="multiple" .data=${[
+      { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] },
+      { id: 'b', label: 'B' },
+    ]}></lr-tree>`);
+    const [a, b] = [...el.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
+    b!.select();
+    await el.updateComplete;
+    const events: string[][] = [];
+    el.addEventListener('lr-selection-change', (event) => {
+      events.push(event.detail.selection.map((item) => item.nodeId));
+    });
+    const parent = el.parentNode!;
+    el.data = [{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }];
+    el.remove();
+    await Promise.resolve();
+    await nextFrame();
+    expect(events).to.deep.equal([]);
+    expect((el as unknown as { syncRunning: boolean }).syncRunning).to.equal(false);
+    expect((el as unknown as { syncRequested: boolean }).syncRequested).to.equal(false);
+    expect((el as unknown as { dirtyConfigureRoots: Set<unknown> }).dirtyConfigureRoots.size).to.equal(0);
+
+    parent.append(el);
+    await el.updateComplete;
+    a!.expand();
+    await el.updateComplete;
+    expect(a!.childItems()[0]!.getAttribute('aria-level')).to.equal('2');
+  });
 });

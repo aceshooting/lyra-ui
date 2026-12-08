@@ -607,7 +607,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private settleCompletedImage(image: HTMLImageElement | null): void {
     if (this.loadState.kind !== 'loading' || !image?.complete) return;
     const settle = (loaded: boolean): void => {
-      if (this.loadState.kind !== 'loading' || image !== this.shadowRoot?.querySelector('[part="image"]')) return;
+      if (!this.isConnected || this.loadState.kind !== 'loading' || image !== this.shadowRoot?.querySelector('[part="image"]')) return;
       this.settledImage = image;
       if (loaded) this.imageLoaded(image);
       else this.imageFailed();
@@ -615,7 +615,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // A complete image without intrinsic width is either broken or a dimensionless vector;
     // decode() tells them apart.
     if (image.naturalWidth > 0) queueMicrotask(() => settle(true));
-    else image.decode().then(() => settle(true), () => settle(false));
+    else void image.decode().then(() => settle(true), () => settle(false));
   }
 
   override connectedCallback(): void {
@@ -908,6 +908,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     const buttons = [...this.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="highlight"]')];
     if (buttons.length < 2) return;
     const current = buttons.findIndex((button) => button.dataset['highlightId'] === id);
+    if (current < 0) return;
     const rtl = this.effectiveDirection === 'rtl';
     let next = current;
     if (event.key === 'Home') next = 0;
@@ -1112,6 +1113,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.politeAnnouncer.cancel();
     this.cancelPointerDraft();
     this.disconnectGeometryObserver();
+    this.reportedHighlightTotal = 0;
     super.disconnectedCallback();
   }
 }

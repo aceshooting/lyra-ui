@@ -115,6 +115,9 @@ export class LyraUnitPicker extends LyraCatalogPickerBase {
   protected override get entries(): readonly SelectionCatalogEntry[] { return this._units ?? defaultEntries; }
   protected override get pickerLabel(): string { return this.localize('unitPickerLabel'); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveUnitNames(this.entries, this.effectiveLocale); }
+  protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
+    return resolveUnitNames([entry], this.effectiveLocale)[0];
+  }
 }
 
 declare global { interface HTMLElementTagNameMap { 'lr-unit-picker': LyraUnitPicker; } }

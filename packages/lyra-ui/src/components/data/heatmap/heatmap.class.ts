@@ -1,7 +1,8 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { HeatmapMatrixSourceController } from './heatmap-matrix-source-controller.js';
+import { parseIsoDate as parseIsoDateParts } from '../../../internal/calendar-date.js';
 import { matrixRectangle } from './heatmap-matrix-source.js';
-import { revealSource, sourceCsv, sourceWillUpdate, sourceUpdated, paintSource, renderSource, type HeatmapSourceHost } from './heatmap-source-view.js';
+import type { HeatmapMatrixSourceController } from './heatmap-matrix-source-controller.js';
+import type { HeatmapSourceHost } from './heatmap-source-view.js';
 import type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile } from './heatmap-matrix-source.js';
 export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile, LyraHeatmapMatrixRangeSelectDetail } from './heatmap-matrix-source.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -88,7 +89,7 @@ export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapDa
 
 /** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
  *  rebuilds the host summary semantics. Axis-label focus only moves the axis buttons' tab stop. */
-const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCell', 'liveText', 'axisFocus']);
+const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCell', 'liveText', 'axisFocus', 'tooltipSize']);
 
 /**
  * `<lr-heatmap>` — a Canvas heatmap with a DPR-aware, resize-aware redraw
@@ -257,8 +258,10 @@ const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCe
  * @csspart cells - The opt-in per-cell accessibility overlay.
  * @csspart row-label - A row-label toggle button laid over the painted label while `axisSelection`
  *   is `rows` or `both` in `multiple` matrix mode; also `row-label-pressed` while the whole row is selected.
+ * @csspart row-label-pressed - Carried alongside `row-label` while every interactive cell in that row is selected.
  * @csspart col-label - A column-label toggle button laid over the painted label while
  *   `axisSelection` is `cols` or `both`; also `col-label-pressed` while the whole column is selected.
+ * @csspart col-label-pressed - Carried alongside `col-label` while every interactive cell in that column is selected.
  * @cssprop [--lr-heatmap-axis-hover-bg=color-mix(in srgb, var(--lr-color-brand) 12%, transparent)] - Hover fill of an `axisSelection` label button.
  * @cssprop [--lr-heatmap-axis-pressed-color=var(--lr-color-brand)] - Edge marking a fully selected row or column label.
  * @csspart cell - An opt-in native button for one matrix or calendar cell.
@@ -366,6 +369,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   set matrixSource(value: LyraHeatmapMatrixSource | null) {
     const old = this.sourceInput; this.sourceInput = value;
     this.sourceBindingGeneration++;
+    this.sourceModuleFailed = false;
     if (value === null) this.matrixController?.detach(); else this.matrixController?.invalidate();
     this.sourceNeedsConfigure = true;
     this.requestUpdate('matrixSource', old, { hasChanged: () => true });
@@ -412,16 +416,57 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** @internal */ sourceSelectedCellsEpoch = -1;
   /** @internal */ sourceWidth = 0;
 
+  private sourceView?: typeof import('./heatmap-source-view.js');
+  private sourceModuleFailed = false;
+
   protected override scheduleUpdate(): void | Promise<unknown> {
     if (this.matrixSource && !this.matrixController && this.isConnected) {
-      this.matrixController = new HeatmapMatrixSourceController(this, () => { this.sourceResult++; }, () => this.effectiveLocale);
+      return this.loadMatrixSourceAndScheduleUpdate();
+    }
+    return super.scheduleUpdate();
+  }
+
+  private async loadMatrixSourceAndScheduleUpdate(): Promise<unknown> {
+    this.sourceModuleFailed = false;
+    try {
+      const mod = this.sourceView ?? await import('./heatmap-source-view.js');
+      this.sourceView = mod;
+      if (this.isConnected && this.matrixSource && !this.matrixController) {
+        this.matrixController = new mod.HeatmapMatrixSourceController(
+          this,
+          () => { this.sourceResult++; },
+          () => this.effectiveLocale,
+        );
+      }
+    } catch {
+      if (this.isConnected && this.matrixSource) {
+        this.sourceModuleFailed = true;
+      }
     }
     return super.scheduleUpdate();
   }
 
   /** Focus an exact source coordinate without selecting it. Pans an explicit viewport when needed. */
-  revealSourceCell(row: number, col: number): Promise<boolean> {
-    return revealSource(this as unknown as HeatmapSourceHost, row, col);
+  async revealSourceCell(row: number, col: number): Promise<boolean> {
+    if (!this.matrixSource || !this.isConnected) return false;
+    if (!this.sourceView) {
+      const source = this.matrixSource;
+      const generation = this.sourceBindingGeneration;
+      const owner = this.ownerDocument;
+      const intent = ++this.sourceRevealIntent;
+      await this.updateComplete;
+      if (
+        !this.sourceView ||
+        !this.isConnected ||
+        this.ownerDocument !== owner ||
+        this.matrixSource !== source ||
+        this.sourceBindingGeneration !== generation ||
+        this.sourceRevealIntent !== intent
+      ) {
+        return false;
+      }
+    }
+    return this.sourceView.revealSource(this as unknown as HeatmapSourceHost, row, col);
   }
 
   protected static override collectionSupport = collectionSupport;
@@ -706,7 +751,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** `exportData('csv')`'s worker: one header row plus one data row per real (non-no-data) cell,
    *  reading `data` directly rather than any bounded render cache. */
   private exportCsv(options: LyraCsvTextOptions): string {
-    if (this.matrixSource) return this.matrixController ? sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
+    if (this.matrixSource) return this.matrixController && this.sourceView ? this.sourceView.sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
     const data = this.data;
     // Unbounded by the render cap, but read through the same guarded own-data descriptors as the
     // render path, so a malformed record (a null day, a non-array row) is skipped instead of throwing.
@@ -733,6 +778,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         const date = own(day, 'date');
         const value = own(day, 'value');
         if (typeof date !== 'string' || typeof value !== 'number' || seen.has(date)) continue;
+        if (!parseIsoDateParts(date)) continue;
         seen.add(date);
         if (!this.isNoData(value)) rows.push(csvRow([date, value], options));
       }
@@ -1684,6 +1730,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   override disconnectedCallback(): void {
     this.sourceBindingGeneration++;
+    this.sourceModuleFailed = false;
     this.dismissTooltip();
     super.disconnectedCallback();
     this.cancelSelectionGesture();
@@ -1727,7 +1774,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (changed.has('matrixSource') && !this.matrixSource) changed.set('data', undefined);
     if (this.matrixSource) {
       this.clearGeneratedSemantics();
-      if (this.matrixController) sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
+      if (this.matrixController && this.sourceView) this.sourceView.sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
       return;
     }
     if (changed.size === 0 || [...changed.keys()].some(key => !OVERLAY_STATE_KEYS.has(String(key)))) this.overlayRevision++;
@@ -2264,7 +2311,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const localeChanged = this.lastUpdatedLocale !== locale;
     this.lastUpdatedLocale = locale;
     if (this.matrixSource) {
-      if (this.matrixController) sourceUpdated(this as unknown as HeatmapSourceHost);
+      if (this.matrixController && this.sourceView) this.sourceView.sourceUpdated(this as unknown as HeatmapSourceHost);
       return;
     }
     this.syncExternalDescription();
@@ -2512,7 +2559,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private draw(): void {
-    if (this.matrixSource) { if (this.matrixController) paintSource(this as unknown as HeatmapSourceHost); return; }
+    if (this.matrixSource) { if (this.matrixController && this.sourceView) this.sourceView.paintSource(this as unknown as HeatmapSourceHost); return; }
     if (!this.canvasVisible) {
       this.drawDirty = true;
       return;
@@ -4549,7 +4596,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     )
       return;
     this.tooltipSize = { inline, block };
-    this.requestUpdate();
+    this.requestUpdate('tooltipSize');
   }
 
   /**
@@ -5306,7 +5353,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   override render(): TemplateResult {
-    if (this.matrixSource) return this.matrixController ? renderSource(this as unknown as HeatmapSourceHost) : html`<div part="source-status">${this.localize('loading')}</div>`;
+    if (this.matrixSource) {
+      if (this.sourceModuleFailed) {
+        return html`<div part="base"><p part="source-error">${this.localize('heatmapSourceError')}</p></div>`;
+      }
+      return this.matrixController && this.sourceView
+        ? this.sourceView.renderSource(this as unknown as HeatmapSourceHost)
+        : html`<div part="source-status">${this.localize('loading')}</div>`;
+    }
     const range = this.cachedValueRange;
     const projectionDescription = this.projectionDescription();
     const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.withoutLegendCaption, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));

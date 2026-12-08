@@ -183,8 +183,8 @@ describe('rubric submit pointer paint', () => {
         el.remove();
       }
     };
-    const viaAccent = await hoverBg('--lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-button-accent-fill: rgb(10, 120, 30)');
-    const viaOwn = await hoverBg('--lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-rubric-form-submit-bg: rgb(10, 120, 30)');
+    const viaAccent = await hoverBg('--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-button-accent-fill: rgb(10, 120, 30)');
+    const viaOwn = await hoverBg('--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-rubric-form-submit-bg: rgb(10, 120, 30)');
     expect(viaAccent).to.equal(viaOwn);
   });
 });
@@ -333,6 +333,31 @@ describe('rubric disabled interaction', () => {
     fieldset.disabled = false;
     await field.updateComplete;
     expect([field.matches(':state(user-invalid)'), Object.keys(field.errors)]).to.deep.equal([false, ['note']]);
+  });
+
+  it('blocks field edits, commits, submit, and skip synchronously once an ancestor fieldset disables', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-rubric-form
+      skippable
+      .keys=${[{ key: 'note', type: 'comment' }]}
+      .value=${{ note: 'Saved' }}
+    ></lr-rubric-form></fieldset>`);
+    const field = fieldset.querySelector('lr-rubric-form')!;
+    await field.updateComplete;
+    const editor = field.shadowRoot!.querySelector('lr-textarea')!;
+    const submitButton = field.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit"]')!;
+    const skipButton = field.shadowRoot!.querySelector<HTMLButtonElement>('[part="skip"]')!;
+    const events: string[] = [];
+    for (const name of ['lr-input', 'lr-change', 'lr-submit', 'lr-skip']) {
+      field.addEventListener(name, () => events.push(name));
+    }
+    // Disable synchronously without awaiting updateComplete so isLiveDisabled leads effectiveDisabled.
+    fieldset.disabled = true;
+    editor.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Blocked' } }));
+    editor.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'Blocked' } }));
+    submitButton.click();
+    skipButton.click();
+    expect(field.value).to.deep.equal({ note: 'Saved' });
+    expect(events).to.deep.equal([]);
   });
 });
 

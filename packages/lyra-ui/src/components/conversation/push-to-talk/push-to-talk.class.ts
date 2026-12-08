@@ -927,8 +927,16 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       const norm = (v - 128) / 128;
       sumSquares += norm * norm;
     }
-    const rms = Math.sqrt(sumSquares / this.levelData.length);
+    const rms = this.levelData.length > 0 ? Math.sqrt(sumSquares / this.levelData.length) : 0;
     this.emit('lr-level', { level: Math.min(1, rms) });
+    if (
+      !this.analyser ||
+      this.activeCapture !== active ||
+      this.recorderStopRequested ||
+      !this.ownsCurrentLifecycle(active.owner)
+    ) {
+      return;
+    }
     this.levelFrame.schedule(() => {
       if (this.activeCapture !== active) return;
       if (!this.ownsCurrentLifecycle(active.owner)) return;

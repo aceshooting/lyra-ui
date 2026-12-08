@@ -1,4 +1,6 @@
 import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -335,7 +337,9 @@ export class LyraNumberInput extends LyraInput {
     setCustomState(this.internals, 'focused', true);
   };
 
-  private onBlurWithin = (): void => {
+  private onBlurWithin = (event: FocusEvent): void => {
+    const related = isElementNode(event.relatedTarget) ? event.relatedTarget : null;
+    if (related && composedContains(this, related)) return;
     setCustomState(this.internals, 'focused', false);
     this.commitDraft();
   };
@@ -367,6 +371,12 @@ export class LyraNumberInput extends LyraInput {
   private onStepDown = (): void => {
     this.stepFromButton('down');
   };
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.localizedProbe = undefined;
+    this.keypadAnnouncements.adopted();
+  }
 
   override disconnectedCallback(): void {
     this.keypadSession = undefined;

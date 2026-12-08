@@ -20,6 +20,7 @@ import {
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { variants } from '../../../internal/variants.styles.js';
+import { effectiveSemanticVariant } from '../../../internal/semantic-variant.js';
 import type {
   LyraAppearance,
   LyraSize,
@@ -478,10 +479,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     return this._variant;
   }
   set variant(next: ButtonVariant) {
-    if (next === 'primary') this._variant = 'brand';
-    else if (next === 'default' || next === 'text') this._variant = 'neutral';
-    else this._variant = next;
+    const normalized = effectiveSemanticVariant(next);
+    this._variant = normalized;
     if (next === 'text') this.appearance = 'plain';
+    // When an alias or unsupported attribute arrives while `variant` already holds the same
+    // canonical token, Lit sees no property change and skips reflection; schedule an update so
+    // `willUpdate()` normalizes the host attribute outside `attributeChangedCallback`.
+    if (this.hasUpdated && this.hasAttribute('variant') && this.getAttribute('variant') !== normalized) {
+      this.requestUpdate();
+    }
   }
   /** `'accent'` (the default, matching the upstream default) is the loud tier: the active
    *  `variant`'s solid fill with its guaranteed-legible foreground, for the one primary action in a
@@ -931,6 +937,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.releaseExternalDescription();
     this.syncImplicitSubmission(null);
     this.iconOnlyObserver.disarm();
+    if (this.loadingFocus === 'temporary' && this.getAttribute('tabindex') === '-1') {
+      this.removeAttribute('tabindex');
+    }
+    this.loadingFocus = undefined;
     super.disconnectedCallback();
   }
 
@@ -942,6 +952,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.hasAttribute('variant') && this.getAttribute('variant') !== this._variant) {
+      this.setAttribute('variant', this._variant);
+    }
     // `caret` reflects only through its own setter, so clearing `withCaret` (property or
     // `with-caret` attribute) would leave an authored `caret` attribute claiming the chevron.
     if (changed.has('withCaret') && !this.withCaret && this.hasAttribute('caret')) {
@@ -1075,6 +1088,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private syncDescribedByElements(): void {
+    void this.triggerDescribedBy;
     const target = this.isConnected ? this.baseEl : undefined;
     if (!target) {
       this.releaseExternalDescription();
@@ -1159,7 +1173,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}
         aria-current=${current}
         aria-controls=${this.triggerControls || nothing}
-        aria-describedby=${this.triggerDescribedBy || nothing}
         aria-disabled=${disabled ? 'true' : 'false'}
         aria-busy=${this.loading ? 'true' : 'false'}
         tabindex=${disabled ? '-1' : nothing}
@@ -1182,7 +1195,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         aria-pressed=${pressed}
         aria-current=${current}
         aria-controls=${this.triggerControls || nothing}
-        aria-describedby=${this.triggerDescribedBy || nothing}
         aria-busy=${this.loading ? 'true' : 'false'}
         ?disabled=${this.effectiveDisabled || this.loading}
         @click=${this.onClick}

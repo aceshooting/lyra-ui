@@ -283,6 +283,10 @@ export class TreePointerReorder {
     gesture.y = event.clientY;
     const candidate = gesture.dragging ? this.allowed(gesture) : undefined;
     this.cancel();
+    if (gesture.dragging && this.tree.isConnected) {
+      this.tree.addEventListener('click', this.onClick, true);
+      this.tree.addEventListener('pointerdown', this.clearClick, true);
+    }
     if (candidate && sameCandidate(gesture.painted, candidate)) this.request(candidate.detail);
   };
 
@@ -318,10 +322,6 @@ export class TreePointerReorder {
     releasePointer(this.tree, pointerId);
     const line = this.indicator;
     if (line) line.hidden = true;
-    if (gesture.dragging && this.tree.isConnected) {
-      this.tree.addEventListener('click', this.onClick, true);
-      this.tree.addEventListener('pointerdown', this.clearClick, true);
-    }
   };
 
   private onClick = (event: MouseEvent): void => {

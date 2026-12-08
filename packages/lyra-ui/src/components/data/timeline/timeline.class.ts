@@ -522,6 +522,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private resetAutoOrientation(): void {
     this.autoOrientationFrame.cancel();
     this.autoOrientationObserver.clear();
+    this.measuredInlineSize = Number.NaN;
   }
 
   /** Resolves `effectiveOrientation` from `orientation` and, while `auto`, the last measurement,

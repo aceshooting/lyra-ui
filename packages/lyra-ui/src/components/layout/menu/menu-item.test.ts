@@ -2675,4 +2675,33 @@ describe('lr-dropdown-item spinner part names', () => {
     const spinner = el.shadowRoot!.querySelector<HTMLElement>('[part~="spinner"]');
     expect(spinner!.getAttribute('part')).to.equal('spinner spinner__base');
   });
+
+  it('swallows direct [part="base"] clicks while disabled or loading for both button and link shapes', async () => {
+    for (const mode of ['disabled', 'loading'] as const) {
+      for (const href of ['', 'https://example.test/docs'] as const) {
+        const wrapper = await fixture<HTMLElement>(html`<div role="menu" aria-label="Actions">
+          <lr-menu-item ?disabled=${mode === 'disabled'} ?loading=${mode === 'loading'} href=${href}>Docs</lr-menu-item>
+        </div>`);
+        const item = wrapper.querySelector<LyraMenuItem>('lr-menu-item')!;
+        const base = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+        let parentClicks = 0;
+        wrapper.addEventListener('click', () => { parentClicks += 1; });
+        const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+        base.dispatchEvent(click);
+        expect(click.defaultPrevented, `${mode}/${href || 'span'} prevented`).to.equal(true);
+        expect(parentClicks, `${mode}/${href || 'span'} did not bubble`).to.equal(0);
+      }
+    }
+  });
+
+  it('skips the firstUpdated slot-sync microtask when disconnected immediately', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const item = document.createElement('lr-menu-item') as LyraMenuItem;
+    item.textContent = 'Transient';
+    wrapper.append(item);
+    await item.updateComplete;
+    item.remove();
+    await Promise.resolve();
+    expect(item.isConnected).to.equal(false);
+  });
 });

@@ -63,3 +63,23 @@ it('keeps its authored accessible name observing text after connected iframe ado
     iframe.remove();
   }
 });
+
+it('tracks text mutations inside an aria-labelledby target referenced by slotted label content', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <span id="ext-menubar-label">File</span>
+    <lr-menubar label="Application">
+      <lr-menubar-item>
+        <span aria-labelledby="ext-menubar-label"></span>
+        <lr-menu slot="menu"><lr-menu-item>New</lr-menu-item></lr-menu>
+      </lr-menubar-item>
+    </lr-menubar>
+  </div>`);
+  const source = wrapper.querySelector<HTMLSpanElement>('#ext-menubar-label')!;
+  const item = wrapper.querySelector<LyraMenubarItem>('lr-menubar-item')!;
+  const menu = item.querySelector('lr-menu')!;
+  await waitUntil(() => item.textLabel === 'File' && menu.getAttribute('aria-label') === 'File',
+    'initial label comes from aria-labelledby target');
+  source.textContent = 'Document';
+  await waitUntil(() => item.textLabel === 'Document' && menu.getAttribute('aria-label') === 'Document',
+    'aria-labelledby target mutation updates textLabel and panel aria-label');
+});

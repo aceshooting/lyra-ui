@@ -1,6 +1,8 @@
 import { clamp } from '../../../internal/numbers.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
+import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
+import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
 import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
@@ -38,34 +40,33 @@ export class EditorMarkupInteraction {
   private keyboardStart?: Point;
   /** The keyboard marker as fractions of the displayed bitmap. */
   private marker = { x: 0.5, y: 0.5 };
-  private previousTab: string | null = null;
+  private readonly tabIndexLease = leaseTabIndex();
+  private touchActionLease?: InlineStylePropertyLease;
+  private cursorLease?: InlineStylePropertyLease;
+  private overlayColors?: { light: string; dark: string };
   private previousDescription: string | null = null;
   private appliedDescription = '';
-  private previousTouch = '';
-  private previousTouchPriority = '';
-  private previousCursor = '';
-  private previousCursorPriority = '';
 
   get drawing(): boolean { return !!this.pointer || !!this.keyboardStart; }
+
+  /** Clears cached keyboard-marker stroke colours so the next overlay draw re-reads tokens. */
+  invalidateOverlayColors(): void {
+    this.overlayColors = undefined;
+  }
 
   connect(canvas: HTMLCanvasElement, options: EditorMarkupOptions): void {
     if (this.canvas !== canvas) {
       this.disconnect();
       this.canvas = canvas;
-      this.previousTab = canvas.getAttribute('tabindex');
       this.previousDescription = canvas.getAttribute('aria-description');
-      this.previousTouch = canvas.style.getPropertyValue('touch-action');
-      this.previousTouchPriority = canvas.style.getPropertyPriority('touch-action');
-      this.previousCursor = canvas.style.getPropertyValue('cursor');
-      this.previousCursorPriority = canvas.style.getPropertyPriority('cursor');
-      if (canvas.tabIndex < 0) canvas.tabIndex = 0;
-      canvas.style.setProperty('touch-action', 'none');
-      canvas.style.setProperty('cursor', 'crosshair');
+      if (canvas.tabIndex < 0) this.tabIndexLease.set(canvas, 0);
+      this.touchActionLease = leaseInlineStyleProperty(canvas, 'touch-action', 'none');
+      this.cursorLease = leaseInlineStyleProperty(canvas, 'cursor', 'crosshair');
       canvas.addEventListener('pointerdown', this.down);
       togglePointerGesture(canvas, true, this.move, this.up, this.cancel);
       canvas.addEventListener('keydown', this.key);
       canvas.addEventListener('focus', this.repaint);
-      canvas.addEventListener('blur', this.repaint);
+      canvas.addEventListener('blur', this.onBlur);
     } else if (this.options && this.options.tool !== options.tool) {
       this.discard(options);
     }
@@ -81,40 +82,40 @@ export class EditorMarkupInteraction {
     this.pointer = undefined;
     this.keyboardStart = undefined;
     this.options = undefined;
+    this.overlayColors = undefined;
     if (pointer) releasePointer(canvas, pointer.id);
     canvas.removeEventListener('pointerdown', this.down);
     togglePointerGesture(canvas, false, this.move, this.up, this.cancel);
     canvas.removeEventListener('keydown', this.key);
     canvas.removeEventListener('focus', this.repaint);
-    canvas.removeEventListener('blur', this.repaint);
-    if (canvas.getAttribute('tabindex') === '0') {
-      if (this.previousTab === null) canvas.removeAttribute('tabindex');
-      else canvas.setAttribute('tabindex', this.previousTab);
-    }
+    canvas.removeEventListener('blur', this.onBlur);
+    this.tabIndexLease.release();
     if (canvas.getAttribute('aria-description') === this.appliedDescription) {
       if (this.previousDescription === null) canvas.removeAttribute('aria-description');
       else canvas.setAttribute('aria-description', this.previousDescription);
     }
-    const restore = (name: string, value: string, priority: string, applied: string) => {
-      if (canvas.style.getPropertyValue(name) !== applied) return;
-      if (value) canvas.style.setProperty(name, value, priority);
-      else canvas.style.removeProperty(name);
-    };
-    restore('touch-action', this.previousTouch, this.previousTouchPriority, 'none');
-    restore('cursor', this.previousCursor, this.previousCursorPriority, 'crosshair');
+    this.touchActionLease?.release();
+    this.touchActionLease = undefined;
+    this.cursorLease?.release();
+    this.cursorLease = undefined;
     this.canvas = undefined;
   }
 
   /** Paints the keyboard marker over a freshly drawn preview while keyboard focus is on the canvas. */
   drawOverlay(): void {
     const canvas = this.canvas;
-    if (!canvas || !this.options || !(this.keyboardStart || canvas.matches(':focus-visible'))) return;
+    if (!canvas || !this.options || !(this.keyboardStart || canvas.matches(':focus-visible'))) {
+      this.overlayColors = undefined;
+      return;
+    }
     const context = getEditorContext(canvas);
     if (!context) return;
     const x = this.marker.x * canvas.width, y = this.marker.y * canvas.height;
     const size = Math.max(6, Math.min(canvas.width, canvas.height) / 40);
-    const light = resolveCanvasColor(canvas, 'var(--lr-color-on-strong-overlay)', 'white');
-    const dark = resolveCanvasColor(canvas, 'var(--lr-color-overlay-strong)', 'black');
+    const { light, dark } = this.overlayColors ?? (this.overlayColors = {
+      light: resolveCanvasColor(canvas, 'var(--lr-color-on-strong-overlay)', 'white'),
+      dark: resolveCanvasColor(canvas, 'var(--lr-color-overlay-strong)', 'black'),
+    });
     context.save();
     context.resetTransform();
     context.beginPath();
@@ -126,6 +127,11 @@ export class EditorMarkupInteraction {
   }
 
   private readonly repaint = () => { this.options?.onRepaint(); };
+
+  private readonly onBlur = () => {
+    if (!this.keyboardStart) this.overlayColors = undefined;
+    this.options?.onRepaint();
+  };
 
   private discard(options = this.options): void {
     const pointer = this.pointer;

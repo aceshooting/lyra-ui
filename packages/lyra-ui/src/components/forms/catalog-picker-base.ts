@@ -142,6 +142,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected abstract get entries(): readonly SelectionCatalogEntry[];
   protected abstract get pickerLabel(): string;
   protected abstract resolveRows(): readonly SelectionCatalogRow[];
+  protected resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
+    return this.rows.find((row) => row.code === entry.code);
+  }
   protected normalizeValue(value: unknown): string { return normalizeSelectionValue(value); }
   protected renderAdornment(_row: SelectionCatalogRow): TemplateResult | typeof nothing { return nothing; }
   /** The option's visible label and secondary line. */
@@ -170,7 +173,16 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Native filter input, or null in compact mode. Dispatch native input after direct value edits to refilter. */
   get input(): HTMLInputElement | null { return this.searchable ? this.combobox?.input ?? null : null; }
 
+  private static readonly emptyRows: readonly SelectionCatalogRow[] = Object.freeze([]);
+  private static readonly nonPresentationProps = new Set([
+    'value', 'defaultValue', 'label', 'hint', 'errorText', 'placeholder',
+    'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name', 'labelDisplay',
+    'labelPlacement', 'positioningStrategy', 'autocomplete', 'inputMode', 'enterKeyHint', 'spellcheck',
+    'autocapitalize', 'autocorrect', 'customError', 'searchable', 'optionsMounted',
+    'projectedAnchor', 'form', 'controlDefinition', 'changeVeto', 'comboboxState', 'connected', 'adopted',
+  ]);
   private readonly resolvedRows = new WeakMap<readonly SelectionCatalogEntry[], Map<string, readonly SelectionCatalogRow[]>>();
+  private readonly resolvedSingleRows = new WeakMap<readonly SelectionCatalogEntry[], Map<string, readonly [SelectionCatalogRow]>>();
   private optionsMounted = false;
   private readonly announcements = new AnnouncementSinkController(this);
   private get inputLimitMessage(): string {
@@ -179,14 +191,19 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private rowPresentationEpoch = 0;
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     const name = args[0];
-    if (name === undefined && this.hasUpdated) this.resolvedRows.delete(this.entries);
-    if (name === undefined || !['value', 'defaultValue', 'label', 'hint', 'errorText', 'placeholder',
-      'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name', 'labelDisplay',
-      'labelPlacement', 'positioningStrategy', 'autocomplete', 'inputMode', 'enterKeyHint', 'spellcheck',
-      'autocapitalize', 'autocorrect', 'customError', 'searchable', 'optionsMounted'].includes(String(name))) {
+    if (name === undefined && this.hasUpdated) {
+      this.resolvedRows.delete(this.entries);
+      this.resolvedSingleRows.delete(this.entries);
+    }
+    if (name === undefined || !LyraCatalogPickerBase.nonPresentationProps.has(String(name))) {
       this.rowPresentationEpoch = (this.rowPresentationEpoch ?? 0) + 1;
     }
     super.requestUpdate(...args);
+  }
+  private requestInternalUpdate(reason: string): void {
+    // Pass a sentinel oldValue distinct from `undefined` so Lit schedules an update while keeping
+    // the property name non-undefined (avoiding a full catalog-resolution cache flush).
+    this.requestUpdate(reason, null);
   }
   private readonly mountOptions = (): void => {
     if (this.optionsMounted) return;
@@ -194,7 +211,17 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     this.requestUpdate('optionsMounted', false);
   };
   private readonly onControlShow = (event: Event): void => {
-    if (event.target === this.control) this.mountOptions();
+    const child = this.control;
+    if (!child || event.target !== child) return;
+    this.mountOptions();
+    if (this.positioningStrategy === undefined && this.ownerDocument) {
+      const resolved = resolveEffectivePositioningStrategy(this, undefined, 'absolute');
+      if (child.positioningStrategy !== resolved || (this.inheritedStrategy !== undefined && this.inheritedStrategy !== resolved)) {
+        this.inheritedStrategy = resolved;
+        this.strategyForwarded = true;
+        if (child.positioningStrategy !== resolved) child.positioningStrategy = resolved;
+      }
+    }
   };
   private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
   private labelLease?: ResolvedAriaRelationshipLease;
@@ -208,6 +235,12 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private focusReplacement?: PickerControl;
   private readonly validationController: ReactiveController = { hostUpdated: () => this.projectValidation() };
 
+  private get customElementsRegistry(): CustomElementRegistry | undefined {
+    const doc = this.ownerDocument;
+    if (doc) return doc.defaultView?.customElements;
+    return globalThis.customElements;
+  }
+
   /** The rendered control once it has upgraded. A lean registration can render it before its
    *  definition loads; that element has none of the control API, so it counts as absent until
    *  `awaitControlDefinition()` sees it upgrade. */
@@ -215,15 +248,23 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const control = this.renderRoot?.querySelector<PickerControl>(`${tag('select')},${tag('combobox')}`);
     return control?.matches(':defined') ? control : undefined;
   }
-  private pendingControlTag?: string;
+  private pendingControlDefinition?: { doc: Document; name: string };
   private awaitControlDefinition(): void {
+    const doc = this.ownerDocument;
+    const registry = this.customElementsRegistry;
     const name = this.renderRoot?.querySelector(`${tag('select')},${tag('combobox')}`)?.localName;
-    const registry = globalThis.customElements;
-    if (!name || !registry || this.pendingControlTag === name) return;
-    this.pendingControlTag = name;
+    if (!this.isConnected || !doc || !name || !registry) return;
+    if (this.pendingControlDefinition?.doc === doc && this.pendingControlDefinition.name === name) return;
+    if (registry.get(name) !== undefined) return;
+    const pending = { doc, name };
+    this.pendingControlDefinition = pending;
     void registry.whenDefined(name).then(() => {
-      if (this.pendingControlTag === name) this.pendingControlTag = undefined;
-      this.requestUpdate();
+      if (this.pendingControlDefinition === pending) this.pendingControlDefinition = undefined;
+      if (this.ownerDocument !== doc || !this.isConnected) return;
+      if (this.customElementsRegistry?.get(name) === undefined) return;
+      const current = this.renderRoot?.querySelector(`${tag('select')},${tag('combobox')}`);
+      if (!current || current.localName !== name || !current.matches(':defined')) return;
+      this.requestInternalUpdate('controlDefinition');
     });
   }
   private get combobox(): LyraCombobox<false> | undefined {
@@ -237,6 +278,27 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     let rows = byLocale.get(locale);
     if (!rows) byLocale.set(locale, (rows = this.resolveRows()));
     return rows;
+  }
+  private resolveCurrentOptionRows(code: string): readonly SelectionCatalogRow[] {
+    const entries = this.entries;
+    const locale = this.effectiveLocale;
+    const cacheKey = `${locale}\u0000${code}`;
+    let byKey = this.resolvedSingleRows.get(entries);
+    const cached = byKey?.get(cacheKey);
+    if (cached) return cached;
+    const full = this.resolvedRows.get(entries)?.get(locale);
+    let row: SelectionCatalogRow | undefined;
+    if (full) {
+      row = full.find((candidate) => candidate.code === code);
+    } else {
+      const entry = entries.find((candidate) => candidate.code === code);
+      if (entry) row = this.resolveSingleRow(entry);
+    }
+    if (!row) return LyraCatalogPickerBase.emptyRows;
+    if (!byKey) this.resolvedSingleRows.set(entries, (byKey = new Map()));
+    const single = Object.freeze([row]) as readonly [SelectionCatalogRow];
+    byKey.set(cacheKey, single);
+    return single;
   }
 
   constructor() {
@@ -288,7 +350,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     });
     if (accepted) return;
     event.preventDefault();
-    this.requestUpdate();
+    this.requestInternalUpdate('changeVeto');
   };
   private readonly onControlEvent = (event: Event): void => {
     const child = this.control;
@@ -349,8 +411,10 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   }
   /** Whether a strategy has been forwarded to the control, so a cleared explicit one is replaced. */
   private strategyForwarded = false;
+  /** Inherited strategy resolved when an explicit strategy is cleared or an unset combobox opens. */
+  private inheritedStrategy?: PlaceStrategy;
   /** The filter control loads on first use, so a plain picker never ships the combobox. */
-  private get comboboxDefined(): boolean { return globalThis.customElements?.get(tag('combobox')) !== undefined; }
+  private get comboboxDefined(): boolean { return this.customElementsRegistry?.get(tag('combobox')) !== undefined; }
   private comboboxLoad?: Promise<void>;
   private comboboxFailed = false;
   private usingCombobox = false;
@@ -360,7 +424,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (isLiveDisabled(this)) return;
     this.focus();
     this.comboboxFailed = false;
-    this.requestUpdate();
+    this.requestInternalUpdate('comboboxState');
   };
   /** `updateComplete` also waits for the lazily loaded filter control to take over. */
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -372,6 +436,16 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   }
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('positioningStrategy')) {
+      if (this.positioningStrategy !== undefined) {
+        this.strategyForwarded = true;
+        this.inheritedStrategy = undefined;
+      } else if (this.strategyForwarded) {
+        this.inheritedStrategy = this.ownerDocument
+          ? resolveEffectivePositioningStrategy(this, undefined, 'absolute')
+          : 'absolute';
+      }
+    }
     if (!this.searchable) this.comboboxFailed = false;
     if (this.isConnected && this.searchable && !this.comboboxDefined && !this.comboboxLoad && !this.comboboxFailed) {
       // A load that settles without defining the filter control fails closed exactly like a
@@ -380,7 +454,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
         this.comboboxLoad = undefined;
         if (!this.isConnected || !this.searchable) return;
         this.comboboxFailed = !this.comboboxDefined;
-        this.requestUpdate();
+        this.requestInternalUpdate('comboboxState');
         if (!this.comboboxFailed) return;
         this.announcements.announcePolite(this.localize('catalogPickerSearchLoadFailed'));
         this.emit('lr-load-error');
@@ -389,11 +463,17 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     }
     const child = this.control;
     const combobox = this.searchable && this.comboboxDefined;
-    if (combobox !== this.usingCombobox && child) {
-      this.replacingControl = child;
-      this.restoreFocus = shadowFocusTarget(this) === child || this.focusReplacement === child;
-      this.focusReplacement = undefined;
-      this.clearTransientState();
+    if (combobox !== this.usingCombobox) {
+      if (child) {
+        this.replacingControl = child;
+        this.restoreFocus = shadowFocusTarget(this) === child || this.focusReplacement === child;
+        this.focusReplacement = undefined;
+        this.clearTransientState();
+      }
+      if (this.positioningStrategy === undefined) {
+        this.strategyForwarded = false;
+        this.inheritedStrategy = undefined;
+      }
     }
     this.usingCombobox = combobox;
   }
@@ -418,6 +498,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       this.awaitControlDefinition();
       return;
     }
+    this.pendingControlDefinition = undefined;
     void child.updateComplete.then(() => {
       if (token !== this.projectionToken || !this.isConnected || this.ownerDocument !== document || child !== this.control) return;
       this.syncRelationships();
@@ -431,8 +512,13 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       }
     });
   }
-  override connectedCallback(): void { super.connectedCallback(); this.requestUpdate(); }
-  override adoptedCallback(): void { super.adoptedCallback(); this.announcements.adopted(); this.requestUpdate(); }
+  override connectedCallback(): void { super.connectedCallback(); this.requestInternalUpdate('connected'); }
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.pendingControlDefinition = undefined;
+    this.announcements.adopted();
+    this.requestInternalUpdate('adopted');
+  }
   override formResetCallback(): void { super.formResetCallback(); this.clearTransientState(); this.projectValidation(); }
   override formStateRestoreCallback(state: FormSubmissionValue, reason: 'autocomplete' | 'restore'): void {
     super.formStateRestoreCallback(state, reason);
@@ -441,6 +527,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   }
   override disconnectedCallback(): void {
     ++this.projectionToken;
+    this.pendingControlDefinition = undefined;
     this.clearTransientState();
     this.restoreFocus = false;
     this.focusReplacement = undefined;
@@ -457,22 +544,21 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const controlTag = unsafeStatic(tag(this.usingCombobox ? 'combobox' : 'select'));
     const optionTag = unsafeStatic(tag('option'));
     const hasLabel = Boolean(this.label) || this.slots.has('label');
-    // An unset picker whose options are not mounted yet needs no resolved (localized) rows at all.
-    const rows = this.optionsMounted || this.value ? this.rows : [];
-    const current = this.value ? rows.find((row) => row.code === this.value) : undefined;
-    const optionRows = this.optionsMounted ? rows : current ? [current] : [];
+    // Unmounted pickers resolve at most the single selected entry instead of the entire catalog.
+    const optionRows = this.optionsMounted
+      ? this.rows
+      : this.value
+        ? this.resolveCurrentOptionRows(this.value)
+        : LyraCatalogPickerBase.emptyRows;
+    const current = this.optionsMounted
+      ? (this.value ? optionRows.find((row) => row.code === this.value) : undefined)
+      : optionRows[0];
     const exportParts = [
       'form-control,form-control-label',
       this.usingCombobox ? 'combobox:select-trigger,combobox-input:select-display-input' : 'trigger:select-trigger,display-input:select-display-input',
       'listbox:select-listbox,option:select-option,option-overflow:select-option-overflow,option-sub:select-option-sub,group-label:select-group-label,clear-button:select-clear-button,flag,hint,error',
     ].join(',');
-    // Once an explicit strategy has reached the control, clearing it resolves the inherited one
-    // rather than leaving the stale explicit value on the closed control.
-    const effectiveStrategy =
-      (this.optionsMounted || this.strategyForwarded) && this.ownerDocument
-        ? resolveEffectivePositioningStrategy(this, this.positioningStrategy, 'absolute')
-        : this.positioningStrategy;
-    if (effectiveStrategy) this.strategyForwarded = true;
+    const effectiveStrategy = this.positioningStrategy ?? this.inheritedStrategy;
     return html`<${controlTag}
       exportparts=${exportParts}
       .positioningStrategy=${effectiveStrategy ?? noChange}
@@ -484,7 +570,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
       .required=${this.required} .disabled=${this.effectiveDisabled} .size=${this.size}
       .clearable=${this.clearable} .topLayer=${this.topLayer}
-      .maxRender=${Math.min((this.optionsMounted ? rows.length : this.entries.length) || 1, MAX_RENDERED_OPTION_ROWS)}
+      .maxRender=${Math.min((this.optionsMounted ? optionRows.length : this.entries.length) || 1, MAX_RENDERED_OPTION_ROWS)}
       .autocomplete=${this.usingCombobox ? this.autocomplete : noChange}
       .inputMode=${this.usingCombobox ? this.inputMode : noChange} .enterKeyHint=${this.usingCombobox ? this.enterKeyHint : noChange}
       .spellcheck=${this.usingCombobox ? this.spellcheck : noChange}
@@ -494,7 +580,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       @change=${this.onControlEvent} @lr-change=${this.onControlEvent} @lr-change-request=${this.onControlRequest}
       @focus=${this.onControlFocus} @blur=${this.onControlFocus} @focusout=${this.onControlFocusOut}
       @keydown=${this.onControlKeyDown} @lr-show=${this.onControlShow}
-    >${guard([optionRows, this.rowPresentationEpoch], () => optionRows.map((row) => {
+    >${guard([optionRows, this.effectiveLocale, this.rowPresentationEpoch], () => optionRows.map((row) => {
       const { label, sub } = this.optionDisplay(row);
       return html`<${optionTag} .value=${row.code} .label=${label} .sub=${sub}
         .searchText=${row.searchText} .group=${row.group ?? ''} .disabled=${Boolean(row.disabled)}>

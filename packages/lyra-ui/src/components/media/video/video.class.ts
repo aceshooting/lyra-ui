@@ -1,6 +1,6 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { OwnedIntersectionObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedIntersectionObserver, OwnedResizeObserver, readIntersecting } from '../../../internal/owned-observer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
 import { panoramaStyles } from '../../../internal/media-panorama.styles.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -363,6 +363,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** The media itself failed (a rejected source or a native error), as opposed to a refused play
    *  request. The poster then stops covering the notice, since its play action cannot recover. */
   @state() private loadFailed = false;
+  private failedGeneration?: number;
   private readonly failureAnnouncements = new AnnouncementSinkController(this);
   @state() private captionText = '';
   @state() private captionTracks: CaptionTrack[] = [];
@@ -610,7 +611,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       this.posterHadFocus = poster !== null && poster === shadowFocusTarget(this);
     }
     if (changed.has('muted')) this.mediaController.muted = this.muted;
-    if (changed.has('autoplayMuted') && this.autoplayMuted) this.forceAutoplayMuted();
+    if (changed.has('autoplayMuted') && this.autoplayMuted && !this.muted) this.forceAutoplayMuted();
 
     if (changed.has('currentTime') && !this.currentTimeFromMedia) {
       const max = this.mediaController.duration > 0
@@ -684,7 +685,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private syncSources(force = false): void {
-    if (!this.videoEl) return;
+    const video = this.videoEl;
+    if (!video) return;
     const signature = this.sourceSignature();
     if (!force && signature === this.lastSourceSignature) return;
     this.lastSourceSignature = signature;
@@ -697,15 +699,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (this.captionTracks.length) this.captionTracks = [];
     if (this.captionText) this.captionText = '';
     const accepted = this.mediaController.setSources({ src: this.src, nodes: this.children });
+    const generation = this.mediaController.generation;
     // A non-empty request with nothing allowlisted never reaches the native element, so it would
     // fail silently; report it through the same error event, visible state and announcement.
     const rejected = !accepted &&
       (this.src.trim() !== '' || [...this.children].some((child) => child.localName === 'source'));
     // Sources sync after an update; apply the outcome after it so the state change is its own update.
     queueMicrotask(() => {
-      if (this.lastSourceSignature !== signature) return;
-      this.sourceFailed = false;
-      this.loadFailed = false;
+      if (!this.isConnected || !this.mediaController.isCurrentGeneration(generation, video) || this.lastSourceSignature !== signature) return;
+      if (this.failedGeneration !== generation) {
+        this.sourceFailed = false;
+        this.loadFailed = false;
+      }
       if (rejected) this.reportSourceFailure(true);
     });
     // `setSources()` intentionally starts a fresh generation; restore an authored pre-mount seek
@@ -820,7 +825,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     // The real native 'timeupdate' the HTML seeking algorithm queues once this seek actually
     // completes is suppressed by `pendingNativeEcho.timeupdate` (see onNativeMediaEvent()) so a
     // caller only ever sees this one synchronous, immediate event per seek() call.
-    this.pendingNativeEcho.timeupdate = true;
+    if (this.videoEl && this.videoEl.readyState > 0) this.pendingNativeEcho.timeupdate = true;
     this.dispatchHostTimeupdate();
   }
 
@@ -913,8 +918,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Shows and announces a failed source; a pre-load rejection also emits the host `error` event
    *  a native failure would have relayed. */
   private reportSourceFailure(rejected: boolean): void {
+    const generation = this.mediaController.generation;
+    const alreadyFailedThisGeneration = this.sourceFailed && this.failedGeneration === generation;
+    this.failedGeneration = generation;
     this.loadFailed = true;
-    if (this.sourceFailed) return;
+    if (alreadyFailedThisGeneration) return;
     this.sourceFailed = true;
     // A player removed before its rejected source was reported keeps the notice but stays silent.
     if (!this.isConnected) return;
@@ -936,6 +944,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       case 'play':
         this.isPlaying = true;
         this.posterVisible = false;
+        this.failedGeneration = undefined;
         this.sourceFailed = false;
         this.loadFailed = false;
         break;
@@ -1010,6 +1019,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     void this.mediaController.play().catch((error: unknown) => {
       if (!this.isConnected || !this.mediaController.isCurrentGeneration(generation, media)) return;
       if ((error as { name?: unknown } | null)?.name === 'AbortError') return;
+      this.failedGeneration = generation;
       this.sourceFailed = true;
       this.failureAnnouncements.announceAssertive(this.localize('avPlayerFailedToLoad'));
       this.emit('lr-render-error', { error });
@@ -1079,8 +1089,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private onVisibilityEntries(entries: readonly IntersectionObserverEntry[]): void {
-    // Only the host is observed, so the newest entry is its current state.
-    const visible = entries.at(-1)?.isIntersecting ?? true;
+    const visible = readIntersecting(entries, this);
+    if (visible === undefined) return;
     const video = this.videoEl;
     if (!video) return;
     if (!visible) {
@@ -1462,7 +1472,6 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
           aria-label=${label}
         ></video></div>
         ${this.panorama.renderViewport(label, this.panoramaEnabled)}
-        ${this.sourceFailed ? html`<div part="error">${this.localize('avPlayerFailedToLoad')}</div>` : nothing}
         ${posterActive
           ? html`<div part="poster-overlay">
               <img src=${safePoster} alt="">
@@ -1481,6 +1490,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               </span>
             </div>`
           : nothing}
+        ${this.sourceFailed ? html`<div part="error" ?data-with-poster=${posterActive}>${this.localize('avPlayerFailedToLoad')}</div>` : nothing}
         ${this.title ? html`<div part="video-title-overlay" dir="auto">${this.title}</div>` : nothing}
         ${this.captionText
           ? html`<div part="caption-overlay"><div part="caption" dir="auto">${this.captionText}</div></div>`

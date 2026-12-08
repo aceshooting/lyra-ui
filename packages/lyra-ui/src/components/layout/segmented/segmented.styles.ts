@@ -102,7 +102,8 @@ export const styles = css`
   :host([full-width]) {
     display: flex;
   }
-  :host([full-width]) [part="form-control"] {
+  :host([full-width]) [part="form-control"],
+  :host([layout='grid']) [part="form-control"] {
     flex: 1 1 auto;
   }
   :host([full-width]) [part="segment"] {

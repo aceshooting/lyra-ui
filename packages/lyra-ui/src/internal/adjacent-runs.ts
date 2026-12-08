@@ -68,7 +68,9 @@ export function measureAdjacentRuns(
  */
 export class AdjacentRunScheduler {
   private observer?: ResizeObserver;
+  private observerOwner?: Window;
   private frame?: number;
+  private frameOwner?: Window;
   private observed: readonly Element[] = [];
 
   constructor(private readonly host: Element, private readonly measure: () => void) {}
@@ -76,32 +78,56 @@ export class AdjacentRunScheduler {
   schedule(): void {
     const ownerWindow = this.host.ownerDocument?.defaultView;
     if (!ownerWindow || !this.host.isConnected || this.frame !== undefined) return;
+    this.frameOwner = ownerWindow;
     this.frame = ownerWindow.requestAnimationFrame(() => {
       this.frame = undefined;
-      if (this.host.isConnected) this.measure();
+      this.frameOwner = undefined;
+      if (this.host.isConnected && this.host.ownerDocument?.defaultView === ownerWindow) this.measure();
     });
   }
 
   /** A fresh observer reports every target once, so an unchanged item list keeps the old one. */
   observe(items: readonly Element[]): void {
-    const ResizeObserverCtor = this.host.ownerDocument?.defaultView?.ResizeObserver;
-    if (!ResizeObserverCtor || !this.host.isConnected) return;
-    if (this.observer && items.length === this.observed.length && items.every((item, index) => this.observed[index] === item)) return;
+    const ownerWindow = this.host.ownerDocument?.defaultView;
+    const ResizeObserverCtor = ownerWindow?.ResizeObserver;
+    if (!ownerWindow || !ResizeObserverCtor || !this.host.isConnected) return;
+    if (
+      this.observer &&
+      this.observerOwner === ownerWindow &&
+      items.length === this.observed.length &&
+      items.every((item, index) => this.observed[index] === item)
+    ) {
+      return;
+    }
     this.observed = [...items];
     this.observer?.disconnect();
     const observer = new ResizeObserverCtor(() => {
       if (this.observer === observer) this.schedule();
     });
     this.observer = observer;
+    this.observerOwner = ownerWindow;
     observer.observe(this.host);
     for (const item of items) observer.observe(item);
+  }
+
+  /** Cancels any previous-realm frame and observer, then re-observes in the new document when connected. */
+  adopted(): void {
+    const items = this.observed;
+    const hadObserver = this.observer !== undefined;
+    const hadFrame = this.frame !== undefined;
+    this.dispose();
+    if (!this.host.isConnected) return;
+    if (hadObserver) this.observe(items);
+    if (hadObserver || hadFrame) this.schedule();
   }
 
   dispose(): void {
     this.observer?.disconnect();
     this.observer = undefined;
+    this.observerOwner = undefined;
     this.observed = [];
-    if (this.frame !== undefined) this.host.ownerDocument?.defaultView?.cancelAnimationFrame(this.frame);
+    if (this.frame !== undefined) this.frameOwner?.cancelAnimationFrame(this.frame);
     this.frame = undefined;
+    this.frameOwner = undefined;
   }
 }

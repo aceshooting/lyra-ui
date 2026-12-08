@@ -129,3 +129,35 @@ it('keeps a swatch colour and edge under forced colours', async () => {
     await setForcedColors('none');
   }
 });
+
+it('eagerly snapshots and freezes items on assignment even before render or while slotted', async () => {
+  const source = [{ label: 'Host', value: 'edge-1' }];
+  const list = document.createElement('lr-description-list') as LyraDescriptionList;
+  list.items = source;
+  source[0]!.label = 'Mutated';
+  source.push({ label: 'Extra', value: 'edge-2' });
+  expect(Object.isFrozen(list.items)).to.equal(true);
+  expect(Object.isFrozen(list.items[0])).to.equal(true);
+  expect(list.items).to.deep.equal([{ label: 'Host', value: 'edge-1' }]);
+  document.body.append(list);
+  try {
+    await list.updateComplete;
+    const terms = [...list.shadowRoot!.querySelectorAll('dt[part="label"]')];
+    expect(terms.map(term => term.textContent)).to.deep.equal(['Host']);
+  } finally {
+    list.remove();
+  }
+});
+
+it('normalizes invalid columns and size attributes and property writes to their defaults', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list columns="3" size="xxl" .items=${[{ label: 'Key', value: 'Val' }]}></lr-description-list>
+  `);
+  expect([list.columns, list.getAttribute('columns')]).to.deep.equal(['auto', 'auto']);
+  expect([list.size, list.getAttribute('size')]).to.deep.equal(['m', 'm']);
+  Reflect.set(list, 'columns', 'invalid');
+  Reflect.set(list, 'size', 'huge');
+  await list.updateComplete;
+  expect([list.columns, list.getAttribute('columns')]).to.deep.equal(['auto', 'auto']);
+  expect([list.size, list.getAttribute('size')]).to.deep.equal(['m', 'm']);
+});

@@ -2448,4 +2448,21 @@ describe('aggregate state consistency', () => {
     expect(Number.parseFloat(toolbar.paddingInlineStart) > 0, 'aligned under the field column').to.equal(true);
     expect(toolbar.paddingInlineStart).to.equal(hint.paddingInlineStart);
   });
+
+  it('ignores a child change arriving in the same turn a fieldset disables the group', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset>
+      <lr-checkbox-group label="Topics">
+        <lr-checkbox value="a">A</lr-checkbox>
+      </lr-checkbox-group>
+    </fieldset>`);
+    const group = fieldset.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+    const box = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+    await Promise.all([group.updateComplete, box.updateComplete]);
+    let changes = 0;
+    group.addEventListener('lr-change', () => { changes += 1; });
+    fieldset.disabled = true;
+    // Dispatch synchronously before formDisabledCallback turns effectiveDisabled true.
+    box.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    expect(changes).to.equal(0);
+  });
 });

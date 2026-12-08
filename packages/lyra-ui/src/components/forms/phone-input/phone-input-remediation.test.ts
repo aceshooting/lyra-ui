@@ -342,4 +342,28 @@ describe('phone-input country commits, native control sync and focus', () => {
     input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertFromPaste' }));
     expect(lrInputs).to.equal(2);
   });
+
+  it('does not retain an out-of-catalog parsed country in explicitCountry when the catalog later expands', async () => {
+    const detecting: LyraPhoneNumberAdapter = {
+      countries: [{ code: 'US', callingCode: '1' }, { code: 'GB', callingCode: '44' }],
+      parse: (input) => {
+        if (!input) return { status: 'empty', formatted: '' };
+        return { status: 'incomplete', formatted: input, ...(input.startsWith('+33') ? { country: 'FR' } : {}) };
+      },
+    };
+    const el = await fixture<LyraPhoneInput>(html`<lr-phone-input default-country="US" .adapter=${detecting}></lr-phone-input>`);
+    await settle(el);
+    type(el, '+3361');
+    await settle(el);
+    expect(el.country).to.equal('US');
+    type(el, '');
+    await settle(el);
+    el.countries = [
+      { code: 'US', callingCode: '1' },
+      { code: 'GB', callingCode: '44' },
+      { code: 'FR', callingCode: '33' },
+    ];
+    await settle(el);
+    expect(el.country).to.equal('US');
+  });
 });

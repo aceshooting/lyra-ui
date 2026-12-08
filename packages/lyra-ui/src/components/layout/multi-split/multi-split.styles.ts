@@ -185,6 +185,7 @@ export const styles = css`
      rules below override the authored orientation by source order and must stay under the
      [part='divider'][aria-disabled='true'] cursor rule. */
   :host(:where([data-effective-orientation="horizontal"])) [part="divider"] {
+    min-inline-size: 0;
     inline-size: var(
       --lr-multi-split-divider-target-size,
       var(--_lr-multi-split-divider-target-size)

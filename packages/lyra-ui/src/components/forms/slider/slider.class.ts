@@ -1037,6 +1037,7 @@ export class LyraSlider extends LyraSliderBase {
   }
 
   formResetCallback(): void {
+    this.abortActiveDrags();
     this.pendingKeyHandle = null;
     this.pendingValueBatch = {
       value: this._defaultValue, min: this._defaultMinValue, max: this._defaultMaxValue,

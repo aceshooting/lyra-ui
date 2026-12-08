@@ -548,4 +548,28 @@ describe('<lr-treemap>', () => {
       await setForcedColors('none');
     }
   });
+
+  it('formats hierarchy levels with the effective locale and clears the cached view on disconnect', async () => {
+    const el = await fixture<LyraTreemap>(html`
+      <lr-treemap
+        locale="ar-u-nu-arab"
+        .strings=${{
+          accessibleLabelSeparator: ' / ',
+          chart: 'Chart',
+          chartData: 'Data',
+          chartLegend: 'Legend',
+          chartTableName: 'Name',
+          chartTableValue: 'Value',
+          chartValueLabel: '{label}: {value}',
+          treemapTileLabel: '{label}, level {level} in {parent}',
+        }}
+        .nodes=${NODES}
+      ></lr-treemap>
+    `);
+    expect(tile(el, 'Batch processing').getAttribute('aria-label')).to.include('level ٢ in Compute');
+    expect((el as unknown as { memo?: unknown }).memo).to.not.equal(undefined);
+
+    el.remove();
+    expect((el as unknown as { memo?: unknown }).memo).to.equal(undefined);
+  });
 });

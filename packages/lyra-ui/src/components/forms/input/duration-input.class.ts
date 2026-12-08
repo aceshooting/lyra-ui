@@ -58,6 +58,9 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * Edits elapsed time in hours, minutes and optional seconds. A named field submits a numeric
  * duration in the chosen unit. An empty or malformed draft has a null value and no form entry.
  * The duration text renders left to right in every layout, like `lr-input`'s numeric content.
+ * Intentionally keeps a single outlined frame without `appearance`, `pill` or `labelDisplay`;
+ * customize the surface through the `--lr-input-*` tokens and supply `aria-label` without `label`
+ * when no visible caption is wanted.
  * @customElement lr-duration-input
  * @attr value - Numeric reset default in the selected unit.
  * @slot label - Field caption.
@@ -350,7 +353,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
         inputmode=${this.inputMode || 'text'} spellcheck=${this.spellcheck}
         autocapitalize=${this.autocapitalize || nothing} autocomplete=${this.autocomplete || nothing}
         autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)} enterkeyhint=${this.enterKeyHint || nothing}
-        .defaultValue=${text} .value=${isServer ? text : live(text)}
+        .value=${isServer ? text : live(text)}
         @input=${this.onEdit} @change=${this.onEdit}
         @focus=${this.relayFocus} @blur=${this.relayFocus} @keydown=${this.onKeyDown}
       /></div>

@@ -265,6 +265,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   protected override async scheduleUpdate(): Promise<unknown> {
     if (this.sourceMode && !this.sequenceController) {
+      this.sourceModuleFailed = false;
       try {
         const module = await import('./sequence-strip-source-controller.js');
         this.sourceModuleFailed = false;
@@ -301,9 +302,14 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
     this.sourceFocusIntent = (this.sourceFocusIntent ?? 0) + 1;
     this.sourceMetadataFailed = false;
+    this.sourceModuleFailed = false;
     this.sourceInputs = undefined; this.sourceSelection = undefined; this.sourceCursor = undefined;
     this.sequenceController?.detach();
     this.hoverIndex = null; this.keyboardIndex = null;
+    this.restoringOwnedFocus = false;
+    this.pendingFocusTarget = undefined;
+    this.pendingFocusContinuity = undefined;
+    this.focusRestoreGeneration += 1;
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined && this.sequenceController) this.invalidateSource();
@@ -437,13 +443,10 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    */
   @property() label?: string;
 
-  /** The host `aria-label` attribute, observed so a change re-renders the list's name. */
-  @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
-
   /** The list's accessible name: host `aria-label` (an explicit empty one included, a blank one
    *  ignored), then `label`, then the generated summary. */
   private listName(summary: string): string {
-    return (this.hostAccessibleLabel === null ? null : hostAriaLabel(this)) ?? normalizeLabel(this.label) ?? summary;
+    return hostAriaLabel(this) ?? normalizeLabel(this.label) ?? summary;
   }
 
   /**
@@ -827,13 +830,16 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   private placeTooltip(tip = this.tooltip()): void {
     if (!tip) return;
-    const base = tip.parentElement!;
-    const cell = base.querySelector<HTMLElement>(`[part="cell"][data-index="${tip.dataset['anchorIndex']}"]`)!;
+    const base = tip.parentElement;
+    const cell = base?.querySelector<HTMLElement>(`[part="cell"][data-index="${tip.dataset['anchorIndex']}"]`);
+    if (!base || !cell) return;
     const width = base.clientWidth;
     const center = cell.offsetLeft + cell.offsetWidth / 2;
     const start = this.effectiveDirection === 'rtl' ? width - center : center;
     const half = tip.offsetWidth / 2;
-    tip.style.insetInlineStart = `${Math.max(half, Math.min(width - half, start))}px`;
+    const minCenter = Math.min(half, width / 2);
+    const maxCenter = Math.max(minCenter, width - half);
+    tip.style.insetInlineStart = `${Math.max(minCenter, Math.min(maxCenter, start))}px`;
   }
 
   private onCellKeyDown(e: KeyboardEvent, index: number, cell: SequenceStripCell): void {

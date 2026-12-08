@@ -352,3 +352,28 @@ it('keeps the labelled group around the empty state', async () => {
     .to.deep.equal(['group', 'Score', 'No data']);
   await expect(el).to.be.accessible();
 });
+
+it('keeps the comparison marker legend swatch visible under forced colors', async () => {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraCategoryBar>(html`<lr-category-bar .values=${[40, 60]}
+      .markers=${[{ value: 50, label: 'Target', variant: 'warning' }]}></lr-category-bar>`);
+    const swatch = el.shadowRoot!.querySelector<HTMLElement>('.legend-item i')!;
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'CanvasText';
+    el.parentElement!.append(probe);
+    try {
+      const swatchStyle = getComputedStyle(swatch);
+      const probeStyle = getComputedStyle(probe);
+      expect(swatchStyle.backgroundColor).to.equal(probeStyle.backgroundColor);
+      expect(swatchStyle.borderTopStyle).to.equal('solid');
+      expect(swatchStyle.borderTopColor).to.equal(probeStyle.color);
+    } finally {
+      probe.remove();
+    }
+  } finally {
+    await setForcedColors('none');
+  }
+});

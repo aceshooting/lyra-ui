@@ -61,3 +61,41 @@ it('publishes direct shadow children to their shadow host and releases that scop
   await waitUntil(() => outer.style.getPropertyValue(token) !== '');
   expect(host.style.getPropertyValue(token)).to.equal('');
 });
+
+it('reads the last matching ResizeObserver entry in a multi-entry delivery', async () => {
+  const OriginalObserver = window.ResizeObserver;
+  const created: { callback: ResizeObserverCallback; observer: ResizeObserver; targets: Element[] }[] = [];
+  class BatchObserver extends OriginalObserver {
+    private record: typeof created[number];
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      this.record = { callback, observer: this, targets: [] };
+      created.push(this.record);
+    }
+    override observe(target: Element, options?: ResizeObserverOptions): void {
+      this.record.targets.push(target);
+      super.observe(target, options);
+    }
+  }
+  window.ResizeObserver = BatchObserver;
+  try {
+    const scope = await fixture<HTMLElement>(html`<section style="display:flex">
+      <lr-app-rail force-mode="full" publish-footprint></lr-app-rail>
+    </section>`);
+    const rail = scope.querySelector<LyraAppRail>('lr-app-rail')!;
+    await rail.updateComplete;
+    const match = created.find((entry) => entry.targets.includes(rail));
+    expect(match !== undefined).to.equal(true);
+    const makeEntry = (inlineSize: number): ResizeObserverEntry => ({
+      target: rail,
+      borderBoxSize: [{ inlineSize, blockSize: 200 }],
+      contentBoxSize: [{ inlineSize, blockSize: 200 }],
+      devicePixelContentBoxSize: [{ inlineSize, blockSize: 200 }],
+      contentRect: new DOMRectReadOnly(0, 0, inlineSize, 200),
+    });
+    match!.callback([makeEntry(180), makeEntry(312)], match!.observer);
+    expect(scope.style.getPropertyValue(token)).to.equal('312px');
+  } finally {
+    window.ResizeObserver = OriginalObserver;
+  }
+});

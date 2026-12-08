@@ -1833,8 +1833,11 @@ export class LyraFilterBar<
    *  would still fire its timer and emit `lr-input` after teardown; a re-parent (which also runs
    *  this) simply drops the uncommitted keystroke, which the next keystroke or blur re-commits. */
   override disconnectedCallback(): void {
+    for (const name of CONTAINED_CONTROL_EVENTS)
+      this.renderRoot?.removeEventListener(name, containShadowChildEvent);
     super.disconnectedCallback();
     this.cancelDebounce();
+    this.resetLostFocus = false;
     this.chipFocusGeneration += 1;
     this.closeCheckboxMenus();
     this.schemaAbortController?.abort();
@@ -1915,9 +1918,11 @@ export class LyraFilterBar<
     // showing something other than the authoritative value.
     if (changed.has('value') || changed.has('filters') || changed.has('disabled')) this.syncTextControls();
     if (this.resetLostFocus) {
+      this.resetLostFocus = false;
+      const gen = ++this.chipFocusGeneration;
       const reset = this.renderRoot.querySelector<HTMLElementTagNameMap['lr-button']>('[part="reset-button"]');
       void reset?.updateComplete.then(() => {
-        if (!this.isConnected) return;
+        if (gen !== this.chipFocusGeneration || !this.isConnected) return;
         const target = collectFocusableElements(this)[0] ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]');
         restoreComposedFocus(this, true, target);
       });
@@ -2089,7 +2094,8 @@ export class LyraFilterBar<
   private renderCheckboxMenu(
     def: LyraFilterBarCheckboxMenuDefinition,
     value: LyraFilterBarFieldValue,
-    errorText: string
+    errorText: string,
+    precomputedDisplay?: string
   ): TemplateResult {
     const selected = Array.isArray(value)
       ? value.filter((entry): entry is string => typeof entry === 'string')
@@ -2098,7 +2104,7 @@ export class LyraFilterBar<
     const size = def.size ?? 'm';
     const routing = this.labelRouting(def);
     const summary = selected.length > 0
-      ? this.displayValueFor(def, value)
+      ? precomputedDisplay ?? this.displayValueFor(def, value)
       : routing.placeholder;
     // See the doc block: under hidden routing the summary may already BE the label (the
     // placeholder fallback), and emitting the screen-reader-only label run as well would name the
@@ -2155,7 +2161,10 @@ export class LyraFilterBar<
     </div>`;
   }
 
-  private renderControl(def: LyraFilterBarControlDefinition): TemplateResult {
+  private renderControl(
+    def: LyraFilterBarControlDefinition,
+    precomputedDisplay?: string
+  ): TemplateResult {
     const value = this.valueFor(def);
     const missing = Boolean(def.required) && this.isEmpty(def, value);
     const errorText =
@@ -2205,7 +2214,7 @@ export class LyraFilterBar<
       >${custom.render(context)}</div>`;
     }
 
-    if (def.type === 'checkbox-menu') return this.renderCheckboxMenu(def, value, errorText);
+    if (def.type === 'checkbox-menu') return this.renderCheckboxMenu(def, value, errorText, precomputedDisplay);
 
     const routing = this.labelRouting(def);
 
@@ -2365,6 +2374,7 @@ export class LyraFilterBar<
       ? ''
       : resolveAccessibleName(this, this.label) ?? nothing;
     const active = this.activeEntries;
+    const activeDisplay = new Map(active.map((entry) => [entry.def.filterId, entry.display]));
     return html`
       <div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}>
         <div part="controls">
@@ -2379,7 +2389,7 @@ export class LyraFilterBar<
             // "not a known type": an unrecognized `type` must still fall back to `<lr-select>`.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
             .map((def) => html`<div part=${fieldPartNames(def.filterId)}>
-            ${this.renderControl(def)}
+            ${this.renderControl(def, activeDisplay.get(def.filterId))}
             <span
               class="validation-spacer"
               aria-hidden="true"

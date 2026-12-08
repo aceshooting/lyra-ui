@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import type { LyraSwitch } from '../../lr-switch.js';
 import '../../lr-switch.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 for (const attribute of ['hint', 'help-text', 'error-text']) {
   it(`lr-switch safely removes ${attribute} with null readback and later recovery`, async () => {
@@ -88,4 +89,65 @@ it('lets slotted error content replace the error-text copy', async () => {
   const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
   expect(error.hidden).to.equal(false);
   expect(error.textContent?.includes('Plain copy')).to.equal(false);
+});
+
+it('paints switch track borders and thumb fills with system colors under forced colors', async () => {
+  let active = false;
+  try {
+    await setForcedColors('active');
+    active = matchMedia('(forced-colors: active)').matches;
+  } catch {
+    active = false;
+  }
+  try {
+    if (!active) return;
+    const style = '--lr-switch-track-fill: rgb(10, 20, 30); --lr-switch-checked-track-fill: rgb(100, 110, 120); --lr-transition-interactive: none; --lr-transition-fast: 0s;';
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="padding: 16px">
+      <span id="ButtonText" style="forced-color-adjust: none; background-color: ButtonText; border-color: ButtonText"></span>
+      <span id="Highlight" style="forced-color-adjust: none; background-color: Highlight; border-color: Highlight"></span>
+      <span id="HighlightText" style="forced-color-adjust: none; background-color: HighlightText"></span>
+      <span id="GrayText" style="forced-color-adjust: none; background-color: GrayText; border-color: GrayText"></span>
+      <lr-switch id="off" style=${style}>Off</lr-switch>
+      <lr-switch id="on" checked style=${style}>On</lr-switch>
+      <lr-switch id="disabled-off" disabled style=${style}>Disabled off</lr-switch>
+      <lr-switch id="disabled-on" disabled checked style=${style}>Disabled on</lr-switch>
+    </div>`);
+    const color = (id: string) => getComputedStyle(wrapper.querySelector(`#${id}`)!).backgroundColor;
+    const parts = (id: string) => {
+      const el = wrapper.querySelector<LyraSwitch>(`#${id}`)!;
+      return {
+        track: el.shadowRoot!.querySelector<HTMLElement>('[part~="control"]')!,
+        thumb: el.shadowRoot!.querySelector<HTMLElement>('[part="thumb"]')!,
+      };
+    };
+
+    const off = parts('off');
+    expect(getComputedStyle(off.track).borderTopStyle).to.equal('solid');
+    expect(getComputedStyle(off.track).borderTopColor).to.equal(color('ButtonText'));
+    expect(getComputedStyle(off.thumb).backgroundColor).to.equal(color('ButtonText'));
+
+    const on = parts('on');
+    expect(getComputedStyle(on.track).borderTopStyle).to.equal('solid');
+    expect(getComputedStyle(on.track).borderTopColor).to.equal(color('Highlight'));
+    expect(getComputedStyle(on.track).backgroundColor).to.equal(color('Highlight'));
+    expect(getComputedStyle(on.thumb).backgroundColor).to.equal(color('HighlightText'));
+
+    await resetMouse();
+    await hoverUntilMatched(on.track, 'checked switch track should receive hover under forced colors');
+    await settlePointer();
+    expect(getComputedStyle(on.track).backgroundColor).to.equal(color('Highlight'));
+    await sendMouse({ type: 'down' });
+    await settlePointer();
+    expect(getComputedStyle(on.track).backgroundColor).to.equal(color('Highlight'));
+    await resetMouse();
+
+    for (const id of ['disabled-off', 'disabled-on']) {
+      const disabled = parts(id);
+      expect(getComputedStyle(disabled.track).borderTopColor).to.equal(color('GrayText'));
+      expect(getComputedStyle(disabled.thumb).backgroundColor).to.equal(color('GrayText'));
+    }
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

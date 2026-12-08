@@ -400,4 +400,48 @@ describe('lr-button alias, label and mode consistency', () => {
     await waitUntil(() => !start().hidden, 'forwarded content never revealed the wrapper');
     expect(start().hasAttribute('data-graphic'), 'a single forwarded glyph is a graphic').to.equal(true);
   });
+
+  it('normalizes and reflects post-upgrade alias and unknown variant attributes with neutral contrast', async () => {
+    const neutral = await fixture<LyraButton>(html`<lr-button variant="neutral" appearance="outlined">A</lr-button>`);
+    const target = await fixture<LyraButton>(html`<lr-button appearance="outlined">B</lr-button>`);
+    await Promise.all([neutral.updateComplete, target.updateComplete]);
+    const neutralColor = getComputedStyle(baseOf(neutral)).color;
+    for (const raw of ['default', 'text', 'unsupported']) {
+      target.setAttribute('variant', raw);
+      await target.updateComplete;
+      expect(target.variant, `property for ${raw}`).to.equal('neutral');
+      expect(target.getAttribute('variant'), `attribute for ${raw}`).to.equal('neutral');
+      expect(getComputedStyle(baseOf(target)).color, `contrast color for ${raw}`).to.equal(neutralColor);
+      expect(getComputedStyle(target).getPropertyValue('--_lr-button-hover-color').trim(), `no chromatic hover for ${raw}`).to.equal('');
+    }
+    target.variant = 'brand';
+    await target.updateComplete;
+    (target as unknown as { variant: string }).variant = 'unknown';
+    await target.updateComplete;
+    expect(target.variant).to.equal('neutral');
+    expect(target.getAttribute('variant')).to.equal('neutral');
+  });
+
+  it('removes temporary loading tabindex on disconnect, avoids dangling aria-describedby strings, and transitions border-color', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <span id="btn-desc-note">Helper</span>
+      <lr-button aria-describedby="btn-desc-note">Save</lr-button>
+    </div>`);
+    const el = wrapper.querySelector<LyraButton>('lr-button')!;
+    await el.updateComplete;
+    const base = baseOf(el);
+    expect(base.ariaDescribedByElements?.[0]).to.equal(wrapper.querySelector('#btn-desc-note'));
+    expect(base.getAttribute('aria-describedby'), 'no stale string idref on shadow button').to.equal('');
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(base.getAttribute('aria-describedby'), 're-render does not rewrite a dangling idref string').to.equal('');
+    expect(base.ariaDescribedByElements?.[0]).to.equal(wrapper.querySelector('#btn-desc-note'));
+    expect(getComputedStyle(base).transitionProperty).to.include('border-color');
+    await focusByKeyboard(el);
+    el.loading = true;
+    await el.updateComplete;
+    expect(el.getAttribute('tabindex')).to.equal('-1');
+    el.remove();
+    expect(el.hasAttribute('tabindex'), 'temporary tabindex cleared on disconnect').to.equal(false);
+  });
 });

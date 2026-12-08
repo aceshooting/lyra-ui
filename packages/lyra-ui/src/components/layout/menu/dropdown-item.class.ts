@@ -86,8 +86,8 @@ export class LyraDropdownItem extends LyraMenuItem {
     if (this.syncingSubmenuAttributes) return;
     this.syncingSubmenuAttributes = true;
     try {
-      this.toggleAttribute('submenu-open', open);
-      this.toggleAttribute('submenuopen', open);
+      if (this.hasAttribute('submenu-open') !== open) this.toggleAttribute('submenu-open', open);
+      if (this.hasAttribute('submenuopen') !== open) this.toggleAttribute('submenuopen', open);
     } finally {
       this.syncingSubmenuAttributes = false;
     }
@@ -104,6 +104,11 @@ export class LyraDropdownItem extends LyraMenuItem {
     }
     if (this.syncingSubmenuAttributes || oldValue === newValue) return;
     const requestedOpen = newValue !== null;
+    if (requestedOpen && this.interactionDisabled) {
+      this.authoredOpenRequestPending = false;
+      this.syncSubmenuAttributes(false);
+      return;
+    }
     this.authoredOpenRequestPending = requestedOpen;
     // The canonical spelling goes through Lit's own attribute conversion; the alias drives the
     // same property directly.
@@ -212,10 +217,17 @@ export class LyraDropdownItem extends LyraMenuItem {
           this.isConnected &&
           this.hasSubmenu &&
           !this.submenuOpen &&
+          !this.interactionDisabled &&
           (this.hasAttribute('submenu-open') ||
             this.hasAttribute('submenuopen'))
         ) {
-          void this.openSubmenu('none');
+          void this.openSubmenu('none').finally(() => {
+            this.authoredOpenRequestPending = false;
+            this.syncSubmenuAttributes(this.submenuOpen);
+          });
+        } else {
+          this.authoredOpenRequestPending = false;
+          this.syncSubmenuAttributes(this.submenuOpen);
         }
       });
     }

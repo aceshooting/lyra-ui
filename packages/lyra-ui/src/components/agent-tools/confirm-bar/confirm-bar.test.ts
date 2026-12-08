@@ -1622,6 +1622,39 @@ describe('returnFocusTo', () => {
     expect(el.shadowRoot!.activeElement!.getAttribute('part')).to.equal('status');
   });
 
+  it('invokes returnFocusTo only once for a synchronous click commit and still hands off on direct decision writes', async () => {
+    const { back, el } = await barWithTrigger();
+    const parent = el.parentElement!;
+    back.inert = true;
+    let calls = 0;
+    el.returnFocusTo = () => {
+      calls += 1;
+      return back;
+    };
+    const approve = el.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!;
+    approve.focus();
+    await el.updateComplete;
+    approve.click();
+    expect(calls).to.equal(1);
+    await el.updateComplete;
+    expect(calls, 'willUpdate skips duplicate focus handoff after synchronous click').to.equal(1);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('status');
+
+    el.remove();
+    parent.append(el);
+    el.decision = null;
+    await el.updateComplete;
+    back.inert = false;
+    calls = 0;
+    const retryApprove = el.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!;
+    await retryApprove.updateComplete;
+    retryApprove.focus();
+    el.decision = 'approved';
+    await el.updateComplete;
+    expect(calls).to.equal(1);
+    expect(document.activeElement === back).to.equal(true);
+  });
+
   it('is accessible with a return target set, before and after the decision', async () => {
     const { back, el } = await barWithTrigger();
     el.returnFocusTo = back;

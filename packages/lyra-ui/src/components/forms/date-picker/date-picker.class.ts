@@ -16,7 +16,9 @@ import {
   type TemplateResult,
   type PropertyValues,
 } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
+import { tag } from '../../../internal/prefix.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -814,8 +816,13 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** The caption selects and time fields are internal; their own events never pose as the picker's. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    containShadowChildEvents(root, BUILDER_CHILD_EVENTS);
+    containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, 'focus', 'blur']);
     return root;
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.pageAnnouncements.adopted();
   }
 
   override disconnectedCallback(): void {
@@ -2487,15 +2494,16 @@ const active = shadowFocusTarget(this);
     if (!this.timeEnabled) return nothing;
     const { startTime, endTime } = this.rangeTimes;
     const disabled = this.disabled || !selection.from;
-    return html`<div part="times">
-      <lr-time-input part="start-time" .value=${startTime} .label=${this.localize('rangeStart')}
+    const timeTag = unsafeStatic(tag('time-input'));
+    return staticHtml`<div part="times">
+      <${timeTag} part="start-time" .value=${startTime} .label=${this.localize('rangeStart')}
         .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
         ?disabled=${disabled} ?readonly=${this.readonly}
-        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'startTime')}></lr-time-input>
-      <lr-time-input part="end-time" .value=${endTime} .label=${this.localize('rangeEnd')}
+        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'startTime')}></${timeTag}>
+      <${timeTag} part="end-time" .value=${endTime} .label=${this.localize('rangeEnd')}
         .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
         ?disabled=${disabled} ?readonly=${this.readonly}
-        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'endTime')}></lr-time-input>
+        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'endTime')}></${timeTag}>
     </div>`;
   }
 

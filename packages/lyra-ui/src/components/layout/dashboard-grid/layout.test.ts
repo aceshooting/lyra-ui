@@ -623,4 +623,41 @@ describe('dashboard layout hostile and sparse boundaries', () => {
     expect(result.layout.find((cell) => cell.cellId === 'overlap')?.y).to.equal(1);
     expect(result.layout.find((cell) => cell.cellId === 'fixed')?.y).to.equal(10);
   });
+
+  it('rejects accessor-backed array entries and cell fields without invoking getters', () => {
+    let getterCalls = 0;
+    const accessorCell: Record<string, unknown> = { x: 0, y: 0, w: 1, h: 1 };
+    Object.defineProperty(accessorCell, 'cellId', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 'evil';
+      },
+    });
+    const accessorFieldCell: Record<string, unknown> = { cellId: 'a', y: 0, w: 1, h: 1 };
+    Object.defineProperty(accessorFieldCell, 'x', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 2;
+      },
+    });
+    const list: unknown[] = [
+      accessorCell,
+      accessorFieldCell,
+      { cellId: 'safe', x: 1, y: 2, w: 2, h: 1 },
+    ];
+    Object.defineProperty(list, '3', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return { cellId: 'getter-slot', x: 0, y: 0, w: 1, h: 1 };
+      },
+    });
+    list.length = 4;
+
+    const snapshot = snapshotDashboardLayout(list);
+    expect(getterCalls, 'no source getter ran').to.equal(0);
+    expect(snapshot.map((cell) => cell.cellId)).to.deep.equal(['safe']);
+  });
 });

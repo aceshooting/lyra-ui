@@ -4,6 +4,7 @@ import '../../lr-tag.js';
 import type { LyraBadge } from '../../lr-badge.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { captureDevWarnings, expectDevWarning, rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 class BadgeStartTextForwarder extends HTMLElement {
   constructor() {
@@ -809,4 +810,13 @@ it('derives dot-only semantics from current content, a nonblank name and end con
   counted.setAttribute('aria-label', 'Unread');
   await counted.updateComplete;
   expect(counted.hasAttribute('role'), 'end content stays exposed').to.equal(false);
+});
+
+it('binds the end slot wrapper flush under inherited pre-wrap whitespace', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap">
+    <lr-badge>Status<span slot="end">3</span></lr-badge>
+  </div>`);
+  const badge = wrapper.querySelector<LyraBadge>('lr-badge')!;
+  await badge.updateComplete;
+  expect(renderedTemplateWhitespace(badge.shadowRoot!.querySelector('[part="end"]')!)).to.deep.equal([]);
 });

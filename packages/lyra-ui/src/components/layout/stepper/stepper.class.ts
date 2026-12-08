@@ -6,6 +6,8 @@ import { HostChildrenObserver, OwnedResizeObserver, readInlineSize } from '../..
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraVariant } from '../../../internal/variants.js';
+import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import type { LyraStep } from './step.class.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -81,6 +83,20 @@ export type LyraStepperOrientation = LyraOrientation | 'auto';
 const STEPPER_ORIENTATION = literalSetConverter<LyraStepperOrientation>(['horizontal', 'vertical', 'auto'], 'horizontal');
 const NARROW_ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'vertical');
 const BREAKPOINT_BASIS = literalSetConverter<BreakpointBasis>(['container', 'viewport'], 'container');
+const STEP_VARIANT = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, 'brand');
+
+function stepName(step: LyraStep): string {
+  return typeof step.name === 'string' ? step.name : (step.getAttribute('name') ?? '');
+}
+
+function stepFlag(step: LyraStep, flag: 'completed' | 'disabled' | 'loading'): boolean {
+  const value = step[flag];
+  return typeof value === 'boolean' ? value : step.hasAttribute(flag);
+}
+
+function stepVariant(step: LyraStep): LyraVariant {
+  return STEP_VARIANT.normalize(typeof step.variant === 'string' ? step.variant : step.getAttribute('variant'));
+}
 
 /** Payload of `lr-before-step-change` and `lr-step-change` in child-driven mode. */
 export interface LyraStepChangeDetail {
@@ -518,6 +534,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   @property({ type: Boolean, reflect: true }) clickable = false;
 
   private childSteps: LyraStep[] = [];
+  private readonly stepUpgrades = new CustomElementUpgradeObserver(() => {
+    if (this.isConnected) this.syncChildSteps();
+  });
   private focusedChildStep?: LyraStep;
   /** The step last rendered as current, so hiding it can be reported as a forced move. */
   private currentChildStep?: LyraStep;
@@ -669,12 +688,14 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.focusedChildStep = undefined;
+    this.stepUpgrades.disconnect();
     this.resetResizeObserver();
     this.unregisterInvokers();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.stepUpgrades.disconnect();
     this.resetResizeObserver();
     this.unregisterInvokers();
     this.hostDescription.adopted();
@@ -915,6 +936,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   /** Re-reads the direct `<lr-step>` children and pushes the derived state down to them. */
   private syncChildSteps(emitOrientationChange = true): void {
     const steps = this.readChildSteps();
+    for (const step of steps) this.stepUpgrades.observeElement(step);
     const hadChildren = this.childSteps.length > 0;
     this.childSteps = steps;
     const visible = this.visibleChildSteps;
@@ -960,16 +982,16 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const child = this.childMode;
     const visible = child ? this.visibleChildSteps : [];
     const completed = child
-      ? visible.length > 0 && visible.every((step) => step.completed)
+      ? visible.length > 0 && visible.every((step) => stepFlag(step, 'completed'))
       : this.steps.length > 0 && this.steps.every((step) => step.state === 'completed');
     setCustomState(this.stepperInternals, 'completed', completed);
-    setCustomState(this.stepperInternals, 'loading', visible.some((step) => step.loading));
+    setCustomState(this.stepperInternals, 'loading', visible.some((step) => stepFlag(step, 'loading')));
     setCustomState(this.stepperInternals, 'stacked', this.effectiveOrientation === 'vertical');
   }
 
   /** The visible step `active` resolves to: the one it names, else the first. */
   private resolveActiveStep(steps: readonly LyraStep[]): LyraStep | undefined {
-    return steps.find((step) => step.name === this.active) ?? steps[0];
+    return steps.find((step) => stepName(step) === this.active) ?? steps[0];
   }
 
   /** When the rendered current step was just hidden, the move to the next reachable visible step
@@ -982,18 +1004,18 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const target = this.childSteps.slice(at + 1).find(reachable) ??
       this.childSteps.slice(0, at).reverse().find(reachable);
     return target
-      ? { name: target.name, previousName: previous!.name, step: target, previousStep: previous! }
+      ? { name: stepName(target), previousName: stepName(previous!), step: target, previousStep: previous! }
       : undefined;
   }
 
   /** In `linear` mode the 0-based index of the last step that may be reached. */
   private linearBoundary(steps: readonly LyraStep[]): number {
-    const firstIncomplete = steps.findIndex((step) => !step.completed);
+    const firstIncomplete = steps.findIndex((step) => !stepFlag(step, 'completed'));
     return firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
   }
 
   private isReachable(step: LyraStep, steps: readonly LyraStep[]): boolean {
-    if (step.disabled || step.hasAttribute('hidden')) return false;
+    if (stepFlag(step, 'disabled') || step.hasAttribute('hidden')) return false;
     if (!this.linear) return true;
     return steps.indexOf(step) <= this.linearBoundary(steps);
   }
@@ -1030,7 +1052,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       step.last = index === steps.length - 1;
       step.tabStop = step === stop;
       const previous = steps[index - 1];
-      step.connectorStartVariant = previous?.completed ? (previous.variant as LyraVariant) : undefined;
+      step.connectorStartVariant = previous && stepFlag(previous, 'completed') ? stepVariant(previous) : undefined;
     });
     return stop;
   }
@@ -1043,7 +1065,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   goTo(name: string): void {
     if (this.steps.length > 0) return;
     const steps = this.readChildSteps().filter((step) => !step.hidden);
-    const target = steps.find((step) => step.name === name);
+    const target = steps.find((step) => stepName(step) === name);
     if (!target || !this.isReachable(target, steps)) return;
     const previousStep = this.resolveActiveStep(steps) ?? null;
     if (target === previousStep) return;
@@ -1052,13 +1074,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const renderedPreviousStep = this.currentChildStep ?? previousStep;
     const detail: LyraStepChangeDetail = {
       name,
-      previousName: previousStep?.name ?? null,
+      previousName: previousStep ? stepName(previousStep) : null,
       step: target,
       previousStep,
     };
     if (this.emit('lr-before-step-change', detail, { cancelable: true }).defaultPrevented) return;
     const canCommit = (children: readonly LyraStep[]): boolean =>
-      this.steps.length === 0 && children.find((step) => step.name === name) === target &&
+      this.steps.length === 0 && children.find((step) => stepName(step) === name) === target &&
       this.isReachable(target, children);
     if (this.active !== active || this.stepChangeVersion !== version ||
         !canCommit(this.readChildSteps().filter((step) => !step.hidden))) return;
@@ -1076,7 +1098,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       });
       this.emit('lr-step-change', {
         name,
-        previousName: renderedPreviousStep?.name ?? null,
+        previousName: renderedPreviousStep ? stepName(renderedPreviousStep) : null,
         step: target,
         previousStep: renderedPreviousStep,
       } satisfies LyraStepChangeDetail);
@@ -1089,7 +1111,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const steps = this.visibleChildSteps;
     const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
     const target = steps[index + 1];
-    if (index >= 0 && target) this.goTo(target.name);
+    if (index >= 0 && target) this.goTo(stepName(target));
   }
 
   /** Child mode: goes back to the visible step before the current one, if any. */
@@ -1097,7 +1119,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const steps = this.visibleChildSteps;
     const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
     const target = index > 0 ? steps[index - 1] : undefined;
-    if (target) this.goTo(target.name);
+    if (target) this.goTo(stepName(target));
   }
 
   private ownStepOf(event: Event): LyraStep | undefined {
@@ -1138,7 +1160,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private readonly onChildClick = (event: MouseEvent): void => {
     if (!this.childMode || !this.clickable) return;
     const step = this.ownStepOf(event);
-    if (step) this.goTo(step.name);
+    if (step) this.goTo(stepName(step));
   };
 
   private readonly onChildKeyDown = (event: KeyboardEvent): void => {

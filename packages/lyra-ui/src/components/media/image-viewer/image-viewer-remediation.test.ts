@@ -509,4 +509,59 @@ describe('state synchronization', () => {
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => polite().includes('Region added.'), 'forced commit notice');
   });
+
+  it('does not settle a completed image after disconnect and resets highlight-limit reporting on reconnect', async () => {
+    const src = pngOfSize(6, 4);
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${src}></lr-image-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')?.complete === true);
+    let loads = 0;
+    let errors = 0;
+    el.addEventListener('lr-load', () => { loads += 1; });
+    el.addEventListener('lr-render-error', () => { errors += 1; });
+    const loadedImg = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    (el as unknown as { loadState: { kind: string } }).loadState = { kind: 'loading' };
+    (el as unknown as { settleCompletedImage(node: HTMLImageElement | null): void }).settleCompletedImage(loadedImg);
+    el.remove();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([loads, errors]).to.deep.equal([0, 0]);
+
+    // A decode()-based settlement also drops cleanly when disconnected before decode resolves.
+    let rejectDecode!: () => void;
+    const decodeViewer = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${src}></lr-image-viewer>`);
+    let decodeErrors = 0;
+    decodeViewer.addEventListener('lr-render-error', () => { decodeErrors += 1; });
+    const img = decodeViewer.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    (decodeViewer as unknown as { loadState: { kind: string } }).loadState = { kind: 'loading' };
+    Object.defineProperty(img, 'complete', { configurable: true, get: () => true });
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, get: () => 0 });
+    Object.defineProperty(img, 'decode', {
+      configurable: true,
+      value: () => new Promise<void>((_resolve, reject) => { rejectDecode = reject; }),
+    });
+    (decodeViewer as unknown as { settleCompletedImage(node: HTMLImageElement | null): void }).settleCompletedImage(img);
+    decodeViewer.remove();
+    rejectDecode();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(decodeErrors).to.equal(0);
+
+    // Disconnecting resets reportedHighlightTotal so reconnecting can announce the cap again.
+    const highlights = Array.from({ length: 205 }, (_, index) => ({
+      id: `cap-${index}`, anchor: { kind: 'region' as const, rect: { x: 1, y: 1, width: 2, height: 2 } },
+    }));
+    const capped = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${imageSrc} .highlights=${highlights}></lr-image-viewer>`);
+    await waitUntil(() => (capped as unknown as { reportedHighlightTotal: number }).reportedHighlightTotal === 205);
+    capped.remove();
+    expect((capped as unknown as { reportedHighlightTotal: number }).reportedHighlightTotal).to.equal(0);
+  });
+
+  it('ignores highlight arrow navigation when the source highlight id is no longer rendered', async () => {
+    const el = await loadedViewer();
+    const region = (id: string, x: number) => ({ id, label: id, anchor: { kind: 'region' as const, rect: { x, y: 10, width: 20, height: 20 } } });
+    el.highlights = [region('a', 10), region('b', 50)];
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="highlight"]').length === 2);
+    const event = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+    (el as unknown as { onHighlightKeyDown(e: KeyboardEvent, id: string): void }).onHighlightKeyDown(event, 'missing-id');
+    expect(event.defaultPrevented).to.equal(false);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
 });

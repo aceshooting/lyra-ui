@@ -90,6 +90,24 @@ export const styles = css`
     text-align: center;
   }
 
+  /* When the poster stays mounted as a retry affordance (e.g. a refused play), keep the notice
+     visibly above the poster without obstructing the centred retry play button. */
+  [part='error']:where([data-with-poster]) {
+    inset-block-start: auto;
+    inset-block-end: calc(var(--lr-icon-button-size) + var(--lr-space-l));
+    inset-inline: var(--lr-space-m);
+    inline-size: fit-content;
+    max-inline-size: calc(100% - 2 * var(--lr-space-m));
+    margin-inline: auto;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border-radius: var(--lr-radius-xs);
+    font-size: var(--lr-font-size-sm);
+  }
+
+  :host([controls='none']) [part='error']:where([data-with-poster]) {
+    inset-block-end: var(--lr-space-m);
+  }
+
   [part='poster-overlay'] img {
     position: absolute;
     inset: 0;
@@ -423,6 +441,12 @@ export const styles = css`
       position: relative;
       inset: auto;
       grid-area: media;
+    }
+
+    :host(:not([controls='none'])) [part='error']:where([data-with-poster]) {
+      align-self: end;
+      justify-self: center;
+      margin-block-end: var(--lr-space-xs);
     }
 
     :host(:not([controls='none'])) [part='caption-overlay'] {

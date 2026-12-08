@@ -453,14 +453,14 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     // baseline render exists so it runs the lifecycle instead of being mistaken for silent
     // initial declarative state.
     if (!this.hasUpdated) await this.updateComplete;
-    if (!this.open) this.requestOpenState(true);
+    if (!this.open && !this.requestOpenState(true)) return;
     await this.transitionPromise;
   }
 
   /** Hide the alert and resolve after hide motion and `lr-after-hide` complete. */
   async hide(): Promise<void> {
     if (!this.hasUpdated) await this.updateComplete;
-    if (this.open) this.requestOpenState(false);
+    if (this.open && !this.requestOpenState(false)) return;
     await this.transitionPromise;
   }
 

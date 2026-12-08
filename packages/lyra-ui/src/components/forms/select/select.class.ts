@@ -1043,6 +1043,10 @@ export class LyraSelect<
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncExternalDescription();
+    if (this.optionRefreshDeferred) {
+      this.optionRefreshDeferred = false;
+      this.flushOptionRefresh();
+    }
     this.updateValidity();
     if (this.hasUpdated && this.open)
       queueMicrotask(() => this.reconnectOpenPopup());
@@ -1651,6 +1655,8 @@ export class LyraSelect<
     this.selectedWrites.clear();
     markVetoGuardWrite(this.selectionWriteGuard);
     this.listboxHidden = true;
+    this.listboxRendered = false;
+    this.listboxPositioned = false;
     this.releaseExternalDescription();
     this.popupController.cancel();
     super.disconnectedCallback();
@@ -1678,6 +1684,7 @@ export class LyraSelect<
     this.cleanup?.();
     this.cleanup = undefined;
     this.positionedDirection = undefined;
+    this.listboxPositioned = false;
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
@@ -1866,7 +1873,7 @@ export class LyraSelect<
    * documented re-pick case: `lr-activate` fires, `change`/`input` deliberately do not.
    */
   private selectUnknownValue(value: string): void {
-    if (this.selectionRequestDispatching || this.effectiveDisabled) return;
+    if (this.selectionRequestDispatching || isLiveDisabled(this)) return;
     if (this.multiple) {
       const index = this._selected.indexOf(value);
       const values = index >= 0
@@ -2083,6 +2090,19 @@ export class LyraSelect<
   });
 
   private optionRefreshPending = false;
+  private optionRefreshDeferred = false;
+
+  private flushOptionRefresh(): void {
+    // Read the active row now, not at notification time: keyboard moves made in between stand.
+    const previousActive = this.activeOption;
+    const previousActiveRawIndex = previousActive
+      ? this.options.indexOf(previousActive)
+      : this.activeIndex;
+    this.refreshOptionDefaults();
+    this.reflectSelected();
+    this.options = [...this.options];
+    this.reconcileActiveOption(previousActive, previousActiveRawIndex);
+  }
 
   private onOptionChange = (e: Event): void => {
     e.stopPropagation();
@@ -2101,15 +2121,11 @@ export class LyraSelect<
     this.optionRefreshPending = true;
     queueMicrotask(() => {
       this.optionRefreshPending = false;
-      // Read the active row now, not at notification time: keyboard moves made in between stand.
-      const previousActive = this.activeOption;
-      const previousActiveRawIndex = previousActive
-        ? this.options.indexOf(previousActive)
-        : this.activeIndex;
-      this.refreshOptionDefaults();
-      this.reflectSelected();
-      this.options = [...this.options];
-      this.reconcileActiveOption(previousActive, previousActiveRawIndex);
+      if (!this.isConnected) {
+        this.optionRefreshDeferred = true;
+        return;
+      }
+      this.flushOptionRefresh();
     });
   };
 
@@ -2329,7 +2345,7 @@ export class LyraSelect<
     afterCommit: () => void,
     available: (liveOptions: ReadonlySet<Element>) => boolean = () => true,
   ): boolean {
-    if (this.selectionRequestDispatching || this.effectiveDisabled) return false;
+    if (this.selectionRequestDispatching || isLiveDisabled(this)) return false;
     const multiple = this.multiple;
     const document = this.ownerDocument;
     const connected = this.isConnected;
@@ -2351,7 +2367,7 @@ export class LyraSelect<
           // Slot assignment is synchronous even when the cached catalog's slotchange is pending.
           const liveOptions = new Set(this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')
             ?.assignedElements({ flatten: true }) ?? []);
-          if (this.effectiveDisabled || this.multiple !== multiple || this.ownerDocument !== document ||
+          if (isLiveDisabled(this) || this.multiple !== multiple || this.ownerDocument !== document ||
               this.isConnected !== connected || this.open !== open || !available(liveOptions)) return;
           if (slots.some((option, index) => option &&
               (!liveOptions.has(option) ||
@@ -2371,7 +2387,7 @@ export class LyraSelect<
   }
 
   private selectOption(option: LyraOption): void {
-    if (this.selectionRequestDispatching || this.effectiveDisabled || !isCatalogOptionAvailable(option, this)) return;
+    if (this.selectionRequestDispatching || isLiveDisabled(this) || !isCatalogOptionAvailable(option, this)) return;
     if (this.unknownOptionCache.get(option.value) === option) {
       this.selectUnknownValue(option.value);
       return;
@@ -2410,7 +2426,7 @@ export class LyraSelect<
 
   /** Removes one occurrence, rather than collapsing every row sharing its public string value. */
   private removeValueAt(index: number): boolean {
-    if (this.effectiveDisabled || index < 0 || index >= this._selected.length) return false;
+    if (isLiveDisabled(this) || index < 0 || index >= this._selected.length) return false;
     return this.requestSelection(
       this._selected.filter((_, candidateIndex) => candidateIndex !== index),
       this.resolveOccurrenceSlots(this._selected, this._selectedOptions)
@@ -2421,11 +2437,11 @@ export class LyraSelect<
 
   /** A canceled clear leaves the selection, form state, and clear notification untouched. */
   private clear(button?: HTMLElement): void {
-    if (this.effectiveDisabled || this._selected.length === 0) return;
+    if (isLiveDisabled(this) || this._selected.length === 0) return;
     this.requestSelection([], [], () => {
       this.emitValueEvents();
       this.emit('lr-clear');
-      if (!this._selected.length && button?.matches(':focus')) this.triggerElement?.focus();
+      if (!this._selected.length && !isLiveDisabled(this) && button?.matches(':focus')) this.triggerElement?.focus();
     });
   }
 

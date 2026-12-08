@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import type { ChoroplethPolygon, ChoroplethRegion } from './choropleth-geometry.js';
-import { layoutChoropleth } from './choropleth-layout.js';
+import { colorChoropleth, fitChoroplethGeometry, layoutChoropleth, projectChoropleth } from './choropleth-layout.js';
 
 const box = (x: number, y: number, w: number, h: number): ChoroplethPolygon => [
   [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]],
@@ -92,5 +92,27 @@ describe('choropleth layout', () => {
       expect(mark.labelY).to.be.closeTo(50, 0.002);
       expect(mark.path).not.to.match(/NaN|Infinity/);
     }
+  });
+
+  it('decouples palette coloring from fitted geometry and places labels accurately with and without scanline vertex collisions', () => {
+    const regions = [
+      region('a', [box(0, 0, 10, 10)], -5),
+      region('b', [box(12, 0, 10, 10)], 15),
+    ];
+    const projected = projectChoropleth(regions, 'equirectangular');
+    const fitted = fitChoroplethGeometry(projected, 200, 100);
+    const sequential = colorChoropleth(fitted, 'sequential');
+    const diverging = colorChoropleth(fitted, 'diverging');
+    expect(diverging.regions.map(r => [r.path, r.labelX, r.labelY]))
+      .to.deep.equal(sequential.regions.map(r => [r.path, r.labelX, r.labelY]));
+    expect(diverging.stops.map(s => s.value)).to.deep.equal([-15, 0, 15]);
+    expect(sequential.stops.map(s => s.value)).to.deep.equal([-5, 5, 15]);
+    expect(diverging.regions[0]!.position).to.not.equal(sequential.regions[0]!.position);
+
+    // Non-convex notched polygon whose vertices sit directly on mid-Y scanlines.
+    const notched: ChoroplethPolygon = [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 7], [4, 5], [0, 3], [0, 0]]];
+    const notchMark = layoutChoropleth([region('notch', [notched], 1)], 100, 100).regions[0]!;
+    expect(notchMark.labelX).to.be.greaterThan(40).and.lessThan(100);
+    expect(notchMark.labelY).to.be.greaterThan(0).and.lessThan(100);
   });
 });

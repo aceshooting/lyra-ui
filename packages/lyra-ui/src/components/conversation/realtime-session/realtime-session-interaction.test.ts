@@ -88,3 +88,29 @@ it('projects authored label references onto the inner region through reconnect',
   el.removeAttribute('aria-labelledby');
   await waitUntil(() => name() === '');
 });
+
+it('clears pending action focus transfer when disconnected during an update', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-realtime-session state="disconnected"></lr-realtime-session></div>`);
+  const el = wrapper.querySelector('lr-realtime-session')!;
+  await el.updateComplete;
+  let reparentOnRender = true;
+  el.captureOptions = {
+    get mode() {
+      if (reparentOnRender) {
+        reparentOnRender = false;
+        el.remove();
+        wrapper.append(el);
+      }
+      return 'hold' as const;
+    },
+  };
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="connect"]')!.focus();
+  el.state = 'connecting';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="disconnect"]')!.focus();
+  el.state = 'error';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('connect');
+});

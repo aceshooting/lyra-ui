@@ -973,6 +973,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // that same "outside the cycle" timing instead of writing state from inside it.
     const detailsSlot = this.detailsSlot;
     queueMicrotask(() => {
+      if (!this.isConnected) return;
       this.onIconSlotChange();
       this.onSuffixSlotChange();
       collectInitialSlotAssignment(detailsSlot, (s) => this.syncDetailsSlot(s));
@@ -1082,12 +1083,27 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
             aria-label=${linkName ?? nothing}
             tabindex="-1"
             @click=${(event: MouseEvent) => {
+              if (this.interactionDisabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
               if (!linkActive || !isModifiedLinkClick(event)) this.select();
             }}
           >
             ${baseContent}
           </a>`
-        : html`<span part="base" @click=${() => this.select()}>${baseContent}</span>`;
+        : html`<span
+            part="base"
+            @click=${(event: MouseEvent) => {
+              if (this.interactionDisabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
+              this.select();
+            }}
+          >${baseContent}</span>`;
     return html`
       ${base}
       <!-- Outside [part='base'] on purpose: a click inside the submenu must not read as an

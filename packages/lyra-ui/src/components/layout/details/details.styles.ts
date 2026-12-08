@@ -236,6 +236,9 @@ export const styles = css`
     }
   }
   @media (forced-colors: active) {
+    :host([appearance='filled']) [part~='base'] {
+      border-color: CanvasText;
+    }
     /* Forced colors replace the hover and pressed fills with the page background, so pointer
        feedback becomes a system-colour edge that the keyboard focus ring still outranks. */
     :host(:where(:not([disabled]))) [part='summary']:is(:hover, :active):not(:focus-visible) {

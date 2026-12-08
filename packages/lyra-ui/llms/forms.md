@@ -10064,7 +10064,11 @@ Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText`
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
 name the native editor. Set `labelPlacement` to `start` (attribute `label-placement="start"`)
 for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
-localized `Duration` name. The field supports `readonly`, `disabled`, `size` and `placeholder`.
+localized `Duration` name. The field supports `readonly`, `disabled`, `size` and `placeholder`. Unlike `lr-input`,
+`lr-duration-input` intentionally keeps a single outlined field frame and omits `appearance`,
+`pill` and `labelDisplay`: tune its fill, border and radius through `--lr-input-fill`,
+`--lr-input-border-color` and `--lr-input-radius`, and omit `label` (with `aria-label`) when no
+visible caption is wanted.
 Once the user has interacted, an invalid field shows its localized validation message in the
 `error` part, unless `errorText` or slotted `error` content replaces it.
 

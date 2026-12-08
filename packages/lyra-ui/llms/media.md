@@ -5060,8 +5060,8 @@ public token must pass through. Size remains the one exception that does not cro
 as noted under `size` above.
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
-`-text-quiet`, `--lr-icon-button-size`, `--lr-focus-ring-*`, `--lr-opacity-disabled`,
-`--lr-radius`, `--lr-transition-fast`.
+`-text-quiet`, `--lr-icon-button-size-scope`, `--lr-theme-icon-button-size`, `--lr-focus-ring-*`,
+`--lr-opacity-disabled`, `--lr-radius`, `--lr-transition-fast`.
 
 **Optional peer deps:** none.
 

@@ -1,5 +1,6 @@
 import { finiteRange } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
+import { leaseInlineStyleProperty } from '../../../internal/style-property-lease.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 
 /** Drags the split divider on `canvas` and returns the disposer. `onActive` reports when a captured
@@ -11,9 +12,7 @@ export function attachEditorComparisonDrag(
   onActive?: (active: boolean) => void,
 ): () => void {
   let active: number | undefined;
-  const previousTouchAction = canvas.style.getPropertyValue('touch-action');
-  const previousPriority = canvas.style.getPropertyPriority('touch-action');
-  canvas.style.setProperty('touch-action', 'none');
+  const touchActionLease = leaseInlineStyleProperty(canvas, 'touch-action', 'none');
 
   function move(event: PointerEvent): void {
     if (active !== event.pointerId) return;
@@ -53,9 +52,6 @@ export function attachEditorComparisonDrag(
       active = undefined;
       onActive?.(false);
     }
-    if (canvas.style.getPropertyValue('touch-action') === 'none' && !canvas.style.getPropertyPriority('touch-action')) {
-      if (previousTouchAction) canvas.style.setProperty('touch-action', previousTouchAction, previousPriority);
-      else canvas.style.removeProperty('touch-action');
-    }
+    touchActionLease.release();
   };
 }

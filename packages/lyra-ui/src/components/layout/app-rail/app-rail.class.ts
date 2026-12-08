@@ -26,7 +26,13 @@ import { activateOverlay, collectFocusableElements, composedContains, deepActive
 import { lengthOrNumberConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { focusFirstAvailable, repairComposedFocus } from '../../../internal/focus-navigation.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  focusFirstAvailable,
+  repairComposedFocus,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
@@ -1062,7 +1068,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private restoreFallbackTabIndex?: () => void;
   private triggerAria?: AriaOwnershipLease;
   // Repairs focus after a responsive mobile close or removal of a focused inline resizer.
-  private recoverInlineFocusAfterResponsiveClose = false;
+  private inlineFocusRepair?: ComposedFocusRepairSnapshot;
   private readonly navId = nextId('app-rail-nav');
   /** `[part="nav"]`'s own id, distinct from `navId`. `[part="collapse-toggle"]` lives inside the
    *  element carrying `navId`, so pointing its `aria-controls` there claimed the button expands its
@@ -1461,10 +1467,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       'transitionProperty' in animation && animation.transitionProperty === 'transform'))) {
       this.baseEl.removeAttribute('data-sliding');
     }
-    if (this.recoverInlineFocusAfterResponsiveClose) {
-      this.recoverInlineFocusAfterResponsiveClose = false;
-      const active = deepActiveElement(this.ownerDocument);
-      if (this.baseEl && !composedContains(this.baseEl, active)) this.baseEl.focus();
+    const inlineFocusRepair = this.inlineFocusRepair;
+    this.inlineFocusRepair = undefined;
+    if (inlineFocusRepair && this.baseEl && !composedContains(this.baseEl, deepActiveElement(this.ownerDocument))) {
+      applyComposedFocusRepair(inlineFocusRepair, this.baseEl);
     }
     if (this.justOpened) {
       this.justOpened = false;
@@ -1499,9 +1505,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     }
     this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
     this.observeResizerPosition();
+    const resizerDirection = this.effectiveDirection;
     if (!this.resizerPositionObserver.active || changed.has('railWidth') || changed.has('frame') ||
         changed.has('mode') || changed.has('resizable') || changed.has('dir') ||
-        changed.has('placement')) this.syncResizerPosition();
+        changed.has('placement') || resizerDirection !== this.lastResizerDirection) this.syncResizerPosition();
   }
 
   override connectedCallback(): void {
@@ -1552,6 +1559,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   override disconnectedCallback(): void {
     // A vetoed built-in toggle click already cleared this; a click whose update never ran has not.
     this.explicitTrigger = undefined;
+    this.deferredRailEvents.length = 0;
+    this.inlineFocusRepair = undefined;
+    this.overlayReturnTarget = null;
+    this.overlayOpener = null;
     this.footprint.disconnect();
     this.resetPeek({ silent: true });
     this.disconnectResizerPosition();
@@ -1571,12 +1582,27 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   override adoptedCallback(): void {
+    this.explicitTrigger = undefined;
+    this.deferredRailEvents.length = 0;
+    this.inlineFocusRepair = undefined;
+    this.overlayReturnTarget = null;
+    this.overlayOpener = null;
+    this.footprint.disconnect();
     this.resetPeek({ silent: true });
     this.disconnectResizerPosition();
+    this.modalSurface.disconnect();
+    this.unbindHotkey();
+    this.hotkeyPlatform = undefined;
+    this.baseEl?.removeAttribute('data-sliding');
+    cancelDeferredFocusReturn(this);
     super.adoptedCallback();
     this.hostDescription.adopted();
+    this.restoreFallbackTabIndex?.();
     this.teardownMediaQueries();
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
     this.endResizerGesture();
+    this.releaseExternalTriggerA11y();
   }
 
   /** Resolves the settable external open trigger -- a direct `trigger` reference, or the element
@@ -1839,13 +1865,14 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (this._mode === next) return;
     const old = this._mode;
     const resizer = this.renderRoot?.querySelector<HTMLElement>('[part="resizer"]');
-    if (old === 'full' && next === 'icon-only' && resizer && composedContains(resizer, deepActiveElement(this.ownerDocument))) {
-      this.recoverInlineFocusAfterResponsiveClose = true;
+    const active = deepActiveElement(this.ownerDocument);
+    if (
+      (old === 'full' && next === 'icon-only' && resizer && composedContains(resizer, active)) ||
+      (old === 'mobile' && next !== 'mobile' && this.open && composedContains(this, active))
+    ) {
+      this.inlineFocusRepair = captureComposedFocusRepair(this, this.baseEl ?? this) ?? undefined;
     }
     if (next !== 'mobile') this.baseEl?.removeAttribute('data-sliding');
-    if (old === 'mobile' && next !== 'mobile' && this.open) {
-      this.recoverInlineFocusAfterResponsiveClose = true;
-    }
     this._mode = next;
     if (next !== 'icon-only') {
       // Only the strip peeks: a docked (pinned) or mobile rail has nothing to expand.
@@ -2173,6 +2200,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private readonly resizerPositionObserver = new OwnedResizeObserver(this, () => this.syncResizerPosition());
   private observedResizer?: HTMLElement;
+  private lastResizerDirection?: 'ltr' | 'rtl';
 
   private observeResizerPosition(): void {
     const resizer = this.renderRoot.querySelector<HTMLElement>('[part="resizer"]');
@@ -2194,6 +2222,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private disconnectResizerPosition(): void {
     this.resizerPositionObserver.clear();
     this.observedResizer = undefined;
+    this.lastResizerDirection = undefined;
   }
 
   private syncResizerPosition(): void {
@@ -2201,8 +2230,17 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (!resizer || !this.baseEl || this._mode !== 'full' || !this.resizable) return;
     const hostRect = this.getBoundingClientRect();
     const baseRect = this.baseEl.getBoundingClientRect();
-    const rtl = this.effectiveDirection === 'rtl';
-    const scale = layoutScale(this).x;
+    const direction = this.effectiveDirection;
+    this.lastResizerDirection = direction;
+    const rtl = direction === 'rtl';
+    let scale = 1;
+    if (this._dragging) {
+      scale = this.resizeScaleX;
+    } else if (this.isConnected && this.offsetWidth > 0 && this.offsetHeight > 0) {
+      const ratio = hostRect.width / this.offsetWidth;
+      if (Number.isFinite(ratio) && ratio > 0) scale = ratio;
+    }
+    const width = this.effectiveRailWidthPx;
     if (this.placedAtEnd) {
       // The hit target ends at the rail's inline-start edge and extends outward, into the content.
       const offset = rtl ? hostRect.right - baseRect.right : baseRect.left - hostRect.left;
@@ -2216,7 +2254,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       resizer.style.setProperty('inset-inline-start', `${offset / scale}px`);
     }
     resizer.style.setProperty('inset-inline-end', 'auto');
-    const width = this.effectiveRailWidthPx;
     this.resizerWidthPx = width;
     resizer.setAttribute('aria-valuenow', String(Math.round(width)));
     resizer.setAttribute('aria-valuetext', this.resizeValueText(width));

@@ -284,12 +284,16 @@ export class LyraTimelineItem extends LyraElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.setAttribute('role', 'listitem');
-    // An item that upgrades after its ordered timeline last numbered its children reads its own
-    // number once; the timeline pushes every later change.
+    // An item that connects or upgrades after its ordered timeline last numbered its children
+    // syncs its ordinal immediately; the timeline pushes every later change.
     const owner = this.parentElement;
-    if (this.ordinal === undefined && isTimelineOrdinalOwner(owner)) {
-      this.ordinal = owner[TIMELINE_ITEM_ORDINAL_OF](this);
-    }
+    this.ordinal = isTimelineOrdinalOwner(owner) ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
+  }
+
+  override disconnectedCallback(): void {
+    this.ordinal = undefined;
+    this.clusterPresentation = undefined;
+    super.disconnectedCallback();
   }
 
   protected override willUpdate(changed: PropertyValues): void {

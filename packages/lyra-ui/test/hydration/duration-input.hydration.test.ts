@@ -19,5 +19,5 @@ it('renders elapsed hours on the server and accepts the first edit after hydrati
   field.value = 15;
   await field.updateComplete;
   expect(field.input!.value).to.equal('0:15');
-  expect(field.input!.defaultValue).to.equal('0:15');
+  expect(field.input!.defaultValue).to.equal('25:05');
 });

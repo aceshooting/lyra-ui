@@ -181,3 +181,36 @@ it('ignores repeated Enter/Space activation and stale triggers after switching t
   expect(activations).to.equal(0);
   expect(cancels).to.equal(0);
 });
+
+it('ignores run-trigger clicks and Enter/Space activation for stale or detached runs', async () => {
+  const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel .runs=${RUNS}></lr-subagent-panel>`);
+  const activated: Array<{ runId: string; label: string | undefined }> = [];
+  el.addEventListener('lr-run-activate', (event) => {
+    activated.push({ runId: event.detail.runId, label: event.detail.run?.label });
+  });
+
+  const staleTrigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-run-id="a"] [part="run-trigger"]')!;
+  const staleItem = el.shadowRoot!.querySelector<HTMLElement>('[data-run-id="a"][role="treeitem"]')!;
+  // Replace runs synchronously before the re-render so the rendered trigger and treeitem hold stale entries.
+  el.runs = [{ id: 'a', label: 'A updated', status: 'running' }, RUNS[1]];
+  staleTrigger.click();
+  staleItem.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  staleItem.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+  expect(activated).to.deep.equal([]);
+
+  await el.updateComplete;
+  const detachedTrigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-run-id="a"] [part="run-trigger"]')!;
+  el.runs = [RUNS[1]];
+  await el.updateComplete;
+  detachedTrigger.click();
+  expect(activated).to.deep.equal([]);
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-run-id="b"] [part="run-trigger"]')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-run-id="b"][role="treeitem"]')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+  );
+  expect(activated).to.deep.equal([
+    { runId: 'b', label: 'B' },
+    { runId: 'b', label: 'B' },
+  ]);
+});

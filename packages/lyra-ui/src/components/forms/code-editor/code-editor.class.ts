@@ -397,6 +397,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
 
   override disconnectedCallback(): void {
     this.textareaStyle = undefined;
+    this.fittedInputValue = undefined;
     this.textGeometryObserver?.disconnect();
     this.textGeometryObserver = undefined;
     super.disconnectedCallback();
@@ -537,6 +538,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.value = textarea.value;
     this.syncCaretOffset();
     this.fitToContent();
+    this.fittedInputValue = this.value;
   }
   /** Reads or sets the editor frame's physical scroll offsets. The private native textarea is
    * deliberately sized to its matching text measurement layer, so it never owns a competing scroll
@@ -558,6 +560,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.syncGutterInlinePosition();
     return undefined;
   }
+  private fittedInputValue?: string;
   private onInput = (event: InputEvent): void => {
     if (isLiveDisabled(this)) {
       event.stopPropagation();
@@ -566,6 +569,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.value = (event.target as HTMLTextAreaElement).value;
     this.syncCaretOffset();
     this.fitToContent();
+    this.fittedInputValue = this.value;
     // Snapshot before relaying, so a native listener's rewrite never reaches the library event.
     const value = this.value;
     relayNativeEvent(this, event);
@@ -668,10 +672,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     }
     this.caretOffset = next;
   }
-  private scrollCaretIntoView(): void {
+  private readCaretScrollDelta(): { left: number; top: number } | null {
     const editor = this.editor;
     const marker = this.caretMeasure;
-    if (!editor || !marker) return;
+    if (!editor || !marker) return null;
     const frame = editor.getBoundingClientRect();
     let caret = marker.getBoundingClientRect();
     let text = marker.nextSibling;
@@ -704,12 +708,15 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         : caret.bottom > viewportBottom
         ? caret.bottom - viewportBottom
         : 0;
-    if (left === 0 && top === 0) return;
-    editor.scrollBy({
-      left: finiteNumber(left, 0),
-      top: finiteNumber(top, 0),
-    });
+    return left === 0 && top === 0 ? null : { left: finiteNumber(left, 0), top: finiteNumber(top, 0) };
+  }
+  private applyCaretScrollDelta(delta: { left: number; top: number }): void {
+    this.editor?.scrollBy(delta);
     this.syncGutterInlinePosition();
+  }
+  private scrollCaretIntoView(): void {
+    const delta = this.readCaretScrollDelta();
+    if (delta) this.applyCaretScrollDelta(delta);
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -729,19 +736,25 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid,
     );
     if (changed.has('wrap') || changed.has('cols')) this.syncSubmissionValue();
-    if (
+    const needsFit =
       changed.has('resize') ||
-      changed.has('value') ||
       changed.has('rows') ||
-      changed.has('cols')
-    ) {
-      this.fitToContent();
-    }
-    this.syncGutterInlinePosition();
+      changed.has('cols') ||
+      (changed.has('value') && this.fittedInputValue !== this.value);
+    this.fittedInputValue = undefined;
+    if (needsFit) this.fitToContent();
     this.observeTextGeometry();
-    this.syncGutterGeometry();
-    if (changed.has('caretOffset') || changed.has('value'))
-      this.scrollCaretIntoView();
+    // Batch all geometry reads ahead of style and scroll writes so one update causes one layout pass.
+    const gutterPlan = this.readGutterGeometry();
+    const caretDelta = changed.has('caretOffset') || changed.has('value')
+      ? this.readCaretScrollDelta()
+      : null;
+    const scrollLeft = !caretDelta && this.editor ? finiteNumber(this.editor.scrollLeft, 0) : undefined;
+    if (gutterPlan) this.applyGutterGeometry(gutterPlan);
+    if (caretDelta) this.applyCaretScrollDelta(caretDelta);
+    else if (scrollLeft !== undefined && this.gutter) {
+      this.gutter.style.setProperty('--_lr-code-editor-gutter-scroll-translation', `${scrollLeft}px`);
+    }
   }
   protected updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
@@ -825,8 +838,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     };
   }
 
-  private syncGutterGeometry(): void {
-    if (this.withoutLineNumbers) return;
+  private readGutterGeometry(): {
+    readonly lines: NodeListOf<HTMLElement>;
+    readonly start: number;
+    readonly positions: number[] | undefined;
+    readonly height: number | undefined;
+  } | null {
+    if (this.withoutLineNumbers) return null;
     const lines = this.renderRoot.querySelectorAll<HTMLElement>('.gutter-line');
     const start = Math.min(this.gutterWindowStart, Math.max(0, this.countLines() - 1));
     const offsets = this.wrapsText ? this.lineStarts() : undefined;
@@ -836,16 +854,30 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       ? Array.from(lines, (_line, index) => measureOffset!(offsets[start + index] ?? 0))
       : undefined;
     const height = this.renderRoot.querySelector<HTMLElement>('.editor-measure')?.getBoundingClientRect().height;
-    if (height !== undefined) this.gutter?.style.setProperty('block-size', `${height}px`);
+    return { lines, start, positions, height };
+  }
+
+  private applyGutterGeometry(plan: {
+    readonly lines: NodeListOf<HTMLElement>;
+    readonly start: number;
+    readonly positions: number[] | undefined;
+    readonly height: number | undefined;
+  }): void {
+    if (plan.height !== undefined) this.gutter?.style.setProperty('block-size', `${plan.height}px`);
     // Unwrapped rows already carry their template position; rewrite them only to replace the
     // measured offsets a wrapped pass left behind, which the template's unchanged binding keeps.
-    if (!positions && !this.gutterRowsMeasured) return;
-    this.gutterRowsMeasured = Boolean(positions);
-    lines.forEach((line, index) => {
-      line.style.insetBlockStart = positions
-        ? `${positions[index]}px`
-        : gutterLineOffset(start + index);
+    if (!plan.positions && !this.gutterRowsMeasured) return;
+    this.gutterRowsMeasured = Boolean(plan.positions);
+    plan.lines.forEach((line, index) => {
+      line.style.insetBlockStart = plan.positions
+        ? `${plan.positions[index]}px`
+        : gutterLineOffset(plan.start + index);
     });
+  }
+
+  private syncGutterGeometry(): void {
+    const plan = this.readGutterGeometry();
+    if (plan) this.applyGutterGeometry(plan);
   }
 
   private observeTextGeometry(): void {

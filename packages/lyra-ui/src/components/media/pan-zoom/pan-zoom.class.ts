@@ -30,6 +30,7 @@ import { LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-fit.js';
+export type { LyraFrame } from '../../../internal/variants.js';
 
 const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 

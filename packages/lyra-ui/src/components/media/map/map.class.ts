@@ -2801,6 +2801,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private sceneRepairFocus = false;
   @state() private scenePanelOpen = false;
   @state() private scenePage = 0;
+  @state() private sceneStatusRevision = 0;
 
   /** Geographic objects with an accessible text alternative. Connected assignments synchronously
    * admit an owned snapshot; invalid input preserves accepted objects. Undefined clears ownership.
@@ -2885,7 +2886,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.geographicScenePublished = status;
       // Renderer progress changes the status text without a property assignment; this runs
       // after the update that observed it, never inside one.
-      this.requestUpdate();
+      this.sceneStatusRevision += 1;
       this.emit('lr-map-scene-state', status);
       if (!this.isConnected || this.geographicSceneOwner !== currentOwner || currentOwner.captureView() !== latest) return;
       // Progress and success are visible state, not interruptions.
@@ -3784,26 +3785,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.requestUpdate('legend', previous);
   }
 
-  /**
-   * Whether a consumer supplied `slot="legend"` content, so the panel renders for it alone.
-   *
-   * Seeded from the light DOM rather than from the slot's own `slotchange`: the slot lives INSIDE
-   * the legend panel, so a panel gated on slotchange could never render the slot that would fire
-   * it. `slotchange` still runs afterwards to track content added or removed later.
-   */
-  @state() private hasLegendSlot = false;
-
-  /** The same presence flag for `slot="legend-start"`, tracked separately so a header alone opens
-   *  the panel and so the two extension points never stand in for one another. */
-  @state() private hasLegendStartSlot = false;
-
-  /** Light-DOM probe for slotted legend content, valid before the slot itself has ever rendered. */
-  private probeLegendSlot(name: 'legend' | 'legend-start'): boolean {
-    for (const child of Array.from(this.children)) {
-      if (child.getAttribute('slot') === name) return true;
-    }
-    return false;
-  }
   private _legendGradient: readonly (readonly [number, string])[] = Object.freeze([]);
   private _legendGradientSource?: unknown;
   private _legendGradientRevision = 0;
@@ -4630,6 +4611,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private constructionScheduler?: MapConstructionScheduler;
   private constructionMode: LyraMapInitialization = 'visible';
   private constructionDelay?: number;
+  @state() private constructionRevision = 0;
 
   @query('[part="container"]') private containerEl?: HTMLElement;
   @query('[part="anchor"]') private anchorEl?: HTMLElement;
@@ -6425,13 +6407,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // The activation button is about to disappear; hand its focus to the map region it started.
       if (activator && this._map) { try { this._map.getCanvas()?.focus?.({ preventScroll: true }); } catch { /* Focus stays put. */ } }
       this.scheduleAfterUpdate(() => {
-        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate();
+        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.constructionRevision += 1;
       }, `map-construction-${generation}`);
     }, () => {
       // Deferral only changes the busy state; the next render reports it. A reconfiguration from
       // updated() reports it after that update rather than scheduling one inside it.
       const refresh = (): void => {
-        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate();
+        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.constructionRevision += 1;
       };
       if (this.mapUpdateActive) this.scheduleAfterUpdate(refresh, `map-construction-deferral-${generation}`);
       else refresh();
@@ -6504,6 +6486,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const observer = this.interactionObserver;
     if (this.interactionBlocked !== blocked) this.applyMapInteractionState(() => this.isConnected && this.interactionObserver === observer);
     if (this.canvasAllocationController) { this.releaseCanvasAllocation(); this.syncCanvasAllocation(); }
+    this.anchorAvoidance?.refresh();
+    this.controlsAvoidance?.refresh();
   }
 
   override disconnectedCallback(): void {
@@ -7091,7 +7075,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
     // A no-op property write schedules nothing and must not mark the semantics stale.
     if (this.isUpdatePending && (args[0] === undefined || contextUpdate || ['label', 'lang', 'locale', 'strings', 'markers',
-      'legend', 'legendGradient', 'hasLegendSlot', 'hasLegendStartSlot', 'choropleth', 'choroplethLegend'].includes(String(args[0])))) this.semanticsStale = true;
+      'legend', 'legendGradient', 'choropleth', 'choroplethLegend'].includes(String(args[0])))) this.semanticsStale = true;
     if (this.isUpdatePending && (args[0] === undefined || contextUpdate || ['label', 'lang', 'locale', 'strings', 'markers'].includes(String(args[0])))) this.markerSemanticsStale = true;
   }
 
@@ -8017,7 +8001,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       case 'duplicate-vertex': return this.localize('mapDrawingDuplicateVertex');
       case 'vertex-limit': return this.localize('mapDrawingVertexLimit', undefined, { count: this.formatLocaleNumber(512) });
       case 'empty':
-      case 'too-few-vertices': return this.localize('mapDrawingTooFewVertices', undefined, { count: this.formatLocaleNumber(this.drawMode === 'polygon' ? 3 : 2) });
+      case 'too-few-vertices': return this.localize('mapDrawingTooFewVertices', undefined, {
+        count: this.formatLocaleNumber((this.drawingController?.snapshot?.mode ?? this.drawMode) === 'polygon' ? 3 : 2),
+      });
       case 'inactive': return this.localize('mapDrawingUnavailable');
       default: return this.localize('mapDrawingInvalidGeometry');
     }
@@ -10293,8 +10279,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.hoverReadoutDescribed = this.hoverReadout.keyboardActive;
     if (canvas) {
       const ids: string[] = [];
-      if (this.legend.length || this.legendGradient.length >= 2 || this.hasLegendSlot ||
-        this.hasLegendStartSlot || this.legendProjection.truncated || this.hasDerivedLegend()) ids.push('map-legend');
+      if (this.legend.length || this.legendGradient.length >= 2 || this.anchorSlotPresence.hasResolved('legend') ||
+        this.anchorSlotPresence.hasResolved('legend-start') || this.legendProjection.truncated || this.hasDerivedLegend()) ids.push('map-legend');
       if (this.hoverReadoutDescribed) ids.push('map-hover-readout');
       if (ids.length) canvas.setAttribute('aria-describedby', ids.join(' '));
       else canvas.removeAttribute('aria-describedby');
@@ -10371,17 +10357,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       itemLabel: this.localize('items'),
     });
   }
-
-  private onLegendSlotChange = (event: Event): void => {
-    const slot = event.target as HTMLSlotElement;
-    const filled = slot.assignedNodes({ flatten: true }).some(
-      (node) =>
-        node.nodeType === Node.ELEMENT_NODE ||
-        (node.textContent ?? '').trim().length > 0,
-    );
-    if (slot.name === 'legend-start') this.hasLegendStartSlot = filled;
-    else this.hasLegendSlot = filled;
-  };
 
   /**
    * The continuous gradient bar plus its two endpoint captions, or nothing when `legendGradient`
@@ -10770,10 +10745,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         this.legendProjection.truncated ||
         this.legendGradient.length ||
         this.hasDerivedLegend() ||
-        this.hasLegendSlot ||
-        this.hasLegendStartSlot ||
-        this.probeLegendSlot('legend') ||
-        this.probeLegendSlot('legend-start')
+        this.anchorSlotPresence.hasResolved('legend') ||
+        this.anchorSlotPresence.hasResolved('legend-start')
           ? html`<div
               part="legend"
               id="map-legend"
@@ -10784,7 +10757,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
               data-placement=${this.legendPlacement}
               data-clearance=${this.legendClearance}
             >
-              <slot name="legend-start" @slotchange=${this.onLegendSlotChange}></slot>
+              <slot name="legend-start"></slot>
               <div class="glass-scroll-layer" aria-hidden="true"></div>
               ${this.renderLegendDisclosure()}
               ${this.renderLegendGradient()}
@@ -10802,7 +10775,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
                     ${this.legendLimitText()}
                   </div>`
                 : nothing}
-              <slot name="legend" ?hidden=${this.legendCollapsed} @slotchange=${this.onLegendSlotChange}></slot>
+              <slot name="legend" ?hidden=${this.legendCollapsed}></slot>
             </div>`
           : nothing}
       </div>

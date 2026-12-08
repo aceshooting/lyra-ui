@@ -222,4 +222,47 @@ describe('dock-panel hidden and collapsed states', () => {
       await setForcedColors('none');
     }
   });
+
+  it('keeps [part="base"] on border-box sizing so borders do not overflow the host extent', async () => {
+    const panel = await docked('extent="200px"');
+    const base = panel.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(getComputedStyle(base).boxSizing).to.equal('border-box');
+    expect(Math.round(base.getBoundingClientRect().width)).to.equal(Math.round(panel.getBoundingClientRect().width));
+  });
+
+  it('paints an inset focus ring on overflowing [part="content"] when focused by keyboard', async () => {
+    const panel = await docked('aria-label="Notes" style="--lr-focus-ring-color: rgb(7, 8, 9)"');
+    const prose = document.createElement('p');
+    prose.style.blockSize = '60rem';
+    prose.textContent = 'long';
+    panel.append(prose);
+    const content = panel.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+    await waitUntil(() => content.getAttribute('tabindex') === '0', 'overflowing content takes a tab stop');
+    await focusByKeyboard(content);
+    const style = getComputedStyle(content);
+    expect([style.outlineStyle, style.outlineColor]).to.deep.equal(['solid', 'rgb(7, 8, 9)']);
+    expect(parseFloat(style.outlineOffset)).to.be.lessThan(0);
+  });
+
+  it('clears pending rail focus across disconnect and adoption so a later reconnect does not steal focus', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display: flex; block-size: 20rem;">
+      <button id="outside">Outside</button>
+      <lr-dock-panel placement="end" collapsible>
+        <button id="inside">Inside</button>
+        <button slot="rail" id="rail-btn">Rail</button>
+      </lr-dock-panel>
+    </div>`);
+    const panel = wrapper.querySelector<LyraDockPanel>('lr-dock-panel')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const inside = wrapper.querySelector<HTMLButtonElement>('#inside')!;
+    await panel.updateComplete;
+    await focusByKeyboard(inside);
+    panel.collapsed = true;
+    panel.remove();
+    await focusByKeyboard(outside);
+    wrapper.append(panel);
+    await panel.updateComplete;
+    await nextFrame();
+    expect(document.activeElement === outside, 'stale rail focus did not steal focus after reconnect').to.equal(true);
+  });
 });

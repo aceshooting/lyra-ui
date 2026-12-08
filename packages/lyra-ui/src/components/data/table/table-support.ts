@@ -437,11 +437,11 @@ interface TableColumnCommon<T> {
    *  background that a `cell()`-returned inner element can't paint into the cell's own padding.
    *  Omit for no per-cell style override (the default; unchanged output).
    *
-   *  Precedence with `heatValue`: an inline `style=` attribute always wins the CSS cascade over an
-   *  external stylesheet rule regardless of specificity, so a `background`/`backgroundColor`
-   *  returned here silently and completely overrides this same column's `heatValue` tint (which is
-   *  painted by a shadow-stylesheet rule, not inline) -- combine the two only when that override is
-   *  the intended effect.
+   *  Precedence with `heatValue`: `styleMap` applies element-level declarations via CSSOM
+   *  `style.setProperty()` on the client, which always wins the CSS cascade over a stylesheet rule
+   *  regardless of specificity, so a `background`/`backgroundColor` returned here silently and
+   *  completely overrides this same column's `heatValue` tint (which is painted by a
+   *  shadow-stylesheet rule) -- combine the two only when that override is the intended effect.
    *
    *  For text layout -- `white-space`, line clamping, `text-overflow` -- prefer `cellPart` plus a
    *  `::part()` rule: that wrapper holds only the value, while this style lands on the whole cell,

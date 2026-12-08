@@ -217,3 +217,20 @@ it('renders the condition-limit notice as a quiet note part and announces reachi
   expect([sinkTexts().filter(text => text === 'QUOTA 2/2').length, sinkTexts().some(text => text.startsWith('MOUNTED'))])
     .to.deep.equal([1, false]);
 });
+
+it('falls back to field-select when removing a focused row leaves add-button disabled', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: 'eq', value: 'x' }, { id: 'b', field: 'name', operator: 'eq', value: 'y' })}></lr-condition-builder>`);
+  el.addEventListener('lr-remove-condition', () => { el.maxConditions = 1; }, { once: true });
+  const removeButtons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="remove-button"]');
+  await focusByKeyboard(removeButtons[1]!);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => el.value.conditions.length === 1);
+  await el.updateComplete;
+  const addButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-button"]')!;
+  expect(addButton.disabled).to.equal(true);
+  await waitUntil(
+    () => el.shadowRoot!.activeElement?.getAttribute('part') === 'field-select',
+    'focus should fall back to field-select when add-button is disabled',
+  );
+});

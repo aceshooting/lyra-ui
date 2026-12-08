@@ -1403,3 +1403,23 @@ it('returns focus from the localized numeric editor to the filter while retainin
   expect(table.shadowRoot!.activeElement?.getAttribute('part')).to.equal('filter');
   expect(table.shadowRoot!.querySelector('tbody')!.inert).to.equal(true);
 });
+
+it('commits a numeric cell edit cleanly even when the editor lacks a validity getter', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table></lr-table>`);
+  el.columns = [
+    { key: 'name', label: 'Name', cell: (r) => r.name },
+    { key: 'score', label: 'Score', editTrigger: 'always', editType: 'number', editMin: 0, editMax: 100, cell: (r) => r.score },
+  ];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+
+  const editor = el.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+  Object.defineProperty(editor, 'validity', { value: undefined, configurable: true });
+  editor.value = '42';
+  const edited = oneEvent(el, 'lr-cell-edit');
+  editor.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  const event = await edited;
+  expect(event.detail.columnKey).to.equal('score');
+  expect(event.detail.value).to.equal(42);
+});

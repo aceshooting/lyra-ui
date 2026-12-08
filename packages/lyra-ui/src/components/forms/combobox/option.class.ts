@@ -224,9 +224,12 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         if (this.isConnected && this.ownerDocument === ownerDocument) this.handleLabelRecords(pending);
       });
     }
-    return this.isConnected
-      ? (this.cachedDefaultLabel ??= this.computeDefaultLabel())
-      : this.computeDefaultLabel();
+    if (this.isConnected) {
+      const resolved = (this.cachedDefaultLabel ??= this.computeDefaultLabel());
+      if (this.observedDefaultLabel === undefined) this.observedDefaultLabel = resolved;
+      return resolved;
+    }
+    return this.computeDefaultLabel();
   }
 
   private computeDefaultLabel(): string {
@@ -247,7 +250,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this, [], (records) => this.handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled'], true, false,
     () => defaultLabelForwardingSlots(this).length > 0,
   );
-  private observedDefaultLabel = '';
+  private observedDefaultLabel?: string;
   private cachedDefaultLabel?: string;
 
   private readonly handlePointerEnter = (): void => {
@@ -271,6 +274,12 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   };
 
   private readonly handleLabelMutation = (presentationChanged = false): void => {
+    if (this._label.trim() !== '' && this.observedDefaultLabel === undefined) {
+      if (!presentationChanged) return;
+      this.requestUpdate();
+      this.emit('lr-option-change');
+      return;
+    }
     const next = this.defaultLabel;
     if (next === this.observedDefaultLabel && !presentationChanged) return;
     this.observedDefaultLabel = next;
@@ -359,7 +368,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.syncOptionState();
     this.addEventListener('slotchange', this.handleLabelSlotChange);
     this.cachedDefaultLabel = undefined;
-    this.observedDefaultLabel = this.defaultLabel;
+    this.observedDefaultLabel = this._label.trim() ? undefined : this.defaultLabel;
     this.observeAncestorAvailability();
   }
 
@@ -370,6 +379,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.removeEventListener('focusin', this.handleFocusIn);
     this.removeEventListener('focusout', this.handleFocusOut);
     this.removeEventListener('slotchange', this.handleLabelSlotChange);
+    this.cachedDefaultLabel = undefined;
+    this.observedDefaultLabel = undefined;
     this.hasHover = false;
     this.hasCurrent = false;
     this.syncOptionState();
@@ -379,6 +390,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.cachedDefaultLabel = undefined;
+    this.observedDefaultLabel = undefined;
     this.labelTextObserver.adopted();
     if (this.isConnected) this.observeAncestorAvailability();
   }
@@ -410,7 +422,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         !this.labelTextObserver.hasDrainedRecords()) {
       // Lit clears the pending change set after shouldUpdate(). Defer the event until then so
       // a direct listener can safely request another update on this option.
-      queueMicrotask(() => this.emit('lr-option-change'));
+      queueMicrotask(() => {
+        if (this.isConnected) this.emit('lr-option-change');
+      });
       return false;
     }
     return super.shouldUpdate(changed);

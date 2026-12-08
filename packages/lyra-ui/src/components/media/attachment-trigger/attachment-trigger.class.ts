@@ -9,12 +9,12 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './attachment-trigger.styles.js';
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../../overlays/overlay/dropdown.class.js';
-import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 import type { LyraFileInputRejectedFile } from '../file-input/file-input.class.js';
@@ -41,6 +41,12 @@ export type LyraAttachmentFilesCapability = LyraFileBackedCapability | 'camera';
 function isCameraCapture(value: unknown): value is LyraAttachmentCameraCapture {
   return value === 'user' || value === 'environment';
 }
+
+const ATTACHMENT_TRIGGER_APPEARANCE = literalSetConverter<LyraAppearance>(
+  ['accent', 'filled', 'outlined', 'filled-outlined', 'plain'],
+  'plain',
+);
+const ATTACHMENT_TRIGGER_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 
 export interface LyraAttachmentFilesDetail {
   capability: LyraAttachmentFilesCapability;
@@ -372,7 +378,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  it, `'accent'` makes it the loud primary affordance in a composer's start slot. Painted
    *  through the composed `<lr-icon-button>`'s own `--lr-icon-button-*` contract, so an ancestor
    *  theme wrapper still wins over every tier. Removing the attribute restores `'plain'`. */
-  @property({ reflect: true, useDefault: true }) appearance: LyraAppearance = 'plain';
+  @property({ reflect: true, useDefault: true, converter: ATTACHMENT_TRIGGER_APPEARANCE })
+  appearance: LyraAppearance = 'plain';
 
   /** Size on the library's shared six-step ladder, accepting the Web Awesome/Shoelace spellings
    *  (`small`/`medium`/`large`) too so a migration stays a tag rename. The tier scales the GLYPH,
@@ -382,7 +389,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  `--lr-icon-button-size-scope` on this element or an ancestor (or `--lr-theme-icon-button-size`
    *  application-wide): the composed button re-declares `--lr-icon-button-size` itself, so that
    *  name set on this host never reaches it. Removing the attribute restores `'m'`. */
-  @property({ reflect: true, useDefault: true }) size: LyraSize = 'm';
+  @property({ reflect: true, useDefault: true, converter: ATTACHMENT_TRIGGER_SIZE })
+  size: LyraSize = 'm';
 
   @query('input[type="file"]') private inputEl?: HTMLInputElement;
   @query(tag('dropdown')) private dropdownEl?: LyraDropdown;
@@ -408,6 +416,57 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   private pendingCapability: LyraAttachmentFilesCapability = 'files';
   private pickerGeneration = 0;
   private pendingPickerGeneration = -1;
+  private normalizingVocabulary = false;
+
+  override attributeChangedCallback(
+    name: string,
+    old: string | null,
+    value: string | null,
+  ): void {
+    super.attributeChangedCallback(name, old, value);
+    if (value === null || this.normalizingVocabulary) return;
+    if (name === 'appearance') {
+      this.normalizingVocabulary = true;
+      try {
+        ATTACHMENT_TRIGGER_APPEARANCE.normalizeReflected(this, 'appearance', value);
+      } finally {
+        this.normalizingVocabulary = false;
+      }
+    } else if (name === 'size') {
+      this.normalizingVocabulary = true;
+      try {
+        ATTACHMENT_TRIGGER_SIZE.normalizeReflected(this, 'size', value);
+      } finally {
+        this.normalizingVocabulary = false;
+      }
+    }
+  }
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (this.normalizingVocabulary) return;
+    if (args[0] === 'appearance') {
+      this.normalizingVocabulary = true;
+      let normalized: LyraAppearance;
+      try {
+        normalized = ATTACHMENT_TRIGGER_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
+        if (normalized !== this.appearance) this.appearance = normalized;
+      } finally {
+        this.normalizingVocabulary = false;
+      }
+      if (args[1] === normalized) return;
+    } else if (args[0] === 'size') {
+      this.normalizingVocabulary = true;
+      let normalized: LyraSize;
+      try {
+        normalized = ATTACHMENT_TRIGGER_SIZE.normalizeReflected(this, 'size', this.size);
+        if (normalized !== this.size) this.size = normalized;
+      } finally {
+        this.normalizingVocabulary = false;
+      }
+      if (args[1] === normalized) return;
+    }
+    super.requestUpdate(...args);
+  }
 
   private get effectiveCapabilities(): readonly LyraAttachmentCapability[] {
     return normalizeCapabilities(this.capabilities);

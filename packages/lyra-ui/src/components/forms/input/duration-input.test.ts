@@ -221,3 +221,17 @@ it('keeps the duration text left to right in a right-to-left layout', async () =
   expect(field.input!.getAttribute('dir')).to.equal('ltr');
   expect(getComputedStyle(field.input!).direction).to.equal('ltr');
 });
+
+it('updates the native input value without mutating its defaultValue attribute on edits', async () => {
+  const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Effort" value="90" locale="en"></lr-duration-input>`);
+  expect(field.input!.value).to.equal('1:30');
+  expect(field.input!.defaultValue).to.equal('');
+  edit(field, '2:15');
+  await field.updateComplete;
+  expect(field.input!.value).to.equal('2:15');
+  expect(field.input!.defaultValue).to.equal('');
+  field.value = 30;
+  await field.updateComplete;
+  expect(field.input!.value).to.equal('0:30');
+  expect(field.input!.defaultValue).to.equal('');
+});

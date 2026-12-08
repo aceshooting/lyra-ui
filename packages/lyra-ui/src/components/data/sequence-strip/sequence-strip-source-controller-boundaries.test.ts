@@ -168,4 +168,35 @@ describe('sequence provider controller boundaries', () => {
       expect(test.control.snapshot === undefined).to.equal(true);
     } finally { test.cleanup(); }
   });
+
+  it('settles and clears an exact intent when the lease becomes stale before pumpExact runs', async () => {
+    const controllers = new Set<ReactiveController>();
+    const host = Object.assign(document.createElement('div'), {
+      addController: (controller: ReactiveController) => controllers.add(controller),
+      removeController: (controller: ReactiveController) => controllers.delete(controller),
+      requestUpdate: () => {}, updateComplete: Promise.resolve(true),
+    }) satisfies HTMLElement & ReactiveControllerHost;
+    document.body.append(host);
+    let invalidateOnRepaint = false;
+    const control = new SequenceStripSourceController(host, () => {
+      if (invalidateOnRepaint) {
+        invalidateOnRepaint = false;
+        control.requests.invalidate('exact');
+      }
+    }, () => 'en');
+    try {
+      control.configure(source());
+      await ready(control);
+      invalidateOnRepaint = true;
+      const settled = await control.resolve(0);
+      expect(settled).to.equal(null);
+      // Subsequent exact resolution must still work without being blocked by a stale intent.
+      const fresh = await control.resolve(1);
+      expect(fresh?.index).to.equal(1);
+    } finally {
+      control.detach();
+      host.remove();
+      controllers.forEach(controller => controller.hostDisconnected?.());
+    }
+  });
 });

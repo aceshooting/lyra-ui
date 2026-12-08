@@ -499,3 +499,35 @@ it('paints a pressed cluster count with a system highlight in forced colors', as
     await setForcedColors('none');
   }
 });
+
+it('clears cluster presentation when disconnected', async () => {
+  const item = await fixture<LyraTimelineItem>(html`<lr-timeline-item>Deployed</lr-timeline-item>`);
+  item[SET_TIMELINE_CLUSTER_PRESENTATION]({ accessibleLabel: '3 events', countText: '3', activate: () => undefined });
+  await item.updateComplete;
+  expect(item.shadowRoot!.querySelector('[part="cluster"]') !== null).to.equal(true);
+
+  const parent = item.parentNode!;
+  item.remove();
+  parent.append(item);
+  await item.updateComplete;
+  expect(item.shadowRoot!.querySelector('[part="cluster"]') === null).to.equal(true);
+  expect(item.shadowRoot!.querySelector('[part="title"]') !== null).to.equal(true);
+});
+
+it('constrains the host and wraps long timestamps cleanly inside narrow allocations', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div style="inline-size: 200px">
+      <lr-timeline-item>
+        Deployed
+        <span slot="timestamp">2026-12-08T10:07:58.123456789Z_VeryLongUnbreakableTimestampToken</span>
+      </lr-timeline-item>
+    </div>
+  `);
+  const item = wrapper.querySelector<LyraTimelineItem>('lr-timeline-item')!;
+  await item.updateComplete;
+  const timestamp = item.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+  expect(getComputedStyle(item).maxInlineSize).to.equal('100%');
+  expect(getComputedStyle(timestamp).maxInlineSize).to.equal('100%');
+  expect(getComputedStyle(timestamp).overflowWrap).to.equal('break-word');
+  expect(wrapper.scrollWidth).to.be.at.most(200);
+});

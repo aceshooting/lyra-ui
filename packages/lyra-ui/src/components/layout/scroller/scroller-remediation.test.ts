@@ -98,4 +98,11 @@ describe('scroller reconnect', () => {
       Reflect.set(window, 'ResizeObserver', saved);
     }
   });
+
+  it('contains block overscroll on a vertical viewport', async () => {
+    const el = await fixture<LyraScroller>(html`<lr-scroller orientation="vertical" label="Items" style="block-size: 120px">
+      <div style="block-size: 500px">tall content</div></lr-scroller>`);
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+    expect(getComputedStyle(viewport).overscrollBehaviorBlock).to.equal('contain');
+  });
 });

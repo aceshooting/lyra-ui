@@ -32,6 +32,13 @@ import { styles } from './radio-button.styles.js';
  * @slot prefix - Shoelace-compatible alias for `start`, rendered through the same wrapper.
  * @slot end - Content placed after the label.
  * @slot suffix - Shoelace-compatible alias for `end`, rendered through the same wrapper.
+ * @event lr-radio-select-request - A user activation (click or Space) is about to check an unchecked
+ *   standalone radio button; `detail: { checked: true, value }`, while `checked` still holds `false`.
+ *   Cancelable: calling `preventDefault()` leaves the radio button unchecked, and none of
+ *   `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request by
+ *   writing `checked` itself, which also suppresses the built-in commit. A request that leaves the
+ *   radio button unchecked emits no `lr-activate`. A radio button owned by a group emits no request;
+ *   the group emits `lr-change-request` instead.
  * @event input - The user selected this radio.
  * @event lr-input - A standalone radio button was selected; alias for `input`.
  * `detail: { checked, value }`. An owning radio group emits its aggregate event instead.
@@ -60,6 +67,8 @@ import { styles } from './radio-button.styles.js';
  * @cssstate user-invalid - `invalid` after that same interaction. Style validation errors with this
  * rather than `invalid`: a pristine required control is genuinely invalid, but colouring it red
  * before the user has done anything is hostile.
+ * @cssstate checked - Matches while this option is selected.
+ * @cssstate disabled - Matches while disabled directly, by a group, or by an ancestor fieldset.
  * @csspart base - The interactive button. Carries `checked` and `disabled` in the part name so a
  * consumer can target either state through `::part()`. Every size tier retains a 24px minimum
  * target in both axes, including an empty-label control.

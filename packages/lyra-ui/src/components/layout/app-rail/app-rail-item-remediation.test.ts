@@ -86,3 +86,27 @@ it('paints the pressed foreground on a hovered highlight="row" item', async () =
     await resetMouse();
   }
 });
+
+it('ignores mutations inside non-default slots when tracking the label text', async () => {
+  const el = await fixture<LyraAppRailItem>(html`<lr-app-rail-item>
+    Inbox
+    <span slot="meta">3</span>
+    <lr-app-rail-item slot="children">Child</lr-app-rail-item>
+  </lr-app-rail-item>`);
+  const meta = el.querySelector<HTMLElement>('[slot="meta"]')!;
+  let updates = 0;
+  const original = el.requestUpdate.bind(el);
+  el.requestUpdate = ((...args: Parameters<LyraAppRailItem['requestUpdate']>) => {
+    updates += 1;
+    return original(...args);
+  }) as LyraAppRailItem['requestUpdate'];
+  try {
+    meta.textContent = '4';
+    await nextFrame();
+    expect(updates, 'meta slot text changes do not schedule label-text updates').to.equal(0);
+    (el.firstChild as Text).data = 'Archive';
+    await waitUntil(() => (part(el, 'toggle')!.getAttribute('aria-label') ?? '').includes('Archive'));
+  } finally {
+    el.requestUpdate = original;
+  }
+});

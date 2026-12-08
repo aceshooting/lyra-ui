@@ -1829,6 +1829,23 @@ describe('lr-video-playlist row cursor, activation and row paint', () => {
     expect(changes).to.equal(0);
   });
 
+  it('ignores Shift+Enter and Shift+Space instead of switching playlist items', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist><lr-video title="One"></lr-video><lr-video title="Two"></lr-video></lr-video-playlist>
+    `);
+    await settle(el);
+    let changes = 0;
+    el.addEventListener('lr-video-change', () => { changes += 1; });
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, composed: true, cancelable: true });
+      items(el)[1]!.dispatchEvent(event);
+      expect(event.defaultPrevented, `Shift+${key} is consumed without activating`).to.equal(true);
+    }
+    expect(changes).to.equal(0);
+    expect(childVideos(el)[0]!.hidden).to.equal(false);
+    expect(childVideos(el)[1]!.hidden).to.equal(true);
+  });
+
   it('binds the duration flush, keeps a disabled current row painted under the pointer, and inks current-row text in forced colors', async () => {
     const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap">
       <lr-video-playlist data-lr-theme-scope style="--lr-transition-fast: 0s"

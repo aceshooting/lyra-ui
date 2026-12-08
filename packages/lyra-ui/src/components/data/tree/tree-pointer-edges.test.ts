@@ -653,4 +653,60 @@ describe('pointer reorder gesture edges', () => {
       pointer(window, 'pointercancel', below);
     }
   });
+
+  it('installs click suppression only on pointer release and clears it on mode toggle or adoption', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable label="Outline" .data=${data}></lr-tree>`);
+    const [first, , last] = roots(tree);
+    const row = part(first!, 'row');
+    const target = point(part(last!, 'row'), 0.75);
+    const probeClick = (): boolean => {
+      let received = false;
+      const onClick = (): void => { received = true; };
+      row.addEventListener('click', onClick, { once: true });
+      row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }));
+      row.removeEventListener('click', onClick);
+      return received;
+    };
+
+    // Escape cancel does not leave stale click suppression behind.
+    drag(row, target);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    expect(probeClick(), 'Escape cancel must not suppress the next click').to.equal(true);
+
+    // Window blur cancel does not leave stale click suppression behind.
+    drag(row, target);
+    window.dispatchEvent(new Event('blur'));
+    expect(probeClick(), 'blur cancel must not suppress the next click').to.equal(true);
+
+    // Disabling pointerReorderable mid-drag cancels without leaving stale click suppression.
+    drag(row, target);
+    tree.pointerReorderable = false;
+    await tree.updateComplete;
+    expect(probeClick(), 'mode toggle cancel must not suppress the next click').to.equal(true);
+
+    // Pointer release after dragging suppresses the follow-up click, and mode toggle clears it if unused.
+    tree.pointerReorderable = true;
+    await tree.updateComplete;
+    drag(row, target);
+    pointer(window, 'pointerup', target);
+    expect(probeClick(), 'pointer release after drag suppresses the trailing click').to.equal(false);
+    expect(probeClick(), 'suppression clears after consuming the trailing click').to.equal(true);
+
+    drag(row, target);
+    pointer(window, 'pointerup', target);
+    tree.pointerReorderable = false;
+    await tree.updateComplete;
+    expect(probeClick(), 'disabling pointerReorderable clears pending click suppression').to.equal(true);
+
+    // Document adoption clears active gestures and pending click suppression.
+    tree.pointerReorderable = true;
+    await tree.updateComplete;
+    drag(row, target);
+    pointer(window, 'pointerup', target);
+    const foreign = document.implementation.createHTMLDocument('foreign');
+    foreign.adoptNode(tree);
+    expect(probeClick(), 'document adoption clears pending click suppression').to.equal(true);
+  });
 });

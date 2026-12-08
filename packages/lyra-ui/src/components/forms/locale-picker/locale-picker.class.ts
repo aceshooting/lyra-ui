@@ -714,21 +714,29 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     // `changed.has('open')` never fires again, leaving the listbox rendered open with no
     // positioning and no outside-click listener.
     this.open = false;
+    if (this.hasAttribute('open')) this.removeAttribute('open');
     this.suppressedOpenGeneration = this.openGeneration;
   }
 
   override adoptedCallback(): void {
     this.popupController.cancel();
+    if ((this.open || this.lastRenderedOpen) && this.hasUpdated && !this.announcingHide) emitPopupEvent(this, 'lr-hide', false);
+    this.lastRenderedOpen = false;
     this.clearSearch();
     this.cancelLocaleLoad();
+    this.listboxHidden = true;
     super.adoptedCallback();
     this.description.adopted();
+    this.searchAnnouncements.adopted();
+    this.limitAnnouncements.adopted();
     this.cleanup?.();
     this.cleanup = undefined;
-    this.popupController.unbindPointer();
-    this.overlayHandle?.suspend();
+    this.deactivatePopupOverlay(false);
     this.typeBuffer.clear();
-    if (this.open) queueMicrotask(() => this.syncPopup());
+    this.activeScrollGeneration += 1;
+    this.open = false;
+    if (this.hasAttribute('open')) this.removeAttribute('open');
+    this.suppressedOpenGeneration = this.openGeneration;
   }
 
   protected override willUpdate(changed: PropertyValues): void {

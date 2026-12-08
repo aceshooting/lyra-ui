@@ -6,6 +6,7 @@ import type { LyraAccordion } from './accordion.class.js';
 import type { LyraAccordionItem } from './accordion-item.class.js';
 import type { LyraDetails } from './details.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 const quickMotion = '--show-duration: 1ms; --hide-duration: 1ms;';
 
@@ -76,6 +77,34 @@ describe('lr-accordion-item edges', () => {
     expect(heading.localName).to.equal('h1');
     expect(heading.contains(buttonFor(item))).to.equal(true);
   });
+
+  it('tracks label slot presence dynamically and normalizes unsupported appearance writes', async () => {
+    const item = await fixture<LyraAccordionItem>(
+      html`<lr-accordion-item label="Fallback" appearance="bogus">Body</lr-accordion-item>`
+    );
+    await item.updateComplete;
+    expect(item.appearance).to.equal('outlined');
+    expect(item.getAttribute('appearance')).to.equal('outlined');
+    expect(item.shadowRoot!.querySelector('[part="label"]')!.textContent).to.include('Fallback');
+
+    const custom = document.createElement('span');
+    custom.slot = 'label';
+    custom.textContent = 'Slotted';
+    item.append(custom);
+    await waitUntil(() => item.shadowRoot!.querySelector('[part="label"]')!.textContent?.trim() === '');
+    custom.remove();
+    await waitUntil(() => item.shadowRoot!.querySelector('[part="label"]')!.textContent?.includes('Fallback') ?? false);
+
+    item.appearance = 'filled';
+    await item.updateComplete;
+    expect(item.getAttribute('appearance')).to.equal('filled');
+    item.appearance = 'not-a-real-appearance' as LyraAccordionItem['appearance'];
+    expect(item.appearance).to.equal('outlined');
+    expect(item.getAttribute('appearance')).to.equal('outlined');
+    item.setAttribute('appearance', 'still-invalid');
+    expect(item.appearance).to.equal('outlined');
+    expect(item.getAttribute('appearance')).to.equal('outlined');
+  });
 });
 
 describe('lr-accordion edges', () => {
@@ -132,6 +161,26 @@ describe('lr-accordion edges', () => {
     await waitUntil(() => settled.includes('collapse'), 'the collapse settles');
     expect(item.expanded).to.equal(false);
     expect(settled).to.not.include('expand');
+  });
+
+  it('ignores focus movement inside expanded panel content when maintaining the trigger roving tab stop', async () => {
+    const accordion = await fixture<LyraAccordion>(html`<lr-accordion mode="multiple">
+      <lr-accordion-item id="first" label="First" expanded style=${quickMotion}>First</lr-accordion-item>
+      <lr-accordion-item id="second" label="Second" expanded style=${quickMotion}>
+        <button id="panel-action">Panel Action</button>
+      </lr-accordion-item>
+    </lr-accordion>`);
+    const [first, second] = [...accordion.querySelectorAll<LyraAccordionItem>('lr-accordion-item')];
+    await Promise.all([accordion.updateComplete, first!.updateComplete, second!.updateComplete]);
+    await focusByKeyboard(buttonFor(first!));
+    expect(buttonFor(first!).tabIndex).to.equal(0);
+    expect(buttonFor(second!).tabIndex).to.equal(-1);
+
+    const panelAction = accordion.querySelector<HTMLButtonElement>('#panel-action')!;
+    await focusByKeyboard(panelAction);
+    await Promise.all([first!.updateComplete, second!.updateComplete]);
+    expect(buttonFor(first!).tabIndex, 'first trigger keeps the roving tab stop').to.equal(0);
+    expect(buttonFor(second!).tabIndex, 'panel content focus does not move the trigger stop').to.equal(-1);
   });
 });
 
@@ -205,6 +254,25 @@ describe('lr-details edges', () => {
       expect(el.open, 'an element outside the disclosure does not reveal it').to.equal(false);
     } finally {
       window.history.replaceState(window.history.state, '', originalUrl);
+    }
+  });
+
+  it('paints a visible CanvasText border on filled lr-details under forced colors', async () => {
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const el = await fixture<LyraDetails>(html`<lr-details appearance="filled" summary="S">Body</lr-details>`);
+      const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+      const style = getComputedStyle(base);
+      expect(style.borderTopStyle).to.equal('solid');
+      expect(parseFloat(style.borderTopWidth)).to.be.greaterThan(0);
+      expect(style.borderTopColor).to.not.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await setForcedColors('none');
     }
   });
 });

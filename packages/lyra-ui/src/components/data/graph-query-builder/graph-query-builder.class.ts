@@ -857,6 +857,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     });
   }
   private removeRelationshipType(type: string): void {
+    if (this.effectiveDisabled) return;
     this.captureChipRemovalFocus('relationship', type, this._value.relationshipTypes);
     this.setValue({
       ...this._value,
@@ -871,6 +872,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     });
   }
   private removeNodeType(type: string): void {
+    if (this.effectiveDisabled) return;
     this.captureChipRemovalFocus('node-type', type, this._value.nodeTypes);
     this.setValue({
       ...this._value,

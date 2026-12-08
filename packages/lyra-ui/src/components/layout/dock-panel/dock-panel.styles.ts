@@ -47,6 +47,7 @@ export const styles = css`
   }
 
   [part="base"] {
+    box-sizing: border-box;
     position: relative;
     inline-size: 100%;
     block-size: 100%;
@@ -62,6 +63,9 @@ export const styles = css`
   }
   [part="content"][hidden] {
     display: none;
+  }
+  [part="content"]:focus-visible {
+    ${focusRingInset}
   }
 
   /* The draggable edge -- always the panel's *inner* boundary (opposite the docked/pinned edge),
@@ -275,7 +279,6 @@ export const styles = css`
     display: none;
   }
   [part="base"]:where([data-rail]) {
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;

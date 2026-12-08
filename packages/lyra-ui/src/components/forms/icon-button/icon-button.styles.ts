@@ -4,7 +4,7 @@ import { disabledControl, focusRing, iconHitTarget } from '../../../internal/int
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 export const styles = css`
-  :host { display: inline-flex; --_lr-icon-button-radius-default: var(--lr-radius); }
+  :host { display: inline-flex; }
   /* --lr-icon-button-size is a minimum tappable box, not a fixed one: flooring both axes pads a
      small glyph out to a full target, while larger slotted content grows the button and keeps its
      aspect ratio instead of being squashed to 1:1. */

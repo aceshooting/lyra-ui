@@ -101,4 +101,15 @@ describe('lr-segmented layout', () => {
     expect(track.scrollWidth).to.be.greaterThan(track.clientWidth);
     expect(track.hasAttribute('data-scroll-overflow')).to.equal(true);
   });
+
+  it('stretches [part="form-control"] to fill the host width in layout="grid"', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div style="inline-size: 400px">
+      <lr-segmented layout="grid" .items=${[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a"></lr-segmented>
+    </div>`);
+    const el = wrap.querySelector<LyraSegmented>('lr-segmented')!;
+    await el.updateComplete;
+    const formControl = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control"]')!;
+    expect(getComputedStyle(formControl).flexGrow).to.equal('1');
+    expect(Math.round(formControl.getBoundingClientRect().width)).to.equal(Math.round(el.getBoundingClientRect().width));
+  });
 });

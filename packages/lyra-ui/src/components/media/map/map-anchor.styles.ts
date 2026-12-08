@@ -127,6 +127,15 @@ export const styles = css`
     font-size: var(--lr-font-size-lg);
   }
   @media (forced-colors: active) {
+    /* Forced colors strip decorative backgrounds, so paint the clipped pointer triangles in system colors. */
+    [part~='arrow']::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    [part~='arrow']::after {
+      forced-color-adjust: none;
+      background: Canvas;
+    }
     /* Forced colors flatten the hover and pressed fills, so the close button gets a system edge. */
     [part~='close-button']:where(:hover) {
       outline: var(--lr-border-width-thin) dashed Highlight;

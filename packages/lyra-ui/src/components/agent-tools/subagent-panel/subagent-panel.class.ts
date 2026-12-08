@@ -243,10 +243,10 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     this.announcements.adopted();
   }
 
-  private readonly localizeKey = (key: string): string => this.localize(key);
+  private readonly localizeBound = this.localize.bind(this);
 
   private statusLabel(status: AgentStatusKind): string {
-    return agentStatusText(this.localizeKey, status);
+    return agentStatusText(this.localizeBound, status);
   }
 
   private ordered<T extends SubagentNavigationRun>(source: readonly T[]): OrderedRuns<T> {
@@ -460,8 +460,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
         const row = rows.find((candidate) => candidate.run.id === target.dataset['runId']);
         if (!row) return;
         e.preventDefault();
-        if (isRepeatedActivationKey(e) || !this.isConnected || this.navigationRuns !== null) return;
-        this.emit('lr-run-activate', { runId: row.run.id, run: row.run });
+        if (isRepeatedActivationKey(e)) return;
+        this.requestRunActivate(target, row.run, row.run.id);
         break;
       }
       default:
@@ -481,16 +481,37 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   private readonly retryAttempts = new Map<string, number>();
 
-  private requestRunAction(event: Event, run: SubagentRun, runId: string, retry: boolean): void {
+  private currentRun(
+    target: Node | null,
+    run: SubagentRun,
+    runId: string,
+  ): { runs: readonly SubagentRun[]; current: SubagentRun } | null {
     const runs = this.runs;
-    if (!this.isConnected || this.navigationRuns !== null || !this.shadowRoot?.contains(event.currentTarget as Node) ||
-      !Array.isArray(runs)) return;
+    if (
+      !this.isConnected ||
+      this.navigationRuns !== null ||
+      !this.shadowRoot?.contains(target) ||
+      !Array.isArray(runs)
+    ) {
+      return null;
+    }
     const current: SubagentRun | undefined = runs.find((candidate: SubagentRun) => {
       try { return candidate?.id === runId; } catch { return false; }
     });
-    if (current !== run) return;
-    const status = agentStatusKind(current.status);
-    if (this.runs === runs && (retry ? status === 'error' || status === 'cancelled' : ACTIVE.has(status))) {
+    return current === run && this.runs === runs ? { runs, current } : null;
+  }
+
+  private requestRunActivate(target: Node | null, run: SubagentRun, runId: string): void {
+    const matched = this.currentRun(target, run, runId);
+    if (!matched) return;
+    this.emit('lr-run-activate', { runId, run: matched.current });
+  }
+
+  private requestRunAction(event: Event, run: SubagentRun, runId: string, retry: boolean): void {
+    const matched = this.currentRun(event.currentTarget as Node | null, run, runId);
+    if (!matched) return;
+    const status = agentStatusKind(matched.current.status);
+    if (this.runs === matched.runs && (retry ? status === 'error' || status === 'cancelled' : ACTIVE.has(status))) {
       if (retry) {
         const attempt = (this.retryAttempts.get(runId) ?? 0) + 1;
         this.retryAttempts.set(runId, attempt);
@@ -582,11 +603,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             part="run-trigger"
             type="button"
             tabindex=${buttonTabindex}
-            @click=${() => {
-              if (this.isConnected && this.navigationRuns === null) {
-                this.emit('lr-run-activate', { runId: run.id, run });
-              }
-            }}
+            @click=${(event: Event) => this.requestRunActivate(event.currentTarget as Node | null, run, runId)}
           >
             <span part="label">${run.label}</span>
             ${this.renderStatus(status)}

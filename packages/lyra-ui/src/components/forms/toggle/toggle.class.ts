@@ -364,7 +364,11 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     this.toolbarAction.releaseTabIndex?.();
     super.adoptedCallback();
     this.releaseRelationships();
-    if (this.isConnected && this.hasUpdated) this.syncRelationships();
+    this.iconOnlyObserver.disarm();
+    if (this.isConnected && this.hasUpdated) {
+      this.syncRelationships();
+      this.iconOnlyObserver.arm();
+    }
   }
 
   protected override updated(changed: PropertyValues): void {

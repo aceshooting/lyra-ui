@@ -9,6 +9,7 @@ import {
   composedParentElement,
   deepActiveElementIn,
 } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-visibility.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
@@ -530,6 +531,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   private handleFocusIn = (event: FocusEvent): void => {
     const item = this.#itemFor(event);
     if (!item || !this.#isNavigableItem(item)) return;
+    if (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event)) return;
     this.#lastFocusedItem = item;
     this.#focusLeftGroup = false;
     this.#syncRovingTabIndex(item);
@@ -542,8 +544,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   private handleFocusOut = (event: FocusEvent): void => {
     const item = this.#itemFor(event);
     if (!item || item !== this.#lastFocusedItem) return;
+    if (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event)) return;
     const next = event.relatedTarget;
-    if (isElementNode(next) && this.contains(next)) return;
+    if (isElementNode(next) && composedContains(this, next)) return;
     if (this.#isNavigableItem(item)) this.#focusLeftGroup = true;
   };
 

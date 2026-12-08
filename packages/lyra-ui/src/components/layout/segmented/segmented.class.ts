@@ -431,11 +431,13 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   /** Returns false when a `lr-change-request` listener refused or redirected it. */
   private select(item: Readonly<LyraSegmentedItem>): boolean {
     if (item.disabled || this.disabled) return false;
+    let committedItem = item;
     if (item !== this.selectedItem) {
       if (item.value === this.value) {
         this.selectedItem = item;
       } else {
         const connected = this.isConnected;
+        let committed = false;
         const request = requestThenCommit({
           requestDetail: { value: item.value, previousValue: this.value },
           emitRequest: (detail, init: { cancelable: true }) =>
@@ -446,15 +448,17 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
             // the control out of the document; commit only a segment that is still selectable.
             const current = this.items.find((candidate) => candidate.value === item.value);
             if (!current || current.disabled || this.disabled || this.isConnected !== connected) return;
+            committed = true;
+            committedItem = current;
             this.selectedItem = current;
             this.value = current.value;
             this.emit('lr-change', { value: current.value });
           },
         });
-        if (request.defaultPrevented || this.value !== item.value) return false;
+        if (request.defaultPrevented || !committed || this.value !== item.value) return false;
       }
     }
-    if (this.isConnected && !this.disabled && this.value === item.value && this.items.includes(item)) {
+    if (this.isConnected && !this.disabled && this.value === item.value && this.items.includes(committedItem)) {
       this.emit('lr-activate', { value: item.value });
     }
     return true;

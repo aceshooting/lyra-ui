@@ -496,7 +496,7 @@ describe("lr-button", () => {
     const el = (await fixture(html`
       <lr-button
         appearance="outlined"
-        style="--lr-color-border-strong: rgb(4, 5, 6); --lr-button-border: rgb(7, 8, 9)"
+        style="--lr-transition-interactive: none; --lr-color-border-strong: rgb(4, 5, 6); --lr-button-border: rgb(7, 8, 9)"
         >Save</lr-button
       >
     `)) as LyraButton;

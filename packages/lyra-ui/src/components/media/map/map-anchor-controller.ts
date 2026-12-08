@@ -139,8 +139,21 @@ export class MapAnchorController {
   /** The next placement starts a session: it raises the anchor and honours a child's `[autofocus]`. */
   private fresh = true;
   private listening = false;
+  private listenedWrapper?: HTMLElement;
+  private measuredArrow?: { readonly element: HTMLElement; readonly document: Document; readonly height: number };
+  private readonly onWrapperPointerDown = (): void => { this.raise(); };
+  private readonly onWrapperFocusOut = (): void => { queueMicrotask(() => { this.focusOut(); }); };
 
   constructor(private readonly host: MapAnchorHost) {}
+
+  private unlistenWrapper(): void {
+    if (this.listenedWrapper) {
+      this.listenedWrapper.removeEventListener('pointerdown', this.onWrapperPointerDown);
+      this.listenedWrapper.removeEventListener('focusout', this.onWrapperFocusOut);
+      this.listenedWrapper = undefined;
+    }
+    this.listening = false;
+  }
 
   /** True while `close()` clears `anchorLngLat`, which then must not hide the anchor a second time. */
   get closing(): boolean { return this.closingState; }
@@ -159,6 +172,7 @@ export class MapAnchorController {
 
   stop(): void {
     this.invalidate();
+    this.measuredArrow = undefined;
     const placement = this.placement; this.placement = undefined;
     placement?.handle?.();
   }
@@ -297,10 +311,12 @@ export class MapAnchorController {
     const joined = !members.has(this);
     members.add(this);
     host.placed?.(true);
-    if (!host.child && !this.listening) {
+    if (!host.child && (!this.listening || this.listenedWrapper !== wrapper)) {
+      this.unlistenWrapper();
       this.listening = true;
-      wrapper.addEventListener('pointerdown', () => { this.raise(); });
-      wrapper.addEventListener('focusout', () => { queueMicrotask(() => { this.focusOut(); }); });
+      this.listenedWrapper = wrapper;
+      wrapper.addEventListener('pointerdown', this.onWrapperPointerDown);
+      wrapper.addEventListener('focusout', this.onWrapperFocusOut);
     }
     if (!this.fresh) { if (joined) MapAnchorController.rank(host.element); return; }
     this.fresh = false;
@@ -372,6 +388,7 @@ export class MapAnchorController {
   dispose(): void {
     this.cancelFrame();
     this.hide(true, true);
+    this.unlistenWrapper();
     this.boundaryObserver?.disconnect(); this.boundaryObserver = undefined; this.observedBoundaries = [];
   }
 
@@ -460,13 +477,25 @@ export class MapAnchorController {
     const arrow = host.child && wrapper.hasAttribute('data-arrow')
       ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const arrowPadding = Math.max(0, finiteNumber(host.arrowPadding?.() ?? 8, 8));
+    const document = element.ownerDocument, [style, connection] = host.generations();
     // The arrow hangs its own resolved height past the panel, so the panel stands off by that
     // height plus a fixed gap; the default arrow keeps the original 12 px distance. A document
     // without a window resolves no style, so it keeps that default too.
-    const view = this.view();
-    const offset = arrow ? ANCHOR_ARROW_GAP + Math.max(0, finiteNumber(view ? Number.parseFloat(view.getComputedStyle(arrow).height) : Number.NaN, 6)) : ANCHOR_OFFSET;
+    let offset = ANCHOR_OFFSET;
+    if (arrow) {
+      let arrowHeight: number;
+      if (this.measuredArrow?.element === arrow && this.measuredArrow.document === document) {
+        arrowHeight = this.measuredArrow.height;
+      } else {
+        const view = this.view();
+        arrowHeight = Math.max(0, finiteNumber(view ? Number.parseFloat(view.getComputedStyle(arrow).height) : Number.NaN, 6));
+        this.measuredArrow = { element: arrow, document, height: arrowHeight };
+      }
+      offset = ANCHOR_ARROW_GAP + arrowHeight;
+    } else {
+      this.measuredArrow = undefined;
+    }
     const epoch = this.epoch, map = host.map(), coordinates = host.request();
-    const document = element.ownerDocument, [style, connection] = host.generations();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();
     const current = (): boolean => element.isConnected && element.ownerDocument === document &&
       host.map() === map && host.styleLoaded() && host.generations()[0] === style && host.generations()[1] === connection &&

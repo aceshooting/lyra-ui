@@ -18,6 +18,7 @@ export const styles = css`
   }
 
   [part='base'] {
+    box-sizing: border-box;
     display: inline-flex;
     flex-wrap: wrap;
     /* center, not stretch: unlike lr-button-group's uniform-height button rows,
@@ -36,6 +37,7 @@ export const styles = css`
        case and only takes effect once an ancestor gives the host itself a definite inline size.
        lr-button-group keeps its base shrink-wrapped at every allocation; consumers can opt that
        group's base into filling through its public CSS part. */
+    min-inline-size: 0;
     inline-size: 100%;
     max-inline-size: 100%;
   }

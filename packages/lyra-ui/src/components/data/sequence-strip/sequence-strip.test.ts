@@ -1838,3 +1838,63 @@ describe('.strings overrides (every localize() key)', () => {
     expect(text(failed, '[part="source-retry"]')).to.equal('RETRY-MARKER');
   });
 });
+
+it('clamps the tooltip cleanly inside a container narrower than the tooltip and handles missing anchor cells', async () => {
+  const el = await fixture<LyraSequenceStrip>(html`
+    <lr-sequence-strip style="inline-size: 40px"></lr-sequence-strip>
+  `);
+  el.items = [{ id: 'only', categoryId: 'text', label: 'A tooltip label much wider than forty pixels' }];
+  el.categories = categories;
+  await el.updateComplete;
+  const cell = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"]')!;
+  cell.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+  await el.updateComplete;
+  const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+  const start = Number.parseFloat(tip.style.insetInlineStart);
+  expect(Number.isFinite(start)).to.equal(true);
+  expect(start).to.be.at.least(0);
+  expect(start).to.be.at.most(40);
+  // Missing cell anchor is a safe no-op.
+  tip.dataset['anchorIndex'] = '999';
+  expect(() => (el as unknown as { placeTooltip(node?: HTMLElement | null): void }).placeTooltip(tip)).not.to.throw();
+});
+
+it('clears pending focus restoration state when entering source mode via invalidateSource', async () => {
+  const summaries: LyraSequenceRangeSummary[] = [{ startIndex: 0, endIndex: 1, categoryCounts: { text: 1 }, markerCount: 0, enabledCount: 1 }];
+  const src: LyraSequenceSource<SequenceStripItem> = {
+    revision: 1, length: 1,
+    getItem: () => ({ id: 's0', categoryId: 'text' }),
+    findIndex: () => 0,
+    summarize: () => summaries,
+  };
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-sequence-strip></lr-sequence-strip>
+    <button type="button">Outside</button>
+  </div>`);
+  const el = wrapper.querySelector<LyraSequenceStrip>('lr-sequence-strip')!;
+  const outside = wrapper.querySelector<HTMLButtonElement>('button')!;
+  el.items = items;
+  el.categories = categories;
+  await el.updateComplete;
+  // Seed pending focus-restore state as if an items-mode update had captured focus continuity.
+  Object.assign(el as unknown as Record<string, unknown>, {
+    restoringOwnedFocus: true,
+    pendingFocusTarget: 0,
+    pendingFocusContinuity: () => true,
+    sourceModuleFailed: true,
+  });
+  outside.focus();
+  el.source = src;
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="source-exact"]')));
+  const state = el as unknown as {
+    restoringOwnedFocus: boolean;
+    pendingFocusTarget: unknown;
+    pendingFocusContinuity: unknown;
+    sourceModuleFailed: boolean;
+  };
+  expect(state.restoringOwnedFocus).to.equal(false);
+  expect(state.pendingFocusTarget).to.equal(undefined);
+  expect(state.pendingFocusContinuity).to.equal(undefined);
+  expect(state.sourceModuleFailed).to.equal(false);
+  expect(document.activeElement === outside).to.equal(true);
+});

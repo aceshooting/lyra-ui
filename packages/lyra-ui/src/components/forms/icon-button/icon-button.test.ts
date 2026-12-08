@@ -1191,4 +1191,32 @@ describe('flip and rotate on slotted icon content', () => {
     expect([getComputedStyle(wrapper).display, getComputedStyle(wrapper).transform]).to.deep.equal(['contents', 'none']);
     expect(getComputedStyle(button.querySelector('svg')!).transform).to.equal('none');
   });
+
+  it('inherits a composing parent --_lr-icon-button-radius-default and skips disconnected initial slot collection', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="--_lr-icon-button-radius-default: 12px">
+      <lr-icon-button label="Close" icon="close"></lr-icon-button>
+    </div>`);
+    const el = wrapper.querySelector<LyraIconButton>('lr-icon-button')!;
+    await el.updateComplete;
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+    expect(getComputedStyle(control).borderTopLeftRadius).to.equal('12px');
+
+    const transient = document.createElement('lr-icon-button') as LyraIconButton;
+    transient.label = 'Transient';
+    transient.innerHTML = '<path d="M0 0h24v24"></path>';
+    const seam = transient as unknown as { onSlotChangeFromSlot(slot: HTMLSlotElement): void };
+    const original = seam.onSlotChangeFromSlot;
+    let callsAfterDisconnect = 0;
+    let disconnected = false;
+    seam.onSlotChangeFromSlot = function (slot: HTMLSlotElement) {
+      if (disconnected) callsAfterDisconnect += 1;
+      return original.call(this, slot);
+    };
+    document.body.append(transient);
+    await transient.updateComplete;
+    disconnected = true;
+    transient.remove();
+    await Promise.resolve();
+    expect(callsAfterDisconnect).to.equal(0);
+  });
 });

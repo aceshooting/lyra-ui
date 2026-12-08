@@ -19,6 +19,7 @@ type Edges = { top: number; right: number; bottom: number; left: number };
 type Obstacle = { readonly element: Element; readonly side: LyraMapAnchorAvoidSide };
 
 const SIDES: ReadonlySet<string> = new Set<LyraMapAnchorAvoidSide>(['auto', 'block-start', 'block-end', 'inline-start', 'inline-end']);
+const MAX_OBSTACLES = 32;
 
 /** The physical edge of the map an obstacle is reserved on so anchors stay on its `side`. */
 function reservedEdge(side: LyraMapAnchorAvoidSide, rtl: boolean): keyof Edges | undefined {
@@ -54,7 +55,7 @@ export function obstacleEdges(map: DOMRectReadOnly, obstacle: DOMRectReadOnly, s
  * and anything that is not a readable array (a revoked proxy included) has none. */
 function* ownEntries(value: unknown): Generator<unknown> {
   if (!isRuntimeArray(value)) return;
-  const count = readOwnArrayLength(value) ?? 0;
+  const count = Math.min(readOwnArrayLength(value) ?? 0, MAX_OBSTACLES);
   for (let index = 0; index < count; index++) yield readOwnDataValue(value, index);
 }
 
@@ -138,17 +139,35 @@ export class MapAnchorAvoidance {
     const view = document.defaultView;
     if (!list.length || !view) { this.publish(undefined); return; }
     this.elements = list; this.view = view;
-    this.observer = new view.ResizeObserver(this.schedule);
+    const ResizeObserverCtor = typeof view.ResizeObserver === 'function' ? view.ResizeObserver : undefined;
+    if (ResizeObserverCtor) {
+      let observer: ResizeObserver | undefined;
+      try {
+        observer = new ResizeObserverCtor(this.schedule);
+        observer.observe(this.host.element);
+        for (const { element } of list) observer.observe(element);
+        this.observer = observer;
+      } catch {
+        try { observer?.disconnect(); } catch { /* ignore */ }
+      }
+    }
     // A visibility toggle changes no size, so the presentation attributes of each obstacle and of
     // every ancestor it inherits visibility from are watched too.
-    this.mutations = new view.MutationObserver(this.schedule);
-    this.observer.observe(this.host.element);
-    const watched = new Set<Element>();
-    for (const { element } of list) {
-      this.observer.observe(element);
-      for (let node: Element | null = element; node && !watched.has(node); node = flattenedParentElement(node)) {
-        watched.add(node);
-        this.mutations.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    const MutationObserverCtor = typeof view.MutationObserver === 'function' ? view.MutationObserver : undefined;
+    if (MutationObserverCtor) {
+      let mutations: MutationObserver | undefined;
+      try {
+        mutations = new MutationObserverCtor(this.schedule);
+        const watched = new Set<Element>();
+        for (const { element } of list) {
+          for (let node: Element | null = element; node && !watched.has(node); node = flattenedParentElement(node)) {
+            watched.add(node);
+            mutations.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+          }
+        }
+        this.mutations = mutations;
+      } catch {
+        try { mutations?.disconnect(); } catch { /* ignore */ }
       }
     }
     view.addEventListener('scroll', this.schedule, { capture: true, passive: true });

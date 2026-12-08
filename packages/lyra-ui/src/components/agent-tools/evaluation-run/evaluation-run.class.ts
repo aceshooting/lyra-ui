@@ -415,10 +415,12 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     });
   }
 
+  private readonly localizeBound = this.localize.bind(this);
+
   private statusText(status: AgentStatusPresentation): string {
     const override = agentStatusLabel(status);
     if (override !== undefined) return override;
-    return agentStatusText(this.localize.bind(this), agentStatusKind(status));
+    return agentStatusText(this.localizeBound, agentStatusKind(status));
   }
 
   private diffAndAnnounce(firstSight: boolean): void {

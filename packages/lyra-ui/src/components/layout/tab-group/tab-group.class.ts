@@ -531,7 +531,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private scrollOverflow = observeScrollOverflow(
     this,
     () => this.renderRoot.querySelector('[part~="tablist"]'),
-    () => this.measureTabScrollEdges(),
+    () => this.measureTabScrollEdges(true),
     (measure) => this.queueOverflowMeasurement(measure),
   );
 
@@ -589,6 +589,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   override adoptedCallback(): void {
     this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
+    this.stopLabelObservation?.();
+    this.stopLabelObservation = undefined;
+    this.labelTargets.clear();
     super.adoptedCallback();
     this.hostDescription.adopted();
     this.mutationObserver.clear();
@@ -1700,20 +1703,31 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.drawerFocusRepair = repair ? captureComposedFocusRepair(repair, repair) : null;
   }
 
-  private measureTabScrollEdges(): void {
+  private measureTabScrollEdges(fromScrollOverflow = false): void {
     this.measureDrawerMode();
     const tablist =
       this.renderRoot.querySelector<HTMLElement>('[part~="tablist"]');
     if (tablist && this.menuMode) this.measureMenuTabs(tablist);
     else if (this.collapsedTabs.size) this.setCollapsedTabs(new Set());
-    this.measureScrollEdgeAvailability(tablist);
+    this.measureScrollEdgeAvailability(tablist, fromScrollOverflow);
   }
 
   /** Logical edge availability for the scroll controls; a scroll cannot change the allocation, so
    *  the scroll listener runs only this part of the measurement. */
-  private measureScrollEdgeAvailability(tablist: HTMLElement | null): void {
+  private measureScrollEdgeAvailability(
+    tablist: HTMLElement | null,
+    reuseControllerEdges = false
+  ): void {
     if (!tablist || this.isVertical || this.menuMode || this.drawerMode) {
       this.setTabScrollEdges(false, false, tablist);
+      return;
+    }
+    if (reuseControllerEdges) {
+      this.setTabScrollEdges(
+        tablist.hasAttribute('data-scroll-start'),
+        tablist.hasAttribute('data-scroll-end'),
+        tablist
+      );
       return;
     }
     const { atStart, atEnd } = scrollEdgePosition(tablist, true, this.effectiveDirection === 'rtl');
@@ -1725,8 +1739,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     end: boolean,
     tablist?: HTMLElement | null
   ): void {
-    tablist?.toggleAttribute('data-scroll-start', start);
-    tablist?.toggleAttribute('data-scroll-end', end);
+    if (tablist) {
+      if (tablist.hasAttribute('data-scroll-start') !== start) {
+        tablist.toggleAttribute('data-scroll-start', start);
+      }
+      if (tablist.hasAttribute('data-scroll-end') !== end) {
+        tablist.toggleAttribute('data-scroll-end', end);
+      }
+    }
     if (
       start === this.scrollStartAvailable &&
       end === this.scrollEndAvailable

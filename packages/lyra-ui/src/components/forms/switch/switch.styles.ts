@@ -209,13 +209,32 @@ export const styles = css`
     overflow-wrap: break-word;
   }
   @media (forced-colors: active) {
+    [part~="track"],
+    :host(:not(:disabled)) .switch-layout:is(:hover, :active) [part~="track"] {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: var(--lr-border-width-thin) solid ButtonText;
+    }
+    [part="thumb"] {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
     [part~="track"][part~="checked"],
     :host(:not(:disabled)) .switch-layout:is(:hover, :active) [part~="track"][part~="checked"] {
       forced-color-adjust: none;
       background: Highlight;
+      border: var(--lr-border-width-thin) solid Highlight;
     }
     [part~="track"][part~="checked"] [part="thumb"] {
       background: HighlightText;
+    }
+    :host(:disabled) [part~="track"],
+    :host(:disabled) [part~="track"][part~="checked"] {
+      background: Canvas;
+      border: var(--lr-border-width-thin) solid GrayText;
+    }
+    :host(:disabled) [part~="track"] [part="thumb"] {
+      background: GrayText;
     }
   }
 `;

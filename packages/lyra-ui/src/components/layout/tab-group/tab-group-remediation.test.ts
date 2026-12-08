@@ -251,4 +251,56 @@ describe('lr-tab-group descriptor state and presentation', () => {
       style.outlineStyle, style.outlineColor])
       .to.deep.equal(['rgba(0, 0, 0, 0)', 'none', '40px', '40px', 'solid', 'rgb(1, 2, 3)']);
   });
+
+  it('keeps [part="overflow-item"] on border-box sizing', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 160px">
+      <lr-tab-group overflow="menu" label="Sections">
+        <lr-tab panel="a">First section</lr-tab>
+        <lr-tab panel="b">Second section</lr-tab>
+        <lr-tab panel="c">Third section</lr-tab>
+        <lr-tab-panel name="a">A</lr-tab-panel>
+        <lr-tab-panel name="b">B</lr-tab-panel>
+        <lr-tab-panel name="c">C</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const trigger = (): HTMLButtonElement | null => group.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]');
+    await waitUntil(() => trigger() !== null && !trigger()!.hidden, 'overflow trigger appears');
+    trigger()!.click();
+    await waitUntil(() => group.shadowRoot!.querySelector('[part="overflow-item"]') !== null, 'overflow menu opens');
+    const item = group.shadowRoot!.querySelector<HTMLElement>('[part="overflow-item"]')!;
+    expect(getComputedStyle(item).boxSizing).to.equal('border-box');
+  });
+
+  it('releases old-document label observation when adopted into another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <span id="adopted-tab-label">Initial</span>
+      <lr-tab-group>
+        <lr-tab panel="a" aria-labelledby="adopted-tab-label"></lr-tab>
+        <lr-tab-panel name="a">A panel</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const label = wrapper.querySelector<HTMLSpanElement>('#adopted-tab-label')!;
+    await waitUntil(() => group.shadowRoot!.querySelector('[part="tab"][data-slot="a"]')?.getAttribute('aria-label') === 'Initial');
+    let updates = 0;
+    const original = group.requestUpdate.bind(group);
+    try {
+      group.adoptedCallback();
+      group.requestUpdate = ((...args: Parameters<LyraTabGroup['requestUpdate']>) => {
+        updates += 1;
+        return original(...args);
+      }) as LyraTabGroup['requestUpdate'];
+      label.textContent = 'Mutated in old doc';
+      await nextFrame();
+      expect(updates, 'adoptedCallback releases old-document label observation').to.equal(0);
+      frame.contentDocument!.body.append(group);
+      await group.updateComplete;
+    } finally {
+      group.requestUpdate = original;
+      group.remove();
+      frame.remove();
+    }
+  });
 });

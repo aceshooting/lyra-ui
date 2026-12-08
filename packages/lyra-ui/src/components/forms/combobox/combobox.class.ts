@@ -17,6 +17,7 @@ import { acquireNativeControlDescription, type NativeControlDescriptionLease } f
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
@@ -4171,7 +4172,7 @@ export class LyraCombobox<
               spellcheck=${this.spellcheck}
               autocapitalize=${this.autocapitalize || nothing}
               autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
-              .value=${this.displayValue}
+              .value=${live(this.displayValue)}
               placeholder=${hasValue && !this.multiple ? '' : this.placeholder}
               ?disabled=${this.effectiveDisabled}
               ?readonly=${this.readonly}

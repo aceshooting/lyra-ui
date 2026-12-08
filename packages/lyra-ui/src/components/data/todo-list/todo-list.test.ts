@@ -1,6 +1,7 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -145,6 +146,40 @@ describe('lr-todo-list', () => {
     try {
       expect(getComputedStyle(severity).borderTopStyle).to.equal('solid');
     } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('exposes text titles, marks completed rows with data-done, and paints active edges in forced colors', async () => {
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${[
+      { text: 'Review quarterly metrics', action: 'review' },
+      { text: 'Archive completed brief', done: true },
+      { text: 'Non-boolean done', done: 'yes' as unknown as boolean },
+    ]}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    const rows = [...root.querySelectorAll<HTMLElement>('[part="row"]')];
+    const texts = [...root.querySelectorAll<HTMLElement>('[part="text"]')];
+    expect(texts.map(node => node.getAttribute('title'))).to.deep.equal([
+      'Review quarterly metrics',
+      'Non-boolean done',
+      'Archive completed brief',
+    ]);
+    expect(rows.map(row => row.hasAttribute('data-done'))).to.deep.equal([false, false, true]);
+    await expect(el).to.be.accessible();
+
+    const action = root.querySelector<HTMLElement>('[part="action"]')!;
+    await setForcedColors('active');
+    try {
+      await hoverUntilMatched(action, 'pointer reaches todo action');
+      await waitUntil(() => getComputedStyle(action).outlineStyle === 'dashed', 'forced-colors hover outline applies');
+      await sendMouse({ type: 'down' });
+      await waitUntil(
+        () => action.matches(':active') && getComputedStyle(action).outlineStyle === 'solid',
+        'forced-colors active outline applies',
+      );
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
       await setForcedColors('none');
     }
   });

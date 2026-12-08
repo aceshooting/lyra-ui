@@ -121,4 +121,17 @@ describe('lr-timeline orientation="auto"', () => {
     expect(timeline.effectiveOrientation).to.equal('vertical');
     expect(timeline.hasAttribute('data-effective-orientation')).to.equal(false);
   });
+
+  it('clears the cached inline width when disconnected so a narrow reconnect starts vertical', async () => {
+    const { timeline } = await autoTimeline('900px');
+    expect(timeline.effectiveOrientation).to.equal('horizontal');
+
+    timeline.remove();
+    expect(Number.isNaN((timeline as unknown as { measuredInlineSize: number }).measuredInlineSize)).to.equal(true);
+
+    const narrow = await fixture<HTMLElement>(html`<div style="inline-size: 320px; font-size: 16px"></div>`);
+    narrow.append(timeline);
+    await waitUntil(() => timeline.effectiveOrientation === 'vertical', 'did not settle to vertical in narrow container');
+    expect(timeline.getAttribute('data-effective-orientation')).to.equal('vertical');
+  });
 });

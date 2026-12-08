@@ -364,4 +364,66 @@ describe('lr-lightbox strip, fit and forced colors', () => {
       await setForcedColors('none');
     }
   });
+
+  it('blurs an item trigger, ignores Shift+Enter/Space on source-less triggers and repairs invalid type attributes', async () => {
+    const item = await fixture<LyraLightboxItem>(html`<lr-lightbox-item thumbnail=${tint('red')}></lr-lightbox-item>`);
+    const trigger = item.shadowRoot!.querySelector<HTMLAnchorElement>('[part="trigger"]')!;
+    item.focus();
+    expect(item.shadowRoot!.activeElement === trigger).to.equal(true);
+    item.blur();
+    expect(item.shadowRoot!.activeElement === null).to.equal(true);
+
+    let clicks = 0;
+    item.addEventListener('click', () => { clicks += 1; });
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, composed: true, cancelable: true });
+      trigger.dispatchEvent(event);
+      expect(event.defaultPrevented, `Shift+${key} is ignored`).to.equal(false);
+    }
+    expect(clicks).to.equal(0);
+
+    item.setAttribute('type', 'bogus');
+    await item.updateComplete;
+    expect(item.type).to.equal('image');
+    expect(item.getAttribute('type')).to.equal('image');
+  });
+
+  it('resets zoom on close and synchronously clears open, zoomed and active states before lr-after-hide on unmount', async () => {
+    const el = await itemGallery();
+    await el.show();
+    el.zoomIn();
+    await waitUntil(() => el.matches(':state(zoomed)'), 'zoomed before close');
+    await el.close();
+    await el.updateComplete;
+    expect(el.matches(':state(zoomed)'), 'closing clears zoomed state').to.equal(false);
+    expect((el.shadowRoot!.querySelector('lr-pan-zoom') as unknown as { zoom: number }).zoom).to.equal(1);
+
+    await el.show();
+    el.zoomIn();
+    await waitUntil(() => el.matches(':state(zoomed)'), 'zoomed before unmount');
+    const active = el.items[0]!;
+    expect(active.hasAttribute('data-active')).to.equal(true);
+    expect(active.matches(':state(active)')).to.equal(true);
+
+    let snapshotAtAfterHide: { openState: boolean; zoomedState: boolean; itemAttr: boolean; itemState: boolean } | undefined;
+    const hidden = new Promise<void>((resolve) => {
+      el.addEventListener('lr-after-hide', () => {
+        snapshotAtAfterHide = {
+          openState: el.matches(':state(open)'),
+          zoomedState: el.matches(':state(zoomed)'),
+          itemAttr: active.hasAttribute('data-active'),
+          itemState: active.matches(':state(active)'),
+        };
+        resolve();
+      }, { once: true });
+    });
+    el.remove();
+    await hidden;
+    expect(snapshotAtAfterHide).to.deep.equal({
+      openState: false,
+      zoomedState: false,
+      itemAttr: false,
+      itemState: false,
+    });
+  });
 });

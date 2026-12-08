@@ -28,6 +28,7 @@ export type { LyraImageEditorAnnotation, LyraImageEditorAnnotationChangeDetail, 
 import { EditorMarkupInteraction, editorHistoryShortcut } from './image-editor-markup-interaction.js';
 import { readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import { RovingToolbarController } from '../../../internal/roving-toolbar.js';
+import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -381,16 +382,40 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   @state() private failed = false;
   @state() private exportFailed = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
+  private readonly themeWatcher = new ThemeWatcher(this, () => {
+    this.invalidatePreviewPaint();
+    if (this.isConnected && this.image) this.queuePreview();
+  });
   private readonly previewFrame = new OwnerAnimationFrameWaiter(this);
   private pendingPreview?: Promise<boolean>;
   private mounted = false;
 
+  private invalidatePreviewPaint(): void {
+    this.previewPaint = undefined;
+    this.dividerPaint = undefined;
+    this.markupInteraction.invalidateOverlayColors();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.invalidatePreviewPaint();
     // A disconnect cancels a queued redraw, so repaint the latest edit on return.
     if (this.hasUpdated) {
       if (this.image) this.queuePreview();
       else if (this.previewCanvas) this.previewCanvas.width = 0;
+    }
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+    this.previewFrame.cancel();
+    this.pendingPreview = undefined;
+    this.comparisonScratch = undefined;
+    this.invalidatePreviewPaint();
+    if (this.isConnected) {
+      this.themeWatcher.hostConnected();
+      if (this.image) this.queuePreview();
     }
   }
 
@@ -400,6 +425,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.markupDraft = undefined;
     this.pendingPreview = undefined;
     this.previewFrame.cancel();
+    this.invalidatePreviewPaint();
     super.disconnectedCallback();
   }
 
@@ -604,9 +630,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private previewMarkup(): EditorMarkup | undefined {
     const annotations = this.markupDraft ? [...this._annotations, this.markupDraft] : this._annotations;
     if (!annotations.length) return this.previewMarkupCache = undefined;
-    // Probing token colours forces style work; a gesture repaints every frame with the same theme.
-    const gesture = this.comparisonDragging || this.cropInteraction.dragging || this.markupInteraction.drawing;
-    const paint = gesture && this.previewPaint ? this.previewPaint : (this.previewPaint = this.markupPaint(true));
+    // Probing token colours forces style work; ThemeWatcher, reconnect and adoption invalidate the cache.
+    const paint = this.previewPaint ?? (this.previewPaint = this.markupPaint(true));
     const cached = this.previewMarkupCache;
     if (cached && sameEditorAnnotations(cached.annotations, annotations) && cached.paint.stroke === paint.stroke &&
       cached.paint.redact === paint.redact && cached.paint.outline === paint.outline) return cached;
@@ -855,8 +880,10 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       ${this.image ? html`<div part="controls">
         ${this.tools.length ? this.renderMarkupTools(crop || split) : nothing}
         ${split ? html`<label>${this.localize('imageComparerLabel')}
-          <input part="comparison-slider" type="range" min="0" max="100" .value=${String(this.comparisonPosition)}
-            @input=${(event: Event) => { this.comparisonPosition = (event.currentTarget as HTMLInputElement).valueAsNumber; }}></label>`
+          <input part="comparison-slider" type="range" min="0" max="100" .value=${live(String(this.comparisonPosition))}
+            @input=${(event: Event) => {
+              this.comparisonPosition = Math.round(finiteRange((event.currentTarget as HTMLInputElement).valueAsNumber, this.comparisonPosition, 0, 100));
+            }}></label>`
           : crop ? nothing : html`<div class="actions">
           <button type="button" aria-pressed=${String(this.showOriginal)} @click=${() => { this.showOriginal = true; }}>${this.localize('imageEditorBefore')}</button>
           <button type="button" aria-pressed=${String(!this.showOriginal)} @click=${() => { this.showOriginal = false; }}>${this.localize('imageEditorAfter')}</button>

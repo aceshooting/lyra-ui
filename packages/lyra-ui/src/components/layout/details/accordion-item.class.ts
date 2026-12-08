@@ -2,12 +2,14 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../internal/heading-level.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { styles } from './accordion-item.styles.js';
 import { DisclosureMotionController } from './disclosure-motion.js';
@@ -35,6 +37,11 @@ export type {
   LyraAccordionHeadingLevel,
   LyraAccordionIconPlacement,
 } from './accordion-types.js';
+
+const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
+  ['filled', 'outlined', 'filled-outlined', 'plain'],
+  'outlined'
+);
 
 /**
  * `<lr-accordion-item>` — an accessible expandable section for `<lr-accordion>`.
@@ -133,9 +140,9 @@ export class LyraAccordionItem extends LyraElement {
    *  Installed only while the host names description targets, so an undescribed item (the
    *  common case in a long accordion) stays observer-free. */
   private hostDescription?: HostDescriptionController;
+  private readonly slots = new SlotPresenceController(this);
   private _expanded = false;
 
-  @state() private hasLabel = false;
   /** True once a collapse has finished, so closed content sits behind `hidden="until-found"`. */
   @state() private settledClosed = true;
 
@@ -181,7 +188,7 @@ export class LyraAccordionItem extends LyraElement {
   iconPlacement: LyraAccordionIconPlacement = 'end';
 
   /** Visual treatment inherited non-destructively from the owning accordion. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: ACCORDION_APPEARANCE })
   appearance: LyraAccordionAppearance = 'outlined';
 
   /** Space-separated ids that describe the item; forwarded to the inner trigger button instead of the host. */
@@ -212,16 +219,44 @@ export class LyraAccordionItem extends LyraElement {
     this.hostDescription ??= new HostDescriptionController(this, () => this.button);
   }
 
+  private normalizingAppearance = false;
+
+  override attributeChangedCallback(
+    name: string,
+    old: string | null,
+    value: string | null,
+  ): void {
+    super.attributeChangedCallback(name, old, value);
+    if (name === 'appearance' && value !== null && !this.normalizingAppearance) {
+      this.normalizingAppearance = true;
+      try {
+        ACCORDION_APPEARANCE.normalizeReflected(this, 'appearance', value);
+      } finally {
+        this.normalizingAppearance = false;
+      }
+    }
+  }
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (this.normalizingAppearance) return;
+    if (args[0] === 'appearance') {
+      this.normalizingAppearance = true;
+      let normalized: LyraAccordionAppearance;
+      try {
+        normalized = ACCORDION_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
+        if (normalized !== this.appearance) this.appearance = normalized;
+      } finally {
+        this.normalizingAppearance = false;
+      }
+      if (args[1] === normalized) return;
+    }
+    super.requestUpdate(...args);
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     // `hostDescribedBy` is private, so it is not a key of the public `PropertyValues<this>`.
     if ((changed as PropertyValues).has('hostDescribedBy')) this.syncHostDescription();
-    // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
-    this.seedFirstRenderState(() => {
-      this.hasLabel = Array.from(this.children).some(
-        (child) => child.getAttribute('slot') === 'label'
-      );
-    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -311,12 +346,6 @@ export class LyraAccordionItem extends LyraElement {
     void this.transitionTo(!this.expanded, 'user');
   };
 
-  private onLabel = (event: Event): void => {
-    this.hasLabel =
-      (event.target as HTMLSlotElement).assignedElements({ flatten: true })
-        .length > 0;
-  };
-
   private heading(level: LyraResolvedHeadingLevel, button: TemplateResult): TemplateResult {
     switch (level) {
       case '1':
@@ -344,7 +373,9 @@ export class LyraAccordionItem extends LyraElement {
   };
 
   private get effectiveAppearance(): LyraAccordionAppearance {
-    return accordionItemOwnerContext(this)?.appearance ?? this.appearance;
+    return ACCORDION_APPEARANCE.normalize(
+      accordionItemOwnerContext(this)?.appearance ?? this.appearance
+    );
   }
 
   private get effectiveHeadingLevel(): LyraAccordionHeadingLevel {
@@ -358,13 +389,14 @@ export class LyraAccordionItem extends LyraElement {
   override render(): TemplateResult {
     const fallbackLabel = normalizeLabel(this.label) ?? this.localize('details');
     const hostLabel = hostAriaLabel(this);
+    const hasLabel = this.slots.hasResolved('label');
     const level = resolveHeadingLevel(this.effectiveHeadingLevel);
     const button = html`<button
       id="trigger"
       part="button"
       type="button"
       aria-label=${hostLabel ?? nothing}
-      aria-labelledby=${hostLabel === null && this.hasLabel ? 'label' : nothing}
+      aria-labelledby=${hostLabel === null && hasLabel ? 'label' : nothing}
       aria-expanded=${this.expanded ? 'true' : 'false'}
       aria-controls="panel"
       aria-disabled=${this.disabled ? 'true' : 'false'}
@@ -373,10 +405,10 @@ export class LyraAccordionItem extends LyraElement {
       @click=${this.onTrigger}
     >
       <span part="label">
-        <span id="label" aria-hidden="true" inert ?hidden=${!this.hasLabel}>
-          <slot name="label" @slotchange=${this.onLabel}></slot>
+        <span id="label" aria-hidden="true" inert ?hidden=${!hasLabel}>
+          <slot name="label"></slot>
         </span>
-        ${this.hasLabel ? '' : fallbackLabel}
+        ${hasLabel ? '' : fallbackLabel}
       </span>
       ${renderInertPresentation(
         html`<slot name="icon"><span class="default-icon"></span></slot>`,

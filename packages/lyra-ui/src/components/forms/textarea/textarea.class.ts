@@ -420,6 +420,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   private inputGeneration = 0;
   // Scheduled on the owner document's realm, like the other owned timers below.
   private readonly settledDebounce = new DebounceController<string>(0, (value) => {
+    if (!this.isConnected || isLiveDisabled(this)) return;
     this.emit('lr-input-settled', { value });
   }, () => this.ownerDocument.defaultView);
 
@@ -540,6 +541,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.settledDebounce.cancel();
     this.countAnnouncementSink.adopted();
     this.hostDescription.adopted();
   }
@@ -746,6 +748,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     relayNativeEvent(this, event);
     this.emit('lr-input', { value });
     if (generation !== this.inputGeneration) return;
+    if (!this.isConnected || isLiveDisabled(this)) {
+      this.settledDebounce.cancel();
+      return;
+    }
     if (this.isDebounced()) {
       this.settledDebounce.delayMs = this.effectiveDebounceMs;
       this.settledDebounce.push(value);

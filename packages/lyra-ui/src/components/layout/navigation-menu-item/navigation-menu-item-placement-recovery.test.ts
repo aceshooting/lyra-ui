@@ -130,3 +130,28 @@ for (const replacement of ['new placement', 'stacked layout'] as const) {
     }
   });
 }
+
+it('clears placement styles on disconnect and ignores stale top-layer release after reopen', async () => {
+  const menu = await fixture<LyraNavigationMenu>(html`<lr-navigation-menu>
+    <lr-navigation-menu-item>Products<div slot="panel"><button>Action</button></div></lr-navigation-menu-item>
+  </lr-navigation-menu>`);
+  const item = menu.querySelector<LyraNavigationMenuItem>('lr-navigation-menu-item')!;
+  const panel = item.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  item.open = true;
+  await waitUntil(() => item.open && !panel.hidden && panel.style.position !== '');
+  // Close and reopen rapidly so an earlier release cannot clear the fresh placement.
+  item.open = false;
+  await item.updateComplete;
+  item.open = true;
+  await waitUntil(() => item.open && !panel.hidden && panel.style.position !== '');
+  await nextFrame();
+  expect(item.open).to.equal(true);
+  expect(panel.hidden).to.equal(false);
+  expect(panel.style.position).to.not.equal('');
+
+  // Disconnecting while open clears inline placement styles cleanly.
+  item.remove();
+  expect(panel.style.position).to.equal('');
+  expect(panel.style.top).to.equal('');
+  expect(panel.style.left).to.equal('');
+});

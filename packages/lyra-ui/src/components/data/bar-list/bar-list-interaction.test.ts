@@ -259,3 +259,40 @@ it('keeps the selected border on a hovered selected row, including under forced 
     await resetMouse();
   }
 });
+
+it('cancels stale hint loads across mode switch or disconnect and tears down hints on document adoption', async () => {
+  // Leaving tooltip mode before updateComplete settles must not attach a tooltip controller.
+  const transient = document.createElement('lr-bar-list') as LyraBarList;
+  transient.hintMode = 'tooltip';
+  transient.items = rows;
+  document.body.append(transient);
+  await Promise.resolve();
+  transient.hintMode = 'disclosure';
+  await transient.updateComplete;
+  expect(transient.shadowRoot!.querySelector('[role="tooltip"]')).to.equal(null);
+  expect(transient.shadowRoot!.querySelector('[part="hint-trigger"]')).to.not.equal(null);
+  transient.remove();
+
+  // Adopting a connected bar-list with an open hint tooltip into another document tears down the active hint.
+  const el = await fixture<LyraBarList>(html`<lr-bar-list hint-mode="tooltip" .items=${rows}>
+    <button slot="label-a">First category</button></lr-bar-list>`);
+  await el.updateComplete;
+  const control = el.querySelector('button')!;
+  const tooltip = el.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
+  await focusByKeyboard(control);
+  await waitUntil(() => !tooltip.hidden, 'tooltip opened before adoption');
+  expect(el.querySelectorAll(':scope > span[hidden]').length).to.equal(1);
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const doc = iframe.contentDocument!;
+    doc.body.append(doc.adoptNode(el));
+    await Promise.resolve();
+    expect(tooltip.hidden).to.equal(true);
+    expect(el.querySelectorAll(':scope > span[hidden]').length).to.equal(0);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});

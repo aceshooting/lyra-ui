@@ -2,6 +2,7 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { ref } from 'lit/directives/ref.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -545,6 +546,8 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   private navigationGeneration = 0;
   private needsReconnectFrame = false;
+  private readonly frameMeta = new WeakMap<HTMLIFrameElement, { readonly generation: number; readonly signature: string }>();
+  private renderedFrameMeta: { readonly generation: number; readonly signature: string } = { generation: 0, signature: '' };
   private syncedThemeClasses = new Set<string>();
   private syncedThemeProperties = new Set<string>();
   private themeSyncState?: ThemeSyncState;
@@ -566,6 +569,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     this.leaveFocusBoundaryHub = undefined;
     this.navigationGeneration++;
     this.needsReconnectFrame = true;
+    this.pendingZoomChange = undefined;
     // Transient focus state, reset like every other open-state flag: a disconnected host is not
     // focused, and leaving this set would swallow the next genuine `focus` after a reconnect.
     this.hasEmittedFocus = false;
@@ -613,9 +617,11 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    const frame = this.iframe;
+    if (frame) this.frameMeta.set(frame, this.renderedFrameMeta);
     const zoom = this.pendingZoomChange;
     this.pendingZoomChange = undefined;
-    if (zoom !== undefined && zoom === this.zoom) this.emit('lr-zoom-change', { zoom });
+    if (this.isConnected && zoom !== undefined && zoom === this.zoom) this.emit('lr-zoom-change', { zoom });
     if (!changed.has('withThemeSync')) return;
     if (this.withThemeSync) {
       // Theme observation is armed only once sync is first wanted.
@@ -734,6 +740,38 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     } else {
       this.dispatchEvent(new EventConstructor('error', { bubbles: false, composed: false }));
     }
+  }
+
+  private onZoomOutClick = (): void => {
+    this.zoomOut();
+  };
+
+  private onZoomInClick = (): void => {
+    this.zoomIn();
+  };
+
+  private onFrameRef = (element?: Element): void => {
+    if (element && element.localName === 'iframe') {
+      this.frameMeta.set(element as HTMLIFrameElement, this.renderedFrameMeta);
+    }
+  };
+
+  private onFrameLoad = (event: Event): void => {
+    this.handleFrameEvent('load', event);
+  };
+
+  private onFrameError = (event: Event): void => {
+    this.handleFrameEvent('error', event);
+  };
+
+  private handleFrameEvent(type: 'load' | 'error', source: Event): void {
+    const frame = source.currentTarget as HTMLIFrameElement | null;
+    const meta = frame ? this.frameMeta.get(frame) : undefined;
+    if (!meta) {
+      source.stopPropagation();
+      return;
+    }
+    this.onFrameEvent(type, source, meta.generation, meta.signature);
   }
 
   private onFrameEvent(
@@ -912,14 +950,14 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
         type="button"
         aria-label=${this.localize('zoomOut')}
         ?disabled=${this.isZoomOutDisabled()}
-        @click=${() => this.zoomOut()}
+        @click=${this.onZoomOutClick}
       ><span aria-hidden="true" inert><slot name="zoom-out-icon">−</slot></span></button>
       <button
         part="zoom-in-button"
         type="button"
         aria-label=${this.localize('zoomIn')}
         ?disabled=${this.isZoomInDisabled()}
-        @click=${() => this.zoomIn()}
+        @click=${this.onZoomInClick}
       ><span aria-hidden="true" inert><slot name="zoom-in-icon">+</slot></span></button>
     </div>`;
   }
@@ -933,6 +971,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   override render(): TemplateResult {
     const generation = this.navigationGeneration;
     const navigationSignature = this.navigationSignature();
+    this.renderedFrameMeta = { generation, signature: navigationSignature };
     const inline = this.hasInlineDocument;
     const src = inline ? null : safeZoomableFrameSrc(this.src);
     const referrerPolicy = safeReferrerPolicy(this.referrerpolicy);
@@ -940,6 +979,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     const zoom = this.safeZoom;
     const allow = safeZoomableFrameAllow(this.allow);
     const frame = html`<iframe
+      ${ref(this.onFrameRef)}
       part="iframe"
       title=${label}
       src=${src ?? nothing}
@@ -953,8 +993,8 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       tabindex=${this.withoutInteraction ? '-1' : '0'}
       ?inert=${this.withoutInteraction}
       style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
-      @load=${(event: Event) => this.onFrameEvent('load', event, generation, navigationSignature)}
-      @error=${(event: Event) => this.onFrameEvent('error', event, generation, navigationSignature)}
+      @load=${this.onFrameLoad}
+      @error=${this.onFrameError}
       @focusin=${this.onFrameFocus}
       @focusout=${this.onFrameBlur}
       @pointerdown=${this.scheduleFrameFocusReconciliation}

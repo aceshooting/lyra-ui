@@ -122,7 +122,11 @@ export const styles = css`
   /* Quiet and chromatic plain text move toward body text faster than their pointer fill,
      preserving contrast. Neutral plain already uses body text. */
   :host([appearance="quiet"]),
-  :host([appearance="plain"][variant]:not([variant="neutral"])) {
+  :host([appearance="plain"][variant="brand"]),
+  :host([appearance="plain"][variant="primary"]),
+  :host([appearance="plain"][variant="success"]),
+  :host([appearance="plain"][variant="warning"]),
+  :host([appearance="plain"][variant="danger"]) {
     --_lr-button-hover-color: ${hoverFillDoubled('var(--_lr-button-resolved-color)')};
     --_lr-button-active-color: ${activeFillDoubled('var(--_lr-button-resolved-color)')};
   }
@@ -142,7 +146,10 @@ export const styles = css`
      outlined and link button and collapses the plain/quiet gap, so neutral keeps the body text
      colour. The :not([variant]) arm covers a host whose reflected attribute was removed by hand. */
   :host(:not([variant])),
-  :host([variant="neutral"]) {
+  :host([variant="neutral"]),
+  :host([variant="default"]),
+  :host([variant="text"]),
+  :host(:not([variant="brand"]):not([variant="primary"]):not([variant="success"]):not([variant="warning"]):not([variant="danger"])) {
     --_lr-button-accent: var(--lr-color-text);
   }
   /* Fully rounded ends. Retuning the private radius default rather than declaring border-radius on
@@ -259,8 +266,7 @@ export const styles = css`
     ${disabledControl}
   }
   [part~="base"]:not(:disabled, [aria-disabled="true"]) {
-    transition: background-color var(--lr-transition-fast),
-      color var(--lr-transition-fast), transform var(--lr-transition-fast);
+    transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
   }
   /* One hover and one press rule for every appearance -- what moves per tier is the mix BASE above,
      not the rule. Both out-specify each :host([appearance='...']) [part~='base'] block, so no tier

@@ -133,4 +133,36 @@ describe('lr-timeline ordered', () => {
     expect(rect.height).to.be.closeTo(40, 0.5);
     expect(rect.width).to.be.at.least(39.5);
   });
+
+  it('clears the ordinal on disconnect and re-syncs immediately when moved to another timeline', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <lr-timeline id="first" ordered start="5" aria-label="First">
+          <lr-timeline-item id="moved">Step A</lr-timeline-item>
+          <lr-timeline-item>Step B</lr-timeline-item>
+        </lr-timeline>
+        <lr-timeline id="second" ordered start="20" aria-label="Second">
+          <lr-timeline-item>Step C</lr-timeline-item>
+        </lr-timeline>
+        <lr-timeline id="plain" aria-label="Plain"></lr-timeline>
+      </div>
+    `);
+    const first = wrapper.querySelector<LyraTimeline>('#first')!;
+    const second = wrapper.querySelector<LyraTimeline>('#second')!;
+    const plain = wrapper.querySelector<LyraTimeline>('#plain')!;
+    const moved = wrapper.querySelector<LyraTimelineItem>('#moved')!;
+    await settle(first);
+    await settle(second);
+    expect(moved.shadowRoot!.querySelector('[part="marker-number"]')?.textContent?.trim()).to.equal('5');
+
+    // Moving directly into a different ordered timeline immediately syncs the new ordinal.
+    second.append(moved);
+    await moved.updateComplete;
+    expect(moved.shadowRoot!.querySelector('[part="marker-number"]')?.textContent?.trim()).to.equal('21');
+
+    // Moving into an unordered timeline clears the ordinal without leaving a stale badge.
+    plain.append(moved);
+    await moved.updateComplete;
+    expect(moved.shadowRoot!.querySelector('[part="marker-number"]') === null).to.equal(true);
+  });
 });

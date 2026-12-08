@@ -63,10 +63,13 @@ export const styles = css`
     padding-inline: var(--lr-space-xs);
   }
   @media (forced-colors: active) {
-    /* Fills are replaced by the system palette, so hover and the urgent badge draw system-colour edges. */
-    :is([part='summary'], [part='action']):hover:not(:focus-visible) {
+    /* Fills are replaced by the system palette, so hover, active and the urgent badge draw system-colour edges. */
+    :is([part='summary'], [part='action']):is(:hover, :active):not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :is([part='summary'], [part='action']):active:not(:focus-visible) {
+      outline-style: solid;
     }
     [part='row']:where([data-severity='urgent']) [part='severity'] {
       border: var(--lr-border-width-thin) solid CanvasText;

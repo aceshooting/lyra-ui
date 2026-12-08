@@ -136,7 +136,40 @@ it('keeps the selected gemstone glyph halo after moving to another document', as
     target.body.append(target.adoptNode(el));
     await el.updateComplete;
     expect(iframe.contentWindow!.getComputedStyle(glyph()!).filter).to.contain('drop-shadow');
+    // Adopting to another document and back without rendering in between still re-adopts the sheet.
+    target.adoptNode(el);
+    document.adoptNode(el);
+    document.body.append(el);
+    await el.updateComplete;
+    expect(getComputedStyle(glyph()!).filter).to.contain('drop-shadow');
   } finally {
+    el.remove();
+    iframe.remove();
+  }
+});
+
+it('drops a pending focus-reveal frame and view reference when adopted into another document', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Pick" .items=${items} value="a"></lr-swatch-picker>`);
+  const first = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+  let scrolled = 0;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function () { scrolled += 1; };
+  const target = iframe.contentDocument!;
+  try {
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    target.body.append(target.adoptNode(el));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => iframe.contentWindow!.requestAnimationFrame(() => resolve()));
+    expect(scrolled).to.equal(0);
+  } finally {
+    Element.prototype.scrollIntoView = originalScrollIntoView;
     el.remove();
     iframe.remove();
   }

@@ -180,6 +180,11 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
   private memo?: TreemapView;
   private readonly textureId = nextId('treemap-pattern');
 
+  override disconnectedCallback(): void {
+    this.memo = undefined;
+    super.disconnectedCallback();
+  }
+
   private resolveView(): TreemapView {
     const { width, height } = this.chart.plotSize;
     const labelHeight = this.labelHeight.value;
@@ -295,7 +300,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     const separator = this.localize('accessibleLabelSeparator');
     const names = rows.map(({ path }) => path.length > 1
       ? this.localize('treemapTileLabel', undefined, {
-        label: path.at(-1)!, level: path.length, parent: path.slice(0, -1).join(separator),
+        label: path.at(-1)!, level: this.formatLocaleNumber(path.length), parent: path.slice(0, -1).join(separator),
       })
       : path[0]!);
     return {

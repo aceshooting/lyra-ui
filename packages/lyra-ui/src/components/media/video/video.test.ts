@@ -112,11 +112,12 @@ function stubPlayback(media: HTMLVideoElement, initialPaused = true) {
 function installVisibilityObserver() {
   const originalObserver = window.IntersectionObserver;
   let callback!: IntersectionObserverCallback;
+  let observedTarget: Element | undefined;
   class FakeIntersectionObserver {
     constructor(next: IntersectionObserverCallback) {
       callback = next;
     }
-    observe() {}
+    observe(target: Element) { observedTarget = target; }
     unobserve() {}
     disconnect() {}
     takeRecords(): IntersectionObserverEntry[] { return []; }
@@ -128,7 +129,7 @@ function installVisibilityObserver() {
     FakeIntersectionObserver as unknown as typeof IntersectionObserver;
   return {
     emit(isIntersecting: boolean): void {
-      callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback([{ target: observedTarget!, isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
     },
     restore(): void {
       (window as unknown as { IntersectionObserver: typeof IntersectionObserver }).IntersectionObserver =
@@ -907,12 +908,14 @@ describe('lr-video public contract', () => {
     const writes: number[] = [];
     const timeDescriptor = Object.getOwnPropertyDescriptor(media, 'currentTime');
     const durationDescriptor = Object.getOwnPropertyDescriptor(media, 'duration');
+    const readyStateDescriptor = Object.getOwnPropertyDescriptor(media, 'readyState');
     Object.defineProperty(media, 'currentTime', {
       configurable: true,
       get: () => position,
       set: (value: number) => { writes.push(value); position = value; },
     });
     Object.defineProperty(media, 'duration', { configurable: true, get: () => 12 });
+    Object.defineProperty(media, 'readyState', { configurable: true, get: () => 1 });
     let events = 0;
     const onTimeupdate = () => { events += 1; };
     el.addEventListener('timeupdate', onTimeupdate);
@@ -935,6 +938,7 @@ describe('lr-video public contract', () => {
       el.removeEventListener('timeupdate', onTimeupdate);
       restoreOwnProperty(media, 'currentTime', timeDescriptor);
       restoreOwnProperty(media, 'duration', durationDescriptor);
+      restoreOwnProperty(media, 'readyState', readyStateDescriptor);
     }
   });
 
@@ -1770,14 +1774,14 @@ describe('lr-video public contract', () => {
     try {
       const el = await fixture<LyraVideo>(html`<lr-video autoplay-on-visible></lr-video>`);
       const stub = stubPlayback(nativeVideo(el), false);
-      callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback([{ target: el, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       expect(stub.playCalls).to.equal(0);
       callback(
-        [{ isIntersecting: true } as IntersectionObserverEntry, { isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el, isIntersecting: true } as IntersectionObserverEntry, { target: el, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(stub.pauseCalls).to.equal(1);
-      callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback([{ target: el, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       await aTimeout(0);
       expect(stub.playCalls).to.equal(1);
       const parent = el.parentElement!;
@@ -1918,7 +1922,7 @@ describe('lr-video public contract', () => {
       expect(frameConstructions, 'the observer is rebuilt from the owner window').to.equal(1);
       const pauseCallsBeforeStaleDelivery = playback.pauseCalls;
       mainCallback?.(
-        [{ isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'a queued source-realm delivery is ignored after adoption').to.equal(
@@ -1926,7 +1930,7 @@ describe('lr-video public contract', () => {
       );
       playback.paused = false;
       frameCallback?.(
-        [{ isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'the current owner-realm delivery still controls playback').to.equal(
@@ -2786,7 +2790,7 @@ describe('lr-video coverage gap-filling', () => {
       expect(observerCount).to.equal(1);
       const playback = stubPlayback(nativeVideo(el), false);
       callback(
-        [{ isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
       expect(playback.pauseCalls, 'visibility owns the pause').to.equal(1);
@@ -2806,7 +2810,7 @@ describe('lr-video coverage gap-filling', () => {
 
       (el as unknown as { mediaRef: (element?: Element) => void }).mediaRef(undefined);
       expect(() => callback(
-        [{ isIntersecting: false } as IntersectionObserverEntry],
+        [{ target: el, isIntersecting: false } as IntersectionObserverEntry],
         {} as IntersectionObserver,
       )).to.not.throw();
     } finally {

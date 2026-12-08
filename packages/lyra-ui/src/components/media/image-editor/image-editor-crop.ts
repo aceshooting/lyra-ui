@@ -4,6 +4,8 @@ import { clamp } from '../../../internal/numbers.js';
 import type { EditorMarkup } from './image-editor-markup.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
+import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
+import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 
 /** Fractions of the full oriented image, measured from its physical top-left corner. */
 export type { EditorCropRect } from './image-editor-pixels.js';
@@ -72,11 +74,10 @@ export class EditorCropInteraction {
   private drag?: Drag;
   private resizeObserver?: ResizeObserver;
   private previewSize?: { width: number; height: number };
-  private previousTab: string | null = null;
+  private readonly tabIndexLease = leaseTabIndex();
+  private touchActionLease?: InlineStylePropertyLease;
   private previousDescription: string | null = null;
   private appliedDescription = '';
-  private previousTouch = '';
-  private previousPriority = '';
 
   /** Whether a pointer drag of the crop is in progress. */
   get dragging(): boolean { return !!this.drag; }
@@ -85,12 +86,9 @@ export class EditorCropInteraction {
     if (this.canvas !== canvas) {
       this.disconnect();
       this.canvas = canvas;
-      this.previousTab = canvas.getAttribute('tabindex');
       this.previousDescription = canvas.getAttribute('aria-description');
-      this.previousTouch = canvas.style.getPropertyValue('touch-action');
-      this.previousPriority = canvas.style.getPropertyPriority('touch-action');
-      if (canvas.tabIndex < 0) canvas.tabIndex = 0;
-      canvas.style.setProperty('touch-action', 'none');
+      if (canvas.tabIndex < 0) this.tabIndexLease.set(canvas, 0);
+      this.touchActionLease = leaseInlineStyleProperty(canvas, 'touch-action', 'none');
       canvas.addEventListener('pointerdown', this.down);
       togglePointerGesture(canvas, true, this.pointerMove, this.up, this.cancel);
       canvas.addEventListener('keydown', this.key);
@@ -134,13 +132,13 @@ export class EditorCropInteraction {
     canvas.removeEventListener('pointerdown', this.down);
     togglePointerGesture(canvas, false, this.pointerMove, this.up, this.cancel);
     canvas.removeEventListener('keydown', this.key);
-    const restore = (key: string, value: string | null) => {
-      if (value === null) canvas.removeAttribute(key);
-      else canvas.setAttribute(key, value);
-    };
-    if (canvas.getAttribute('tabindex') === '0') restore('tabindex', this.previousTab);
-    if (canvas.getAttribute('aria-description') === this.appliedDescription) restore('aria-description', this.previousDescription);
-    if (canvas.style.touchAction === 'none') canvas.style.setProperty('touch-action', this.previousTouch, this.previousPriority);
+    this.tabIndexLease.release();
+    if (canvas.getAttribute('aria-description') === this.appliedDescription) {
+      if (this.previousDescription === null) canvas.removeAttribute('aria-description');
+      else canvas.setAttribute('aria-description', this.previousDescription);
+    }
+    this.touchActionLease?.release();
+    this.touchActionLease = undefined;
     this.canvas = undefined;
   }
 

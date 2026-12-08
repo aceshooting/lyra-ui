@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -17,4 +18,5 @@ export const styles = css`
   [part='link']:hover { text-decoration: underline; background: var(--lr-color-neutral-fill-quiet); }
   [part='link']:active { color: var(--lr-color-brand); }
   [part='link']:focus-visible { ${focusRingInset} }
+  ${forcedColorsPart('[part="link"]:where([aria-current="location"])')}
 `;

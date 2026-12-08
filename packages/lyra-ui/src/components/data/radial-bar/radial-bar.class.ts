@@ -158,7 +158,7 @@ export class LyraRadialBar extends LyraElement {
     for (const entry of entries) {
       if (entry.max === null && entry.value !== null && entry.value > 0) largest = Math.max(largest ?? 0, entry.value);
     }
-    const hostMax = positive(finiteNumber(Number(this.max), 0));
+    const hostMax = positive(finiteNumber(typeof this.max === 'number' ? this.max : Number.NaN, 0));
     return entries.map((entry, index) => {
       const max = entry.max ?? hostMax ?? largest;
       const ratio = entry.value === null || max === null || entry.value <= 0 ? 0 : Math.min(1, entry.value / max);

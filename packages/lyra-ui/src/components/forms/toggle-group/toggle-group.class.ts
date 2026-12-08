@@ -356,6 +356,10 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.description.adopted();
+    this.groupLabel?.release();
+    this.groupLabel = undefined;
+    if (this.isConnected && this.hasUpdated) this.syncGroupLabel();
+    this.runs.adopted();
   }
 
   override disconnectedCallback(): void {

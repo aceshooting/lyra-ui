@@ -3,8 +3,13 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { html, svg, nothing, type TemplateResult, type SVGTemplateResult } from 'lit';
+import {
+  installFormControlLabelSupport,
+  observeExternalLabelAssociations,
+  resolveExternalLabels,
+  resolveExternalLabelText,
+} from '../../../internal/form-control-labels.js';
+import { html, svg, nothing, type PropertyValues, type ReactiveController, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
@@ -239,11 +244,26 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   /** Error text associated with the inner checkbox; custom markup can use the `error` slot. */
   @property({ attribute: 'error-text' }) errorText = '';
   @state() private hasLabelSlot = false;
+  @state() private hasExternalLabel = false;
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly labelController = new CheckedControlLabelController(this, {
     changed: present => { this.hasLabelSlot = present; },
   });
   private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
+  private externalLabelSubscription?: ReturnType<typeof observeExternalLabelAssociations>;
+  private readonly externalLabelSync: ReactiveController = {
+    hostConnected: () => {
+      this.externalLabelSubscription?.disconnect();
+      this.externalLabelSubscription = observeExternalLabelAssociations(this, () => this.syncExternalLabel());
+      if (this.hasUpdated) this.syncExternalLabel();
+      else this.seedFirstRenderState(() => this.syncExternalLabel());
+    },
+    hostDisconnected: () => {
+      this.externalLabelSubscription?.disconnect();
+      this.externalLabelSubscription = undefined;
+      this.hasExternalLabel = false;
+    },
+  };
   // Tracked separately from `_fieldsetDisabled` -- driven by an owning
   // `<lr-checkbox-group>` propagating its own effective (explicit-or-
   // inherited) disabled state, rather than by this checkbox's own direct
@@ -349,6 +369,35 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     super.adoptedCallback();
     this.labelController.adopted();
     this.description.adopted();
+    this.externalLabelSubscription?.disconnect();
+    this.externalLabelSubscription = this.isConnected
+      ? observeExternalLabelAssociations(this, () => this.syncExternalLabel())
+      : undefined;
+    this.syncExternalLabel();
+  }
+
+  constructor() {
+    super();
+    this.addController(this.externalLabelSync);
+  }
+
+  private syncExternalLabel(): void {
+    if (!this.isConnected) {
+      this.hasExternalLabel = false;
+      return;
+    }
+    const labels = resolveExternalLabels(this);
+    this.externalLabelSubscription?.update(labels);
+    this.hasExternalLabel = resolveExternalLabelText(labels, this) !== '';
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated && this.isConnected) {
+      const labels = resolveExternalLabels(this);
+      this.externalLabelSubscription?.update(labels);
+      this.hasExternalLabel = resolveExternalLabelText(labels, this) !== '';
+    }
   }
 
   /** @internal Lets `<lr-checkbox-group>` restore all child defaults before one aggregate sync. */
@@ -486,7 +535,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
             aria-invalid=${invalid ? 'true' : 'false'}
             aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
             aria-label=${hostName ?? nothing}
-            aria-labelledby=${hostName !== null ? nothing : 'checkbox-label'}
+            aria-labelledby=${hostName !== null || this.hasExternalLabel ? nothing : 'checkbox-label'}
             aria-describedby=${describedBy || nothing}
             @keydown=${this.onKeyDown}
             @focus=${this.onFocus}

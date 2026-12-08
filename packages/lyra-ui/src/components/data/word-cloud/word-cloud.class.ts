@@ -896,7 +896,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private onSvgFocus = (event: FocusEvent): void => {
     this.ringHidden = false;
     this.focusedIndex ??= 0;
-    if (isKeyboardFocusEvent(event)) this.announce(this.order[this.focusedIndex]!);
+    const word = this.order[this.focusedIndex];
+    if (word && isKeyboardFocusEvent(event)) this.announce(word);
   };
 
   private onSvgBlur = (): void => {

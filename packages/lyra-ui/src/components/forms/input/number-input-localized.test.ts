@@ -1,5 +1,6 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-number-input.js';
@@ -172,5 +173,77 @@ describe('lr-number-input localized', () => {
     await el.updateComplete;
     expect(nativeOf(el).value).to.equal('-0,50');
     expect(new FormData(form).get('amount')).to.equal('-.50');
+  });
+
+  it('keeps :state(focused) and pending draft intact when focus moves within the number input', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-number-input lang="en" localized label="Amount">
+        <button slot="end" type="button" id="inner-action">Action</button>
+      </lr-number-input>
+      <button type="button" id="outside">Outside</button>
+    </div>`);
+    const el = wrapper.querySelector<LyraNumberInput>('lr-number-input')!;
+    const innerButton = wrapper.querySelector<HTMLButtonElement>('#inner-action')!;
+    const outsideButton = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const native = nativeOf(el);
+    const focusedOnFocusOut: boolean[] = [];
+    el.addEventListener('focusout', () => focusedOnFocusOut.push(el.matches(':state(focused)')));
+
+    await focusByKeyboard(native);
+    native.value = '1000';
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.matches(':state(focused)')).to.equal(true);
+    expect(native.value).to.equal('1000');
+
+    // Internal focusout (without native input blur->change) preserves both :state(focused) and the draft.
+    native.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: innerButton }));
+    await el.updateComplete;
+    expect(focusedOnFocusOut).to.deep.equal([true]);
+    expect(el.matches(':state(focused)')).to.equal(true);
+    expect(native.value).to.equal('1000');
+
+    // Real focus move to a slotted button inside the host keeps :state(focused) throughout focusout.
+    innerButton.focus();
+    await el.updateComplete;
+    expect(focusedOnFocusOut).to.deep.equal([true, true]);
+    expect(el.matches(':state(focused)')).to.equal(true);
+
+    // Moving focus outside clears :state(focused) and commits any pending draft.
+    native.value = '2000';
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(native.value).to.equal('2000');
+    outsideButton.focus();
+    await el.updateComplete;
+    expect(focusedOnFocusOut.at(-1)).to.equal(false);
+    expect(el.matches(':state(focused)')).to.equal(false);
+    expect(native.value).to.equal('2,000');
+  });
+
+  it('clears the localized constraint probe and rebinds keypad announcements on cross-document adoption', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    await new Promise<void>((resolve) => {
+      if (iframe.contentDocument?.readyState === 'complete') resolve();
+      else iframe.addEventListener('load', () => resolve(), { once: true });
+    });
+    const el = await fixture<LyraNumberInput>(html`<lr-number-input lang="en" localized keypad min="1" label="Amount" value="5"></lr-number-input>`);
+    expect(el.checkValidity()).to.equal(true);
+    const targetDoc = iframe.contentDocument!;
+    try {
+      targetDoc.body.append(targetDoc.adoptNode(el));
+      await el.updateComplete;
+      expect(el.checkValidity()).to.equal(true);
+      const digit = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="keypad-key"]')!;
+      digit.click();
+      await waitUntil(
+        () => Boolean(targetDoc.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent?.trim()),
+        'keypad announcement never landed in the adopted document sink',
+      );
+    } finally {
+      el.remove();
+      iframe.remove();
+    }
   });
 });

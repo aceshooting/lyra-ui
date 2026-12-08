@@ -1753,3 +1753,19 @@ describe('.strings overrides (every localize() key)', () => {
     expect(text(el, '[part="error"]')).to.equal('UNAVAILABLE-MARKER');
   });
 });
+
+it('does not throw when keyboard focus reaches the SVG with no matching ordered word', async () => {
+  const el = await fixture<LyraWordCloud>(html`<lr-word-cloud .words=${WORDS}></lr-word-cloud>`);
+  const svg = svgEl(el);
+  // Simulate an out-of-range focused index before keyboard focus reaches the SVG.
+  (el as unknown as { focusedIndex: number | null }).focusedIndex = 99;
+  const errors: ErrorEvent[] = [];
+  const onError = (event: ErrorEvent): void => { errors.push(event); };
+  window.addEventListener('error', onError);
+  try {
+    await focusByKeyboard(svg);
+    expect(errors).to.have.length(0);
+  } finally {
+    window.removeEventListener('error', onError);
+  }
+});

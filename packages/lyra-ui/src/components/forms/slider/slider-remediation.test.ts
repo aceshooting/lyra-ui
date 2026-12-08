@@ -272,16 +272,22 @@ describe('slider terminal events', () => {
     expect(events).to.deep.equal(['input', 'lr-input']);
   });
 
-  it('retains held-pointer continuation after form reset', async () => {
+  it('aborts an active pointer drag when the owning form resets', async () => {
     const form = await fixture<HTMLFormElement>(html`<form><lr-slider name="amount" value="20" style="inline-size: 300px"></lr-slider></form>`);
     const slider = form.querySelector('lr-slider')!;
     stubCapture(slider);
     pointer(slider, 'pointerdown', 0.7);
+    expect(slider.value).to.be.greaterThan(20);
+    expect(slider.matches(':state(dragging)')).to.equal(true);
+    const afterReset = recordEvents(slider);
     form.reset();
+    await slider.updateComplete;
     expect(slider.value).to.equal(20);
+    expect(slider.matches(':state(dragging)')).to.equal(false);
     pointer(slider, 'pointermove', 0.9);
-    expect(slider.value).to.be.greaterThan(70);
     pointer(slider, 'pointerup', 0.9);
+    expect(slider.value).to.equal(20);
+    expect(afterReset).to.deep.equal([]);
   });
 
   it('keeps the native first-legend exception interactive', async () => {
@@ -482,6 +488,46 @@ describe('slider edge cases', () => {
       await waitUntil(() => getComputedStyle(handle).borderTopColor === highlight, 'hovered handle border');
     } finally {
       await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('paints track, indicator, thumb, and tooltip with system colors under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const wrapper = await fixture<HTMLElement>(html`<div style="padding: 40px">
+        <div id="CanvasText" style="forced-color-adjust: none; background-color: CanvasText; border-color: CanvasText"></div>
+        <div id="Highlight" style="forced-color-adjust: none; background-color: Highlight"></div>
+        <div id="Canvas" style="forced-color-adjust: none; background-color: Canvas"></div>
+        <div id="ButtonText" style="forced-color-adjust: none; background-color: ButtonText"></div>
+        <div id="GrayText" style="forced-color-adjust: none; background-color: GrayText"></div>
+        <lr-slider value="40" with-tooltip aria-label="Level" style="--lr-transition-interactive: none"></lr-slider>
+      </div>`);
+      const slider = wrapper.querySelector<LyraSlider>('lr-slider')!;
+      const system = (id: string) => getComputedStyle(wrapper.querySelector(`#${id}`)!).backgroundColor;
+      const track = slider.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!;
+      const indicator = slider.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!;
+      const handle = thumb(slider);
+      const tooltip = slider.shadowRoot!.querySelector<HTMLElement>('[part~="tooltip"]')!;
+      expect(getComputedStyle(track).backgroundColor).to.equal(system('CanvasText'));
+      expect(getComputedStyle(indicator).backgroundColor).to.equal(system('Highlight'));
+      expect(getComputedStyle(handle).backgroundColor).to.equal(system('Canvas'));
+      expect(getComputedStyle(handle).borderTopColor).to.equal(system('ButtonText'));
+      expect(getComputedStyle(tooltip).borderTopStyle).to.equal('solid');
+      expect(getComputedStyle(tooltip).borderTopColor).to.equal(system('CanvasText'));
+
+      slider.disabled = true;
+      await slider.updateComplete;
+      expect(getComputedStyle(indicator).backgroundColor).to.equal(system('GrayText'));
+      expect(getComputedStyle(handle).borderTopColor).to.equal(system('GrayText'));
+    } finally {
       await setForcedColors('none');
     }
   });

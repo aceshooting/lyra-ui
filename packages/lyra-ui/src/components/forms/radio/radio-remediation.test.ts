@@ -458,3 +458,42 @@ it('drops the toolbar below the options, under the field column, with label-plac
   const filter = group.querySelector('button')!.getBoundingClientRect();
   expect(Math.abs(filter.left - radios.left)).to.be.lessThan(1);
 });
+
+it('re-arms membership observation and button run measurement after cross-document adoption', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  const group = await fixture<LyraRadioGroup>(`<lr-radio-group label="Plan" orientation="horizontal" style="--lr-radio-group-option-gap: 0">
+    <lr-radio-button value="a">A</lr-radio-button>
+    <lr-radio-button value="b">B</lr-radio-button>
+  </lr-radio-group>`);
+  await settle(group);
+  const targetDoc = iframe.contentDocument!;
+  try {
+    targetDoc.body.append(targetDoc.adoptNode(group));
+    await settle(group);
+    // Exercise the connected adoption branch directly so membership observation and runs must re-arm.
+    group.adoptedCallback();
+    const added = document.createElement('lr-radio-button') as LyraRadio;
+    added.value = 'c';
+    added.textContent = 'C';
+    group.append(targetDoc.adoptNode(added));
+    await added.updateComplete;
+    await waitUntil(
+      () => part(added, 'base').getAttribute('data-run') === 'end',
+      'newly appended radio button never joined the adopted group run',
+    );
+    const [first, second] = [...group.querySelectorAll<LyraRadio>('lr-radio-button')];
+    expect([
+      part(first!, 'base').getAttribute('data-run'),
+      part(second!, 'base').getAttribute('data-run'),
+      part(added, 'base').getAttribute('data-run'),
+    ]).to.deep.equal(['start', 'middle', 'end']);
+  } finally {
+    group.remove();
+    iframe.remove();
+  }
+});

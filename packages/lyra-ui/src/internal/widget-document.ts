@@ -364,7 +364,14 @@ function capResolvedString(
 
 /** The binding path, read exactly once, or `undefined` for a value that is not a binding. */
 function bindingPath(value: unknown): string | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, '$bind')
+  ) {
+    return undefined;
+  }
   const path: unknown = (value as LyraWidgetBinding).$bind;
   return typeof path === 'string' ? path : undefined;
 }
@@ -377,7 +384,12 @@ function resolveValue(
   if (path === undefined) return { value };
   const resolved = readWidgetPointer(ctx.bindingState, path);
   return {
-    value: resolved === undefined ? (value as LyraWidgetBinding).fallback : resolved,
+    value:
+      resolved === undefined
+        ? Object.hasOwn(value as object, 'fallback')
+          ? (value as LyraWidgetBinding).fallback
+          : undefined
+        : resolved,
     path,
   };
 }
@@ -405,6 +417,28 @@ function consumeNodeBudget(snapshot: SnapshotContext): boolean {
   return true;
 }
 
+function snapshotBindingValue(value: unknown): unknown {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, '$bind')
+  ) {
+    return value;
+  }
+  const path: unknown = Reflect.get(value, '$bind');
+  if (typeof path !== 'string') return value;
+  if (!Object.hasOwn(value, 'fallback')) {
+    return Object.freeze({ $bind: path });
+  }
+  const fallback: unknown = Reflect.get(value, 'fallback');
+  return Object.freeze({
+    $bind: path,
+    fallback:
+      typeof fallback === 'string' ? truncateWidgetString(fallback) : fallback,
+  });
+}
+
 function snapshotProps(
   input: object,
   type: string,
@@ -423,7 +457,7 @@ function snapshotProps(
     }
     visited++;
     if (!Object.hasOwn(input, key)) continue;
-    out[key] = (input as Record<string, unknown>)[key];
+    out[key] = snapshotBindingValue((input as Record<string, unknown>)[key]);
   }
   return out;
 }

@@ -191,3 +191,141 @@ it('rings the focused canvas and keeps disabled toolbar buttons inert to pointer
     await setForcedColors('none');
   }
 });
+
+it('clamps and rounds comparison slider input while keeping its rendered value synchronized', async () => {
+  const el = await ready(html`<lr-image-editor comparison="split" .src=${photo()}></lr-image-editor>`);
+  const slider = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="comparison-slider"]')!;
+  slider.value = '63';
+  slider.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(slider.value).to.equal('63');
+
+  Object.defineProperty(slider, 'valueAsNumber', { configurable: true, get: () => 142.4 });
+  slider.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(slider.value).to.equal('100');
+
+  Object.defineProperty(slider, 'valueAsNumber', { configurable: true, get: () => Number.NaN });
+  slider.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(slider.value).to.equal('100');
+  Reflect.deleteProperty(slider, 'valueAsNumber');
+});
+
+it('preserves later author touch-action, cursor and tabindex writes when editor interactions release', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <canvas style="inline-size:200px;block-size:120px"></canvas>
+    <lr-image-editor comparison="split" tools="pen" .src=${photo(40, 20)}></lr-image-editor>
+  </div>`);
+  const canvas = wrapper.querySelector('canvas')!;
+  const el = wrapper.querySelector<LyraImageEditor>('lr-image-editor')!;
+  el.previewCanvas = canvas;
+  await waitUntil(() => canvas.width === 40);
+
+  // Split comparison leases touch-action; an external write during the lease survives release.
+  expect(canvas.style.getPropertyValue('touch-action')).to.equal('none');
+  canvas.style.setProperty('touch-action', 'pan-x');
+  await Promise.resolve();
+  expect(canvas.style.getPropertyValue('touch-action')).to.equal('none');
+  el.comparison = 'buttons';
+  await el.updateComplete;
+  expect(canvas.style.getPropertyValue('touch-action')).to.equal('pan-x');
+
+  // Crop interaction leases tabindex and touch-action without clobbering later author writes.
+  el.cropBox = true;
+  await el.updateComplete;
+  expect(canvas.tabIndex).to.equal(0);
+  canvas.setAttribute('tabindex', '3');
+  canvas.style.setProperty('touch-action', 'manipulation');
+  await Promise.resolve();
+  el.cropBox = false;
+  await el.updateComplete;
+  expect(canvas.getAttribute('tabindex')).to.equal('3');
+  expect(canvas.style.getPropertyValue('touch-action')).to.equal('manipulation');
+
+  // Markup interaction leases cursor, touch-action and tabindex and restores later author writes.
+  canvas.removeAttribute('tabindex');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+  await el.updateComplete;
+  expect(canvas.tabIndex).to.equal(0);
+  canvas.setAttribute('tabindex', '4');
+  canvas.style.setProperty('cursor', 'grab');
+  canvas.style.setProperty('touch-action', 'pan-y');
+  await Promise.resolve();
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+  await el.updateComplete;
+  expect(canvas.getAttribute('tabindex')).to.equal('4');
+  expect(canvas.style.getPropertyValue('cursor')).to.equal('grab');
+  expect(canvas.style.getPropertyValue('touch-action')).to.equal('pan-y');
+});
+
+it('caches preview paint across slider redraws and invalidates on theme change and adoption', async () => {
+  const el = await ready(html`<lr-image-editor tools="rect" .src=${photo(40, 20)}
+    style="--lr-image-editor-markup-color: rgb(255, 0, 255)"></lr-image-editor>`);
+  el.annotations = [{ tool: 'rect', points: [[4, 4], [36, 16]] }];
+  await el.updateComplete;
+  await nextFrame();
+
+  const originalComputed = window.getComputedStyle;
+  let markupProbes = 0;
+  window.getComputedStyle = function (target: Element, pseudo?: string | null) {
+    if (target.closest('.markup-scope') !== null) markupProbes += 1;
+    return originalComputed.call(window, target, pseudo);
+  };
+  try {
+    const exposure = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="exposure"]')!;
+    for (const value of ['10', '20', '30']) {
+      exposure.value = value;
+      exposure.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      await nextFrame();
+    }
+    expect(markupProbes, 'slider redraws reuse cached previewPaint').to.equal(0);
+
+    el.style.setProperty('--lr-image-editor-markup-color', 'rgb(0, 255, 0)');
+    await waitUntil(() => markupProbes > 0, 'theme mutation invalidates previewPaint');
+  } finally {
+    window.getComputedStyle = originalComputed;
+  }
+
+  // Keyboard overlay colours are also cached across repeated marker moves in one focus session.
+  const rect = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-tool="rect"]')!;
+  rect.click();
+  await el.updateComplete;
+  const canvas = el.shadowRoot!.querySelector('canvas')!;
+  await focusByKeyboard(canvas);
+  await nextFrame();
+  let canvasProbes = 0;
+  window.getComputedStyle = function (target: Element, pseudo?: string | null) {
+    if (target === canvas || target.closest('canvas') === canvas) canvasProbes += 1;
+    return originalComputed.call(window, target, pseudo);
+  };
+  try {
+    for (let step = 0; step < 3; step += 1) {
+      await sendKeys({ press: 'ArrowRight' });
+      await nextFrame();
+    }
+    expect(canvasProbes, 'repeated marker moves reuse cached overlay stroke colours').to.equal(0);
+    el.style.setProperty('--lr-color-on-strong-overlay', 'rgb(240, 240, 240)');
+    await waitUntil(() => canvasProbes > 0, 'theme mutation invalidates overlay stroke colours');
+  } finally {
+    window.getComputedStyle = originalComputed;
+  }
+
+  // Adoption clears the old-document comparison scratch and queues a fresh preview in the new document.
+  el.comparison = 'split';
+  await el.updateComplete;
+  await nextFrame();
+  const state = el as unknown as { comparisonScratch?: HTMLCanvasElement; previewPaint?: unknown };
+  const initialScratch = state.comparisonScratch;
+  expect(initialScratch !== undefined).to.equal(true);
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  try {
+    iframe.contentDocument!.body.append(iframe.contentDocument!.adoptNode(el));
+    expect(state.comparisonScratch === undefined || state.comparisonScratch?.ownerDocument === iframe.contentDocument).to.equal(true);
+    await waitUntil(() => state.comparisonScratch?.ownerDocument === iframe.contentDocument, 'scratch canvas recreated in adopted document');
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});

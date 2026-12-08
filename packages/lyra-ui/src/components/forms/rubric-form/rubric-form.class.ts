@@ -978,7 +978,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private commentBaseline?: RubricValue;
 
   private setFieldValue(key: string, val: number | string | string[], committed = true): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     const previousValue = this.value;
     const baseline = this.commentBaseline ?? previousValue;
     this.setLiveValue({ ...this._value, [key]: val }, true);
@@ -990,7 +990,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   private onValueCommit = (event: Event): void => {
     event.stopPropagation();
-    if (!this.effectiveDisabled) {
+    if (!isLiveDisabled(this)) {
       const value = this.value;
       const detail = Object.freeze({ value, previousValue: this.commentBaseline ?? value });
       this.commentBaseline = undefined;
@@ -1008,7 +1008,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   private submit(): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (!this.reportValidity()) return;
     this.emit('lr-submit',
       Object.freeze({ value: cloneRubricValue(this._value), itemId: this.itemId })
@@ -1016,7 +1016,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   private skip(): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     this.emit('lr-skip', { itemId: this.itemId });
   }
 

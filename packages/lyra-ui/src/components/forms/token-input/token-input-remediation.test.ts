@@ -373,4 +373,68 @@ describe('token input limits, windowing and inert surfaces', () => {
       await setForcedColors('none');
     }
   });
+
+  it('ignores blur and stops draft commits once disconnected', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input></lr-token-input>`);
+    const input = draft(field);
+    const events: string[] = [];
+    for (const name of ['lr-create', 'lr-token-add-request', 'lr-input', 'lr-change', 'blur']) {
+      field.addEventListener(name, () => events.push(name));
+    }
+    field.remove();
+    field.inputValue = 'unsaved';
+    input.dispatchEvent(new FocusEvent('blur'));
+    press(input, 'Enter');
+    expect(field.value).to.deep.equal([]);
+    expect(events).to.deep.equal([]);
+
+    const multi = await fixture<LyraTokenInput>(html`<lr-token-input></lr-token-input>`);
+    const multiEvents: string[] = [];
+    multi.addEventListener('lr-create', () => {
+      multiEvents.push('lr-create');
+      multi.remove();
+    });
+    multi.addEventListener('lr-token-add-request', () => multiEvents.push('lr-token-add-request'));
+    const multiInput = draft(multi);
+    multiInput.value = 'one, two';
+    multiInput.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    press(multiInput, 'Enter');
+    expect(multiEvents).to.deep.equal(['lr-create']);
+    expect(multi.value).to.deep.equal([]);
+  });
+
+  it('keeps the default 200-token cap for fractional maxTokensVisible values strictly between 0 and 1', async () => {
+    const tokens = Array.from({ length: 250 }, (_, index) => `t${index}`);
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input .value=${tokens}></lr-token-input>`);
+    const mounted = () => field.shadowRoot!.querySelectorAll('[part~="token"]').length;
+    field.maxTokensVisible = 0.5;
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([200, 200]);
+    field.setAttribute('max-tokens-visible', '0.9');
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([200, 200]);
+    field.maxTokensVisible = 0;
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([0, 250]);
+  });
+
+  it('keeps token elements stable during draft typing and updates indices on reused nodes after removal', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['Alpha', 'Bravo', 'Charlie']}></lr-token-input>`);
+    const initialNodes = [...field.shadowRoot!.querySelectorAll('[part~="token"]')];
+    const input = draft(field);
+    input.value = 'typing';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await field.updateComplete;
+    const afterTyping = [...field.shadowRoot!.querySelectorAll('[part~="token"]')];
+    expect(afterTyping.every((node, index) => node === initialNodes[index])).to.equal(true);
+
+    field.shadowRoot!.querySelector<HTMLButtonElement>('[part~="remove"]')!.click();
+    await field.updateComplete;
+    expect(field.value).to.deep.equal(['Bravo', 'Charlie']);
+    const reusedFirst = field.shadowRoot!.querySelector<HTMLElement>('[part~="token"]')!;
+    expect(reusedFirst === initialNodes[1]).to.equal(true);
+    reusedFirst.querySelector<HTMLButtonElement>('[part~="remove"]')!.click();
+    await field.updateComplete;
+    expect(field.value).to.deep.equal(['Charlie']);
+  });
 });

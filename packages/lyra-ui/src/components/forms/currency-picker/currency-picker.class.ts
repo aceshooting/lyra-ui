@@ -127,6 +127,9 @@ export class LyraCurrencyPicker extends LyraCatalogPickerBase {
   protected override get pickerLabel(): string { return this.localize('currencyPickerLabel'); }
   protected override normalizeValue(value: unknown): string { return normalizeCurrencyValue(value); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveCurrencyPresentation(this.entries, this.effectiveLocale); }
+  protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
+    return resolveCurrencyPresentation([entry], this.effectiveLocale)[0];
+  }
   protected override optionDisplay(row: SelectionCatalogRow): { label: string; sub: string } {
     // The code is the option label already: a name or symbol that fell back to it (a custom code)
     // repeats nothing new, nor does a symbol equal to the name.

@@ -107,27 +107,34 @@ function interior(polygon: Polygon): [number, number, number] | undefined {
     low = Math.min(low, p[1]);
     high = Math.max(high, p[1]);
   }
-  const levels = [...new Set(polygon.rings.flatMap(ring => ring.map(p => p[1])))].sort((a, b) => a - b);
-  let best = 0;
-  let point: [number, number, number] | undefined;
-  for (const fraction of [0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0625, 0.9375]) {
-    let y = low + fraction * (high - low);
-    // At a vertex an even-odd interval can coincide with a horizontal boundary.
-    const level = levels.indexOf(y);
-    if (level >= 0) {
-      const above = levels[level + 1];
-      if (above === undefined) continue;
-      y += (above - y) / 2;
-      if (!(y > levels[level]! && y < above)) continue;
-    }
+  const collectCuts = (scanY: number, rejectVertex: boolean): number[] | undefined => {
     const cuts: number[] = [];
     for (const ring of polygon.rings) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i]!;
+        if (rejectVertex && a[1] === scanY) return undefined;
         const b = ring[(i + 1) % ring.length]!;
-        if ((a[1] > y) === (b[1] > y)) continue;
-        cuts.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+        if ((a[1] > scanY) === (b[1] > scanY)) continue;
+        cuts.push(a[0] + (scanY - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
       }
+    }
+    return cuts;
+  };
+  let levels: number[] | undefined;
+  let best = 0;
+  let point: [number, number, number] | undefined;
+  for (const fraction of [0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0625, 0.9375]) {
+    let y = low + fraction * (high - low);
+    let cuts = collectCuts(y, true);
+    if (!cuts) {
+      // At a vertex an even-odd interval can coincide with a horizontal boundary.
+      levels ??= [...new Set(polygon.rings.flatMap(ring => ring.map(p => p[1])))].sort((a, b) => a - b);
+      const level = levels.indexOf(y);
+      const above = level >= 0 ? levels[level + 1] : undefined;
+      if (above === undefined) continue;
+      y += (above - y) / 2;
+      if (!(y > levels[level]! && y < above)) continue;
+      cuts = collectCuts(y, false)!;
     }
     cuts.sort((a, b) => a - b);
     for (let i = 1; i < cuts.length; i += 2) {
@@ -201,18 +208,30 @@ export function projectChoropleth(
   };
 }
 
+/** Fitted SVG paths and label anchors, independent of the active color palette. */
+export interface ChoroplethGeometryFit {
+  readonly regions: readonly Omit<ChoroplethMark, 'position'>[];
+  /** True when decoded regions exist but no polygon has area or the projected bounds are degenerate. */
+  readonly invalid: boolean;
+  /** Decoded regions left out of the plot because none of their polygons has drawable area. */
+  readonly omitted: readonly ChoroplethRegion[];
+  /** Finite numeric extent across fitted regions, or `null` when all values are missing. */
+  readonly extent: readonly [number, number] | null;
+}
+
 /** Fit projected polygons into SVG coordinates with one scale for both projected axes. */
-export function fitChoropleth(
-  projected: ChoroplethProjection, width = 1, height = 1,
-  palette: LyraChoroplethPalette = 'sequential',
-): ChoroplethLayoutResult {
-  const result: ChoroplethLayoutResult = { regions: [], invalid: false, omitted: [], domain: null, stops: [] };
-  if (finiteNumber(width, 0) <= 0 || finiteNumber(height, 0) <= 0) return result;
-  result.omitted = [...projected.omitted];
+export function fitChoroplethGeometry(
+  projected: ChoroplethProjection,
+  width = 1,
+  height = 1,
+): ChoroplethGeometryFit {
+  if (finiteNumber(width, 0) <= 0 || finiteNumber(height, 0) <= 0) {
+    return { regions: [], invalid: false, omitted: [], extent: null };
+  }
+  const omitted = [...projected.omitted];
   const { entries, bounds } = projected;
   if (!bounds) {
-    result.invalid = projected.invalid;
-    return result;
+    return { regions: [], invalid: projected.invalid, omitted, extent: null };
   }
   const { minX, minY, dx, dy } = bounds;
   const ratio = dx / dy;
@@ -220,30 +239,58 @@ export function fitChoropleth(
   const h = Math.min(height, width / ratio);
   const px = (x: number) => (width - w) / 2 + (x - minX) / dx * w;
   const py = (y: number) => (height - h) / 2 + (y - minY) / dy * h;
-  const values = entries.map(e => e.region.value).filter((v): v is number => v !== null && Number.isFinite(v));
-  const extentValues = minMax(values);
-  if (extentValues) {
-    const [low, high] = extentValues;
-    const extent = Math.max(Math.abs(low), Math.abs(high));
-    const [min, max]: [number, number] = palette === 'diverging' ? [extent ? -extent : 0, extent] : [low, high];
-    result.domain = [min, max];
-    result.stops = min === max ? [{ offset: 0.5, value: min }] : [
-      { offset: 0, value: min },
-      { offset: 0.5, value: finiteMidpoint(min, max) },
-      { offset: 1, value: max },
-    ];
-  }
+  const values: number[] = [];
+  const regions: Omit<ChoroplethMark, 'position'>[] = [];
   for (const { region, polygons: parts, label } of entries) {
     const path = parts.flatMap(p => p.rings.map(ring =>
       ring.map(([x, y], i) => `${i ? 'L' : 'M'}${px(x)},${py(y)}`).join('') + 'Z'
     )).join('');
     const value = region.value !== null && Number.isFinite(region.value) ? region.value : null;
-    const position = value !== null && result.domain ? finiteRatio(value, result.domain[0], result.domain[1], 0.5) : null;
-    result.regions.push({ id: region.id, label: region.label, value, position, path,
+    if (value !== null) values.push(value);
+    regions.push({
+      id: region.id,
+      label: region.label,
+      value,
+      path,
       labelWidth: label ? label[2] / dx * w : 0,
-      labelX: label ? px(label[0]) : null, labelY: label ? py(label[1]) : null });
+      labelX: label ? px(label[0]) : null,
+      labelY: label ? py(label[1]) : null,
+    });
   }
-  return result;
+  return { regions, invalid: false, omitted, extent: minMax(values) ?? null };
+}
+
+/** Map fitted regions and legend stops onto a sequential or diverging color scale. */
+export function colorChoropleth(
+  fitted: ChoroplethGeometryFit,
+  palette: LyraChoroplethPalette = 'sequential',
+): ChoroplethLayoutResult {
+  let domain: readonly [number, number] | null = null;
+  let stops: { offset: number; value: number }[] = [];
+  if (fitted.extent) {
+    const [low, high] = fitted.extent;
+    const extent = Math.max(Math.abs(low), Math.abs(high));
+    const [min, max]: [number, number] = palette === 'diverging' ? [extent ? -extent : 0, extent] : [low, high];
+    domain = [min, max];
+    stops = min === max ? [{ offset: 0.5, value: min }] : [
+      { offset: 0, value: min },
+      { offset: 0.5, value: finiteMidpoint(min, max) },
+      { offset: 1, value: max },
+    ];
+  }
+  const regions: ChoroplethMark[] = fitted.regions.map(region => ({
+    ...region,
+    position: region.value !== null && domain ? finiteRatio(region.value, domain[0], domain[1], 0.5) : null,
+  }));
+  return { regions, invalid: fitted.invalid, omitted: [...fitted.omitted], domain, stops };
+}
+
+/** Fit projected polygons into SVG coordinates with one scale for both projected axes. */
+export function fitChoropleth(
+  projected: ChoroplethProjection, width = 1, height = 1,
+  palette: LyraChoroplethPalette = 'sequential',
+): ChoroplethLayoutResult {
+  return colorChoropleth(fitChoroplethGeometry(projected, width, height), palette);
 }
 
 /** Project and fit in one step. */

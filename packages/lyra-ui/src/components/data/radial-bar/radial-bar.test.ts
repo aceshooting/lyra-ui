@@ -170,4 +170,21 @@ describe('<lr-radial-bar>', () => {
     expect(part(el, 'legend')!.hasAttribute('aria-label')).to.equal(false);
     expect(getComputedStyle(el).minInlineSize).to.equal('0px');
   });
+
+  it('ignores non-number max assignments safely without throwing and falls back to the largest segment', async () => {
+    const el = await fixture<LyraRadialBar>(
+      html`<lr-radial-bar .segments=${[{ label: 'Alpha', value: 40 }, { label: 'Beta', value: 80 }]}></lr-radial-bar>`,
+    );
+    const throwingObject = {
+      valueOf() {
+        throw new Error('must not coerce');
+      },
+    };
+    for (const invalid of [Symbol('max'), throwingObject, '200', true]) {
+      Reflect.set(el, 'max', invalid);
+      await el.updateComplete;
+      expect(text(parts(el, 'legend-item')[0])).to.equal('Alpha: 40 of 80');
+      expect(text(parts(el, 'legend-item')[1])).to.equal('Beta: 80 of 80');
+    }
+  });
 });

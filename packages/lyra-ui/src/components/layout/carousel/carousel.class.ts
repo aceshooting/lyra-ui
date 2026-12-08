@@ -213,6 +213,21 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
+    this.stopAutoplay();
+    this.visibilityDocument?.removeEventListener(
+      'visibilitychange',
+      this.onVisibilityChange
+    );
+    if (this.isConnected) {
+      this.visibilityDocument = this.ownerDocument;
+      this.visibilityDocument.addEventListener(
+        'visibilitychange',
+        this.onVisibilityChange
+      );
+      this.restartAutoplay();
+    } else {
+      this.visibilityDocument = undefined;
+    }
   }
 
   static override get observedAttributes(): string[] {
@@ -1053,6 +1068,10 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const interval = finiteDuration(this.autoplayInterval, 3000, 1000);
     this.timerWindow = view;
     this.timer = view.setInterval(() => {
+      if (!this.isConnected || this.ownerDocument !== doc) {
+        this.stopAutoplay();
+        return;
+      }
       if (this.loop || this.currentSlide < this.maxStartIndex())
         this.changeTo(
           this.currentSlide + this.moveSize(),

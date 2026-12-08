@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-file-tree.js';
 import type { LyraFileTree, FileTreeNode } from './file-tree.class.js';
 import type { LyraHierarchySource, LyraHierarchyQuery } from '../../../data-sources.js';
@@ -240,4 +241,52 @@ it('revokes pending controlled reconciliation when a newer source replaces it', 
   await el.updateComplete;
   expect(staleSelections).to.equal(0);
   expect(currentSelections).to.equal(1);
+});
+
+it('does not suppress later programmatic selection after re-clicking an already selected source row', async () => {
+  const provider = source(3);
+  const project = provider.project;
+  const selectKeys: string[] = [];
+  provider.project = async request => {
+    if (request.action.type === 'select') selectKeys.push(request.action.key);
+    return project(request);
+  };
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree .selectedPath=${'n0'} .treeSource=${provider}></lr-file-tree>`);
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part~="source-row"]')));
+  await waitUntil(() => selectKeys.length === 1);
+  // Click the already-selected row n0.
+  el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="n0"]')!.click();
+  await waitUntil(() => selectKeys.length === 2);
+  await el.updateComplete;
+  // A subsequent programmatic change to n1 (and back to n0) must still reconcile into the provider.
+  el.selectedPath = 'n1';
+  await waitUntil(() => selectKeys.length === 3);
+  el.selectedPath = 'n0';
+  await waitUntil(() => selectKeys.length === 4);
+  expect(selectKeys).to.deep.equal(['n0', 'n0', 'n1', 'n0']);
+});
+
+it('rebinds its source announcer to the target document when adopted into another frame', async () => {
+  const provider = source(2);
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree .treeSource=${provider}></lr-file-tree>`);
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part~="source-row"]')));
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const targetDoc = iframe.contentDocument!;
+    targetDoc.body.append(targetDoc.adoptNode(el));
+    await el.updateComplete;
+    // Trigger a source failure after adoption so sourceAnnouncer announces into the adopted document.
+    const failing = source(1);
+    failing.project = async () => { throw new Error('boom'); };
+    el.treeSource = failing;
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="source-error"]')));
+    await waitUntil(
+      () => sinkTexts('polite', targetDoc).length > 0 || sinkTexts('assertive', targetDoc).length > 0,
+      'announcement should land in the adopted document sink',
+    );
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
 });

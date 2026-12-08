@@ -2930,7 +2930,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const sourceNode = this.nodeOf(nodeId);
     if (!sourceNode || sourceNode.disabled) return;
     const startPt = this.handlePoint(this.resolvedNode(sourceNode), 'output', handleId);
-    this.connectState = {
+    const state = {
       pointerId,
       sourceId: nodeId,
       sourceHandle: handleId,
@@ -2938,9 +2938,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       rect: this.measureViewport() ?? null,
       rtl: isRtl(this),
     };
+    this.connectState = state;
     this.connecting = true;
     this.announcer.announce(this.localize('flowConnectStarted', undefined, { label: this.nodeAccessibleText(sourceNode) }));
     void this.updateComplete.then(() => {
+      if (this.connectState !== state || !this.isConnected) return;
       this.connectionLineEl = (this.renderRoot.querySelector('[part="connection-line"]') as SVGPathElement) ?? undefined;
       this.connectionLineEl?.setAttribute('d', this.edgePathD(startPt, this.connectContentPoint(clientX, clientY)));
     });
@@ -3025,6 +3027,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.connectInvalidNodeId = null;
     }
     this.connectState = undefined;
+    this.connectionLineEl = undefined;
     this.connecting = false;
     this.stopConnectListeners?.();
     this.stopConnectListeners = undefined;

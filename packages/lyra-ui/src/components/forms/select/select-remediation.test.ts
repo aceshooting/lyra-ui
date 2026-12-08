@@ -213,3 +213,78 @@ it('restores the declared size and appearance when their attributes are removed'
   expect(el.size).to.equal('m');
   expect(el.appearance).to.equal('outlined');
 });
+
+it('blocks option selection, tag removal, clear, and clear focus return under synchronous fieldset disablement', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-select label="Choice" multiple clearable with-unknown-option open>
+    <lr-option value="a">Alpha</lr-option>
+    <lr-option value="b">Bravo</lr-option>
+  </lr-select></fieldset>`);
+  const el = fieldset.querySelector<LyraSelect>('lr-select')!;
+  el.value = ['a', 'unknown'];
+  await settle(el);
+  const events: string[] = [];
+  for (const name of ['lr-change-request', 'lr-change', 'lr-clear', 'lr-activate']) {
+    el.addEventListener(name, () => events.push(name));
+  }
+  const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+  const removeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="tag__remove-button"]')!;
+  const optionRows = rows(el);
+  const bravoRow = optionRows.find(row => row.dataset['value'] === 'b')!;
+  const unknownRow = optionRows.find(row => row.dataset['value'] === 'unknown')!;
+
+  fieldset.disabled = true;
+  bravoRow.click();
+  unknownRow.click();
+  removeButton.click();
+  clearButton.click();
+  expect(el.value).to.deep.equal(['a', 'unknown']);
+  expect(events).to.deep.equal([]);
+
+  // Disabling the fieldset inside lr-clear prevents clear() from returning focus to the trigger.
+  fieldset.disabled = false;
+  await settle(el);
+  clearButton.focus();
+  el.addEventListener('lr-clear', () => { fieldset.disabled = true; }, { once: true });
+  clearButton.click();
+  expect(el.value).to.deep.equal([]);
+  expect(el.shadowRoot!.activeElement === trigger(el)).to.equal(false);
+});
+
+it('drops queued option refresh after disconnect and resets listbox rendered/positioned state on disconnect and adoption', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Choice" open>
+    <lr-option value="a">Alpha</lr-option>
+    <lr-option value="b">Bravo</lr-option>
+  </lr-select>`);
+  await settle(el);
+  const option = el.querySelector<LyraOption>('lr-option')!;
+  const listbox = () => el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+  expect(rows(el).length).to.equal(2);
+  expect(listbox().hasAttribute('data-positioned')).to.equal(true);
+
+  option.label = 'Updated Alpha';
+  el.remove();
+  await aTimeout(0);
+  await el.updateComplete;
+  expect(rows(el).length).to.equal(0);
+  expect(listbox().hasAttribute('data-positioned')).to.equal(false);
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  try {
+    document.body.append(el);
+    el.open = true;
+    await settle(el);
+    expect(listbox().hasAttribute('data-positioned')).to.equal(true);
+    const targetDoc = iframe.contentDocument!;
+    targetDoc.adoptNode(el);
+    await el.updateComplete;
+    expect(listbox().hasAttribute('data-positioned')).to.equal(false);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});

@@ -1,5 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-period-picker.js';
 import type { LyraPeriodPicker } from './period-picker.class.js';
 
@@ -44,5 +47,67 @@ describe('<lr-period-picker> dialog placement and paint', () => {
     const el = await mount();
     const popup = await openPopup(el);
     expect(getComputedStyle(popup).transform).to.equal('none');
+  });
+
+  it('paints pressed granularities with Highlight under forced colors across hover and active', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const wrapper = await fixture<HTMLDivElement>(html`<div>
+        <span id="Highlight" style="forced-color-adjust: none; background-color: Highlight; color: HighlightText"></span>
+        <lr-period-picker value="month:2026-11" today="2026-12-01" locale="en-GB" style="--lr-transition-interactive: none"></lr-period-picker>
+      </div>`);
+      const el = wrapper.querySelector<LyraPeriodPicker>('lr-period-picker')!;
+      await openPopup(el);
+      const probe = getComputedStyle(wrapper.querySelector('#Highlight')!);
+      const pressed = part(el, 'granularity-pressed');
+      expect(getComputedStyle(pressed).backgroundColor).to.equal(probe.backgroundColor);
+      expect(getComputedStyle(pressed).color).to.equal(probe.color);
+      await resetMouse();
+      await hoverUntilMatched(pressed, 'pressed granularity never matched hover');
+      await settlePointer();
+      expect(getComputedStyle(pressed).backgroundColor).to.equal(probe.backgroundColor);
+      await sendMouse({ type: 'down' });
+      await settlePointer();
+      expect(getComputedStyle(pressed).backgroundColor).to.equal(probe.backgroundColor);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('closes the open dialog and rebinds step announcements on cross-document adoption', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    await new Promise<void>((resolve) => {
+      if (iframe.contentDocument?.readyState === 'complete') resolve();
+      else iframe.addEventListener('load', () => resolve(), { once: true });
+    });
+    const el = await mount();
+    await openPopup(el);
+    expect(el.matches(':state(open)')).to.equal(true);
+    el.setAttribute('open', '');
+    const targetDoc = iframe.contentDocument!;
+    try {
+      targetDoc.body.append(targetDoc.adoptNode(el));
+      await el.updateComplete;
+      expect(el.matches(':state(open)')).to.equal(false);
+      expect(el.hasAttribute('open')).to.equal(false);
+      expect(el.shadowRoot!.querySelectorAll('[part~="popup"]').length).to.equal(0);
+      expect(el.step(1)).to.equal(true);
+      await waitUntil(
+        () => Boolean(targetDoc.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent?.trim()),
+        'step announcement never reached the adopted document sink',
+      );
+    } finally {
+      el.remove();
+      iframe.remove();
+    }
   });
 });

@@ -286,4 +286,44 @@ describe('MapAnchorAvoidance', () => {
       expect(survives(() => { expect(mergeSafeAreas(revoked as never, { blockStart: 2 }) === revoked).to.equal(true); }), 'an unreadable authored area fails closed unchanged').to.equal(true);
     } finally { avoidance.disconnect(); outside.remove(); }
   });
+
+  it('caps obstacle lists at 32 entries and tolerates missing or throwing observers', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="position:relative;width:240px;height:120px"></div>`);
+    const mapBox = document.createElement('div');
+    mapBox.style.cssText = 'position:absolute;inset:0';
+    wrapper.append(mapBox);
+    const obstacles = Array.from({ length: 40 }, (_, index) => {
+      const node = document.createElement('div');
+      node.style.cssText = index < 32
+        ? 'position:absolute;top:0;left:0;width:240px;height:10px'
+        : 'position:absolute;top:0;left:0;width:240px;height:80px';
+      wrapper.append(node);
+      return node;
+    });
+    const avoidance = new MapAnchorAvoidance({ element: mapBox, direction: () => 'ltr', changed: () => undefined });
+    const origResize = window.ResizeObserver;
+    const origMutation = window.MutationObserver;
+    try {
+      avoidance.observe(obstacles);
+      expect(avoidance.area?.blockStart, 'entries past the 32-item cap are ignored').to.equal(10);
+
+      (window as unknown as { ResizeObserver: unknown }).ResizeObserver = undefined;
+      (window as unknown as { MutationObserver: unknown }).MutationObserver = undefined;
+      expect(() => avoidance.observe([obstacles[0]!])).to.not.throw();
+      expect(avoidance.area?.blockStart).to.equal(10);
+
+      class ThrowingObserver {
+        observe(): void { throw new Error('observer rejected'); }
+        disconnect(): void {}
+      }
+      (window as unknown as { ResizeObserver: unknown }).ResizeObserver = ThrowingObserver;
+      (window as unknown as { MutationObserver: unknown }).MutationObserver = ThrowingObserver;
+      expect(() => avoidance.observe([obstacles[0]!])).to.not.throw();
+      expect(avoidance.area?.blockStart).to.equal(10);
+    } finally {
+      avoidance.disconnect();
+      window.ResizeObserver = origResize;
+      window.MutationObserver = origMutation;
+    }
+  });
 });

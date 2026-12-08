@@ -668,13 +668,27 @@ it('keeps nested time-field and caption-select events inside the picker', async 
   const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" with-time caption-layout="dropdown"
     value="2026-07-10/2026-07-12"></lr-date-picker>`);
   await settle(el);
-  const types = ['input', 'change', 'lr-input', 'lr-clear', 'lr-invalid', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+  const types = ['input', 'change', 'lr-input', 'lr-clear', 'lr-invalid', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'focus', 'blur'];
   const leaked: string[] = [];
   for (const type of types) el.addEventListener(type, () => leaked.push(type));
   const time = el.shadowRoot!.querySelector<HTMLElement>('[part="start-time"]')!;
   for (const type of types) time.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
   el.shadowRoot!.querySelector('[part="month-select"]')!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   expect(leaked).to.deep.equal([]);
+});
+
+it('adopts page announcements cleanly when moved into another document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-07-10"></lr-date-picker>`);
+  await settle(el);
+  const doc = frame.contentDocument!;
+  doc.body.append(el);
+  await settle(el);
+  const nextButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next"]')!;
+  nextButton.click();
+  await settle(el);
+  expect(el.ownerDocument === doc).to.equal(true);
+  expect(doc.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').to.not.equal('');
 });
 
 it('keeps dropdown caption availability scans off the hover path and inside a pending maximum range', async () => {

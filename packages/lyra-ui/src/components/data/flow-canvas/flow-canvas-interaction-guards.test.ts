@@ -293,6 +293,31 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
     viewportEl.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: empty }));
     expect(adds.count).to.equal(0);
   });
+
+  it('ignores a stale connect gesture updateComplete callback after early cancellation and clears connectionLineEl', async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas connectable style="width:400px;height:300px" .nodes=${pair}></lr-flow-canvas>
+    `);
+    const output = addHandle(canvas, 'a', 'output', 'out');
+    // Start a connect gesture and cancel it BEFORE updateComplete resolves.
+    output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 91, clientX: 10, clientY: 10, bubbles: true, composed: true }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 91, bubbles: true, composed: true }));
+    await canvas.updateComplete;
+    expect(canvas.shadowRoot!.querySelector('[part="connection-line"]')).to.equal(null);
+    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl).to.equal(undefined);
+
+    // Start a fresh gesture right after an aborted one before updateComplete settles: the second gesture owns the line.
+    output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 92, clientX: 20, clientY: 20, bubbles: true, composed: true }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 92, bubbles: true, composed: true }));
+    output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 93, clientX: 50, clientY: 60, bubbles: true, composed: true }));
+    await canvas.updateComplete;
+    const line = canvas.shadowRoot!.querySelector<SVGPathElement>('[part="connection-line"]');
+    expect(line).to.not.equal(null);
+    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl === line).to.equal(true);
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 93, bubbles: true, composed: true }));
+    await canvas.updateComplete;
+    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl).to.equal(undefined);
+  });
 });
 
 describe('lr-flow-canvas rendering boundaries', () => {

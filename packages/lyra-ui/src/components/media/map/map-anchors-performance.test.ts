@@ -188,6 +188,59 @@ describe('map anchor placement subscription lifetime', () => {
     } finally { fixtureCleanup(); observers.restore(); }
   });
 
+  it('removes slot-anchor wrapper listeners on dispose and caches arrow height across camera move frames', async () => {
+    const { map, engine } = await mountMap(element => {
+      const action = document.createElement('button'); action.slot = 'anchor'; action.textContent = 'Slot action';
+      element.append(action); element.anchorLngLat = [0, 0];
+    });
+    const slotPanel = map.shadowRoot!.querySelector<HTMLElement>('[part="anchor"]')!;
+    await waitUntil(() => !slotPanel.hidden && slotPanel.style.left !== '' && getComputedStyle(slotPanel).visibility !== 'hidden');
+    const slotController = (map as unknown as { anchorController?: { listening: boolean; dispose(): void } }).anchorController!;
+    expect(slotController.listening).to.equal(true);
+
+    const anchor = addAnchor(map);
+    anchor.arrow = true;
+    await placed(anchor); await settle();
+    const arrow = base(anchor).querySelector<HTMLElement>('[part~="arrow"]')!;
+    const childEntry = (map as unknown as {
+      childAnchors: { entries: Map<Element, { controller: { sync(): void } }> };
+    }).childAnchors.entries.get(anchor)!;
+    const origSync = childEntry.controller.sync.bind(childEntry.controller);
+    let inSync = false;
+    childEntry.controller.sync = () => {
+      inSync = true;
+      try { origSync(); } finally { inSync = false; }
+    };
+    const origComputed = window.getComputedStyle;
+    let arrowStyleReads = 0;
+    window.getComputedStyle = function (target: Element, pseudo?: string | null) {
+      if (inSync && target === arrow && !pseudo) arrowStyleReads += 1;
+      return origComputed.call(window, target, pseudo);
+    };
+    try {
+      for (let frame = 0; frame < 6; frame += 1) {
+        const left = base(anchor).style.left;
+        engine.center = { lng: frame % 2 === 0 ? 0.5 : -0.5, lat: 0 };
+        engine.fire('move');
+        await waitUntil(() => base(anchor).style.left !== left, 'anchor follows camera');
+      }
+      expect(arrowStyleReads, 'camera move frames reuse the cached arrow height').to.equal(0);
+    } finally {
+      window.getComputedStyle = origComputed;
+      childEntry.controller.sync = origSync;
+    }
+
+    const removed: string[] = [];
+    const remove = slotPanel.removeEventListener.bind(slotPanel);
+    slotPanel.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
+      if (type === 'pointerdown' || type === 'focusout') removed.push(type);
+      return remove(type, listener, options);
+    };
+    slotController.dispose();
+    expect(slotController.listening).to.equal(false);
+    expect(removed.sort()).to.deep.equal(['focusout', 'pointerdown']);
+  });
+
   for (const kind of ['child', 'slot'] as const) {
     it(`recovers the ${kind} anchor on the next camera move after a current placement computation fails`, async () => {
       const observers = observeSubscriptions();

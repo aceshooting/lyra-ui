@@ -1488,10 +1488,19 @@ describe('managed popup overlay lifecycle', () => {
     try {
       const frameDocument = frame.contentDocument!;
       frameDocument.adoptNode(el);
+      expect(el.hasAttribute('open'), 'disconnect/adoption removes open attribute synchronously').to.be.false;
       await el.updateComplete;
       expect(el.ownerDocument === frameDocument).to.be.true;
       expect(el.open, 'adoption closes rather than leaving a half-open popup').to.be.false;
       expect(oldHandle?.isActive(), 'the original document no longer owns an overlay entry').to.be.false;
+
+      // Adopting an already-detached element that has open set also closes and strips the open attribute.
+      el.open = true;
+      el.setAttribute('open', '');
+      document.adoptNode(el);
+      expect(el.open, 'adopting a detached open picker closes it').to.be.false;
+      expect(el.hasAttribute('open'), 'adopting a detached open picker removes its open attribute').to.be.false;
+      frameDocument.adoptNode(el);
 
       frameDocument.body.append(el);
       await el.updateComplete;

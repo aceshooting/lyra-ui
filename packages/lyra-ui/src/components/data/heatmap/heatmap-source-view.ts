@@ -10,6 +10,7 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { sqrtStep } from './heatmap-scale.js';
 import { MAX_HEATMAP_CELLS } from './heatmap-limits.js';
 import { HeatmapMatrixSourceController, type MatrixExactRecord } from './heatmap-matrix-source-controller.js';
+export { HeatmapMatrixSourceController } from './heatmap-matrix-source-controller.js';
 import type { LyraHeatmapMatrixReducer, LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapTile } from './heatmap-matrix-source.js';
 import type { HeatmapData, HeatmapSelectedCell, HeatmapSelectionSource, MatrixCellPos, CalendarCellPos } from './heatmap-model.js';
 import { FALLBACK_FOCUS_RING_COLOR, FALLBACK_NO_DATA_FILL, FALLBACK_SELECTED_COLOR, MAX_CANVAS_DIMENSION, RAMP_STEPS, ignoresGridKey } from './heatmap-config.js';
@@ -72,10 +73,12 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   sourceSelectedCellsInput: unknown;
   sourceSelectedCellsEpoch: number;
   sourceWidth: number;
+  readonly tooltipSize: Readonly<{ inline: number; block: number }>;
+  measureTooltip(): void;
 }
 
 /** Matrix-source mode: provider-backed tiles, exact cell windows and their interaction. The
- *  heatmap imports this module statically and drives it only while a `matrixSource` is assigned. */
+ *  heatmap imports this module dynamically when a `matrixSource` is assigned. */
   /** The source-mode share of the heatmap's `willUpdate()`. */
 export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, isMounting: boolean): void {
   const controller = h.matrixController!;
@@ -128,6 +131,9 @@ export function sourceUpdated(h: HeatmapSourceHost): void {
   if (h.accessibleCells && controller.viewport && !controller.error) {
     const cursor = controller.cursor;
     void controller.ensureWindow(cursor?.row ?? controller.viewport.rowStart, cursor?.col ?? controller.viewport.columnStart);
+  }
+  if (h.sourceTooltip) {
+    h.scheduleAfterUpdate(() => h.measureTooltip(), 'heatmap-tooltip-metrics');
   }
 }
 
@@ -393,6 +399,24 @@ export function paintSource(h: HeatmapSourceHost): void {
   h.drawDirty = false;
   h.canvasHasContent = true;
 }
+function sourceTooltipAnchor(
+  h: HeatmapSourceHost,
+  tip: { readonly x: number; readonly y: number },
+): { style: Record<string, string>; below: boolean } {
+  const frame = h.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+  if (!frame) return { style: { left: `${tip.x}px`, top: `${tip.y}px` }, below: false };
+  const canvas = h.shadowRoot?.querySelector<HTMLCanvasElement>('[part="canvas"]');
+  const { inline, block } = h.tooltipSize;
+  const windowEnd = frame.clientWidth;
+  const windowTop = canvas ? canvas.offsetTop : 0;
+  const windowBottom = frame.clientHeight;
+  const below = tip.y - block < windowTop && tip.y + block <= windowBottom;
+  const clamped = Math.max(inline / 2, Math.min(tip.x, windowEnd - inline / 2));
+  return {
+    style: { left: `${clamped}px`, top: `${tip.y}px` },
+    below,
+  };
+}
 export function renderSource(h: HeatmapSourceHost): TemplateResult {
   const controller = h.matrixController!, viewport = controller.viewport;
   const number = (value: number) => getNumberFormat(h.effectiveLocale).format(value);
@@ -430,6 +454,7 @@ export function renderSource(h: HeatmapSourceHost): TemplateResult {
   const authoredName = normalizeLabel(h.getAttribute('aria-label')) ?? normalizeLabel(h.label);
   const description = normalizeLabel(h.description);
   const describedBy = description ? 'source-help description' : 'source-help';
+  const tooltipAnchor = h.sourceTooltip ? sourceTooltipAnchor(h, h.sourceTooltip) : null;
   return html`<div part="base" aria-busy=${String(controller.loading)} @focusin=${() => { if (!h.sourceRestoringFocus) h.sourceFocusVersion++; }}>
     <p part="source-summary">${summary} ${completeSummary}</p>
     <p id="source-help">${h.localize('heatmapSourceKeyboardHelp')}</p>
@@ -439,9 +464,7 @@ export function renderSource(h: HeatmapSourceHost): TemplateResult {
     <canvas part="canvas" data-source-entry tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
       aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary} aria-describedby=${describedBy}
       @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}></canvas>
-    ${h.sourceTooltip ? html`<div part="tooltip" dir=${h.effectiveDirection} style=${styleMap({
-      left: `${h.sourceTooltip.x}px`, top: `${h.sourceTooltip.y}px`,
-    })}>${sourceRangeLabel(h, h.sourceTooltip.tile)}</div>` : nothing}
+    ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, h.sourceTooltip.tile)}</div>` : nothing}
     ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel} aria-describedby=${description ? 'description' : nothing}
       aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>
       ${[...rows].map(([row, rowCells]) => html`<div role="row" aria-rowindex=${row + 1}>${rowCells.map(cell => html`<div role="gridcell" aria-colindex=${cell.col + 1} aria-selected=${String(h.multiple ? h.sourceSelectedKeys.has(`${cell.row}:${cell.col}`) : h.selectedCell?.row === cell.row && h.selectedCell.col === cell.col)}><button part="cell" data-source-row=${cell.row} data-source-col=${cell.col}

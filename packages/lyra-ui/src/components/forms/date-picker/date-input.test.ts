@@ -1576,6 +1576,7 @@ describe("lr-date-input cross-document and reconnect listener guards", () => {
     const priv = el as unknown as {
       cleanupFn?: () => void;
       overlayHandle?: { deactivate: (opts: { restoreFocus: boolean }) => void };
+      visibilityListener?: () => void;
       visibilityListenerDocument?: Document;
       popupController: { pointer: { document?: Document } };
       adoptedCallback(): void;
@@ -1591,6 +1592,7 @@ describe("lr-date-input cross-document and reconnect listener guards", () => {
       "pointer listener bound"
     ).to.equal(true);
 
+    const previousVisibilityListener = priv.visibilityListener;
     let deactivated = false;
     priv.overlayHandle!.deactivate = () => {
       deactivated = true;
@@ -1602,12 +1604,20 @@ describe("lr-date-input cross-document and reconnect listener guards", () => {
     expect(priv.cleanupFn, "positioning cleanup cleared").to.equal(undefined);
     expect(priv.overlayHandle, "overlay handle cleared").to.equal(undefined);
     expect(
-      priv.visibilityListenerDocument === undefined,
-      "visibility listener unbound"
+      priv.visibilityListener !== previousVisibilityListener &&
+        priv.visibilityListenerDocument === document,
+      "connected adoption replaces the visibility listener on the current document"
     ).to.equal(true);
     expect(
       priv.popupController.pointer.document === undefined,
       "pointer listener unbound"
+    ).to.equal(true);
+
+    el.remove();
+    priv.adoptedCallback();
+    expect(
+      priv.visibilityListenerDocument === undefined,
+      "detached adoption leaves the visibility listener unbound"
     ).to.equal(true);
   });
 });
@@ -2228,5 +2238,35 @@ describe('lr-date-input value assignment and accessor hardening', () => {
     el.ownerDocument.dispatchEvent(new Event('visibilitychange'));
     await el.updateComplete;
     expect(priv.validityRevision).to.equal(before + 1);
+  });
+
+  it('deactivates any prior overlay handle before replacing it and rebinds observers across document adoption', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input open></lr-date-input>`);
+    await el.updateComplete;
+    const priv = el as unknown as {
+      overlayHandle?: { deactivate: (opts: { restoreFocus: boolean }) => void };
+      daySlotObserver?: MutationObserver;
+      visibilityListenerDocument?: Document;
+      adoptedCallback(): void;
+      updated(changed: Map<string, unknown>): void;
+    };
+    let deactivated = 0;
+    const originalDeactivate = priv.overlayHandle!.deactivate.bind(priv.overlayHandle);
+    priv.overlayHandle!.deactivate = (opts) => {
+      deactivated += 1;
+      originalDeactivate(opts);
+    };
+    priv.updated(new Map([['open', false]]));
+    expect(deactivated, 'previous overlay handle deactivated before overwrite').to.equal(1);
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    doc.body.append(el);
+    await el.updateComplete;
+    expect(priv.visibilityListenerDocument === doc, 'visibility listener bound to adopted document').to.equal(true);
+    expect(priv.daySlotObserver, 'day slot observer rebound in adopted document').to.exist;
+    const prevObserver = priv.daySlotObserver;
+    el.remove();
+    expect(priv.daySlotObserver).to.equal(undefined);
+    expect(prevObserver).to.exist;
   });
 });

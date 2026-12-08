@@ -514,6 +514,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       // A detected code the catalog lacks resolves through the documented country fallback.
       const old = this.country;
       this.explicitCountry = normalizeCountry(parsed.country);
+      this.reconcileCountryCatalog();
       this.requestUpdate('country', old);
     }
     this.parsedCountry = this.country;

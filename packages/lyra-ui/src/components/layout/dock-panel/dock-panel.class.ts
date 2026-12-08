@@ -270,7 +270,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     super.connectedCallback();
     this.renderBounds = undefined;
     this.renderSizePx = undefined;
-    this.applyHostSize();
+    if (this.hasUpdated) this.applyHostSize();
     this.armContainerResizeObserver();
   }
 
@@ -286,6 +286,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.pendingRailFocus = false;
     this.endDrag();
     this.releaseHostTabIndex();
     this.containerResizeObserver?.disconnect();
@@ -294,6 +295,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.pendingRailFocus = false;
     this.renderBounds = undefined;
     this.renderSizePx = undefined;
     this.endDrag();
@@ -539,7 +541,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     const nextExtent = `${Math.round(clamped)}px`;
     if (this.extent !== nextExtent) this.extent = nextExtent;
     this.applyHostSize(bounds);
-    this.renderSizePx = this.currentSizePx();
+    this.renderSizePx = Math.round(clamped);
   }
 
   /** Computes the clamped extent a raw pixel size would resolve to, without applying it --

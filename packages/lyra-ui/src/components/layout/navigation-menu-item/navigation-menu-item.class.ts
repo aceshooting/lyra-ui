@@ -202,6 +202,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   private liveOpen = false;
   private placement?: DeferredOperationHandle;
   private placementKey = '';
+  private placementGeneration = 0;
   /** Whether the last placement forced the top layer, so turning it off demotes. */
   private placedTopLayer?: boolean;
   private overlayHandle?: OverlayHandle;
@@ -320,6 +321,13 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     this.removeEventListener('keydown', this.onHostKeyDown);
     this.cancelMorph();
     this.stopPlacement();
+    const panel = this.panelElement;
+    if (panel) {
+      this.clearPlacementStyles(panel);
+      this.releasePanelTopLayer(panel);
+    } else {
+      this.placedTopLayer = false;
+    }
     this.releaseOverlay(false);
     this.cancelHideAnimation();
     this.closing = false;
@@ -510,12 +518,8 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
         // Crossing from the floating bar into the collapsed flow layout keeps this same panel
         // open and visible, so it never settles through [hidden]: release a top-layer promotion
         // explicitly or the panel would stay out of flow instead of rendering below its trigger.
-        if (visible && panel.hasAttribute('data-lr-top-layer')) {
-          void loadAnchoredOverlayRuntime().then(
-            (runtime) => runtime.releaseTopLayer?.(panel),
-            () => undefined,
-          );
-        }
+        if (visible) this.releasePanelTopLayer(panel);
+        else this.placedTopLayer = false;
       }
       if (visible) {
         this.pendingShow = false;
@@ -575,10 +579,24 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   }
 
   private stopPlacement(): void {
+    this.placementGeneration += 1;
     const handle = this.placement;
     this.placement = undefined;
     this.placementKey = '';
     handle?.();
+  }
+
+  private releasePanelTopLayer(panel: HTMLElement): void {
+    this.placedTopLayer = false;
+    if (!panel.hasAttribute('data-lr-top-layer')) return;
+    const generation = this.placementGeneration;
+    void loadAnchoredOverlayRuntime().then(
+      (runtime) => {
+        if (generation !== this.placementGeneration) return;
+        runtime.releaseTopLayer?.(panel);
+      },
+      () => undefined,
+    );
   }
 
   private releaseOverlay(restoreFocus: boolean): void {

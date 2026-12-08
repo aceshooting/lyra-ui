@@ -120,3 +120,58 @@ it('contains the hidden table in the figure and wraps long names at 320px', asyn
   await map.updateComplete;
   expect(root.querySelector('table')!.getBoundingClientRect().width).to.be.at.most(320);
 });
+
+it('memoizes row and layout projection across unrelated updates and clears it on disconnect', async () => {
+  let calls = 0;
+  const formatter = (value: number) => {
+    calls += 1;
+    return `${value}k`;
+  };
+  const regions = [{ code: 'FR', value: 12 }, { code: 'DE', value: 8 }];
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map label="Orders" .regions=${regions} .valueFormatter=${formatter}
+    .strings=${{ chartTableName: 'Name', chartTableValue: 'Value', chartValueLabel: '{label}: {value}', map: 'Map', noData: 'None' }}></lr-tile-map>`);
+  const initialCalls = calls;
+  expect(initialCalls).to.be.greaterThan(0);
+
+  map.label = 'Updated orders';
+  map.valueLabel = 'Volume';
+  map.withDataTable = true;
+  await map.updateComplete;
+  expect(calls, 'non-projection properties reuse cached projection').to.equal(initialCalls);
+
+  map.locale = 'de';
+  await map.updateComplete;
+  expect(calls, 'changing locale recomputes projection').to.be.greaterThan(initialCalls);
+
+  const beforeDisconnect = calls;
+  const parent = map.parentNode!;
+  map.remove();
+  parent.append(map);
+  map.requestUpdate();
+  await map.updateComplete;
+  expect(calls, 'disconnecting clears the memoized projection').to.be.greaterThan(beforeDisconnect);
+});
+
+it('renders subtle cell rules and keeps narrow 320px tables free of horizontal overflow', async () => {
+  const longName = 'VeryLongUnbreakableRegionIdentifierWithoutSpaces1234567890';
+  const longHeading = 'SuperLongUnbreakableValueHeadingIdentifier1234567890';
+  const wrapper = await fixture<HTMLElement>(html`<div style="inline-size: 320px">
+    <lr-tile-map
+      with-data-table
+      label="NarrowTableOverflowProtectionCheckWithoutAnySpacesAtAll"
+      value-label=${longHeading}
+      .regions=${[{ code: 'FR', value: 987654321, label: longName }]}
+      .valueFormatter=${(v: number) => `SuperLongUnbreakableFormattedValue_${v}_Units`}
+    ></lr-tile-map>
+  </div>`);
+  const map = wrapper.querySelector<LyraTileMap>('lr-tile-map')!;
+  await map.updateComplete;
+  const root = map.shadowRoot!;
+  const th = root.querySelector<HTMLElement>('tbody th')!;
+  const td = root.querySelector<HTMLElement>('tbody td')!;
+  expect(getComputedStyle(th).borderBottomStyle).to.equal('solid');
+  expect(parseFloat(getComputedStyle(th).borderBottomWidth)).to.be.greaterThan(0);
+  expect(getComputedStyle(td).overflowWrap).to.equal('anywhere');
+  expect(root.querySelector('table')!.getBoundingClientRect().width).to.be.at.most(320);
+  expect(wrapper.scrollWidth).to.be.at.most(320);
+});

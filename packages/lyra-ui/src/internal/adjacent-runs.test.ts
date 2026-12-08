@@ -1,5 +1,5 @@
-import { expect } from '@open-wc/testing';
-import { measureAdjacentRuns } from './adjacent-runs.js';
+import { expect, waitUntil } from '@open-wc/testing';
+import { AdjacentRunScheduler, measureAdjacentRuns } from './adjacent-runs.js';
 
 // Pure geometry: every rect is stubbed, so these cases never depend on layout, fonts or engine
 // rounding. Each item is a detached element whose getBoundingClientRect() returns a fixed box.
@@ -92,5 +92,67 @@ describe('measureAdjacentRuns()', () => {
     });
     expect(positions).to.deep.equal(['start', 'end', 'standalone', 'standalone']);
     expect(calls.every((index) => index >= 0 && index < items.length)).to.equal(true);
+  });
+});
+
+describe('AdjacentRunScheduler', () => {
+  it('cancels a scheduled frame on the scheduling window in dispose() and re-observes on adopted()', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    await new Promise<void>((resolve) => {
+      if (iframe.contentDocument?.readyState === 'complete') resolve();
+      else iframe.addEventListener('load', () => resolve(), { once: true });
+    });
+    const host = document.createElement('div');
+    const child = document.createElement('span');
+    host.append(child);
+    document.body.append(host);
+    const frameDoc = iframe.contentDocument!;
+    const frameWin = iframe.contentWindow!;
+    const canceled: number[] = [];
+    const originalCancel = window.cancelAnimationFrame;
+    const originalRaf = window.requestAnimationFrame;
+    let nextId = 9001;
+    let frameMeasures = 0;
+    window.requestAnimationFrame = () => nextId++;
+    window.cancelAnimationFrame = (id: number) => {
+      canceled.push(id);
+    };
+    const scheduler = new AdjacentRunScheduler(host, () => {
+      if (host.ownerDocument === frameDoc) frameMeasures += 1;
+    });
+    try {
+      scheduler.observe([child]);
+      scheduler.schedule();
+      // Adopt into the iframe document while the previous window's frame is still pending.
+      frameDoc.body.append(frameDoc.adoptNode(host));
+      scheduler.adopted();
+      expect(canceled).to.deep.equal([9001]);
+      await waitUntil(() => frameMeasures >= 1, 'adopted scheduler never measured on the destination window');
+
+      // Schedule on the iframe window, move back to the main document, and dispose() cancels on the iframe window.
+      const frameCanceled: number[] = [];
+      const origFrameRaf = frameWin.requestAnimationFrame;
+      const origFrameCancel = frameWin.cancelAnimationFrame;
+      frameWin.requestAnimationFrame = () => 777;
+      frameWin.cancelAnimationFrame = (id: number) => {
+        frameCanceled.push(id);
+      };
+      try {
+        scheduler.schedule();
+        document.body.append(document.adoptNode(host));
+        scheduler.dispose();
+        expect(frameCanceled).to.deep.equal([777]);
+      } finally {
+        frameWin.requestAnimationFrame = origFrameRaf;
+        frameWin.cancelAnimationFrame = origFrameCancel;
+      }
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      window.cancelAnimationFrame = originalCancel;
+      scheduler.dispose();
+      host.remove();
+      iframe.remove();
+    }
   });
 });

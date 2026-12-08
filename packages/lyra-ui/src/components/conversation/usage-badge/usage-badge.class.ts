@@ -234,6 +234,7 @@ export class LyraUsageBadge extends LyraElement {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.closeTooltipLifecycle();
     this.detailsTextObserver.adopted();
   }
 

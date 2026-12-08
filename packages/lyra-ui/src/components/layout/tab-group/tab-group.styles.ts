@@ -147,6 +147,7 @@ export const styles = css`
   }
   [part="overflow-item"] {
     display: block;
+    box-sizing: border-box;
     inline-size: 100%;
     text-align: start;
     overflow-wrap: anywhere;

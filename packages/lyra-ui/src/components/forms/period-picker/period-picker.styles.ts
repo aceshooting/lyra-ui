@@ -223,7 +223,9 @@ export const styles = css`
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled) {
       outline: var(--lr-border-width-thin) dashed Highlight;
     }
-    [part~='granularity-pressed'] {
+    [part~='granularity-pressed'],
+    [part~='granularity'][part~='granularity-pressed']:is(:hover, :active) {
+      forced-color-adjust: none;
       color: HighlightText;
       background: Highlight;
     }

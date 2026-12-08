@@ -338,14 +338,15 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   private upgradeGeneration = 0;
 
   /** Re-syncs once the item definition is available, when a direct item has not upgraded yet. */
-  private awaitItemUpgrade(): void {
-    if (this.itemUpgradePending) return;
+  private awaitItemUpgrade(directItems: readonly LyraReorderItem[]): void {
+    if (this.itemUpgradePending || directItems.length === this.children.length) return;
     const itemTag = tag('reorder-item');
     // The server host has no document, and no upgrades to wait for either.
     const registry = (this as Partial<Element>).ownerDocument?.defaultView?.customElements;
     if (!registry) return;
+    const upgraded = new Set<Element>(directItems);
     const waiting = [...this.children].filter((element) => element.localName === itemTag &&
-      typeof (element as Partial<LyraReorderItem>)[reorderOwnerUpdate] !== 'function' &&
+      !upgraded.has(element) &&
       !this.awaitedItems.has(element));
     if (waiting.length === 0) return;
     for (const element of waiting) this.awaitedItems.add(element);
@@ -388,9 +389,12 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     });
   }
 
+  private inWillUpdate = false;
+  private syncedInWillUpdate = false;
+
   private syncBoundaryState(): void {
-    this.awaitItemUpgrade();
     const directItems = this.directItemElements;
+    this.awaitItemUpgrade(directItems);
     const items = this.validItems(directItems);
     const indexOf = new Map(items.map((item, index) => [item, index]));
     const firstUnlocked = items.findIndex((item) => !item.locked);
@@ -421,7 +425,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     });
     this.stateItems = nextStateItems;
     this.boundarySnapshot = directItems.map(item => [item, item.value, item.locked] as const);
-    this.requestUpdate();
+    if (this.inWillUpdate) this.syncedInWillUpdate = true;
+    else this.requestUpdate();
   }
 
   private onSlotChange = (): void => {
@@ -508,25 +513,34 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
-    // own commit path can never complete (uncontrolled moves never populate it, controlled moves
-    // populate a fresh one of their own): drop it rather than leave the list permanently busy.
-    if (changed.has('controlled')) this.pendingReconciliation = null;
-    const windowChanged =
-      changed.has('hasPrevious') ||
-      changed.has('hasNext') ||
-      changed.has('windowStart') ||
-      changed.has('totalCount') ||
-      changed.has('controlled');
-    if (windowChanged) {
-      if (this.pendingMove?.phase === 'held' && !this.pendingMembershipIsCurrent()) {
-        this.revertPendingMove();
+    this.inWillUpdate = true;
+    this.syncedInWillUpdate = false;
+    try {
+      // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
+      // own commit path can never complete (uncontrolled moves never populate it, controlled moves
+      // populate a fresh one of their own): drop it rather than leave the list permanently busy.
+      if (changed.has('controlled')) this.pendingReconciliation = null;
+      const windowChanged =
+        changed.has('hasPrevious') ||
+        changed.has('hasNext') ||
+        changed.has('windowStart') ||
+        changed.has('totalCount') ||
+        changed.has('controlled');
+      if (windowChanged) {
+        if (this.pendingMove?.phase === 'held' && !this.pendingMembershipIsCurrent()) {
+          this.revertPendingMove();
+        }
+        // A cross-window move can settle on the window offset alone (the same rows re-numbered).
+        if (this.pendingReconciliation) this.tryCompleteControlledReconciliation();
       }
-      // A cross-window move can settle on the window offset alone (the same rows re-numbered).
-      if (this.pendingReconciliation) this.tryCompleteControlledReconciliation();
+      // One boundary sync covers every property this update changed.
+      if (!this.syncedInWillUpdate && (windowChanged || changed.has('disabled'))) {
+        this.syncBoundaryState();
+      }
+    } finally {
+      this.inWillUpdate = false;
+      this.syncedInWillUpdate = false;
     }
-    // One boundary sync covers every property this update changed.
-    if (windowChanged || changed.has('disabled')) this.syncBoundaryState();
   }
 
   /** A same-task DOM move keeps a held move and its item state; a genuine disconnect drops them. */

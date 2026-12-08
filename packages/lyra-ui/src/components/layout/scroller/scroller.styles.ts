@@ -142,6 +142,10 @@ export const styles = css`
     block-size: 100%;
   }
 
+  :host([orientation="vertical"]) [part="viewport"] {
+    overscroll-behavior-block: contain;
+  }
+
   :host([orientation="vertical"]) [part="content"] {
     /* Keep the flex column intrinsic so tall slotted items create overflow instead of shrinking
        into the viewport's allocated block size. */

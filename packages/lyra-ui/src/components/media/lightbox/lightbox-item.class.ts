@@ -96,9 +96,23 @@ export class LyraLightboxItem extends LyraElement {
   @query('[part="trigger"]') private triggerEl?: HTMLAnchorElement;
   private readonly itemInternals = attachInternalsSafely(this);
 
-  /** The kind of media shown in the lightbox. A `video` item shows a play button over its thumbnail. */
+  private _type: LyraLightboxItemType = 'image';
+
+  /**
+   * The kind of media shown in the lightbox. A `video` item shows a play button over its thumbnail.
+   * @default 'image'
+   */
   @property({ reflect: true, converter: itemType })
-  type: LyraLightboxItemType = 'image';
+  get type(): LyraLightboxItemType {
+    return this._type;
+  }
+  set type(next: LyraLightboxItemType) {
+    const normalized = itemType.normalizeReflected(this, 'type', next);
+    const old = this._type;
+    if (old === normalized) return;
+    this._type = normalized;
+    this.requestUpdate('type', old);
+  }
 
   /** URL of the full-size image or video. The trigger links to it, including in server-rendered HTML without client JavaScript. */
   @property() src = '';
@@ -181,6 +195,11 @@ export class LyraLightboxItem extends LyraElement {
     this.triggerEl?.focus(options);
   }
 
+  /** Blurs the item's trigger. */
+  override blur(): void {
+    this.triggerEl?.blur();
+  }
+
   /** A click dispatched at the host itself (`item.click()`) activates the trigger instead, as a
    *  click on it would: the parent lightbox opens at this item and a standalone item follows its
    *  link. Listeners see only that one forwarded click. */
@@ -194,12 +213,6 @@ export class LyraLightboxItem extends LyraElement {
   /** Default-slot content that shows on the page; the custom-slide `<template>` and whitespace do not. */
   private pageContent(): SlotContentKind {
     return slotContentKindOf(slotConsumerNodes(this).filter((node) => !isTemplate(node)));
-  }
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    // A JavaScript write bypasses the attribute converter; reflect only a known type.
-    if (changed.has('type')) this.type = itemType.normalize(this.type);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -253,7 +266,7 @@ export class LyraLightboxItem extends LyraElement {
    *  slotted content. */
   private onKeyDown = (event: KeyboardEvent): void => {
     if (safeLinkHref(this.src) || (event.key !== 'Enter' && event.key !== ' ')) return;
-    if (event.target !== event.currentTarget || shouldIgnoreActivationKey(event)) return;
+    if (event.target !== event.currentTarget || shouldIgnoreActivationKey(event) || event.shiftKey) return;
     event.preventDefault();
     this.triggerEl?.click();
   };

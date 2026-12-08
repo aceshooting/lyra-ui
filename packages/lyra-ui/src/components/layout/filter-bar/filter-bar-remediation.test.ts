@@ -294,4 +294,69 @@ describe('filter-bar focus edges', () => {
     await waitUntil(() => element.shadowRoot!.activeElement?.getAttribute('part') === 'base', 'focus stays in the filter group');
     expect(getComputedStyle(element.shadowRoot!.querySelector('[part="base"]')!).outlineStyle).to.equal('solid');
   });
+
+  it('removes contained-control listeners from renderRoot on disconnect and reattaches on reconnect', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-filter-bar .filters=${[{ filterId: 'q', label: 'Search', type: 'text' }]}></lr-filter-bar>
+    </div>`);
+    const element = wrapper.querySelector<LyraFilterBar>('lr-filter-bar')!;
+    await element.updateComplete;
+    let reachedHost = 0;
+    element.addEventListener('lr-change', () => { reachedHost += 1; });
+    const inner = element.shadowRoot!.querySelector('[part="base"]')!;
+    inner.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    expect(reachedHost, 'connected bar contains inner lr-change').to.equal(0);
+
+    element.remove();
+    inner.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    expect(reachedHost, 'detached bar no longer intercepts renderRoot events').to.equal(1);
+
+    wrapper.append(element);
+    await element.updateComplete;
+    inner.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    expect(reachedHost, 'reconnected bar contains inner lr-change again').to.equal(1);
+  });
+
+  it('cancels stale reset-button chip focus recovery across disconnect', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <button id="outside">Outside</button>
+      <lr-filter-bar label="Filters"
+        .filters=${[{ filterId: 'day', label: 'Day', type: 'chip' }, { filterId: 'q', label: 'Search', type: 'text' }]}
+        .value=${{ day: 'Monday' }}></lr-filter-bar>
+    </div>`);
+    const element = wrapper.querySelector<LyraFilterBar>('lr-filter-bar')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const chip = element.shadowRoot!.querySelector('[part="chip"]') as HTMLElement & { updateComplete: Promise<unknown> };
+    await chip.updateComplete;
+    const remove = chip.shadowRoot!.querySelector<HTMLElement>('[part="remove-button"]')!;
+    await focusByKeyboard(remove);
+    remove.click();
+    element.remove();
+    await focusByKeyboard(outside);
+    wrapper.append(element);
+    await element.updateComplete;
+    await Promise.resolve();
+    expect(document.activeElement === outside, 'stale focus repair was cancelled on disconnect').to.equal(true);
+  });
+
+  it('renders checkbox-menu summary text across all activeFiltersDisplay modes', async () => {
+    const filters: LyraFilterBarFilterDefinition[] = [{
+      filterId: 'team',
+      label: 'Team',
+      type: 'checkbox-menu',
+      options: [
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ],
+    }];
+    for (const mode of ['all', 'changed', 'hidden'] as const) {
+      const element = await fixture<LyraFilterBar>(html`<lr-filter-bar
+        active-filters-display=${mode}
+        .filters=${filters}
+        .value=${{ team: ['a'] }}></lr-filter-bar>`);
+      await element.updateComplete;
+      const trigger = element.shadowRoot!.querySelector<HTMLElement>('[data-filter-id="team"] lr-button')!;
+      expect(trigger.textContent, `mode ${mode} keeps checkbox summary label`).to.include('Alpha');
+    }
+  });
 });

@@ -1,10 +1,11 @@
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
+    max-inline-size: var(--_lr-timeline-item-max-inline-size, 100%);
     --_lr-timeline-marker-color-default: var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet));
     --_lr-timeline-rail-width: var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium)));
     --_lr-timeline-rail-color: var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle)));
@@ -205,6 +206,7 @@ export const styles = css`
 
   [part='header'] {
     display: flex;
+    min-inline-size: 0;
     align-items: baseline;
     justify-content: space-between;
     flex-wrap: wrap;
@@ -221,10 +223,10 @@ export const styles = css`
   }
 
   [part='timestamp'] {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    ${wrapGuard}
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
-    white-space: nowrap;
   }
   [part='timestamp'][hidden] {
     display: none;

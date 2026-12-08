@@ -108,12 +108,17 @@ describe('lr-checkbox owner-disabled, invalid and naming states', () => {
   });
 
   it('names an externally labelled box from its label and a slotted one from its content', async () => {
-    const wrapper = await fixture<HTMLElement>('<div><label for="external-only-checkbox">Accept terms</label><lr-checkbox id="external-only-checkbox"></lr-checkbox><lr-checkbox>Visible</lr-checkbox></div>');
-    const [external, labelled] = [...wrapper.querySelectorAll<LyraCheckbox>('lr-checkbox')] as [LyraCheckbox, LyraCheckbox];
-    await external.updateComplete;
-    await labelled.updateComplete;
+    const wrapper = await fixture<HTMLElement>('<div><label for="external-only-checkbox">Accept terms</label><lr-checkbox id="external-only-checkbox"></lr-checkbox><lr-checkbox>Visible</lr-checkbox><lr-checkbox></lr-checkbox></div>');
+    const [external, labelled, bare] = [...wrapper.querySelectorAll<LyraCheckbox>('lr-checkbox')] as [LyraCheckbox, LyraCheckbox, LyraCheckbox];
+    await Promise.all([external.updateComplete, labelled.updateComplete, bare.updateComplete]);
     expect(owner(external).getAttribute('aria-label')).to.equal('Accept terms');
+    expect(owner(external).hasAttribute('aria-labelledby'), 'external label is not shadowed by hidden empty slot label').to.equal(false);
     expect(owner(labelled).getAttribute('aria-labelledby')).to.equal('checkbox-label');
+    expect(owner(bare).getAttribute('aria-labelledby'), 'bare checkbox retains slot label reference').to.equal('checkbox-label');
+    const label = wrapper.querySelector('label')!;
+    label.remove();
+    await waitUntil(() => owner(external).getAttribute('aria-labelledby') === 'checkbox-label');
+    expect(owner(external).hasAttribute('aria-label')).to.equal(false);
   });
 
   it('keeps checked and mixed boxes distinct under forced colors', async () => {

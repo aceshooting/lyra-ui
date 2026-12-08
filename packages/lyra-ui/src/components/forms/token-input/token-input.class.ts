@@ -2,8 +2,9 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
-import { ref } from 'lit/directives/ref.js';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
@@ -522,14 +523,22 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (this.inputEl) this.inputEl.value = text;
   }
   private authoredTokenLimit: number | null = null;
-  /** Maximum mounted tokens. Fractional counts truncate to a whole number. Explicit zero mounts
-   * every token. An omitted, negative or non-finite limit uses the default window of 200.
+  /** Maximum mounted tokens. Fractional counts of at least 1 truncate to a whole number; values
+   * strictly between 0 and 1, negative, omitted or non-finite use the default window of 200.
+   * Explicit zero mounts every token.
    * @default 200
    */
   @property({ attribute: 'max-tokens-visible', converter: blankNumberConverter(null) })
   get maxTokensVisible(): number { return this.authoredTokenLimit ?? IMPLICIT_TOKEN_LIMIT; }
   set maxTokensVisible(next: number | null) {
-    const authored = typeof next === 'number' && Number.isFinite(next) && next >= 0 ? Math.max(0, Math.trunc(next)) : null;
+    let authored: number | null = null;
+    if (typeof next === 'number' && Number.isFinite(next)) {
+      if (next === 0) authored = 0;
+      else if (next > 0) {
+        const truncated = Math.trunc(next);
+        authored = truncated >= 1 ? truncated : null;
+      }
+    }
     if (this.authoredTokenLimit === authored) return;
     const previous = this.maxTokensVisible;
     this.authoredTokenLimit = authored;
@@ -537,8 +546,29 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   }
 
   private tokenIndices = new WeakMap<Element, number>();
+  private tokenIndicesDirty = false;
+  private renderedTokenEntries: readonly { token: string; index: number; key: string }[] = [];
+  private visibleEntriesCache?: {
+    entries: readonly { token: string; index: number; key: string }[];
+    start: number;
+    limit: number;
+    result: readonly { token: string; index: number; key: string }[];
+  };
   private tokenElement(index: number): HTMLElement | undefined {
+    const start = this.renderedTokenEntries[0]?.index ?? 0;
+    const candidate = this.tagsEl?.children[index - start] as HTMLElement | undefined;
+    if (candidate && this.tokenIndices.get(candidate) === index) return candidate;
     return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="token"]')].find(element => this.tokenIndices.get(element) === index);
+  }
+  private syncTokenIndices(): void {
+    this.tokenIndicesDirty = false;
+    const tags = this.tagsEl;
+    if (!tags) return;
+    const children = tags.children;
+    const count = Math.min(children.length, this.renderedTokenEntries.length);
+    for (let i = 0; i < count; i++) {
+      this.tokenIndices.set(children[i]!, this.renderedTokenEntries[i]!.index);
+    }
   }
   private tokenEntriesFor?: readonly string[];
   private tokenEntries: Array<{ token: string; index: number; key: string }> = [];
@@ -563,7 +593,13 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     let start = Math.min(this.windowStart, lastStart);
     if (anchor < start || anchor >= start + limit) start = Math.min(Math.floor(anchor / limit) * limit, lastStart);
     this.windowStart = start;
-    return this.tokenEntries.slice(start, start + limit);
+    const cached = this.visibleEntriesCache;
+    if (cached && cached.entries === this.tokenEntries && cached.start === start && cached.limit === limit) {
+      return cached.result;
+    }
+    const result = this.tokenEntries.slice(start, start + limit);
+    this.visibleEntriesCache = { entries: this.tokenEntries, start, limit, result };
+    return result;
   }
 
   private onPagePointerDown(event: PointerEvent): void {
@@ -637,6 +673,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   // this one in DOM order, so a bare `input` selector would silently retarget `focus()`, `blur()`,
   // and the validity anchor at the editor while a token is being edited.
   @query('#input') private inputEl?: HTMLInputElement;
+  @query('[part="tags"]') private tagsEl?: HTMLElement;
   private readonly hostDescription = new HostDescriptionController(this, () => this.inputEl ?? null);
   private internals: ElementInternals;
   private validityController: FormControlController;
@@ -1031,7 +1068,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     return max === null ? Infinity : Math.max(0, max - this.value.length);
   }
   private addDraft(): void {
-    if (isLiveDisabled(this) || this.readonly) return;
+    if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
     const candidates = splitDelimited(this.draft, this.delimiter);
     const capacity = this.tokenCapacity;
     const seen = this.allowDuplicates ? null : new Set(this.value);
@@ -1055,8 +1092,15 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     // One cancelable proposal per candidate lets a listener reject a single token; the batch
     // request below still sees only the survivors. When every candidate is rejected the draft stays.
-    added = added.filter(token => !this.emit('lr-create', { inputValue: token }, { cancelable: true }).defaultPrevented);
-    if (added.length === 0) return;
+    const created: string[] = [];
+    for (const token of added) {
+      if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
+      if (!this.emit('lr-create', { inputValue: token }, { cancelable: true }).defaultPrevented) {
+        created.push(token);
+      }
+    }
+    added = created;
+    if (added.length === 0 || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
     const detail = Object.freeze({ value: added[added.length - 1]!, values: Object.freeze(added) });
     const request = this.emit('lr-token-add-request', detail, { cancelable: true });
     if (request.defaultPrevented) return;
@@ -1388,8 +1432,10 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   // must not commit a pending draft or flip `touched`, which could otherwise reenter an in-flight
   // Lit update and trip its dev-mode "scheduled an update after an update completed" warning.
   private onBlur = (event: FocusEvent): void => {
+    if (!this.isConnected) return;
     if (!isLiveDisabled(this)) {
       if (this.draft.trim()) this.addDraft();
+      if (!this.isConnected) return;
       this.touched = true;
     }
     this.syncValidity();
@@ -1446,6 +1492,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.tokenIndicesDirty) this.syncTokenIndices();
     if (this.focusEditorPending) {
       this.focusEditorPending = false;
       const editor = this.renderRoot?.querySelector(
@@ -1494,9 +1541,22 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       ${closeIcon()}
     </button>`;
   }
+  private onPreviousPageClick = (event: MouseEvent): void => {
+    this.pageTokens(event.currentTarget as HTMLButtonElement, -1);
+  };
+  private onNextPageClick = (event: MouseEvent): void => {
+    this.pageTokens(event.currentTarget as HTMLButtonElement, 1);
+  };
+  private onClearMouseDown = (event: MouseEvent): void => {
+    event.preventDefault();
+  };
+  private onClearClick = (event: MouseEvent): void => {
+    event.stopPropagation();
+    this.clearTokens();
+  };
   private renderEditableToken(token: string, index: number): TemplateResult {
     if (this.editingIndex === index) {
-      return html`<span part="token tag" ${ref(element => { if (element) this.tokenIndices.set(element, index); })}
+      return html`<span part="token tag"
         ><input
           part="token-editor"
           dir=${this.editDraft ? 'auto' : nothing}
@@ -1520,7 +1580,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
         />${this.renderRemoveButton(token)}</span
       >`;
     }
-    return html`<span part="token tag" ${ref(element => { if (element) this.tokenIndices.set(element, index); })}
+    return html`<span part="token tag"
       ><span
         part="token-label tag__content"
         role="button"
@@ -1576,23 +1636,47 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
         <span part="start" ?hidden=${!this.slotPresence.has('start')}
           ><slot name="start"></slot
         ></span>
-        <span part="tags">${repeat(entries, entry => entry.key, ({ token, index }) =>
-          this.editable
-            ? this.renderEditableToken(token, index)
-            : html`<span part="token tag" ${ref(element => { if (element) this.tokenIndices.set(element, index); })}
-                ><span part="tag__content">${token}</span>${this.renderRemoveButton(token)}</span
-              >`
+        <span part="tags">${guard(
+          [
+            entries,
+            this.editable,
+            this.editingIndex,
+            this.editingIndex >= 0 ? this.editDraft : '',
+            this.editable ? this.activeTokenIndex : -1,
+            this.effectiveDisabled,
+            this.readonly,
+            this.effectiveLocale,
+            lyraLocaleCatalogVersion(this.renderMessageLocale),
+            this.strings,
+            this.editingIndex >= 0 ? this.autocomplete : '',
+            this.editingIndex >= 0 ? this.inputMode : '',
+            this.editingIndex >= 0 ? this.enterKeyHint : '',
+            this.editingIndex >= 0 ? this.spellcheck : false,
+            this.editingIndex >= 0 ? this.autocapitalize : '',
+            this.editingIndex >= 0 ? this.autocorrect : false,
+          ],
+          () => {
+            this.renderedTokenEntries = entries;
+            this.tokenIndicesDirty = true;
+            return repeat(entries, entry => entry.key, ({ token, index }) =>
+              this.editable
+                ? this.renderEditableToken(token, index)
+                : html`<span part="token tag"
+                    ><span part="tag__content">${token}</span>${this.renderRemoveButton(token)}</span
+                  >`
+            );
+          },
         )}</span>
         ${overflow > 0 ? html`
           <span part="token-overflow">${this.localize('selectSelectedOverflow', undefined, { n: this.formatLocaleNumber(overflow) })}</span>
           <button part="previous-page" type="button" ?disabled=${this.effectiveDisabled}
             aria-disabled=${String(this.effectiveDisabled || entries[0]!.index === 0)}
             @pointerdown=${this.onPagePointerDown}
-            @click=${(event: MouseEvent) => this.pageTokens(event.currentTarget as HTMLButtonElement, -1)}>${this.localize('previous')}</button>
+            @click=${this.onPreviousPageClick}>${this.localize('previous')}</button>
           <button part="next-page" type="button" ?disabled=${this.effectiveDisabled}
             aria-disabled=${String(this.effectiveDisabled || entries[entries.length - 1]!.index === this.value.length - 1)}
             @pointerdown=${this.onPagePointerDown}
-            @click=${(event: MouseEvent) => this.pageTokens(event.currentTarget as HTMLButtonElement, 1)}>${this.localize('next')}</button>
+            @click=${this.onNextPageClick}>${this.localize('next')}</button>
         ` : nothing}
         <input
           id="input"
@@ -1626,8 +1710,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
               part="clear-button"
               type="button"
               aria-label=${this.localize('clear')}
-              @mousedown=${(event: MouseEvent) => event.preventDefault()}
-              @click=${(event: MouseEvent) => { event.stopPropagation(); this.clearTokens(); }}
+              @mousedown=${this.onClearMouseDown}
+              @click=${this.onClearClick}
             >
               <span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span>
             </button></span>`

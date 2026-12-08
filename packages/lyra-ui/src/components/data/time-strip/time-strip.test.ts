@@ -575,3 +575,14 @@ it('isolates table text, trims edge text, rings the disclosure summary and shrin
   await focusByKeyboard(part(strip, 'table-summary'));
   expect(getComputedStyle(part(strip, 'table-summary')).outlineStyle).to.equal('solid');
 });
+
+it('dismisses an open tooltip and its overlay on document adoption', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .segments=${segments}></lr-time-strip>`);
+  await focusByKeyboard(part(strip, 'segment'));
+  await waitUntil(() => visibleTooltip(strip)?.includes('Early operation'), 'tooltip opens on keyboard focus');
+
+  const foreign = document.implementation.createHTMLDocument('foreign');
+  foreign.adoptNode(strip);
+  await strip.updateComplete;
+  expect(strip.shadowRoot!.querySelector('[role="tooltip"]') === null).to.equal(true);
+});

@@ -93,6 +93,15 @@ export class LyraSectionNav extends LyraElement {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    this.stopIdentity?.();
+    this.stopIdentity = undefined;
+    this.unbindContainer();
+    this.links = [];
+    this.current = undefined;
+    super.adoptedCallback();
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.stopIdentity && (changed.has('for') || changed.has('selector')) && !this.bindContainer()) {

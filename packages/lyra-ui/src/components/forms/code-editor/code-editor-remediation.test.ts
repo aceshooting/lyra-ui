@@ -583,3 +583,19 @@ it('replaces the current selection when setRangeText() omits an endpoint', async
   el.setRangeText('X', 0);
   expect(el.value).to.equal('aXdef');
 });
+
+it('runs fitToContent once per user input edit without repeating it in updated()', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor resize="auto" value="line 1"></lr-code-editor>`);
+  await el.updateComplete;
+  const seam = el as unknown as { fitToContent(): void };
+  const original = seam.fitToContent;
+  let fits = 0;
+  seam.fitToContent = function () {
+    fits += 1;
+    return original.call(this);
+  };
+  el.input!.value = 'line 1\nline 2';
+  el.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: '\nline 2' }));
+  await el.updateComplete;
+  expect(fits, 'updated() skips redundant fitToContent for the same user edit').to.equal(1);
+});

@@ -523,6 +523,10 @@ export const styles = css`
   }
   [part="pin-button"]:active {
     background: var(--_lr-app-rail-pin-active-bg, ${activeFill('var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet))')});
+    color: var(--lr-app-rail-pin-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+  }
+  [part="pin-button"]:where([aria-pressed="true"]):active {
+    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   [part="pin-button"]:focus-visible {
     ${focusRing}

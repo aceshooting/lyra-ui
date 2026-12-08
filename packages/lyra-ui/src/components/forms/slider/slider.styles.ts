@@ -590,11 +590,34 @@ export const styles = css`
       transition: none;
     }
   }
-  /* Forced colors drop box-shadow, which carries the hover and press rings; the handle border
-     takes over in a system color. The paint tokens already map to system colors there. */
+  /* Forced colors replace background-only fills and drop box-shadow, so paint the track, filled
+     indicator, handle and tooltip with explicit system colors that stay legible in every state. */
   @media (forced-colors: active) {
+    [part="track"] {
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
+    [part="indicator"] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
+    [part~="thumb"] {
+      forced-color-adjust: none;
+      background-color: Canvas;
+      border-color: ButtonText;
+    }
     :host(:not(:disabled):not([readonly])) [part~="thumb"]:is(:hover, :active) {
       border-color: Highlight;
+    }
+    :host(:disabled) [part="indicator"] {
+      background-color: GrayText;
+    }
+    :host(:disabled) [part~="thumb"] {
+      background-color: Canvas;
+      border-color: GrayText;
+    }
+    [part~="tooltip"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
     }
   }
   ${formControlLabelDisplay}

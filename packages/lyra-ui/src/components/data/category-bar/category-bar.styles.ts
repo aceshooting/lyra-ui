@@ -162,6 +162,11 @@ export const styles = css`
       forced-color-adjust: none;
       background: Highlight;
     }
+    .legend-item i {
+      forced-color-adjust: none;
+      background: Highlight;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

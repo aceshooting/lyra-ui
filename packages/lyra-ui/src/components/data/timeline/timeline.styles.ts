@@ -30,6 +30,7 @@ export const styles = css`
     --_lr-timeline-item-opposite-align: start;
     --_lr-timeline-item-rail-gap-block: 0;
     --_lr-timeline-item-rail-gap-inline: var(--lr-timeline-connector-gap, 0);
+    --_lr-timeline-item-max-inline-size: none;
   }
 
   /* The frame is the container the allocation-driven layouts query. It only becomes one when a

@@ -157,4 +157,17 @@ describe('<lr-control-group>', () => {
     expect(group.getBoundingClientRect().width).to.be.greaterThan(100);
     expect(base.scrollWidth).to.be.at.most(group.clientWidth);
   });
+
+  it('keeps [part="base"] on border-box sizing with min-inline-size 0', async () => {
+    const group = await fixture<LyraControlGroup>(html`
+      <lr-control-group>
+        <lr-button size="s">Open</lr-button>
+        <lr-button size="s">Save</lr-button>
+      </lr-control-group>
+    `);
+    const base = group.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const style = getComputedStyle(base);
+    expect(style.boxSizing).to.equal('border-box');
+    expect(style.minInlineSize).to.equal('0px');
+  });
 });

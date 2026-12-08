@@ -112,3 +112,30 @@ it('sizes the composed tap target from the subtree icon-button size scope', asyn
   const iconButton = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
   expect(getComputedStyle(iconButton).getPropertyValue('--lr-icon-button-size').trim()).to.equal('3.5rem');
 });
+
+it('normalizes unsupported appearance and size values across attributes and properties', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger appearance="bogus" size="huge"></lr-attachment-trigger>`);
+  await el.updateComplete;
+  expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
+  expect(el.getAttribute('appearance')).to.not.equal('bogus');
+  expect(el.getAttribute('size')).to.not.equal('huge');
+
+  el.appearance = 'accent';
+  el.size = 'small';
+  await el.updateComplete;
+  expect([el.appearance, el.size]).to.deep.equal(['accent', 'small']);
+
+  el.appearance = 'invalid' as LyraAttachmentTrigger['appearance'];
+  el.size = 'giant' as LyraAttachmentTrigger['size'];
+  await el.updateComplete;
+  expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
+  expect(el.getAttribute('appearance')).to.not.equal('invalid');
+  expect(el.getAttribute('size')).to.not.equal('giant');
+
+  el.setAttribute('appearance', 'weird');
+  el.setAttribute('size', 'tiny');
+  await el.updateComplete;
+  expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
+  expect(el.getAttribute('appearance')).to.not.equal('weird');
+  expect(el.getAttribute('size')).to.not.equal('tiny');
+});

@@ -363,7 +363,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private stopPositioning?: () => void;
   private tooltipOverlay?: OverlayHandle;
   private readonly labelTextObserver = new AccessibleTextController(
-    this, [], () => this.requestUpdate(), [], false,
+    this, [''], () => this.requestUpdate(), [], false,
   );
 
   constructor() {

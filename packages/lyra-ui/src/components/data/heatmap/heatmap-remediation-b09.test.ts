@@ -125,7 +125,8 @@ describe('heatmap matrix-source tooltip', () => {
       },
       getCell: (row, column) => ({ value: 0.0004, rowLabel: `R${row}`, columnLabel: `C${column}` }),
     };
-    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}></lr-heatmap>`);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}
+      .strings=${{ heatmapSourceRangeLabel: 'Mean {value}' }}></lr-heatmap>`);
     await waitUntil(() => el.shadowRoot?.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false');
     const canvas = canvasOf(el);
     const bounds = canvas.getBoundingClientRect();
@@ -135,11 +136,46 @@ describe('heatmap matrix-source tooltip', () => {
     await waitUntil(() => el.shadowRoot!.querySelector('[part="tooltip"]') !== null);
     const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
     expect(tip.textContent).to.contain('0.0004');
+    await el.updateComplete;
     const tooltipBounds = tip.getBoundingClientRect();
     expect(Math.abs(tooltipBounds.left + tooltipBounds.width / 2 - x) < 4).to.equal(true);
+    expect(tooltipBounds.bottom).to.be.greaterThan(bounds.top + bounds.height * 0.5);
     canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: bounds.right + 10, clientY: y }));
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="tooltip"]') === null).to.equal(true);
+  });
+
+  it('clamps the source tooltip inline within the base and flips below near the top edge', async () => {
+    const source: LyraHeatmapMatrixSource = {
+      revision: 1, rowCount: 50, columnCount: 40, domain: { min: 1, max: 10 },
+      query(request) {
+        const { rowStart, rowEnd, columnStart, columnEnd } = request;
+        const count = (rowEnd - rowStart) * (columnEnd - columnStart);
+        return [{ rowStart, rowEnd, columnStart, columnEnd, count, validCount: count, min: 1, max: 10, sum: count * 5 }];
+      },
+      getCell: (row, column) => ({ value: 5, rowLabel: `R${row}`, columnLabel: `C${column}` }),
+    };
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}
+      .strings=${{ heatmapSourceRangeLabel: '{value}' }}></lr-heatmap>`);
+    await waitUntil(() => el.shadowRoot?.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false');
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const canvas = canvasOf(el);
+    const baseBounds = base.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+
+    // Near the right edge and very top of the canvas: clamped inline and flipped below.
+    canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: bounds.right - 2, clientY: bounds.top + 2 }));
+    await waitUntil(() => {
+      const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]');
+      return tip !== null && tip.classList.contains('tooltip-below') && tip.getBoundingClientRect().right <= baseBounds.right + 1;
+    }, 'source tooltip should clamp to the right edge and flip below near the top edge');
+
+    // Near the left edge and bottom of the canvas: clamped to the start edge and placed above.
+    canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: bounds.left + 2, clientY: bounds.bottom - 20 }));
+    await waitUntil(() => {
+      const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]');
+      return tip !== null && !tip.classList.contains('tooltip-below') && tip.getBoundingClientRect().left >= baseBounds.left - 1;
+    }, 'source tooltip should clamp to the left edge and stay above away from the top edge');
   });
 });
 

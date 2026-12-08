@@ -32,3 +32,35 @@ it('keeps the selected label while cold and refreshes a callback closure during 
  suffix=' latest';el.label='Changed';el.requestUpdate();await el.updateComplete;
  expect(option.label).to.equal('France latest');
 });
+
+it('resolves only the selected entry while cold and preserves the catalog cache across reconnects', async () => {
+  const el = document.createElement('lr-country-picker') as LyraCountryPicker;
+  el.value = 'FR';
+  const seam = el as unknown as { resolveRows(): readonly unknown[]; resolveSingleRow(entry: unknown): unknown };
+  let fullCalls = 0;
+  let singleCalls = 0;
+  const origFull = seam.resolveRows;
+  const origSingle = seam.resolveSingleRow;
+  seam.resolveRows = function () { fullCalls += 1; return origFull.call(this); };
+  seam.resolveSingleRow = function (entry) { singleCalls += 1; return origSingle.call(this, entry); };
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    expect(fullCalls, 'closed picker defers full 249-country resolution').to.equal(0);
+    expect(singleCalls, 'resolves only the single selected entry').to.equal(1);
+    expect(el.shadowRoot!.querySelector('lr-option')?.textContent).to.contain('France');
+    el.label = 'Destination';
+    await el.updateComplete;
+    expect([fullCalls, singleCalls], 'cached single row reused across unrelated updates').to.deep.equal([0, 1]);
+    el.shadowRoot!.querySelector('lr-select')!.dispatchEvent(new CustomEvent('lr-show'));
+    await el.updateComplete;
+    expect(fullCalls, 'full catalog resolves once options mount').to.equal(1);
+    const parent = el.parentNode!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    expect(fullCalls, 'reconnect keeps resolved catalog rows cached').to.equal(1);
+  } finally {
+    el.remove();
+  }
+});

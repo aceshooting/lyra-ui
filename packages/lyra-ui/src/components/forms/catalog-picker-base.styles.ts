@@ -1,10 +1,10 @@
 import { css } from 'lit';
 import { activeFillTowardText, focusRing, hoverFillTowardText, iconHitTarget } from '../../internal/interactive-control.styles.js';
+import { blockHost } from '../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [exportparts] { inline-size: 100%; min-inline-size: 0; }
   :host(:where(:state(user-invalid))) [exportparts]:where(:not([open], :focus-within))::part(trigger),
@@ -37,12 +37,14 @@ export const styles = css`
   /* Same quiet bordered action as lr-emoji-picker's load-retry. */
   [part='search-retry'] {
     ${iconHitTarget}
+    max-inline-size: 100%;
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-button);
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
+    overflow-wrap: anywhere;
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }

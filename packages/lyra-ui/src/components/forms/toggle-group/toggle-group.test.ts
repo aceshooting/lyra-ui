@@ -954,4 +954,39 @@ describe('<lr-toggle-group>', () => {
     await Promise.all(toggles.map((toggle) => toggle.updateComplete));
     expect(runs()).to.deep.equal(['standalone', 'standalone', 'standalone']);
   });
+
+  it('rebinds its external aria-labelledby and adjacent-run measurement after adoption into another document', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    await new Promise<void>((resolve) => {
+      if (iframe.contentDocument?.readyState === 'complete') resolve();
+      else iframe.addEventListener('load', () => resolve(), { once: true });
+    });
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <span id="tg-adopted-label">Source label</span>
+      <lr-toggle-group aria-labelledby="tg-adopted-label">
+        <lr-toggle value="a">A</lr-toggle>
+        <lr-toggle value="b">B</lr-toggle>
+      </lr-toggle-group>
+    </div>`);
+    const group = wrapper.querySelector<LyraToggleGroup>('lr-toggle-group')!;
+    const roleGroup = () => group.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
+    await waitUntil(() => roleGroup().ariaLabelledByElements?.[0] === wrapper.querySelector('#tg-adopted-label'));
+    const targetDoc = iframe.contentDocument!;
+    const targetLabel = targetDoc.createElement('span');
+    targetLabel.id = 'tg-adopted-label';
+    targetLabel.textContent = 'Target label';
+    try {
+      targetDoc.body.append(targetLabel, targetDoc.adoptNode(group));
+      await waitUntil(() => roleGroup().ariaLabelledByElements?.[0] === targetLabel, 'external label never rebound in target document');
+      const toggles = owned(group);
+      await waitUntil(
+        () => control(toggles[0]!).getAttribute('data-run') === 'start' && control(toggles[1]!).getAttribute('data-run') === 'end',
+        'adjacent runs never re-measured in target document',
+      );
+    } finally {
+      group.remove();
+      iframe.remove();
+    }
+  });
 });

@@ -1322,6 +1322,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     super.willUpdate(changed);
     if (!this.pointerReorderable || this.treeSource !== undefined) {
       this.pointerOrder.cancel();
+      this.pointerOrder.clearClick();
       this.pendingPointerReorder = undefined;
     }
     this.syncSource();
@@ -1632,6 +1633,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.sourceAnnouncement = undefined;
     this.bulkExpansionGeneration++;
     this.bulkCollapseGeneration++;
+    this.syncGeneration += 1;
+    this.syncRequested = false;
+    this.syncRunning = false;
+    this.syncTask = undefined;
+    this.pendingFocusId = null;
+    this.selectionBeforeRefresh = undefined;
+    this.dirtyConfigureRoots.clear();
     this.pendingReorder = undefined;
     this.activeNode = undefined;
     this.childObserver.clear();
@@ -1639,6 +1647,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.pointerOrder.cancel();
+    this.pointerOrder.clearClick();
     this.provider?.adopted();
     this.childObserver.clear();
   }
@@ -2114,16 +2124,22 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const node of nodes) if (node.item) mounted.add(node.item);
       this.dataExpansion.closeAll(changed, mounted);
     }
-    for (let index = nodes.length - 1; index >= 0; index--) {
-      if (this.treeSource !== undefined) return;
-      const node = nodes[index]!;
-      if (node.isDisabled) node.expanded = false;
-      else {
-        const counted = node.expanded && node.hasChildren;
-        node.collapse();
-        if (counted && !node.expanded) changed.add(node.nodeId);
+    this.bulkExpansions += 1;
+    try {
+      for (let index = nodes.length - 1; index >= 0; index--) {
+        if (this.treeSource !== undefined) return;
+        const node = nodes[index]!;
+        if (node.isDisabled) node.expanded = false;
+        else {
+          const counted = node.expanded && node.hasChildren;
+          node.collapse();
+          if (counted && !node.expanded) changed.add(node.nodeId);
+        }
       }
+    } finally {
+      this.bulkExpansions -= 1;
     }
+    if (this.bulkExpansions === 0 && this.syncRequested) this.scheduleTreeSync();
     const activeTopLevel = this.hasAuthoredItems
       ? topLevel.some((node) => this.isNavigable(node) && node.nodeId === this.activeId)
       : this.data.some((item) => !item.disabled && item.id === this.activeId);

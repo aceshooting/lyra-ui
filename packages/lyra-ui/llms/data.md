@@ -895,14 +895,14 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
   restores the separator's value with the width. Stacked tables hide the handle, since column
   widths do not apply to stacked cards.
-- **`cellStyle` beats `heatValue`, always.** `styleMap` writes an inline `style=` attribute, and an
-  inline style outranks any stylesheet rule in the cascade regardless of specificity, while the heat
-  tint is painted by a shadow-stylesheet rule. So a `cellStyle` returning
-  `background`/`backgroundColor` on a column that also defines `heatValue` silently and completely
-  erases that column's tint — no warning, and the cell still contributes to the shared domain, so the
-  _other_ tinted columns' scale shifts around a cell that shows no tint at all. Define both on one
-  column only when that override is the intent; to tint _and_ style, return only non-background
-  declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
+- **`cellStyle` beats `heatValue`, always.** `styleMap` applies element-level declarations via CSSOM
+  `style.setProperty()` on the client, and element-level styles outrank any stylesheet rule in the
+  cascade regardless of specificity, while the heat tint is painted by a shadow-stylesheet rule. So
+  a `cellStyle` returning `background`/`backgroundColor` on a column that also defines `heatValue`
+  silently and completely erases that column's tint — no warning, and the cell still contributes to
+  the shared domain, so the _other_ tinted columns' scale shifts around a cell that shows no tint at
+  all. Define both on one column only when that override is the intent; to tint _and_ style, return
+  only non-background declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
 - `columns[].editTrigger: 'double-click' | 'always'` — `'double-click'` opens one transient editor:
   Enter commits/closes, Escape cancels/closes, and native `change` commits (including blur after
   a text edit). Closing returns focus to the cell only while the editor still held it, so a
@@ -6133,8 +6133,6 @@ being shadowed by a declaration on the component host. An unset
 - `hint` — Supporting text rendered below the outer label. Type: `string`.
 - `error-text` attribute — Caller-supplied outer error text. Field-level validation remains on the affected controls.
 - `hint` attribute — Supporting text rendered below the outer label.
-- `hint` slot — Supporting text for the complete form control.
-- `part="hint"` — Supporting text for the complete form control.
 
 Further custom properties:
 
@@ -7602,7 +7600,7 @@ Import the item type from the registration entry or the package root.
 **Slots:** `empty` — replaces the localized empty state.
 
 **CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`, `limit`.
-Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) for styling.
+Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) and sets `data-done` when completed for styling.
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
 `items` as a JavaScript array. Each item has required `text`, optional decorative built-in icon name

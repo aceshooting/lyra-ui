@@ -112,3 +112,33 @@ describe('lr-graph-query-builder listener-resolved load', () => {
     expect([el.value.startId, loads]).to.deep.equal(['host', 0]);
   });
 });
+
+describe('lr-graph-query-builder disabled chip removal guard', () => {
+  it('ignores synthetic lr-remove on relationship and node-type chips while disabled without queueing focus theft', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <fieldset disabled>
+        <lr-graph-query-builder
+          .relationshipTypeOptions=${RELATIONSHIP_OPTIONS}
+          .nodeTypeOptions=${NODE_TYPE_OPTIONS}
+          .value=${query({ relationshipTypes: ['works_for'], nodeTypes: ['person'] })}
+        ></lr-graph-query-builder>
+      </fieldset>
+      <button type="button">Outside</button>
+    </div>`);
+    const el = wrapper.querySelector<LyraGraphQueryBuilder>('lr-graph-query-builder')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('button')!;
+    await el.updateComplete;
+
+    const relChip = el.shadowRoot!.querySelector<HTMLElement>('[part="relationship-chips"] lr-chip')!;
+    const nodeChip = el.shadowRoot!.querySelector<HTMLElement>('[part="node-type-chips"] lr-chip')!;
+    await focusByKeyboard(outside);
+    relChip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'works_for' } }));
+    nodeChip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'person' } }));
+    el.requestUpdate();
+    await el.updateComplete;
+
+    expect(el.value.relationshipTypes).to.deep.equal(['works_for']);
+    expect(el.value.nodeTypes).to.deep.equal(['person']);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+});

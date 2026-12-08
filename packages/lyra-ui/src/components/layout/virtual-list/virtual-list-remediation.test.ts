@@ -191,4 +191,41 @@ describe('virtual-list part lookups', () => {
     expect(el.scrollContainer === first).to.equal(true);
     expect(lookups).to.equal(0);
   });
+
+  it('does not leak committingRows when renderItem throws during a subsequent update', async () => {
+    let shouldThrow = false;
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height: 200px"
+      row-height="40" .items=${Array.from({ length: 200 }, (_, index) => index)} .keyFunction=${numberKey}
+      .renderItem=${(item: unknown) => {
+        if (shouldThrow) throw new Error('Transient render failure');
+        return html`<button data-item=${String(item)} style="height: 40px">Row ${item}</button>`;
+      }}></lr-virtual-list>`);
+    await nextFrame();
+    const button = (index: number): HTMLButtonElement | null =>
+      el.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-item="${index}"]`);
+    el.scrollToIndex(199, { align: 'end', behavior: 'instant' });
+    await waitUntil(() => button(195) !== null, 'bottom rows render');
+    await focusByKeyboard(button(195)!);
+    // Scroll to the top so row 195 stays pinned solely because it owns focus.
+    el.scrollToIndex(0, { align: 'start', behavior: 'instant' });
+    await waitUntil(() => button(0) !== null, 'top rows render');
+    expect(button(195) !== null, 'focused row stays pinned').to.equal(true);
+
+    // Trigger an update whose renderItem throws; commitRows() must unwind cleanly in finally.
+    shouldThrow = true;
+    let threw = false;
+    try {
+      (el as unknown as { update(changed: Map<PropertyKey, unknown>): void }).update(new Map());
+    } catch {
+      threw = true;
+    } finally {
+      shouldThrow = false;
+    }
+    expect(threw).to.equal(true);
+
+    el.requestUpdate();
+    await el.updateComplete;
+    await focusByKeyboard(button(0)!);
+    await waitUntil(() => button(195) === null, 'focusout still releases the pinned row after recovery');
+  });
 });

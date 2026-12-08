@@ -639,9 +639,26 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     this.placement = undefined;
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
+    this.openingFocus = undefined;
     this.restoreFocusOnClose = false;
     this.open = false;
+    setCustomState(this.internals, 'open', false);
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcer.adopted();
+    this.pointer.unbind();
+    this.placement?.();
+    this.placement = undefined;
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
+    this.openingFocus = undefined;
+    this.restoreFocusOnClose = false;
+    this.open = false;
+    setCustomState(this.internals, 'open', false);
+    if (this.hasAttribute('open')) this.removeAttribute('open');
   }
 
   override render(): TemplateResult {

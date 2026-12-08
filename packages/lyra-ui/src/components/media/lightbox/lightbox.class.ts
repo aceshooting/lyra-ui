@@ -1139,8 +1139,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (changed.has('index') || changed.has('open')) this.pauseVideos();
     // A programmatic change or a close mid-drag drops the gesture; the slide snaps into place.
     if ((changed.has('index') || changed.has('open') || changed.has('zoomLevel')) && this.swipe) this.releaseDrag(false);
-    // Clamping the frame to one zoom level emits no zoom change, so turning zoom off resets it here.
-    const zoomTurnedOff = changed.has('withoutZoom') && this.withoutZoom;
+    // Clamping the frame to one zoom level emits no zoom change, so turning zoom off or closing resets it here.
+    const zoomTurnedOff = (changed.has('withoutZoom') && this.withoutZoom) || !this.open;
     if ((changed.has('index') || changed.has('imageSource') || changed.has('itemsVersion') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
     if (this.sourceBindingCurrent && (changed.has('itemsVersion') || changed.has('images') || changed.has('index') || changed.has('imageSource') || changed.has('sourceState'))) {
       const index = changed.has('index') ? undefined : this.index;
@@ -1233,9 +1233,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const shownSrc = this.imageSource === undefined ? this.activeImages[this.currentIndex()]?.src ?? '' : '';
     if (this.itemMode && changed.has('itemsVersion') && shownSrc !== this.lastShownSrc) currentSourceChanged = true;
     this.lastShownSrc = shownSrc;
-    if (this.open && (changed.has('index') || currentSourceChanged)) {
+    if (this.open && (changed.has('open') || changed.has('index') || currentSourceChanged)) {
       this.frameEl?.resetView();
-    } else if (changed.has('withoutZoom') && this.withoutZoom) {
+    } else if ((changed.has('withoutZoom') && this.withoutZoom) || (changed.has('open') && !this.open && this.isConnected)) {
       this.frameEl?.resetZoom();
     }
     const current = this.currentIndex();
@@ -1337,6 +1337,10 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
           this.transitionGeneration++;
           this.emit('lr-hide', { source: this });
           this.applyOpenState(false);
+          this.zoomLevel = 1;
+          this.syncActiveItem();
+          setCustomState(this.lightboxInternals, 'open', false);
+          setCustomState(this.lightboxInternals, 'zoomed', false);
           this.emit('lr-close', { reason: 'unmount' });
           this.emit('lr-after-hide', null);
         }

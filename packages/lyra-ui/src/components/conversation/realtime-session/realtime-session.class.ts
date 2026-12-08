@@ -206,6 +206,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     super.disconnectedCallback();
     this.suppressNextStateAnnouncement = true;
     this.inputNoticeMounted = false;
+    this.transferActionFocus = undefined;
   }
 
   override adoptedCallback(): void {

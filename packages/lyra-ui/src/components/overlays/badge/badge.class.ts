@@ -246,9 +246,7 @@ export class LyraBadge<
         hidden: !this.slotPresence.has('start'),
       })}
       <span part="content" ?hidden=${dotOnly}><slot></slot></span>
-      <span part="end" ?hidden=${!this.slotPresence.has('end')}>
-        <slot name="end"></slot>
-      </span>
+      <span part="end" ?hidden=${!this.slotPresence.has('end')}><slot name="end"></slot></span>
       ${this.renderTrailing()}
     </span>`;
   }

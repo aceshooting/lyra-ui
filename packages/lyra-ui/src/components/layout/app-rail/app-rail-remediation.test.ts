@@ -392,6 +392,125 @@ describe('hotkey, resizer and slot presence', () => {
     const icon = rail.shadowRoot!.querySelector('[part="collapse-icon"]')!;
     expect(icon.hasAttribute('data-custom-glyph')).to.equal(false);
   });
+
+  it('does not steal focus from an external target when mobile closes on a responsive resize', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-app-rail mobile-breakpoint="99999px" icon-only-breakpoint="0px"><button id="inside">Inside</button></lr-app-rail>
+    </div>`);
+    const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    await waitUntil(() => rail.mode === 'mobile');
+    rail.open = true;
+    await rail.updateComplete;
+    const dialog = document.createElement('dialog');
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    dialog.append(outside);
+    document.body.append(dialog);
+    try {
+      dialog.showModal();
+      outside.focus();
+      expect(document.activeElement === outside).to.equal(true);
+      rail.mobileBreakpoint = '0px';
+      await waitUntil(() => rail.mode === 'full' && !rail.open);
+      await rail.updateComplete;
+      expect(document.activeElement === outside, 'external focus is untouched').to.equal(true);
+    } finally {
+      dialog.close();
+      dialog.remove();
+    }
+  });
+
+  it('respects external focus moved by a mode-change listener during responsive mobile close', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <button id="modal-btn">Modal</button>
+      <lr-app-rail mobile-breakpoint="99999px" icon-only-breakpoint="0px"><button id="inside">Inside</button></lr-app-rail>
+    </div>`);
+    const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    const modalBtn = wrapper.querySelector<HTMLButtonElement>('#modal-btn')!;
+    const inside = wrapper.querySelector<HTMLButtonElement>('#inside')!;
+    await waitUntil(() => rail.mode === 'mobile');
+    rail.open = true;
+    await rail.updateComplete;
+    await focusByKeyboard(inside, rail);
+    rail.addEventListener('lr-mode-change', () => {
+      modalBtn.focus();
+    }, { once: true });
+    rail.mobileBreakpoint = '0px';
+    await waitUntil(() => rail.mode === 'full' && !rail.open);
+    await rail.updateComplete;
+    expect(document.activeElement === modalBtn).to.equal(true);
+  });
+
+  it('tears down active overlay, hotkey, external trigger and footprint on cross-document adoption', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const wrapper = await fixture<HTMLDivElement>(html`<section style="display:flex">
+      <button id="ext-trigger">Menu</button>
+      <lr-app-rail publish-footprint hotkey="ctrl+b" mobile-breakpoint="99999px"><button>Item</button></lr-app-rail>
+    </section>`);
+    const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    const ext = wrapper.querySelector<HTMLButtonElement>('#ext-trigger')!;
+    await waitUntil(() => rail.mode === 'mobile');
+    rail.trigger = ext;
+    rail.open = true;
+    await rail.updateComplete;
+    expect(ext.getAttribute('aria-expanded')).to.equal('true');
+    const overflow = document.documentElement.style.overflow;
+    expect(overflow).to.equal('hidden');
+    try {
+      frame.contentDocument!.body.append(rail);
+      expect(ext.hasAttribute('aria-expanded'), 'external trigger ARIA lease released').to.equal(false);
+      expect(document.documentElement.style.overflow, 'scroll lock released on adoption').to.equal('');
+      expect(wrapper.style.getPropertyValue('--lr-app-rail-inline-footprint')).to.equal('');
+    } finally {
+      rail.remove();
+      frame.remove();
+    }
+  });
+
+  it('repositions the resizer edge when an ancestor flips dir to rtl', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 400px">
+      <style>.rtl-resizer-host::part(base) { margin-left: 20px; }</style>
+      <lr-app-rail class="rtl-resizer-host" resizable force-mode="full" rail-width="200" style="--lr-transition-base: 0s"></lr-app-rail>
+    </div>`);
+    const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    await rail.updateComplete;
+    const base = rail.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const resizer = rail.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!;
+    await waitUntil(() => Math.abs(resizer.getBoundingClientRect().left - base.getBoundingClientRect().right) < 2,
+      'LTR resizer starts on base right edge');
+    wrapper.dir = 'rtl';
+    rail.requestUpdate();
+    await rail.updateComplete;
+    await waitUntil(() => Math.abs(resizer.getBoundingClientRect().right - base.getBoundingClientRect().left) < 2,
+      'RTL resizer moves to base left edge');
+  });
+
+  it('paints the active foreground on the pin button for both unpressed and pressed states', async () => {
+    for (const pinned of [false, true]) {
+      const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide force-mode=${pinned ? 'full' : 'icon-only'} style="
+        --lr-transition-base: 0s;
+        --lr-transition-interactive: none;
+        --lr-app-rail-pin-hover-color: rgb(11, 22, 33);
+        --lr-app-rail-pin-pressed-color: rgb(44, 55, 66);
+      "><button>Inbox</button></lr-app-rail>`);
+      if (!pinned) {
+        await focusByKeyboard(el.querySelector('button')!);
+        await waitUntil(() => el.peeking, 'strip peeks open');
+        await el.updateComplete;
+      }
+      const pin = el.shadowRoot!.querySelector<HTMLElement>('[part="pin-button"]')!;
+      expect(pin.getAttribute('aria-pressed')).to.equal(String(pinned));
+      try {
+        await hoverUntilMatched(pin, 'pointer reached pin button');
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => pin.matches(':active'), 'pin button active');
+        expect(getComputedStyle(pin).color).to.equal(pinned ? 'rgb(44, 55, 66)' : 'rgb(11, 22, 33)');
+      } finally {
+        await sendMouse({ type: 'up' });
+        await resetMouse();
+      }
+    }
+  });
 });
 
 if (!customElements.get('app-rail-collapse-icon-forwarder')) {

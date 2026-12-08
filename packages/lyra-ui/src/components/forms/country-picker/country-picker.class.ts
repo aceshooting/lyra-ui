@@ -125,6 +125,9 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
   protected override get pickerLabel(): string { return this.localize('countryPickerLabel'); }
   protected override normalizeValue(value: unknown): string { return normalizeCountry(value); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveCountryNames(this.entries, this.effectiveLocale); }
+  protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
+    return resolveCountryNames([entry], this.effectiveLocale)[0];
+  }
   protected override renderAdornment(row: SelectionCatalogRow): TemplateResult | typeof nothing {
     if (!this.flags || !/^[A-Z]{2}$/.test(row.code)) return nothing;
     const emoji = String.fromCodePoint(...[...row.code].map((char) => char.charCodeAt(0) + 127397));

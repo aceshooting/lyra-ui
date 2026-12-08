@@ -782,7 +782,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       // A held key activates once, not on every auto-repeat.
-      if (isRepeatedActivationKey(event)) return;
+      if (isRepeatedActivationKey(event) || event.shiftKey) return;
       this.navigationIndex = index;
       this.goTo(index);
       return;

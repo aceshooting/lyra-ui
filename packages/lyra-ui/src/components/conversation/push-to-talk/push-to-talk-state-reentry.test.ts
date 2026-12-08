@@ -274,3 +274,86 @@ it('keeps a keyboard hold recording until the same activation key is released', 
     capture.restore();
   }
 });
+
+describe('push-to-talk level sampling guards', () => {
+  it('emits finite level 0 when the analyser reports zero frequency bins', async () => {
+    const capture = stubCapture();
+    const audioDescriptor = Object.getOwnPropertyDescriptor(window, 'AudioContext');
+    let element: LyraPushToTalk | undefined;
+    try {
+      Object.defineProperty(window, 'AudioContext', {
+        configurable: true,
+        writable: true,
+        value: class {
+          resume(): Promise<void> { return Promise.resolve(); }
+          close(): Promise<void> { return Promise.resolve(); }
+          createMediaStreamSource(): { connect(): void } { return { connect(): void {} }; }
+          createAnalyser(): { fftSize: number; frequencyBinCount: number; getByteTimeDomainData(): void } {
+            return { fftSize: 256, frequencyBinCount: 0, getByteTimeDomainData(): void {} };
+          }
+        },
+      });
+      element = await fixture<LyraPushToTalk>(html`<lr-push-to-talk level-events></lr-push-to-talk>`);
+      const levels: number[] = [];
+      element.addEventListener('lr-level', (event) => levels.push(event.detail.level));
+      expect(await element.start()).to.equal(true);
+      expect(levels.length).to.be.greaterThan(0);
+      expect(levels[0]).to.equal(0);
+      element.stop();
+    } finally {
+      element?.remove();
+      if (audioDescriptor) Object.defineProperty(window, 'AudioContext', audioDescriptor);
+      else Reflect.deleteProperty(window, 'AudioContext');
+      capture.restore();
+    }
+  });
+
+  for (const action of ['stop', 'remove'] as const) {
+    it(`does not schedule another animation frame when an lr-level listener calls ${action}()`, async () => {
+      const capture = stubCapture();
+      const audioDescriptor = Object.getOwnPropertyDescriptor(window, 'AudioContext');
+      const originalRaf = window.requestAnimationFrame;
+      let element: LyraPushToTalk | undefined;
+      let rafCalls = 0;
+      try {
+        Object.defineProperty(window, 'AudioContext', {
+          configurable: true,
+          writable: true,
+          value: class {
+            resume(): Promise<void> { return Promise.resolve(); }
+            close(): Promise<void> { return Promise.resolve(); }
+            createMediaStreamSource(): { connect(): void } { return { connect(): void {} }; }
+            createAnalyser(): { fftSize: number; frequencyBinCount: number; getByteTimeDomainData(data: Uint8Array): void } {
+              return {
+                fftSize: 256,
+                frequencyBinCount: 4,
+                getByteTimeDomainData(data: Uint8Array): void { data.fill(200); },
+              };
+            }
+          },
+        });
+        element = await fixture<LyraPushToTalk>(html`<lr-push-to-talk level-events></lr-push-to-talk>`);
+        const host = element;
+        let levels = 0;
+        host.addEventListener('lr-level', () => {
+          levels += 1;
+          if (action === 'stop') host.stop();
+          else host.remove();
+        }, { once: true });
+        window.requestAnimationFrame = ((cb: FrameRequestCallback): number => {
+          rafCalls += 1;
+          return originalRaf.call(window, cb);
+        }) as typeof window.requestAnimationFrame;
+        expect(await host.start()).to.equal(true);
+        expect(levels).to.equal(1);
+        expect(rafCalls).to.equal(0);
+      } finally {
+        window.requestAnimationFrame = originalRaf;
+        element?.remove();
+        if (audioDescriptor) Object.defineProperty(window, 'AudioContext', audioDescriptor);
+        else Reflect.deleteProperty(window, 'AudioContext');
+        capture.restore();
+      }
+    });
+  }
+});

@@ -337,3 +337,54 @@ it('paints both editors with the invalid border while the combined field is user
   await el.updateComplete;
   expect(borders()).to.deep.equal([true, true]);
 });
+
+it('reconciles a reverted invalid date draft on blur so subsequent time edits commit cleanly', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-date-time-input name="at" label="When" locale="en-GB" value="2025-01-02T09:30"></lr-date-time-input>
+  </form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  await focusByKeyboard(date.input!);
+  date.input!.value = 'not-a-date';
+  date.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.value).to.equal('');
+  // Blurring reverts date.input.value back to its last committed date without emitting lr-change.
+  date.input!.blur();
+  await el.updateComplete;
+  expect(el.validity.badInput, 'reverted draft clears badInput').to.equal(false);
+  expect(el.value, 'reverted draft restores valid combined value').to.equal('2025-01-02T09:30');
+  const hour = time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  await focusByKeyboard(hour);
+  await sendKeys({ press: 'ArrowUp' });
+  await el.updateComplete;
+  expect(el.value).to.equal('2025-01-02T10:30');
+  expect(new FormData(form).get('at')).to.equal('2025-01-02T10:30');
+});
+
+it('contains internal focus and blur transfers between the date and time editors', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-date-time-input label="When" value="2025-01-02T09:30"></lr-date-time-input>
+    <button type="button">Outside</button>
+  </div>`);
+  const el = wrapper.querySelector('lr-date-time-input')!;
+  const outside = wrapper.querySelector('button')!;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  const events: string[] = [];
+  el.addEventListener('focus', () => events.push('focus'));
+  el.addEventListener('blur', () => events.push('blur'));
+  await focusByKeyboard(date.input!);
+  const hour = time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  // Tab forward through the internal calendar button into the time editor without leaving the host.
+  for (let i = 0; i < 4 && time.shadowRoot!.activeElement !== hour; i++) {
+    await sendKeys({ press: 'Tab' });
+  }
+  expect(time.shadowRoot!.activeElement).to.equal(hour);
+  expect(events, 'moving from date to time emits no intermediate blur or focus').to.deep.equal(['focus']);
+  await focusByKeyboard(outside);
+  expect(events, 'leaving the field emits one blur').to.deep.equal(['focus', 'blur']);
+});

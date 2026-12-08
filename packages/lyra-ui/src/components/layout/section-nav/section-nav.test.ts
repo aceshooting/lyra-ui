@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-section-nav.js';
 import type { LyraSectionNav } from '../../lr-section-nav.js';
 
@@ -284,6 +284,54 @@ it('transitions the link repaint with the shared interactive token', async () =>
   const link = nav.shadowRoot!.querySelector('a')!;
   expect(getComputedStyle(link).transitionProperty).to.contain('background-color');
   expect(getComputedStyle(nav).maxWidth).to.equal('100%');
+});
+
+it('releases container tracking and links when adopted into another document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const page = await fixture<HTMLElement>(html`<div>
+    <lr-section-nav for="adopted-chapters"></lr-section-nav>
+    <article id="adopted-chapters"><section aria-label="One"></section></article>
+  </div>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const count = () => nav.shadowRoot!.querySelectorAll('a').length;
+  await waitUntil(() => count() === 1);
+  try {
+    frame.contentDocument!.body.append(nav);
+    await nav.updateComplete;
+    expect(count(), 'adopted nav clears old-document links').to.equal(0);
+    // Mutating the old container must not re-populate the adopted nav.
+    const extra = document.createElement('section');
+    extra.setAttribute('aria-label', 'Two');
+    page.querySelector('#adopted-chapters')!.append(extra);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(count()).to.equal(0);
+  } finally {
+    nav.remove();
+    frame.remove();
+  }
+});
+
+it('paints a forced-colors outline on the current location link', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const page = await fixture<HTMLElement>(html`<article id="fc-nav" style="height:200px;overflow:auto">
+      <lr-section-nav for="fc-nav"></lr-section-nav>
+      <section style="height:180px" aria-label="First"></section>
+      <section style="height:180px" aria-label="Second"></section>
+    </article>`);
+    const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+    await waitUntil(() => nav.shadowRoot!.querySelector('a[aria-current="location"]') !== null);
+    const current = nav.shadowRoot!.querySelector<HTMLElement>('a[aria-current="location"]')!;
+    const style = getComputedStyle(current);
+    expect(style.outlineStyle).to.equal('solid');
+  } finally {
+    await setForcedColors('none');
+  }
 });
 
 function oneEventOrFrame(target: EventTarget): Promise<void> {

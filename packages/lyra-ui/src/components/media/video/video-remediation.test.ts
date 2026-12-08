@@ -171,4 +171,66 @@ describe('lr-video failure, mute, select and timeline state', () => {
     timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: track.left + track.width / 4, bubbles: true }));
     expect(el.isUpdatePending).to.equal(false);
   });
+
+  for (const width of [640, 300] as const) {
+    it(`keeps the error banner unobstructed above the poster and retry button after a refused play at ${width}px`, async () => {
+      const el = await fixture<LyraVideo>(html`<lr-video .poster=${POSTER} style=${`inline-size: ${width}px`}></lr-video>`);
+      Object.defineProperty(el.getVideoElement()!, 'play', {
+        configurable: true,
+        value: () => Promise.reject(new DOMException('Playback denied', 'NotAllowedError')),
+      });
+      const reported = oneEvent(el, 'lr-render-error');
+      const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="poster-play-button"]')!;
+      retry.click();
+      await reported;
+      await el.updateComplete;
+      const root = el.shadowRoot!;
+      const error = root.querySelector<HTMLElement>('[part="error"]')!;
+      expect(root.querySelectorAll('[part="poster-overlay"]').length).to.equal(1);
+      const errorRect = error.getBoundingClientRect();
+      const retryRect = retry.getBoundingClientRect();
+      expect(errorRect.width).to.be.greaterThan(0);
+      expect(errorRect.height).to.be.greaterThan(0);
+      const hitError = root.elementFromPoint(errorRect.left + errorRect.width / 2, errorRect.top + errorRect.height / 2);
+      expect(hitError === error || error.contains(hitError), 'error banner is visibly painted above the poster').to.equal(true);
+      const hitRetry = root.elementFromPoint(retryRect.left + retryRect.width / 2, retryRect.top + retryRect.height / 2);
+      expect(hitRetry === retry || retry.contains(hitRetry), 'poster retry button remains unobstructed').to.equal(true);
+    });
+  }
+
+  it('does not arm the seek echo guard before readyState > 0 and does not arm autoplayMuteHeld when already muted', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
+    let timeupdates = 0;
+    el.addEventListener('timeupdate', () => { timeupdates += 1; });
+    expect(el.getVideoElement()!.readyState).to.equal(0);
+    el.seek(5);
+    el.getVideoElement()!.dispatchEvent(new Event('timeupdate'));
+    expect(timeupdates, 'pre-metadata seek leaves subsequent native timeupdate intact').to.equal(2);
+
+    const muted = await fixture<LyraVideo>(html`<lr-video muted></lr-video>`);
+    muted.autoplayMuted = true;
+    await muted.updateComplete;
+    expect((muted as unknown as { autoplayMuteHeld: boolean }).autoplayMuteHeld).to.equal(false);
+  });
+
+  it('preserves a same-generation error across the syncSources microtask and ignores foreign visibility entries', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video src="https://example.test/clip.mp4"></lr-video>`);
+    const video = el.getVideoElement()!;
+    el.load();
+    // Simulate a native error firing in the same turn before syncSources()'s microtask runs.
+    video.dispatchEvent(new Event('error'));
+    await aTimeout(0);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null, 'error state is not wiped by the queued microtask').to.equal(true);
+
+    // Foreign-target or malformed IntersectionObserver entries do not pause or resume playback.
+    const foreign = document.createElement('div');
+    let pauseCalls = 0;
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => false });
+    Object.defineProperty(video, 'pause', { configurable: true, value: () => { pauseCalls += 1; } });
+    (el as unknown as { onVisibilityEntries(entries: readonly IntersectionObserverEntry[]): void }).onVisibilityEntries([
+      { target: foreign, isIntersecting: false } as unknown as IntersectionObserverEntry,
+    ]);
+    expect(pauseCalls).to.equal(0);
+  });
 });

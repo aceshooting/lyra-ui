@@ -451,6 +451,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     // here.
     const slot = this.slotEl;
     queueMicrotask(() => {
+      if (!this.isConnected) return;
       collectInitialSlotAssignment(slot, (s) => this.onSlotChangeFromSlot(s));
     });
   }

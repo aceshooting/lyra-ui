@@ -761,7 +761,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const retainsFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
     if (retainsFocus?.()) {
-      (this.renderRoot.querySelector('[part="add-button"]') as (HTMLElement & { focus(): void }) | null)?.focus();
+      (
+        this.renderRoot.querySelector<HTMLElement>('[part="add-button"]:not([disabled])') ??
+        this.renderRoot.querySelector<HTMLElement>('[part="field-select"]')
+      )?.focus();
     }
     this.handOffUnavailableFocus();
   }

@@ -205,14 +205,17 @@ for (const locale of ['en-US', 'de-DE', 'ar-EG']) {
     ].join('\r\n'));
   });
 
-  it(`preserves calendar CSV numeric precision and date guards under ${locale}`, () => {
+  it(`preserves calendar CSV numeric precision and skips invalid dates under ${locale}`, () => {
     const el = document.createElement('lr-heatmap') as LyraHeatmap;
     el.locale = locale;
     el.data = {
       kind: 'calendar', days: [
         { date: '2026-01-01', value: 0.0004 },
-        { date: '=1+1', value: 1.23456789 },
-        { date: '@date', value: 1234.56789 },
+        { date: '2026-01-02', value: 1.23456789 },
+        { date: '2026-01-03', value: 1234.56789 },
+        { date: '=1+1', value: 9 },
+        { date: '@date', value: 8 },
+        { date: '2026-02-30', value: 7 },
         { date: '2026-01-04', value: -0.0004 },
         { date: '2026-01-05', value: -1 },
         { date: '2026-01-06', value: Number.NaN },
@@ -220,7 +223,7 @@ for (const locale of ['en-US', 'de-DE', 'ar-EG']) {
         { date: '2026-01-08', value: -Infinity },
       ],
     };
-    const positiveRows = ['date,value', '2026-01-01,0.0004', "'=1+1,1.23456789", "'@date,1234.56789"];
+    const positiveRows = ['date,value', '2026-01-01,0.0004', '2026-01-02,1.23456789', '2026-01-03,1234.56789'];
     expect(el.exportData('csv')).to.equal(positiveRows.join('\r\n'));
     el.midpoint = 0;
     expect(el.exportData('csv')).to.equal([

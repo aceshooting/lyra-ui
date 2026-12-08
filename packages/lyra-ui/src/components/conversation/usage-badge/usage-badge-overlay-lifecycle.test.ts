@@ -161,3 +161,35 @@ it('lets Escape reach an application listener while it closes the tooltip', asyn
   }
   expect(seen).to.equal(1);
 });
+
+it('resets tooltip lifecycle state when adopted into another document', async () => {
+  const badge = await fixture<LyraUsageBadge>(html`<lr-usage-badge tokens-in="12"></lr-usage-badge>`);
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const frameDoc = iframe.contentDocument!;
+  try {
+    badge.remove();
+    // Hover/focus events dispatched while detached leave hovering/focusDescribed set without another disconnect.
+    base(badge).dispatchEvent(new Event('mouseenter'));
+    base(badge).dispatchEvent(new FocusEvent('focus'));
+    await badge.updateComplete;
+    expect(base(badge).hasAttribute('aria-describedby')).to.equal(true);
+
+    frameDoc.adoptNode(badge);
+    frameDoc.body.append(badge);
+    await badge.updateComplete;
+    expect(base(badge).hasAttribute('aria-describedby')).to.equal(false);
+    expect(tooltip(badge).hidden).to.equal(true);
+
+    // If hovering had leaked across adoption, blurring after keyboard focus would keep the tooltip open.
+    await focusByKeyboard(base(badge));
+    await badge.updateComplete;
+    expect(tooltip(badge).hidden).to.equal(false);
+    base(badge).blur();
+    await badge.updateComplete;
+    expect(tooltip(badge).hidden).to.equal(true);
+  } finally {
+    badge.remove();
+    iframe.remove();
+  }
+});

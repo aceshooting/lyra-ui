@@ -17,7 +17,9 @@ import {
   type TemplateResult,
   type PropertyValues,
 } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state, query } from 'lit/decorators.js';
+import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   FormAssociated,
@@ -1805,12 +1807,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.popupHidden = true;
     this.daySlotObserver?.disconnect();
     this.daySlotObserver = undefined;
-    this.externalDescription?.release();
+    const externalDescription = this.externalDescription;
     this.externalDescription = undefined;
     this.popupController.cancel();
-    this.cleanupFn?.();
+    const cleanup = this.cleanupFn;
     this.cleanupFn = undefined;
-    this.overlayHandle?.deactivate({ restoreFocus: false });
+    const overlayHandle = this.overlayHandle;
     this.overlayHandle = undefined;
     this.unbindVisibilityListener();
     this.popupController.unbindPointer();
@@ -1833,21 +1835,38 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this._open = false;
     this.requestUpdate('open', wasOpen);
     super.disconnectedCallback();
+    // Release DOM-mutating leases last: attribute or popover mutations inside release/cleanup
+    // can drain queued adoption/connection reactions re-entrantly during a cross-document move,
+    // so disconnect state must already be settled before they run.
+    externalDescription?.release();
+    cleanup?.();
+    overlayHandle?.deactivate({ restoreFocus: false });
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.externalDescription?.release();
+    this.daySlotObserver?.disconnect();
+    this.daySlotObserver = undefined;
+    const externalDescription = this.externalDescription;
     this.externalDescription = undefined;
-    this.syncExternalDescription();
-    this.cleanupFn?.();
+    this.popupController.cancel();
+    const cleanup = this.cleanupFn;
     this.cleanupFn = undefined;
-    this.overlayHandle?.deactivate({ restoreFocus: false });
+    const overlayHandle = this.overlayHandle;
     this.overlayHandle = undefined;
     this.unbindVisibilityListener();
     this.popupController.unbindPointer();
     this.disposeValidatorObserver?.();
     this.disposeValidatorObserver = undefined;
+    externalDescription?.release();
+    cleanup?.();
+    overlayHandle?.deactivate({ restoreFocus: false });
+    if (this.isConnected) {
+      this.observeDaySlots();
+      this.syncExternalDescription();
+      this.bindVisibilityListener();
+      this.syncValidatorAttributeObserver();
+    }
   }
 
   private syncExternalDescription(): void {
@@ -1914,6 +1933,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
           '[part="popup"]'
         ) as HTMLElement | null;
         if (popup) {
+          this.overlayHandle?.deactivate({ restoreFocus: false });
           this.overlayHandle = activateNonmodalOverlay({
             host: this,
             panel: () =>
@@ -2509,7 +2529,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
               <span class="glass-scroll-layer" aria-hidden="true"></span>
               ${this.popupHidden
                 ? nothing
-                : html`<lr-date-picker
+                : staticHtml`<${unsafeStatic(tag('date-picker'))}
                 part="date-picker"
                 .value=${this.value}
                 .mode=${this.mode}
@@ -2556,7 +2576,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                 ${dynamicDaySlots.map(
                   (name) => html`<slot name=${name} slot=${name}></slot>`
                 )}
-              </lr-date-picker>`}
+              </${unsafeStatic(tag('date-picker'))}>`}
             </div>
             ${renderFormControlHintError({ idPrefix: 'date-input', hint: this.hint, errorText: this.errorText, hasHint, hasError })}
           </div>

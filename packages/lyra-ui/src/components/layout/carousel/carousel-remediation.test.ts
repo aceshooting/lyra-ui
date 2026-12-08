@@ -257,4 +257,39 @@ describe('carousel slide reconciliation and scrolling', () => {
     observer.disconnect();
     expect(records).to.deep.equal([]);
   });
+
+  it('stops the old-document autoplay interval and rebinds visibility tracking on adoption', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const frameWin = frame.contentWindow!;
+    const frameDoc = frame.contentDocument!;
+    const oldOriginalSet = window.setInterval;
+    const oldOriginalClear = window.clearInterval;
+    const newOriginalSet = frameWin.setInterval;
+    let oldCleared = 0;
+    let newStarted = 0;
+    window.clearInterval = ((id?: number) => {
+      oldCleared += 1;
+      return oldOriginalClear.call(window, id);
+    }) as typeof window.clearInterval;
+    frameWin.setInterval = ((handler: TimerHandler, timeout?: number) => {
+      newStarted += 1;
+      return newOriginalSet.call(frameWin, handler, timeout);
+    }) as typeof frameWin.setInterval;
+    const el = await fixture<LyraCarousel>(html`<lr-carousel autoplay autoplay-interval="60000" style="inline-size: 300px">
+      <div>One</div><div>Two</div>
+    </lr-carousel>`);
+    try {
+      const beforeClears = oldCleared;
+      frameDoc.body.append(el);
+      await el.updateComplete;
+      expect(oldCleared, 'old-document interval cleared on adoption').to.be.greaterThan(beforeClears);
+      expect(newStarted, 'autoplay restarted on destination window').to.be.greaterThan(0);
+    } finally {
+      el.remove();
+      window.setInterval = oldOriginalSet;
+      window.clearInterval = oldOriginalClear;
+      frameWin.setInterval = newOriginalSet;
+      frame.remove();
+    }
+  });
 });

@@ -224,3 +224,44 @@ it('syncs every observed Lyra theme attribute into a same-origin frame and resto
     else root.setAttribute('data-lr-mode', previous);
   }
 });
+
+it('drops a pending zoom-change emission on disconnect and reuses bound control and iframe listeners across renders', async () => {
+  const el = await fixture<LyraZoomableFrame>(html`
+    <lr-zoomable-frame zoom-levels="50% 100% 150%" srcdoc="<p>Loaded</p>"></lr-zoomable-frame>
+  `);
+  const parent = el.parentElement!;
+  let zooms = 0;
+  el.addEventListener('lr-zoom-change', () => { zooms += 1; });
+  el.zoomIn();
+  el.remove();
+  await el.updateComplete;
+  expect(zooms, 'disconnect clears pending zoom-change emission').to.equal(0);
+  parent.append(el);
+  await el.updateComplete;
+  expect(zooms, 'reconnect does not replay a cancelled zoom-change').to.equal(0);
+
+  const iframe = el.shadowRoot!.querySelector('iframe')!;
+  const zoomInButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in-button"]')!;
+  const zoomOutButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-out-button"]')!;
+  const add = EventTarget.prototype.addEventListener;
+  let rebinds = 0;
+  EventTarget.prototype.addEventListener = function (type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+    if (this === iframe && (type === 'load' || type === 'error')) rebinds += 1;
+    if ((this === zoomInButton || this === zoomOutButton) && type === 'click') rebinds += 1;
+    return add.call(this, type, listener, options);
+  };
+  try {
+    el.zoom = 0.5;
+    await el.updateComplete;
+    el.zoom = 1.5;
+    await el.updateComplete;
+    expect(rebinds, 'zoom updates reuse bound listeners without rebinding').to.equal(0);
+  } finally {
+    EventTarget.prototype.addEventListener = add;
+  }
+
+  let loads = 0;
+  el.addEventListener('load', () => { loads += 1; });
+  iframe.dispatchEvent(new Event('load'));
+  expect(loads, 'current iframe load relays via its stored metadata').to.equal(1);
+});

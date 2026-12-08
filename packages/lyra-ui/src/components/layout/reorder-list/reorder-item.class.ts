@@ -44,6 +44,7 @@ function isReorderOwnerState(value: unknown): value is ReorderOwnerState {
  * re-render settles, including onto a freshly recreated element instance.
  *
  * @customElement lr-reorder-item
+ * @attr {string | null} aria-label - Accessible name for the row, used in place of its content for both move actions.
  * @slot - Arbitrary row content (a label, a mini-form, anything).
  * @event lr-move-request - `detail: { direction: 'up' | 'down' }` — a move button was activated
  * while not disabled. Bubbles (composed) to the owning `<lr-reorder-list>`, which performs the

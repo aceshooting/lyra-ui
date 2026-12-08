@@ -12,8 +12,10 @@ import { SvgChartInteraction, svgChartColor, type SvgChartOptions } from '../../
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import { decodeChoroplethGeometry, type ChoroplethRegion } from './choropleth-geometry.js';
 import {
-  fitChoropleth,
+  colorChoropleth,
+  fitChoroplethGeometry,
   projectChoropleth,
+  type ChoroplethGeometryFit,
   type ChoroplethLayoutResult,
   type ChoroplethMark,
   type ChoroplethProjection,
@@ -185,10 +187,14 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     projection: LyraChoroplethProjection;
     value: ChoroplethProjection;
   };
-  private fitted?: {
+  private fittedGeometry?: {
     projected: ChoroplethProjection;
     width: number;
     height: number;
+    value: ChoroplethGeometryFit;
+  };
+  private colored?: {
+    fitted: ChoroplethGeometryFit;
     palette: LyraChoroplethPalette;
     value: ChoroplethLayoutResult;
   };
@@ -204,7 +210,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     return value;
   }
 
-  /** Projects once per geography and projection; a resize or palette change only refits. */
+  /** Projects once per geography and projection; a resize refits paths, while a palette change reuses fitted geometry. */
   private project(regions: readonly ChoroplethRegion[], palette: LyraChoroplethPalette): ChoroplethLayoutResult {
     const projection = this.projection === 'mercator' ? 'mercator' : 'equirectangular';
     if (this.projected?.regions !== regions || this.projected.projection !== projection) {
@@ -212,11 +218,15 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     }
     const projected = this.projected.value;
     const { width, height } = this.chart.plotSize;
-    const memo = this.fitted;
-    if (memo && memo.projected === projected && memo.width === width && memo.height === height &&
-      memo.palette === palette) return memo.value;
-    const value = fitChoropleth(projected, width, height, palette);
-    this.fitted = { projected, width, height, palette, value };
+    let fitted = this.fittedGeometry;
+    if (!fitted || fitted.projected !== projected || fitted.width !== width || fitted.height !== height) {
+      fitted = { projected, width, height, value: fitChoroplethGeometry(projected, width, height) };
+      this.fittedGeometry = fitted;
+    }
+    const colored = this.colored;
+    if (colored && colored.fitted === fitted.value && colored.palette === palette) return colored.value;
+    const value = colorChoropleth(fitted.value, palette);
+    this.colored = { fitted: fitted.value, palette, value };
     return value;
   }
 

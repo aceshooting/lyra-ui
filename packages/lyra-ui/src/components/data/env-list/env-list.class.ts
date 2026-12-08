@@ -1,4 +1,10 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+} from '../../../internal/data-descriptors.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -112,31 +118,39 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     const next: EnvEntry[] = [];
     const seen = new Set<string>();
     this.omittedEntryCount = 0;
-    let length = 0;
-    try {
-      // Read once and bounded: a hostile array (a throwing length trap, a huge sparse length) is
-      // empty or scanned only up to the ceiling, never copied whole.
-      const sourceLength: unknown = isRuntimeArray(value) ? value.length : 0;
-      if (typeof sourceLength === 'number' && Number.isSafeInteger(sourceLength) && sourceLength > 0) length = sourceLength;
-    } catch {
-      length = 0;
-    }
-    const source = value as readonly unknown[];
-    for (let index = 0; index < Math.min(length, MAX_ENV_ENTRIES); index += 1) {
-      try {
-        const candidate = source[index] as EnvEntry | null | undefined;
-        if (!candidate || typeof candidate.name !== 'string' || typeof candidate.value !== 'string') continue;
-        const name = candidate.name;
-        if (name.trim().length === 0 || seen.has(name)) continue;
-        next.push(Object.freeze({
-          name,
-          value: candidate.value,
-          ...(candidate.secret === undefined ? {} : { secret: Boolean(candidate.secret) }),
-        }));
-        seen.add(name);
-      } catch {
-        // Retain later valid entries when a hostile record or index getter fails.
+    // Read once and bounded: a hostile array (a throwing length trap, a huge sparse length) is
+    // empty or scanned only up to the ceiling, never copied whole.
+    const length = isRuntimeArray(value) ? (readOwnArrayLength(value) ?? 0) : 0;
+    const limit = Math.min(length, MAX_ENV_ENTRIES);
+    for (let index = 0; index < limit; index += 1) {
+      const entryDescriptor = getOwnDataDescriptor(value as object, String(index));
+      if (entryDescriptor === MISSING_OWN_DATA_DESCRIPTOR || entryDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      const candidate = entryDescriptor.value;
+      if (!isSafeNonArrayObject(candidate)) continue;
+      const nameDescriptor = getOwnDataDescriptor(candidate, 'name');
+      const valueDescriptor = getOwnDataDescriptor(candidate, 'value');
+      const secretDescriptor = getOwnDataDescriptor(candidate, 'secret');
+      if (
+        nameDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        nameDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        valueDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        valueDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        secretDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+      ) {
+        continue;
       }
+      const name = nameDescriptor.value;
+      const entryValue = valueDescriptor.value;
+      if (typeof name !== 'string' || typeof entryValue !== 'string') continue;
+      if (name.trim().length === 0 || seen.has(name)) continue;
+      next.push(Object.freeze({
+        name,
+        value: entryValue,
+        ...(secretDescriptor === MISSING_OWN_DATA_DESCRIPTOR || secretDescriptor.value === undefined
+          ? {}
+          : { secret: Boolean(secretDescriptor.value) }),
+      }));
+      seen.add(name);
     }
     this.omittedEntryCount = Math.max(0, length - MAX_ENV_ENTRIES);
     return Object.freeze(next);

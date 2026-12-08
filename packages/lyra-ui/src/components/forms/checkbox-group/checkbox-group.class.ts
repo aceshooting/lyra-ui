@@ -580,7 +580,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     // leave nested groups and interactive content slotted inside a checkbox untouched.
     if (!this.isOwnedCheckbox(event.target)) return;
     event.stopImmediatePropagation();
-    if (event.type !== 'change' || this.effectiveDisabled) return;
+    if (event.type !== 'change' || isLiveDisabled(this)) return;
     this.hasInteracted = true;
     this.pendingValues = undefined;
     this.sync();

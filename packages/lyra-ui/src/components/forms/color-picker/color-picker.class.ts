@@ -118,8 +118,8 @@ interface ProjectedSwatch extends LyraColorPickerSwatch {
 }
 const EMPTY_COLOR_PICKER_SWATCHES: readonly ProjectedSwatch[] = Object.freeze([]);
 
-function projectedSwatch(entry: LyraColorPickerSwatch): ProjectedSwatch {
-  const parsed = parseColor(entry.color);
+function projectedSwatch(entry: LyraColorPickerSwatch, ownerDocument?: Document): ProjectedSwatch {
+  const parsed = parseColor(entry.color, ownerDocument);
   return Object.freeze({
     ...entry,
     parsed,
@@ -128,7 +128,7 @@ function projectedSwatch(entry: LyraColorPickerSwatch): ProjectedSwatch {
   });
 }
 
-function projectColorPickerSwatches(value: unknown): readonly ProjectedSwatch[] {
+function projectColorPickerSwatches(value: unknown, ownerDocument?: Document): readonly ProjectedSwatch[] {
   try {
     if (typeof value === 'string') {
       return Object.freeze(
@@ -137,7 +137,7 @@ function projectColorPickerSwatches(value: unknown): readonly ProjectedSwatch[] 
           .slice(0, MAX_COLOR_PICKER_SWATCHES)
           .flatMap((entry) => {
             const color = entry.trim();
-            return color ? [projectedSwatch({ color })] : [];
+            return color ? [projectedSwatch({ color }, ownerDocument)] : [];
           }),
       );
     }
@@ -150,7 +150,7 @@ function projectColorPickerSwatches(value: unknown): readonly ProjectedSwatch[] 
       if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
       if (typeof entry.value === 'string') {
         const color = entry.value.trim();
-        if (color) swatches.push(projectedSwatch({ color }));
+        if (color) swatches.push(projectedSwatch({ color }, ownerDocument));
         continue;
       }
       if (entry.value === null || typeof entry.value !== 'object' || Array.isArray(entry.value)) continue;
@@ -192,7 +192,7 @@ function projectColorPickerSwatches(value: unknown): readonly ProjectedSwatch[] 
         ...(labelValue === undefined ? {} : { label: labelValue }),
         ...(disabledValue === undefined ? {} : { disabled: disabledValue as boolean }),
         ...(iconValue === undefined ? {} : { icon: iconValue }),
-      }));
+      }, ownerDocument));
     }
     return Object.freeze(swatches);
   } catch {
@@ -761,6 +761,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     super.adoptedCallback();
     this.releaseExternalDescription();
     if (this.isConnected && this.hasUpdated) this.syncExternalDescription();
+    this.keyboardStartValue = undefined;
+    this.hasEyeDropper = !!eyeDropperConstructor(this.ownerDocument.defaultView);
     // Adoption can occur while already disconnected, in which case no new disconnected callback
     // runs. Defensively retire resources retained from the previous realm either way.
     this.cancelDrag();
@@ -1047,13 +1049,16 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   private swatchSource: unknown;
+  private swatchDocument?: Document;
   private projectedSwatches: readonly ProjectedSwatch[] = EMPTY_COLOR_PICKER_SWATCHES;
 
   private normalizedSwatches(): readonly ProjectedSwatch[] {
     const source = this.swatches;
-    if (source !== this.swatchSource) {
+    const ownerDocument = this.ownerDocument;
+    if (source !== this.swatchSource || ownerDocument !== this.swatchDocument) {
       this.swatchSource = source;
-      this.projectedSwatches = projectColorPickerSwatches(source);
+      this.swatchDocument = ownerDocument;
+      this.projectedSwatches = projectColorPickerSwatches(source, ownerDocument);
     }
     return this.projectedSwatches;
   }

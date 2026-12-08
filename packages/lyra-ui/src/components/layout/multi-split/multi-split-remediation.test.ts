@@ -434,4 +434,17 @@ describe('multi-split collapse and constraint contracts', () => {
       await setForcedColors('none');
     }
   });
+
+  it('resets divider min-inline-size to 0 when effective orientation switches to horizontal', async () => {
+    const split = await fixture<LyraMultiSplit>(html`<lr-multi-split
+      orientation="vertical"
+      orientation-breakpoint="500px"
+      narrow-orientation="horizontal"
+      style="inline-size: 300px; block-size: 200px; --lr-multi-split-divider-target-size: 24px">
+      <div>A</div><div>B</div>
+    </lr-multi-split>`);
+    await waitUntil(() => split.getAttribute('data-effective-orientation') === 'horizontal');
+    const divider = split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+    expect(getComputedStyle(divider).minInlineSize).to.equal('0px');
+  });
 });

@@ -459,6 +459,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   override disconnectedCallback(): void {
     this.clearPendingFocus();
+    this.announcedInvalidDraft = null;
     super.disconnectedCallback();
   }
 
@@ -616,6 +617,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
       this.invalidDraft = false;
+      this.announcedInvalidDraft = null;
     }
     if (this.initialized && changed.has('pageSize') && this.pageSizeOptions.length > 0 && this.normalizedPageSize > 0) {
       // Same contract as an applied page: announced once the controlled value changes.
@@ -708,6 +710,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         page > this.maxRequestablePage || (this.indeterminate && page > this.currentPage && !this.hasNext)) {
         this.draftPage = this.hasPages ? String(this.currentPage) : '';
         this.invalidDraft = false;
+        this.announcedInvalidDraft = null;
         return;
       }
       this.pendingFocusPage = page;
@@ -716,6 +719,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       // A controlled input reflects the applied property again after a request.
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
       this.invalidDraft = false;
+      this.announcedInvalidDraft = null;
     }
     // Every accepted request reports, including the re-request of the current page that
     // `lr-page-change` is defined to stay silent for. See the class doc's `lr-activate` entry.

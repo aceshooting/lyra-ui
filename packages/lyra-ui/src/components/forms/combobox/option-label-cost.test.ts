@@ -142,3 +142,38 @@ it('notifies without rendering for the other picker-metadata writes', async () =
   expect(option.getAttribute('value')).to.equal('two');
   expect(notifications).to.equal(2);
 });
+
+it('defers defaultLabel computation on connect when an explicit label is supplied and drops disconnected metadata notifications', async () => {
+  const option = document.createElement('lr-option') as LyraOption;
+  option.value = 'one';
+  option.label = 'Explicit';
+  option.textContent = 'Fallback text';
+  const seam = option as unknown as { computeDefaultLabel(): string };
+  const original = seam.computeDefaultLabel;
+  let computations = 0;
+  seam.computeDefaultLabel = function () {
+    computations += 1;
+    return original.call(this);
+  };
+  document.body.append(option);
+  try {
+    await option.updateComplete;
+    await aTimeout(0);
+    expect(computations, 'connecting with an explicit label skips eager defaultLabel walk').to.equal(0);
+    expect(option.defaultLabel).to.equal('Fallback text');
+    expect(computations).to.equal(1);
+    let stray = 0;
+    option.addEventListener('lr-option-change', () => { stray += 1; });
+    option.label = 'Updated';
+    await option.updateComplete;
+    // Wait for shouldUpdate's queued microtask only after disconnecting synchronously on next write.
+    stray = 0;
+    option.label = 'Disconnected update';
+    option.remove();
+    await option.updateComplete;
+    await Promise.resolve();
+    expect(stray, 'disconnected option emits no stray lr-option-change').to.equal(0);
+  } finally {
+    option.remove();
+  }
+});

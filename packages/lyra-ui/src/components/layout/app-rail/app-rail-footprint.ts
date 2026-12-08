@@ -27,8 +27,14 @@ export class AppRailFootprint {
   private readonly observer: OwnedResizeObserver;
 
   constructor(private readonly host: HTMLElement) {
-    this.observer = new OwnedResizeObserver(host, ([entry]) => {
-      if (entry?.target === host) this.publish(entry.borderBoxSize?.[0]?.inlineSize ?? this.measure());
+    this.observer = new OwnedResizeObserver(host, (entries) => {
+      for (let i = entries.length - 1; i >= 0; i -= 1) {
+        const entry = entries[i];
+        if (entry?.target === host) {
+          this.publish(entry.borderBoxSize?.[0]?.inlineSize ?? this.measure());
+          return;
+        }
+      }
     });
   }
 

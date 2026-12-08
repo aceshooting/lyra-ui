@@ -1574,3 +1574,30 @@ it('renders the countdown bar origin without inline style attribute writes (styl
   const bar = el.shadowRoot!.querySelector<HTMLElement>('.countdown')!;
   expect(bar.style.transformOrigin.startsWith('left center')).to.equal(true);
 });
+
+it('resolves a vetoed hide() or show() immediately instead of awaiting an opposing in-flight transition', async () => {
+  const el = await fixture<LyraAlert>(html`<lr-alert style="--lr-duration-fast: 240ms;">Message</lr-alert>`);
+  let showFinished = false;
+  const showStarted = oneEvent(el, 'lr-show');
+  const showing = el.show().then(() => { showFinished = true; });
+  await showStarted;
+
+  el.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+  await el.hide();
+  expect(showFinished, 'vetoed hide() resolved before the in-flight show() finished').to.equal(false);
+  expect(el.open).to.equal(true);
+  await showing;
+  expect(showFinished).to.equal(true);
+
+  let hideFinished = false;
+  const hideStarted = oneEvent(el, 'lr-hide');
+  const hiding = el.hide().then(() => { hideFinished = true; });
+  await hideStarted;
+
+  el.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+  await el.show();
+  expect(hideFinished, 'vetoed show() resolved before the in-flight hide() finished').to.equal(false);
+  expect(el.open).to.equal(false);
+  await hiding;
+  expect(hideFinished).to.equal(true);
+});

@@ -1572,4 +1572,22 @@ describe('lr-tree-item selection paint, disclosure orientation and pointer edges
       .item=${{ id: 'b', label: 'Badged', badges: [{ text: '3' }] }}></lr-tree-item>`);
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="badge"]')!).color).to.equal('rgb(1, 2, 3)');
   });
+
+  it('rotates only the built-in chevron when expanded, never a custom expand-icon in LTR or RTL', async () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const el = await fixture<LyraTreeItem>(html`<lr-tree-item dir=${dir} expanded label="Folder">
+        <span slot="expand-icon">open</span>
+        <lr-tree-item label="Child"></lr-tree-item>
+      </lr-tree-item>`);
+      const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+      expect(toggle.hasAttribute('data-chevron'), `${dir} custom expand-icon omits data-chevron`).to.equal(false);
+      expect(getComputedStyle(toggle).transform, `${dir} custom expand-icon stays unrotated`).to.equal('none');
+
+      el.querySelector('[slot="expand-icon"]')!.remove();
+      await waitUntil(
+        () => toggle.hasAttribute('data-chevron') && getComputedStyle(toggle).transform !== 'none',
+        `${dir} built-in chevron rotates when expanded`,
+      );
+    }
+  });
 });

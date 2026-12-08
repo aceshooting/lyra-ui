@@ -5,6 +5,8 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, resolveValidityAnchor } from '../../../internal/anchored-validity.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -136,6 +138,17 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     // The editors' own input, change, popup, clear and validity events never surface as this
     // field's events; handleEdit republishes each edit once from the host.
     containShadowChildEvents(root, BUILDER_CHILD_EVENTS);
+    const containInternalFocus = (event: Event): void => {
+      const target = event.target;
+      const related = (event as FocusEvent).relatedTarget;
+      if (target && typeof (target as Node).getRootNode === 'function' &&
+          (target as Node).getRootNode() === root &&
+          isElementNode(related) && composedContains(this, related)) {
+        event.stopPropagation();
+      }
+    };
+    root.addEventListener('focus', containInternalFocus);
+    root.addEventListener('blur', containInternalFocus);
     return root;
   }
 
@@ -213,6 +226,26 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     }
   }
 
+  private reconcileDateDraft(event: Event): void {
+    if (event.target !== this.dateField || this.dateDraft === undefined || this.readonly || isLiveDisabled(this)) return;
+    const date = this.dateField;
+    const time = this.timeField;
+    if (!date || !time) return;
+    const draft = date[DATE_INPUT_DRAFT]();
+    if (draft === this.dateDraft) return;
+    this.dateDraft = draft === date.value ? undefined : draft;
+    const day = this.dateDraft === undefined ? date.value : this.dateDraft;
+    const baseline = readDateTime(super.value || this.beforeEdit || '', this.timeZone);
+    const unchanged = baseline && day === baseline.date &&
+      readDateTime(day + 'T' + time.value, '')?.time === baseline.time;
+    const combined = day && time.value ? readDateTime(day + 'T' + time.value, this.timeZone) : undefined;
+    const next = unchanged ? baseline.value : combined?.value ?? '';
+    this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
+    super.value = next;
+    this.beforeEdit = undefined;
+    this.requestUpdate();
+  }
+
   private handleEdit(event: CustomEvent<{ value: string; previousValue?: string }>): void {
     event.stopPropagation();
     if (this.readonly || isLiveDisabled(this)) return;
@@ -225,7 +258,11 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     if (event.target === date) {
       // Calendar selections already publish their ISO date. Native typing can still be an
       // incomplete localized string, and must invalidate the form before a blur commits it.
-      this.dateDraft = commit || event.detail.value !== event.detail.previousValue ? date.value : date[DATE_INPUT_DRAFT]();
+      const committedDate = commit || event.detail.value !== event.detail.previousValue;
+      this.dateDraft = committedDate ? undefined : date[DATE_INPUT_DRAFT]();
+    } else if (this.dateDraft !== undefined) {
+      const liveDraft = date[DATE_INPUT_DRAFT]();
+      this.dateDraft = liveDraft === date.value ? undefined : liveDraft;
     }
     const day = this.dateDraft === undefined ? date.value : this.dateDraft;
     const current = readDateTime(super.value, this.timeZone);
@@ -279,7 +316,8 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       aria-label=${hostLabel ?? nothing}
       aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
-      <div part="base" @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
+      <div part="base" @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}
+        @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>
         <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
           .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}

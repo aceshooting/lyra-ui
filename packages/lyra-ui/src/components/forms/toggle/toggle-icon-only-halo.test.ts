@@ -134,4 +134,36 @@ describe('lr-toggle icon-only halo with CSS-hidden label', () => {
       style.remove();
     }
   });
+
+  it('re-arms the icon-only ResizeObserver after cross-document adoption', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    await new Promise<void>((resolve) => {
+      if (iframe.contentDocument?.readyState === 'complete') resolve();
+      else iframe.addEventListener('load', () => resolve(), { once: true });
+    });
+    const el = await fixture<LyraToggle>(
+      html`<lr-toggle aria-label="Accent"><span data-glyph style="display:inline-block;inline-size:1rem;block-size:1rem"></span><span class="tg-adopt-label">Accent</span></lr-toggle>`,
+    );
+    const targetDoc = iframe.contentDocument!;
+    const targetWin = iframe.contentWindow!;
+    const style = targetDoc.createElement('style');
+    style.textContent = '@container (max-width: 100px) { .tg-adopt-label { display: none; } }';
+    targetDoc.head.append(style);
+    const container = targetDoc.createElement('div');
+    container.style.cssText = 'container-type: inline-size; inline-size: 320px;';
+    targetDoc.body.append(container);
+    try {
+      container.append(targetDoc.adoptNode(el));
+      const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+      expect(targetWin.getComputedStyle(label).overflowX).to.equal('hidden');
+      container.style.inlineSize = '80px';
+      await waitUntil(() => targetWin.getComputedStyle(label).overflowX === 'visible', 'adopted toggle never released clip');
+      container.style.inlineSize = '320px';
+      await waitUntil(() => targetWin.getComputedStyle(label).overflowX === 'hidden', 'adopted toggle never restored clip');
+    } finally {
+      el.remove();
+      iframe.remove();
+    }
+  });
 });

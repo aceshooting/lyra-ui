@@ -263,6 +263,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   private _decision: ConfirmBarDecision = null;
   private _pending: ApprovalAction | null = null;
+  private focusHandedOff = false;
   private readonly approval = new ApprovalRequestController<ApprovalAction>(this, {
     tag: 'confirm-bar',
     pending: () => this.pendingAction,
@@ -270,7 +271,10 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     canRequest: () => !this.disabled && this.decision == null,
     stillOpen: () => this.decision == null,
     onDecide: (action, sync) => {
-      if (sync) this.handOffDecidedFocus();
+      if (sync) {
+        this.focusHandedOff = true;
+        this.handOffDecidedFocus();
+      }
       this.decision = action === 'approve' ? 'approved' : 'denied';
     },
     onVeto: () => this.statusEl?.focus(),
@@ -391,6 +395,11 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     }
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusHandedOff = false;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
@@ -400,15 +409,15 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     if (!this.hasUpdated) {
       this.hasBodySlot = hasSlotContent(this);
     }
-    if (
-      changed.has('decision') &&
-      changed.get('decision') !== undefined &&
-      this.decision != null
-    ) {
-      if (this.pendingAction != null || shadowFocusTarget(this) !== null) {
-        this.handOffDecidedFocus();
+    if (changed.has('decision')) {
+      const handedOff = this.focusHandedOff;
+      this.focusHandedOff = false;
+      if (changed.get('decision') !== undefined && this.decision != null) {
+        if (!handedOff && (this.pendingAction != null || shadowFocusTarget(this) !== null)) {
+          this.handOffDecidedFocus();
+        }
+        if (this.pendingAction != null) this.pendingAction = null;
       }
-      if (this.pendingAction != null) this.pendingAction = null;
     }
     // A replacement proposal must acquire its own approval.
     if (

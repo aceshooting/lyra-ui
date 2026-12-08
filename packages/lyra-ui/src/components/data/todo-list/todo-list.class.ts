@@ -56,8 +56,9 @@ function hasIcon(item: LyraTodoItem): boolean {
  *
  * The disclosure control is always named by its visible remaining and total counts. A host
  * `aria-label` names the disclosure group around it instead of replacing those counts. Each row
- * carries `data-severity` (`urgent`, `normal` or `info`) for styling. When `items` exceeds the
- * collection limit, the retained items render with a localized notice.
+ * carries `data-severity` (`urgent`, `normal` or `info`) and sets `data-done` when completed for
+ * styling. When `items` exceeds the collection limit, the retained items render with a localized
+ * notice.
  *
  * @customElement lr-todo-list
  * @slot empty - Content displayed when the list has no valid items.
@@ -108,13 +109,13 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       ${hasIcon(item) ? html`<lr-icon
         aria-hidden="true" name=${ifDefined(iconText(item.icon))}
         path=${ifDefined(iconText(item.iconPath))}></lr-icon>` : nothing}
-      <bdi part="text">${item.text}</bdi>
+      <bdi part="text" title=${item.text}>${item.text}</bdi>
       <span part="severity">${severityLabel}</span>
       ${typeof item.count === 'number' && Number.isSafeInteger(item.count) && item.count >= 0 ? html`<bdi part="count">${this.formatLocaleNumber(item.count)}</bdi>` : nothing}
       ${item.done === true ? html`<span>${this.localize('stepperStateCompleted')}</span>` : nothing}`;
     const href = safeActionLinkHref(item.href);
     const action = item.action;
-    return html`<li part="row" data-severity=${severity}>
+    return html`<li part="row" data-severity=${severity} ?data-done=${item.done === true}>
       ${href ? html`<a part="action" href=${href}>${content}</a>`
         : item.href === undefined && typeof action === 'string' && action.trim()
           ? html`<button type="button" part="action" @click=${() => this.emit('lr-action', { action, item })}>${content}</button>`

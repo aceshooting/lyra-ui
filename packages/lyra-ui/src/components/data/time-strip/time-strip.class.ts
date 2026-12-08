@@ -241,6 +241,11 @@ export class LyraTimeStrip extends LyraElement {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hideTooltip();
+  }
+
   private hideTooltip(): void {
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;

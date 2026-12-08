@@ -206,4 +206,22 @@ describe('reorder-list hardening', () => {
       expect(text).to.contain('Moved to position 1 of 2');
     });
   }
+
+  it('syncs boundary state once per disabled update rather than across both willUpdate and updated', async () => {
+    const list = await threeRows();
+    const probe = list as unknown as { syncBoundaryState(): void };
+    const original = probe.syncBoundaryState;
+    let passes = 0;
+    probe.syncBoundaryState = function (this: unknown) {
+      passes += 1;
+      original.call(this);
+    };
+    try {
+      list.disabled = true;
+      await list.updateComplete;
+      expect(passes).to.equal(1);
+    } finally {
+      probe.syncBoundaryState = original;
+    }
+  });
 });

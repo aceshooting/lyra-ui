@@ -252,14 +252,14 @@ export const styles = css`
   [part='checkbox__label'] {
     display: contents;
   }
-  :host([expanded]) [part='toggle'] {
+  /* Only the built-in chevron rotates or mirrors; an author icon or the loading spinner keeps its orientation. */
+  :host([expanded]) [part='toggle'][data-chevron] {
     transform: rotate(90deg);
   }
-  /* Only the built-in chevron mirrors; an author icon or the loading spinner keeps its orientation. */
   :host(:dir(rtl)) [part='toggle'][data-chevron] {
     transform: rotate(180deg);
   }
-  :host([expanded]:dir(rtl)) [part='toggle'] {
+  :host([expanded]:dir(rtl)) [part='toggle'][data-chevron] {
     transform: rotate(90deg);
   }
   [part='label'] {

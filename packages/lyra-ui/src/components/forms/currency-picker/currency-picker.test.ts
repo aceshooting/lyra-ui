@@ -556,3 +556,83 @@ it('never repeats the option code, or a symbol equal to the name, in the seconda
   expect(custom!.sub).to.equal('');
   expect(euro!.sub).to.equal('Euro');
 });
+
+describe('catalog-picker-base realm, positioning and layout hardening', () => {
+  it('uses the owner document registry in an iframe without looping when the inner control is undefined', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    const picker = document.createElement('lr-currency-picker') as LyraCurrencyPicker;
+    picker.currencies = ['EUR', 'USD'];
+    let updates = 0;
+    const origRequestUpdate = picker.requestUpdate.bind(picker);
+    picker.requestUpdate = (...args: Parameters<LyraCurrencyPicker['requestUpdate']>) => {
+      updates += 1;
+      return origRequestUpdate(...args);
+    };
+    doc.body.append(picker);
+    await picker.updateComplete;
+    // Simulate an inner control created in the iframe's own document where lr-select is unregistered.
+    const foreignSelect = doc.createElement('lr-select');
+    picker.shadowRoot!.querySelector('lr-select')!.replaceWith(foreignSelect);
+    expect(foreignSelect.matches(':defined')).to.equal(false);
+    const before = updates;
+    picker.requestUpdate('connected', null);
+    await picker.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(updates - before, 'no infinite update loop when iframe registry lacks lr-select').to.be.at.most(2);
+    // Searchable checks the iframe registry rather than globalThis.customElements.
+    Object.assign(picker, { loadCombobox: () => Promise.resolve() });
+    picker.searchable = true;
+    await waitUntil(() => picker.shadowRoot!.querySelector('[part="search-retry"]') !== null,
+      'fails closed when iframe registry lacks lr-combobox');
+    expect(picker.shadowRoot!.querySelector('lr-combobox')).to.equal(null);
+  });
+
+  it('avoids getComputedStyle during render and defaults unset searchable combobox to absolute while honoring --lr-positioning-strategy', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <lr-currency-picker searchable value="EUR" .currencies=${['EUR', 'USD']}></lr-currency-picker>
+    </div>`);
+    const picker = host.querySelector<LyraCurrencyPicker>('lr-currency-picker')!;
+    await picker.updateComplete;
+    await waitUntil(() => picker.shadowRoot!.querySelector('lr-combobox') !== null);
+    const combo = picker.shadowRoot!.querySelector<HTMLElement & { open: boolean; updateComplete: Promise<boolean> }>('lr-combobox')!;
+    await combo.updateComplete;
+    const origGetComputedStyle = window.getComputedStyle;
+    let hostStyleReads = 0;
+    window.getComputedStyle = function (elt: Element, pseudo?: string | null) {
+      if (elt === picker) hostStyleReads += 1;
+      return origGetComputedStyle.call(this, elt, pseudo);
+    };
+    try {
+      picker.label = 'Invoice';
+      await picker.updateComplete;
+      picker.value = 'USD';
+      await picker.updateComplete;
+      expect(hostStyleReads, 'unrelated renders never read computed style on the host').to.equal(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+    combo.open = true;
+    await combo.updateComplete;
+    const listbox = combo.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => getComputedStyle(listbox).position === 'absolute', 'unset searchable picker defaults to absolute');
+    combo.open = false;
+    await combo.updateComplete;
+    host.style.setProperty('--lr-positioning-strategy', 'fixed');
+    combo.open = true;
+    await combo.updateComplete;
+    await waitUntil(() => getComputedStyle(listbox).position === 'fixed', 'searchable picker honors live --lr-positioning-strategy');
+  });
+
+  it('constrains the host and search-retry button to their container inline size', async () => {
+    const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker .currencies=${['EUR']}></lr-currency-picker>`);
+    Object.assign(picker, { loadCombobox: () => Promise.reject(new Error('offline')) });
+    Object.defineProperty(picker, 'comboboxDefined', { configurable: true, get: () => false });
+    picker.searchable = true;
+    await waitUntil(() => picker.shadowRoot!.querySelector('[part="search-retry"]') !== null);
+    expect(getComputedStyle(picker).maxInlineSize).to.equal('100%');
+    const retry = picker.shadowRoot!.querySelector<HTMLElement>('[part="search-retry"]')!;
+    expect(getComputedStyle(retry).maxInlineSize).to.equal('100%');
+    expect(getComputedStyle(retry).overflowWrap).to.equal('anywhere');
+  });
+});

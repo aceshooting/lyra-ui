@@ -308,8 +308,10 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       normalize: (value, key, childCount) => this.normalizeSourceValue(value, key, childCount),
       onChange: () => { const previous = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', previous); },
       accepted: (action, row, _state, isCurrent) => { if (action.type !== 'select' || !row) return;
-        this.sourceSelectedWrite = action.key;
-        this.selectedPath = action.key;
+        if (this.selectedPath !== action.key) {
+          this.sourceSelectedWrite = action.key;
+          this.selectedPath = action.key;
+        }
         const detail = Object.freeze({ filePath: action.key, node: row.value });
         this.emit('lr-file-select', detail);
         if (isCurrent() && row.selected && row.childCount === 0 && row.value.kind !== 'directory') this.emit('lr-file-open', detail); },
@@ -606,7 +608,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     super.updated(changed);
     if (this.treeSource !== undefined) this.announceSource();
   }
-  override adoptedCallback(): void { super.adoptedCallback(); this.sourceModeEpoch++; this.revokeLegacyReveals(); this.sourceAnnouncement = undefined; this.provider?.adopted(); }
+  override adoptedCallback(): void { super.adoptedCallback(); this.sourceModeEpoch++; this.revokeLegacyReveals(); this.sourceAnnouncement = undefined; this.sourceAnnouncer.adopted(); this.provider?.adopted(); }
   override disconnectedCallback(): void { super.disconnectedCallback(); this.sourceModeEpoch++; this.revokeLegacyReveals(); this.sourceAnnouncement = undefined; }
 
   private projectionKey?: readonly unknown[];

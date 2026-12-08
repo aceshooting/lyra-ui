@@ -418,4 +418,12 @@ describe("lr-breadcrumb composition and naming", () => {
     );
     expect(second.querySelectorAll('[slot="separator"]').length).to.equal(1);
   });
+
+  it('renders an empty aria-label rather than literal undefined when the localized breadcrumb string is empty', async () => {
+    const el = await fixture<LyraBreadcrumb>(html`<lr-breadcrumb .strings=${{ breadcrumb: '' }}>
+      <lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>
+    </lr-breadcrumb>`);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('nav')!.getAttribute('aria-label')).to.equal('');
+  });
 });

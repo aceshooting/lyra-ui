@@ -574,3 +574,17 @@ it('drops the label halo under forced colors', async function () {
     await setForcedColors('none');
   }
 });
+
+it('reuses fitted SVG geometry when switching palette', async () => {
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth style="inline-size: 640px" .geography=${GEOGRAPHY}></lr-choropleth>`);
+  await settledPlot(el);
+  const pathsBefore = regions(el).map(node => node.getAttribute('d'));
+  const cachedFitBefore = (el as unknown as { fittedGeometry?: { value: unknown } }).fittedGeometry?.value;
+  expect(cachedFitBefore).to.not.equal(undefined);
+  el.palette = 'diverging';
+  await el.updateComplete;
+  const pathsAfter = regions(el).map(node => node.getAttribute('d'));
+  const cachedFitAfter = (el as unknown as { fittedGeometry?: { value: unknown } }).fittedGeometry?.value;
+  expect(pathsAfter).to.deep.equal(pathsBefore);
+  expect(cachedFitAfter === cachedFitBefore).to.equal(true);
+});

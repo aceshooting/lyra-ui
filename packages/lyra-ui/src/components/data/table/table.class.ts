@@ -2943,7 +2943,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
     if (column.editType === 'number') {
       const constrained = column.editMin != null || column.editMax != null || column.editStep != null;
-      if (field.validity.badInput || (constrained && !field.validity.valid)) return;
+      if (field.validity && (field.validity.badInput || (constrained && !field.validity.valid))) return;
     }
     const value = column.editType === 'number' && field.value !== '' ? Number(field.value) : field.value;
     this.emit('lr-cell-edit', Object.freeze({ row: entry.row, columnKey, value }));

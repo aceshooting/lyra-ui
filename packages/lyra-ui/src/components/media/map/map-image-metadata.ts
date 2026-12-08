@@ -260,7 +260,7 @@ function webp(data: Uint8Array): MapImageMetadataResult {
  */
 export function inspectMapImageMetadata(bytes: Uint8Array, mime: string): MapImageMetadataResult {
   try {
-    if (!(bytes instanceof Uint8Array) || (typeof SharedArrayBuffer !== 'undefined' && bytes.buffer instanceof SharedArrayBuffer)) return issue('malformed');
+    if (!(ArrayBuffer.isView(bytes) && Object.prototype.toString.call(bytes) === '[object Uint8Array]') || Object.prototype.toString.call(bytes.buffer) === '[object SharedArrayBuffer]') return issue('malformed');
     if (bytes.byteLength > MAP_IMAGE_MAX_ENCODED_BYTES) return issue('encoded-limit');
     if (typeof mime !== 'string' || mime.length > 256) return issue('unsupported-format');
     const declared = mime.split(';', 1)[0]!.trim().toLowerCase();

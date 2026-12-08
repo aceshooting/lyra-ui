@@ -124,6 +124,58 @@ describe('widget renderer reconciliation', () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(errors.map((error) => error.message)).to.deep.equal(['lr-widget-renderer: document resolved to nothing renderable']);
   });
+
+  it('preserves cross-realm render errors and constructs fallback errors in the owner realm', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDoc = iframe.contentDocument!;
+    const frameWin = iframe.contentWindow! as Window & { Error: ErrorConstructor };
+    const isErrorDescriptor = Object.getOwnPropertyDescriptor(Error, 'isError');
+    try {
+      const crossRealmError = new frameWin.Error('cross-realm lookup failure');
+      const throwingRegistry = (thrown: unknown) =>
+        new Proxy(createWidgetTypeRegistry(), {
+          get(target, key, receiver) {
+            if (key === 'get') {
+              return () => {
+                throw thrown;
+              };
+            }
+            return Reflect.get(target, key, receiver);
+          },
+        });
+
+      const mainEl = await fixture<LyraWidgetRenderer>(
+        html`<lr-widget-renderer .registry=${throwingRegistry(crossRealmError)}></lr-widget-renderer>`,
+      );
+      const firstError = oneEvent(mainEl, 'lr-render-error');
+      mainEl.document = createWidgetDocument({ type: 'card' });
+      const first = (await firstError) as CustomEvent<{ error: Error }>;
+      expect(first.detail.error === crossRealmError).to.equal(true);
+
+      // Verify fallback cross-realm detection even when Error.isError is unavailable.
+      Object.defineProperty(Error, 'isError', { configurable: true, writable: true, value: undefined });
+      const secondError = oneEvent(mainEl, 'lr-render-error');
+      mainEl.document = createWidgetDocument({ type: 'card', id: 'second' });
+      const second = (await secondError) as CustomEvent<{ error: Error }>;
+      expect(second.detail.error === crossRealmError).to.equal(true);
+
+      const adopted = document.createElement('lr-widget-renderer') as LyraWidgetRenderer;
+      adopted.registry = throwingRegistry('non-error failure');
+      frameDoc.adoptNode(adopted);
+      frameDoc.body.append(adopted);
+      await adopted.updateComplete;
+      const fallbackError = oneEvent(adopted, 'lr-render-error');
+      adopted.document = createWidgetDocument({ type: 'card' });
+      const fallback = (await fallbackError) as CustomEvent<{ error: Error }>;
+      expect(fallback.detail.error instanceof frameWin.Error).to.equal(true);
+      expect(fallback.detail.error.message).to.equal('lr-widget-renderer: document resolution failed');
+    } finally {
+      if (isErrorDescriptor) Object.defineProperty(Error, 'isError', isErrorDescriptor);
+      else Reflect.deleteProperty(Error, 'isError');
+      iframe.remove();
+    }
+  });
 });
 
 describe('createWidgetDocument binding records', () => {
@@ -136,5 +188,61 @@ describe('createWidgetDocument binding records', () => {
     expect([snapped.$bind, (snapped.fallback as string).length, Object.isFrozen(snapped)]).to.deep.equal(['/name', WIDGET_MAX_STRING_LENGTH, true]);
     expect(document.root.props!['data'] === leaf).to.equal(true);
     expect(() => createWidgetDocument({ type: 'stat', props: { label: { get $bind(): string { throw new Error('hostile'); } } } })).to.throw(TypeError);
+  });
+
+  it('snapshots own binding records in resolveTree and ignores inherited $bind and fallback', () => {
+    const registry = createWidgetTypeRegistry();
+    const inheritedBind = Object.assign(Object.create({ $bind: '/secret', fallback: 'leaked' }), { extra: 1 });
+    const ignoredBind = resolveTree(
+      { type: 'text', id: 'inherited-bind', props: { value: inheritedBind } },
+      { registry, bindingState: { secret: 'top-secret' }, warned: new Set() },
+    ) as { props: Record<string, unknown>; bindings: unknown[] };
+    expect(ignoredBind.props).to.deep.equal({});
+    expect(ignoredBind.bindings).to.deep.equal([]);
+
+    const inheritedFallback = Object.assign(Object.create({ fallback: 'proto-fallback' }), { $bind: '/missing' });
+    const ignoredFallback = resolveTree(
+      { type: 'text', id: 'inherited-fallback', props: { value: inheritedFallback } },
+      { registry, bindingState: {}, warned: new Set() },
+    ) as { props: Record<string, unknown>; bindings: Array<{ path: string }> };
+    expect(ignoredFallback.props).to.deep.equal({});
+    expect(ignoredFallback.bindings.map((b) => b.path)).to.deep.equal(['/missing']);
+
+    let bindReads = 0;
+    let fallbackReads = 0;
+    let currentBind = '/missing';
+    let currentFallback = 'z'.repeat(WIDGET_MAX_STRING_LENGTH + 12);
+    const mutableBinding = {
+      get $bind(): string {
+        bindReads += 1;
+        return currentBind;
+      },
+      get fallback(): string {
+        fallbackReads += 1;
+        return currentFallback;
+      },
+    };
+    const resolved = resolveTree(
+      {
+        type: 'row',
+        children: [
+          { type: 'text', id: 'snapped', props: { value: mutableBinding } },
+          {
+            type: 'text',
+            props: {
+              get value(): string {
+                currentBind = '/mutated';
+                currentFallback = 'mutated';
+                return 'sibling';
+              },
+            },
+          },
+        ],
+      },
+      { registry, bindingState: { mutated: 'should-not-read' }, warned: new Set() },
+    ) as { children: Array<{ props: Record<string, unknown>; bindings: Array<{ path: string }> }> };
+    expect([bindReads, fallbackReads]).to.deep.equal([1, 1]);
+    expect(resolved.children[0]!.bindings.map((b) => b.path)).to.deep.equal(['/missing']);
+    expect((resolved.children[0]!.props['value'] as string).length).to.equal(WIDGET_MAX_STRING_LENGTH);
   });
 });

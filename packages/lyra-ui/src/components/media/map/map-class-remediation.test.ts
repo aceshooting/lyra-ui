@@ -546,4 +546,78 @@ describe('map controls, overlays and locale updates', () => {
     expect(state.derivedLegend === previous).to.equal(false);
   });
 
+  it('tracks legend and legend-start slot presence and canvas aria-describedby via SlotPresenceController', async () => {
+    const { element, peer } = await mount();
+    expect(element.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+    expect(peer.canvas.getAttribute('aria-describedby')).to.equal(null);
+
+    const start = document.createElement('span');
+    start.slot = 'legend-start';
+    start.textContent = 'Custom header';
+    element.append(start);
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="legend"]') !== null, 'legend-start opens the legend');
+    await waitUntil(() => peer.canvas.getAttribute('aria-describedby') === 'map-legend', 'canvas references map-legend');
+
+    start.remove();
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="legend"]') === null, 'removing legend-start hides the legend');
+    await waitUntil(() => peer.canvas.getAttribute('aria-describedby') === null, 'canvas clears aria-describedby');
+
+    const body = document.createElement('span');
+    body.slot = 'legend';
+    body.textContent = 'Custom legend';
+    element.append(body);
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="legend"]') !== null, 'legend slot opens the legend');
+    await waitUntil(() => peer.canvas.getAttribute('aria-describedby') === 'map-legend', 'canvas references map-legend for legend slot');
+  });
+
+  it('refreshes anchorAvoidance and controlsAvoidance across a same-task DOM move', async () => {
+    const { element, wrapper } = await mount();
+    const obstacle = document.createElement('div');
+    obstacle.style.cssText = 'position:absolute;top:0;left:0;width:100px;height:40px';
+    wrapper.append(obstacle);
+    element.anchorAvoid = [obstacle];
+    element.controlsAvoid = [obstacle];
+    await element.updateComplete;
+    const state = element as unknown as {
+      anchorAvoidance?: { refresh(): void };
+      controlsAvoidance?: { refresh(): void };
+    };
+    let anchorRefreshes = 0;
+    let controlsRefreshes = 0;
+    const origAnchorRefresh = state.anchorAvoidance!.refresh.bind(state.anchorAvoidance);
+    const origControlsRefresh = state.controlsAvoidance!.refresh.bind(state.controlsAvoidance);
+    state.anchorAvoidance!.refresh = () => { anchorRefreshes += 1; origAnchorRefresh(); };
+    state.controlsAvoidance!.refresh = () => { controlsRefreshes += 1; origControlsRefresh(); };
+    element.remove();
+    wrapper.append(element);
+    expect([anchorRefreshes, controlsRefreshes]).to.deep.equal([1, 1]);
+  });
+
+  it('uses active polygon snapshot mode for too-few-vertices error text and avoids bare requestUpdate on scene status updates', async () => {
+    const { element } = await mount();
+    const state = element as unknown as {
+      drawingIssue?: string;
+      drawingController?: { snapshot?: { mode: 'line' | 'polygon' } };
+      drawingErrorMessage(): string;
+    };
+    element.drawMode = 'none';
+    state.drawingIssue = 'too-few-vertices';
+    state.drawingController = { snapshot: { mode: 'polygon' } };
+    expect(state.drawingErrorMessage()).to.contain('3');
+    state.drawingController = { snapshot: { mode: 'line' } };
+    expect(state.drawingErrorMessage()).to.contain('2');
+    state.drawingController = undefined;
+
+    const bareRequests: Array<unknown> = [];
+    const origRequestUpdate = element.requestUpdate.bind(element);
+    element.requestUpdate = ((...args: Parameters<LyraMap['requestUpdate']>) => {
+      if (args[0] === undefined) bareRequests.push(args);
+      return origRequestUpdate(...args);
+    }) as LyraMap['requestUpdate'];
+    element.scene = { objects: [] };
+    await element.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bareRequests, 'scene status updates use a dedicated state revision instead of bare requestUpdate()').to.deep.equal([]);
+  });
+
 });

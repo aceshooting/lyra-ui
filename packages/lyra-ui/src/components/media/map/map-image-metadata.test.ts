@@ -392,4 +392,23 @@ describe('inspectMapImageMetadata container boundaries', () => {
   it('reports malformed input for bytes it cannot read without throwing', () => {
     expect(inspectMapImageMetadata(new Proxy(png(), {}), 'image/png')).to.deep.equal(malformed);
   });
+
+  it('admits a cross-realm Uint8Array and rejects a SharedArrayBuffer-tagged backing buffer', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const FrameUint8Array = (iframe.contentWindow as Window & { Uint8Array: typeof Uint8Array }).Uint8Array;
+      const sample = png(3, 5);
+      const foreign = new FrameUint8Array(sample.length);
+      foreign.set(sample);
+      expect(foreign instanceof Uint8Array).to.equal(false);
+      expect(inspectMapImageMetadata(foreign, 'image/png')).to.deep.equal({ ok: true, mime: 'image/png', width: 3, height: 5 });
+
+      const fakeShared = new Uint8Array(sample);
+      Object.defineProperty(fakeShared.buffer, Symbol.toStringTag, { configurable: true, value: 'SharedArrayBuffer' });
+      expect(inspectMapImageMetadata(fakeShared, 'image/png')).to.deep.equal(malformed);
+    } finally {
+      iframe.remove();
+    }
+  });
 });

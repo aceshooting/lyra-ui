@@ -61,7 +61,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   private readonly labelTextObserver = new AccessibleTextController(this, [], (records) => {
     if (records.length === 0 || records.some(record => !this.panel || !this.panel.contains(record.target) ||
       (record.target === this.panel && record.type === 'attributes'))) this.syncLabel();
-  }, ['label', 'slot']);
+  }, ['label', 'slot'], true, true);
   private label = '';
   private readonly ownedName: OwnedAriaLabel = { owns: false, value: null };
   private panelName: OwnedAriaLabel = { owns: false, value: null };

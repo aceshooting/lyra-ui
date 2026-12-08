@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-pan-zoom.js';
-import type { LyraPanZoom } from '../../lr-pan-zoom.js';
+import type { LyraFrame, LyraPanZoom } from '../../lr-pan-zoom.js';
 
 it('names the viewport from the property or the host aria-label', async () => {
   const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom .strings=${{ zoomableFrameLabel: 'Viewport' }}></lr-pan-zoom>`);
@@ -234,4 +234,10 @@ it('keeps the load-failure message at text size and wrapped inside a narrow zoom
   expect(parseFloat(getComputedStyle(error).paddingTop)).to.be.greaterThan(0);
   const line = parseFloat(getComputedStyle(el).fontSize) * 3;
   expect(error.getBoundingClientRect().height < line + 2 * parseFloat(getComputedStyle(error).paddingTop)).to.equal(true);
+});
+
+it('exports the LyraFrame type from the registration entry point', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom frame="plain"></lr-pan-zoom>`);
+  const frame: LyraFrame = el.frame;
+  expect(frame).to.equal('plain');
 });

@@ -388,7 +388,8 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     this.focusRevealView = view;
     this.focusRevealFrame = view?.requestAnimationFrame(() => {
       this.focusRevealFrame = undefined;
-      if (!this.isConnected || this.disabled) return;
+      this.focusRevealView = undefined;
+      if (!this.isConnected || this.disabled || this.ownerDocument.defaultView !== view) return;
       const focused = shadowFocusTarget(this);
       if (!isElementNode(focused) || !focused.part.contains('swatch')) return;
       // Native focus can leave a partially visible radio clipped when its center already fits.
@@ -414,6 +415,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     super.adoptedCallback();
     this.cancelFocusReveal();
     this.pendingFocus = undefined;
+    this.gemstoneStyleDocument = undefined;
     // The new document drops the selected gemstone glyph sheet built for the former one; the next
     // update adopts a sheet for this document.
     if (this.hasUpdated) this.requestUpdate();

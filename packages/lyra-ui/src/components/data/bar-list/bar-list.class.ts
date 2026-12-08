@@ -245,11 +245,21 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   private hints?: BarListHints;
   private loadingHints?: Promise<void>;
+  private hintLoadGeneration = 0;
   @state() private hintLoadFailed = false;
 
   override disconnectedCallback(): void {
+    this.hintLoadGeneration += 1;
+    this.loadingHints = undefined;
     this.hints?.disconnect();
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    this.hintLoadGeneration += 1;
+    this.loadingHints = undefined;
+    this.hints?.disconnect();
+    super.adoptedCallback();
   }
 
   override connectedCallback(): void {
@@ -262,15 +272,26 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     super.updated(changed);
     if (changed.has('hintMode') && this.hintLoadFailed) this.hintLoadFailed = false;
     if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
+      if (this.hintMode !== 'tooltip') {
+        this.hintLoadGeneration += 1;
+        this.loadingHints = undefined;
+      }
       this.hints?.disconnect();
       return;
     }
     if (this.hints) this.hints.sync(this.renderRoot, false);
     else if (!this.loadingHints && this.renderRoot.querySelector('.hint-anchor')) {
+      const generation = this.hintLoadGeneration;
       const attempt = import('./bar-list-hints.js').then(({ BarListHints }) => {
+        if (generation !== this.hintLoadGeneration || !this.isConnected || this.hintMode !== 'tooltip') return;
+        this.hintLoadFailed = false;
         this.hints = new BarListHints(this);
-        if (this.isConnected && this.hintMode === 'tooltip') this.hints.sync(this.renderRoot, true);
-      }, () => { this.hintLoadFailed = true; }).finally(() => {
+        this.hints.sync(this.renderRoot, true);
+      }, () => {
+        if (generation === this.hintLoadGeneration && this.isConnected && this.hintMode === 'tooltip') {
+          this.hintLoadFailed = true;
+        }
+      }).finally(() => {
         if (this.loadingHints === attempt) this.loadingHints = undefined;
       });
       this.loadingHints = attempt;

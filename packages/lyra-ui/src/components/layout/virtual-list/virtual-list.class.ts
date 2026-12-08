@@ -802,8 +802,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   private scrollRoundingAnchor?: { physical: number; logical: number };
 
-  private scrollScale(viewport = this.viewportHeight): number {
-    const total = this.offsetAt(this.itemCount);
+  private scrollScale(viewport = this.viewportHeight, total = this.offsetAt(this.itemCount)): number {
     if (total <= MAX_SCROLL_EXTENT_PX) return 1;
     return Math.max(1, (total - viewport) / Math.max(1, MAX_SCROLL_EXTENT_PX - viewport));
   }
@@ -824,8 +823,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  Read once per render and handed to {@link physicalRowOffset} for every row and marker. */
   private physicalRowAnchor(scale: number): number | null {
     if (scale === 1) return null;
-    return this.scrollRoundingAnchor?.logical === this.containerScrollTop
-      ? this.scrollRoundingAnchor.physical : this.physicalScroll(this.containerScrollTop);
+    if (this.scrollRoundingAnchor?.logical === this.containerScrollTop) {
+      return this.scrollRoundingAnchor.physical;
+    }
+    return this.containerScrollTop < 0 ? this.containerScrollTop : this.containerScrollTop / scale;
   }
 
   /** Keep row sizes in layout pixels; only the distance travelled by the scrollbar is scaled. */
@@ -1600,13 +1601,17 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // scroll/viewport state, so this runs on a pure scroll-driven update too.
     this.computeRange();
     this.limitCompositionWindow();
-    // The shadow render commits next. A first update has no rows yet (and under SSR no focus).
-    if (this.hasUpdated) this.beginRowCommit();
+  }
+
+  protected override update(changed: PropertyValues): void {
+    // The shadow render commits here; bracketing with try/finally ensures a throwing renderItem()
+    // never leaves `committingRows` stuck on. A first update has no rows yet (and under SSR no focus).
+    if (this.hasUpdated) this.commitRows(() => super.update(changed));
+    else super.update(changed);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.endRowCommit();
     // Ordering is load-bearing twice over. The row wrappers must be populated before the first
     // ResizeObserver.observe() below, or the first measurement is a spurious zero; and before
     // maybeCorrectPendingScroll() -> performScrollTo() -> readScrollMetrics() forces layout, which
@@ -2814,7 +2819,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   private rowCommitFocus: Element | null = null;
 
   /**
-   * Brackets one commit of the row window (the shadow render, from `willUpdate()` to `updated()`,
+   * Brackets one commit of the row window (the shadow render during `update()`,
    * or the light-DOM projection). Reordering keyed rows can move the focused row's node, and moving
    * a focused node drops its focus synchronously. A focused row stays mounted until focus leaves
    * it, so focus the commit itself dropped returns to the same control, without scrolling the
@@ -3089,7 +3094,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const n = this.itemCount;
     const logicalHeight = this.offsetAt(n);
     const totalHeight = Math.min(MAX_SCROLL_EXTENT_PX, logicalHeight);
-    const anchor = this.physicalRowAnchor(this.scrollScale());
+    const scale = this.scrollScale(this.viewportHeight, logicalHeight);
+    const anchor = this.physicalRowAnchor(scale);
     if (logicalHeight > MAX_SCROLL_EXTENT_PX) devWarnOnce('virtual-list-scroll-scaling',
       'Virtual list scroll travel is scaled to fit browser layout limits; row sizes and public offsets remain in logical pixels.');
     // The identity is computed once here and reused by both the `repeat()` key and the row

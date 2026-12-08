@@ -182,3 +182,13 @@ it('keeps compact chip edges thin and the spinner arc distinct under forced colo
     await setForcedColors('none');
   }
 });
+
+it('paints [part="remove-button"] with full-strength text color on tinted statuses', async () => {
+  for (const status of ['uploading', 'error', 'success'] as const) {
+    const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip name="report.pdf" status=${status}></lr-attachment-chip>`);
+    const name = el.shadowRoot!.querySelector<HTMLElement>('[part="name"]')!;
+    const remove = el.shadowRoot!.querySelector<HTMLElement>('[part="remove-button"]')!;
+    expect(getComputedStyle(remove).color, `status=${status} uses full-strength text color`)
+      .to.equal(getComputedStyle(name).color);
+  }
+});

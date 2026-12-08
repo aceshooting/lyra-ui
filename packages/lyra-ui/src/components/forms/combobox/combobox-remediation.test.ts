@@ -668,4 +668,18 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
     expect(getComputedStyle(remove).cursor).to.equal('not-allowed');
     expect(getComputedStyle(clear).cursor).to.equal('not-allowed');
   });
+
+  it('re-synchronizes the native input value when displayValue is unchanged after DOM input drift', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick" value="a">
+      <lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option>
+    </lr-combobox>`);
+    await settle(el);
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+    expect(input.value).to.equal('Alpha');
+    // Simulate direct DOM text drift while displayValue still resolves to 'Alpha'.
+    input.value = 'stale drift';
+    el.requestUpdate();
+    await settle(el);
+    expect(input.value, 'live() binding reconciles DOM input value against displayValue').to.equal('Alpha');
+  });
 });

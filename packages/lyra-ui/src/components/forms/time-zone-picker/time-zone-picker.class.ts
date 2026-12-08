@@ -114,12 +114,13 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     return this._timeZones ?? (defaultEntries ??= Object.freeze(getTimeZoneCodes().map((code) => Object.freeze({ code }))));
   }
   protected override get pickerLabel(): string { return this.localize('timeZonePickerLabel'); }
+  protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow {
+    const readableName = entry.code.replace(/_/g, ' ');
+    const label = entry.label ?? readableName;
+    return Object.freeze({ ...entry, label, searchText: [entry.code, readableName, label].join(' ') });
+  }
   protected override resolveRows(): readonly SelectionCatalogRow[] {
-    return Object.freeze(this.entries.map((entry) => {
-      const readableName = entry.code.replace(/_/g, ' ');
-      const label = entry.label ?? readableName;
-      return Object.freeze({ ...entry, label, searchText: [entry.code, readableName, label].join(' ') });
-    }));
+    return Object.freeze(this.entries.map((entry) => this.resolveSingleRow(entry)));
   }
 }
 

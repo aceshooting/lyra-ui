@@ -1,5 +1,10 @@
 /** DOM-free normalization, indexing, and collision implementation for `<lr-dashboard-grid>`. */
 import { finiteInteger } from '../../../internal/numbers.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   createWidgetDocument,
@@ -39,16 +44,15 @@ export interface DashboardPlacementMetrics {
   collisionCandidates: number;
 }
 
-/** The own property value, or the `MISSING` / `INVALID` sentinel. */
+/** The own data property value, or the `MISSING` / `INVALID` sentinel. */
 function safeRead(
   record: object,
   key: PropertyKey
 ): unknown {
-  try {
-    return Object.hasOwn(record, key) ? Reflect.get(record, key) : MISSING;
-  } catch {
-    return INVALID;
-  }
+  const descriptor = getOwnDataDescriptor(record, key);
+  if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) return MISSING;
+  if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return INVALID;
+  return descriptor.value;
 }
 
 function asFiniteInteger(

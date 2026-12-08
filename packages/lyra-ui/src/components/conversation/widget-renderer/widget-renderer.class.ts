@@ -147,9 +147,27 @@ const mappedWidget = directive(MappedWidget);
 const DOCUMENT_RESOLUTION_FAILED_MESSAGE =
   'lr-widget-renderer: document resolution failed';
 
-function normalizedRenderError(error: unknown): Error {
-  if (error instanceof Error) return error;
-  return new Error(DOCUMENT_RESOLUTION_FAILED_MESSAGE);
+type RenderErrorWindow = Window & { Error?: ErrorConstructor };
+type ErrorConstructorWithIsError = ErrorConstructor & {
+  isError?: (value: unknown) => value is Error;
+};
+
+function isRenderError(error: unknown, owner?: RenderErrorWindow | null): error is Error {
+  try {
+    const isError = (Error as ErrorConstructorWithIsError).isError;
+    if (typeof isError === 'function' && isError(error)) return true;
+    if (error instanceof Error) return true;
+    if (typeof owner?.Error === 'function' && error instanceof owner.Error) return true;
+    return Object.prototype.toString.call(error) === '[object Error]';
+  } catch {
+    return false;
+  }
+}
+
+function normalizedRenderError(error: unknown, owner?: RenderErrorWindow | null): Error {
+  if (isRenderError(error, owner)) return error;
+  const ErrorCtor = typeof owner?.Error === 'function' ? owner.Error : Error;
+  return new ErrorCtor(DOCUMENT_RESOLUTION_FAILED_MESSAGE);
 }
 
 /** Sentinel for a `document.version`/`document.root` read that cannot be trusted: the key is
@@ -325,7 +343,14 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
           this.failedDocument = this.document;
           // Read when the callback runs: a detached renderer replays it on reconnect, by which time
           // a newer failure may have replaced this one or a valid document may have cleared it.
-          this.pendingRenderError = { document: this.document, error: normalizedRenderError(error) };
+          const owner = (this.ownerDocument as Document | undefined)?.defaultView as
+            | RenderErrorWindow
+            | null
+            | undefined;
+          this.pendingRenderError = {
+            document: this.document,
+            error: normalizedRenderError(error, owner),
+          };
           this.scheduleAfterUpdate(this.emitPendingRenderError, 'render-error');
         }
       }

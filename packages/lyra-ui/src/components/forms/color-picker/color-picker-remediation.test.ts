@@ -439,4 +439,33 @@ describe('color picker readonly, reset and naming boundaries', () => {
     expect(events).to.deep.equal(['input', 'lr-input']);
     expect(picker.value).to.equal('#00ff00');
   });
+
+  it('clears keyboard drag state, refreshes EyeDropper availability, and re-projects swatches across document adoption', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#336699" swatches="#ff0000; #00ff00"></lr-color-picker>`);
+    await picker.updateComplete;
+    const hue = part(picker, 'hue-slider-handle');
+    const events = changes(picker);
+    hue.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true, cancelable: true }));
+    expect(events).to.deep.equal(['input', 'lr-input']);
+    const targetWindow = frame.contentWindow! as Window & { EyeDropper?: unknown };
+    const hadMainEyeDropper = 'EyeDropper' in window;
+    if (hadMainEyeDropper) Reflect.deleteProperty(targetWindow, 'EyeDropper');
+    else targetWindow.EyeDropper = class {};
+    const priv = picker as unknown as {
+      hasEyeDropper: boolean;
+      swatchDocument?: Document;
+      normalizedSwatches(): readonly unknown[];
+    };
+    const beforeSwatches = priv.normalizedSwatches();
+    const doc = frame.contentDocument!;
+    doc.body.append(picker);
+    await picker.updateComplete;
+    // Keyup arriving after adoption must not commit a stale pre-adoption keyboard transaction.
+    part(picker, 'hue-slider-handle').dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', bubbles: true, composed: true }));
+    expect(events).to.deep.equal(['input', 'lr-input']);
+    expect(priv.hasEyeDropper).to.equal(!hadMainEyeDropper);
+    expect(priv.normalizedSwatches()).to.not.equal(beforeSwatches);
+    expect(priv.swatchDocument).to.equal(doc);
+  });
 });

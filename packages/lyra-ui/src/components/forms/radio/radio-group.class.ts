@@ -481,6 +481,12 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     super.adoptedCallback();
     this.description.adopted();
     this.resetMembershipObserver();
+    this.runs.adopted();
+    if (this.isConnected) {
+      this.armMembershipObserver();
+      this.syncRadios();
+      this.runs.schedule();
+    }
   }
 
   private resetMembershipObserver(): void {

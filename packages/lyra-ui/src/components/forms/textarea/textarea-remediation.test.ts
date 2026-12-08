@@ -106,3 +106,50 @@ it('schedules the settle debounce on the owner document realm', async () => {
     iframe.remove();
   }
 });
+
+it('cancels a pending settle debounce on cross-document adoption', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  const el = await fixture<LyraTextarea>(html`<lr-textarea debounce="30" aria-label="Notes"></lr-textarea>`);
+  const settled: string[] = [];
+  el.addEventListener('lr-input-settled', (event) => settled.push(event.detail.value));
+  const target = iframe.contentDocument!;
+  try {
+    field(el).value = 'draft';
+    field(el).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    target.adoptNode(el);
+    // wait-reason: confirm the cancelled debounce does not fire past its delay window
+    await new Promise<void>((resolve) => setTimeout(resolve, 70));
+    expect(settled).to.deep.equal([]);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});
+
+it('suppresses lr-input-settled when an ancestor fieldset disables during input or before the debounce settles', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-textarea debounce="25" aria-label="Notes"></lr-textarea></fieldset>`);
+  const el = fieldset.querySelector<LyraTextarea>('lr-textarea')!;
+  const settled: string[] = [];
+  el.addEventListener('lr-input-settled', (event) => settled.push(event.detail.value));
+
+  el.addEventListener('lr-input', () => { fieldset.disabled = true; }, { once: true });
+  field(el).value = 'first';
+  field(el).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  // wait-reason: confirm no settle fires after synchronous fieldset disablement during input
+  await new Promise<void>((resolve) => setTimeout(resolve, 60));
+  expect(settled).to.deep.equal([]);
+
+  fieldset.disabled = false;
+  await el.updateComplete;
+  field(el).value = 'second';
+  field(el).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  fieldset.disabled = true;
+  // wait-reason: confirm a pending debounce does not emit once the ancestor fieldset disables
+  await new Promise<void>((resolve) => setTimeout(resolve, 60));
+  expect(settled).to.deep.equal([]);
+});

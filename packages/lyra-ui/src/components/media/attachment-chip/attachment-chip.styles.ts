@@ -192,7 +192,9 @@ export const styles = css`
     border: none;
     border-radius: calc(var(--lr-radius) * 0.6);
     background: transparent;
-    color: var(--lr-color-text-quiet);
+    /* Full-strength text, matching [part='size'] above so [part='remove-button'] stays legible
+       against the per-status *-quiet tint backgrounds as well as the resting surface. */
+    color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
