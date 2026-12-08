@@ -424,7 +424,9 @@ const bundleEntries = {
     // The 35.2 shared icon registry and tooltip changes bring it to 578,551 raw bytes.
     // The 35.2.0 version stamp brings the graph to 578,674 raw bytes; the next 64-byte boundary
     // is 578,688.
-    maxRawBytes: 578_688,
+    // Shared browser-registry, focus, and lazy-child helpers bring the same 15-file graph to
+    // 579,372 raw bytes; the next 64-byte boundary is 579,392.
+    maxRawBytes: 579_392,
   },
 };
 

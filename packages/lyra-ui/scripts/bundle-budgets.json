@@ -36,7 +36,7 @@
   "$componentP95GzipKb": 164.0625,
   "$componentMaxGzipKb": 343.0,
   "dist/autoloader-cdn.js": 1996.6875,
-  "dist/autoloader.js": 1996.5,
+  "dist/autoloader.js": 1996.5625,
   "dist/hydration.js": 5.43359375,
   "dist/ssr.js": 4.625,
   "dist/ssr/all.js": 2019.4375,

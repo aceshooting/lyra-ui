@@ -1,4 +1,4 @@
-import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -22,8 +22,7 @@ export const styles = css`
     cursor: pointer;
     color: var(--lr-input-action-color, var(--lr-color-text-quiet));
     padding: var(--lr-space-xs);
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-input-control-height, var(--lr-form-control-height))));
+    ${iconHitTarget}
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-input-font-size, var(--_lr-input-font-size-default));
     /* Hover/active below repaint color, and active also fills a background, so both channels

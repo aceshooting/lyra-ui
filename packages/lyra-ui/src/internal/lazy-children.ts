@@ -115,18 +115,28 @@ export function ensureLazyChildren(
   if (pending) trackLazyChildLoad(host, pending);
 }
 
-/** Awaits `updateComplete` followed by any lazy child registrations started during that update. */
-export async function awaitLazyChildren(
+const wrappedUpdatePromises = new WeakMap<Promise<boolean>, Promise<boolean>>();
+
+/** Awaits `updateComplete` followed by any lazy child registrations started during that update.
+ *  Caches the wrapper per underlying `updateComplete` promise so repeated reads of `.updateComplete`
+ *  while idle preserve Promise identity. */
+export function awaitLazyChildren(
   host: object,
   updateComplete: Promise<boolean>,
 ): Promise<boolean> {
-  const result = await updateComplete;
-  let pending = pendingLazyLoads.get(host);
-  while (pending) {
-    await pending;
-    const next = pendingLazyLoads.get(host);
-    if (next === pending) break;
-    pending = next;
-  }
-  return result;
+  const existing = wrappedUpdatePromises.get(updateComplete);
+  if (existing) return existing;
+  const wrapped = (async () => {
+    const result = await updateComplete;
+    let pending = pendingLazyLoads.get(host);
+    while (pending) {
+      await pending;
+      const next = pendingLazyLoads.get(host);
+      if (next === pending) break;
+      pending = next;
+    }
+    return result;
+  })();
+  wrappedUpdatePromises.set(updateComplete, wrapped);
+  return wrapped;
 }
