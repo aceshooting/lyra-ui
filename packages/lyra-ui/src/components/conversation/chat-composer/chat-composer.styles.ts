@@ -288,8 +288,7 @@ export const styles = css`
       border-color: Highlight;
     }
     :host([frame='plain']) [part='base']:focus-within {
-      outline: var(--lr-focus-ring-width) solid Highlight;
-      outline-offset: var(--lr-focus-ring-offset);
+      ${focusRing}
     }
     [part='action-button'] {
       border: var(--lr-border-width-thin) solid ButtonBorder;

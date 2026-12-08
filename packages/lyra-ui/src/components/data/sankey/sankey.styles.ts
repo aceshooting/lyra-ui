@@ -49,15 +49,11 @@ export const styles = css`
     line-height: var(--lr-line-height-compact);
     overflow: hidden;
     text-overflow: ellipsis;
-    unicode-bidi: plaintext;
     white-space: nowrap;
   }
 
   [part='node-label'] {
     font-weight: var(--lr-font-weight-semibold);
-  }
-
-  [part='node-label'] {
     unicode-bidi: isolate;
     margin-inline-end: auto;
     text-align: start;
@@ -71,6 +67,7 @@ export const styles = css`
   [part='link-label'] {
     margin-inline: auto;
     text-align: center;
+    unicode-bidi: plaintext;
   }
 
   @media (forced-colors: active) {
@@ -90,10 +87,12 @@ export const styles = css`
       stroke: Highlight;
     }
 
+    /* The halo only separates text from ribbons; on a Canvas plate it would thicken the glyphs. */
     [part='node-label'],
     [part='link-label'] {
       color: CanvasText;
       background: Canvas;
+      -webkit-text-stroke: 0;
     }
   }
 `;

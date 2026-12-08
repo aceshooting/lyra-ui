@@ -1,7 +1,9 @@
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -430,6 +432,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** The rejected draft whose correction message was last announced, so one commit speaks once. */
   private announcedInvalidDraft: string | null = null;
   @state() private liveText = '';
+  /** Whether the page field may compare against the browser's own number locale. A server has none
+   *  and renders against English, so a hydrating first render keeps that baseline and the browser
+   *  locale applies from the following update. */
+  @state() private browserNumberLocale = false;
   @query('[part="page-input"]') private pageInput?: HTMLInputElement;
   private readonly internals = attachInternalsSafely(this);
   private initialized = false;
@@ -449,12 +455,6 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (typeof target !== 'object' || !('nodeType' in target)) return false;
     const node = target as Node;
     return this.contains(node) || this.renderRoot.contains(node);
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    // Acquired on connect, not on the first page change: assistive tech has to have been observing
-    // a live region *before* text arrives for the change to be announced at all.
   }
 
   override disconnectedCallback(): void {
@@ -511,15 +511,15 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** `total === -1` exactly (see the class doc and `total`'s own doc) -- the one sentinel that
    *  enters indeterminate mode. Any other negative `total` still renders the ordinary empty state. */
   private get indeterminate(): boolean {
-    return finiteInteger(this.total, 0) === -1;
+    return this.total === -1;
   }
 
   /** True whenever the control has a page to show at all -- either a real derived page count, or
    *  indeterminate mode, which always has "a" current page even though it has no total. Replaces a
    *  bare `calculatedTotalPages === 0` empty-state check everywhere indeterminate mode also counts
-   *  as non-empty. */
+   *  as non-empty. A non-positive page size has no page in either mode. */
   private get hasPages(): boolean {
-    return this.indeterminate || this.calculatedTotalPages > 0;
+    return (this.indeterminate && this.normalizedPageSize > 0) || this.calculatedTotalPages > 0;
   }
 
   /** The highest page a request may target: unbounded (subject to `hasNext`, checked separately)
@@ -554,10 +554,17 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   /** The URL this page would navigate to, or `null` when there is no template or the resolved URL
    *  is not a safe navigation target (a `javascript:`/`data:` template fails closed to a button
-   *  rather than shipping the scheme into an anchor). */
+   *  rather than shipping the scheme into an anchor). A throwing function template also fails
+   *  closed to a button. */
   private pageHref(page: number): string | null {
     const template = this.hrefTemplate;
-    if (typeof template === 'function') return safeLinkHref(template(page));
+    if (typeof template === 'function') {
+      try {
+        return safeLinkHref(template(page));
+      } catch {
+        return null;
+      }
+    }
     if (typeof template !== 'string' || template === '') return null;
     return safeLinkHref(template.split('{page}').join(String(page)));
   }
@@ -601,6 +608,9 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.seedFirstRenderState(() => {
+      this.browserNumberLocale = true;
+    });
     this.applyOffset(changed);
     setCustomState(this.internals, 'disabled', this.disabled);
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
@@ -612,7 +622,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.liveText = this.pageSizeOptionText(this.normalizedPageSize);
       this.sink.announcePolite(this.liveText);
     }
-    if (this.initialized && changed.has('page') && this.indeterminate) {
+    if (this.initialized && changed.has('page') && this.indeterminate && this.hasPages) {
       this.liveText = this.localize('paginationAppliedUnknownTotal', undefined, {
         page: this.formatLocaleNumber(this.currentPage),
       });
@@ -645,17 +655,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.page = pageForOffset(offset, this.normalizedPageSize);
   }
 
-  private childRegistration?: Promise<boolean>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('pagination', this.renderRoot) ?? this.childRegistration;
+    // Only the page-jump field composes a child element (the localized number field).
+    if (this.indeterminate || this.format === 'compact') ensureLazyChildren(this, 'pagination');
     if (!changed.has('page') || this.pendingFocusPage === undefined) return;
     const requestedPage = this.pendingFocusPage;
     const active = deepActiveElementIn(this.ownerDocument);
@@ -906,12 +913,12 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   /** One numbered page. The visible number is its accessible name -- an extra `aria-label` would
    *  only make a screen reader announce the same digit twice. */
-  private renderPage(page: number): TemplateResult {
+  private renderPage(page: number, number: Intl.NumberFormat): TemplateResult {
     const isCurrent = page === this.currentPage;
     // Both branches render the same part names, so the state lives in the part token rather than
     // in an attribute: `::part(page)[aria-current]` is invalid CSS and would silently never match.
     const part = isCurrent ? 'button page page-current' : 'button page';
-    const label = this.formatLocaleNumber(page);
+    const label = number.format(page);
     const inactive = isCurrent || this.controlsDisabled;
     const { href, renderAnchor } = this.pageLink(page, inactive);
 
@@ -945,9 +952,9 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** One skipped range. Its target lands several pages toward that side while remaining inside
    * the omitted range, so repeated activation makes steady progress without duplicating a visible
    * page button. */
-  private renderEllipsis(target: number): TemplateResult {
+  private renderEllipsis(target: number, number: Intl.NumberFormat): TemplateResult {
     const label = this.localize('paginationJumpToPage', undefined, {
-      page: this.formatLocaleNumber(target),
+      page: number.format(target),
     });
     const inactive = this.controlsDisabled;
     const { href, renderAnchor } = this.pageLink(target, inactive);
@@ -983,12 +990,13 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.normalizedSiblingCount,
       this.normalizedBoundaryCount
     );
+    const number = getNumberFormat(this.effectiveLocale);
 
     return html`<ul part="pages" role="list">
       ${items.map((item) =>
         item.type === 'gap'
-          ? html`<li role="listitem">${this.renderEllipsis(item.target)}</li>`
-          : html`<li role="listitem">${this.renderPage(item.page)}</li>`
+          ? html`<li role="listitem">${this.renderEllipsis(item.target, number)}</li>`
+          : html`<li role="listitem">${this.renderPage(item.page, number)}</li>`
       )}
     </ul>`;
   }
@@ -999,7 +1007,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     // four-digit page is not clipped by the fixed control width.
     const digits = Math.max(2, this.indeterminate ? 0 : String(this.calculatedTotalPages).length, this.draftPage.length);
 
-    const pageField = needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)
+    // The localized field keeps its own error text so its inner input is invalid and described by
+    // it; that copy stays visually hidden (see the styles) behind the shared page-error message.
+    const browserDocument = this.browserNumberLocale ? this.ownerDocument : undefined;
+    const pageField = needsLocalizedNumberField(this.effectiveLocale, browserDocument)
       ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} part="page-input" .strings=${this.strings}
           style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
           inputmode="numeric" min="1" max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)} step="1"
@@ -1038,12 +1049,12 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   constructor() {
     super();
     // A control that disables itself while focused (the spent next/last button) hands focus on.
-    repairControlFocusOnUpdate(this, () => this.renderRoot.querySelectorAll<HTMLElement>('[part~="page-current"], button, input, select'));
+    repairControlFocusOnUpdate(this, () => this.renderRoot.querySelectorAll<HTMLElement>('[part~="page-current"], [part="page-input"], button, input, select'));
   }
 
   override render(): TemplateResult | typeof nothing {
     if (this.hideSinglePage && !this.indeterminate && this.calculatedTotalPages <= 1) return nothing;
-    const authoredLabel = this.accessibleLabel ?? this.label;
+    const authoredLabel = hostAriaLabel(this) ?? this.label;
     const navigationLabel = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('paginationLabel');
     // Indeterminate mode has no total to lay a numbered page list, an item-range summary, or a
     // "last page" edge button against, so it always renders the page-jump field regardless of

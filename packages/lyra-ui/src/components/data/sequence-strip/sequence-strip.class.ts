@@ -16,7 +16,9 @@ import { AllocationObserverController } from '../../../internal/owned-observer.j
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { finiteCount, finiteInteger, nearestEnabledIndex } from '../../../internal/numbers.js';
+import { clampIndex, finiteCount, finiteInteger, nearestEnabledIndex } from '../../../internal/numbers.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { deepActiveElementIn, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -45,6 +47,14 @@ export interface SequenceStripCategory {
 const MAX_RENDERED_CELLS = 200;
 const MAX_RENDERED_CATEGORIES = 200;
 const MAX_SEQUENCE_COLLECTION_ENTRIES = 10_000;
+
+/** The first `limit` own entries of an untyped array, read through data descriptors without copying
+ *  it, so a throwing species constructor, proxy trap or index getter cannot escape a setter. */
+function* boundedEntries(value: unknown, limit: number): Generator<unknown> {
+  if (!isRuntimeArray(value)) return;
+  const length = Math.min(readOwnArrayLength(value) ?? 0, limit);
+  for (let index = 0; index < length; index++) yield readOwnDataValue(value, index);
+}
 
 /**
  * One rendered strip cell. At or below `MAX_RENDERED_CELLS` a cell is exactly one item
@@ -257,6 +267,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     if (this.sourceMode && !this.sequenceController) {
       try {
         const module = await import('./sequence-strip-source-controller.js');
+        this.sourceModuleFailed = false;
         if (this.sourceMode && this.isConnected) {
           this.sequenceController = new module.SequenceStripSourceController(this, () => { this.sourceVersion++; }, () => this.effectiveLocale);
         }
@@ -373,21 +384,20 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._items;
     const seen = new Set<string>();
     const next: SequenceStripItem[] = [];
-    if (isRuntimeArray(value)) {
-      for (const item of value.slice(0, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
-        try {
-          if (!item || typeof item.id !== 'string' || item.id.trim().length === 0 || seen.has(item.id)) continue;
-          seen.add(item.id);
-          next.push(Object.freeze({
-            id: item.id,
-            categoryId: typeof item.categoryId === 'string' ? item.categoryId : '',
-            ...(item.marker === undefined ? {} : { marker: Boolean(item.marker) }),
-            ...(typeof item.label === 'string' ? { label: item.label } : {}),
-            ...(item.disabled === undefined ? {} : { disabled: Boolean(item.disabled) }),
-          }));
-        } catch {
-          // Retain later valid entries when an untyped record getter throws.
-        }
+    for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
+      const item = entry as SequenceStripItem | null | undefined;
+      try {
+        if (!item || typeof item.id !== 'string' || item.id.trim().length === 0 || seen.has(item.id)) continue;
+        seen.add(item.id);
+        next.push(Object.freeze({
+          id: item.id,
+          categoryId: typeof item.categoryId === 'string' ? item.categoryId : '',
+          ...(item.marker === undefined ? {} : { marker: Boolean(item.marker) }),
+          ...(typeof item.label === 'string' ? { label: item.label } : {}),
+          ...(item.disabled === undefined ? {} : { disabled: Boolean(item.disabled) }),
+        }));
+      } catch {
+        // Retain later valid entries when an untyped record getter throws.
       }
     }
     this._items = Object.freeze(next);
@@ -404,36 +414,33 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._categories;
     const seen = new Set<string>();
     const next: SequenceStripCategory[] = [];
-    if (isRuntimeArray(value)) {
-      for (const category of value.slice(0, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
-        try {
-          if (!category || typeof category.id !== 'string' || category.id.trim().length === 0 || seen.has(category.id)) continue;
-          seen.add(category.id);
-          next.push(Object.freeze({
-            id: category.id,
-            color: typeof category.color === 'string' ? category.color : '',
-            ...(typeof category.label === 'string' ? { label: category.label } : {}),
-          }));
-        } catch {
-          // Retain later valid entries when an untyped record getter throws.
-        }
+    for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
+      const category = entry as SequenceStripCategory | null | undefined;
+      try {
+        if (!category || typeof category.id !== 'string' || category.id.trim().length === 0 || seen.has(category.id)) continue;
+        seen.add(category.id);
+        next.push(Object.freeze({
+          id: category.id,
+          color: typeof category.color === 'string' ? category.color : '',
+          ...(typeof category.label === 'string' ? { label: category.label } : {}),
+        }));
+      } catch {
+        // Retain later valid entries when an untyped record getter throws.
       }
     }
     this._categories = Object.freeze(next);
     this.requestUpdate('categories', previous);
   }
-  /** The canonical host accessible name. Presence wins, including an explicitly empty string. */
-  @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
-
   /**
    * Accessible name for the strip's list. A host `aria-label` wins over it. Unset or blank keeps the
    * generated category summary as the list's name.
    */
   @property() label?: string;
 
-  /** The list's accessible name: host `aria-label`, then `label`, then the generated summary. */
+  /** The list's accessible name: host `aria-label` (an explicit empty one included, a blank one
+   *  ignored), then `label`, then the generated summary. */
   private listName(summary: string): string {
-    return this.hostAccessibleLabel ?? normalizeLabel(this.label) ?? summary;
+    return hostAriaLabel(this) ?? normalizeLabel(this.label) ?? summary;
   }
 
   /**
@@ -528,6 +535,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private cellCacheSource: readonly SequenceStripItem[] | undefined;
   private cellCache: readonly SequenceStripCell[] = [];
   private pendingFocusTarget: number | 'base' | undefined;
+  /** Whether focus still starts where it was when the refresh queued its restore. */
+  private pendingFocusContinuity?: () => boolean;
   private restoringOwnedFocus = false;
   private focusRestoreGeneration = 0;
 
@@ -573,6 +582,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       const reachableIndex = nextIndex >= 0 ? this.nearestEnabledCellIndex(cells, nextIndex) : -1;
       this.keyboardIndex = reachableIndex >= 0 ? reachableIndex : null;
       this.pendingFocusTarget = reachableIndex >= 0 ? reachableIndex : 'base';
+      this.pendingFocusContinuity = captureFocusContinuity(this);
       this.restoringOwnedFocus = true;
     }
   }
@@ -589,12 +599,15 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       return;
     }
     const pending = this.pendingFocusTarget;
+    const retainsFocus = this.pendingFocusContinuity;
     if (pending === undefined) return;
     this.pendingFocusTarget = undefined;
+    this.pendingFocusContinuity = undefined;
     const generation = this.focusRestoreGeneration;
     this.scheduleAfterUpdate(() => {
       try {
-        if (generation !== this.focusRestoreGeneration || !this.isConnected) return;
+        // Focus moved elsewhere on purpose (by the page or the user) since the refresh began.
+        if (generation !== this.focusRestoreGeneration || !this.isConnected || retainsFocus?.() === false) return;
         if (pending === 'base') {
           this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')?.focus();
           return;
@@ -628,6 +641,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
     this.focusRestoreGeneration++;
     this.pendingFocusTarget = undefined;
+    this.pendingFocusContinuity = undefined;
     this.restoringOwnedFocus = false;
     this.hoverIndex = null;
     this.keyboardIndex = null;
@@ -652,10 +666,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const key = [cells, this._categories, this.markerLabel, locale, this.strings, lyraLocaleCatalogVersion(locale)];
     if (!this.view || key.some((part, index) => part !== this.viewKey[index])) {
       const categories = this.categoryMap();
+      const number = getNumberFormat(locale);
       this.viewKey = key;
       const overview = this.bucketSummary();
       this.view = {
-        labels: cells.map((cell) => this.cellLabel(cell, categories)),
+        labels: cells.map((cell) => this.cellLabel(cell, categories, number)),
         colors: cells.map((cell) => this.categoryColor(cell.categoryId, categories)),
         summary: this.autoSummary(overview),
         overview,
@@ -687,13 +702,19 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private autoSummary(overview: string | undefined): string {
     const counts = new Map<string, number>();
     const categories = this.categoryMap();
-    for (const item of this.items) counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
+    let markerCount = 0;
+    for (const item of this.items) {
+      counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
+      if (item.marker) markerCount++;
+    }
     if (counts.size === 0) return this.localize('sequenceStripEmpty');
+    const locale = this.effectiveLocale;
+    const number = getNumberFormat(locale);
     const clauses = [...counts.entries()].map(([categoryId, count]) => {
       const label = this.categoryLabel(categoryId, categories);
       return this.localize('sequenceStripCategoryCount', undefined, {
         label,
-        count: getNumberFormat(this.effectiveLocale).format(count),
+        count: number.format(count),
         pluralCount: count,
       });
     });
@@ -702,11 +723,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     // has no other word for it. Counted like a category: only a non-zero count is announced (a
     // zero-count category is likewise absent from the summary while still keying the legend), and
     // the same '{label}: {count}' string is reused so it translates through one key.
-    const markerCount = this.items.filter((item) => item.marker).length;
-    if (this.markerLabel && markerCount > 0) {
+    const markerLabel = normalizeLabel(this.markerLabel);
+    if (markerLabel !== undefined && markerCount > 0) {
       clauses.push(this.localize('sequenceStripCategoryCount', undefined, {
-        label: this.markerLabel,
-        count: getNumberFormat(this.effectiveLocale).format(markerCount),
+        label: markerLabel,
+        count: number.format(markerCount),
         pluralCount: markerCount,
       }));
     }
@@ -715,7 +736,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     // It is a clause of the same summary rather than a second live region: `[part="bucket-summary"]`
     // repeats it visually and is `aria-hidden` for exactly that reason.
     if (overview !== undefined) clauses.push(overview);
-    return getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(clauses);
+    return getListFormat(locale, { style: 'long', type: 'unit' }).format(clauses);
   }
 
   /** The localized "N items in M ranges" disclosure, or `undefined` while every item has its own
@@ -737,12 +758,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   /** A cell's accessible name and tooltip text: the item's own label for a one-item cell, and a
    *  "dominant category, items X to Y" range name once the cell stands for several. */
-  private cellLabel(cell: SequenceStripCell, categories = this.categoryMap()): string {
+  private cellLabel(cell: SequenceStripCell, categories: ReadonlyMap<string, SequenceStripCategory>, number: Intl.NumberFormat): string {
     if (cell.end <= cell.start) {
       const item = this.items[cell.start];
       return item ? this.itemLabel(item, categories) : this.categoryLabel(cell.categoryId, categories);
     }
-    const number = getNumberFormat(this.effectiveLocale);
     return this.localize('sequenceStripBucketLabel', undefined, {
       label: this.categoryLabel(cell.categoryId, categories),
       start: number.format(cell.start + 1),
@@ -864,6 +884,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const renderedCategories = this.categories.slice(0, MAX_RENDERED_CATEGORIES);
     const categoryMap = this.categoryMap();
     const number = getNumberFormat(this.effectiveLocale);
+    const markerLabel = normalizeLabel(this.markerLabel);
     return html`
       <div part="legend" aria-hidden="true">
         ${renderedCategories.map(
@@ -877,11 +898,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
             </span>
           `,
         )}
-        ${this.markerLabel
+        ${markerLabel !== undefined
           ? html`
               <span part="legend-item">
                 <span part="legend-marker-swatch"></span>
-                <span part="legend-label">${this.markerLabel}</span>
+                <span part="legend-label">${markerLabel}</span>
               </span>
             `
           : nothing}
@@ -931,8 +952,9 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const clauses = snapshot ? [...snapshot.counts].map(([id, count]) => this.localize('sequenceStripCategoryCount', undefined, {
       label: this.categoryLabel(id, categories), count: number.format(count), pluralCount: count,
     })) : [];
-    if (snapshot && this.markerLabel && snapshot.markerCount) clauses.push(this.localize('sequenceStripCategoryCount', undefined, {
-      label: this.markerLabel, count: number.format(snapshot.markerCount), pluralCount: snapshot.markerCount,
+    const markerLabel = normalizeLabel(this.markerLabel);
+    if (snapshot && markerLabel !== undefined && snapshot.markerCount) clauses.push(this.localize('sequenceStripCategoryCount', undefined, {
+      label: markerLabel, count: number.format(snapshot.markerCount), pluralCount: snapshot.markerCount,
     }));
     const overview = snapshot && controller.length ? this.bucketSummaryText(number, controller.length, ranges.length) : undefined;
     if (overview) clauses.push(overview);
@@ -946,12 +968,10 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const active = this.hoverIndex ?? (this.keyboardTooltip ? this.keyboardIndex : null);
     const selected = ranges.findIndex(range => Number.isSafeInteger(this.selectedIndex) && this.selectedIndex >= range.startIndex && this.selectedIndex < range.endIndex);
     const requestedEntry = this.keyboardIndex ?? (selected >= 0 ? selected : 0);
-    let entry = requestedEntry;
-    if (!ranges[entry]?.enabledCount) {
-      const forward = ranges.findIndex((range, index) => index >= requestedEntry && range.enabledCount > 0);
-      entry = forward >= 0 ? forward : ranges.findIndex(range => range.enabledCount > 0);
-      if (entry < 0) entry = requestedEntry;
-    }
+    // The same resting-stop rule as the items path: the nearest enabled range, forward first; the
+    // clamped request only when every range is disabled, so one range always stays tabbable.
+    const enabledEntry = nearestEnabledIndex(requestedEntry, ranges.length, (index) => !ranges[index]!.enabledCount);
+    const entry = enabledEntry >= 0 ? enabledEntry : clampIndex(requestedEntry, ranges.length);
     return html`
       ${!snapshot ? html`<div part="source-status" aria-busy=${controller.pending ? 'true' : 'false'}>${summary}</div>
         ${controller.error ? html`<button part="source-retry" type="button" @click=${() => { if (current()) { this.invalidateSource(); this.requestUpdate('source'); } }}>${this.localize('retry')}</button>` : nothing}` : nothing}
@@ -976,9 +996,12 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
                 if (shouldIgnoreActivationKey(event)) return;
                 event.preventDefault(); activate(); return;
               }
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || shouldIgnoreNavigationKey(event)) return;
+              // Claimed even at either end, so a boundary arrow never scrolls the page instead.
+              event.preventDefault();
               const next = resolveListMove(event, { count: ranges.length, current: index, orientation: 'horizontal', direction: this.effectiveDirection, wrap: false, isAvailable: target => ranges[target]!.enabledCount > 0 });
-              if (next !== null && next !== undefined) {
-                event.preventDefault(); this.keyboardIndex = next; this.keyboardTooltip = true;
+              if (next !== null) {
+                this.keyboardIndex = next; this.keyboardTooltip = true;
                 const retainsFocus = captureFocusContinuity(this);
                 void this.updateComplete.then(() => {
                   if (current() && retainsFocus()) this.shadowRoot?.querySelector<HTMLElement>(`[part="cell"][data-index="${next}"]`)?.focus();
@@ -990,7 +1013,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         })}
       </div>
       <span id="sequence-strip-help" hidden>${this.localize('sequenceStripCellKeyboardHelp')}</span>
-      ${snapshot && !controller.length ? html`<span part="empty">${this.localize('sequenceStripEmpty')}</span>` : nothing}
+      ${snapshot && !controller.length ? html`<span part="empty" aria-hidden="true">${this.localize('sequenceStripEmpty')}</span>` : nothing}
       ${overview ? html`<div part="bucket-summary" aria-hidden="true">${overview}</div>` : nothing}
       ${snapshot && controller.length ? html`<button part="source-exact" type="button" aria-disabled=${!exact || exact.item.disabled ? 'true' : 'false'}
         title=${this.localize('sequenceStripSourceKeyboardHelp')} aria-describedby="sequence-strip-source-help" aria-busy=${controller.exactPending ? 'true' : 'false'} @keydown=${(event: KeyboardEvent) => { if (current() && controller.exact === exact) this.sourceExactKey(event); }}
@@ -998,6 +1021,12 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         <span id="sequence-strip-source-help" class="source-help" aria-hidden="true">${this.localize('sequenceStripSourceKeyboardHelp')}</span>` : nothing}
       ${this.withLegend ? this.renderLegend() : nothing}
     `;
+  }
+
+  /** The legend re-renders only when one of its inputs changes. */
+  private renderGuardedLegend(): unknown {
+    const locale = this.effectiveLocale;
+    return guard([this.categories, this.markerLabel, locale, this.strings, lyraLocaleCatalogVersion(locale)], () => this.renderLegend());
   }
 
   override render(): TemplateResult {
@@ -1055,7 +1084,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
             </span>
           `,
         )}
-        <div id="sequence-strip-tooltip" part="tooltip" aria-hidden="true" data-anchor-index=${tooltipIndex} ?hidden=${!active}>${active ? view.labels[tooltipIndex] : ''}</div>
+        <div part="tooltip" aria-hidden="true" data-anchor-index=${tooltipIndex} ?hidden=${!active}>${active ? view.labels[tooltipIndex] : ''}</div>
       </div>
       <span id="sequence-strip-help" hidden>${this.localize('sequenceStripCellKeyboardHelp')}</span>
       ${cells.length === 0
@@ -1064,7 +1093,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       ${overview === undefined
         ? nothing
         : html`<div part="bucket-summary" aria-hidden="true">${overview}</div>`}
-      ${this.withLegend ? guard([this.categories, this.markerLabel, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend()) : nothing}
+      ${this.withLegend ? this.renderGuardedLegend() : nothing}
     `;
   }
 }

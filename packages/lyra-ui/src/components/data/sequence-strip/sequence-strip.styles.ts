@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { activeFill, focusRing, focusRingInset, focusRingOffsetInset, focusRingOutline, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   [part='source-status'] { overflow-wrap: anywhere; color: var(--lr-color-text-quiet); }
@@ -38,7 +39,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     position: relative;
@@ -60,8 +61,6 @@ export const styles = css`
     display: flex;
     align-items: flex-end;
     justify-content: center;
-  }
-  [part='cell'] {
     cursor: pointer;
   }
   [part='cell']:where(:not([aria-disabled='true'])):hover {
@@ -205,6 +204,10 @@ export const styles = css`
     }
     [part='legend-swatch'],
     [part='legend-marker-swatch'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    /* Forced colors drop the shadow that lifts the tooltip off the strip. */
+    [part='tooltip'] {
       border: var(--lr-border-width-thin) solid CanvasText;
     }
   }

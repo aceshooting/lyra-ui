@@ -416,6 +416,50 @@ describe('sequence source range-cell keyboard', () => {
     await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => el.shadowRoot!.activeElement === cellsOf(el)[0]);
   });
+
+  const trailingDisabledSource = (): LyraSequenceSource<SequenceStripItem> => ({ revision: 1, length: 4,
+    getItem: index => ({ id: `id-${index}`, categoryId: 'a', disabled: index >= 2 }),
+    findIndex: id => Number(id.slice(3)),
+    summarize: () => [0, 1, 2, 3].map(index => ({
+      startIndex: index, endIndex: index + 1, categoryCounts: { a: 1 }, markerCount: 0, enabledCount: index < 2 ? 1 : 0,
+    })),
+  });
+  const tabStop = (el: LyraSequenceStrip) => cellsOf(el).findIndex(cell => cell.tabIndex === 0);
+
+  it('rests on the nearest enabled range before a disabled selection', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip selected-index="3" .source=${trailingDisabledSource()}></lr-sequence-strip>`);
+    await waitUntil(() => cellsOf(el).length === 4);
+    expect(tabStop(el)).to.equal(1);
+  });
+
+  it('claims boundary arrows and leaves an already-handled key alone', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .source=${trailingDisabledSource()}></lr-sequence-strip>`);
+    await waitUntil(() => cellsOf(el).length === 4);
+    const key = (target: HTMLElement, name: string) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, composed: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect([key(cellsOf(el)[0]!, 'ArrowLeft'), key(cellsOf(el)[1]!, 'ArrowRight'), key(cellsOf(el)[0]!, 'Tab')]).to.deep.equal([true, true, false]);
+    const handled = (event: Event) => event.preventDefault();
+    el.addEventListener('keydown', handled, { capture: true });
+    try {
+      key(cellsOf(el)[0]!, 'ArrowRight');
+      await el.updateComplete;
+      expect(tabStop(el)).to.equal(0);
+    } finally {
+      el.removeEventListener('keydown', handled, { capture: true });
+    }
+  });
+
+  it('keeps the visible empty-source text out of the accessibility tree beside the named list', async () => {
+    const empty: LyraSequenceSource<SequenceStripItem> = { revision: 1, length: 0,
+      getItem: () => null, findIndex: () => null, summarize: () => [] };
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .source=${empty}></lr-sequence-strip>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="empty"]') !== null);
+    expect(el.shadowRoot!.querySelector('[part="empty"]')!.getAttribute('aria-hidden')).to.equal('true');
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('No items');
+  });
 });
 
 describe('sequence source validators', () => {

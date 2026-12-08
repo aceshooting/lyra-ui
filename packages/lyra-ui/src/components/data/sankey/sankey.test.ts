@@ -4,6 +4,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraSankey, LyraSankeyLink, LyraSankeyNode } from './sankey.class.js';
 import '../../lr-sankey.js';
 
@@ -392,4 +393,21 @@ it('reuses the chart projection for table disclosure and refreshes on explicit r
   await el.updateComplete;
   expect(calls).to.be.greaterThan(0);
   expect(el.shadowRoot!.querySelector('tbody')?.textContent).to.include('points');
+});
+
+it('drops the plot label halo on the forced-colors plate', async () => {
+  const el = await fixture<LyraSankey>(html`<lr-sankey style="inline-size: 960px" .nodes=${NODES} .links=${LINKS}></lr-sankey>`);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part~="node-label"]') !== null);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="node-label"]')!;
+    expect(getComputedStyle(label).getPropertyValue('-webkit-text-stroke-width')).to.equal('0px');
+  } finally {
+    await setForcedColors('none');
+  }
 });

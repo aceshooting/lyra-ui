@@ -64,3 +64,37 @@ it('prefers scoped sparkline tokens while preserving the mirrored tokens', async
   for (const suffix of ['line-color', 'line-width', 'fill-color']) el.style.removeProperty(`--lr-sparkline-${suffix}`);
   expect([line.stroke, line.strokeWidth, fill.fill]).to.deep.equal(['rgb(255, 0, 0)', '6px', 'rgb(0, 128, 0)']);
 });
+
+it('paints a gradient fill from the system highlight in forced colors', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline appearance="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
+    const el = wrapper.firstElementChild!;
+    const probe = getComputedStyle(wrapper.lastElementChild!);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('.gradient-start')!).stopColor).to.equal(probe.stroke);
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('ignores a whitespace-only host aria-label and tolerates a non-string data write', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline aria-label="   " label="Revenue" .values=${[1, 2, 3]}></lr-sparkline>`);
+  expect(el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Revenue');
+  (el as unknown as { data: unknown }).data = 42;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part~="line"]')!.getAttribute('d')).to.match(/^M/);
+});
+
+it('grows to fit the unavailable message instead of overflowing the inline chart box', async () => {
+  const invalid = { kind: 'series', revision: 'bad', getPoint: () => undefined, series: [] };
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 20rem"><lr-sparkline .preparedData=${invalid as never}></lr-sparkline></div>`);
+  const el = wrapper.firstElementChild as LyraSparkline;
+  await el.updateComplete;
+  const status = el.shadowRoot!.querySelector<HTMLElement>('[part="status"]')!;
+  expect(status.getBoundingClientRect().bottom).to.be.at.most(el.getBoundingClientRect().bottom + 0.5);
+});

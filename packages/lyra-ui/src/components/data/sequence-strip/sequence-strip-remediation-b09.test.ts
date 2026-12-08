@@ -162,3 +162,70 @@ it('retains the roving stop when focus moves to a cell created in another realm'
   expect(strip.shadowRoot!.activeElement === foreign).to.equal(true);
   expect(second.tabIndex).to.equal(0);
 });
+
+describe('sequence-strip naming, snapshots and focus continuity', () => {
+  it('ignores a whitespace-only host aria-label and marker-label', async () => {
+    const items = [{ id: 'm', categoryId: 'a', marker: true }, { id: 'n', categoryId: 'b' }];
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip aria-label="   " label="Run phases" marker-label="  "
+      with-legend .items=${items} .categories=${categories}></lr-sequence-strip>`);
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Run phases');
+    expect(el.shadowRoot!.querySelector('[part="legend-marker-swatch"]') === null).to.equal(true);
+    el.removeAttribute('label');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal(`${categories[0]!.label}: 1, B: 1`);
+  });
+
+  it('snapshots arrays whose species lookup throws', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip></lr-sequence-strip>`);
+    const hostile = <T extends object>(entries: T[]): T[] => {
+      Object.defineProperty(entries, 'constructor', { get() { throw new Error('species'); } });
+      return entries;
+    };
+    el.items = hostile([{ id: 'x', categoryId: 'a' }, { id: 'y', categoryId: 'b' }]);
+    el.categories = hostile([{ id: 'a', color: 'red' }]);
+    expect(el.items.map((item) => item.id)).to.deep.equal(['x', 'y']);
+    expect(el.categories.map((category) => category.id)).to.deep.equal(['a']);
+  });
+
+  it('leaves focus where the page moved it while an items refresh was restoring it', async () => {
+    const el = await fixture<LyraSequenceStrip>(
+      html`<lr-sequence-strip .items=${manyItems} .categories=${categories}></lr-sequence-strip>`,
+    );
+    const outside = document.createElement('button');
+    outside.textContent = 'Elsewhere';
+    document.body.append(outside);
+    let move = true;
+    const controller = { hostUpdated: () => { if (move) { move = false; outside.focus(); } } };
+    try {
+      await focusByKeyboard(cellAt(el, 2));
+      el.addController(controller);
+      el.items = manyItems.slice(1);
+      await el.updateComplete;
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      expect(document.activeElement === outside).to.equal(true);
+    } finally {
+      el.removeController(controller);
+      outside.remove();
+    }
+  });
+
+  it('lets the host shrink and outlines the tooltip under forced colors', async () => {
+    const el = await fixture<LyraSequenceStrip>(
+      html`<lr-sequence-strip .items=${manyItems} .categories=${categories}></lr-sequence-strip>`,
+    );
+    expect(getComputedStyle(el).minInlineSize).to.equal('0px');
+    cellAt(el, 1).dispatchEvent(new PointerEvent('pointerenter'));
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')?.hidden === false);
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      expect(getComputedStyle(el.shadowRoot!.querySelector('[part="tooltip"]')!).borderTopStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+});

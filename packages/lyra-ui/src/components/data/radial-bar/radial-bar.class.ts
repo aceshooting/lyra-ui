@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
-import { callerFormatterText, chartPaletteColor, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { chartPaletteColor, formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -126,7 +126,18 @@ export class LyraRadialBar extends LyraElement {
    *  locale number format. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
-  private resolveSegments(): ResolvedSegment[] {
+  /** Resolved rings for the installed snapshot and scale; presentation-only updates reuse them. */
+  private resolved?: { segments: unknown; max: unknown; result: readonly ResolvedSegment[] };
+
+  private resolveSegments(): readonly ResolvedSegment[] {
+    const memo = this.resolved;
+    if (memo && memo.segments === this.segments && Object.is(memo.max, this.max)) return memo.result;
+    const result = this.computeSegments();
+    this.resolved = { segments: this.segments, max: this.max, result };
+    return result;
+  }
+
+  private computeSegments(): ResolvedSegment[] {
     const source: unknown = this.segments;
     if (!Array.isArray(source)) return [];
     const entries: { label: string; value: number | null; max: number | null; variant?: LyraVariant }[] = [];
@@ -163,22 +174,18 @@ export class LyraRadialBar extends LyraElement {
     });
   }
 
-  private formatValue(value: number): string {
-    return callerFormatterText(this.valueFormatter, value) ??
-      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
-  }
-
-  private segmentText(segment: ResolvedSegment): string {
+  private segmentText(segment: ResolvedSegment, locale: string): string {
     if (segment.value === null) {
       return this.localize('chartValueLabel', undefined, { label: segment.label, value: this.localize('noData') });
     }
+    const format = (value: number): string => formatCallerChartValue(this.valueFormatter, value, locale);
     if (segment.max === null) {
-      return this.localize('chartValueLabel', undefined, { label: segment.label, value: this.formatValue(segment.value) });
+      return this.localize('chartValueLabel', undefined, { label: segment.label, value: format(segment.value) });
     }
     return this.localize('radialBarSegment', undefined, {
       label: segment.label,
-      value: this.formatValue(segment.value),
-      max: this.formatValue(segment.max),
+      value: format(segment.value),
+      max: format(segment.max),
     });
   }
 
@@ -211,9 +218,10 @@ export class LyraRadialBar extends LyraElement {
       return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
     }
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
+    const locale = this.effectiveLocale;
     return html`<div part="base">
       <svg part="chart" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${this.renderRings(segments)}</svg>
-      <ul part="legend" role="list" aria-label=${name} class=${this.withLegend ? '' : 'sr-only'}>
+      <ul part="legend" role="list" aria-label=${name || nothing} class=${this.withLegend ? '' : 'sr-only'}>
         ${segments.map(
           (segment) => html`<li part="legend-item">
             <span
@@ -221,7 +229,7 @@ export class LyraRadialBar extends LyraElement {
               aria-hidden="true"
               style=${styleMap({ '--_lr-radial-bar-color': segment.color })}
             ></span>
-            <span part="legend-label">${bdi(this.segmentText(segment))}</span>
+            <span part="legend-label">${bdi(this.segmentText(segment, locale))}</span>
           </li>`,
         )}
       </ul>

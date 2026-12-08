@@ -247,7 +247,7 @@ export const styles = css`
   [part~="last-button"]:where(:focus-visible),
   [part~="ellipsis"]:where(:focus-visible),
   [part~="page"]:where(:focus-visible),
-  [part="page-input"]:where(:focus-visible) {
+  input[part="page-input"]:where(:focus-visible) {
     ${focusRing}
   }
   [part~="first-button"]:where(:disabled),
@@ -256,7 +256,7 @@ export const styles = css`
   [part~="last-button"]:where(:disabled),
   [part~="ellipsis"]:where(:disabled),
   [part~="page"]:where(:disabled),
-  [part="page-input"]:where(:disabled) {
+  input[part="page-input"]:where(:disabled) {
     ${disabledControl}
   }
   /* Link mode has no :disabled -- the anchors carry aria-disabled and lose their href instead, so
@@ -312,6 +312,10 @@ export const styles = css`
       calc(var(--_lr-pagination-page-width) + var(--lr-space-l))
     );
     min-inline-size: var(--lr-icon-button-size);
+  }
+  /* The native field is drawn here; the localized lr-number-input draws its own frame and is only
+     fed these values through its tokens below, so it never gains a second border or padding. */
+  input[part="page-input"] {
     block-size: max(
       var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
       var(--lr-icon-button-size)
@@ -341,21 +345,21 @@ export const styles = css`
        ease; without this this field's paint snaps while lr-button/lr-icon-button ease. */
     transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
   }
-  [part="page-input"] {
+  input[part="page-input"] {
     appearance: textfield;
   }
-  [part="page-input"]::-webkit-inner-spin-button,
-  [part="page-input"]::-webkit-outer-spin-button {
+  input[part="page-input"]::-webkit-inner-spin-button,
+  input[part="page-input"]::-webkit-outer-spin-button {
     appearance: none;
     margin: 0;
   }
   /* The nav buttons' shared hover/:active fills, written HERE purely for source order: every
-     [part='page-input'] rule is (0,1,0) once :where() zeroes its state qualifier, and the resting
+     native page-input rule has one specificity once :where() zeroes its state qualifier, and the resting
      block directly above declares background and (via the border shorthand) border-color, so
      placed earlier these lost both back and the field had no hover and no press. Keep them after
      it and before the [aria-invalid='true'] rule, which must stay last so a hovered out-of-range
      field keeps its danger border. */
-  [part="page-input"]:where(:hover):where(:not(:disabled)) {
+  input[part="page-input"]:where(:hover):where(:not(:disabled)) {
     background: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
     border-color: var(
       --lr-pagination-hover-border-color,
@@ -365,7 +369,7 @@ export const styles = css`
   /* One step further toward --lr-color-mix-partner (which follows the text colour) than the hover
      arm above, matching the buttons' pressed treatment; after it, so a press reads deeper at their
      shared specificity. */
-  [part="page-input"]:where(:active):where(:not(:disabled)) {
+  input[part="page-input"]:where(:active):where(:not(:disabled)) {
     background: var(
       --lr-pagination-active-bg,
       ${activeFill('var(--lr-color-brand-quiet)')}
@@ -375,20 +379,74 @@ export const styles = css`
       var(--lr-color-brand)
     );
   }
-  /* :where() zeroes the [aria-invalid='true'] qualifier, leaving this at the same (0,1,0) as every
-     other [part='page-input'] rule in this sheet; last of them, so it wins on source order. The
+  /* :where() zeroes the [aria-invalid='true'] qualifier, leaving this at the same specificity as
+     every other native page-input rule in this sheet; last of them, so it wins on source order. The
      scoped cssprop lets a consumer retint just the invalid state without hijacking the shared
      --lr-color-danger token used everywhere else. */
-  [part="page-input"]:where([aria-invalid="true"]) {
+  input[part="page-input"]:where([aria-invalid="true"]) {
     border-color: var(--lr-pagination-invalid-border-color, var(--lr-color-danger));
+  }
+  lr-number-input[part="page-input"] {
+    --lr-input-control-height: max(
+      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
+      var(--lr-icon-button-size)
+    );
+    --lr-input-padding-block: 0;
+    --lr-input-padding-inline: var(
+      --lr-pagination-control-padding,
+      var(--_lr-pagination-control-padding)
+    );
+    --lr-input-radius: var(
+      --lr-pagination-control-radius,
+      var(--_lr-pagination-control-radius)
+    );
+    --lr-input-fill: var(
+      --lr-pagination-control-bg,
+      var(--_lr-pagination-control-bg-default)
+    );
+    --lr-input-border-color: var(
+      --lr-pagination-control-border-color,
+      var(--_lr-pagination-control-border-color-default)
+    );
+    --lr-input-font-size: var(--lr-pagination-font-size, var(--_lr-pagination-font-size));
+  }
+  lr-number-input[part="page-input"]:where(:hover):where(:not(:disabled)) {
+    --lr-input-fill: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
+    --lr-input-border-color: var(
+      --lr-pagination-hover-border-color,
+      var(--lr-color-brand)
+    );
+  }
+  lr-number-input[part="page-input"]:where(:active):where(:not(:disabled)) {
+    --lr-input-fill: var(
+      --lr-pagination-active-bg,
+      ${activeFill('var(--lr-color-brand-quiet)')}
+    );
+    --lr-input-border-color: var(
+      --lr-pagination-active-border-color,
+      var(--lr-color-brand)
+    );
+  }
+  lr-number-input[part="page-input"]:where([aria-invalid="true"]) {
+    --lr-input-border-color: var(--lr-pagination-invalid-border-color, var(--lr-color-danger));
+  }
+  lr-number-input[part="page-input"]::part(input) {
+    text-align: center;
+  }
+  /* The field's own error copy still names its input's error state for assistive technology; the
+     visible message is the shared page-error part beside the field in both branches. */
+  lr-number-input[part="page-input"]::part(error) {
+    display: none;
   }
   .page-size-wrapper {
     position: relative;
     display: inline-flex;
     align-items: center;
+    max-inline-size: 100%;
   }
   [part="page-size"] {
     box-sizing: border-box;
+    max-inline-size: 100%;
     block-size: max(
       var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
       var(--lr-icon-button-size)
@@ -467,5 +525,5 @@ export const styles = css`
     [part~="page-current"] { forced-color-adjust: none; transition: none; }
   }
   ${forcedColorsPart('[part~="page-current"]')}
-  ${formControlTouchFontFloor(css`[part="page-input"], [part="page-size"]`)}
+  ${formControlTouchFontFloor(css`input[part="page-input"], [part="page-size"]`)}
 `;

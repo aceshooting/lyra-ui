@@ -233,9 +233,11 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     // Dense flows leave no gap for the two end labels. Give them space outside the ribbons.
     const gutter = stageCount > 2 && width / stageCount < 2 * MIN_LABEL_WIDTH ? width / 5 : 0;
     const scale = width > 0 ? (width - 2 * gutter) / width : 1;
-    const byId = new Map(nodes.map((node, index) => [node.id, {
+    const staged = nodes.map((node, index) => ({
       ...node, x: gutter + scale * node.x, width: scale * node.width, color: svgChartColor(index),
-    }] as const));
+      formattedValue: format(node.value),
+    }));
+    const byId = new Map(staged.map(node => [node.id, node] as const));
     const flows = links.map(link => {
       const source = byId.get(link.source)!;
       const target = byId.get(link.target)!;
@@ -256,10 +258,10 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
         },
       };
     });
-    const nodeMarks = [...byId.values()].map(node => ({
+    const nodeMarks = staged.map(node => ({
       id: `node:${node.id}`,
       part: 'node',
-      label: labelValue(node.label, format(node.value)),
+      label: labelValue(node.label, node.formattedValue),
       shape: this.nodeShape(node, node.color, stageCount, gutter, rtl),
     }));
     // Paint ribbons behind node targets while exposing keyboard order from the first node.
@@ -284,7 +286,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       viewBox: `0 0 ${this.chart.plotSize.width} ${this.chart.plotSize.height}`,
       initialId: nodeMarks[0]?.id,
       marks,
-      legend: [...byId.values()].filter(node => sourceIds.has(node.id)).map(({ label, color }) => ({ label, color })),
+      legend: staged.filter(node => sourceIds.has(node.id)).map(({ label, color }) => ({ label, color })),
       legendLabel: this.localize('chartLegend'),
       tableLabel: this.localize('chartData'),
       headers: [
@@ -295,7 +297,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       totals: {
         caption: this.localize('chartTotalsCaption', undefined, { name }),
         headers: [this.localize('chartTableName'), this.localize('chartTotal')],
-        rows: nodes.map(node => [node.label, format(node.value)]),
+        rows: staged.map(node => [node.label, node.formattedValue]),
       },
       withDataTable: this.withDataTable,
       dataTableToggle: this.dataTableToggle,

@@ -161,4 +161,13 @@ describe('<lr-radial-bar>', () => {
       await setReducedMotion('no-preference');
     }
   });
+
+  it('keeps tiny values legible, omits an opted-out list name and lets the host shrink', async () => {
+    const el = await fixture<LyraRadialBar>(
+      html`<lr-radial-bar aria-label="" .segments=${[{ label: 'Trace', value: 1e-20, max: 1 }]}></lr-radial-bar>`,
+    );
+    expect(text(part(el, 'legend-label'))).to.equal('Trace: 1E-20 of 1');
+    expect(part(el, 'legend')!.hasAttribute('aria-label')).to.equal(false);
+    expect(getComputedStyle(el).minInlineSize).to.equal('0px');
+  });
 });

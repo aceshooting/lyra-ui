@@ -24,6 +24,11 @@ export const styles = css`
     --_lr-sparkline-line-color: var(--lr-color-text-quiet);
     --_lr-sparkline-fill-color: var(--lr-color-surface-raised);
   }
+  /* The localized message replaces the inline chart box, so the host sizes to the text instead. */
+  :host(:state(unavailable)) {
+    block-size: auto;
+    aspect-ratio: auto;
+  }
   [part="status"] {
     display: block;
     color: var(--lr-color-text);
@@ -71,6 +76,11 @@ export const styles = css`
     }
     [part="bar"] {
       fill-opacity: 1;
+    }
+    /* An inline gradient fill outranks the rule above, so its stop follows the same system color. */
+    .gradient-start {
+      forced-color-adjust: none;
+      stop-color: Highlight;
     }
   }
 `;

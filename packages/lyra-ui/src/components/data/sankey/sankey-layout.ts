@@ -301,8 +301,9 @@ export function layoutSankey(
     }
     for (const v of column) v.rect.y += Math.max(0, (1 - top + gap) / 2);
   }
+  const edgePairs = edges.map(edge => ({ source: edge.from.rect.id, target: edge.to.rect.id }));
   const crossings = () => countSankeyCrossings(
-    edges.map(edge => ({ source: edge.from.rect.id, target: edge.to.rect.id })),
+    edgePairs,
     new Map(vertices.map(v => [v.rect.id, { stage: v.rect.stage, order: center(v) }])),
   );
   let fewest = crossings();

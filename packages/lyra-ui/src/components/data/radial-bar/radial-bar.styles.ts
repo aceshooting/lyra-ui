@@ -1,14 +1,13 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   /* The host is the query container so the base layout itself can respond to the allocation.
      The intrinsic size keeps a shrink-to-fit flex or grid placement from collapsing to zero under
      inline-size containment. */
   :host {
-    display: block;
-    font-family: var(--lr-font);
-    color: var(--lr-color-text);
+    ${blockHost}
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-16rem);
   }

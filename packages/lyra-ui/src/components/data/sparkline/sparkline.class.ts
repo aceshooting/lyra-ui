@@ -14,6 +14,8 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { styles } from './sparkline.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_trendOf } from '../../../internal/default-strings/data.generated.js';
@@ -111,6 +113,8 @@ function normalizeCurve(value: unknown): LyraSparklineCurve {
  * @cssprop [--line-color=var(--lr-color-brand)] - Trend line color. A `trend` supplies a semantic
  *   token default, while an authored value always wins.
  * @cssprop [--line-width=var(--lr-border-width-medium)] - Trend line width.
+ * @cssstate unavailable - Applied while invalid `preparedData` renders `[part="status"]` instead of
+ *   the chart; the host then sizes to that message rather than to the inline chart box.
  * @status stable
  * @since 4.0.0
  */
@@ -191,9 +195,8 @@ export class LyraSparkline extends LyraElement {
   private preparedInvalid = false;
   private preparedSeries?: PreparedChartSeries;
   private preparedValues: number[] = [];
-  private announcedPreparedInvalid = false;
-  private mounted = false;
   private readonly announcements = new AnnouncementSinkController(this);
+  private readonly internals = attachInternalsSafely(this);
 
   private refreshPrepared(): void {
     if (!this.preparedDirty) return;
@@ -213,19 +216,24 @@ export class LyraSparkline extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.mounted && this.preparedInvalid && !this.announcedPreparedInvalid) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
-    this.announcedPreparedInvalid = this.preparedInvalid;
-    this.mounted = true;
+    setCustomState(this.internals, 'unavailable', this.preparedInvalid);
+    // The first observation after each connect is silent; becoming invalid later is announced once.
+    this.announcements.transition(
+      'prepared',
+      this.preparedInvalid ? 'error' : 'ready',
+      this.preparedInvalid ? this.localize('chartPreparedUnavailable') : '',
+      undefined,
+      true,
+    );
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.preparedSeries = undefined;
     this.preparedValues = [];
+    this.valuesMemo = undefined;
     this.pointsMemo = undefined;
     this.pathMemo = undefined;
     this.preparedDirty = true;
-    this.mounted = false;
-    this.announcedPreparedInvalid = false;
   }
   override connectedCallback(): void { super.connectedCallback(); this.requestUpdate(); }
   override adoptedCallback(): void { super.adoptedCallback(); this.announcements.adopted(); this.requestUpdate(); }
@@ -246,7 +254,7 @@ export class LyraSparkline extends LyraElement {
 
   private plotValues(): number[] {
     if (this.preparedActive) return this.preparedValues;
-    const data = this.data ?? '';
+    const data = typeof this.data === 'string' ? this.data : '';
     if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) return this.valuesMemo.result;
     const sample = sampleValues(data, this.values);
     this.valuesMemo = { data, values: this.values, result: sample.values, positions: sample.positions, count: sample.count };
@@ -258,7 +266,7 @@ export class LyraSparkline extends LyraElement {
   ): ReadonlyArray<readonly [number, number]> {
     const direction = this.effectiveDirection;
     const memo = this.pointsMemo;
-    if (memo && memo.values === values && memo.min === this.min && memo.max === this.max && memo.direction === direction) return memo.result;
+    if (memo && memo.values === values && Object.is(memo.min, this.min) && Object.is(memo.max, this.max) && memo.direction === direction) return memo.result;
     let autoLo = this.preparedSeries?.yDomain?.min ?? values[0] ?? 0;
     let autoHi = this.preparedSeries?.yDomain?.max ?? values[0] ?? 0;
     if (!this.preparedActive && (!Number.isFinite(this.min) || !Number.isFinite(this.max))) {
@@ -348,23 +356,25 @@ export class LyraSparkline extends LyraElement {
   }
 
   private accessibleName(values: readonly number[]): string {
-    // An authored host attribute (including an intentional empty value) wins. The visible-series
-    // label then outranks the property-only compatibility alias, followed by the generated summary.
+    // An authored host attribute (including an intentional empty value, but not a blank one) wins.
+    // The visible-series label then outranks the property-only compatibility alias, followed by the
+    // generated summary.
     const hostLabel = this.getAttribute('aria-label');
-    if (hostLabel !== null) return hostLabel;
+    if (hostLabel !== null && (hostLabel === '' || hostLabel.trim() !== '')) return hostLabel;
     const label = normalizeLabel(this.label) ?? normalizeLabel(this.accessibleLabel);
     if (label !== undefined) return label;
 
+    const locale = this.effectiveLocale;
     if (this.preparedSeries) {
       const series = this.preparedSeries;
-      const number = getNumberFormat(this.effectiveLocale);
+      const number = getNumberFormat(locale);
       const summary = this.localize('chartPreparedSummary', undefined, {
         validCount: number.format(series.counts.validCount), invalidCount: number.format(series.counts.invalidCount), displayedCount: number.format(series.samples.length),
       });
       if (!series.yDomain) return summary;
       const first = values[0] ?? 0, last = values.at(-1) ?? 0;
       const domain = this.localize('chartSummary', undefined, { label: series.label,
-        count: number.format(series.counts.validCount), min: formatChartValue(series.yDomain.min, this.effectiveLocale, number), max: formatChartValue(series.yDomain.max, this.effectiveLocale, number),
+        count: number.format(series.counts.validCount), min: formatChartValue(series.yDomain.min, locale, number), max: formatChartValue(series.yDomain.max, locale, number),
         trend: this.localize(last > first ? 'chartTrendIncreasing' : last < first ? 'chartTrendDecreasing' : 'chartTrendFlat'),
       });
       return [domain, summary].join(this.localize('chartSummarySeparator'));
@@ -376,9 +386,9 @@ export class LyraSparkline extends LyraElement {
     const digits = chartValueFractionDigits(last, 2, 2);
     const count = this.valuesMemo?.result === values ? this.valuesMemo.count : values.length;
     return this.localize('trendOf', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(count),
+      count: getNumberFormat(locale).format(count),
       pluralCount: count,
-      value: getNumberFormat(this.effectiveLocale, {
+      value: getNumberFormat(locale, {
         maximumFractionDigits: digits,
       }).format(last),
     });
@@ -389,7 +399,7 @@ export class LyraSparkline extends LyraElement {
   ): TemplateResult {
     const slot = VIEW / Math.max(1, points.length);
     const barWidth = Math.min(4, Math.max(1, slot * 0.7));
-    return html`${points.map(([x, y]) => {
+    return svg`${points.map(([x, y]) => {
       const barY = Math.min(VIEW, Math.max(0, y));
       return svg`<rect
         part="bar"
@@ -429,7 +439,7 @@ export class LyraSparkline extends LyraElement {
         : nothing}
       ${this.mark === 'bar'
         ? this.renderBars(points)
-        : html`
+        : svg`
             ${paths?.fillPath
               ? svg`<path
                   part="fill"
