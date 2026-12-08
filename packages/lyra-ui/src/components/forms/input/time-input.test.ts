@@ -385,16 +385,37 @@ describe('lr-time-input segmented field', () => {
     expect(seen).to.include.members(['input', 'change', 'lr-input', 'lr-change']);
   });
 
-  it('moves between segments with direction-aware arrows', async () => {
-    const ltr = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24"></lr-time-input>`);
+  it('keeps time segments in left-to-right visual order aligned to inline-start in RTL with visual arrows', async () => {
+    const ltr = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="09:30"></lr-time-input>`);
     segment(ltr, 'hour').focus();
     key(segment(ltr, 'hour'), 'ArrowRight');
     expect((ltr.shadowRoot!.activeElement) === (segment(ltr, 'minute'))).to.equal(true);
 
-    const rtl = await fixture<LyraTimeInput>(html`<lr-time-input dir="rtl" hour-format="24"></lr-time-input>`);
-    segment(rtl, 'hour').focus();
-    key(segment(rtl, 'hour'), 'ArrowLeft');
-    expect((rtl.shadowRoot!.activeElement) === (segment(rtl, 'minute'))).to.equal(true);
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 320px">
+        <lr-time-input locale="en-US" hour-format="12" value="09:30"></lr-time-input>
+      </div>
+    `);
+    const rtl = wrapper.querySelector('lr-time-input') as LyraTimeInput;
+    await rtl.updateComplete;
+    const input = rtl.shadowRoot!.querySelector<HTMLElement>('[part="input"]')!;
+    const hour = segment(rtl, 'hour');
+    const minute = segment(rtl, 'minute');
+    const period = segment(rtl, 'dayPeriod');
+    expect(getComputedStyle(input).direction).to.equal('ltr');
+    expect(hour.getBoundingClientRect().right).to.be.at.most(minute.getBoundingClientRect().left + 1);
+    expect(minute.getBoundingClientRect().right).to.be.at.most(period.getBoundingClientRect().left + 1);
+    expect(input.getBoundingClientRect().right - period.getBoundingClientRect().right).to.be.lessThan(4);
+    expect(hour.getBoundingClientRect().left - input.getBoundingClientRect().left).to.be.greaterThan(40);
+
+    hour.focus();
+    key(hour, 'ArrowRight');
+    expect((rtl.shadowRoot!.activeElement) === minute).to.equal(true);
+
+    await rtl.show();
+    const columns = [...rtl.shadowRoot!.querySelectorAll<HTMLElement>('[part="column"]')];
+    expect(columns[0]!.getBoundingClientRect().right).to.be.at.most(columns[1]!.getBoundingClientRect().left + 1);
+    await rtl.hide();
   });
 
   it('pastes a canonical time as one native-style edit and ignores invalid text', async () => {

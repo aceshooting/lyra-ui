@@ -63,11 +63,37 @@ describe('lr-json-viewer layout', () => {
     expect(rect.width).to.be.at.least(iconButtonSize(viewer) - 0.5);
   });
 
-  it('layout="inline" keeps the side-by-side row at every width', async () => {
-    const viewer = await mount('300px', 'inline');
+  it('layout="inline" keeps the side-by-side row at every width without inflating leaf rows', async () => {
+    const viewer = await mount('300px', 'inline', '--lr-icon-button-size: 3rem');
     const { row, key, value } = leafRow(viewer, 'status');
     expect(Math.abs(value.top - key.top)).to.be.below(2);
-    expect(row.height).to.be.at.least(iconButtonSize(viewer) - 0.5);
+    expect(value.left).to.be.above(key.right);
+    expect(row.height).to.be.at.most(key.height + 2);
+    const toggle = viewer.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]:not([hidden])')!;
+    const rect = toggle.getBoundingClientRect();
+    expect(rect.height).to.be.at.least(iconButtonSize(viewer) - 0.5);
+    expect(rect.width).to.be.at.least(iconButtonSize(viewer) - 0.5);
+  });
+
+  it('centres disclosure chevrons against the opening key and bracket in inline and stacked layouts', async () => {
+    for (const [width, layout] of [['600px', 'inline'], ['300px', 'stacked']] as const) {
+      const viewer = await mount(width, layout, '--lr-icon-button-size: 3rem');
+      const rootRow = viewer.shadowRoot!.querySelector<HTMLElement>('[part="tree"] .row')!;
+      const rootToggle = rootRow.querySelector<HTMLElement>('[part="toggle"]:not([hidden])')!;
+      const rootBracket = rootRow.querySelector<HTMLElement>('[part="bracket"]')!;
+      const toggleMid = rootToggle.getBoundingClientRect().top + rootToggle.getBoundingClientRect().height / 2;
+      const bracketMid = rootBracket.getBoundingClientRect().top + rootBracket.getBoundingClientRect().height / 2;
+      expect(Math.abs(toggleMid - bracketMid), `${layout} root chevron alignment`).to.be.below(1.5);
+
+      const nestedKey = [...viewer.shadowRoot!.querySelectorAll<HTMLElement>('[part="key"]')].find(
+        (el) => el.textContent === 'nested',
+      )!;
+      const nestedRow = nestedKey.closest<HTMLElement>('[part="row"]')!;
+      const nestedToggle = nestedRow.querySelector<HTMLElement>('[part="toggle"]:not([hidden])')!;
+      const nestedToggleMid = nestedToggle.getBoundingClientRect().top + nestedToggle.getBoundingClientRect().height / 2;
+      const nestedKeyMid = nestedKey.getBoundingClientRect().top + nestedKey.getBoundingClientRect().height / 2;
+      expect(Math.abs(nestedToggleMid - nestedKeyMid), `${layout} nested chevron alignment`).to.be.below(1.5);
+    }
   });
 
   it('layout="stacked" stacks at every width, and an invalid value falls back to auto', async () => {

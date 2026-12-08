@@ -1492,6 +1492,27 @@ describe('<lr-accordion-item>', () => {
     expect(getComputedStyle(groupBase).direction).to.equal('rtl');
   });
 
+  it('constrains an overwide unbreakable slotted button inside an exact 320px RTL accordion', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div dir="rtl" style="inline-size: 320px; max-inline-size: 100%;">
+        <lr-accordion>
+          <lr-accordion-item label="القسم" expanded>
+            <button type="button">${'إجراءمحليطويلجداًبدونأيفرصةللفصلالتلقائي'.repeat(2)}</button>
+          </lr-accordion-item>
+        </lr-accordion>
+      </div>
+    `);
+    const item = wrapper.querySelector('lr-accordion-item') as LyraAccordionItem;
+    const slottedButton = wrapper.querySelector('button') as HTMLButtonElement;
+    await item.updateComplete;
+    const content = item.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;
+
+    expect(getComputedStyle(slottedButton).maxInlineSize).to.equal('100%');
+    expect(slottedButton.getBoundingClientRect().width).to.be.at.most(content.clientWidth);
+    expect(content.scrollWidth).to.be.at.most(content.clientWidth);
+    expect(wrapper.scrollWidth).to.be.at.most(wrapper.clientWidth);
+  });
+
   it('renders motion by default and applies the reduced-motion kill switch to panel and icon', async () => {
     const item = (await fixture(
       html`<lr-accordion-item label="Motion">Content</lr-accordion-item>`,

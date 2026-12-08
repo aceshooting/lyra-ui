@@ -5,6 +5,25 @@
  */
 @import 'tailwindcss';
 
+/* Tailwind v4 declares `:root, :host { --spacing: 0.25rem }` by default, which inherits into shadow
+   DOM and collides with the upstream `--spacing` hook on lr-card, lr-dialog, lr-drawer, lr-details,
+   lr-accordion-item, lr-divider and lr-lightbox. Inlining the base scale keeps every Tailwind
+   spacing utility identical while leaving `--spacing` undeclared on `:root` and keeping slotted
+   Tailwind spacing utilities intact inside those components. */
+@theme inline {
+  --spacing: 0.25rem;
+}
+
+/* Clear `:root, :host { --spacing: .25rem }` in the same `theme` layer in case Tailwind's scanner
+   re-emits the default token from `--spacing` mentions in stories. All Tailwind spacing utilities
+   above are already inlined to `calc(0.25rem * N)`. */
+@layer theme {
+  :root,
+  :host {
+    --spacing: initial;
+  }
+}
+
 /* Preflight's * { margin: 0; padding: 0; border: 0 solid } is a document rule, so it outranks every
    shadow :host rule whatever the layer order -- it would strip the callout panel, the zoomable frame
    and standalone menu borders, and the modal hosts' viewport gutter. revert-layer inside the SAME

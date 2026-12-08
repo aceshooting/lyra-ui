@@ -280,4 +280,33 @@ describe('peer-neutral helpers', () => {
     expect(Object.keys(fallbackSubset)).to.deep.equal(['json']);
     expect(Object.isFrozen(fallbackSubset)).to.equal(false);
   });
+
+  it('does not share cores across distinct frozen maps with lazy loaders or after lazy mutation', async function () {
+    this.timeout(60_000);
+    const grammar = deepFrozen(uniqueGrammar());
+    let firstCalls = 0;
+    let secondCalls = 0;
+    const firstMap = Object.freeze({ lazy: () => { firstCalls += 1; return Promise.resolve(grammar); } });
+    const secondMap = Object.freeze({ lazy: () => { secondCalls += 1; return Promise.resolve(grammar); } });
+    const firstCore = await loadShikiHighlighterCore(resolvedShikiLanguages(firstMap));
+    const secondCore = await loadShikiHighlighterCore(resolvedShikiLanguages(secondMap));
+    const directFrozen = await loadShikiHighlighterCore(Object.freeze({}));
+    let afterMutation: ShikiHighlighterCore | null = null;
+    try {
+      expect(firstCore !== null && secondCore !== null && secondCore !== firstCore).to.equal(true);
+      expect(await ensureShikiLanguageLoaded(firstCore!, 'lazy', firstMap.lazy)).to.equal(true);
+      expect(await ensureShikiLanguageLoaded(secondCore!, 'lazy', secondMap.lazy)).to.equal(true);
+      expect(firstCalls).to.equal(1);
+      expect(secondCalls).to.equal(1);
+      expect(directFrozen).to.not.equal(null);
+      expect(await ensureShikiLanguageLoaded(directFrozen!, 'lazy', () => Promise.resolve(grammar))).to.equal(true);
+      afterMutation = await loadShikiHighlighterCore(Object.freeze({}));
+      expect(afterMutation !== null && afterMutation !== directFrozen).to.equal(true);
+    } finally {
+      dispose(firstCore);
+      dispose(secondCore);
+      dispose(directFrozen);
+      dispose(afterMutation);
+    }
+  });
 });

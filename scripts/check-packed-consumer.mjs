@@ -196,9 +196,11 @@ const coreRawBudget = {
   // Library-wide component, viewer, form-association, security and internal-runtime hardening plus
   // the Vite 8.4.2 / dependency refresh bring the 18-file graph to 6,623,821 raw bytes; the next
   // 64-byte boundary is 6,623,872.
-  reviewedCoreMeasurementBytes: 6_623_821,
+  // RTL BiDi, chart, layout, dialog, accordion and Shiki lazy-loader fixes bring the complete
+  // graph to 6,629,891 raw bytes; the next 64-byte boundary is 6,629,952.
+  reviewedCoreMeasurementBytes: 6_629_891,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 51,
+  selectedRegressionHeadroomBytes: 61,
 };
 
 /**
@@ -433,7 +435,9 @@ const bundleEntries = {
     // 579,372 raw bytes; the next 64-byte boundary is 579,392.
     // Graph throwing-revision and iframe-adoption hardening plus shared form/internal updates
     // bring the same 15-file graph to 588,826 raw bytes; the next 64-byte boundary is 588,864.
-    maxRawBytes: 588_864,
+    // Shared form-control RTL alignment styles loaded via lr-number-input bring the same 15-file
+    // graph to 588,989 raw bytes; the next 64-byte boundary is 588,992.
+    maxRawBytes: 588_992,
   },
 };
 

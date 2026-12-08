@@ -92,9 +92,13 @@ export const styles = css`
       --lr-pdf-viewer-height,
       var(--_lr-pdf-viewer-height)
     );
+    /* Page rows sit over the shared canvas backdrop below rather than painting an active-row band
+       across only the current page's height. */
+    --lr-virtual-list-active-row-bg: transparent;
   }
   lr-virtual-list::part(base) {
     overflow-x: auto;
+    background: var(--lr-color-neutral-fill-quiet);
   }
   /* fill: the host and base take a definite parent's block size; the toolbar keeps its own row and
      the page list flexes into the rest. A flexed item's size is definite, so the list's own 100%

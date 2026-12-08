@@ -2605,3 +2605,16 @@ it('honors removal of the autofocus mark while a shadow field finishes rendering
   expect(document.activeElement === dialog.querySelector('button')).to.equal(true);
   await dialog.close('api');
 });
+
+it('suppresses the browser focus outline when initial fallback focus lands on the dialog panel', async () => {
+  const el = await fixture<LyraDialog>(html`
+    <lr-dialog open label="Notice" style="--lr-duration-base: 0ms">
+      <p>Static dialog copy with no focusable body controls.</p>
+      <button slot="footer" type="button">Got it</button>
+    </lr-dialog>
+  `);
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  await waitUntil(() => el.shadowRoot!.activeElement === panel);
+  expect(getComputedStyle(panel).outlineStyle).to.equal('none');
+  await el.hide();
+});

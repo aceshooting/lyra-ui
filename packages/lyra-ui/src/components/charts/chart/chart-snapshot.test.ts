@@ -192,8 +192,14 @@ it('honors controlled box-plot visibility even before an offscreen plot is drawn
       { label: 'Blue', data: [summary], color: '#0209f5' }]}></lr-box-plot>`);
   const colors = async () => {
     const { rgba } = await imagePixels(await el.snapshotPng({ width: 240, height: 160 }));
+    // Box fills are translucent (28% alpha) with 1px strokes, so allow 8-bit premultiplication
+    // rounding on the hue channels while still distinguishing pure red from pure blue series.
     const contains = (red: number, blue: number) => rgba.some((value, index) =>
-      index % 4 === 0 && value === red && rgba[index + 1] === 9 && rgba[index + 2] === blue && rgba[index + 3] === 255);
+      index % 4 === 0 &&
+      Math.abs(value - red) <= 4 &&
+      Math.abs(rgba[index + 1]! - 9) <= 4 &&
+      Math.abs(rgba[index + 2]! - blue) <= 4 &&
+      rgba[index + 3]! >= 60);
     return [contains(245, 2), contains(2, 245)];
   };
   expect(await colors()).to.deep.equal([false, true]);

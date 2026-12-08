@@ -1058,3 +1058,16 @@ it('pairs a translucent default panel with a backdrop blur, and paints Solid opa
   expect(blurOf(), 'Solid panel has no backdrop blur').to.equal('none');
   await el.hide();
 });
+
+it('suppresses the browser focus outline when initial fallback focus lands on the drawer panel', async () => {
+  const el = await fixture<LyraDrawer>(html`
+    <lr-drawer open placement="end" label="Filters" style="--lr-duration-base: 0ms">
+      <p>Static drawer copy with no focusable body controls.</p>
+      <button slot="footer" type="button">Apply</button>
+    </lr-drawer>
+  `);
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  await waitUntil(() => el.shadowRoot!.activeElement === panel);
+  expect(getComputedStyle(panel).outlineStyle).to.equal('none');
+  await el.hide();
+});

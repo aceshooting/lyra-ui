@@ -140,4 +140,13 @@ describe('lr-pdf-viewer remediation', () => {
     expect(previous.disabled).to.equal(true);
     expect(getComputedStyle(previous).cursor).to.equal('not-allowed');
   });
+
+  it('paints one uniform canvas backdrop across the full viewport without a split active-row tint', async () => {
+    const el = await loaded([doc(1)]);
+    const root = listRoot(el);
+    const viewport = root.querySelector<HTMLElement>('[part="base"]')!;
+    const activeRow = root.querySelector<HTMLElement>('[part="row"][aria-current="true"]')!;
+    expect(getComputedStyle(viewport).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(activeRow).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
 });

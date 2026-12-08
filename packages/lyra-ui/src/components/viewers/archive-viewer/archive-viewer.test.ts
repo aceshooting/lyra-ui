@@ -929,11 +929,20 @@ describe('lr-archive-viewer part reachability through the embedded virtual list'
   });
 
   it('isolates entry names and formatted sizes from an inherited RTL direction', async () => {
-    const { vlistRoot, restore } = await listing();
+    const { el, vlistRoot, restore } = await listing();
     try {
-      const names = Array.from(vlistRoot.querySelectorAll('[part~="entry-name"]'));
+      const names = Array.from(vlistRoot.querySelectorAll<HTMLElement>('[part~="entry-name"]'));
       expect(names.every((name) => name.getAttribute('dir') === 'auto')).to.be.true;
       expect(vlistRoot.querySelector('[part~="entry-size"]')!.getAttribute('dir')).to.equal('auto');
+
+      el.dir = 'rtl';
+      el.style.inlineSize = '360px';
+      await el.updateComplete;
+      const firstName = names[0]!;
+      expect(getComputedStyle(firstName).textAlign).to.equal('right');
+      const range = document.createRange();
+      range.selectNodeContents(firstName);
+      expect(firstName.getBoundingClientRect().right - range.getBoundingClientRect().right).to.be.at.most(4);
     } finally {
       restore();
     }

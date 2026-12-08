@@ -400,6 +400,22 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
     return combineShikiLanguageSources(this.languages, this.languageLoaders);
   }
 
+  protected override warmStreamingLanguage(lang: string): void {
+    const normalizedLang = normalizeShikiLanguage(lang);
+    const sources = this.highlightLanguageSources;
+    const source = sources
+      ? (Object.hasOwn(sources, normalizedLang) ? sources[normalizedLang] : undefined)
+        ?? (Object.hasOwn(sources, lang) ? sources[lang] : undefined)
+      : undefined;
+    if (sources && source) {
+      void acquireMappedShikiHighlighter(sources, normalizedLang, source, () => this.isConnected).catch(() => {});
+      return;
+    }
+    void loadShikiHighlighter()
+      .then((base) => (base && this.isConnected ? loadShikiLanguage(base, lang) : false))
+      .catch(() => {});
+  }
+
   protected override async tokenizePendingHighlight(
     pending: PendingHighlight,
     languages: Readonly<Record<string, ShikiLanguageInput>> | undefined,

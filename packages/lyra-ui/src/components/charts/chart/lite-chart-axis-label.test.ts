@@ -551,4 +551,39 @@ describe('lr-lite-chart sparse category ticks', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="bar"]').length).to.equal(3);
     expect(categoryTicks(el).map((tick) => tick.textContent?.trim())).to.deep.equal(['A', 'B', 'C']);
   });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`centers every bar X-axis label beneath its bar in ${dir} (linear and logarithmic)`, async () => {
+      for (const scenario of [
+        { scale: 'linear' as const, labels: ['Q1', 'Q2', 'Q3', 'Q4'], data: [12, 19, 14, 22] },
+        { scale: 'logarithmic' as const, labels: ['1 ms', '10 ms', '100 ms', '1,000 ms'], data: [1, 10, 100, 1000] },
+      ]) {
+        const el = await mount(html`<lr-lite-chart
+          dir=${dir}
+          type="bar"
+          scale=${scenario.scale}
+          style="inline-size: 22rem"
+          .labels=${scenario.labels}
+          .datasets=${[{ label: 'Latency', data: scenario.data }]}
+        ></lr-lite-chart>`);
+        const svg = el.shadowRoot!.querySelector('svg')!;
+        const svgRect = svg.getBoundingClientRect();
+        const bars = [...el.shadowRoot!.querySelectorAll<SVGGraphicsElement>('[part="bar"]')];
+        const ticks = categoryTicks(el);
+        expect(ticks.length).to.equal(bars.length);
+        for (let index = 0; index < bars.length; index++) {
+          const tick = ticks[index]!;
+          const barRect = bars[index]!.getBoundingClientRect();
+          const labelBox = horizontalBox(tick);
+          expect(tick.getAttribute('text-anchor'), `${dir} ${scenario.scale} tick ${index}`).to.equal('middle');
+          expect(
+            (labelBox.left + labelBox.right) / 2,
+            `${dir} ${scenario.scale} label ${scenario.labels[index]} centers under its bar`,
+          ).to.be.closeTo(barRect.left + barRect.width / 2, 1.5);
+          expect(labelBox.left).to.be.at.least(svgRect.left - 0.5);
+          expect(labelBox.right).to.be.at.most(svgRect.right + 0.5);
+        }
+      }
+    });
+  }
 });

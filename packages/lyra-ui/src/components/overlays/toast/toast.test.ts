@@ -170,6 +170,11 @@ it('keeps an English message and action in logical order inside an RTL page', as
 
   expect(messageRect.left, 'the LTR message must render before its LTR action').to.be.lessThan(buttonRect.left);
   expect(buttonRect.left - messageRect.right).to.be.at.least(4);
+  const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  const slot = content.querySelector('slot')!;
+  expect(getComputedStyle(slot).unicodeBidi).to.equal('plaintext');
+  expect(getComputedStyle(slot).textAlign).to.equal('right');
+  expect(content.getBoundingClientRect().right - buttonRect.right).to.be.at.most(16);
 });
 
 it('reflects the placement property on <lr-toast>', async () => {

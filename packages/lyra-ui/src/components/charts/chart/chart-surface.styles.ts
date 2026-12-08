@@ -12,13 +12,28 @@ export const chartDataTableStyles = css`
     max-inline-size: 100%;
     overflow-x: auto;
     overflow-y: hidden;
+    overflow-inline: auto;
+    overflow-block: hidden;
   }
   [part='data-table'][data-visually-hidden] {
     ${visuallyHidden}
   }
   [part='data-table'] table {
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
+    border-collapse: collapse;
+    inline-size: 100%;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  [part='data-table'] caption {
+    padding-block-end: var(--lr-space-2xs);
+    text-align: start;
+  }
+  [part='data-table'] :is(th, td) {
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
+    text-align: start;
+  }
+  [part='data-table'] thead th {
+    white-space: nowrap;
   }
   [part='data-table-toggle'] {
     grid-area: table-toggle;

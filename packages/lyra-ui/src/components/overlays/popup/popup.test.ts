@@ -1299,6 +1299,34 @@ describe('popup remediation', () => {
     expect(el.shadowRoot!.elementFromPoint(tip.left + tip.width / 2, top - 3) === arrowOf(el)).to.equal(true);
   });
 
+  it('bridges across the popup border without leaving a seam across the arrow base', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="padding: 6rem;">
+        <lr-popup active arrow placement="top" distance="10">
+          <button slot="anchor">Anchor</button>
+          <div style="padding: 0.5rem 0.75rem; border: 1px solid var(--lr-color-border); background: var(--lr-color-surface-raised);">
+            Points at its anchor
+          </div>
+        </lr-popup>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraPopup>('lr-popup')!;
+    await waitUntil(() => partsOf(arrowOf(el)).includes('arrow-top'), 'the arrow never took the top side');
+    const arrow = arrowOf(el);
+    const arrowStyle = getComputedStyle(arrow);
+    expect(arrowStyle.borderTopWidth).to.equal('0px');
+    expect(arrowStyle.borderLeftWidth).to.equal('0px');
+    expect(arrowStyle.borderRightWidth).to.equal('1px');
+    expect(arrowStyle.borderBottomWidth).to.equal('1px');
+
+    const popupRect = popupOf(el).getBoundingClientRect();
+    const arrowRect = arrow.getBoundingClientRect();
+    // Sampling on the panel's 1px bottom border line at the arrow center hits the arrow fill,
+    // proving it overlaps and covers the border seam cleanly.
+    const hit = el.shadowRoot!.elementFromPoint(arrowRect.left + arrowRect.width / 2, popupRect.bottom - 0.5);
+    expect(hit === arrow).to.equal(true);
+  });
+
   it('shortens both the fade and the visibility flip in a reduced-motion scope', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div style="--_lr-motion-duration: 0.001ms">

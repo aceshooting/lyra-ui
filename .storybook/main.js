@@ -16,6 +16,7 @@ import { renderDocsManagerHead, resolveDocsPublicBase } from '../scripts/docs-pu
 import { publicStorybookManifest } from './storybook-manifest.js';
 
 const docsPublicBase = resolveDocsPublicBase(process.env.LYRA_DOCS_BASE_URL);
+const previewLayerOrderCss = readFileSync(new URL('./layer-order.css', import.meta.url), 'utf8').trim();
 
 // Storybook's server docgen drives the autodocs tables from a Custom Elements Manifest file. The
 // published manifest is compact (shared deprecation records, standard-resolvable inheritance), so
@@ -75,6 +76,11 @@ const config = {
   // the <head> after this templated one and be silently ignored.
   title: 'Lyra UI — free alternative to Shoelace and Web Awesome',
   managerHead: (head) => renderDocsManagerHead(head, docsPublicBase),
+  // Lock the cascade layer order in `<head>` before Vite appends any chunk stylesheet: in static
+  // builds `manualChunks` emits `lyra-shared-*.css` (declaring `lr-base`..`lr-overrides`) ahead of
+  // `iframe-*.css` (which bundles `layer-order.css` and Tailwind), so without this head declaration
+  // Tailwind's `base` reset would register after `lr-base` and `lr-utilities` and override them.
+  previewHead: (head = '') => `<style>\n${previewLayerOrderCss}\n</style>\n${head}`,
   // Copies files that must exist at the site root (not under an asset-hashed path) into
   // storybook-static/ verbatim. `llms.txt`/`llms-full.txt` are the coding-assistant-facing API
   // reference this repo's own README/llms.txt point at; robots.txt/sitemap.xml are the standard

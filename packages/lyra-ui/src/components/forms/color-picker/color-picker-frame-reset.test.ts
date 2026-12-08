@@ -78,4 +78,36 @@ describe('lr-color-picker inline frame', () => {
     await (host.querySelector('lr-color-picker') as LyraColorPicker).updateComplete;
     await expect(host).to.be.accessible();
   });
+
+  it('fills the panel inner width with the saturation/brightness grid in open and inline modes and outlines handles', async () => {
+    for (const [label, template] of [
+      ['open popup LTR', html`<lr-color-picker label="Accent" value="#4f8ff7" open></lr-color-picker>`],
+      ['open popup RTL', html`<div dir="rtl"><lr-color-picker label="Accent" value="#4f8ff7" open></lr-color-picker></div>`],
+      [
+        'inline with long hint and custom grid width',
+        html`<lr-color-picker
+          inline
+          value="#4f8ff7"
+          label="Inline accent colour"
+          hint="Uses the upstream geometry aliases and a long hint that exceeds the grid width."
+          style="--grid-width: 20rem;"
+        ></lr-color-picker>`,
+      ],
+    ] as const) {
+      const root = await fixture<HTMLElement>(template);
+      const el = (root.localName === 'lr-color-picker' ? root : root.querySelector('lr-color-picker')) as LyraColorPicker;
+      await el.updateComplete;
+      const panelEl = panel(el);
+      const gridEl = el.shadowRoot!.querySelector<HTMLElement>('[part~="grid"]')!;
+      const panelStyle = getComputedStyle(panelEl);
+      const innerWidth =
+        panelEl.clientWidth -
+        parseFloat(panelStyle.paddingInlineStart) -
+        parseFloat(panelStyle.paddingInlineEnd);
+      expect(gridEl.getBoundingClientRect().width, label).to.be.closeTo(innerWidth, 1);
+
+      const handle = el.shadowRoot!.querySelector<HTMLElement>('[part~="grid-handle"]')!;
+      expect(getComputedStyle(handle).boxShadow, `${label} handle ring`).to.include('0px 0px 0px 1px');
+    }
+  });
 });

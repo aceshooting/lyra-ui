@@ -903,37 +903,39 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
               <span part="expand-icon">${chevronIcon()}</span>
             </span>
           </span>
-          ${current?.callingCode
-            ? html`<span part="calling-code" aria-hidden="true">+${current.callingCode}</span>`
-            : nothing}
-          <input
-            id=${this.inputId}
-            part="input"
-            type="tel"
-            dir="ltr"
-            .value=${this.editableValue}
-            placeholder=${this.placeholder}
-            autocomplete=${this.autocomplete}
-            name=${this.name || nothing}
-            inputmode=${this.inputMode || nothing}
-            enterkeyhint=${this.enterKeyHint || nothing}
-            spellcheck=${this.spellcheck}
-            autocapitalize=${this.autocapitalize || nothing}
-            autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
-            aria-label=${this.effectivePhoneLabel(hasNamedLabel)}
-            aria-describedby=${describedBy || nothing}
-            aria-invalid=${hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
-            ?required=${this.required}
-            ?disabled=${this.effectiveDisabled}
-            ?readonly=${this.readonly}
-            ?autofocus=${this.autofocus}
-            @input=${this.onInput}
-            @compositionend=${this.onCompositionEnd}
-            @change=${this.onChange}
-            @keydown=${this.onKeyDown}
-            @focus=${this.onFocus}
-            @blur=${this.onBlur}
-          />
+          <span class="number-field">
+            ${current?.callingCode
+              ? html`<span part="calling-code" aria-hidden="true">+${current.callingCode}</span>`
+              : nothing}
+            <input
+              id=${this.inputId}
+              part="input"
+              type="tel"
+              dir="ltr"
+              .value=${this.editableValue}
+              placeholder=${this.placeholder}
+              autocomplete=${this.autocomplete}
+              name=${this.name || nothing}
+              inputmode=${this.inputMode || nothing}
+              enterkeyhint=${this.enterKeyHint || nothing}
+              spellcheck=${this.spellcheck}
+              autocapitalize=${this.autocapitalize || nothing}
+              autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
+              aria-label=${this.effectivePhoneLabel(hasNamedLabel)}
+              aria-describedby=${describedBy || nothing}
+              aria-invalid=${hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+              ?required=${this.required}
+              ?disabled=${this.effectiveDisabled}
+              ?readonly=${this.readonly}
+              ?autofocus=${this.autofocus}
+              @input=${this.onInput}
+              @compositionend=${this.onCompositionEnd}
+              @change=${this.onChange}
+              @keydown=${this.onKeyDown}
+              @focus=${this.onFocus}
+              @blur=${this.onBlur}
+            />
+          </span>
           <span part="end" ?hidden=${!this.slotPresence.has('end')}>
             <slot name="end"></slot>
           </span>

@@ -1434,10 +1434,14 @@ it('keeps the selected fill on a disabled selected row under the pointer', async
 });
 
 it('isolates the label so leading and trailing punctuation keep their sides under RTL', async () => {
-  const el = (await fixture(html`<lr-tree-item dir="rtl" label=".gitignore"></lr-tree-item>`)) as LyraTreeItem;
+  const el = (await fixture(html`<lr-tree-item dir="rtl" style="inline-size: 320px" label=".gitignore"></lr-tree-item>`)) as LyraTreeItem;
   const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
   expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
+  expect(getComputedStyle(label).textAlign).to.equal('right');
   expect(label.textContent).to.equal('.gitignore');
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  expect(label.getBoundingClientRect().right - range.getBoundingClientRect().right).to.be.at.most(4);
 });
 
 it('collapses an expanded authored branch when disabled and can expand it again after enabling', async () => {

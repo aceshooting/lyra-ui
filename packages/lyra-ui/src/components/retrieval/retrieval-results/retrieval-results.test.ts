@@ -1887,6 +1887,18 @@ describe('row styling across both rendering paths', () => {
     }
   });
 
+  it('draws a single row bottom divider without a duplicate nested chunk border in both flat and virtualized paths', async () => {
+    for (const mode of ['flat', 'virtualized'] as const) {
+      const { root } = await render(mode);
+      const row = root.querySelector('[part~="row"]') as HTMLElement;
+      const inspector = row.querySelector('lr-chunk-inspector') as LyraChunkInspector;
+      const chunk = inspector.shadowRoot!.querySelector('[part~="chunk"]') as HTMLElement;
+      expect(getComputedStyle(row).borderBottomStyle, `${mode} row divider`).to.equal('solid');
+      expect(parseFloat(getComputedStyle(row).borderBottomWidth), `${mode} row divider width`).to.be.greaterThan(0);
+      expect(getComputedStyle(chunk).borderBottomStyle, `${mode} nested chunk divider`).to.equal('none');
+    }
+  });
+
   it('styles the group header rendered by the internal virtual-list', async () => {
     const { el, root } = await render('virtualized');
     const header = root.querySelector('[part~="group"]') as HTMLElement;

@@ -203,6 +203,14 @@ export const styles = css`
     min-inline-size: 0;
     unicode-bidi: plaintext;
   }
+  /* Plaintext resolves bidi ordering per paragraph from its text, which would otherwise align a
+     Latin message to the physical left edge in RTL (detached from the leading status icon). */
+  :host(:dir(ltr)) [part='message'] > slot {
+    text-align: left;
+  }
+  :host(:dir(rtl)) [part='message'] > slot {
+    text-align: right;
+  }
   :host([closable]) [part='icon'] {
     align-items: center;
     min-block-size: calc(var(--lr-icon-button-size) - 2 * var(--_lr-alert-close-pull));

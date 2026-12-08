@@ -1601,3 +1601,23 @@ it('resolves a vetoed hide() or show() immediately instead of awaiting an opposi
   await hiding;
   expect(hideFinished).to.equal(true);
 });
+
+it('keeps plaintext-isolated Latin messages aligned beside the leading icon under RTL', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div dir="rtl" style="inline-size: 480px">
+      <lr-alert open closable><span slot="icon">!</span>Saved changes.</lr-alert>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-alert') as LyraAlert;
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector<HTMLElement>('[part="message"]')!;
+  const slot = message.querySelector('slot')!;
+  expect(getComputedStyle(slot).unicodeBidi).to.equal('plaintext');
+  expect(getComputedStyle(slot).textAlign).to.equal('right');
+  const textNode = [...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())!;
+  const range = document.createRange();
+  range.selectNodeContents(textNode);
+  const textRect = range.getBoundingClientRect();
+  const messageRect = message.getBoundingClientRect();
+  expect(messageRect.right - textRect.right).to.be.at.most(4);
+});

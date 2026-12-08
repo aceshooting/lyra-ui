@@ -2,6 +2,8 @@ import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, disclosureChevron, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 
@@ -120,6 +122,7 @@ export const styles = css`
     block-size: var(--lr-thread-list-search-clear-size, var(--lr-icon-button-size));
   }
   [part='list'] {
+    ${inlineSizeContainer}
     flex: 1 1 auto;
     min-block-size: 0;
     display: flex;
@@ -301,6 +304,28 @@ export const styles = css`
     display: inline-flex;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-2xs);
+  }
+  /* In a narrow sidebar, three or more trailing icon-button hit targets would compress the
+     conversation title and excerpt to a few characters; wrap the action strip onto a second line
+     below the title row so every control keeps its full target size without crushing the text. */
+  @container ${mediumContainerQuery} {
+    lr-virtual-list[data-stacked-actions]::part(row-item-base) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 0;
+      padding-block-end: var(--lr-space-xs);
+    }
+    lr-virtual-list[data-stacked-actions]::part(row-item-select-button) {
+      flex: 1 0 100%;
+      inline-size: 100%;
+    }
+    lr-virtual-list[data-stacked-actions]::part(row-item-actions) {
+      max-inline-size: 100%;
+    }
+    lr-virtual-list[data-stacked-actions]::part(row-actions) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
   }
   ${dataStateRetryStyles}
 

@@ -313,3 +313,41 @@ it('wraps a long unbroken custom group label inside a narrow list', async () => 
   const label = header.querySelector<HTMLElement>('[part="group-label"]')!;
   expect(label.getBoundingClientRect().width).to.be.at.most(header.clientWidth + 1);
 });
+
+it('stacks multi-action strips below the title row in a 320px sidebar across LTR and RTL', async () => {
+  const now = new Date();
+  for (const dir of ['ltr', 'rtl'] as const) {
+    const el = await fixture<LyraThreadList>(html`<lr-thread-list
+      dir=${dir}
+      style="inline-size:320px; block-size:400px"
+      active-conversation-id="t2"
+      .threads=${[
+        { id: 't1', title: 'Deploy pipeline investigation', pinned: true, timestamp: now },
+        { id: 't2', title: 'Refactor the auth module', excerpt: 'Can you check why the token refresh fails?', timestamp: now },
+      ]}
+      .rowActions=${['pin', 'archive', 'delete']}
+    ></lr-thread-list>`);
+    await waitUntil(() => el.itemElement('t2') !== null, 'the active row renders');
+    const item = el.itemElement('t2')!;
+    await item.updateComplete;
+
+    const selectButton = item.shadowRoot!.querySelector<HTMLElement>('[part="select-button"]')!;
+    const label = item.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    const renameButton = item.shadowRoot!.querySelector<HTMLButtonElement>('[part="rename-button"]')!;
+    const actions = Array.from(item.querySelectorAll<HTMLButtonElement>('[part="row-action"]'));
+
+    expect(actions.length).to.equal(3);
+    const selectRect = selectButton.getBoundingClientRect();
+    const labelRect = label.getBoundingClientRect();
+    const renameRect = renameButton.getBoundingClientRect();
+
+    expect(labelRect.width, `title keeps generous readable width (${dir})`).to.be.greaterThan(160);
+    expect(renameRect.top, `rename stacks below title row (${dir})`).to.be.at.least(selectRect.bottom - 1);
+    for (const button of [renameButton, ...actions]) {
+      const rect = button.getBoundingClientRect();
+      expect(rect.top, `action button stacks below title row (${dir})`).to.be.at.least(selectRect.bottom - 1);
+      expect(rect.width, `action hit width (${dir})`).to.be.at.least(36);
+      expect(rect.height, `action hit height (${dir})`).to.be.at.least(36);
+    }
+  }
+});

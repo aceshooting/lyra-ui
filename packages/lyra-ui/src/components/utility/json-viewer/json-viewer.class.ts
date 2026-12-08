@@ -1147,7 +1147,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     }
 
     const headRow = html`
-      <div class="row" part="row" style=${styleMap(indentStyle)}>
+      <div class=${toggleable || this.copyable ? 'row has-control' : 'row'} part="row" style=${styleMap(indentStyle)}>
         <button
           part="toggle"
           type="button"

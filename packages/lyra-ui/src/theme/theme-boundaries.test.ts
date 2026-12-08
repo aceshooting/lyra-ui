@@ -1,5 +1,21 @@
-import { expect } from '@open-wc/testing';
-import { applyLyraStyleScope, defineLyraLook, lyraStyleAttributes, parseLyraStyleRecord, setLyraStyle, type LyraLook, type LyraThemeTokenValue } from './theme.js';
+import { expect, fixture, html } from '@open-wc/testing';
+import {
+  applyLyraStyleScope,
+  applyLyraThemeBootstrapForTesting,
+  defineLyraLook,
+  exportLyraStyle,
+  getLyraStyle,
+  importLyraStyle,
+  isSafeLyraThemeTokenValue,
+  lyraStyleAttributes,
+  parseLyraStyleRecord,
+  resetLyraStyle,
+  setLyraStyle,
+  startLyraStyle,
+  type LyraLook,
+  type LyraStyleChoices,
+  type LyraThemeTokenValue,
+} from './theme.js';
 
 describe('theme validation and document ownership boundaries', () => {
   for (const mode of ['light', 'dark'] as const) {
@@ -371,4 +387,274 @@ describe('theme validation and document ownership boundaries', () => {
       }
     });
   }
+});
+
+describe('theme validation, canvas fallback, legacy ownership, and preset boundaries', () => {
+  let previousSheets: CSSStyleSheet[];
+  before(async () => {
+    previousSheets = document.adoptedStyleSheets;
+    const sheets = await Promise.all(['theme.css', 'density.css', 'accents.css', 'looks/shadcn.css', 'surfaces/glass.css'].map(async (path) => {
+      const response = await fetch(new URL(`../${path}`, import.meta.url));
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(await response.text());
+      return sheet;
+    }));
+    document.adoptedStyleSheets = [...previousSheets, ...sheets];
+  });
+  after(() => {
+    document.adoptedStyleSheets = previousSheets;
+  });
+  afterEach(() => {
+    localStorage.removeItem('lyra-theme');
+    resetLyraStyle();
+  });
+
+  it('rejects disallowed CSS functions, all-invalid mode branches, hostile token proxies, and invalid style choices', () => {
+    expect(isSafeLyraThemeTokenValue('url(https://example.test/bg.png)')).to.equal(false);
+    expect(isSafeLyraThemeTokenValue('expression(1)')).to.equal(false);
+    expect(isSafeLyraThemeTokenValue('rgb(1, 2, 3')).to.equal(false);
+    expect(isSafeLyraThemeTokenValue('inherit')).to.equal(false);
+
+    // Per-mode entry where both light and dark branches fail validation is dropped cleanly.
+    const dropped = parseLyraStyleRecord({
+      version: 2,
+      look: 'bad look!',
+      tokens: {
+        '--lr-theme-color-text-normal': { light: 'inherit', dark: 'url(https://example.test/x)' },
+        '--lr-theme-space-m': '1rem',
+      },
+      accent: 'oklch(0.6 0.15 240)',
+      surface: 'not-a-color-123!',
+    });
+    expect(dropped.look).to.equal('custom');
+    expect(dropped.accent).to.equal('oklch(0.6 0.15 240)');
+    expect(dropped.accentBackground).to.equal(null);
+
+    // Hostile Proxy throwing from ownKeys is caught inside normalizeTokens without throwing.
+    const throwingTokens = new Proxy({}, {
+      ownKeys() { throw new Error('hostile ownKeys'); },
+    });
+    expect(parseLyraStyleRecord({ version: 2, tokens: throwingTokens }).lookForm).to.equal('stylesheet');
+
+    // Non-record choice input and invalid mode fall back safely.
+    const before = setLyraStyle({ mode: 'dark' });
+    expect(setLyraStyle(null as unknown as LyraStyleChoices).mode).to.equal(before.mode);
+    expect(setLyraStyle({ mode: 'bogus' as unknown as 'dark' }).mode).to.equal('system');
+  });
+
+  it('rejects unsafe authored reference surface colors and handles single-mode/null accent roles', () => {
+    const scope = document.createElement('section');
+    document.body.append(scope);
+    try {
+      for (const unsafe of [
+        'rgb(1, 2, 3',
+        'inherit',
+        'currentColor',
+        'light-dark(#fff, #000)',
+        'var(--custom-bg)',
+        'rgb(from red r g b)',
+        'CanvasText',
+        'not-a-color',
+      ]) {
+        scope.style.setProperty('--_lr-ll-color-surface-default', unsafe);
+        applyLyraStyleScope(scope, { mode: 'light', accent: '#2563eb' });
+        expect(scope.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.match(/^rgb\(/);
+        applyLyraStyleScope(scope, null);
+      }
+
+      // Single-mode role evaluated in the opposite mode and explicit null role.
+      applyLyraStyleScope(scope, {
+        mode: 'dark',
+        accent: { brand: { light: '#2563eb' }, danger: null },
+      });
+      expect(scope.getAttribute('data-lr-accent')).to.equal('custom');
+      expect(scope.style.getPropertyValue('--_lr-ad-color-brand-fill-loud')).to.equal('');
+
+      // Authored !important reference slot survives projection when an override is added and retired.
+      applyLyraStyleScope(scope, null);
+      scope.style.setProperty('--_lr-ll-color-surface-default', '#f4f4f5', 'important');
+      applyLyraStyleScope(scope, {
+        mode: 'light',
+        accent: '#2563eb',
+        overrides: { '--lr-theme-color-surface-default': '#e4e4e7' },
+      });
+      applyLyraStyleScope(scope, { mode: 'light', accent: '#2563eb' });
+      expect(scope.style.getPropertyValue('--_lr-ll-color-surface-default')).to.equal('#f4f4f5');
+      expect(scope.style.getPropertyPriority('--_lr-ll-color-surface-default')).to.equal('important');
+    } finally {
+      applyLyraStyleScope(scope, null);
+      scope.remove();
+    }
+  });
+
+  it('degrades gracefully when 2D canvas rendering fails and composites alpha in direct bootstrap', () => {
+    const storageKey = 'lyra-theme-canvas-boundary';
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    try {
+      // First exercise normal canvas alpha-compositing, disallowed function filtering, and surface-token fallback.
+      localStorage.setItem(storageKey, JSON.stringify({
+        version: 2,
+        mode: 'light',
+        accent: 'rgba(16, 64, 180, 0.5)',
+        tokens: {
+          '--lr-theme-color-surface-default': '#f1f5f9',
+          '--lr-theme-color-text-normal': 'url(https://example.test/blocked)',
+        },
+      }));
+      applyLyraThemeBootstrapForTesting({ storageKey });
+      expect(document.documentElement.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.match(/^rgb\(/);
+      expect(document.documentElement.style.getPropertyValue('--_lr-ll-color-text-normal')).to.equal('');
+
+      // Simulate canvas context creation returning null: bare accents drop to none while per-mode roles survive.
+      HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+      const bare = setLyraStyle({ mode: 'light', accent: '#2563eb' });
+      expect(bare.accent).to.equal(null);
+      expect(document.documentElement.getAttribute('data-lr-accent')).to.equal('none');
+
+      const mixed = setLyraStyle({
+        mode: 'light',
+        accent: { brand: '#2563eb', danger: { light: '#dc2626', dark: '#f87171' } },
+      });
+      expect(mixed.accent).to.deep.equal({ danger: { light: '#dc2626', dark: '#f87171' } });
+      expect(() => applyLyraThemeBootstrapForTesting({ storageKey })).to.not.throw();
+
+      // Simulate a 2D context whose getImageData throws during bootstrap accent painting.
+      HTMLCanvasElement.prototype.getContext = (() => ({
+        clearRect() {},
+        fillRect() {},
+        fillStyle: '',
+        getImageData() { throw new Error('tainted canvas'); },
+      })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+      expect(() => applyLyraThemeBootstrapForTesting({ storageKey })).to.not.throw();
+    } finally {
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+      localStorage.removeItem(storageKey);
+      resetLyraStyle();
+    }
+  });
+
+  it('adopts valid v1 legacy ownership lists in both direct bootstrap and runtime start', () => {
+    const root = document.documentElement;
+    const legacyKey = Symbol.for('@aceshooting/lyra-ui.theme-tokens.v1');
+    const storageKey = 'lyra-theme-legacy-adopt';
+    const token = '--lr-theme-color-text-normal';
+    try {
+      // Runtime start adoption via readOwnershipList / adoptLegacyOwnership.
+      root.style.setProperty(token, '#222222');
+      (root as unknown as Record<symbol, unknown>)[legacyKey] = [token, 'invalid-name', 42];
+      startLyraStyle({ storageKey });
+      expect(Object.hasOwn(root, legacyKey)).to.equal(false);
+      expect(root.style.getPropertyValue(token)).to.equal('');
+
+      // Direct bootstrap adoption of legacy token list.
+      root.style.setProperty(token, '#333333');
+      (root as unknown as Record<symbol, unknown>)[legacyKey] = [token, 'invalid-name'];
+      applyLyraThemeBootstrapForTesting({ storageKey });
+      expect(Object.hasOwn(root, legacyKey)).to.equal(false);
+      expect(root.style.getPropertyValue(token)).to.equal('');
+    } finally {
+      Reflect.deleteProperty(root, legacyKey);
+      root.style.removeProperty(token);
+      localStorage.removeItem(storageKey);
+      resetLyraStyle();
+    }
+  });
+
+  it('falls back to legacy MediaQueryList addListener/removeListener when addEventListener is absent', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Legacy media query"></iframe>`);
+    const frameDoc = frame.contentDocument!;
+    const frameWin = frameDoc.defaultView!;
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    let matches = false;
+    let added = 0;
+    let removed = 0;
+    const legacyMedia = {
+      get matches() { return matches; },
+      media: '(prefers-color-scheme: dark)',
+      onchange: null,
+      addListener(listener: ((event: MediaQueryListEvent) => void) | null) {
+        if (listener) {
+          added += 1;
+          listeners.add(listener);
+        }
+      },
+      removeListener(listener: ((event: MediaQueryListEvent) => void) | null) {
+        if (listener) {
+          removed += 1;
+          listeners.delete(listener);
+        }
+      },
+      dispatchEvent() { return true; },
+    } as unknown as MediaQueryList;
+    const originalMatchMedia = frameWin.matchMedia;
+    frameWin.matchMedia = () => legacyMedia;
+    const scope = frameDoc.createElement('section');
+    frameDoc.body.append(scope);
+    try {
+      applyLyraStyleScope(scope, { mode: 'system' });
+      expect(added).to.equal(1);
+      expect(scope.getAttribute('data-lr-theme')).to.equal('light');
+      matches = true;
+      for (const listener of [...listeners]) listener({ matches: true, media: legacyMedia.media } as MediaQueryListEvent);
+      expect(scope.getAttribute('data-lr-theme')).to.equal('dark');
+      applyLyraStyleScope(scope, null);
+      expect(removed).to.equal(1);
+    } finally {
+      applyLyraStyleScope(scope, null);
+      frameWin.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('resolves hostStyleMode for light, dark, and absent host modes under partial restore policies', () => {
+    const root = document.documentElement;
+    const storageKey = 'lyra-theme-partial-host-mode';
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({
+        version: 2,
+        look: 'lyra',
+        density: 'compact',
+        accent: '#2563eb',
+        tokens: { '--lr-theme-space-m': '1rem' },
+      }));
+
+      // Host owns mode='dark'; restore=['accent'] paints dark accent without touching look/mode.
+      root.setAttribute('data-lr-mode', 'dark');
+      startLyraStyle({ storageKey, restore: ['accent'] });
+      expect(root.getAttribute('data-lr-mode')).to.equal('dark');
+      expect(root.style.getPropertyValue('--_lr-ad-color-brand-fill-loud')).to.match(/^rgb\(/);
+
+      // Host owns mode='light'; restore=['density'] strips look tokens and accent from root paint.
+      root.setAttribute('data-lr-mode', 'light');
+      startLyraStyle({ storageKey, restore: ['density'] });
+      expect(root.getAttribute('data-lr-density')).to.equal('compact');
+
+      // Absent/invalid host data-lr-mode falls back to 'system'.
+      root.removeAttribute('data-lr-mode');
+      startLyraStyle({ storageKey, restore: ['density'] });
+      expect(root.getAttribute('data-lr-density')).to.equal('compact');
+    } finally {
+      localStorage.removeItem(storageKey);
+      startLyraStyle();
+      resetLyraStyle();
+    }
+  });
+
+  it('rejects invalid size, version, look id, and mismatched nested fields in importLyraStyle', () => {
+    expect(() => importLyraStyle(123 as unknown as string)).to.throw(TypeError, 'Invalid style preset size');
+    expect(() => importLyraStyle(' '.repeat(2_097_153))).to.throw(TypeError, 'Invalid style preset size');
+    expect(() => importLyraStyle('[]')).to.throw(TypeError, 'Invalid style preset');
+    expect(() => importLyraStyle('null')).to.throw(TypeError, 'Invalid style preset');
+    expect(() => importLyraStyle(JSON.stringify({ version: 1, look: 'shadcn' }))).to.throw(TypeError, 'Invalid style preset');
+    expect(() => importLyraStyle(JSON.stringify({ version: 2, look: 'BAD LOOK' }))).to.throw(TypeError, 'Invalid style preset');
+
+    // Valid exported preset round-trips, while changing a nested object field to a mismatched primitive fails.
+    setLyraStyle({ mode: 'dark', overrides: { '--lr-theme-color-text-normal': { light: '#111111', dark: '#eeeeee' } } });
+    const exported = JSON.parse(exportLyraStyle()) as Record<string, unknown>;
+    expect(importLyraStyle(JSON.stringify(exported)).mode).to.equal('dark');
+    exported['overrides'] = { '--lr-theme-color-text-normal': { light: '#111111', dark: null, extra: '#222222' } };
+    expect(() => importLyraStyle(JSON.stringify(exported))).to.throw(TypeError, 'Invalid style preset fields');
+    exported['overrides'] = 'not-a-record';
+    expect(() => importLyraStyle(JSON.stringify(exported))).to.throw(TypeError, 'Invalid style preset fields');
+    expect(getLyraStyle().mode).to.equal('dark');
+  });
 });

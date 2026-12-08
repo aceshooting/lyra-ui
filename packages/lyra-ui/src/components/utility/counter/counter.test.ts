@@ -1,6 +1,6 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { LyraCounter } from './counter.class.js';
-import { addCalendarMonths, splitDuration } from './counter-time.js';
+import { addCalendarMonths, counterTickDelay, splitDuration } from './counter-time.js';
 import '../../lr-counter.js';
 
 const texts = (el: LyraCounter, part: string): string[] =>
@@ -40,6 +40,66 @@ describe('splitDuration', () => {
     const to = new Date(2031, 1, 15);
     expect(splitDuration(from, to, 'months', 'months', true)).to.deep.equal({ months: 2 });
     expect(splitDuration(from, to, 'months', 'months', false)).to.deep.equal({ months: 1 });
+    // Exact month boundary does not round up an extra month.
+    expect(splitDuration(from, new Date(2031, 1, 1), 'months', 'months', true)).to.deep.equal({ months: 1 });
+  });
+
+  it('decrements partial calendar months, handles years-only countdown rounding, and preserves years 0-99', () => {
+    // Sub-month span across a month boundary (Jan 20 -> Feb 10) triggers months-- for both directions.
+    const jan20 = new Date(2031, 0, 20, 12);
+    const feb10 = new Date(2031, 1, 10, 12);
+    expect(splitDuration(jan20, feb10, 'months', 'days', false)).to.deep.equal({ months: 0, days: 21 });
+    expect(splitDuration(jan20, feb10, 'months', 'days', true)).to.deep.equal({ months: 0, days: 21 });
+
+    // Countdown with smallest='years' rounds partial years up to whole years (both rest===0 and rest>0).
+    expect(splitDuration(new Date(2031, 0, 1), new Date(2031, 5, 1), 'years', 'years', true)).to.deep.equal({ years: 1 });
+    expect(splitDuration(new Date(2031, 0, 1), new Date(2032, 0, 2), 'years', 'years', true)).to.deep.equal({ years: 2 });
+    expect(splitDuration(new Date(2031, 0, 1), new Date(2032, 0, 2), 'years', 'years', false)).to.deep.equal({ years: 1 });
+
+    // Negative calendar months clamp to shorter target months, and years 0-99 stay in century 0.
+    expect(addCalendarMonths(new Date(2031, 2, 31), -1).getDate()).to.equal(28);
+    const early = new Date(0);
+    early.setFullYear(50, 0, 15);
+    expect(addCalendarMonths(early, 1).getFullYear()).to.equal(50);
+  });
+});
+
+describe('counterTickDelay', () => {
+  it('computes calendar tick delays for months and years in both directions', () => {
+    const day = 86_400_000;
+    const target = new Date(2031, 0, 15, 12).getTime();
+    const nowUpYear = new Date(2031, 6, 15, 12).getTime();
+    expect(counterTickDelay(target, nowUpYear, 'years', { years: 0 }, false)).to.equal(
+      new Date(2032, 0, 15, 12).getTime() - nowUpYear,
+    );
+    const futureTarget = new Date(2033, 0, 15, 12).getTime();
+    const nowDownYear = new Date(2031, 6, 15, 12).getTime();
+    expect(counterTickDelay(futureTarget, nowDownYear, 'years', { years: 2 }, true)).to.equal(
+      new Date(2032, 0, 15, 12).getTime() - nowDownYear,
+    );
+    const nowUpMonth = new Date(2031, 0, 20, 12).getTime();
+    expect(counterTickDelay(target, nowUpMonth, 'months', { months: 0 }, false)).to.equal(
+      new Date(2031, 1, 15, 12).getTime() - nowUpMonth,
+    );
+    expect(counterTickDelay(futureTarget, nowDownYear, 'months', { years: 1, months: 6 }, true)).to.equal(
+      addCalendarMonths(new Date(futureTarget), 1 - 18).getTime() - nowDownYear,
+    );
+
+    // Fixed-step countdown hits both non-zero remainder and exact step boundary (`|| step`).
+    expect(counterTickDelay(target + 2_500, target, 'seconds', { seconds: 3 }, true)).to.equal(500);
+    expect(counterTickDelay(target + 3_000, target, 'seconds', { seconds: 3 }, true)).to.equal(1000);
+
+    // Fixed-step count-up with calendar units ticks at the next day or clamps to the next month boundary.
+    const monthStart = new Date(2031, 0, 31, 12).getTime();
+    const midFeb = new Date(2031, 1, 10, 12).getTime();
+    expect(counterTickDelay(monthStart, midFeb, 'days', { months: 0, days: 10 }, false)).to.equal(day);
+    // On Feb 28 at 00:00 (12 hours before the Feb 28 12:00 clamped month-1 boundary), clamp to 12 hours instead of 24h.
+    const beforeClampedMonth = new Date(2031, 1, 28, 0).getTime();
+    expect(counterTickDelay(monthStart, beforeClampedMonth, 'days', { years: 0, months: 0, days: 27 }, false)).to.equal(
+      12 * 3_600_000,
+    );
+    // Pure fixed-step count-up without calendar units advances by the exact fixed step.
+    expect(counterTickDelay(target, target + 1_200, 'seconds', { seconds: 1 }, false)).to.equal(800);
   });
 });
 
@@ -331,5 +391,42 @@ describe('<lr-counter> hardening', () => {
     expect(getComputedStyle(base).flexWrap).to.equal('wrap');
     expect(Math.round(el.getBoundingClientRect().width)).to.be.at.most(120);
     expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
+  });
+
+  it('handles blank date strings, omitted count-up dates, invalid formats/units, and throwing valueFormatter', async () => {
+    const blankDate = await fixture<LyraCounter>(html`<lr-counter date="   " without-labels></lr-counter>`);
+    expect(texts(blankDate, 'value')).to.deep.equal(['00', '00', '00', '00']);
+
+    const omittedDown = await fixture<LyraCounter>(html`<lr-counter without-labels></lr-counter>`);
+    expect(texts(omittedDown, 'value')).to.deep.equal(['00', '00', '00', '00']);
+
+    const countUpFromNow = await fixture<LyraCounter>(html`<lr-counter direction="up" without-labels></lr-counter>`);
+    expect(texts(countUpFromNow, 'value')).to.deep.equal(['00', '00', '00', '00']);
+    await waitUntil(() => texts(countUpFromNow, 'value')[3] !== '00', 'count-up without date advances', { timeout: 2500 });
+
+    const invalidUnitsAndFormat = await fixture<LyraCounter>(html`
+      <lr-counter
+        largest-unit=${'bogus' as unknown as 'days'}
+        smallest-unit="seconds"
+        format=${'bogus' as unknown as 'long'}
+        .date=${new Date(Date.now() + 2 * 86_400_000 + 5_500)}
+      ></lr-counter>
+    `);
+    expect(texts(invalidUnitsAndFormat, 'value').length).to.equal(4);
+    expect(labels(invalidUnitsAndFormat)[0]).to.equal('days');
+
+    invalidUnitsAndFormat.largestUnit = 'days';
+    invalidUnitsAndFormat.smallestUnit = 'bogus' as unknown as 'seconds';
+    invalidUnitsAndFormat.format = 'narrow';
+    await invalidUnitsAndFormat.updateComplete;
+    expect(texts(invalidUnitsAndFormat, 'value').length).to.equal(4);
+    expect(labels(invalidUnitsAndFormat)[0]).to.match(/^d/i);
+
+    invalidUnitsAndFormat.valueFormatter = () => {
+      throw new Error('formatter failed');
+    };
+    await invalidUnitsAndFormat.updateComplete;
+    expect(texts(invalidUnitsAndFormat, 'value').every(value => value === '')).to.equal(true);
+    expect(invalidUnitsAndFormat.shadowRoot!.querySelector('.sr-only')!.textContent).to.match(/2 days/);
   });
 });

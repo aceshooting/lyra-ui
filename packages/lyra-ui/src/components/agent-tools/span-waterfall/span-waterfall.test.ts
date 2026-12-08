@@ -525,6 +525,39 @@ describe('lr-span-waterfall', () => {
     }
   });
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`collapses crowded interior tick labels beside an edge-clamped terminal label at 320px (${dir})`, async () => {
+      const container = document.createElement('div');
+      container.style.inlineSize = '320px';
+      container.dir = dir;
+      const spans: LyraSpan[] = [
+        { id: 'start', name: 'Start', kind: 'tool', startMs: 0, endMs: 1, status: 'success' },
+        { id: 'end', name: 'End', kind: 'tool', startMs: 999, endMs: 1000, status: 'success' },
+      ];
+      const el = (await fixture(
+        html`<lr-span-waterfall .spans=${spans} .viewStartMs=${0} .viewEndMs=${1000}></lr-span-waterfall>`,
+        { parentNode: container },
+      )) as LyraSpanWaterfall;
+      await el.updateComplete;
+      const axisRect = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!.getBoundingClientRect();
+      const visible = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick-label"]')]
+        .filter((label) => !label.hasAttribute('data-collapsed') && getComputedStyle(label).visibility !== 'hidden');
+      const texts = visible.map((label) => label.textContent?.trim());
+      expect(texts).to.include('0ms');
+      expect(texts).to.include('1s');
+      expect(texts, '800ms collapses instead of colliding into 1s').to.not.include('800ms');
+      const boxes = visible.map((label) => label.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      const fontSize = Number.parseFloat(getComputedStyle(visible[0]!).fontSize);
+      for (let index = 0; index < boxes.length; index++) {
+        expect(boxes[index]!.left).to.be.at.least(axisRect.left - 0.5);
+        expect(boxes[index]!.right).to.be.at.most(axisRect.right + 0.5);
+        if (index > 0) {
+          expect(boxes[index]!.left - boxes[index - 1]!.right, 'minimum separation gap').to.be.at.least(fontSize);
+        }
+      }
+    });
+  }
+
   it('refits tick labels when their styled width grows without resizing the axis', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div style="width:480px">
       <style>lr-span-waterfall.large-labels::part(tick-label) { font-size: 32px; }</style>

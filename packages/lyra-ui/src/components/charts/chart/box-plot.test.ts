@@ -1165,7 +1165,7 @@ it('replaces invalid canvas theme expressions with concrete fallbacks for every 
   expect(config.options.plugins.tooltip.bodyColor).to.equal('#1a1a1a');
 });
 
-it('gives uncolored box-plot series concrete themed palette colors', async () => {
+it('gives uncolored box-plot series concrete themed palette colors with a translucent box fill', async () => {
   const el = (await fixture(html`<lr-box-plot></lr-box-plot>`)) as LyraBoxPlot;
   el.style.setProperty('--lr-color-chart-1', 'rgb(130, 80, 220)');
   el.style.setProperty('--lr-color-chart-2', 'rgb(20, 140, 155)');
@@ -1176,10 +1176,14 @@ it('gives uncolored box-plot series concrete themed palette colors', async () =>
   await el.updateComplete;
 
   const [a, b] = (el as any).buildConfig().data.datasets;
-  expect(a.backgroundColor).to.equal('rgb(130, 80, 220)');
   expect(a.borderColor).to.equal('rgb(130, 80, 220)');
-  expect(b.backgroundColor).to.equal('rgb(20, 140, 155)');
+  expect(a.medianColor).to.equal('rgb(130, 80, 220)');
+  expect(a.backgroundColor).to.be.a('string').and.not.equal('rgb(130, 80, 220)');
+  expect(a.backgroundColor).to.contain('0.28');
   expect(b.borderColor).to.equal('rgb(20, 140, 155)');
+  expect(b.medianColor).to.equal('rgb(20, 140, 155)');
+  expect(b.backgroundColor).to.be.a('string').and.not.equal('rgb(20, 140, 155)');
+  expect(b.backgroundColor).to.contain('0.28');
 });
 
 it('defaults the box-outline width and item radius, then honors --lr-box-plot-* overrides', async () => {
@@ -1213,6 +1217,12 @@ it('honors independent --lr-box-plot-border-color-N/--lr-box-plot-fill-color-N o
   await waitUntil(() => !!el.shadowRoot!.querySelector('[part~="legend-swatch"]'), 'legend swatch did not render');
   const swatch = el.shadowRoot!.querySelector('[part~="legend-swatch"]') as HTMLElement;
   expect(swatch.style.backgroundColor).to.equal('rgb(8, 8, 8)');
+
+  el.style.setProperty('--lr-color-surface', 'rgb(250, 250, 250)');
+  el.style.setProperty('--lr-box-plot-border-color-1', 'rgb(8, 8, 8)');
+  await el.updateComplete;
+  const [matched] = (el as any).buildConfig().data.datasets;
+  expect(matched.medianColor).to.equal('rgb(250, 250, 250)');
 });
 
 it('disables Chart.js animation when the user prefers reduced motion', async () => {
@@ -1481,8 +1491,43 @@ describe('box-plot robustness regressions', () => {
     await el.updateComplete;
     await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
     const dataset = (el as any).buildConfig().data.datasets[0];
-    expect(dataset.backgroundColor).to.equal('rgb(12, 34, 56)');
     expect(dataset.borderColor).to.equal('rgb(12, 34, 56)');
+    expect(dataset.medianColor).to.equal('rgb(12, 34, 56)');
+    expect(dataset.backgroundColor).to.be.a('string').and.not.contain('var(').and.not.equal('rgb(12, 34, 56)');
+    expect(dataset.backgroundColor).to.contain('0.28');
+  });
+
+  it('renders a visually distinct median line inside the box fill across light and dark themes', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      mediaQueryList(query, query === '(prefers-reduced-motion: reduce)');
+    try {
+      for (const theme of ['light', 'dark'] as const) {
+        const el = (await fixture(html`
+          <lr-box-plot data-lr-theme=${theme} style="inline-size:320px;block-size:240px"></lr-box-plot>
+        `)) as LyraBoxPlot;
+        el.labels = ['K=2'];
+        el.datasets = [{ label: 'Latency', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }];
+        await el.updateComplete;
+        await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
+        const chart = (el as any).chart;
+        const canvas = el.shadowRoot!.querySelector('canvas')!;
+        const ctx = canvas.getContext('2d')!;
+        const scaleX = canvas.width / chart.width;
+        const scaleY = canvas.height / chart.height;
+        const box = chart.getDatasetMeta(0).data[0];
+        const centerX = Math.round(box.x * scaleX);
+        const medianY = Math.round(box.median * scaleY);
+        const fillY = Math.round(((box.q1 + box.median) / 2) * scaleY);
+        const medianPixel = [...ctx.getImageData(centerX, medianY, 1, 1).data];
+        const fillPixel = [...ctx.getImageData(centerX, fillY, 1, 1).data];
+        expect(medianPixel[3], `${theme}: median pixel is painted`).to.be.greaterThan(0);
+        expect(fillPixel[3], `${theme}: box interior pixel is painted`).to.be.greaterThan(0);
+        expect(medianPixel, `${theme}: median line contrasts with box interior`).to.not.deep.equal(fillPixel);
+      }
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it('paints visible pixels for a degenerate min===max five-number summary', async () => {

@@ -76,6 +76,9 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
   }
+  /* Keep <bdi> grid items aligned with the row's inline-start edge under RTL. */
+  :host(:dir(ltr)) :is([part='name'], [part='detail']) { text-align: left; }
+  :host(:dir(rtl)) :is([part='name'], [part='detail']) { text-align: right; }
   [part='item'] [part='progress'], [part='detail'], [part='metrics'], [part='item-actions'] {
     grid-column: 1 / -1;
   }

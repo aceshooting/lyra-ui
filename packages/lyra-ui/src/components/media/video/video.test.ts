@@ -3154,6 +3154,36 @@ describe('lr-video remediation', () => {
     expect(el.shadowRoot!.querySelector('[part="video-title-overlay"]')!.getAttribute('dir')).to.equal('auto');
   });
 
+  it('aligns Latin title overlays to the RTL inline-start edge and keeps rate controls LTR and compact', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 480px">
+        <lr-video controls="full" title="Full controls"></lr-video>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-video') as LyraVideo;
+    await el.updateComplete;
+    const title = el.shadowRoot!.querySelector<HTMLElement>('[part="video-title-overlay"]')!;
+    expect(title.getAttribute('dir')).to.equal('auto');
+    expect(getComputedStyle(title).textAlign).to.equal('right');
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const titleStyle = getComputedStyle(title);
+    expect(
+      title.getBoundingClientRect().right - parseFloat(titleStyle.paddingRight) - range.getBoundingClientRect().right,
+    ).to.be.at.most(4);
+
+    const rate = el.shadowRoot!.querySelector<HTMLSelectElement>('[data-control="rate"]')!;
+    expect(getComputedStyle(rate).direction).to.equal('ltr');
+    expect(getComputedStyle(rate).textAlign).to.equal('end');
+    const compactWidth = rate.getBoundingClientRect().width;
+    rate.value = '1.25';
+    rate.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    if (CSS.supports('field-sizing', 'content')) {
+      expect(compactWidth).to.be.lessThan(rate.getBoundingClientRect().width);
+    }
+  });
+
   it('toggle() plays and pauses like togglePlay()', async () => {
     const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
     const stub = stubPlayback(nativeVideo(el));

@@ -214,3 +214,44 @@ it('ignores run-trigger clicks and Enter/Space activation for stale or detached 
     { runId: 'b', label: 'B' },
   ]);
 });
+
+it('keeps compact depth-12 status labels untruncated and drops stacked side borders in LTR and RTL', async () => {
+  const deepRuns: SubagentRun[] = Array.from({ length: 13 }, (_, depth) => ({
+    id: `depth-${depth}`,
+    ...(depth > 0 ? { parentId: `depth-${depth - 1}` } : {}),
+    label: `Depth ${depth}`,
+    status: depth === 11 ? 'error' : depth === 12 ? 'waiting-approval' : 'done',
+  }));
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    const host = await fixture<HTMLElement>(html`
+      <div dir=${dir} style="inline-size: 320px;">
+        <lr-subagent-panel selected-run-id="depth-12" .runs=${deepRuns}></lr-subagent-panel>
+      </div>
+    `);
+    const panel = host.querySelector('lr-subagent-panel') as LyraSubagentPanel;
+    await panel.updateComplete;
+
+    const depth11 = panel.shadowRoot!.querySelector<HTMLElement>('[data-run-id="depth-11"]')!;
+    const depth12 = panel.shadowRoot!.querySelector<HTMLElement>('[data-run-id="depth-12"]')!;
+    const badge = depth12.querySelector('[part="status"]') as HTMLElement & { updateComplete?: Promise<unknown> };
+    await badge.updateComplete;
+    const badgeContent = badge.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+
+    expect(
+      badgeContent.scrollWidth,
+      `Waiting approval badge must not truncate in ${dir}`,
+    ).to.be.at.most(badgeContent.clientWidth + 1);
+
+    const retry = depth11.querySelector<HTMLButtonElement>('[part="retry"]')!;
+    const trigger11 = depth11.querySelector<HTMLButtonElement>('[part="run-trigger"]')!;
+    const cancel = depth12.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+
+    expect(getComputedStyle(retry).borderInlineStartWidth, `retry side border (${dir})`).to.equal('0px');
+    expect(getComputedStyle(cancel).borderInlineStartWidth, `cancel side border (${dir})`).to.equal('0px');
+    expect(
+      parseFloat(getComputedStyle(retry).paddingInlineStart),
+      `retry inline padding (${dir})`,
+    ).to.be.at.least(parseFloat(getComputedStyle(trigger11).paddingInlineStart));
+  }
+});

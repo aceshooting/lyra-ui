@@ -86,15 +86,13 @@ export const styles = css`
   /* Stacked layout (layout='stacked', or layout='auto' in a container narrower than 30rem). The
      conditions below only switch private properties on the tree; the rules that read them are
      written once. A scalar row's value takes a full line of its own under its key, aligned with
-     the key (past the toggle column), while the copy button stays on the key's line. A hidden
-     toggle on a leaf row is only an alignment spacer, so negative block margins drop its
-     icon-button-sized floor from the row height; real toggles keep their whole hit area. */
+     the key (past the toggle column), while the copy button stays on the key's line. */
   [part='tree'][data-layout='stacked'] {
     --_lr-json-viewer-row-wrap: wrap;
     --_lr-json-viewer-value-basis: 100%;
     --_lr-json-viewer-value-indent: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
     --_lr-json-viewer-value-order: 1;
-    --_lr-json-viewer-spacer-margin-block: calc(var(--lr-icon-button-size) / -2);
+    --_lr-json-viewer-stacked-value-margin-start: 0;
     line-height: var(--lr-line-height-snug);
   }
   @container ${mediumContainerQuery} {
@@ -103,15 +101,27 @@ export const styles = css`
       --_lr-json-viewer-value-basis: 100%;
       --_lr-json-viewer-value-indent: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
       --_lr-json-viewer-value-order: 1;
-      --_lr-json-viewer-spacer-margin-block: calc(var(--lr-icon-button-size) / -2);
+      --_lr-json-viewer-stacked-value-margin-start: 0;
       line-height: var(--lr-line-height-snug);
     }
+  }
+  /* Align the first line of row text with the centre of an icon-button-sized toggle or copy
+     control without stretching text highlight/focus boxes or floating keys beside multi-line
+     values. Stacked values start on the next flex line and clear the offset. */
+  .row.has-control > :where([part='key'], .colon, [part='bracket'], .preview, [part='value']) {
+    margin-block-start: max(0px, calc((var(--lr-icon-button-size) - 1lh) / 2));
   }
   /* Only a value that follows a key stacks: a keyless root scalar has nothing to sit under. */
   [part='key'] ~ [part='value'] {
     flex-basis: var(--_lr-json-viewer-value-basis, auto);
     order: var(--_lr-json-viewer-value-order, 0);
     margin-inline-start: var(--_lr-json-viewer-value-indent, 0);
+  }
+  .row.has-control > [part='key'] ~ [part='value'] {
+    margin-block-start: var(
+      --_lr-json-viewer-stacked-value-margin-start,
+      max(0px, calc((var(--lr-icon-button-size) - 1lh) / 2))
+    );
   }
   .row:hover {
     background: var(--lr-json-viewer-row-hover-bg, var(--lr-color-brand-quiet));
@@ -133,20 +143,20 @@ export const styles = css`
     activeColor: 'var(--lr-json-viewer-toggle-active-color, var(--lr-color-brand))',
   })}
   [part="toggle"] {
-    /* Compact glyph, but the interactive box keeps the shared minimum target size even in deeply
+    /* Compact glyph, while the interactive box keeps the shared minimum target size even in deeply
        nested rows. */
-    inline-size: var(--lr-size-1-25rem);
-    block-size: var(--lr-size-1-25rem);
-    margin-block-start: var(--lr-size-0-1875rem);
+    inline-size: var(--lr-icon-button-size);
+    block-size: var(--lr-icon-button-size);
     flex: 0 0 auto;
   }
   /* An author declaration beats the UA '[hidden] { display: none }' regardless of specificity,
      !important aside, so this only needs to add visibility, not re-declare display. Keeping the box
-     rather than display:none preserves this leaf/empty row's alignment with sibling rows that do
-     have a chevron. */
+     rather than display:none preserves this leaf/empty row's inline alignment with sibling rows
+     that do have a chevron, while negative block margins drop its icon-button-sized floor from
+     leaf row height in every layout. */
   [part="toggle"][hidden] {
     visibility: hidden;
-    margin-block: var(--_lr-json-viewer-spacer-margin-block, var(--lr-size-0-1875rem) 0);
+    margin-block: calc(var(--lr-icon-button-size) / -2);
   }
   [part="toggle"] .chevron {
     display: inline-flex;

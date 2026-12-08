@@ -124,8 +124,14 @@ export const styles = css`
     flex: 1 1 auto;
     display: inline-flex;
     align-items: baseline;
+    /* Time segments always read left-to-right (hour:minute, then period) even in RTL layouts;
+       under RTL the whole segment cluster aligns to the inline-start (right) edge below. */
+    direction: ltr;
     min-inline-size: 0;
     outline: none;
+  }
+  :host(:dir(rtl)) [part='input'] {
+    justify-content: flex-end;
   }
   [part='segment'] {
     display: inline-flex;
@@ -258,7 +264,13 @@ export const styles = css`
   [part='columns'] {
     display: flex;
     align-items: stretch;
+    inline-size: max-content;
     gap: var(--lr-space-xs);
+  }
+  /* Keep picker columns aligned with the left-to-right segment order under RTL without flipping
+     the popup scrollport's overflow direction. */
+  :host(:dir(rtl)) [part='columns'] {
+    flex-direction: row-reverse;
   }
   [part='column'] {
     position: relative;

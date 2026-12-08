@@ -149,7 +149,7 @@ export const styles = css`
   [part='content'] code {
     font-family: var(--lr-markdown-font-mono, var(--lr-font-mono));
     font-size: var(--lr-size-0-875em);
-    color: var(--lr-markdown-code-color, inherit);
+    color: var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)));
     background: var(--lr-markdown-code-bg, var(--lr-color-brand-quiet));
     border-radius: var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5));
     padding: var(--lr-markdown-code-padding, var(--lr-size-0-125rem) var(--lr-size-0-3125rem));
@@ -161,6 +161,7 @@ export const styles = css`
     padding: var(--lr-markdown-code-block-padding, var(--lr-space-s) var(--lr-space-m));
     border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
     border: var(--lr-markdown-code-block-border-width, 0) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
+    color: var(--lr-markdown-color, var(--lr-color-brand-on-quiet));
     background: var(--lr-markdown-code-block-bg, var(--lr-markdown-code-bg, var(--lr-color-brand-quiet)));
     white-space: pre;
     overflow-wrap: normal;
@@ -192,6 +193,7 @@ export const styles = css`
     display: block;
     text-align: start;
   }
+  [part='content'] pre code,
   [part='code-block'] code {
     padding: 0;
     background: none;

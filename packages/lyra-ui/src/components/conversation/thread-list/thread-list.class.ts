@@ -1922,6 +1922,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     const retryState = this.sourcePages.state;
     const failed = this.error || (provider && this.sourceFailed);
     const pending = provider && this.sourcePages.state.pending && !this.error;
+    const hasStackedRowActions =
+      this.safeRowActions.length > 0 &&
+      (this.withoutRename ? 0 : 1) +
+        this.safeRowActions.length +
+        (this.renderActions ? 1 : 0) >=
+        3;
     return html`
       <div part="list" @keydown=${this.onListKeyDown}>
         ${pending ? html`<p part="source-status">${this.localize('loading')}</p>` : failed
@@ -1951,6 +1957,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
                 : this.localize('threadListEmpty')}
             </div>`
           : html`<lr-virtual-list
+              ?data-stacked-actions=${hasStackedRowActions}
               exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
               row-height="auto"
               .items=${guard([items, source], () => source ? [] : items)}

@@ -49,6 +49,9 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Keep <bdi> text aligned with the row's inline-start edge (beside its icon) in RTL. */
+  :host(:dir(ltr)) [part='text'] { text-align: left; }
+  :host(:dir(rtl)) [part='text'] { text-align: right; }
   @container ${compactContainerQuery} {
     [part='text'] { white-space: normal; overflow-wrap: anywhere; }
   }

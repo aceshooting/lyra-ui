@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
+import jsGrammar from 'shiki/langs/javascript.mjs';
 import '../../lr-streaming-text.js';
 import '../../lr-markdown.js';
 import type { LyraStreamingText } from '../../lr-streaming-text.js';
+
+const rtlCodeLanguages = { js: jsGrammar };
 
 const meta: Meta = {
   title: 'StreamingText',
@@ -271,7 +274,7 @@ export const RightToLeftCodeStream: Story = {
     const source = 'مقدمة قصيرة.\n\nاستخدم `--verbose` لعرض التفاصيل.\n\n```js\nconst answer = compute(42);\n```\n\nخاتمة.';
     const tokens = source.split(/(?<=\s)/);
     return html`<div dir="rtl" style="display:grid; gap:0.75rem; inline-size:400px; max-inline-size:100%;">
-      <lr-streaming-text content-mode="markdown" coalesce-ms="50"></lr-streaming-text>
+      <lr-streaming-text content-mode="markdown" coalesce-ms="50" .languages=${rtlCodeLanguages}></lr-streaming-text>
       <div><button type="button" @click=${(event: Event) => {
         const el = (event.currentTarget as HTMLElement).closest('div[dir]')!.querySelector('lr-streaming-text') as HTMLElement & { content: string; streaming: boolean };
         el.content = '';

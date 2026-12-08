@@ -1388,7 +1388,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               </span>`
             : nothing}
           ${this.controls === 'full'
-            ? html`<span class="select-control">
+            ? html`<span class="select-control select-control-rate">
                 <select
                   data-control="rate"
                   aria-label=${this.localize('avPlayerPlaybackRate')}

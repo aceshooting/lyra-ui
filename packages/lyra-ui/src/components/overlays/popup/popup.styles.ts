@@ -64,19 +64,35 @@ export const styles = css`
 
   [part~='arrow'] {
     position: absolute;
+    /* Keep the two outward-facing borders on the physical right and bottom edges before rotation,
+       independent of host RTL direction. */
+    direction: ltr;
     inline-size: calc(2 * var(--arrow-size, var(--lr-popup-arrow-size, var(--lr-size-0-375rem))));
     block-size: calc(2 * var(--arrow-size, var(--lr-popup-arrow-size, var(--lr-size-0-375rem))));
     rotate: 45deg;
+    /* Pull the arrow inward by the popup border width so its fill bridges across the panel's
+       border edge instead of leaving a horizontal/vertical seam across the triangle base. */
+    translate: 0 calc(-1 * var(--popup-border-width, var(--lr-border-width-thin)));
     background: var(--arrow-color, var(--lr-color-surface-raised));
-    border: var(--popup-border-width, var(--lr-border-width-thin)) solid var(--lr-color-border);
-    /* Only the two outward-facing edges of the rotated square should read as the popup's border;
-       the other two sit under the panel. The clip keeps the triangle rotate: 45deg points down;
-       each other resolved side turns it to face the anchor. */
-    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    border: 0;
+    border-inline-end: var(--popup-border-width, var(--lr-border-width-thin)) solid var(--lr-color-border);
+    border-block-end: var(--popup-border-width, var(--lr-border-width-thin)) solid var(--lr-color-border);
+    /* Keep the outward triangle plus a slight overlap past the diagonal so anti-aliasing cannot
+       expose a hairline seam where the arrow meets the panel border. */
+    clip-path: polygon(85% 0, 100% 0, 100% 100%, 0 100%, 0 85%);
   }
-  [part~='arrow-bottom'] { rotate: 225deg; }
-  [part~='arrow-left'] { rotate: -45deg; }
-  [part~='arrow-right'] { rotate: 135deg; }
+  [part~='arrow-bottom'] {
+    rotate: 225deg;
+    translate: 0 var(--popup-border-width, var(--lr-border-width-thin));
+  }
+  [part~='arrow-left'] {
+    rotate: -45deg;
+    translate: calc(-1 * var(--popup-border-width, var(--lr-border-width-thin))) 0;
+  }
+  [part~='arrow-right'] {
+    rotate: 135deg;
+    translate: var(--popup-border-width, var(--lr-border-width-thin)) 0;
+  }
   @media (prefers-reduced-motion: reduce) {
     [part~='popup'] {
       transition: none !important;

@@ -140,6 +140,15 @@ export const styles = css`
     white-space: nowrap;
   }
 
+  /* Keep dir='auto' titles aligned with the row's inline-start edge beside the thumbnail in RTL. */
+  :host(:dir(ltr)) [part='playlist-title'] {
+    text-align: left;
+  }
+
+  :host(:dir(rtl)) [part='playlist-title'] {
+    text-align: right;
+  }
+
   [part='playlist-duration'] {
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);

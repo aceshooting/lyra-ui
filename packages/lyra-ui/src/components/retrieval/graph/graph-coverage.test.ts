@@ -1,10 +1,12 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { LyraGraph } from '../../lr-graph.js';
+import { setGraphSourceComposition, focusGraphSourceComposition } from './graph-source-composition.js';
 import type { LyraGraphSource, LyraGraphRecord, LyraSourceRecord, LyraGraphSceneRequest } from '../../../data-sources.js';
-import type { LyraGraphNode, LyraGraphEdge } from '../../lr-graph.js';
+import type { LyraGraphNode, LyraGraphEdge, LyraGraphCommunity } from '../../lr-graph.js';
 
 const spatialNodes = [
   { id: 'near', label: 'Near', position: { x: 0, y: 0, z: 80 } },
@@ -311,5 +313,243 @@ describe('graph source mode', () => {
     el.shadowRoot!.querySelector('[part="node"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect((await activate).detail.nodeId).to.equal('0');
     expect((await selection).detail.selectedNodeIds).to.deep.equal(['0']);
+  });
+
+  it('retires source scene error via the Retry button, handles programmatic sourcePage/sourcePageSize changes, and activates nodes without explicit positions', async () => {
+    let failScene = true;
+    const provider: Source = {
+      revision: 1,
+      records: {
+        revision: 1,
+        query: async (request) => {
+          const start = request.page * request.pageSize;
+          return {
+            rows: Array.from({ length: request.pageSize }, (_, offset) => nodeRecord(start + offset)),
+            total: 1000,
+            summary: { nodes: 1000, edges: 0 },
+          };
+        },
+        locate: async (key) => Number(key.slice(key.indexOf(':') + 1)),
+        lookup: async (keys) => keys.map((key) => nodeRecord(Number(key.slice(key.indexOf(':') + 1)))),
+      },
+      scene: async (request) => {
+        if (failScene) throw new Error('Transient scene error');
+        const keys = request.includeKeys.length ? request.includeKeys : ['node:0'];
+        return {
+          nodes: keys.map((key) => ({ key, value: { id: key.slice(5), label: `Node ${key.slice(5)}` } })),
+          edges: [],
+          total: { nodes: 1000, edges: 0 },
+          coverage: 'neighborhood' as const,
+          worldBounds: null,
+        };
+      },
+    };
+    const el = await fixture<LyraGraph>(html`<lr-graph selection-mode="single" width="360" height="260"
+      style="inline-size:360px;block-size:260px" .graphSource=${provider}></lr-graph>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-status"] button') !== null, 'scene error retry button shown', { timeout: 5000 });
+
+    // Retry recovers once scene succeeds.
+    failScene = false;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-status"] button')!.click();
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length >= 1, 'scene recovered after retry', { timeout: 8000 });
+
+    // Composition focus in diagram view focuses the scene node and returns an acceptance predicate.
+    setGraphSourceComposition(el, { search: '', nodeTypes: [], empty: false, accepted: () => undefined });
+    const accepted = await focusGraphSourceComposition(el, 'node:0');
+    expect(typeof accepted === 'function' && accepted()).to.equal(true);
+    setGraphSourceComposition(el, undefined);
+
+    // Programmatic sourcePage / sourcePageSize changes in list view preserve navigation and activate records with omitted positions.
+    el.view = 'list';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key="node:0"]') !== null, 'list row 0 shown');
+    const firstRow = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key="node:0"]')!;
+    await focusByKeyboard(firstRow);
+    const activated = oneEvent(el, 'lr-node-activate');
+    firstRow.click();
+    expect((await activated).detail).to.deep.equal({ nodeId: '0', x: 0, y: 0, z: 0 });
+
+    el.sourcePage = 1;
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key="node:100"]') !== null, 'page 1 shown');
+    el.sourcePageSize = 50;
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[data-source-key]').length === 50, 'page size updated to 50');
+
+    // Disconnecting during revealSourceKey aborts cleanly and returns false.
+    const revealing = el.revealSourceKey('node:400');
+    el.remove();
+    expect(await revealing).to.equal(false);
+  });
+});
+
+describe('graph layered failure, SVG shapes, transparent links, and keyboard/camera contracts', () => {
+  it('enters error state when layered layout fails to load and recovers cleanly when switching back to force', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph .nodes=${[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]}
+      .edges=${[{ source: 'a', target: 'b' }]}></lr-graph>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2, 'force SVG rendered', { timeout: 8000 });
+
+    (el as unknown as { loadLayeredLayout(): Promise<never> }).loadLayeredLayout = () =>
+      Promise.reject(new Error('layered chunk unavailable'));
+    el.layout = 'layered';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'layered failure error shown', { timeout: 5000 });
+    expect(el.getAttribute('aria-busy')).to.equal('false');
+
+    // Switching back to force clears optionalLoadFailure and restores the SVG nodes.
+    el.layout = 'force';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') === null &&
+      el.shadowRoot!.querySelectorAll('[part="node"]').length === 2, 'recovered back to force layout', { timeout: 8000 });
+  });
+
+  it('filters transparent edge color forms from keyboard-navigable links while keeping opaque 4-digit and 8-digit hex links', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph seed="2" width="360" height="240"
+      .nodes=${[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]}
+      .edges=${[
+        { id: 'hex4-trans', source: 'a', target: 'b', color: '#f000' },
+        { id: 'hex8-trans', source: 'a', target: 'b', color: '#ff000000' },
+        { id: 'slash-trans', source: 'a', target: 'b', color: 'rgb(255 0 0 / 0)' },
+        { id: 'rgba-trans', source: 'a', target: 'b', color: 'rgba(255, 0, 0, 0)' },
+        { id: 'hex4-vis', source: 'a', target: 'b', color: '#f00f' },
+        { id: 'hex8-vis', source: 'a', target: 'b', color: '#ff0000ff' },
+      ]}></lr-graph>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2, 'SVG rendered', { timeout: 8000 });
+    const navigable = el.shadowRoot!.querySelectorAll('[data-hit-area="link"]:not([data-inert])');
+    expect(navigable.length).to.equal(2);
+  });
+
+  it('renders SVG square and diamond nodes with and without custom fill, ignores modifier nav keys, handles non-string labels, communities without memberIds, neighbor spawn, and camera tween superseding', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph seed="5" width="360" height="260"
+      style="inline-size:360px;block-size:260px"
+      .nodeTypes=${[
+        { id: 'box', label: 'Box', shape: 'square', color: '#336699' },
+        { id: 'gem', label: 'Gem', shape: 'diamond' },
+      ]}
+      .nodes=${[
+        { id: 'a', label: 'Alpha', type: 'box', communityId: 'c1' },
+        { id: 'b', label: 12345 as unknown as string, type: 'gem', communityId: 'c1' },
+      ]}
+      .edges=${[{ id: 'ab', source: 'a', target: 'b' }]}
+      .communities=${[{ id: 'c1', label: 'Team' } as unknown as LyraGraphCommunity]}></lr-graph>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('path[part="node"]').length === 2, 'square and diamond SVG paths rendered', { timeout: 8000 });
+
+    const paths = [...el.shadowRoot!.querySelectorAll<SVGPathElement>('path[part="node"]')];
+    expect(paths[0]!.style.getPropertyValue('--lr-graph-node-fill')).to.equal('#336699');
+    expect(paths[1]!.style.getPropertyValue('--lr-graph-node-fill')).to.equal('var(--lr-graph-cat-2)');
+
+    // Click, hover, and modifier-ignored keyboard navigation on non-circle SVG nodes.
+    const activated = oneEvent(el, 'lr-node-activate');
+    paths[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect((await activated).detail.nodeId).to.equal('a');
+    paths[0]!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    paths[0]!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+
+    await focusByKeyboard(paths[0]!);
+    const ctrlRight = new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, cancelable: true });
+    paths[0]!.dispatchEvent(ctrlRight);
+    expect(ctrlRight.defaultPrevented).to.equal(false);
+
+    // Superseding a camera tween: fit() followed immediately by focusNode('b').
+    el.fit({ padding: 20 });
+    expect(await el.focusNode('b', { zoom: 1.5 })).to.equal(true);
+
+    // Adding a new neighbor node spawns relative to positioned neighbor (both seeded and unseeded).
+    el.nodes = [...el.nodes, { id: 'c', label: 'Gamma', type: 'box' }];
+    el.edges = [...el.edges, { id: 'ac', source: 'a', target: 'c' }];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('path[part="node"]').length === 3, 'seeded neighbor spawned');
+
+    el.seed = undefined;
+    el.nodes = [...el.nodes, { id: 'd', label: 'Delta', type: 'gem' }];
+    el.edges = [...el.edges, { id: 'ad', source: 'a', target: 'd' }];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('path[part="node"]').length === 4, 'unseeded neighbor spawned');
+  });
+
+  it('treats fit() on 2D graphColumns as a no-op and announces focused column nodes in 3D view', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="2d"
+      .graphColumns=${{ ids: ['c0', 'c1'], labels: ['Col Zero', 'Col One'], source: new Uint32Array([0]), target: new Uint32Array([1]) }}
+    ></lr-graph>`);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    expect(() => el.fit()).to.not.throw();
+
+    el.view = 'list';
+    await el.updateComplete;
+    const before = sinkTexts('polite').length;
+    expect(await el.focusNode('c1')).to.equal(true);
+    expect(sinkTexts('polite').length).to.be.greaterThan(before);
+    expect(sinkTexts('polite').at(-1)).to.include('Col One');
+  });
+});
+
+describe('graph canvas incremental state updates, probe caching, edge-label length gate, and drag/hover guards', () => {
+  it('updates selected/dimmed canvas flags in place, caches CSS color probe lookups, gates long edge labels, and cancels drag/hover safely', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" seed="9" with-edge-labels
+      width="400" height="300" style="inline-size:400px;block-size:300px"
+      .nodeTypes=${[
+        { id: 't1', label: 'T1', color: 'color-mix(in oklab, rgb(20, 120, 200) 80%, white)' },
+        { id: 't2', label: 'T2', color: 'color-mix(in oklab, rgb(20, 120, 200) 80%, white)' },
+      ]}
+      .nodes=${[
+        { id: 'a', label: 'Alpha', type: 't1', radius: 12 },
+        { id: 'b', label: 'Beta', type: 't2', radius: 12 },
+      ]}
+      .edges=${[
+        { id: 'short', source: 'a', target: 'b', label: 'x' },
+        { id: 'long', source: 'a', target: 'b', label: 'VeryLongUnbrokenEdgeLabelExceedingTheEdgeLengthGateRatioThreshold'.repeat(3) },
+      ]}></lr-graph>`);
+    const internals = el as unknown as {
+      canvasScene?: {
+        nodes: Array<{ selected?: boolean; dimmed?: boolean }>;
+        links: Array<{ selected?: boolean; dimmed?: boolean }>;
+        edgeLabels: Array<{ text: string }>;
+      };
+    };
+    await waitUntil(() => internals.canvasScene !== undefined && el.getNodeScreenPosition('a') !== undefined, 'canvas scene ready', { timeout: 8000 });
+    const scene = internals.canvasScene!;
+    // Long edge label was gated out while short edge label can render once distance permits.
+    expect(scene.edgeLabels.every((label) => label.text.length < 10)).to.equal(true);
+
+    // Incremental selection/dimmed flag updates reuse the exact same canvasScene instance.
+    el.selectedNodeIds = ['a'];
+    el.selectedEdgeIds = ['short'];
+    el.dimmedNodeIds = ['b'];
+    el.dimmedEdgeIds = ['long'];
+    await el.updateComplete;
+    expect(internals.canvasScene === scene).to.equal(true);
+    expect(scene.nodes[0]?.selected).to.equal(true);
+    expect(scene.nodes[1]?.dimmed).to.equal(true);
+    expect(scene.links[0]?.selected).to.equal(true);
+    expect(scene.links[1]?.dimmed).to.equal(true);
+
+    // Clearing those flags resets them in place.
+    el.selectedNodeIds = [];
+    el.selectedEdgeIds = [];
+    el.dimmedNodeIds = [];
+    el.dimmedEdgeIds = [];
+    await el.updateComplete;
+    expect(internals.canvasScene === scene).to.equal(true);
+    expect(scene.nodes.every((n) => !n.selected && !n.dimmed)).to.equal(true);
+    expect(scene.links.every((l) => !l.selected && !l.dimmed)).to.equal(true);
+
+    // Removing the dragged node mid-drag handles flushCanvasDrag (!node) and drag cancellation cleanly.
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('canvas')!;
+    const hostRect = el.getBoundingClientRect();
+    const posA = el.getNodeScreenPosition('a')!;
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 11, clientX: hostRect.left + posA.x, clientY: hostRect.top + posA.y, button: 0, bubbles: true }));
+    canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 11, clientX: hostRect.left + posA.x + 25, clientY: hostRect.top + posA.y + 15, bubbles: true }));
+    el.nodes = [{ id: 'b', label: 'Beta', type: 't2', radius: 12 }];
+    await el.updateComplete;
+    await nextFrame();
+    canvas.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, clientX: hostRect.left + posA.x + 25, clientY: hostRect.top + posA.y + 15, button: 0, bubbles: true }));
+
+    // Queueing a canvas hover and immediately switching to 3d cancels the pending hover rAF.
+    canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 12, clientX: hostRect.left + 40, clientY: hostRect.top + 40, bubbles: true }));
+    el.view = '3d';
+    await el.updateComplete;
+    await nextFrame();
+    expect(el.shadowRoot!.querySelector('[part="spatial-canvas"]') !== null).to.equal(true);
   });
 });

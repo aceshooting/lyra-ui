@@ -1,4 +1,5 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedChartTextBox as renderedBox } from '../../../../test/chart-rendered-box.js';
 import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout, nextFrame, oneEvent } from '@open-wc/testing';
@@ -3430,14 +3431,36 @@ it('gives an uncolored polar-area chart a per-slice palette too', async () => {
   expect(ds.backgroundColor[0]).to.not.equal(ds.backgroundColor[1]);
 });
 
-it('disables the light Chart.js tick backdrop on dark-theme radial charts', async () => {
-  const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
+it('paints polar-area radial tick backdrops in the live surface color while leaving radar vertex markers unobstructed', async () => {
+  const el = (await fixture(html`<lr-chart data-lr-theme-scope style="--lr-color-surface: rgb(20, 22, 26)"></lr-chart>`)) as LyraChart;
   el.datasets = [{ label: 'Model', data: [30, 45, 25] }];
 
-  for (const type of ['radar', 'polarArea'] as const) {
-    el.type = type;
+  el.type = 'polarArea';
+  await el.updateComplete;
+  const polarTicks = (el as any).buildConfig().options.scales.r.ticks;
+  expect(polarTicks.showLabelBackdrop).to.equal(true);
+  expect(polarTicks.backdropColor).to.equal('rgb(20, 22, 26)');
+  expect(polarTicks.backdropPadding).to.equal(2);
+
+  el.type = 'radar';
+  await el.updateComplete;
+  const radarTicks = (el as any).buildConfig().options.scales.r.ticks;
+  expect(radarTicks.showLabelBackdrop).to.equal(false);
+
+  try {
+    await setForcedColors('active');
+    el.refreshTheme();
+    el.type = 'polarArea';
+    await el.updateComplete;
+    const forcedPolarTicks = (el as any).buildConfig().options.scales.r.ticks;
+    expect(forcedPolarTicks.showLabelBackdrop).to.equal(true);
+    expect(forcedPolarTicks.backdropColor).to.be.a('string').and.not.equal(forcedPolarTicks.color);
+
+    el.type = 'radar';
     await el.updateComplete;
     expect((el as any).buildConfig().options.scales.r.ticks.showLabelBackdrop).to.equal(false);
+  } finally {
+    await setForcedColors('none');
   }
 });
 
@@ -5112,6 +5135,39 @@ describe('effective chart contract', () => {
     await el.updateComplete;
     expect((el as any).chart.isDatasetVisible(0)).to.equal(false);
     expect(legendItem.getAttribute('aria-pressed')).to.equal('false');
+  });
+
+  it('scrolls a wide visible data table horizontally instead of crushing column headers vertically', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="inline-size: 320px">
+        <lr-chart type="line" with-data-table without-animation></lr-chart>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-chart') as LyraChart;
+    el.labels = ['Q1', 'Q2', 'Q3'];
+    el.datasets = Array.from({ length: 8 }, (_, index) => ({
+      label: `Series ${index + 1}`,
+      data: [index + 1, 9 - index, index + 2],
+    }));
+    await el.updateComplete;
+    await waitUntil(() => (el as any).chart != null);
+    await aTimeout(0);
+
+    const container = el.shadowRoot!.querySelector<HTMLElement>('[part="data-table"]')!;
+    const headers = [...container.querySelectorAll<HTMLTableCellElement>('thead th')];
+    const rowHeaders = [...container.querySelectorAll<HTMLTableCellElement>('tbody th')];
+    expect(el.getBoundingClientRect().width, 'host never overflows 320px').to.be.at.most(320.5);
+    expect(el.scrollWidth, 'host itself never overflows horizontally').to.be.at.most(320.5);
+    expect(container.getBoundingClientRect().width).to.be.at.most(320.5);
+    expect(container.scrollWidth, 'wide table scrolls horizontally inside [part=data-table]').to.be.greaterThan(
+      container.clientWidth,
+    );
+    const categoryHeader = headers[0]!;
+    expect(categoryHeader.getBoundingClientRect().width, 'Category stays readable horizontally').to.be.at.least(45);
+    expect(categoryHeader.getBoundingClientRect().height, 'Category does not crush letter-by-letter').to.be.below(48);
+    for (const rowHeader of rowHeaders) {
+      expect(rowHeader.getBoundingClientRect().height, `${rowHeader.textContent} stays on one line`).to.be.below(48);
+    }
   });
 
   it('re-resolves a public series color for the DOM legend on theme refresh', async () => {

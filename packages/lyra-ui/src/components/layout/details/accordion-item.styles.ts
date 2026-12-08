@@ -154,6 +154,7 @@ export const styles = css`
   }
   [part~="panel"] {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 0fr;
     opacity: 0;
     color: var(--lr-color-text-quiet);
@@ -211,11 +212,15 @@ export const styles = css`
         );
   }
   .panel-clip {
+    min-inline-size: 0;
     min-block-size: 0;
     overflow: hidden;
   }
   [part~="content"] {
     display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    box-sizing: border-box;
     padding-block-end: var(
       --spacing,
       var(
@@ -231,6 +236,10 @@ export const styles = css`
       )
     );
     overflow-wrap: break-word;
+  }
+  [part~="content"]::slotted(*) {
+    max-inline-size: 100%;
+    box-sizing: border-box;
   }
   /* The expanded selectors are listed too: their own transition declarations out-rank the bare
      parts, and a custom show duration would otherwise still animate an expand. */

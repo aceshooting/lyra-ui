@@ -27,6 +27,7 @@ test('vendoredFlagsPath maps published subpaths and wildcards and rejects traver
     './compact/bulk': { types: './compact-bulk.d.ts', default: './compact-bulk.js' },
     './flags/*': './flags/*',
     './obj/*': { default: './obj/*' },
+    './multi/*': './multi/*/file-*.js',
     './bad': 'not-relative.js',
   };
   assert.equal(vendoredFlagsPath('@aceshooting/lyra-flags', exportsMap), '../vendor/lyra-flags/index.js');
@@ -34,6 +35,7 @@ test('vendoredFlagsPath maps published subpaths and wildcards and rejects traver
   assert.equal(vendoredFlagsPath('@aceshooting/lyra-flags/compact/bulk', exportsMap), '../vendor/lyra-flags/compact-bulk.js');
   assert.equal(vendoredFlagsPath('@aceshooting/lyra-flags/flags/fr.svg', exportsMap), '../vendor/lyra-flags/flags/fr.svg');
   assert.equal(vendoredFlagsPath('@aceshooting/lyra-flags/obj/a.js', exportsMap), '../vendor/lyra-flags/obj/a.js');
+  assert.equal(vendoredFlagsPath('@aceshooting/lyra-flags/multi/a$&b', exportsMap), '../vendor/lyra-flags/multi/a$&b/file-a$&b.js');
   for (const invalid of [
     '@aceshooting/lyra-flags/unknown',
     '@aceshooting/lyra-flags/flags/',

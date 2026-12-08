@@ -2820,18 +2820,19 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       }
     }
 
+    const svgWidth = this.svgEl.viewBox.baseVal.width || this.svgEl.getBoundingClientRect().width || MAX_SCROLL_CONTENT_WIDTH;
     const interiors: { tick: SVGTextElement; extent: number }[] = [];
     for (let index = 0; index < count; index++) {
       if ((index === 0 && firstIsBoundary) || (index === count - 1 && lastIsBoundary)) continue;
       const tick = ticks[index]!;
       const x = positionOf(tick);
       const leftAvailable = index === 0
-        ? MAX_SCROLL_CONTENT_WIDTH
+        ? (x > 0 ? x : MAX_SCROLL_CONTENT_WIDTH)
         : index === 1 && firstIsBoundary
           ? x - firstRightEdge
           : (x - positionOf(ticks[index - 1]!)) / 2;
       const rightAvailable = index === count - 1
-        ? MAX_SCROLL_CONTENT_WIDTH
+        ? (svgWidth > x ? svgWidth - x : MAX_SCROLL_CONTENT_WIDTH)
         : index === count - 2 && lastIsBoundary
           ? lastLeftEdge - x
           : (positionOf(ticks[index + 1]!) - x) / 2;
@@ -4910,7 +4911,27 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       // between the small `PAD_RIGHT` pad and the wide `axisGutter` reserve, so rtl moves the
       // small-clearance boundary from the last tick onto the first one -- the anchor keyword for
       // each boundary index has to swap with direction too, or the fix just relocates the clip.
-      const growth = categoryLabelGrowth(i - offset, n);
+      const rawGrowth = categoryLabelGrowth(i - offset, n);
+      // Band-centered categories (bar charts and band-aligned lines) already sit half a slot
+      // inside the plot boundary, so keep boundary ticks centered beneath their bands unless a
+      // centered label would actually overflow the SVG outer edge.
+      let growth = rawGrowth;
+      if (bandCentered && rawGrowth !== 'middle') {
+        const outerRoom = Math.max(0, (rawGrowth === 'right' ? x : w - x) - BAR_CORNER_RADIUS / 2);
+        let neighborDistance = plotW;
+        const step = rawGrowth === 'right' ? 1 : -1;
+        for (let k = position + step; k >= 0 && k < tickXs.length; k += step) {
+          if (hasCategoryLabelText(tickFullLabels[k])) {
+            neighborDistance = Math.abs(tickXs[k]! - x);
+            break;
+          }
+        }
+        const halfNeeded = Math.min(
+          (fullLabel.length * APPROX_LABEL_CHARACTER_WIDTH) / 2,
+          Math.max(0, neighborDistance / 2 - BAR_CORNER_RADIUS / 2),
+        );
+        if (halfNeeded <= outerRoom) growth = 'middle';
+      }
       const textAnchor = growth === 'middle'
         ? 'middle'
         : growth === 'right'

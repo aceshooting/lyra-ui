@@ -113,10 +113,28 @@ export const styles = css`
      embedded panel at once. */
   @container ${compactContainerQuery} {
     [part~='run'] { margin-inline-start: min(calc(var(--lr-subagent-depth, 0) * var(--lr-space-s)), max(0px, calc(100% - var(--lr-size-12rem)))); }
-    [part='run-trigger'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    [part='status'] { min-inline-size: 0; max-inline-size: 100%; }
+    [part='run-trigger'] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    [part='run-trigger'] > [part='label'] { flex: 1 0 auto; max-inline-size: 100%; }
+    [part='run-trigger'] > [part='status'] { flex: 0 0 auto; }
+    [part='run-trigger'] > :is([part='task'], [part='model']) { flex: 1 0 100%; max-inline-size: 100%; }
+    [part='status'] { justify-self: start; min-inline-size: 0; max-inline-size: 100%; }
     [part='run-row'] { grid-template-columns: minmax(0, 1fr); }
-    [part='actions']:has(> button) { border-block-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border)); }
+    [part='actions']:has(> button) {
+      background: var(--lr-subagent-panel-bg, var(--lr-color-surface));
+      border-block-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border));
+    }
+    [part='actions'] > button:is([part='cancel'], [part='retry']) {
+      border-inline-start: 0;
+      --_lr-agent-action-padding-inline: var(--lr-space-s);
+    }
+    [part='actions'] > button:is([part='cancel'], [part='retry']) + button {
+      border-inline-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border));
+    }
   }
 
   @media (forced-colors: active) {

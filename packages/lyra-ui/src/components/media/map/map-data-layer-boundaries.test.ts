@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { buildMapExternalLayers } from './map-external-layer-builder.js';
 import { projectMapDataLayerModel, projectMapLabelOptions, projectMapRowPlacement } from './map-data-layer-model.js';
+import { projectMapChoropleth, projectMapDataLayers } from './map-data-layer-runtime.js';
 
 const baseUrl = 'https://example.test/maps/';
 const vector = { kind: 'vector', sourceId: 'places', sourceLayer: 'places', render: 'line', source: { tiles: ['./{z}/{x}/{y}.pbf'] } };
@@ -100,6 +101,45 @@ describe('map external layer admission boundaries', () => {
         expect(paint['icon-opacity']).to.deep.equal(alpha);
       }
       expect(built.hits.get('places-render')).to.deep.equal({ sourceId: 'places', sourceLayer: 'places' });
+    }
+  });
+
+  it('rejects invalid GeoJSON layer placement, non-finite heatmap weightRange, and malformed choropleth fields', () => {
+    const fc = { type: 'FeatureCollection', features: [] };
+    // Invalid placement (`minZoom > maxZoom`) rejects the request cleanly.
+    const badPlacement = projectMapDataLayers(
+      [{ sourceId: 'bad-zoom', geojson: fc, minZoom: 14, maxZoom: 4 }],
+      baseUrl,
+      'https://example.test',
+    );
+    expect(badPlacement.ok).to.equal(false);
+
+    // Heatmap with malformed weightRange endpoints yields weightRange: undefined.
+    const badRange = projectMapDataLayers(
+      [
+        { sourceId: 'h1', kind: 'heatmap', geojson: fc, heatmap: { weightRange: [Number.NaN, 10] } },
+        { sourceId: 'h2', kind: 'heatmap', geojson: fc, heatmap: { weightRange: [0, 'bad'] } },
+      ],
+      baseUrl,
+      'https://example.test',
+    );
+    expect(badRange.ok).to.equal(true);
+    if (badRange.ok) {
+      expect(badRange.geojson.map((row) => row.heatmap?.weightRange)).to.deep.equal([undefined, undefined]);
+    }
+
+    // Choropleth missing/unsafe or empty required fields returns undefined.
+    const getterSourceId = {};
+    Object.defineProperty(getterSourceId, 'sourceId', { get: () => 'x' });
+    for (const invalid of [
+      null,
+      { sourceId: 'c1', geojson: fc },
+      { ...getterSourceId, geojson: fc, field: 'val' },
+      { sourceId: '   ', geojson: fc, field: 'val' },
+      { sourceId: 'c2', geojson: [], field: 'val' },
+      { sourceId: 'c3', geojson: fc, field: '   ' },
+    ]) {
+      expect(projectMapChoropleth(invalid)).to.equal(undefined);
     }
   });
 });

@@ -183,4 +183,21 @@ describe('lr-todo-list', () => {
       await setForcedColors('none');
     }
   });
+
+  it('keeps bdi task labels aligned beside the leading icon under RTL', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 480px">
+        <lr-todo-list open .items=${[
+          { text: 'Review submissions', severity: 'urgent', icon: 'calendar', count: 3 },
+        ]}></lr-todo-list>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-todo-list') as LyraTodoList;
+    await el.updateComplete;
+    const text = el.shadowRoot!.querySelector<HTMLElement>('[part="text"]')!;
+    expect(getComputedStyle(text).textAlign).to.equal('right');
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    expect(text.getBoundingClientRect().right - range.getBoundingClientRect().right).to.be.at.most(4);
+  });
 });

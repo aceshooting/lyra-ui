@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import {
   cachedImageMapImageFor,
   consumeBoundedNodeWork,
+  containsSlot,
   imageMapImageFor,
   isClosedDetailsBranchBounded,
   isDateObject,
@@ -12,6 +13,7 @@ import {
   isSvgElement,
   nodeContainsSlot,
   someListedNode,
+  someNode,
 } from './dom-guards.js';
 
 it('recognizes genuine HTML elements and Dates from another same-origin realm', async () => {
@@ -186,6 +188,7 @@ it('recognizes retained elements and shadow roots after adoption into a document
   expect(isHtmlElement(button)).to.equal(true);
   expect(isSvgElement(svg)).to.equal(true);
   expect(isShadowRootNode(root)).to.equal(true);
+  expect(isShadowRoot(root)).to.equal(true);
   expect(isShadowRootNode(inertDocument.createDocumentFragment())).to.equal(false);
   expect(isShadowRootNode(null)).to.equal(false);
 });
@@ -195,8 +198,140 @@ it('fails closed for a fragment posing as a shadow root and a shadowed namespace
   Object.defineProperty(fragment, 'host', { value: document.body });
   expect(isShadowRoot(fragment)).to.equal(false);
   expect(isShadowRoot(document.createElement('div').attachShadow({ mode: 'open' }))).to.equal(true);
+  const svg = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+  expect(isHtmlElement(svg)).to.equal(true);
+  const realSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  Object.defineProperty(realSvg, 'namespaceURI', { value: 'http://www.w3.org/1999/xhtml' });
+  expect(isHtmlElement(realSvg)).to.equal(false);
+  expect(isSvgElement(realSvg)).to.equal(true);
+});
+
+it('handles primitive, hostile, and non-matching inputs across element, date, and shadow-root guards', async () => {
+  expect(isDateObject(null)).to.equal(false);
+  expect(isDateObject(undefined)).to.equal(false);
+  expect(isDateObject(0)).to.equal(false);
+  expect(isDateObject('2026-01-01')).to.equal(false);
+  expect(isDateObject(new Date(Number.NaN))).to.equal(true);
+
+  const fnLike = Object.assign(() => undefined, { nodeType: 1 });
+  expect(isElementNode(null)).to.equal(false);
+  expect(isElementNode(undefined)).to.equal(false);
+  expect(isElementNode('div')).to.equal(false);
+  expect(isElementNode(fnLike)).to.equal(false);
+  expect(isElementNode({ nodeType: 1 })).to.equal(false);
+  expect(isElementNode(document.createTextNode('x'))).to.equal(false);
+
+  expect(isShadowRoot(null)).to.equal(false);
+  expect(isShadowRoot(undefined)).to.equal(false);
+  expect(isShadowRoot('root')).to.equal(false);
+  expect(isShadowRoot(document.createElement('div'))).to.equal(false);
+  const hostileShadow = Object.defineProperty({}, 'nodeType', {
+    get() {
+      throw new Error('hostile shadow nodeType');
+    },
+  });
+  expect(isShadowRoot(hostileShadow)).to.equal(false);
+
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameDoc = frame.contentDocument!;
+  const frameWin = frame.contentWindow as Window & typeof globalThis;
+  const foreignDiv = frameDoc.createElement('div');
+  const foreignShadow = foreignDiv.attachShadow({ mode: 'open' });
+  // When a realm shadows `namespaceURI` with a data property, `hasElementBrand` falls back cleanly.
+  Object.defineProperty(frameWin.Element.prototype, 'namespaceURI', {
+    configurable: true,
+    value: 'http://www.w3.org/1999/xhtml',
+  });
+  expect(isHtmlElement(foreignDiv)).to.equal(true);
+  // A throwing `namespaceURI` getter fails closed.
+  Object.defineProperty(frameWin.Element.prototype, 'namespaceURI', {
+    configurable: true,
+    get() {
+      throw new Error('boom');
+    },
+  });
+  expect(isHtmlElement(foreignDiv)).to.equal(false);
+  // A realm missing the native `ShadowRoot.prototype.host` getter fails closed.
+  Object.defineProperty(frameWin.ShadowRoot.prototype, 'host', {
+    configurable: true,
+    value: foreignDiv,
+  });
+  expect(isShadowRoot(foreignShadow)).to.equal(false);
+});
+
+it('rejects non-map elements, non-HTML map ancestors, budget exhaustion during walk, and unmatched maps', async () => {
+  const div = document.createElement('div');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  Object.defineProperty(svg, 'namespaceURI', { value: 'http://www.w3.org/1999/xhtml' });
-  expect(isHtmlElement(svg)).to.equal(false);
-  expect(isSvgElement(svg)).to.equal(true);
+  expect(imageMapImageFor(div)).to.equal(null);
+  expect(imageMapImageFor(svg)).to.equal(null);
+
+  // HTML <area> nested inside an SVG <map> fails the HTML-map brand check.
+  const svgMap = document.createElementNS('http://www.w3.org/2000/svg', 'map');
+  const areaInSvgMap = document.createElement('area');
+  svgMap.append(areaInSvgMap);
+  expect(imageMapImageFor(areaInSvgMap)).to.equal(null);
+
+  // Deeply nested <area> exhausts a small finite budget while walking up to <map>.
+  const container = await fixture<HTMLDivElement>(html`
+    <div>
+      <img usemap="#other-map" alt="Other" />
+      <map name="unmatched-map">
+        <div><span><area href="#a" alt="Deep" /></span></div>
+      </map>
+    </div>
+  `);
+  const deepArea = container.querySelector('area')!;
+  expect(imageMapImageFor(deepArea, { maxNodes: 1 })).to.equal(null);
+  expect(imageMapImageFor(deepArea, { maxNodes: -5 })).to.equal(null);
+  // Named map with only a non-matching image returns null after walking the root.
+  expect(imageMapImageFor(deepArea, { maxNodes: Number.NaN })).to.equal(null);
+});
+
+it('treats a closed details element without a summary as closed for every child', async () => {
+  const details = await fixture<HTMLDetailsElement>(html`<details><p>Body only</p></details>`);
+  const body = details.querySelector('p')!;
+  expect(isClosedDetailsBranchBounded(details, body, () => true)).to.equal(true);
+});
+
+it('walks trees iteratively in someNode, survives throwing children, and respects maxNodes', () => {
+  const root = document.createElement('div');
+  const first = document.createElement('span');
+  const second = document.createElement('em');
+  root.append(first, second);
+
+  expect(someNode(root, (node) => node === root)).to.equal(true);
+  expect(someNode(root, (node) => node === root, 0)).to.equal(false);
+  expect(
+    someNode(root, (node) => {
+      if (node === first) throw new Error('hostile child');
+      return node === second;
+    }),
+  ).to.equal(true);
+  expect(containsSlot(root)).to.equal(false);
+  second.append(document.createElement('slot'));
+  expect(containsSlot(root)).to.equal(true);
+
+  // Element-like node without querySelector returns false safely in nodeContainsSlot.
+  expect(nodeContainsSlot({ nodeType: 1, localName: 'div' } as unknown as Node)).to.equal(false);
+});
+
+it('fails closed when global Element or ShadowRoot constructors are unavailable', () => {
+  const elementDesc = Object.getOwnPropertyDescriptor(globalThis, 'Element');
+  if (elementDesc?.configurable) {
+    Object.defineProperty(globalThis, 'Element', { value: undefined, configurable: true, writable: true });
+    try {
+      expect(isElementNode({ nodeType: 1 })).to.equal(false);
+    } finally {
+      Object.defineProperty(globalThis, 'Element', elementDesc);
+    }
+  }
+  const shadowDesc = Object.getOwnPropertyDescriptor(globalThis, 'ShadowRoot');
+  if (shadowDesc?.configurable) {
+    Object.defineProperty(globalThis, 'ShadowRoot', { value: undefined, configurable: true, writable: true });
+    try {
+      expect(isShadowRoot({ nodeType: 11 })).to.equal(false);
+    } finally {
+      Object.defineProperty(globalThis, 'ShadowRoot', shadowDesc);
+    }
+  }
 });

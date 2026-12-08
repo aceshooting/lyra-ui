@@ -38,6 +38,8 @@ export const styles = css`
   lr-virtual-list::part(entry-icon) { display: inline-flex; flex: 0 0 auto; inline-size: var(--lr-size-1em); block-size: var(--lr-size-1em); color: var(--lr-color-text-quiet); }
   lr-virtual-list::part(entry-kind) { ${visuallyHidden} }
   lr-virtual-list::part(entry-name) { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; color: var(--lr-color-text); text-overflow: ellipsis; white-space: nowrap; }
+  :host(:dir(ltr)) lr-virtual-list::part(entry-name) { text-align: left; }
+  :host(:dir(rtl)) lr-virtual-list::part(entry-name) { text-align: right; }
   lr-virtual-list::part(entry-name-dir) { font-weight: var(--lr-font-weight-semibold); }
   lr-virtual-list::part(entry-size) { flex: 0 0 auto; color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-md-sm); }
   .empty-note { margin: 0; padding: var(--lr-space-m); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-md-sm); }

@@ -104,4 +104,79 @@ for (const direction of ['ltr', 'rtl']) {
     expect(label.parentElement!.getAttribute('aria-label')).to.equal(name);
     await expect(chart).to.be.accessible();
   });
+
+  it(`centers box annotation labels within plot bounds without edge clipping in ${direction}`, async () => {
+    const host = await fixture<HTMLElement>(html`<div dir=${direction} style="inline-size: 22rem"></div>`);
+    const chart = document.createElement('lr-chart');
+    chart.type = 'line';
+    chart.height = '16rem';
+    chart.withoutAnimation = true;
+    chart.labels = ['Baseline', 'Warning', 'Elevated', 'Breach'];
+    chart.datasets = [{ label: 'Response latency (ms)', data: [18, 32, 55, 82] }];
+    chart.annotations = [
+      { value: 60, label: 'Service target: 60 ms', tone: 'success' },
+      { from: 0, to: 24, label: 'Fast response band', tone: 'neutral' },
+    ];
+    const context = CanvasRenderingContext2D.prototype;
+    const { fillText } = context;
+    let painted: { x: number; textAlign: CanvasTextAlign; width: number } | undefined;
+    context.fillText = function (text, x, y, maxWidth) {
+      if (this.canvas.getRootNode() === chart.shadowRoot && text.includes('Fast response band')) {
+        painted = { x, textAlign: this.textAlign, width: this.measureText(text).width };
+      }
+      if (maxWidth === undefined) fillText.call(this, text, x, y);
+      else fillText.call(this, text, x, y, maxWidth);
+    };
+    try {
+      host.append(chart);
+      await waitUntil(() => painted !== undefined, 'box annotation label never painted', { timeout: 10_000 });
+      const runtime = (chart as unknown as { chart?: { chartArea: { left: number; right: number } } }).chart!;
+      const area = runtime.chartArea;
+      expect(painted!.textAlign).to.equal('center');
+      expect(painted!.x).to.be.closeTo((area.left + area.right) / 2, 2);
+      expect(painted!.x - painted!.width / 2, 'left label edge stays inside plot area').to.be.at.least(area.left - 1);
+      expect(painted!.x + painted!.width / 2, 'right label edge stays inside plot area').to.be.at.most(area.right + 1);
+    } finally {
+      chart.remove();
+      context.fillText = fillText;
+    }
+  });
 }
+
+it('draws box annotations as transparent dashed outlines beneath datasets in forced-colors mode', async () => {
+  const host = await fixture<HTMLElement>(html`<div style="inline-size: 22rem"></div>`);
+  const chart = document.createElement('lr-chart');
+  chart.type = 'line';
+  chart.height = '16rem';
+  chart.withoutAnimation = true;
+  chart.labels = ['Q1', 'Q2', 'Q3'];
+  chart.datasets = Array.from({ length: 8 }, (_, index) => ({
+    label: `Series ${index + 1}`,
+    data: [index + 1, 9 - index, index + 2],
+  }));
+  chart.annotations = [{ from: 0, to: 24, label: 'Fast response band', tone: 'neutral' }];
+  try {
+    await setForcedColors('active');
+    host.append(chart);
+    await waitUntil(
+      () => (chart as unknown as { chart?: { chartArea?: { width: number } } }).chart?.chartArea?.width,
+      'forced-colors chart never initialized',
+      { timeout: 10_000 },
+    );
+    const config = (chart as unknown as {
+      buildConfig(): { options: { plugins: { annotation: { annotations: Record<string, Record<string, unknown>> } } } };
+    }).buildConfig();
+    const box = config.options.plugins.annotation.annotations['lr-annotation-0']!;
+    expect(box['type']).to.equal('box');
+    expect(box['drawTime']).to.equal('beforeDatasetsDraw');
+    expect(box['backgroundColor']).to.equal('transparent');
+    expect(box['borderWidth']).to.equal(2);
+    expect(box['borderDash']).to.deep.equal([4, 4]);
+    const boxLabel = box['label'] as Record<string, unknown>;
+    expect(boxLabel['drawTime']).to.equal('afterDatasetsDraw');
+    expect(boxLabel['textAlign']).to.equal('center');
+  } finally {
+    chart.remove();
+    await setForcedColors('none');
+  }
+});

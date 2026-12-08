@@ -1040,11 +1040,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.setDraftSegment(name, typedPeriod);
       return;
     }
+    // policy-allow(rtl-arrow-keys): [part='input'] pins time segments in LTR visual order in both
+    // LTR and RTL so hours always precede minutes; horizontal arrows follow that rendered order.
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       const physical = event.key === 'ArrowRight' ? 1 : -1;
       this.resetDigitBuffer();
-      this.moveSegment(name, (this.effectiveDirection === 'rtl' ? -physical : physical) as -1 | 1);
+      this.moveSegment(name, physical as -1 | 1);
       return;
     }
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !this.readonly) {

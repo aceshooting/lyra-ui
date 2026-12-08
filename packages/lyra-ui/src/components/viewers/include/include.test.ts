@@ -1290,3 +1290,102 @@ it('reports the committed include source when inserting the fragment changes src
   expect((await loaded).detail.src).to.equal('#captured-section');
   expect(el.textContent).to.include('One');
 });
+
+it('reports missing-fragment when a remote document has nested templates without the target id', async () => {
+  const original = window.fetch;
+  window.fetch = (() => Promise.resolve(
+    response('<main><template><section id="other">Other</section></template></main>'),
+  )) as typeof window.fetch;
+  try {
+    const el = await fixture<LyraInclude>(html`<lr-include>Fallback</lr-include>`);
+    const failed = oneEvent(el, 'lr-include-error');
+    el.src = 'https://example.test/with-template.html#absent';
+    expect((await failed).detail.reason).to.equal('missing-fragment');
+    expect(el.textContent).to.equal('Fallback');
+  } finally {
+    window.fetch = original;
+  }
+});
+
+it('enforces the UTF-8 byte cap for multi-byte same-page markup shorter than MAX_INCLUDE_BYTES in code units', async () => {
+  const host = await fixture<HTMLDivElement>(html`
+    <div>
+      <div id="utf8-oversized-source"></div>
+      <lr-include>Fallback</lr-include>
+    </div>
+  `);
+  const source = host.querySelector('#utf8-oversized-source')!;
+  // Each '€' is 1 UTF-16 code unit and 3 UTF-8 bytes, crossing MAX_INCLUDE_BYTES only after encoding.
+  source.textContent = '€'.repeat(Math.floor(MAX_INCLUDE_BYTES / 3) + 16);
+  expect(source.innerHTML.length).to.be.below(MAX_INCLUDE_BYTES);
+  const el = host.querySelector('lr-include') as LyraInclude;
+  const failed = oneEvent(el, 'lr-include-error');
+  el.src = '#utf8-oversized-source';
+  expect((await failed).detail.reason).to.equal('resource-too-large');
+  expect(el.textContent).to.equal('Fallback');
+});
+
+it('re-clones mutated same-page DOM on reload() and rebases duplicate ids to the first match', async () => {
+  const host = await fixture<HTMLDivElement>(html`
+    <div>
+      <div id="same-page-reload-source">
+        <span id="dup">First</span>
+        <span id="dup">Second</span>
+        <a href="#dup">Jump</a>
+      </div>
+      <lr-include></lr-include>
+    </div>
+  `);
+  const source = host.querySelector('#same-page-reload-source')!;
+  const el = host.querySelector('lr-include') as LyraInclude;
+  const firstLoad = oneEvent(el, 'lr-load');
+  el.src = '#same-page-reload-source';
+  await firstLoad;
+
+  const spans = [...el.querySelectorAll('span[id]')];
+  expect(spans).to.have.length(2);
+  expect(spans[0]!.id).to.not.equal('dup');
+  expect(spans[1]!.id).to.not.equal(spans[0]!.id);
+  expect(el.querySelector('a')!.getAttribute('href')).to.equal(`#${spans[0]!.id}`);
+
+  source.innerHTML = '<p>Updated local content</p>';
+  const reloaded = oneEvent(el, 'lr-load');
+  await el.reload();
+  await reloaded;
+  expect(el.textContent).to.equal('Updated local content');
+});
+
+it('strips non-hash href and xlink:href attributes in fragmentFromSanitized defense in depth', async () => {
+  const el = await fixture<LyraInclude>(html`<lr-include></lr-include>`);
+  // Assigning the current mode is a no-op; changing mode triggers an update cleanly.
+  el.mode = 'same-origin';
+  expect(el.mode).to.equal('same-origin');
+  const access = el as unknown as {
+    fragmentFromSanitized(markup: string, fragmentId: string): DocumentFragment | null;
+  };
+  const fragment = access.fragmentFromSanitized(
+    '<a href="https://example.test/out">Link</a><svg><a xlink:href="https://example.test/svg">SVG</a></svg>',
+    '',
+  );
+  expect(fragment?.querySelector('a')?.hasAttribute('href')).to.equal(false);
+  expect(fragment?.querySelector('svg a')?.hasAttribute('xlink:href')).to.equal(false);
+});
+
+it('silently ignores a remote fetch rejection after disconnecting mid-flight', async () => {
+  const original = window.fetch;
+  let rejectFetch!: (reason: unknown) => void;
+  window.fetch = (() => new Promise<Response>((_resolve, reject) => { rejectFetch = reject; })) as typeof window.fetch;
+  try {
+    const el = await fixture<LyraInclude>(html`<lr-include src="https://example.test/disconnect-reject.html">Fallback</lr-include>`);
+    await waitUntil(() => el.getAttribute('aria-busy') === 'true');
+    let errors = 0;
+    el.addEventListener('lr-include-error', () => { errors++; });
+    el.remove();
+    rejectFetch(new Error('network down after disconnect'));
+    await twoFrames();
+    expect(errors).to.equal(0);
+    expect(el.textContent).to.equal('Fallback');
+  } finally {
+    window.fetch = original;
+  }
+});

@@ -20,11 +20,11 @@ export const styles = css`
      lr-virtual-list::part(x), which crosses that one boundary. Pairing follows
      <lr-ingestion-queue>'s own dual-path rows.
 
-     [part='row'] is asymmetric: virtualized, the wrapper is <lr-virtual-list>'s own "row" part
-     re-exported under the same name, not an element this component renders, so the arms differ.
-     The virtualized arm omits the separator -- those wrappers are absolutely positioned and
-     measured by <lr-virtual-list>, and the nested chunk row already draws its block-end border. */
-  [part='row'] {
+     Both flat and virtualized rows draw one full-width separator below the chunk and any trailing
+     metadata. The nested <lr-chunk-inspector>'s own chunk divider is suppressed in both paths so
+     rows never stack two parallel borders. */
+  [part='row'],
+  lr-virtual-list::part(row) {
     display: flex;
     align-items: flex-start;
     gap: var(--lr-space-xs);
@@ -32,12 +32,9 @@ export const styles = css`
     padding-block: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
-  lr-virtual-list::part(row) {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--lr-space-xs);
-    padding-inline: var(--lr-space-s);
-    padding-block: var(--lr-space-s);
+  lr-chunk-inspector::part(chunk),
+  lr-virtual-list::part(chunk) {
+    border-block-end: none;
   }
   /* The group header is <lr-virtual-list>'s own "group" part -- this component passes .groups, not
      a renderGroup callback -- re-exported here as "group-header". The list already gives it the

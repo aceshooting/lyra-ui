@@ -64,12 +64,12 @@ export const WithArrow: StoryObj = {
     },
   },
   render: () => html`
-    <div style="display: flex; gap: 6rem; padding: 4rem;">
+    <div style="display: flex; flex-wrap: wrap; gap: 14rem; padding: 5rem 6rem;">
       <lr-popup active arrow placement="top" distance="8">
         <button slot="anchor">Anchor</button>
         ${panel('Points at its anchor')}
       </lr-popup>
-      <lr-popup active arrow arrow-placement="start" arrow-padding="16" placement="top" distance="8">
+      <lr-popup active arrow arrow-placement="start" arrow-padding="16" placement="top-start" distance="8">
         <button slot="anchor">Start</button>
         ${panel('Arrow pinned to the start edge')}
       </lr-popup>

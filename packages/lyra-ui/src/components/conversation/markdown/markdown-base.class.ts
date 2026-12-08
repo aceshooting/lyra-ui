@@ -29,6 +29,7 @@ import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../..
 import { MarkdownCodeHeaderController, renderMarkdownCodeHeader, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { MarkdownFallbackCodeScanner } from './markdown-fallback-code.js';
+import { matchMarkdownFenceLine } from './markdown-fence.js';
 import type {
   LyraAnchor,
   LyraAnchorKind,
@@ -372,6 +373,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     isCurrent: () => boolean
   ): Promise<MarkdownHighlightAttempt>;
 
+  /** Pre-warms Shiki and the grammar for a fenced language seen while streaming without rendering tokens. */
+  protected warmStreamingLanguage(_lang: string): void {}
+
   @state() private renderedHtml: string | null = null;
   @state() private renderedBlocks: Array<{ id: string; html: string }> = [];
   @state() private streamingTail: { kind: 'text' | 'open-fence'; text: string } | null = null;
@@ -402,6 +406,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     new MarkdownOwnedAnimationFrameController();
   private failedHighlightKeys = new Set<string>();
   private inFlightHighlightKeys = new Map<string, number>();
+  private warmedStreamingLanguages = new Set<string>();
   private progressiveSession?: MarkdownProgressiveSession;
   private progressiveAdopted = false;
   private progressiveRebuild = false;
@@ -487,6 +492,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.rememberedFocus = undefined;
     this.highlightToken++;
     this.completedHighlights = new Map();
+    this.warmedStreamingLanguages.clear();
     this.resolvedHighlightRanges = [];
     this.highlightHandle?.release();
     this.highlightHandle = undefined;
@@ -533,6 +539,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (markdownHighlightConfigChanged(changed)) {
       this.failedHighlightKeys.clear();
       this.completedHighlights = new Map();
+      this.warmedStreamingLanguages.clear();
     }
     if (!progressive) this.resetProgressiveMarkdown();
     else if (configurationChanged) this.progressiveRebuild = true;
@@ -724,6 +731,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.resetProgressiveMarkdown();
       this.headingTree = [];
       this.codeHeader.setBlocks([]);
+      if (!this.withoutSyntaxHighlighting && this.isConnected) this.warmStreamingFenceLanguages();
       return;
     }
     const deps = this.deps;
@@ -759,6 +767,25 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (adopt) session.suspend();
     if (outcome.mathFailed) this.reportMathFailure();
     if (outcome.pendingKeys.length > 0 && !this.withoutSyntaxHighlighting) void this.highlightPending(outcome.pendingKeys);
+  }
+
+  private warmStreamingFenceLanguages(): void {
+    if (this.warmedStreamingLanguages.size >= 16) return;
+    const segments = this.fallbackCode.segments(this.content ?? '');
+    if (!segments) return;
+    for (const segment of segments) {
+      if (segment.kind !== 'block') continue;
+      const newline = segment.text.indexOf('\n');
+      if (newline < 0) continue;
+      const opener = matchMarkdownFenceLine(segment.text.slice(0, newline));
+      const lang = opener?.info.trim().split(/\s+/)[0] ?? '';
+      if (!lang) continue;
+      const normalized = normalizeShikiLanguage(lang);
+      if (!normalized || this.warmedStreamingLanguages.has(normalized)) continue;
+      this.warmedStreamingLanguages.add(normalized);
+      this.warmStreamingLanguage(lang);
+      if (this.warmedStreamingLanguages.size >= 16) return;
+    }
   }
 
   private resetProgressiveMarkdown(): void {

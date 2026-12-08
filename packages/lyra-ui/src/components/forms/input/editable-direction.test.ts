@@ -68,3 +68,24 @@ it('resolves token renaming independently from the new-token draft', async () =>
   await host.updateComplete;
   expect(getComputedStyle(field).direction).to.equal('ltr');
 });
+
+it('aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir="auto"', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div dir="rtl" style="inline-size: 320px">
+      <lr-combobox label="Fruit" value="apple" clearable>
+        <lr-option value="apple">Apple</lr-option>
+      </lr-combobox>
+      <lr-combobox dir="auto" label="Auto" value="apple">
+        <lr-option value="apple">Apple</lr-option>
+      </lr-combobox>
+    </div>
+  `);
+  const [inherited, autoHost] = [...wrapper.querySelectorAll<LyraElement>('lr-combobox')];
+  await Promise.all([inherited!.updateComplete, autoHost!.updateComplete]);
+  const inheritedInput = inherited!.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  const autoInput = autoHost!.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  expect(getComputedStyle(inheritedInput).direction).to.equal('ltr');
+  expect(getComputedStyle(inheritedInput).textAlign).to.equal('right');
+  expect(getComputedStyle(autoInput).direction).to.equal('ltr');
+  expect(getComputedStyle(autoInput).textAlign).to.equal('start');
+});

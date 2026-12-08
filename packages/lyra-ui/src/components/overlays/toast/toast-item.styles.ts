@@ -153,6 +153,14 @@ export const styles = css`
     min-inline-size: 0;
     unicode-bidi: plaintext;
   }
+  /* Keep plaintext-isolated messages aligned to the toast's inline-start edge beside the accent
+     bar rather than drifting to the physical left edge next to the close button in RTL. */
+  :host(:dir(ltr)) [part="content"] > slot {
+    text-align: left;
+  }
+  :host(:dir(rtl)) [part="content"] > slot {
+    text-align: right;
+  }
   /* toaster.ts's action option and the WithIcon/Triggers stories append a plain light-DOM button
      beside the message text; unstyled it takes the browser's default button chrome. An inline
      text action in the variant's text tone, not a boxed button, since it sits inside the content

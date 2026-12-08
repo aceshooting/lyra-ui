@@ -704,14 +704,19 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         return { label, start, end };
       })
       .sort((a, b) => a.start - b.start);
+    const sampleStyle = labels[0] ? this.ownerDocument.defaultView?.getComputedStyle(labels[0]) : undefined;
+    const fontSize = finiteNumber(Number.parseFloat(sampleStyle?.fontSize ?? ''), 10);
+    // Require at least 1.5em between adjacent tick labels so an edge-clamped terminal label and
+    // its neighbour inside the same compartment never visually merge into one compound timestamp.
+    const minGap = Math.max(0, fontSize * 1.5);
     const kept: typeof placed = [];
     placed.forEach((entry, index) => {
       const isTerminal = index === placed.length - 1;
-      while (kept.length > 1 && isTerminal && entry.start < kept[kept.length - 1]!.end) {
+      while (kept.length > 1 && isTerminal && entry.start < kept[kept.length - 1]!.end + minGap) {
         kept.pop()!.label.setAttribute('data-collapsed', '');
       }
       const previous = kept[kept.length - 1];
-      if (previous && entry.start < previous.end) {
+      if (previous && entry.start < previous.end + minGap) {
         entry.label.setAttribute('data-collapsed', '');
       } else {
         kept.push(entry);

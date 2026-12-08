@@ -374,6 +374,16 @@ export class LyraMarkdownCore extends MarkdownRuntimeBase {
     return LyraMarkdownCore.variant;
   }
 
+  protected override warmStreamingLanguage(lang: string): void {
+    const languages = this.languages;
+    if (!languages) return;
+    const normalizedLang = normalizeShikiLanguage(lang);
+    const source = (Object.hasOwn(languages, normalizedLang) ? languages[normalizedLang] : undefined)
+      ?? (Object.hasOwn(languages, lang) ? languages[lang] : undefined);
+    if (source === undefined) return;
+    void acquireMappedShikiHighlighter(languages, normalizedLang, source, () => this.isConnected).catch(() => {});
+  }
+
   protected override async tokenizePendingHighlight(
     pending: PendingHighlight,
     languages: Readonly<Record<string, ShikiLanguageSource>> | undefined,

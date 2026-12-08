@@ -337,7 +337,7 @@ export function loadShikiHighlighterCore(
   const engine = shikiCoreState.engineFactory;
   let perEngine = highlighterCores.get(languages);
   let cached = perEngine?.get(engine);
-  const frozen = !cached && isFrozenSafely(languages);
+  const frozen = !cached && !loaderDerivedLanguageMaps.has(languages) && isFrozenSafely(languages);
   if (frozen) {
     for (let i = recentHighlighterCores.length - 1; i >= 0; i -= 1) {
       const entry = recentHighlighterCores[i]!;
@@ -402,15 +402,31 @@ export function loadShikiHighlighterCore(
       if (recentHighlighterCores.length > 8) recentHighlighterCores.shift();
       const pending = cached;
       void pending.then(core => {
-        if (core) return;
-        for (let i = recentHighlighterCores.length - 1; i >= 0; i -= 1)
-          if (recentHighlighterCores[i]!.promise.deref() === pending)
-            recentHighlighterCores.splice(i, 1);
+        if (core) {
+          recentCorePromises.set(core, pending);
+          return;
+        }
+        evictRecentHighlighterCore(pending);
       });
     }
   }
   return cached;
 }
+
+// Tracks recent-core promises by resolved highlighter so mutating a cached core via
+// `ensureShikiLanguageLoaded()` evicts it from cross-identity reuse.
+const recentCorePromises = new WeakMap<ShikiHighlighterCore, Promise<ShikiHighlighterCore | null>>();
+
+function evictRecentHighlighterCore(promise: Promise<ShikiHighlighterCore | null>): void {
+  for (let i = recentHighlighterCores.length - 1; i >= 0; i -= 1) {
+    if (recentHighlighterCores[i]!.promise.deref() === promise)
+      recentHighlighterCores.splice(i, 1);
+  }
+}
+
+// Marks loader-stripped subsets derived by `resolvedShikiLanguages()` so distinct maps that
+// carry lazy loaders never share a mutable `HighlighterCore` across identities.
+const loaderDerivedLanguageMaps = new WeakSet<object>();
 
 // Memoizes resolvedShikiLanguages()'s derived, loader-free subset per input `languages` object
 // identity -- see that function's own doc for why identity stability matters here.
@@ -453,6 +469,7 @@ export function resolvedShikiLanguages(
       if (value !== undefined && typeof value !== 'function') cached[key] = value;
     }
     if (isFrozenSafely(languages)) Object.freeze(cached);
+    loaderDerivedLanguageMaps.add(cached);
     resolvedLanguagesCache.set(languages, cached);
   }
   return cached;
@@ -483,6 +500,11 @@ export function ensureShikiLanguageLoaded(
   source: ShikiLanguageSource,
 ): Promise<boolean> {
   if (typeof source !== 'function') return Promise.resolve(true);
+  const recentPromise = recentCorePromises.get(core);
+  if (recentPromise) {
+    recentCorePromises.delete(core);
+    evictRecentHighlighterCore(recentPromise);
+  }
   let perCore = loadedLanguageSources.get(core);
   if (!perCore) {
     perCore = new Map();

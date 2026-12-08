@@ -65,6 +65,7 @@
     "On 2026-12-03 the maintainer approved the graph--default light, dark and RTL captures. Each label clears its node by two CSS pixels in both directions. The approved light and RTL captures share SHA-256 5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d. The approved dark capture has SHA-256 af7a1ea7d59b1650628c98ffc25788a6352f1150c6694daa30ac0e8c3c8dcaa4.",
     "On 2026-12-08 the maintainer approved the media-pan-zoom--slotted-content light, dark and RTL captures. The zoom controls take token padding instead of the reverted native padding, so the minus and plus buttons are 2px narrower; the candidate and diff images showed no other change. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light 417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545; dark 9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce; RTL 3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-12-08 under maintainer authorization covered ONLY the three overlay-popover--default light/dark/RTL captures. The popover arrow now points upward toward the trigger instead of inward into the popover panel; the candidate, baseline and diff images showed no other change (0.005-0.007% of pixels). The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light c5556f65ebe7fc22189842e8c4d5a99aa602309f8d69789ce2d23bc8a0bb6e0e; dark 142e8a4f99ee7ecbbd26b2fde33529d482998c92eb7483619e92196e4f3db2d6; RTL 5e405cc45891d907a1ecd8c8090c410dc9a18e6041d74cc85811def7571249c1. No other retained baseline or evidence-only capture was approved.",
+    "Review on 2026-12-08 under maintainer authorization covered ONLY these 13 captures across 5 stories, which no longer matched their retained baselines: archiveviewer--default RTL, card--outlined light/dark/RTL, dialog--open-initially light/dark/RTL, disclosure-accordion--default light/dark/RTL, and jsonviewer--default light/dark/RTL. Every candidate image was visually inspected. The changes are intended: archive viewer aligns filenames to RTL inline-start beside their icons; Storybook Tailwind v4 no longer leaks :root --spacing: 0.25rem into card, dialog, and accordion padding; dialogs suppress the programmatic browser-default panel focus outline; and JSON viewer aligns disclosure chevrons to the first text line with compact leaf rows. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: archiveviewer--default/rtl.png d28bc14e0de6709e29ce95a9222c9ac322b847347d2ebfe421243173235523ab; card--outlined/dark.png 0cef1ac21bf236ed5c6915995c9de4687e1efc5b56822eb070bde792a1db9e58; card--outlined/light.png a0dddd3e433414e96ddd5160ee53d43b3f7db5c304114cc0d9d7a49b3103e818; card--outlined/rtl.png 3f4fd899d1547883f195f7ecafc8341783a5e570c5bedfb7417b5e50bac38235; dialog--open-initially/dark.png 23c770d591faae0cf4cdfc495fb1ca66f624d1fe10b63aae5a19d08bd5f88d58; dialog--open-initially/light.png b6af4fe9f55324248f966726b8ee315414f77e6c8e54c031dba53d188cb898d2; dialog--open-initially/rtl.png 22103627e1b57b636bb2c517decb6af40660423f02f882526d6d9720be051570; disclosure-accordion--default/dark.png ab7661b04c781274e4db6972d4d2259b8a7e29a3d37111b79b4d296e0c03deef; disclosure-accordion--default/light.png f2c3ec6145eb5d063503d870ae75c9b4451bc55bd6e25850b8caf701de260500; disclosure-accordion--default/rtl.png 090f700ac28603e89ea5cdabd77a628cb2b83c68a392ad11dd17217504db2642; jsonviewer--default/dark.png 799fb19195f87c8031a11bcebcdaa093dcddd3e0b655b4298e5556d7762f4fdc; jsonviewer--default/light.png 76a7a47e894bb6a09e2069a55c83baa219d3b4cf1556f965fb312e0b6ffe94cd; jsonviewer--default/rtl.png bb61bcdb92e7586cb9613e4a317d7588df7ec2e192967d5b3fa1f8df7b221295. No other retained baseline or evidence-only capture was approved.",
     "No assistive technology pairing has been manually verified.",
     "Firefox and WebKit run a per-commit contract subset; their complete suites are weekly/manual.",
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
@@ -3203,7 +3204,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
           "narrowAllocation",
           "forcedColors",
           "assistiveTechnology"
@@ -3250,9 +3250,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/archive-viewer/archive-viewer.test.ts",
+              "test": "isolates entry names and formatted sizes from an inherited RTL direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -3359,7 +3364,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
@@ -5182,8 +5186,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -5193,8 +5197,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -5334,6 +5338,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -5421,6 +5426,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -5747,8 +5753,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -5758,8 +5764,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -5899,6 +5905,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -5986,6 +5993,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -6857,8 +6865,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -6868,8 +6876,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -7009,6 +7017,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -7096,6 +7105,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -9563,8 +9573,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -9574,8 +9584,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9725,6 +9735,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -9812,6 +9823,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -12186,8 +12198,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/chunk-inspector/chunk-inspector.test.ts",
-              "test": "uses one Tab stop for chunk actions and moves between rows and RTL actions",
+              "file": "src/components/retrieval/chunk-inspector/chunk-inspector-coverage.test.ts",
+              "test": "handles LTR horizontal arrow navigation, boundary no-ops, duplicate focus, and deleted remembered toggle rows",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -12319,6 +12331,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/chunk-inspector/chunk-inspector-coverage.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-keyed-rows.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-membership-cost.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-registration.test.ts",
@@ -13397,8 +13410,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/color-picker/color-picker.test.ts",
-              "test": "flips the opacity gradient direction under RTL",
+              "file": "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
+              "test": "fills the panel inner width with the saturation/brightness grid in open and inline modes and outlines handles",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -13833,6 +13846,7 @@
           "src/components/forms/combobox/combobox-catalog.test.ts",
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
+          "src/components/forms/combobox/combobox-coverage.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
@@ -20300,6 +20314,7 @@
         "tests": [
           "src/components/data/document-library/document-library-boundaries.test.ts",
           "src/components/data/document-library/document-library-collection-boundaries.test.ts",
+          "src/components/data/document-library/document-library-coverage.test.ts",
           "src/components/data/document-library/document-library-cursor-input.test.ts",
           "src/components/data/document-library/document-library-cursor-lifecycle.test.ts",
           "src/components/data/document-library/document-library-cursor-source.test.ts",
@@ -20979,8 +20994,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -20990,8 +21005,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -21131,6 +21146,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -21218,6 +21234,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -22410,8 +22427,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -28923,6 +28940,7 @@
           "src/components/retrieval/graph/graph-source-controller-scale.test.ts",
           "src/components/retrieval/graph/graph-source-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-boundaries.property.test.ts",
+          "src/components/retrieval/graph/graph-spatial-coverage.test.ts",
           "src/components/retrieval/graph/graph-spatial-curvature-boundaries.test.ts",
           "src/components/retrieval/graph/graph-spatial-curvature.test.ts",
           "src/components/retrieval/graph/graph-spatial-engine-boundaries.test.ts",
@@ -30444,8 +30462,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -30455,8 +30473,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -30596,6 +30614,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -30683,6 +30702,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -30786,8 +30806,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -30797,8 +30817,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -30921,6 +30941,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -31008,6 +31029,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -32741,8 +32763,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -33450,6 +33472,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/utility/json-viewer/json-viewer-admission.test.ts",
+          "src/components/utility/json-viewer/json-viewer-coverage-backfill.test.ts",
           "src/components/utility/json-viewer/json-viewer-coverage.test.ts",
           "src/components/utility/json-viewer/json-viewer-layout.test.ts",
           "src/components/utility/json-viewer/json-viewer-limits.test.ts",
@@ -34898,8 +34921,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -34909,8 +34932,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -35050,6 +35073,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -35137,6 +35161,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -35358,8 +35383,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -35369,8 +35394,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -35505,6 +35530,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -35592,6 +35618,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -36406,6 +36433,7 @@
           "src/components/media/map/map-anchor-avoid.property.test.ts",
           "src/components/media/map/map-anchor-avoid.test.ts",
           "src/components/media/map/map-anchor-component.test.ts",
+          "src/components/media/map/map-anchor-controller-coverage.test.ts",
           "src/components/media/map/map-anchor-direction.test.ts",
           "src/components/media/map/map-anchor-options.test.ts",
           "src/components/media/map/map-anchors-component.test.ts",
@@ -36444,6 +36472,7 @@
           "src/components/media/map/map-controls-component.test.ts",
           "src/components/media/map/map-controls-lifecycle.test.ts",
           "src/components/media/map/map-controls-readiness.test.ts",
+          "src/components/media/map/map-coverage-backfill.test.ts",
           "src/components/media/map/map-coverage-boundaries.test.ts",
           "src/components/media/map/map-cursor.test.ts",
           "src/components/media/map/map-data-layer-boundaries.test.ts",
@@ -36580,6 +36609,7 @@
           "src/components/media/map/map-scene-position-registry.test.ts",
           "src/components/media/map/map-scene-render-allocation.test.ts",
           "src/components/media/map/map-scene-render-component.test.ts",
+          "src/components/media/map/map-scene-render-coverage.test.ts",
           "src/components/media/map/map-scene-render-input.property.test.ts",
           "src/components/media/map/map-scene-render-input.test.ts",
           "src/components/media/map/map-scene-render-lifecycle.test.ts",
@@ -36789,6 +36819,7 @@
           "src/components/media/map/map-anchor-avoid.property.test.ts",
           "src/components/media/map/map-anchor-avoid.test.ts",
           "src/components/media/map/map-anchor-component.test.ts",
+          "src/components/media/map/map-anchor-controller-coverage.test.ts",
           "src/components/media/map/map-anchor-direction.test.ts",
           "src/components/media/map/map-anchor-options.test.ts",
           "src/components/media/map/map-anchors-component.test.ts",
@@ -36827,6 +36858,7 @@
           "src/components/media/map/map-controls-component.test.ts",
           "src/components/media/map/map-controls-lifecycle.test.ts",
           "src/components/media/map/map-controls-readiness.test.ts",
+          "src/components/media/map/map-coverage-backfill.test.ts",
           "src/components/media/map/map-coverage-boundaries.test.ts",
           "src/components/media/map/map-cursor.test.ts",
           "src/components/media/map/map-data-layer-boundaries.test.ts",
@@ -36963,6 +36995,7 @@
           "src/components/media/map/map-scene-position-registry.test.ts",
           "src/components/media/map/map-scene-render-allocation.test.ts",
           "src/components/media/map/map-scene-render-component.test.ts",
+          "src/components/media/map/map-scene-render-coverage.test.ts",
           "src/components/media/map/map-scene-render-input.property.test.ts",
           "src/components/media/map/map-scene-render-input.test.ts",
           "src/components/media/map/map-scene-render-lifecycle.test.ts",
@@ -41013,8 +41046,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/multi-split/multi-split-coverage.test.ts",
-              "test": "leaves divider keys and drags inert while disabled, and resizes again once enabled",
+              "file": "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
+              "test": "redistributes freed percent from maxPercent clamps, collapses/expands panels with constraints, handles Home/End keys, and ignores mismatched drag pointers",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -41041,8 +41074,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/multi-split/multi-split.test.ts",
-              "test": "removes only the floating pane's adjacent divider track in either orientation and collapse direction",
+              "file": "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
+              "test": "exercises floating overlay geometry sync, retargeting collapse panel while open, unexpected native modal close, and floating collapsed pane sizing",
               "kind": "320px allocation test signal"
             }
           ]
@@ -41147,6 +41180,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/multi-split/multi-split-collapse-api.test.ts",
+          "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
           "src/components/layout/multi-split/multi-split-coverage.test.ts",
           "src/components/layout/multi-split/multi-split-hydration-count.test.ts",
           "src/components/layout/multi-split/multi-split-initialization-boundaries.test.ts",
@@ -41401,8 +41435,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -41783,6 +41817,7 @@
           "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-allocation.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-auto.test.ts",
+          "src/components/layout/navigation-menu/navigation-menu-coverage.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-hover-edges.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-interactions.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-observer.test.ts",
@@ -42889,8 +42924,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -43600,6 +43635,7 @@
           "src/components/forms/combobox/combobox-catalog.test.ts",
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
+          "src/components/forms/combobox/combobox-coverage.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
@@ -45044,6 +45080,7 @@
         "tests": [
           "src/components/viewers/pdf-viewer/pdf-loader.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-accessible-text.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-coverage.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",
@@ -45849,8 +45886,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -45860,8 +45897,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -46009,6 +46046,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -46096,6 +46134,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -46204,8 +46243,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -46215,8 +46254,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -46356,6 +46395,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -46443,6 +46483,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -49097,8 +49138,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -49108,8 +49149,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -49249,6 +49290,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -49336,6 +49378,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -51146,8 +51189,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -53320,8 +53363,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/retrieval-search/retrieval-search.test.ts",
-              "test": "reports typing and clearing as lr-input with the query already updated, and keeps every other field event inside",
+              "file": "src/components/retrieval/retrieval-search/retrieval-search-coverage.test.ts",
+              "test": "ignores submit and Enter attempts while disconnected",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -53448,6 +53491,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/retrieval-search/retrieval-search-coverage.test.ts",
           "src/components/retrieval/retrieval-search/retrieval-search-size.test.ts",
           "src/components/retrieval/retrieval-search/retrieval-search.test.ts"
         ],
@@ -54073,8 +54117,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "rebinds its visibility observer, motion query, and style reads to its adopted document",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -54084,8 +54128,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot.test.ts",
-              "test": "can shrink to a 320px allocation with long chart content",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -54225,6 +54269,7 @@
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
           "src/components/charts/chart/chart-data-lifecycle.test.ts",
@@ -54312,6 +54357,7 @@
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+          "src/components/charts/chart/lite-chart-coverage-backfill.test.ts",
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
@@ -59054,7 +59100,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "keyboard",
-          "rtl",
           "narrowAllocation",
           "peerFailure",
           "security",
@@ -59100,9 +59145,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
+              "test": "pre-warms fenced languages while streaming under RTL and settles Shiki highlighting on completion",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "applicable",
@@ -59209,7 +59259,6 @@
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -59243,7 +59292,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "keyboard",
-          "rtl",
           "narrowAllocation",
           "visual",
           "peerFailure",
@@ -59296,9 +59344,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
+              "test": "pre-warms fenced languages while streaming under RTL and settles Shiki highlighting on completion",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "applicable",
@@ -59394,7 +59447,6 @@
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -59608,9 +59660,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
           "reducedMotion",
-          "narrowAllocation",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -59656,9 +59706,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/subagent-panel/subagent-panel-contracts.test.ts",
+              "test": "keeps compact depth-12 status labels untruncated and drops stacked side borders in LTR and RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "applicable",
@@ -59668,9 +59723,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/subagent-panel/subagent-panel-contracts.test.ts",
+              "test": "keeps compact depth-12 status labels untruncated and drops stacked side borders in LTR and RTL",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -59757,9 +59817,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -61869,6 +61927,7 @@
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
           "src/components/data/table/table-cell-tokens.test.ts",
+          "src/components/data/table/table-coverage.test.ts",
           "src/components/data/table/table-dynamic-columns.test.ts",
           "src/components/data/table/table-editing.test.ts",
           "src/components/data/table/table-expansion.test.ts",
@@ -63627,8 +63686,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-keypad.test.ts",
-              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "aligns Latin text to the inline-start edge under an inherited RTL ancestor while honoring explicit dir=\"auto\"",
               "kind": "320px allocation test signal"
             }
           ]
@@ -68628,8 +68687,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-declarative.test.ts",
-              "test": "survives keyboard navigation over slotted tree-items that carry no item",
+              "file": "src/components/data/tree/tree-coverage.test.ts",
+              "test": "exercises declarative duplicate IDs, disabled selection guard, inert mutations, collapseAll focus fallback, and keyboard edges",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -68639,8 +68698,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-item.test.ts",
-              "test": "isolates the label so leading and trailing punctuation keep their sides under RTL",
+              "file": "src/components/data/tree/tree-coverage.test.ts",
+              "test": "cancels in-flight DOM sync when switching to treeSource and renders RTL multi-select hierarchySourceView with badges",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68661,8 +68720,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-pointer-edges.test.ts",
-              "test": "scrolls the nearest viewport at a stationary edge and follows the row that moves under the pointer",
+              "file": "src/components/data/tree/tree-item.test.ts",
+              "test": "isolates the label so leading and trailing punctuation keep their sides under RTL",
               "kind": "320px allocation test signal"
             }
           ]
@@ -68763,6 +68822,7 @@
           "src/components/data/tree/tree-badges.test.ts",
           "src/components/data/tree/tree-blank-labels.test.ts",
           "src/components/data/tree/tree-bulk-motion.test.ts",
+          "src/components/data/tree/tree-coverage.test.ts",
           "src/components/data/tree/tree-data-expansion.test.ts",
           "src/components/data/tree/tree-declarative.test.ts",
           "src/components/data/tree/tree-dirty-root-cost.test.ts",
@@ -68873,8 +68933,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-declarative.test.ts",
-              "test": "survives keyboard navigation over slotted tree-items that carry no item",
+              "file": "src/components/data/tree/tree-coverage.test.ts",
+              "test": "exercises declarative duplicate IDs, disabled selection guard, inert mutations, collapseAll focus fallback, and keyboard edges",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -68884,8 +68944,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-item.test.ts",
-              "test": "isolates the label so leading and trailing punctuation keep their sides under RTL",
+              "file": "src/components/data/tree/tree-coverage.test.ts",
+              "test": "cancels in-flight DOM sync when switching to treeSource and renders RTL multi-select hierarchySourceView with badges",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68906,8 +68966,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-pointer-edges.test.ts",
-              "test": "scrolls the nearest viewport at a stationary edge and follows the row that moves under the pointer",
+              "file": "src/components/data/tree/tree-item.test.ts",
+              "test": "isolates the label so leading and trailing punctuation keep their sides under RTL",
               "kind": "320px allocation test signal"
             }
           ]
@@ -69019,6 +69079,7 @@
           "src/components/data/tree/tree-badges.test.ts",
           "src/components/data/tree/tree-blank-labels.test.ts",
           "src/components/data/tree/tree-bulk-motion.test.ts",
+          "src/components/data/tree/tree-coverage.test.ts",
           "src/components/data/tree/tree-data-expansion.test.ts",
           "src/components/data/tree/tree-declarative.test.ts",
           "src/components/data/tree/tree-dirty-root-cost.test.ts",
@@ -70287,8 +70348,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/virtual-list/virtual-list-remediation.test.ts",
-              "test": "keeps the focused ${projection} row mounted outside the window until focus leaves it",
+              "file": "src/components/layout/virtual-list/virtual-list-coverage.test.ts",
+              "test": "keeps a pinned row mounted when focus moves between controls inside it and deduplicates composition scroll targets",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -71671,6 +71732,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/xml-viewer/xml-viewer-coverage.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-fetch-abort-ownership.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-limits.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-load-lifecycle.test.ts",

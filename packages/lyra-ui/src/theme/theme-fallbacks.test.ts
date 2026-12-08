@@ -1,20 +1,47 @@
 import { expect } from '@open-wc/testing';
-import { getLyraStyleFallbacks, resetLyraStyle, retryLyraStyle, setLyraStyle } from './theme.js';
+import {
+  defineLyraLook,
+  getLyraStyle,
+  getLyraStyleFallbacks,
+  resetLyraStyle,
+  retryLyraStyle,
+  selectLyraLookChange,
+  selectLyraStyle,
+  setLyraStyle,
+  startLyraStyle,
+} from './theme.js';
 
 const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
 type Slot = Record<symbol, unknown>;
 
-function install(failed: [string, string][], loaded: boolean) {
-  const loader = {
-    failed: '',
+function install(
+  failed: [string, string][],
+  loaded: boolean,
+  options: { failedLook?: string; lookFallback?: 'lyra' | 'shadcn'; withEnsureField?: boolean; ensureLook?: (look: string) => Promise<boolean> | undefined } = {},
+) {
+  const loader: Record<string, unknown> & {
+    failed: string;
+    pending: string;
+    failedFields: Map<string, string>;
+    calls: string[];
+    lookFallback?: 'lyra' | 'shadcn';
+  } = {
+    failed: options.failedLook ?? '',
     pending: '',
     failedFields: new Map(failed),
     calls: [] as string[],
-    ensure() { return undefined; },
-    ensureField(field: string, value: string) {
-      loader.calls.push(`${field}:${value}`);
-      return Promise.resolve(loaded);
+    ...(options.lookFallback ? { lookFallback: options.lookFallback } : {}),
+    ensure(look: string) {
+      return options.ensureLook ? options.ensureLook(look) : undefined;
     },
+    ...(options.withEnsureField === false
+      ? {}
+      : {
+          ensureField(field: string, value: string) {
+            loader.calls.push(`${field}:${value}`);
+            return Promise.resolve(loaded);
+          },
+        }),
   };
   (document as unknown as Slot)[loaderKey] = loader;
   return loader;
@@ -24,7 +51,7 @@ describe('startup style fallbacks', () => {
   let previousSheets: CSSStyleSheet[];
   before(async () => {
     previousSheets = document.adoptedStyleSheets;
-    const sheets = await Promise.all(['theme.css', 'density.css', 'accents.css', 'surfaces/glass.css'].map(async (path) => {
+    const sheets = await Promise.all(['theme.css', 'density.css', 'accents.css', 'looks/shadcn.css', 'surfaces/glass.css'].map(async (path) => {
       const response = await fetch(new URL(`../${path}`, import.meta.url));
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(await response.text());
@@ -84,5 +111,74 @@ describe('startup style fallbacks', () => {
     } finally {
       window.removeEventListener('lr-style-fallback', listener as EventListener);
     }
+  });
+
+  it('reports and paints safe fallbacks across look, surface, density, and accent axes', async () => {
+    setLyraStyle({ look: 'lyra', surface: 'glass', density: 'compact', accent: 'emerald' });
+    const loader = install(
+      [['look', 'lyra'], ['surface', 'glass'], ['density', 'compact'], ['accent', 'emerald']],
+      true,
+      { failedLook: 'lyra', lookFallback: 'shadcn' },
+    );
+    startLyraStyle();
+    expect(document.documentElement.getAttribute('data-lr-look')).to.equal('shadcn');
+    expect(document.documentElement.getAttribute('data-lr-surface')).to.equal('solid');
+    expect(document.documentElement.getAttribute('data-lr-density')).to.equal('comfortable');
+    expect(document.documentElement.getAttribute('data-lr-accent')).to.equal('none');
+
+    expect(getLyraStyleFallbacks().map(f => [f.axis, f.requested, f.applied])).to.deep.equal([
+      ['look', 'lyra', 'shadcn'],
+      ['surface', 'glass', 'solid'],
+      ['density', 'compact', 'comfortable'],
+      ['accent', 'emerald', null],
+    ]);
+
+    // Without an explicit lookFallback, fallbackApplied defaults to DEFAULT_STYLE.look ('shadcn').
+    delete loader.lookFallback;
+    expect(getLyraStyleFallbacks().find(f => f.axis === 'look')?.applied).to.equal('shadcn');
+
+    // Retrying only the 'look' axis clears loader.failed and leaves the remaining axes failed.
+    const afterLookRetry = await retryLyraStyle('look');
+    expect(loader.failed).to.equal('');
+    expect(afterLookRetry.map(f => f.axis)).to.deep.equal(['surface', 'density', 'accent']);
+
+    // A runtime token look does not report a stylesheet look fallback.
+    const runtimeLook = defineLyraLook({ id: 'custom-runtime', tokens: { '--lr-theme-color-text-normal': '#111111' } });
+    setLyraStyle({ look: runtimeLook });
+    install([['look', 'custom-runtime']], true);
+    expect(getLyraStyleFallbacks()).to.deep.equal([]);
+
+    // Without ensureField, retryLyraStyle returns the current fallbacks without failing.
+    setLyraStyle({ surface: 'glass' });
+    install([['surface', 'glass']], true, { withEnsureField: false });
+    expect((await retryLyraStyle()).map(f => f.axis)).to.deep.equal(['surface']);
+  });
+
+  it('handles superseded selectLyraStyle races and already-active vs retry selectLyraLookChange calls', async () => {
+    setLyraStyle({ look: 'shadcn' });
+    // Already active look with no failure returns null synchronously.
+    expect(selectLyraLookChange('shadcn')).to.equal(null);
+
+    let release!: (loaded: boolean) => void;
+    install([], true, {
+      failedLook: 'shadcn',
+      ensureLook: () => new Promise<boolean>((resolve) => { release = resolve; }),
+    });
+    const retryPromise = selectLyraLookChange('shadcn');
+    expect(retryPromise).to.be.instanceOf(Promise);
+    release(true);
+    const retried = await retryPromise;
+    expect(retried?.changed).to.deep.equal(['look']);
+
+    // Superseding an in-flight selectLyraStyle returns the latest getLyraStyle() snapshot.
+    let releaseField!: (loaded: boolean) => void;
+    const loader = install([], true);
+    loader['ensureField'] = () => new Promise<boolean>((resolve) => { releaseField = resolve; });
+    const pending = selectLyraStyle({ density: 'compact' });
+    setLyraStyle({ density: 'touch' });
+    releaseField(true);
+    const result = await pending;
+    expect(result.density).to.equal('touch');
+    expect(getLyraStyle().density).to.equal('touch');
   });
 });

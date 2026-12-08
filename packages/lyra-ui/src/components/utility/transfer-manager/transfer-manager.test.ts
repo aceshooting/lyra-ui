@@ -374,4 +374,23 @@ describe('lr-transfer-manager', () => {
     await el.updateComplete;
     expect(disclosure().textContent?.includes('%')).to.equal(true);
   });
+
+  it('keeps bdi filenames and error details aligned to the RTL inline-start edge', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 560px">
+        <lr-transfer-manager .transfers=${[
+          { id: 'err', name: 'Trip notes.pdf', status: 'error', detail: 'The connection closed.', bytesDone: 0, bytesTotal: 740 },
+        ]}></lr-transfer-manager>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-transfer-manager') as LyraTransferManager;
+    await el.updateComplete;
+    for (const partName of ['name', 'detail'] as const) {
+      const node = byPart(el.shadowRoot!, partName);
+      expect(getComputedStyle(node).textAlign, partName).to.equal('right');
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      expect(node.getBoundingClientRect().right - range.getBoundingClientRect().right, partName).to.be.at.most(4);
+    }
+  });
 });

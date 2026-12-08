@@ -4,6 +4,7 @@ import { modelEngineEnvironment, modelEngineLoader } from './model-viewer-loader
 import type { LyraModelViewer } from './model-viewer.class.js';
 import { AnnouncementSinkController, type AnnouncementPoliteness } from '../../../internal/announcer.js';
 import type { Engine3dHost, Engine3dInstance } from '../../../internal/engine-3d-loader.js';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 
 const source = 'data:text/plain,v%200%200%200%0Av%201%200%200%0Av%200%201%200%0Af%201%202%203';
 const camera = () => ({ yaw: 0, pitch: 0, distance: 10, target: { x: 0, y: 0, z: 0 } });
@@ -185,11 +186,14 @@ it('disposes a late concurrent engine after disconnect and surfaces a rejected c
   });
   await waitUntil(() => disposals === 1);
 
-  modelEngineLoader.override(() => Promise.reject(new Error('engine init failed')));
-  const failing = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
-  let failed = 0;
-  failing.addEventListener('lr-render-error', () => { failed++; });
-  failing.src = 'data:text/plain,v%200%200%200';
-  await waitUntil(() => failed === 1);
-  expect(failing.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+  const warnings = await captureDevWarnings(async () => {
+    modelEngineLoader.override(() => Promise.reject(new Error('engine init failed')));
+    const failing = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
+    let failed = 0;
+    failing.addEventListener('lr-render-error', () => { failed++; });
+    failing.src = 'data:text/plain,v%200%200%200';
+    await waitUntil(() => failed === 1);
+    expect(failing.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+  });
+  expect(warnings.some((message) => message.includes('@aceshooting/lyra-3d/model'))).to.equal(true);
 });

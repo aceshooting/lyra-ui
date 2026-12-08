@@ -3343,12 +3343,16 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       const axis = entry.axis === 'x' ? 'x' : 'y';
       const color = this.annotationColor(entry.tone, rawTokens);
       // Drawn on the canvas like a tick, so isolated the same way (see chart-bidi.ts).
+      // Explicit `textAlign: 'center'` overrides BoxAnnotation's `'start'` default, whose
+      // `calculateTextAlignment` uses the box's left edge while RTL canvas `textAlign: 'start'`
+      // paints leftward from that point and clips the label off the plot's left edge.
       const label = entry.label
         ? {
             content: isolateCanvasText(entry.label, direction),
             display: true,
             color: ink,
             backgroundColor: 'transparent',
+            textAlign: 'center',
             textStrokeColor: surface,
             textStrokeWidth: 3,
           }
@@ -3365,17 +3369,22 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         return;
       }
       // A band is bounded on its own axis only, so it spans the full extent of the other one.
+      // Draw the box beneath datasets so marks stay crisp (and keep the label above datasets).
+      // In forced-colors mode translucent fills collapse to opaque system ink, so render a
+      // transparent dashed outline in CanvasText instead of hiding plotted series underneath.
       const bounds =
         axis === 'y'
           ? { yMin: entry.from, yMax: entry.to }
           : { xMin: entry.from, xMax: entry.to };
       entries[`lr-annotation-${index}`] = {
         type: 'box',
+        drawTime: 'beforeDatasetsDraw',
         ...bounds,
-        backgroundColor: this.canvasTokens.translucent(color),
-        borderColor: color,
-        borderWidth: 0,
-        ...(label ? { label } : {}),
+        backgroundColor: forcedColors ? 'transparent' : this.canvasTokens.translucent(color),
+        borderColor: forcedColors ? ink : color,
+        borderWidth: forcedColors ? 2 : 0,
+        ...(forcedColors ? { borderDash: [4, 4] } : {}),
+        ...(label ? { label: { ...label, drawTime: 'afterDatasetsDraw' } } : {}),
       };
     });
     return entries;
@@ -3670,6 +3679,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
     if (effectiveType === 'radar' || effectiveType === 'polarArea') {
       const explicitPointLabelFontSize = this.explicitTickFontSize();
+      const showLabelBackdrop = effectiveType === 'polarArea';
+      const backdropColor = showLabelBackdrop
+        ? chartStyle.forcedColors
+          ? this.canvasTokens.resolve('Canvas', FALLBACK_TOOLTIP_BG)
+          : this.canvasTokens.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG)
+        : undefined;
       return {
         r: {
           ...this.tickLabelIsolation(direction),
@@ -3681,7 +3696,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           // polarArea wedge or radar fill paints over the ring labels sitting inside the plot
           // area (unlike a cartesian axis, whose tick labels sit outside the chart area and are
           // never at risk of being covered by data regardless of draw order).
-          ticks: { ...this.tickOptions(theme, 'value', 'r'), showLabelBackdrop: false, z: 1 },
+          // Polar-area charts fill solid wedges behind the radial scale, so paint a surface-colored
+          // backdrop behind their ticks for contrast; keep radar backdrops off so radial ticks never
+          // paint over plotted vertex markers sitting on the axis line.
+          ticks: {
+            ...this.tickOptions(theme, 'value', 'r'),
+            showLabelBackdrop,
+            ...(showLabelBackdrop ? { backdropColor, backdropPadding: 2 } : {}),
+            z: 1,
+          },
           grid: {
             color: theme.grid,
             display: this.gridAxisVisible('y'),

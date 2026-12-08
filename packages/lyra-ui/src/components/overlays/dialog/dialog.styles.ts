@@ -150,6 +150,11 @@ export const styles = css`
        of its edges are flush with the viewport. */
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
     overflow: auto;
+    /* Programmatic fallback target (tabindex="-1") when the body holds no focusable control,
+       matching lr-lightbox's panel and lr-page's main landmark: moved focus is announced for
+       assistive technology without painting a UA focus outline around the modal frame. Scrollable
+       bodies keep their own [part="body"]:focus-visible ring below. */
+    outline: none;
   }
   [part="header"] {
     display: flex;

@@ -1,4 +1,5 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import jsGrammar from 'shiki/langs/javascript.mjs';
 import '../../lr-streaming-text.js';
 import '../../lr-streaming-text-core.js';
 import type { ShikiLanguageLoader, ShikiLanguageSource } from '../code-block/shiki-types.js';
@@ -44,3 +45,35 @@ for (const tag of ['lr-streaming-text', 'lr-streaming-text-core'] as const) {
     } finally { el.remove(); }
   });
 }
+
+it('pre-warms fenced languages while streaming under RTL and settles Shiki highlighting on completion', async () => {
+  let loaderCalls = 0;
+  const wrapper = await fixture<HTMLElement>(html`
+    <div dir="rtl">
+      <lr-streaming-text content-mode="markdown" streaming></lr-streaming-text>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-streaming-text')!;
+  el.languageLoaders = {
+    js: async () => {
+      loaderCalls += 1;
+      return jsGrammar;
+    },
+  };
+  el.content = 'مقدمة.\n\n```js\nconst answer = compute(42);\n```';
+  await el.updateComplete;
+  const md = el.shadowRoot!.querySelector('lr-markdown')!;
+  await waitUntil(() => loaderCalls === 1, 'fence language was not warmed during streaming', { timeout: 5000 });
+  expect(md.shadowRoot!.querySelector('[part="code-block"] span') === null).to.equal(true);
+
+  el.content = 'مقدمة.\n\n```js\nconst answer = compute(42);\n```\n\nخاتمة.';
+  el.streaming = false;
+  await el.updateComplete;
+  await waitUntil(
+    () => md.shadowRoot!.querySelector('pre[part~="code-block"].shiki span') !== null,
+    'RTL streamed fenced block did not settle Shiki highlighting',
+    { timeout: 5000 },
+  );
+  const pre = md.shadowRoot!.querySelector<HTMLElement>('pre[part~="code-block"]')!;
+  expect(getComputedStyle(pre).direction).to.equal('ltr');
+});

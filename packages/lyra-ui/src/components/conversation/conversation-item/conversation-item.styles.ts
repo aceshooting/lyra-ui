@@ -192,6 +192,12 @@ export const styles = css`
   [part='excerpt'][hidden] {
     display: none;
   }
+  :host(:dir(ltr)) :is([part='label'], [part='excerpt']) {
+    text-align: left;
+  }
+  :host(:dir(rtl)) :is([part='label'], [part='excerpt']) {
+    text-align: right;
+  }
 
   [part='timestamp'] {
     flex: 0 0 auto;

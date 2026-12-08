@@ -1,4 +1,4 @@
-import { expect, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { dataGrid } from '../../../../test/data-grid.js';
@@ -206,4 +206,257 @@ it('keeps an expanded parent group usable after its nested grouping column is re
   expect(groups().map(group => group.getAttribute('aria-expanded'))).to.deep.equal(['true']);
   const names = [...root.querySelectorAll('[data-column-id="name"][role="gridcell"]')].map(cell => cell.textContent?.trim());
   expect(names).to.deep.equal(['Ada', 'Lin']);
+});
+
+describe('lr-data-grid coverage backfill', () => {
+  it('handles selectionMode edge values, sizeColumnsToFit with maxWidth/flex:0, and hostile setState proxies', async () => {
+    const rows: Row[] = [
+      { id: 1, name: 'Ada' },
+      { id: 2, name: 'Lin' },
+    ];
+    const columns: DataGridColumn<Row>[] = [
+      { id: 'fixedMax', field: 'name', label: 'FixedMax', flex: 0, maxWidth: 140 },
+      { id: 'fixedMin', field: 'name', label: 'FixedMin', flex: 0, minWidth: 90 },
+      { id: 'zeroWidth', field: 'name', label: 'ZeroW', width: 0, flex: 1 },
+      { id: 'flexCol', field: 'name', label: 'Flex', flex: 2, maxWidth: 260 },
+    ];
+    const grid = await dataGrid<Row>(html`
+      <lr-data-grid label="Fit" style="inline-size:640px;block-size:240px"
+        .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    await settle(grid);
+
+    grid.selectionMode = '' as unknown as 'multiple';
+    expect(grid.selectionMode).to.equal('multiple');
+    grid.selectionMode = 'invalid' as unknown as 'none';
+    expect(grid.selectionMode).to.equal('none');
+
+    grid.sizeColumnsToFit();
+    await grid.updateComplete;
+    expect(grid.getState().widths?.['flexCol']).to.be.greaterThan(0);
+
+    // Hostile widths proxy whose reflection throws during setState -> caught cleanly.
+    const hostileWidths = new Proxy({} as Record<string, number>, {
+      ownKeys() { throw new Error('hostile ownKeys'); },
+    });
+    grid.setState({ widths: hostileWidths });
+    expect(grid.getState().widths).to.be.an('object');
+  });
+
+  it('handles pointer resize supersession, revocation, unmoved cancel, and keyboard resize boundaries', async () => {
+    const rows: Row[] = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Lin' }];
+    const columns: DataGridColumn<Row>[] = [
+      { id: 'name', field: 'name', label: 'Name', minWidth: 80, maxWidth: 200, width: 80 },
+      { id: 'id', field: 'id', label: 'ID', minWidth: 60, maxWidth: 180 },
+    ];
+    const grid = await dataGrid<Row>(html`
+      <lr-data-grid label="Resize" resizable style="inline-size:500px;block-size:220px"
+        .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    await settle(grid);
+
+    const handle = grid.shadowRoot!.querySelector<HTMLElement>('[data-column-id="name"] [part="resize-handle"]')!;
+    // Unmoved pointercancel exits cleanly without restoring or emitting.
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, clientX: 100 }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }));
+
+    // Pointer drag superseded by listener setting widths inside lr-column-resize-request.
+    let resizeFinishedCount = 0;
+    grid.addEventListener('lr-column-resize', (e: Event) => {
+      if ((e as CustomEvent<{ finished: boolean }>).detail.finished) resizeFinishedCount += 1;
+    });
+    const supersede = () => { grid.setState({ widths: { name: 155 } }); };
+    grid.addEventListener('lr-column-resize-request', supersede, { once: true });
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 2, clientX: 100 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, clientX: 140 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: 140 }));
+    expect(grid.getState().widths?.['name']).to.equal(155);
+    expect(resizeFinishedCount).to.equal(0);
+
+    // Pointer drag where listener revokes resizable during request.
+    grid.addEventListener('lr-column-resize-request', () => { grid.resizable = false; }, { once: true });
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 3, clientX: 100 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientX: 130 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientX: 130 }));
+    expect(grid.resizable).to.equal(false);
+
+    // Re-enable resizable: keyboard resize already at minWidth returns without emitting; listener superseding keyboard resize aborts commit.
+    grid.resizable = true;
+    grid.setState({ widths: { name: 80 } });
+    await grid.updateComplete;
+    const handle2 = grid.shadowRoot!.querySelector<HTMLElement>('[data-column-id="name"] [part="resize-handle"]')!;
+    handle2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    expect(grid.getState().widths?.['name']).to.equal(80);
+
+    grid.addEventListener('lr-column-resize-request', () => { grid.setState({ widths: { name: 111 } }); }, { once: true });
+    handle2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(grid.getState().widths?.['name']).to.equal(111);
+  });
+
+  it('walks past sibling tree children on ArrowLeft disclosure, handles stale Shift-select anchor, and ignores scrollToIndex into collapsed groups', async () => {
+    interface TreeRow { id: number; name: string; team: string; children?: TreeRow[] }
+    const childA: TreeRow = { id: 11, name: 'Child A', team: 'T' };
+    const childB: TreeRow = { id: 12, name: 'Child B', team: 'T' };
+    const root1: TreeRow = { id: 1, name: 'Root 1', team: 'T', children: [childA, childB] };
+    const root2: TreeRow = { id: 2, name: 'Root 2', team: 'T' };
+    const grid = await dataGrid<TreeRow>(html`
+      <lr-data-grid label="Tree" row-key="id" selectable="multiple" style="block-size:260px"
+        .columns=${[{ field: 'name', label: 'Name' }]}
+        .data=${[root1, root2]}
+        .childRows=${(row: TreeRow) => row.children ?? []}
+        .expandedRowKeys=${[1]}></lr-data-grid>
+    `);
+    await settle(grid);
+
+    // Focus Child B (rowPosition 2, preceded by sibling Child A at depth 1) and press ArrowLeft -> jumps to Root 1 (rowPosition 0).
+    const childBCell = grid.shadowRoot!.querySelector<HTMLElement>('[data-row-position="2"][data-column-position="0"]')!;
+    await focusByKeyboard(childBCell);
+    await sendKeys({ press: 'ArrowLeft' });
+    await grid.updateComplete;
+    const activeAfterLeft = grid.shadowRoot!.activeElement as HTMLElement | null;
+    expect(activeAfterLeft?.dataset['rowPosition']).to.equal('0');
+
+    // Select Root 1, then collapse/filter it out so lastSelectedKey is absent, then Shift+click Root 2.
+    const root1Checkbox = grid.shadowRoot!.querySelector<HTMLInputElement>('[data-visible-index="0"] input[type="checkbox"]')!;
+    root1Checkbox.click();
+    await grid.updateComplete;
+    grid.searchTerm = 'Root 2';
+    await grid.updateComplete;
+    const root2Checkbox = grid.shadowRoot!.querySelector<HTMLInputElement>('[data-visible-index="0"] input[type="checkbox"]')!;
+    root2Checkbox.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await grid.updateComplete;
+    expect(grid.selectedRowKeys.includes(2)).to.equal(true);
+
+    // Collapsed group: scrollToIndex targets a row hidden inside the collapsed group (target < 0).
+    const grouped = await dataGrid<TreeRow>(html`
+      <lr-data-grid label="Grouped" row-key="id" group-by="team" style="block-size:240px"
+        .columns=${[{ field: 'name' }, { field: 'team' }]}
+        .data=${[root1, root2]}></lr-data-grid>
+    `);
+    await settle(grouped);
+    expect(() => grouped.scrollToIndex(0)).not.to.throw();
+
+    // groupMemberKey with a non-object row (rowIdentity returns undefined) falls back to 'unknown'.
+    const groupSeam = grouped as unknown as { groupMemberKey(rows: readonly TreeRow[]): string };
+    expect(groupSeam.groupMemberKey([null as unknown as TreeRow])).to.equal('unknown');
+  });
+
+  it('aligns transformed/sticky rows and guards measurement, observer, and offset edge cases', async () => {
+    const rows: Row[] = Array.from({ length: 80 }, (_, id) => ({ id, name: `Row ${id}` }));
+    const grid = await dataGrid<Row>(html`
+      <lr-data-grid label="Measure" row-key="id" style="inline-size:360px;block-size:200px"
+        .columns=${[{ field: 'name', label: 'Name' }]} .data=${rows}></lr-data-grid>
+    `);
+    await settle(grid);
+
+    // Transform a rendered row so renderedRowAlignmentDelta takes the visuallyTransformed branch.
+    const rowEl = grid.shadowRoot!.querySelector<HTMLElement>('[part~="row"][data-visible-index="2"]')!;
+    rowEl.style.transform = 'translateY(1px)';
+    grid.scrollToIndex(2, { align: 'start' });
+    await settle(grid);
+    rowEl.style.transform = '';
+
+    // Exercise private measurement, observer, paging, cell event, and helper guard arms.
+    const seam = grid as unknown as {
+      applyPageChange(value: number | Event): void;
+      recordMeasuredBodyWidth(width: unknown): boolean;
+      syncMeasuredBodyWidth(): void;
+      resetRowMeasurementObserver(): void;
+      syncRowMeasurementObserver(): void;
+      updateOffsetHeight(key: string, height: number): void;
+      measuredItemOffsetsDirty: boolean;
+      measuredItemHeights: Map<string, number>;
+      displayItemHeight(index: number, items: readonly unknown[]): number;
+      displayItemIndexAtOffset(offset: number, items: readonly unknown[]): number;
+      measurementAnchorAtOffset(scrollTop: number, items: readonly unknown[]): unknown;
+      renderedStartPrecisionDelta(target: HTMLElement, body: HTMLElement): number;
+      renderedRowAlignmentDelta(target: HTMLElement, body: HTMLElement, align: 'start' | 'center' | 'end' | 'nearest'): number;
+      computeTopLevelGroupBuckets(rows: readonly Row[]): unknown[];
+      groupedDisplayItems(rows: readonly Row[], fields: readonly string[], depth: number, parent: string, map: ReadonlyMap<Row, number>): unknown[];
+      handleDisclosureKey(dir: number, rowPos: number): boolean;
+      filterPanelId(id: string): string;
+      onBodyCellEvent(event: Event): void;
+      measureCurrentItems(): void;
+      bodyElement?: HTMLElement;
+    };
+
+    // Event-based applyPageChange with input target and with null currentTarget.
+    const pageInput = document.createElement('input');
+    pageInput.value = '0';
+    seam.applyPageChange({ currentTarget: pageInput } as unknown as Event);
+    seam.applyPageChange({ currentTarget: null } as unknown as Event);
+
+    expect(seam.recordMeasuredBodyWidth(Number.NaN)).to.equal(false);
+    expect(seam.recordMeasuredBodyWidth(-10)).to.equal(false);
+
+    // Offset & anchor empty/out-of-bounds guards.
+    expect(seam.displayItemHeight(-1, [])).to.equal(0);
+    expect(seam.displayItemIndexAtOffset(0, [])).to.equal(-1);
+    expect(seam.measurementAnchorAtOffset(0, [])).to.equal(undefined);
+    expect(seam.computeTopLevelGroupBuckets(rows)).to.deep.equal([]);
+    expect(seam.groupedDisplayItems(rows, [], 0, 'root', new Map())).to.deep.equal([]);
+    expect(seam.handleDisclosureKey(1, 9999)).to.equal(false);
+    expect(seam.filterPanelId('missing-column')).to.equal('filter-panel-0');
+
+    // updateOffsetHeight when dirty and when key missing.
+    seam.measuredItemOffsetsDirty = true;
+    seam.updateOffsetHeight('row:number:0', 48);
+    seam.measuredItemOffsetsDirty = false;
+    seam.updateOffsetHeight('nonexistent-key', 48);
+    expect(seam.measuredItemOffsetsDirty).to.equal(true);
+
+    // resetRowMeasurementObserver while connected with cached measurements -> schedules update.
+    seam.measuredItemHeights.set('row:number:0', 60);
+    seam.resetRowMeasurementObserver();
+
+    // Change a row's data-virtual-item-key in place to exercise unobserve-before-reobserve + empty key skip.
+    const firstRow = grid.shadowRoot!.querySelector<HTMLElement>('[data-virtual-item-key]')!;
+    const savedKey = firstRow.dataset['virtualItemKey']!;
+    firstRow.dataset['virtualItemKey'] = 'renamed-key';
+    seam.syncRowMeasurementObserver();
+    firstRow.dataset['virtualItemKey'] = '';
+    seam.measureCurrentItems();
+    firstRow.dataset['virtualItemKey'] = savedKey;
+
+    // Body hidden (`display: none`) -> renderedStartPrecisionDelta sees NaN scaleY and returns 0.
+    const body = seam.bodyElement!;
+    body.style.display = 'none';
+    expect(seam.renderedStartPrecisionDelta(firstRow, body)).to.equal(0);
+    body.style.display = '';
+
+    // Stale cell event with out-of-range rowPosition / unknown column.
+    const fakeCell = document.createElement('div');
+    fakeCell.dataset['rowPosition'] = '9999';
+    fakeCell.dataset['columnPosition'] = '0';
+    fakeCell.dataset['columnId'] = 'missing';
+    body.append(fakeCell);
+    try {
+      const click = new MouseEvent('click', { bubbles: true, composed: true });
+      fakeCell.dispatchEvent(click);
+    } finally {
+      fakeCell.remove();
+    }
+
+    // Detached unmounted grid guards.
+    const unmounted = document.createElement('lr-data-grid') as unknown as typeof seam & HTMLElement;
+    unmounted.syncMeasuredBodyWidth();
+    expect(unmounted.isConnected).to.equal(false);
+
+    // Detached iframe realm: scheduleMeasurementSync and renderedStartPrecisionDelta without defaultView.
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe title="Grid realm" style="width:400px;height:240px"></iframe>`);
+    const doc = iframe.contentDocument!;
+    const frameGrid = document.createElement('lr-data-grid') as unknown as typeof grid;
+    frameGrid.label = 'Frame Grid';
+    frameGrid.columns = [{ field: 'name', label: 'Name' }];
+    frameGrid.data = rows.slice(0, 5);
+    doc.body.append(frameGrid);
+    await frameGrid.updateComplete;
+    const frameBody = frameGrid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const frameRow = frameGrid.shadowRoot!.querySelector<HTMLElement>('[part~="row"]')!;
+    iframe.remove();
+    const frameSeam = frameGrid as unknown as typeof seam & { scheduleMeasurementSync(): void };
+    frameSeam.scheduleMeasurementSync();
+    expect(frameSeam.renderedStartPrecisionDelta(frameRow, frameBody)).to.equal(0);
+    frameGrid.remove();
+  });
 });

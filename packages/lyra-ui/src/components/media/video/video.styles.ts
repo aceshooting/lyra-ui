@@ -211,6 +211,15 @@ export const styles = css`
     );
   }
 
+  /* Keep dir='auto' title overlays anchored to the host's inline-start corner in RTL. */
+  :host(:dir(ltr)) [part='video-title-overlay'] {
+    text-align: left;
+  }
+
+  :host(:dir(rtl)) [part='video-title-overlay'] {
+    text-align: right;
+  }
+
   [part='caption-overlay'] {
     inset-block-end: calc(var(--lr-icon-button-size) + var(--lr-space-l) + var(--lr-space-m));
     z-index: var(--lr-layer-content);
@@ -277,11 +286,25 @@ export const styles = css`
     align-items: center;
   }
 
+  /* Rate labels such as '1×' combine digits with a neutral multiplication sign; pinning the rate
+     control to LTR prevents RTL bidi from flipping '1×' to '×1' across all engines while keeping
+     the trailing chevron aligned with padding-inline-end. */
+  .select-control-rate {
+    direction: ltr;
+  }
+
   .select-control > select {
     appearance: none;
+    field-sizing: content;
     font: inherit;
     padding-inline-start: var(--lr-space-s);
     padding-inline-end: var(--lr-space-l);
+  }
+
+  /* Keep short rate values like '1×' tight beside the trailing chevron even when a browser does
+     not shrink the select with field-sizing or when the hit-target floor exceeds the text width. */
+  .select-control-rate > select {
+    text-align: end;
   }
 
   .select-control-icon {

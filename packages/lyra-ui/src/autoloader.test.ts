@@ -1407,8 +1407,12 @@ describe('autoloader', () => {
     expect(detachedDocument.defaultView).to.equal(null);
 
     try {
+      const host = detachedDocument.createElement('section');
+      const shadow = host.attachShadow({ mode: 'open' });
+      Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
+      detachedDocument.body.append(host);
       await start(detachedDocument);
-      detachedDocument.body.append(detachedDocument.createElement(tag));
+      shadow.append(detachedDocument.createElement(tag));
       await registry.whenDefined(tag);
       expect(loads).to.equal(1);
     } finally {
@@ -1782,5 +1786,163 @@ describe('autoloader integration failures', () => {
     expect(error).to.equal(failure);
     expect(typeof win.customElements.get('lr-badge')).to.equal('function');
     expect(companion.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
+  });
+
+  it('keeps only the first concurrent integration failure and skips integrations for scoped registries', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Scoped integration"></iframe>`);
+    const doc = frame.contentDocument!;
+    const win = doc.defaultView!;
+    const firstError = new Error('first integration failure');
+    const secondError = new Error('second integration failure');
+    let globalCalls = 0;
+    override('lr-card', async () => class extends win.HTMLElement {});
+    installAutoloaderIntegrations(
+      doc,
+      new Map([
+        ['lr-gen-view', async () => { throw firstError; }],
+        ['lr-doc-view', async () => { throw secondError; }],
+        ['lr-card', async () => { globalCalls += 1; }],
+      ]),
+    );
+    // Scoped shadow root owns a separate registry so global integrations do not apply there.
+    const scopedHost = doc.createElement('div');
+    const scopedShadow = scopedHost.attachShadow({ mode: 'open' });
+    const scopedRegistry = createScopedRegistry();
+    Object.defineProperty(scopedShadow, 'customElementRegistry', { configurable: true, value: scopedRegistry });
+    const scopedCard = doc.createElement('lr-card');
+    scopedShadow.append(scopedCard);
+    doc.body.append(scopedHost);
+    expect(await discover(scopedHost)).to.deep.equal(['lr-card']);
+    expect(globalCalls).to.equal(0);
+
+    // Pre-defined lr-card in the global registry still invokes its global integration; concurrent failures propagate the first.
+    win.customElements.define('lr-card', class extends win.HTMLElement {});
+    doc.body.append(doc.createElement('lr-card'), doc.createElement('lr-gen-view'), doc.createElement('lr-doc-view'));
+    let caught: unknown;
+    try {
+      await discover(doc, { maxConcurrency: 4 });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught === firstError || caught === secondError).to.equal(true);
+    expect(globalCalls).to.equal(1);
+    delete (scopedShadow as unknown as Record<string, unknown>)['customElementRegistry'];
+  });
+
+  it('degrades gracefully when CustomEvent or MutationObserver globals are unavailable on a detached document', async () => {
+    const detached = document.implementation.createHTMLDocument('autoloader-no-globals');
+    const registry = createScopedRegistry();
+    Object.defineProperty(detached, 'customElements', { configurable: true, value: registry });
+    override('lr-badge', async () => constructorForTag());
+    detached.body.append(detached.createElement('lr-badge'));
+
+    const customEventDesc = Object.getOwnPropertyDescriptor(globalThis, 'CustomEvent');
+    const observerDesc = Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver');
+    try {
+      if (customEventDesc?.configurable) {
+        Object.defineProperty(globalThis, 'CustomEvent', { value: undefined, configurable: true, writable: true });
+      }
+      if (observerDesc?.configurable) {
+        Object.defineProperty(globalThis, 'MutationObserver', { value: undefined, configurable: true, writable: true });
+      }
+      expect(await start(detached, { events: true })).to.deep.equal(['lr-badge']);
+    } finally {
+      stop();
+      if (customEventDesc?.configurable) Object.defineProperty(globalThis, 'CustomEvent', customEventDesc);
+      if (observerDesc?.configurable) Object.defineProperty(globalThis, 'MutationObserver', observerDesc);
+      delete (detached as unknown as Record<string, unknown>)['customElements'];
+    }
+  });
+
+  it('exits ancestry walks on cyclic parent chains, non-element shadow hosts, and empty native localNames', async () => {
+    const root = await fixture<HTMLElement>(html`<div><section></section></div>`);
+    const host = root.querySelector('section')!;
+    const shadow = host.attachShadow({ mode: 'open' });
+    const originalMutationObserver = window.MutationObserver;
+    let callback!: MutationCallback;
+    let observer!: MutationObserver;
+    class ControlledObserver implements MutationObserver {
+      constructor(next: MutationCallback) {
+        callback = next;
+        observer = this;
+      }
+      observe(): void {}
+      disconnect(): void {}
+      takeRecords(): MutationRecord[] {
+        return [];
+      }
+    }
+    window.MutationObserver = ControlledObserver;
+    const record = (target: Node, addedNodes: readonly Node[]): MutationRecord => ({
+      type: 'childList',
+      target,
+      addedNodes: addedNodes as unknown as NodeList,
+      removedNodes: [] as unknown as NodeList,
+      previousSibling: null,
+      nextSibling: null,
+      attributeName: null,
+      attributeNamespace: null,
+      oldValue: null,
+    });
+
+    try {
+      await start(root);
+
+      // ShadowRoot.prototype.host returning a non-element fails closed (returns null/undefined).
+      const hostDesc = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'host')!;
+      try {
+        Object.defineProperty(ShadowRoot.prototype, 'host', {
+          configurable: true,
+          get() {
+            return document.createTextNode('not-an-element');
+          },
+        });
+        resetNativeGetterCache();
+        callback([record(host, [shadow])], observer);
+      } finally {
+        Object.defineProperty(ShadowRoot.prototype, 'host', hostDesc);
+        resetNativeGetterCache();
+      }
+
+      // Cyclic native parentNode exits renderedDepthFromRoot without infinite recursion.
+      const cyclic = document.createElement('div');
+      root.append(cyclic);
+      const parentDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
+      try {
+        Object.defineProperty(Node.prototype, 'parentNode', {
+          configurable: true,
+          get(this: Node) {
+            return this === cyclic ? cyclic : parentDesc.get!.call(this);
+          },
+        });
+        resetNativeGetterCache();
+        callback([record(root, [cyclic])], observer);
+      } finally {
+        Object.defineProperty(Node.prototype, 'parentNode', parentDesc);
+        resetNativeGetterCache();
+      }
+
+      // An element whose native localName reads empty is skipped cleanly during prepareDiscoveryBatch.
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Empty localName"></iframe>`);
+      const frameDoc = frame.contentDocument!;
+      const frameWin = frameDoc.defaultView!;
+      const weird = frameDoc.createElement('div');
+      frameDoc.body.append(weird);
+      Object.defineProperty(frameWin.Element.prototype, 'localName', {
+        configurable: true,
+        get() {
+          return '';
+        },
+      });
+      resetNativeGetterCache();
+      try {
+        expect(await discover(frameDoc)).to.deep.equal([]);
+      } finally {
+        resetNativeGetterCache();
+      }
+    } finally {
+      stop();
+      window.MutationObserver = originalMutationObserver;
+    }
   });
 });

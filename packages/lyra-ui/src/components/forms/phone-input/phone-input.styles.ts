@@ -234,6 +234,17 @@ export const styles = css`
     outline: none;
   }
 
+  /* Keeps the calling code and national number together in left-to-right dialing order even when
+     the surrounding row mirrors under RTL, so the calling code stays beside the digits and never
+     jams against the country divider. */
+  .number-field {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-inline-size: 0;
+    direction: ltr;
+  }
+
   [part='calling-code'] {
     flex: 0 0 auto;
     padding-inline-start: var(--lr-space-s);

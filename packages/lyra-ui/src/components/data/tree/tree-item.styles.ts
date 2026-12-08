@@ -269,6 +269,14 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Keep plaintext-isolated labels anchored to the row's inline-start edge so RTL trees retain
+     indentation beside the disclosure chevron instead of pinning Latin labels to the left. */
+  :host(:dir(ltr)) [part='label'] {
+    text-align: left;
+  }
+  :host(:dir(rtl)) [part='label'] {
+    text-align: right;
+  }
   [part='icon'] {
     display: inline-flex;
     flex: 0 0 auto;

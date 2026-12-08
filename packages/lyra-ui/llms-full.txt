@@ -3415,6 +3415,25 @@ later-layer or unlayered rules still win:
 
 The same rule in a later layer, or unlayered, does not work: it reverts only to the reset's value.
 
+Tailwind v4 also declares `--spacing: 0.25rem` on `:root` (`@layer theme`), which inherits across
+shadow roots into the mirrored `--spacing` hook on `<lr-card>`, `<lr-dialog>`, `<lr-drawer>`,
+`<lr-details>`, `<lr-accordion-item>`, `<lr-divider>`, and `<lr-lightbox>`, collapsing their
+interior spacing to `0.25rem`. Inline Tailwind's spacing token directly after `@import "tailwindcss"`
+so Tailwind compiles spacing utilities without emitting `--spacing` on `:root`:
+
+```css
+@import "tailwindcss";
+@theme inline {
+  --spacing: 0.25rem;
+}
+@layer theme {
+  :root,
+  :host {
+    --spacing: initial;
+  }
+}
+```
+
 ### Bundle-specific override hooks
 
 The bundles consume the ordinary shared color, typography, spacing, border, radius, focus, size,

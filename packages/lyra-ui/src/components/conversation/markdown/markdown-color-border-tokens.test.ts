@@ -55,5 +55,37 @@ for (const tag of tags) {
       expect(themed.q('[part="code-block"]').borderTopWidth).to.equal('0px');
       expect(unsetColor).to.not.equal('rgb(7, 8, 9)');
     });
+
+    it('keeps high-contrast foreground on inline code inside blockquotes and clears raw pre code chips', async () => {
+      await loadMarkdownDeps();
+      const wrapper = await fixture<HTMLElement>(html`<div
+        data-lr-theme-scope
+        style="--lr-theme-color-brand-fill-quiet: rgb(229, 239, 255); --lr-theme-color-brand-on-quiet: rgb(0, 0, 1); --lr-theme-color-text-quiet: rgb(107, 114, 128);"
+      ></div>`);
+      const el = document.createElement(tag) as HTMLElement & {
+        content: string;
+        htmlMode: string;
+        withoutSyntaxHighlighting: boolean;
+        updateComplete: Promise<unknown>;
+      };
+      el.htmlMode = 'sanitize';
+      el.withoutSyntaxHighlighting = true;
+      el.content = '> Set `html-mode="trusted"` carefully.\n\n<pre><code>raw block</code></pre>';
+      wrapper.append(el);
+      await el.updateComplete;
+      await waitUntil(
+        () =>
+          el.shadowRoot!.querySelector('[part="blockquote"] [part="inline-code"]') &&
+          el.shadowRoot!.querySelector('pre code'),
+        'blockquote code never rendered',
+        { timeout: 4000 },
+      );
+      const quote = el.shadowRoot!.querySelector('[part="blockquote"]') as HTMLElement;
+      const inlineCode = quote.querySelector('[part="inline-code"]') as HTMLElement;
+      const rawPreCode = el.shadowRoot!.querySelector('pre code') as HTMLElement;
+      expect(getComputedStyle(quote).color).to.equal('rgb(107, 114, 128)');
+      expect(getComputedStyle(inlineCode).color).to.equal('rgb(0, 0, 1)');
+      expect(getComputedStyle(rawPreCode).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    });
   });
 }

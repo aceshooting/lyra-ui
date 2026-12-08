@@ -81,7 +81,7 @@ export function vendoredFlagsPath(specifier, exportsMap) {
       const match = subpath.slice(star, subpath.length - (pattern.length - star - 1));
       if (match.length === 0 || match.split('/').includes('..')) continue;
       const resolved = typeof value === 'string' ? value : value?.default;
-      target = typeof resolved === 'string' ? resolved.replace('*', match) : undefined;
+      target = typeof resolved === 'string' ? resolved.split('*').join(match) : undefined;
       break;
     }
   }

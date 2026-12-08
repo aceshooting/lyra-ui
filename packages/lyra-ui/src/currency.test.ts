@@ -81,6 +81,9 @@ describe('public currency catalog', () => {
     expect(result[0]?.group).to.equal('Common');
     expect(getCurrencyCatalog('en', [])).to.deep.equal([]);
     expect(getCurrencyCatalog('en', ['ZZZ', 'USD', 'zzz']).map((entry) => entry.code)).to.deep.equal(['ZZZ', 'USD']);
+    const invalidCatalog = getCurrencyCatalog('en', 'USD' as unknown as readonly string[]);
+    expect(invalidCatalog).to.deep.equal([]);
+    expect(Object.isFrozen(invalidCatalog)).to.equal(true);
   });
 });
 

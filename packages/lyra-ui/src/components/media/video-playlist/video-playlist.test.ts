@@ -1740,6 +1740,25 @@ describe('lr-video-playlist remediation', () => {
     expect(home.defaultPrevented).to.equal(true);
     expect(el.shadowRoot!.activeElement === rows[0]).to.equal(true);
   });
+
+  it('keeps dir="auto" playlist titles aligned with the RTL inline-start edge beside the thumbnail', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 640px">
+        <lr-video-playlist>
+          <lr-video title="Getting started with Lyra"></lr-video>
+          <lr-video title="Build an accessible conversation"></lr-video>
+        </lr-video-playlist>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-video-playlist') as LyraVideoPlaylist;
+    await settle(el);
+    const title = items(el)[0]!.querySelector<HTMLElement>('[part="playlist-title"]')!;
+    expect(title.getAttribute('dir')).to.equal('auto');
+    expect(getComputedStyle(title).textAlign).to.equal('right');
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    expect(title.getBoundingClientRect().right - range.getBoundingClientRect().right).to.be.at.most(4);
+  });
 });
 
 describe('non-current row state tokens', () => {

@@ -287,8 +287,14 @@ export const styles = css`
       --lr-color-picker-radius,
       var(--lr-overlay-radius, var(--_lr-color-picker-radius))
     );
-    /* Anchored overlay: a positioner-placed picker panel floating over page content. */
+    /* Anchored overlay: a positioner-placed picker panel floating over page content. Content-box
+       sizing keeps the inner area equal to the grid-width token across card and plain frames. */
+    box-sizing: content-box;
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
+    inline-size: var(
+      --lr-color-picker-grid-inline-size,
+      var(--_lr-color-picker-grid-inline-size)
+    );
     max-inline-size: var(--lr-positioner-available-inline-size, none);
     max-block-size: var(--lr-positioner-available-block-size, none);
     overflow: auto;
@@ -328,10 +334,8 @@ export const styles = css`
 
   [part~="grid"] {
     position: relative;
-    inline-size: var(
-      --lr-color-picker-grid-inline-size,
-      var(--_lr-color-picker-grid-inline-size)
-    );
+    inline-size: 100%;
+    min-inline-size: 0;
     max-inline-size: 100%;
     block-size: var(
       --lr-color-picker-grid-block-size,
@@ -370,8 +374,10 @@ export const styles = css`
     border: var(--lr-border-width-medium) solid var(--lr-color-surface);
     border-radius: 50%;
     /* Resting chrome, not an overlay: a knob on the grid it edits, inside a panel that is itself
-       the anchored overlay -- it stays a step below its own container. */
-    box-shadow: var(--lr-shadow-s);
+       the anchored overlay -- it stays a step below its own container. The thin border-toned ring
+       keeps the surface-colored circular edge legible when the handle sits at the light top edge. */
+    box-shadow: 0 0 0 var(--lr-border-width-thin) var(--lr-color-border),
+      var(--lr-shadow-s);
     transform: translate(-50%, -50%);
     cursor: grab;
     /* Hover/active below only repaint border-color, so that is all this needs; without it this
@@ -459,7 +465,8 @@ export const styles = css`
     border: var(--lr-border-width-medium) solid var(--lr-color-surface);
     border-radius: 50%;
     /* Resting chrome, same tier as the grid handle above: a knob on a track, not a floating panel. */
-    box-shadow: var(--lr-shadow-s);
+    box-shadow: 0 0 0 var(--lr-border-width-thin) var(--lr-color-border),
+      var(--lr-shadow-s);
     background-color: var(
       --lr-color-picker-swatch-color,
       var(--_lr-color-picker-swatch-color)
@@ -508,7 +515,8 @@ export const styles = css`
   }
 
   [part~="input"] {
-    flex: 1 1 auto;
+    flex: 1 1 0%;
+    inline-size: 0;
     min-inline-size: 0;
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -595,10 +603,7 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
-    max-inline-size: var(
-      --lr-color-picker-grid-inline-size,
-      var(--_lr-color-picker-grid-inline-size)
-    );
+    max-inline-size: 100%;
   }
   [part~="swatch"] {
     position: relative;

@@ -746,6 +746,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const computed = this.ownerWindow?.getComputedStyle(this) ?? this.style;
     const fillOverrides = this.readSeriesColorOverrides('fill', computed);
     const borderOverrides = this.readSeriesColorOverrides('border', computed);
+    const forced = Boolean(this.ownerWindow && forcedColorsActive(this.ownerWindow));
+    let resolvedSurface: string | undefined;
+    const surfaceColor = (): string =>
+      resolvedSurface ??= forced
+        ? (this.forcedColorSurface ??= this.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG))
+        : this.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG);
     const sample = this.dataTableSample();
     // Tick labels and titles are drawn in their own first-strong direction, so a number-first
     // formatted tick keeps its order on an RTL canvas; see chart-bidi.ts.
@@ -760,8 +766,21 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         datasets: sample.seriesIndexes.map((sourceIndex) => {
           const s = this.datasets[sourceIndex]!;
           const baseColor = this.seriesColor(sourceIndex, palette);
+          const hasFillOverride = Boolean(fillOverrides[sourceIndex % 8]);
           const fillColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, fillOverrides);
           const borderColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, borderOverrides);
+          // An opaque fill matching borderColor obscures the median stroke drawn inside each box.
+          // Default to a translucent tint so the outline, whiskers, and median line stay distinct;
+          // keep explicit --lr-box-plot-fill-color-N overrides verbatim and contrast the median
+          // against the fill when forced colors or identical opaque overrides would hide it.
+          const backgroundColor = forced
+            ? this.forcedColorFill(sourceIndex, fillColor)
+            : hasFillOverride
+              ? fillColor
+              : this.canvasTokens.translucent(baseColor);
+          const medianColor = forced || (hasFillOverride && fillColor === borderColor)
+            ? surfaceColor()
+            : borderColor;
           return {
             label: s.label,
             // The peer annotates each summary object in place. Never pass a caller-owned object
@@ -770,8 +789,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
               const point = s.data[index];
               return this.validPoint(point) ? summaryOf(point) : null;
             }),
-            backgroundColor: this.forcedColorFill(sourceIndex, fillColor),
+            backgroundColor,
             borderColor,
+            medianColor,
           };
         }),
       },
