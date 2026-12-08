@@ -14,6 +14,8 @@ const child = (node: OoxmlElement | undefined, name: string): OoxmlElement | und
   (node?.children as readonly OoxmlNode[] | undefined)?.find((value): value is OoxmlElement => value.kind !== 'textValue' && value.namespaceUri === WORD && value.localName === name);
 const attribute = (node: OoxmlElement | undefined, name: string) =>
   node?.attributes.find(value => value.namespaceUri === WORD && value.localName === name)?.value;
+/** OOXML on/off: a present element without `w:val` is on. */
+const headerOn = (node: OoxmlElement | undefined) => !!node && !['0', 'false', 'off'].includes(attribute(node, 'val') ?? 'true');
 const hasAttribute = (node: OoxmlElement | undefined, names: readonly string[]) =>
   node?.attributes.some(value => value.namespaceUri === WORD && names.includes(value.localName)) ?? false;
 const exact = (node: OoxmlElement | undefined, attrs: Record<string, string>) => !!node && node.children.length === 0 &&
@@ -29,7 +31,7 @@ export function qualifyTableFormatting(action: FormattingAction, table: OoxmlEle
     case 'table-header-row': {
       const unchanged = rows.every((row, index) => {
         const header = child(child(row, 'trPr'), 'tblHeader');
-        return action.enabled && index === 0 ? attribute(header, 'val') === '1' : !header;
+        return action.enabled && index === 0 ? headerOn(header) : !header;
       });
       return success({ plan: { ok: true, ops: [{ op: 'setTableProperties', tableId: table.id, headerRowCount: action.enabled ? 1 : 0 }],
         selection: { kind: 'preserveSelection' } }, unchanged });

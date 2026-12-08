@@ -6,6 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { documentRendererRegistrySource } from '../../../internal/document-renderer-registry-ownership.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
@@ -41,6 +42,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
+import { viewerErrorStyles } from '../viewer-frame.js';
 import { EMPTY_HIGHLIGHTS, snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -110,8 +112,9 @@ export interface LyraDocumentViewerEventMap {
  * @event lr-render-error - Fired by the fallback preview or an embedded renderer when fetching,
  *   parsing, sanitizing, or rendering fails. `detail: { error }` composes through this shell
  *   unchanged. The shell also emits it when a renderer fails to load or throws.
- * @event lr-load - From the open renderer: `{ pageCount }` (PDF), `{ slideCount }` (PPTX) or
- *   `{ cellCount, language }` (notebook).
+ * @event lr-load - From the open renderer: `{ pageCount }` (PDF), `{ slideCount }` (PPTX),
+ *   `{ cellCount, language }` (notebook), or `null` from renderers whose load carries no payload
+ *   (email, calendar, archive).
  * @event lr-text-select - From the open renderer.
  * @event lr-highlight-activate - From the open renderer.
  * @event lr-search-change - From the open renderer.
@@ -159,7 +162,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     'registry',
   ]);
 
-  static override styles = [LyraElement.styles, styles, viewerLoadingStyles];
+  static override styles = [LyraElement.styles, styles, viewerLoadingStyles, viewerErrorStyles];
 
   /** Whether the modal dialog is open. Inline content remains visible independently. */
   @property({ type: Boolean, reflect: true }) open = false;
@@ -185,6 +188,8 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   @property({ attribute: 'worker-src' }) workerSrc = '';
 
   private localData: Blob | null = null;
+  /** The caller's last assigned value, so re-binding the same Blob or buffer skips the re-copy. */
+  private dataSource: Blob | ArrayBuffer | null = null;
   private dataFilename = '';
   private readonly objectUrl = new DocumentObjectUrl();
 
@@ -193,9 +198,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   @property({ attribute: false })
   get data(): Blob | ArrayBuffer | null { return this.localData; }
   set data(value: Blob | ArrayBuffer | null) {
-    if (value === this.localData) return;
+    if (value === this.localData || (value != null && value === this.dataSource)) return;
     const previous = this.localData;
     this.localData = value == null ? null : getLocalSourceBlob(value);
+    this.dataSource = value;
     this.dataFilename = localFileName(value);
     this.requestUpdate('data', previous);
   }
@@ -298,6 +304,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   @query(tag('document-preview')) private fallbackPreviewEl?: LyraDocumentPreview;
   private readonly announcements = new ViewerAnnouncementController(this);
 
+  /** The latest `resolve()`, so an imperative jump can wait out a lazy renderer load. */
+  private resolution: Promise<void> = Promise.resolve();
+
   private readonly detached = new DeferredTeardown(() => this.releaseDetached());
   private readonly scrollRegions = trackScrollRegions(this, () => {
     const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
@@ -309,7 +318,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.announcements.connect();
     const moved = this.detached.cancel();
     // A moved viewer keeps a finished render; any in-flight work was invalidated on detach.
-    if (this.hasUpdated && this.showingDocument && !(moved && this.renderState.kind !== 'loading')) void this.resolve();
+    if (this.hasUpdated && this.showingDocument && !(moved && this.renderState.kind !== 'loading')) this.startResolve();
   }
 
   override disconnectedCallback(): void {
@@ -360,7 +369,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       changed.has('workerSrc') ||
       legacyFileChanged
     ) {
-      void this.resolve();
+      this.startResolve();
     }
   }
 
@@ -401,6 +410,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
           : '',
       } : {}),
     };
+  }
+
+  private startResolve(): void {
+    this.resolution = this.resolve();
   }
 
   private async resolve(): Promise<void> {
@@ -554,7 +567,13 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** Jumps to `target` in the open file (also to repeat a jump); resolves whether it was found. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
     await this.updateComplete;
-    if (!this.showingDocument) return false;
+    if (this.renderState.kind === 'loading') {
+      const generation = this.generation;
+      await this.resolution;
+      await this.updateComplete;
+      if (generation !== this.generation) return false;
+    }
+    if (!this.isConnected || !this.showingDocument) return false;
     if (this.renderState.kind === 'fallback') {
       const generation = this.generation;
       const preview = this.fallbackPreviewEl;
@@ -583,18 +602,32 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const generation = ++this.searchGeneration;
     await this.updateComplete;
     if (generation !== this.searchGeneration) return 0;
+    const documentGeneration = this.generation;
     const count = await this.currentSearchTarget()?.search(query);
-    return generation === this.searchGeneration ? count ?? 0 : 0;
+    return generation === this.searchGeneration && this.isCurrentDocument(documentGeneration) ? count ?? 0 : 0;
   }
 
   /** Moves to the renderer's next match; resolves `false` without a searchable renderer or match. */
   async searchNext(): Promise<boolean> {
-    return (await (await this.searchTarget())?.searchNext()) ?? false;
+    return this.stepSearch('searchNext');
   }
 
   /** Moves to the renderer's previous match; resolves `false` without a searchable renderer or match. */
   async searchPrevious(): Promise<boolean> {
-    return (await (await this.searchTarget())?.searchPrevious()) ?? false;
+    return this.stepSearch('searchPrevious');
+  }
+
+  /** A step resolved by a renderer that was since replaced, closed or detached reports no move. */
+  private async stepSearch(step: 'searchNext' | 'searchPrevious'): Promise<boolean> {
+    const target = await this.searchTarget();
+    const documentGeneration = this.generation;
+    if (!target || !this.isCurrentDocument(documentGeneration)) return false;
+    const moved = await target[step]();
+    return this.isCurrentDocument(documentGeneration) && moved;
+  }
+
+  private isCurrentDocument(generation: number): boolean {
+    return generation === this.generation && this.isConnected && this.showingDocument;
   }
 
   /** Clears the renderer's search state; a no-op when there is no searchable renderer. */
@@ -630,8 +663,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.emit('lr-download', { src: file.src, filename: file.name });
   };
 
-  private renderBody(): unknown {
-    const file = this.currentFile();
+  private renderBody(file: LyraDocumentFile): unknown {
     switch (this.renderState.kind) {
       case 'rendered':
         return this.renderState.template;
@@ -661,7 +693,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const downloadHref = safeDownloadHref(file.src);
     const content = html`
       <div part="body" aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
-        >${this.showingDocument ? this.renderBody() : nothing}</div
+        >${this.showingDocument ? this.renderBody(file) : nothing}</div
       >
       ${downloadHref
         ? html`
@@ -669,21 +701,21 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
               slot=${this.inline ? nothing : 'footer'}
               part="download-link"
               href=${downloadHref}
-              download=${file.name || nothing}
+              download=${normalizeLabel(file.name) ?? nothing}
               @click=${this.onDownload}
             >${this.localize('download')}</a>
           `
         : nothing}
     `;
     if (this.inline) {
-      return html`<section role="region" aria-label=${hostAriaLabel(this) ?? (file.name || this.localize('documentViewerLabel'))}>
+      return html`<section role="region" aria-label=${hostAriaLabel(this) ?? normalizeLabel(file.name) ?? this.localize('documentViewerLabel')}>
         ${content}
       </section>`;
     }
     return html`
       <lr-dialog
         ?open=${this.open}
-        heading=${file.name || nothing}
+        heading=${normalizeLabel(file.name) ?? nothing}
         label=${this.localize('documentViewerLabel')}
         aria-label=${hostAriaLabel(this) ?? nothing}
         @lr-show=${this.containShellEvent}

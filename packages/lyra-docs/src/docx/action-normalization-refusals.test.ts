@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxSearch } from './commands.js';
-import { isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
+import { DOCX_REVIEW_LIMITS, isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
 import type { DocxAction } from './types.js';
 
 const invalid = { ok: false, code: 'invalid-option' };
@@ -101,4 +101,10 @@ test('classifies every normalized action into at most one of the table, image an
     for (const value of members) assert.deepEqual(classify(normalized(value)), [family], JSON.stringify(value));
   }
   for (const value of other) assert.deepEqual(classify(normalized(value)), [], JSON.stringify(value));
+});
+
+test('review text above its bound is refused by length before any whole-string scan', () => {
+  for (const text of [' '.repeat(DOCX_REVIEW_LIMITS.text + 1), '\u0001'.repeat(DOCX_REVIEW_LIMITS.text + 1)]) {
+    assert.deepEqual(normalizeDocxReviewAction({ type: 'add-comment', text }), limited);
+  }
 });

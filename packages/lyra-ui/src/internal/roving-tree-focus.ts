@@ -83,7 +83,8 @@ export class RovingTreeFocus {
       if (target) {
         const part = current.getAttribute('part');
         next = event.key === 'Home' ? target[0] : event.key === 'End' ? target.at(-1)
-          : target.find(control => control.getAttribute('part') === part) ?? target[Math.min(column, target.length - 1)];
+          : (part !== null ? target.find(control => control.getAttribute('part') === part) : undefined) ??
+            target[Math.min(column, target.length - 1)];
       }
     }
     if (!next) return;

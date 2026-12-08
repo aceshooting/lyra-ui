@@ -5,8 +5,9 @@ import { markCreatedCatalog } from './catalog-trust.js';
 
 export function freeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) freeze(child);
+    // Freezing before descending marks the object visited, so a cycle terminates.
     Object.freeze(value);
+    for (const child of Object.values(value)) freeze(child);
   }
   return value;
 }
@@ -83,7 +84,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
       if (/^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe catalog property: ${key}`);
     }
     if (component.accessibleName?.required && !(component.accessibleName.text && component.text) && !component.accessibleName.properties?.some(key => Object.hasOwn(component.properties, key))) throw new TypeError(`Missing accessible name source for ${role}`);
-    for (const key of component.required ?? []) if (!(key in component.properties)) throw new TypeError(`Unknown required property ${role}.${key}`);
+    for (const key of component.required ?? []) if (!Object.hasOwn(component.properties, key)) throw new TypeError(`Unknown required property ${role}.${key}`);
     if (component.hostProperties !== undefined) {
       const host = component.hostProperties;
       if (!Array.isArray(host) || host.length > 64 || new Set(host).size !== host.length || !component.prepareProperties) throw new TypeError(`Invalid host properties for ${role}`);
@@ -108,7 +109,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
       for (const key of initial) if (!Object.hasOwn(component.properties, key) && !component.hostProperties?.includes(key)) throw new TypeError(`Initial property ${role}.${String(key)} must be a generated or host property`);
     }
     for (const [key, binding] of Object.entries(component.bindings ?? {})) {
-      if (!(key in component.properties) || !(binding.property in component.properties)) throw new TypeError(`Unknown binding property ${role}.${key}`);
+      if (!Object.hasOwn(component.properties, key) || !Object.hasOwn(component.properties, binding.property)) throw new TypeError(`Unknown binding property ${role}.${key}`);
       if ((binding.kind !== undefined && binding.kind !== 'value' && binding.kind !== 'selection') || (binding.fromEvent !== undefined && typeof binding.fromEvent !== 'function')) throw new TypeError(`Invalid binding ${role}.${key}`);
     }
     components[role] = component;

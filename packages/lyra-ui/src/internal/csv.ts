@@ -30,8 +30,12 @@ export interface LyraDelimitedFieldOptions {
 export function escapeDelimitedField(value: unknown, options: LyraDelimitedFieldOptions = {}): string {
   // Keep real finite numbers as numeric spreadsheet cells. Formula guarding applies to caller
   // strings, where a leading minus is data rather than trusted numeric type information.
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   const delimiter = options.delimiter || ',';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const text = String(value);
+    // A delimiter that can occur in a number (`.`, `-`, a digit) would otherwise split the cell.
+    return text.includes(delimiter) ? `"${text}"` : text;
+  }
   let s = value == null ? '' : String(value);
   if (options.escapeFormulas !== false && UNSAFE_LEADING.test(s)) s = `'${s}`;
   if (NEEDS_QUOTING.test(s) || s.includes(delimiter)) s = `"${s.replace(/"/g, '""')}"`;
@@ -60,6 +64,14 @@ export interface LyraBuildCsvOptions {
   readonly lineEnding?: string | undefined;
 }
 
+/** A row's value for `key`, own or a class getter's, but never an inherited method or prototype
+ *  link (`constructor`, `toString`, `__proto__`) that a row merely lacks as data. */
+function rowValue(row: Readonly<Record<string, unknown>>, key: string): unknown {
+  const value = row[key];
+  if (value === undefined || Object.hasOwn(row, key)) return value;
+  return typeof value === 'function' || key === '__proto__' ? undefined : value;
+}
+
 /** Builds a CRLF-joined CSV string with a header row, optionally prefixed with a UTF-8
  *  byte-order mark (see `LyraBuildCsvOptions.bom`). */
 export function buildCsv(
@@ -71,7 +83,7 @@ export function buildCsv(
   const lineEnding = options?.lineEnding || '\r\n';
   const field = (value: unknown): string => escapeDelimitedField(value, { delimiter });
   const header = columns.map((c) => field(c.label)).join(delimiter);
-  const body = rows.map((row) => columns.map((c) => field(row[c.key])).join(delimiter));
+  const body = rows.map((row) => columns.map((c) => field(rowValue(row, c.key))).join(delimiter));
   const csv = [header, ...body].join(lineEnding);
   return options?.bom ? UTF8_BOM + csv : csv;
 }

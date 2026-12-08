@@ -1,3 +1,5 @@
+import { CSS_IMAGE_FUNCTION } from './safe-css.js';
+
 /** SVG elements whose cloned form can execute code, embed another document, or load resources. */
 const UNSAFE_SVG_CLONE_ELEMENTS = new Set([
   'script',
@@ -34,14 +36,17 @@ export function isLocalSvgFragment(value: string): boolean {
   return /^#[^\s"'()<>]+$/.test(value.trim());
 }
 
+/** One complete, unescaped `url(#id)` token naming a same-document fragment. */
+const LOCAL_FRAGMENT_URL_TOKEN = /url\(\s*(["']?)#[^\s"'()<>\\]+\1\s*\)/gi;
+
 function hasUnsafeCssResource(value: string): boolean {
-  // Escaped CSS can spell `url` without containing that literal token. Reject URL-bearing
-  // presentation values containing escapes, while retaining local paint-server fragments.
-  if (value.includes('\\')) return true;
-  const urls = [...value.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)];
-  if (urls.length === 0) return false;
-  const withoutUrls = value.replace(/url\(\s*(["']?)(.*?)\1\s*\)/gi, '').trim();
-  return withoutUrls !== '' || urls.some((match) => !isLocalSvgFragment(match[2] ?? ''));
+  // Escapes and comments can disguise any token, and image functions such as image-set() fetch
+  // without spelling url(), so none of them is ever retained.
+  if (value.includes('\\') || value.includes('/*') || CSS_IMAGE_FUNCTION.test(value)) return true;
+  if (!/url\s*\(/i.test(value)) return false;
+  // Only values made purely of local fragment references survive: an unclosed url( or any other
+  // remainder (an external URL, a fallback paint) is refused.
+  return value.replace(LOCAL_FRAGMENT_URL_TOKEN, '').trim() !== '';
 }
 
 /**

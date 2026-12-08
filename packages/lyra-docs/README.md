@@ -173,7 +173,7 @@ DarkYellow, Black, Gray, DarkGray, LightGray), docxEditorUndo,
 docxEditorRedo, docxEditorUntitled, docxEditorIdle, docxEditorOpening,
 docxEditorReady, docxEditorUnsaved, docxEditorSaving, docxEditorError,
 docxEditorErrorTooLarge, docxEditorErrorExternal, docxEditorErrorInvalid,
-docxEditorErrorMount, docxEditorErrorEngine,
+docxEditorErrorMount, docxEditorErrorEngine, docxEditorErrorFetch,
 docxEditorDisconnected, docxEditorShortcut, docxEditorDiscardQuestion,
 docxEditorDiscard, docxEditorKeep, docxEditorFormatting,
 docxEditorParagraphStyle, docxEditorAlignment, docxEditorAlignLeft,
@@ -210,9 +210,12 @@ docxEditorFindCurrent, docxEditorFindResults, docxEditorFindMatch, docxEditorRep
 docxEditorOutline, docxEditorOutlineEmpty, docxEditorOutlineHeading,
 docxEditorChecks, docxEditorChecksScope, docxEditorChecksEmpty, docxEditorCheck*,
 docxEditorCapability*, docxEditorQueryTruncated, docxEditorRefresh, docxEditorClosePanel,
-docxEditorReview*, docxEditorTableFormat*, docxEditorTableHeader*,
-docxEditorTableVertical, docxEditorTableShading, docxEditorTableWidth*, docxEditorTableBorder*,
-docxEditorReplaceImage, docxEditorReplacingImage, docxEditorImageReplaced, docxEditorReplaceImageHint
+docxEditorPanelRefreshHint, docxEditorReview*, docxEditorTableFormat*, docxEditorTableHeader*,
+docxEditorTableVertical, docxEditorTableTop, docxEditorTableMiddle, docxEditorTableBottom,
+docxEditorTableShading, docxEditorTableClearShading, docxEditorTableWidth*, docxEditorTableBorder*,
+docxEditorTableApplyAlignment, docxEditorTableApplyShading, docxEditorTableApplyWidth, docxEditorTableApplyBorders,
+docxEditorReplaceImage, docxEditorReplacingImage, docxEditorImageReplaced, docxEditorReplaceImageHint,
+docxEditorReplaceImageStale, docxEditorReplaceImageRefused
 ```
 
 Press **Alt+F10** to move focus from the document to the toolbar. The arrow keys
@@ -343,7 +346,7 @@ The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, option
 `selectReviewItem(id, options)`, `readFragment(request)`,
 `selectFragmentBlock(id, options)`, `applyEdits(steps, options)`, `find(query, options)`,
 `selectMatch(id, options)`, `replaceMatch(id, text, options)`, `save(options)`, `exportBytes(options)`,
-`acknowledgeSaved(receipt)`, and `focusEditor()`. The editing and search
+`acknowledgeSaved(receipt)`, `openCommands()`, and `focusEditor()`. The editing and search
 methods use the same action, result, revision, and bounds contract described
 in the session API below. `open()` accepts a `Uint8Array` or `File`;
 `newDocument()` opens a blank document. These methods return `DocxResult`
@@ -404,7 +407,7 @@ an eligible image is selected. Document tools share the editing tools' control h
 | `fileActions: string` | `file-actions` | `'new open save'` | Visible file controls in the toolbar |
 | `toolbarPlacement: 'inline' \| 'layout'` | `toolbar-placement` | `'inline'` | Toolbar and document together, or independently allocated by the editor's parent layout |
 
-These properties reflect to their attributes; removing an attribute restores its default. This editor places the document tools in the first row.
+These properties reflect to their attributes; removing an attribute restores its default. `readOnly` (`read-only`) and `zoom` also reflect. This editor places the document tools in the first row.
 
 ```html
 <lr-docx-editor document-tools-placement="first-row"></lr-docx-editor>
@@ -580,8 +583,8 @@ bringing an offscreen target into view then depends on the host's scroll layout.
 | `confirm`, `discard-button`, `keep-button` | Dirty-document replacement confirmation |
 | `editing-tools`, `paragraph-style`, `alignment-actions`, `list-actions`, `edit-button` | Paragraph and text formatting controls; `edit-button` identifies its action with `data-edit` |
 | `font-family`, `font-size` | Font controls |
-| `text-color`, `text-color-popover`, `text-color-swatches`, `text-color-custom`, `color-auto` | Text color trigger (its bar shows the last applied color), palette, custom picker and Automatic |
-| `highlight`, `highlight-popover`, `highlight-swatches`, `highlight-none` | Highlight trigger, Word highlight palette and No highlight |
+| `text-color`, `text-color-popover`, `text-color-fields`, `text-color-swatches`, `text-color-custom`, `color-auto` | Text color trigger (its bar shows the last applied color), palette, custom picker and Automatic |
+| `highlight`, `highlight-popover`, `highlight-fields`, `highlight-swatches`, `highlight-none` | Highlight trigger, Word highlight palette and No highlight |
 | `line-spacing`, `line-spacing-popover`, `line-spacing-options`, `line-spacing-option` | Line spacing trigger and multiples (`data-value`) |
 | `link-popover`, `link-trigger`, `link-fields`, `link-href`, `link-text`, `link-actions`, `link-apply`, `link-remove`, `link-cancel` | Hyperlink editor and actions |
 | `image-insert-trigger`, `image-insert-dialog`, `image-insert-file`, `image-insert-fields`, `image-insert-width`, `image-insert-height`, `image-insert-ratio`, `image-insert-title`, `image-insert-description`, `image-insert-hint`, `image-insert-actions`, `image-insert-apply`, `image-insert-cancel`, `image-insert-status` | Local image picker, original-caret draft, dimensions, metadata, actions and refusal feedback |
@@ -593,13 +596,13 @@ bringing an offscreen target into view then depends on the host's scroll layout.
 | `commands-button`, `command-palette` | Command discovery trigger and searchable palette |
 | `navigation-tools` | Compact document-tools group above the editing toolbar by default, or after insertion controls with first-row placement |
 | `find-results`, `find-match`, `find-current` | Clickable bounded excerpts and current result |
-| `document-panel-toggle`, `document-panel`, `document-panel-heading`, `document-panel-refresh`, `document-panel-close` | Outline, checks and review panel controls |
+| `document-panel-toggle`, `document-panel`, `document-panel-header`, `document-panel-heading`, `document-panel-refresh`, `document-panel-close`, `document-panel-content`, `document-panel-limit` | Outline, checks and review panel controls |
 | `outline-toggle`, `checks-toggle`, `review-toggle` | Individual document-panel buttons; each also retains `document-panel-toggle` |
-| `outline-items`, `document-target`, `inspection-items`, `diagnostic-target` | Heading and diagnostic navigation |
-| `review-author`, `review-text`, `review-submit`, `review-track`, `review-items`, `review-target`, `review-reply`, `review-decision` | Review drafts, copied items and actions |
-| `table-format-trigger`, `table-format-popover`, `table-format-fields`, `table-vertical`, `table-shading`, `table-width`, `table-border-target`, `table-border-style`, `table-border-width`, `table-border-color` | Explicit table and cell formatting |
+| `outline-items`, `document-target`, `inspection-scope`, `inspection-capabilities`, `inspection-items`, `diagnostic-target` | Heading and diagnostic navigation |
+| `review-draft`, `review-author`, `review-text`, `review-submit`, `review-track`, `review-items`, `review-item-text`, `review-target`, `review-actions`, `review-reply`, `review-reply-cancel`, `review-decision`, `review-unsupported` | Review drafts, copied items and actions |
+| `table-format-trigger`, `table-format-popover`, `table-format-fields`, `table-format-actions`, `table-header-on`, `table-header-off`, `table-vertical`, `table-alignment-apply`, `table-shading`, `table-shading-apply`, `table-shading-clear`, `table-width`, `table-width-apply`, `table-border-target`, `table-border-style`, `table-border-width`, `table-border-color`, `table-border-apply` | Explicit table and cell formatting |
 | `image-replace-trigger`, `image-replace-file`, `image-replace-status` | Local image replacement picker and feedback |
-| `document` | Scrollable document surface |
+| `document`, `chart` | Scrollable document surface and each chart painted from its cached values |
 | `error`, `edit-error`, `status`, `filename`, `state`, `zoom` | Load/save or edit error, file name, editor state, and the page zoom select |
 
 Import `@aceshooting/lyra-docs/docx/editor.css` to style engine content. It is
@@ -868,8 +871,7 @@ optional `expectedRevision`. Only the requested blocks are visited; a start equa
 `kind` (`paragraph`, `table` or `other`), the paragraph's direct `styleId`, a
 `headingLevel` (1–9 from a direct or inherited outline level or a `heading N` style;
 otherwise, or when the style chain is ambiguous, `null`), plain `text` and
-`textTruncated`. Text joins runs, renders tabs and breaks as `	` and `
-`, separates
+`textTruncated`. Text joins runs, renders tabs and breaks as `\t` and `\n`, separates
 table cells with tabs, rows with line breaks and a cell's paragraphs with spaces, and
 omits deleted revision text and field instructions.
 
@@ -1241,13 +1243,13 @@ use LF for line breaks. Omitted metadata means empty text. A present `undefined`
 value is invalid. No trimming or metadata inference occurs.
 
 ```ts
-const availability = editor.canInsertImage();
-const revision = editor.snapshot()?.revision;
+const availability = session.canInsertImage();
+const revision = session.snapshot().revision;
 if (availability.enabled && revision) {
-  const lease = editor.retainSelection();
+  const lease = session.retainSelection();
   if (lease.ok) {
     try {
-      const result = await editor.insertImage({
+      const result = await session.insertImage({
         bytes: pngBytes,
         widthPoints: 120,
         heightPoints: 60,

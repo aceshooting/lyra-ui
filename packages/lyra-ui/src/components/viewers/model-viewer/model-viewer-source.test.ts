@@ -86,3 +86,12 @@ it('reads a response without a body as an empty source', async () => {
     expect(bytes.byteLength).to.equal(0); expect(seen.at(-1)).to.deep.equal([0, 0]);
   } finally { element.remove(); window.fetch = original; }
 });
+it('cancels the body when a declared length past the safe-integer range exceeds the ceiling', async () => {
+  const original = window.fetch; const element = document.createElement('div'); document.body.append(element); let cancelled = 0;
+  window.fetch = async () => new Response(new ReadableStream<Uint8Array>({ cancel() { cancelled++; } }), { headers: { 'content-length': '99999999999999999999' } });
+  try {
+    let rejection: unknown; try { await readModelSource(element, '/huge.obj', new AbortController().signal, () => true, () => {}); } catch (error) { rejection = error; }
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect([isResourceLimitError(rejection), cancelled]).to.deep.equal([true, 1]);
+  } finally { element.remove(); window.fetch = original; }
+});

@@ -99,8 +99,10 @@ class DeferredFocusReturn {
     const doc = host.ownerDocument;
     const view = doc.defaultView;
     const landed = deepActiveElement(doc);
+    // An adopted host belongs to another document now; this pass must not move focus in either.
     const current = (): boolean =>
-      generation === this.generation && host.isConnected && (request.isCurrent?.() ?? true);
+      generation === this.generation && host.isConnected && host.ownerDocument === doc &&
+      (request.isCurrent?.() ?? true);
     const run = (): void => {
       if (!current()) return;
       const active = deepActiveElement(doc);
@@ -121,11 +123,13 @@ class DeferredFocusReturn {
       if (!current() || deepActiveElement(doc) !== active) return;
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
-      const returnable = candidates.filter((c) => c !== doc.body && c !== doc.documentElement);
+      const returnable = candidates.filter((c) =>
+        c !== doc.body && c !== doc.documentElement && (!c || c.ownerDocument === doc));
       if (!focusFirstAvailable(returnable)) request.fallback?.();
     };
     void (async () => {
-      await host.updateComplete;
+      // A failed update still ends the close; the pass then decides on the live state.
+      await Promise.resolve(host.updateComplete).catch(() => undefined);
       if (request.settled) await request.settled.catch(() => undefined);
       if (!current()) return;
       if (view) scheduleFrameOrHidden(doc, run);

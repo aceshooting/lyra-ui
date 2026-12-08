@@ -94,3 +94,11 @@ describe('composed form-control focus targets', () => {
     }
   });
 });
+
+it('skips the hidden content of a closed native disclosure', async () => {
+  const host = await fixture<HTMLElement>(html`<div>
+    <details><summary tabindex="-1">Summary</summary><button>Collapsed</button></details>
+    <button id="after-details">After</button>
+  </div>`);
+  expect(firstFormControlFocusTarget(host)?.id).to.equal('after-details');
+});

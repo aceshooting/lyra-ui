@@ -119,3 +119,18 @@ describe('EPUB resource guard', () => {
     await expectResourceLimit(() => assertEpubArchiveWithinLimits(source, 10, 100_000, { maxXmlNodes: 10 }));
   });
 });
+
+describe('EPUB resource guard media types', () => {
+  it('node-counts manifest content whose media type carries parameters', async () => {
+    const build = async (paragraphs: number) => {
+      const zip = new JSZip();
+      zip.file('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
+      zip.file('book.opf', '<package><manifest>'
+        + '<item id="c1" href="chapter.dat" media-type="application/xhtml+xml; charset=utf-8"/></manifest></package>');
+      zip.file('chapter.dat', '<html><body>' + '<p/>'.repeat(paragraphs) + '</body></html>');
+      return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    };
+    await assertEpubArchiveWithinLimits(await build(5), 10, 100_000, { maxXmlNodes: 30 });
+    await expectResourceLimit(async () => assertEpubArchiveWithinLimits(await build(100), 10, 100_000, { maxXmlNodes: 30 }));
+  });
+});

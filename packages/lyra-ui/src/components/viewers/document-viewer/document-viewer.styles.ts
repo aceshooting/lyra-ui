@@ -74,4 +74,10 @@ export const styles = css`
   [part="download-link"]:focus-visible {
     ${focusRingShorthand}
   }
+
+  /* Inline, the link sits below the padded body; align it with the body's content edge. */
+  :host([inline]) [part="download-link"] {
+    margin-inline-start: var(--lr-space-l);
+    margin-block-end: var(--lr-space-l);
+  }
 `;

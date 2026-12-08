@@ -77,7 +77,8 @@ export function runFormValidators(
         ? (validator as (current: unknown, element: unknown) => unknown)(value, host)
         : (validator as { validate(current: unknown, element: unknown): unknown } | undefined)?.validate(value, host);
       if (result === undefined || result === true) continue;
-      if (typeof result === 'string') return { flags: { customError: true }, message: result };
+      // `setValidity()` rejects a raised flag with an empty message, so `''` fails with the generic one.
+      if (typeof result === 'string') return { flags: { customError: true }, message: result || generic() };
       if (result === false) return { flags: { customError: true }, message: generic() };
       if (result && typeof result === 'object') {
         const flags: ValidityStateFlags = {};

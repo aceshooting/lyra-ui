@@ -74,6 +74,18 @@ export function createSceneLayer(map, layer, host) {
     return finite(height) ? { status: 'resolved', height } : { status: 'terrain-pending' };
   }
   const live = () => !disposed && !lost && !signal.aborted;
+  /** The engine clamps its backing store under its maximum canvas size, lowering the effective ratio. */
+  function allocation() {
+    const requested = typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : 1;
+    const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
+    if (finite(cssWidth) && cssWidth > 0 && finite(cssHeight) && cssHeight > 0 && finite(requested) && requested > 0 &&
+        (canvas.width < Math.floor(cssWidth * requested) || canvas.height < Math.floor(cssHeight * requested))) {
+      return { width: cssWidth, height: cssHeight, ratio: Math.min(canvas.width / cssWidth, canvas.height / cssHeight) };
+    }
+    return { width: canvas.width / requested, height: canvas.height / requested, ratio: requested };
+  }
+  /** A native removal the layer did not request (a style swap without invalidation) retires the instance. */
+  const installed = () => { try { return map.getLayer(nativeId) !== undefined; } catch { return false; } };
   const lifetime = createLayerLifetime(map, {
     signal: owner.signal,
     isCurrent: value => live() && value === request,
@@ -94,10 +106,12 @@ export function createSceneLayer(map, layer, host) {
     openFrame(args, epoch, nativeSignal) {
       const services = roots.get(epoch), getProjectionData = args?.getProjectionData;
       if (!services || typeof getProjectionData !== 'function') fail();
-      const ratio = typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : 1;
+      // A collapsed canvas has no drawable frame; skip it and keep the instance for the next size.
+      if (!(canvas.width > 0 && canvas.height > 0)) return undefined;
+      const { width, height, ratio } = allocation();
       let open = true;
       const lease = createGeographicFrameLease({ services, epoch, revision: viewRevision,
-        time: performance.now(), width: canvas.width / ratio, height: canvas.height / ratio, pixelRatio: ratio,
+        time: performance.now(), width, height, pixelRatio: ratio,
         reducedMotion: Boolean(reducedMotion?.()), isCurrent: () => open && live() && !nativeSignal.aborted,
         projectionFor(origin) {
           const data = getProjectionData.call(args, { tileID: { canonical: { z: origin.tile.z, x: origin.tile.x, y: origin.tile.y },
@@ -128,11 +142,15 @@ export function createSceneLayer(map, layer, host) {
     try { readView(); } catch { notify('unavailable', 'engine'); }
   }
   function styleReady() {
-    if (!live() || !awaitingStyle) return;
-    awaitingStyle = false; remount();
+    if (disposed || signal.aborted || !awaitingStyle) return;
+    // A style that loads during context loss is current; restoration then remounts.
+    awaitingStyle = false;
+    if (!lost) remount();
   }
   function rendered() {
     if (!waiting || !live() || awaitingStyle || map.isStyleLoaded() === false) return;
+    // An absent anchor would fail again; wait for it instead of re-preparing every frame.
+    if (before !== undefined && map.getLayer(before) === undefined) return;
     remount();
   }
   function contextLost() {
@@ -148,17 +166,19 @@ export function createSceneLayer(map, layer, host) {
     disposed = true; instance = undefined; request = undefined; roots.clear();
     signal.removeEventListener('abort', dispose);
     for (const [name, listener] of listeners) { try { map.off(name, listener); } catch { /* The native map may be removed. */ } }
-    canvas.removeEventListener('webglcontextlost', contextLost);
+    canvas.removeEventListener('webglcontextlost', contextLost, true);
     canvas.removeEventListener('webglcontextrestored', contextRestored);
     owner.abort(); lifetime.dispose();
   }
   const listen = (name, listener) => { listeners.push([name, listener]); map.on(name, listener); };
-  for (const name of viewEvents) listen(name, viewChanged);
-  listen('style.load', styleReady);
-  listen('render', rendered);
-  canvas.addEventListener('webglcontextlost', contextLost);
-  canvas.addEventListener('webglcontextrestored', contextRestored);
-  signal.addEventListener('abort', dispose, { once: true });
+  try {
+    for (const name of viewEvents) listen(name, viewChanged);
+    listen('style.load', styleReady);
+    listen('render', rendered);
+    canvas.addEventListener('webglcontextlost', contextLost, true);
+    canvas.addEventListener('webglcontextrestored', contextRestored);
+    signal.addEventListener('abort', dispose, { once: true });
+  } catch (error) { dispose(); throw error; }
   if (signal.aborted) dispose(); else remount();
 
   return Object.freeze({
@@ -174,16 +194,16 @@ export function createSceneLayer(map, layer, host) {
     setVisible(value) { visible = Boolean(value); lifetime.setVisible(visible); },
     async pick(point) {
       const target = instance, revision = viewRevision;
-      if (!live() || !target || typeof target.pick !== 'function' || !Array.isArray(point) || point.length !== 2 ||
+      if (!live() || !visible || !target || !installed() || typeof target.pick !== 'function' || !Array.isArray(point) || point.length !== 2 ||
           !point.every(finite)) return null;
       let result;
       try { result = await target.pick(Object.freeze([point[0], point[1]]), revision); } catch { return null; }
       // A newer view, epoch or removal makes the completed GPU result stale.
-      return live() && instance === target && revision === viewRevision ? readPick(result) : null;
+      return live() && visible && instance === target && installed() && revision === viewRevision ? readPick(result) : null;
     },
     items() {
       const target = instance;
-      if (!live() || !target || typeof target.items !== 'function') return Object.freeze([]);
+      if (!live() || !target || !installed() || typeof target.items !== 'function') return Object.freeze([]);
       try {
         const values = target.items();
         if (!Array.isArray(values)) return Object.freeze([]);

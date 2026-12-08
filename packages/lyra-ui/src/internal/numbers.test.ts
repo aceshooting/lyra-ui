@@ -138,3 +138,15 @@ it('interpolates with clamped ratios and returns an endpoint for degenerate inpu
   expect(finiteInterpolate(-Number.MAX_VALUE, Number.MAX_VALUE, 0.25)).to.be.closeTo(-Number.MAX_VALUE / 2, Number.MAX_VALUE * 1e-12);
   expect(finiteMidpoint(Number.MAX_VALUE, Number.MAX_VALUE)).to.equal(Number.MAX_VALUE);
 });
+
+it('skips NaN in extents wherever it sits and never lifts the count or timer ceilings', () => {
+  expect(minMax([Number.NaN, 1, 5])).to.deep.equal([1, 5]);
+  expect(minMax([1, Number.NaN, 5])).to.deep.equal([1, 5]);
+  expect(minMax([Number.NaN])).to.equal(null);
+  const box = extent([[Number.NaN, 0], [1, 2], [3, -1]], (point) => point[0]!, (point) => point[1]!);
+  expect(box).to.deep.equal({ minX: 1, maxX: 3, minY: -1, maxY: 2 });
+  expect(finiteDuration(Number.MAX_VALUE, 900, 0, Number.NaN)).to.equal(MAX_TIMEOUT_MS);
+  expect(finiteDuration(5, 900, Number.MAX_VALUE)).to.equal(MAX_TIMEOUT_MS);
+  expect(finiteCount(7, 0, -3)).to.equal(0);
+  expect(finiteCount(Number.MAX_VALUE, 0, Number.NaN)).to.equal(Number.MAX_SAFE_INTEGER);
+});

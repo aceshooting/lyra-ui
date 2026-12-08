@@ -179,7 +179,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
       return { columns: [h.label, ...columns.map(text)], rows: list(props['rows']).filter(isBag).map(row => [cell(row['label']), ...columns.map((_, index) => cell(list(row['values'])[index]))]) };
     }
     case 'bar-list': return { columns: [h.label, h.value], rows: list(props['items']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
-    case 'radial-bar': return { columns: [h.label, h.value, h.max], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['max'])]) };
+    case 'radial-bar': return { columns: [h.label, h.value, h.max], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['max'] ?? props['max'])]) };
     case 'context-meter': return { columns: [h.label, h.value], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
     case 'tile-map': return { columns: [h.id, h.label, text(props['valueLabel']) || h.value], rows: list(props['regions']).filter(isBag).map(item => [cell(item['code']), cell(item['label']), cell(item['value'])]) };
     case 'histogram': case 'histogram-core': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
@@ -394,6 +394,8 @@ const ALLOWED_TAGS = new Set(['section', 'div', 'span', 'p', 'h1', 'h2', 'h3', '
 const VOID_TAGS = new Set(['input']);
 const DROPPED_CONTENT = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math', 'title', 'textarea', 'head']);
 const VOID_DROPPED = new Set(['embed']);
+/** Foreign-content roots, the only dropped elements whose trailing slash really self-closes them. */
+const SELF_CLOSING_DROPPED = new Set(['svg', 'math']);
 const ALLOWED_ATTRIBUTES = /^(?:data-gen-id|data-gen-type|data-surface-id|data-revision|lang|dir|type|name|value|disabled|readonly|checked|selected|required|role|scope|for|id|colspan|rowspan|aria-[a-z]+)$/u;
 const escapeText = (value: string): string => value.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/giu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 const escapeAttribute = (value: string): string => escapeText(value).replace(/"/gu, '&quot;');
@@ -416,7 +418,7 @@ function reduceMarkup(markup: string): string {
     if (chunk && !skipping) out += escapeText(chunk);
     if (lt === -1) break;
     index = lt;
-    if (markup.startsWith('<!--', index)) { const end = markup.indexOf('-->', index + 4); index = end === -1 ? markup.length : end + 3; continue; }
+    if (!skipping && markup.startsWith('<!--', index)) { const end = markup.indexOf('-->', index + 4); index = end === -1 ? markup.length : end + 3; continue; }
     TAG.lastIndex = index;
     const match = TAG.exec(markup);
     if (!match) { if (!skipping) out += '&lt;'; index += 1; continue; }
@@ -427,7 +429,7 @@ function reduceMarkup(markup: string): string {
       if (name === skipping) { if (closing) { if (--skipDepth === 0) skipping = undefined; } else skipDepth++; }
       continue;
     }
-    if (DROPPED_CONTENT.has(name)) { if (!closing && !VOID_DROPPED.has(name) && !/\/\s*>$/u.test(match[0])) { skipping = name; skipDepth = 1; } continue; }
+    if (DROPPED_CONTENT.has(name)) { if (!closing && !VOID_DROPPED.has(name) && !(SELF_CLOSING_DROPPED.has(name) && /\/\s*>$/u.test(match[0]))) { skipping = name; skipDepth = 1; } continue; }
     if (!ALLOWED_TAGS.has(name)) continue;
     if (closing) {
       const position = open.lastIndexOf(name);
@@ -490,7 +492,7 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
     if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeRawText(node.text)}</h2>` : '';
     if (CONTROL_ROLES.has(node.type)) {
       const label = formatDisplay(props['label']) || formatDisplay(props['accessibleLabel']);
-      const value = formatDisplay(props['value']) || formatDisplay(props['checked']);
+      const value = node.type === 'checkbox' || node.type === 'switch' ? formatDisplay(props['checked'] === true) : formatDisplay(props['value']) || formatDisplay(props['checked']);
       return label || value ? `<p${attributes(node)}><span>${escapeRawText(label)}</span>${label && value ? ': ' : ''}<span>${escapeRawText(value)}</span></p>` : '';
     }
     const inner = (node.text ? `<p>${escapeRawText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');

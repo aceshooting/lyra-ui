@@ -413,3 +413,21 @@ describe('resolveLyraScopedString', () => {
     expect(resolveLyraScopedString(localeHost('en'), 'notInAnyCatalog', {})).to.equal('notInAnyCatalog');
   });
 });
+
+it('releases a bridge handle whose first attribute write throws', () => {
+  withActiveLocale(() => {
+    setLyraLocale('fr');
+    const target = document.createElement('div');
+    let blocked = true;
+    target.setAttribute = function (this: Element, name: string, value: string): void {
+      if (blocked) throw new Error('attribute write blocked');
+      Element.prototype.setAttribute.call(this, name, value);
+    };
+    expect(() => bridgeLyraLocale({ target })).to.throw('attribute write blocked');
+    blocked = false;
+    const stop = bridgeLyraLocale({ target });
+    expect(target.getAttribute('lang')).to.equal('fr');
+    stop();
+    expect(target.hasAttribute('lang'), 'the failed handle kept no count').to.equal(false);
+  });
+});

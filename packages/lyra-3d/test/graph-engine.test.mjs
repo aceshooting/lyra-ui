@@ -135,6 +135,28 @@ test('drag moves at node depth, cancellation restores its original pin and repla
 });
 
 
+test('a pointer that cannot be captured still drags, releases and leaves later presses working', async () => {
+  const { engine, viewport, host } = harness();
+  const picks = []; host.pick = (item) => picks.push(item);
+  viewport.canvas.setPointerCapture = () => { throw new DOMException('No such pointer', 'NotFoundError'); };
+  engine.setData({ ...data(), pinned: new Uint8Array(2) }, 0);
+  await engine.mount({}, host);
+  const pointer = (type, x, y, pointerId = 1) => {
+    const event = new Event(type, { cancelable: true });
+    Object.assign(event, { pointerId, button: 0, isPrimary: true, clientX: x, clientY: y, shiftKey: false, ctrlKey: false, metaKey: false });
+    viewport.canvas.dispatchEvent(event);
+  };
+  const before = engine.project(0);
+  pointer('pointerdown', before.x, before.y);
+  pointer('pointermove', before.x + 20, before.y);
+  assert.ok(Math.abs(engine.project(0).x - before.x - 20) < 0.001);
+  pointer('pointerup', before.x + 20, before.y);
+  pointer('pointerdown', before.x + 20, before.y, 2);
+  pointer('pointerup', before.x + 20, before.y, 2);
+  assert.deepEqual(picks, [0]);
+  engine.dispose();
+});
+
 test('particle frames retain base matrices until layout, camera, size or style changes', async () => {
   const { engine, viewport, host } = harness();
   engine.setData({ ...data(), directed: new Uint8Array([1]), particlesPerEdge: 2 }, 0);

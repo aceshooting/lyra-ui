@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-geojson-viewer.js';
 import type { LyraMap } from '../../media/map/map.class.js';
 import type { LyraGeoJsonViewer } from './geojson-viewer.class.js';
@@ -169,5 +170,45 @@ describe('lr-geojson-viewer plain data', () => {
     expect(fetches).to.equal(0);
     expect(part(el, 'status')).to.not.equal(null);
     await expect(el).to.be.accessible();
+  });
+});
+
+describe('lr-geojson-viewer data admission and scroll bodies', () => {
+  it('copies own members only and never serializes through an inherited toJSON()', async () => {
+    const data = Object.assign(
+      Object.create({ toJSON: () => ({ type: 'Point', coordinates: [3, 4] }) }) as Record<string, unknown>,
+      { type: 'Point', coordinates: [1, 2] },
+    );
+    const el = await withData(data);
+    const metadata = JSON.parse(part(el, 'metadata')!.textContent!) as { coordinates: number[] };
+    expect(metadata.coordinates).to.deep.equal([1, 2]);
+  });
+
+  it('ignores a src write while data is set: no reload, no second lr-load, same map', async () => {
+    const el = await withData(FEATURES);
+    const map = el.shadowRoot!.querySelector('lr-map');
+    let loads = 0;
+    el.addEventListener('lr-load', () => loads++);
+    el.src = 'https://example.test/ignored.geojson';
+    await el.updateComplete;
+    await aTimeout(30);
+    expect([loads, fetches, el.shadowRoot!.querySelector('lr-map') === map]).to.deep.equal([0, 0, true]);
+  });
+
+  it('keeps viewer chrome out of search before a document has loaded', async () => {
+    const el = await fixture<LyraGeoJsonViewer>(html`<lr-geojson-viewer></lr-geojson-viewer>`);
+    const note = el.shadowRoot!.querySelector('.empty-note')!.textContent!.trim();
+    expect(await el.search(note.split(' ')[0]!)).to.equal(0);
+    expect(el.shadowRoot!.querySelector('[part="base"] [part="anchor-live-region"]') === null).to.equal(true);
+  });
+
+  it('draws the inset token ring on a keyboard-focused overflowing metadata body', async () => {
+    const many = { type: 'FeatureCollection', features: Array.from({ length: 200 }, () => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: {} })) };
+    const el = await withData(many);
+    const metadata = part(el, 'metadata') as HTMLElement;
+    await waitUntil(() => metadata.tabIndex === 0, 'metadata never became a scroll stop');
+    await focusByKeyboard(metadata);
+    const style = getComputedStyle(metadata);
+    expect([el.shadowRoot!.activeElement === metadata, style.outlineStyle, parseFloat(style.outlineOffset) < 0]).to.deep.equal([true, 'solid', true]);
   });
 });

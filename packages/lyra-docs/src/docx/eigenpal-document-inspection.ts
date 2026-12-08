@@ -5,6 +5,7 @@ import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import type { TableReaders } from './eigenpal-tables.js';
 import type { DocxResult } from './types.js';
 import { OOXML_TREE_LIMITS, WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from './ooxml.js';
+import { clipText } from './text-clip.js';
 
 export interface DocxEngineOutlineReport {
   readonly items: readonly Readonly<{ token: object; blockIndex: number; level: number; text: string; textTruncated: boolean }>[];
@@ -84,20 +85,22 @@ function readTree(root: OoxmlElement, limits: typeof LIMITS, budget: { nodes: nu
       }
       const children = array(data(source, 'children'), limits.nodes - budget.nodes - stack.length) as OoxmlNode[];
       node = { id, name, ns, value: null, attributes, children };
-      for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i]!, path: [...frame.path, node] });
+      // Siblings share their parent's path; paths are never mutated after creation.
+      const path = [...frame.path, node];
+      for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i]!, path });
     }
     nodes.set(id, node); frames.push({ node, path: frame.path });
   }
   return frames;
 }
 function clipped(text: string, maximum: number): { text: string; textTruncated: boolean } {
-  let length = Math.min(text.length, maximum);
-  if (length < text.length && length > 0 && /[\uD800-\uDBFF]/.test(text[length - 1]!)) length--;
-  return { text: text.slice(0, length), textTruncated: length < text.length };
+  const clippedText = clipText(text, maximum);
+  return { text: clippedText, textTruncated: clippedText.length < text.length };
 }
 const families: readonly DocxDocumentCapabilityCode[] = ['body-headings', 'inline-image-descriptions', 'simple-table-headers'];
 const hiddenNames = new Set(['vanish', 'webHidden', 'specVanish']);
 const complexNames = new Set(['ins', 'del', 'moveFrom', 'moveTo', 'sdt', 'fldSimple', 'fldChar', 'instrText', 'pPrChange', 'rPrChange']);
+const forbiddenTableNames = new Set([...complexNames, 'gridSpan', 'vMerge', 'hMerge', 'gridBefore', 'gridAfter', 'tblPrChange', 'trPrChange', 'tcPrChange']);
 
 const fragmentLimits = DOCX_FRAGMENT_LIMITS;
 const elementName = (node: unknown): string | null => data(node, 'kind') === 'textValue' ? null :
@@ -303,8 +306,7 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         const rows = node.children.map(value => nodes.get(String(data(value, 'id')))!).filter(value => is(value, 'tr'));
         const sizes = rows.map(row => row.children.map(value => nodes.get(String(data(value, 'id')))!).filter(value => is(value, 'tc')).length);
         const cells = content.filter(entry => is(entry.node, 'tc'));
-        const forbidden = new Set([...complexNames, 'gridSpan', 'vMerge', 'hMerge', 'gridBefore', 'gridAfter', 'tblPrChange', 'trPrChange', 'tcPrChange']);
-        const structural = content.some(entry => entry.node.ns === W && forbidden.has(entry.node.name) || is(entry.node, 'tbl'));
+        const structural = content.some(entry => entry.node.ns === W && forbiddenTableNames.has(entry.node.name) || is(entry.node, 'tbl'));
         const grid = child(node, 'tblGrid', nodes), columns = grid?.children.length;
         if (!direct || structural || cells.length > limits.cells || !rows.length || !sizes[0] || sizes.some(size => size !== sizes[0]) ||
           columns !== undefined && columns !== sizes[0] ||

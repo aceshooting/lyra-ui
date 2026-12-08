@@ -76,6 +76,8 @@ export function acquireSanitizedIncludeResource(
       try {
         raw = await readResponseText(response, MAX_INCLUDE_BYTES);
       } catch (error) {
+        // A declared oversize rejects before any reader takes the body; release it unread.
+        discardBody(response);
         if (isResourceLimitError(error)) {
           throw new IncludeResourceError('resource-too-large', 0, error);
         }

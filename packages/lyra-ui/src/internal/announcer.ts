@@ -285,7 +285,7 @@ export class AnnouncementSinkController implements ReactiveController {
   private syncSinks(): void {
     if (!this.host.isConnected) { this.releaseSinks(); return; }
     for (const sink of this.sinks.values()) {
-      if (sink.element.ownerDocument !== this.host.ownerDocument) {
+      if (sink.element?.ownerDocument !== this.host.ownerDocument) {
         this.releaseSinks();
         for (const politeness of this.eagerChannels()) this.sink(politeness);
         break;
@@ -461,11 +461,14 @@ export function acquireAnnouncementSink(
   // No document at all (SSR): hand back an inert handle so callers need no environment check.
   if (!doc) return inertSink(politeness);
 
-  const mountParent = (): HTMLElement => {
+  const mountParent = (): HTMLElement | null => {
     const modal = getActiveNativeModal(doc);
     return modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
   };
-  let record = sinkRecord(doc, politeness, mountParent());
+  const initialParent = mountParent();
+  // An empty document has nowhere to mount a region.
+  if (!initialParent) return inertSink(politeness);
+  let record = sinkRecord(doc, politeness, initialParent);
   record.refs += 1;
   const ownMessages = new Set<HTMLElement>();
   let released = false;
@@ -502,6 +505,7 @@ export function acquireAnnouncementSink(
       const modal = getActiveNativeModal(doc);
       if (modal && options.source && !isInNativeModalContext(options.source, modal)) return;
       const parent = modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
+      if (!parent) return;
       if (record.parent !== parent) {
         releaseRecord();
         record = sinkRecord(doc, politeness, parent);

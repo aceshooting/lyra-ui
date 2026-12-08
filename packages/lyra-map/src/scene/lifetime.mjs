@@ -8,6 +8,7 @@ function field(value, key, optional = false) {
 }
 const text = value => typeof value === 'string' && value.trim().length > 0;
 const revision = value => Number.isSafeInteger(value) && value > 0;
+const layerCodes = new Set(['terrain', 'resource']);
 const thenable = value => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 
 /** Owns one synchronous custom layer and its mount epochs. */
@@ -119,7 +120,10 @@ export function createLayerLifetime(map, host, services) {
           geographic,
           requestRender: () => requestRender(entry),
           reportState: (value, code) => {
-            if (['loading', 'ready', 'unavailable'].includes(value)) state(entry, value, code);
+            if (!['loading', 'ready', 'unavailable'].includes(value) || code !== undefined && !layerCodes.has(code)) return;
+            // The layer's own report governs after the first completed frame publishes readiness.
+            entry.reported = value;
+            state(entry, value, code);
           }
         });
         const create = () => current(entry) ? entry.participant ? entry.participant.create(context) : entry.descriptor.create(context) : undefined;
@@ -138,7 +142,8 @@ export function createLayerLifetime(map, host, services) {
       }
       const work = entry.instance[method];
       lease = services.openFrame(args, entry.epoch, entry.controller.signal);
-      if (!current(entry)) return;
+      // An undefined lease skips a frame that has nothing to draw, such as a collapsed canvas.
+      if (lease === undefined || !current(entry)) return;
       if (work) {
         const invoke = () => {
           if (!current(entry)) return undefined;
@@ -157,8 +162,11 @@ export function createLayerLifetime(map, host, services) {
       if (lease) { try { lease.close(); } catch { failed = true; } }
       if (failed) {
         notifyError(entry.descriptor.id, 'render'); retire(entry);
-      } else if (completed && current(entry)) {
-        entry.completed = true; state(entry, 'ready');
+      } else if (completed && method === 'render' && !entry.completed && current(entry)) {
+        // Readiness follows the first completed draw; a layer that reported loading or
+        // unavailability keeps its own state until it reports readiness.
+        entry.completed = true;
+        if (entry.reported === undefined || entry.reported === 'ready') state(entry, 'ready');
       }
       if (!current(entry)) {
         retire(entry);
@@ -213,8 +221,10 @@ export function createLayerLifetime(map, host, services) {
       return;
     }
     if (!current(entry) || desired !== wanted) { retire(entry); return; }
-    if (entry.descriptor.before && !map.getLayer(entry.descriptor.before)) return;
-    if (map.getLayer(entry.descriptor.id)) return;
+    // The request stays desired for a retry; this attempt's epoch ends.
+    if (entry.descriptor.before && !map.getLayer(entry.descriptor.before) || map.getLayer(entry.descriptor.id)) {
+      retire(entry, false, false); return;
+    }
     try {
       entry.adding = true;
       map.addLayer(entry.layer, entry.descriptor.before);

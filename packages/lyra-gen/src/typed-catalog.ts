@@ -61,7 +61,7 @@ function factory<const Definition extends LyraGenCatalog, const State extends Ly
   Object.freeze(definition);
   const stateSchema = freezeSchema(state);
   const action = <Name extends TypedActionName<Definition>>(name: Name, payload: TypedActionPayload<Definition, Name>): LyraGenResult<TypedAction<Definition, Name>> => {
-    const declared = catalog.actions?.[name];
+    const declared = catalog.actions && Object.hasOwn(catalog.actions, name) ? catalog.actions[name] : undefined;
     if (!declared) return { ok: false, diagnostics: [{ code: 'action.unknown', path: '/name', message: 'Action is not declared by this typed catalog.', severity: 'error' }] };
     const checked = parseTyped(payload, declared.payload);
     if (!checked.ok) return checked;

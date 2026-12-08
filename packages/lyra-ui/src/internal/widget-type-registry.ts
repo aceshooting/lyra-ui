@@ -170,40 +170,44 @@ function validateWidgetTypeDefinition(
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new TypeError('A widget type definition must be an object.');
   }
-  const candidate = value as Partial<LyraWidgetTypeDefinition>;
+  // Every field is read exactly once, so an accessor cannot pass validation with one value and
+  // be frozen with another.
+  const {
+    tag, props: rawProps, forcedProps: rawForcedProps, interaction, action: rawAction,
+    bindings: rawBindings, slots: rawSlots,
+  } = value as Partial<LyraWidgetTypeDefinition>;
   if (
-    typeof candidate.tag !== 'string' ||
-    !CUSTOM_ELEMENT_NAME.test(candidate.tag) ||
-    RESERVED_CUSTOM_ELEMENT_NAMES.has(candidate.tag)
+    typeof tag !== 'string' ||
+    !CUSTOM_ELEMENT_NAME.test(tag) ||
+    RESERVED_CUSTOM_ELEMENT_NAMES.has(tag)
   ) {
     throw new TypeError(
       'A widget type definition requires a valid custom-element tag.'
     );
   }
-  const props = freezeProps(candidate.props);
-  const forcedProps = freezeForcedProps(candidate.forcedProps);
-  const interaction = candidate.interaction;
+  const props = freezeProps(rawProps);
+  const forcedProps = freezeForcedProps(rawForcedProps);
   if (interaction !== 'none' && interaction !== 'control') {
     throw new TypeError(
       "Widget interaction must be either 'none' or 'control'."
     );
   }
-  const action = candidate.action
-    ? Object.freeze({ event: eventName(candidate.action.event, 'action') })
+  const action = rawAction
+    ? Object.freeze({ event: eventName(rawAction.event, 'action') })
     : undefined;
-  const bindings = freezeBindings(candidate.bindings, props);
+  const bindings = freezeBindings(rawBindings, props);
   if ((action || bindings) && interaction !== 'control') {
     throw new TypeError(
       "A widget definition with actions or bindings must declare interaction: 'control'."
     );
   }
   let slots: readonly string[] | undefined;
-  if (candidate.slots !== undefined) {
-    if (!Array.isArray(candidate.slots)) {
+  if (rawSlots !== undefined) {
+    if (!Array.isArray(rawSlots)) {
       throw new TypeError('Widget slots must be an array.');
     }
     const unique = new Set<string>();
-    for (const slot of candidate.slots) {
+    for (const slot of rawSlots as readonly unknown[]) {
       if (typeof slot !== 'string' || !slot || slot !== slot.trim()) {
         throw new TypeError(
           'Widget slot names must be nonempty strings without surrounding whitespace.'
@@ -217,7 +221,7 @@ function validateWidgetTypeDefinition(
     slots = Object.freeze([...unique]);
   }
   const validated = Object.freeze({
-    tag: candidate.tag,
+    tag,
     ...(props ? { props } : {}),
     ...(forcedProps ? { forcedProps } : {}),
     ...(slots ? { slots } : {}),

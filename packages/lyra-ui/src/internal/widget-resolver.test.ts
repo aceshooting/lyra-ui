@@ -1,5 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { readWidgetPointer } from './widget-resolver.js';
+import { createWidgetDocument, resolveTree, WIDGET_MAX_STRING_LENGTH, type LyraWidgetNode, type ResolveContext } from './widget-document.js';
+import { createWidgetTypeRegistry } from './widget-type-registry.js';
 
 describe('readWidgetPointer', () => {
   const root = {
@@ -47,5 +49,28 @@ describe('readWidgetPointer', () => {
     expect(readWidgetPointer(own, '/constructor')).to.equal(undefined);
     expect(readWidgetPointer(own, '/prototype')).to.equal(undefined);
     expect(readWidgetPointer(own, '/safe')).to.equal('kept');
+  });
+});
+
+describe('widget document prop boundaries', () => {
+  const context = (bindingState: unknown = {}): ResolveContext =>
+    ({ registry: createWidgetTypeRegistry([]), bindingState, warned: new Set(), warn: () => {} });
+
+  it('keeps a JSON __proto__ prop as own data instead of re-parenting the snapshot', () => {
+    const input = JSON.parse('{"type":"row","props":{"__proto__":{"gap":"l"},"wrap":"x"}}') as LyraWidgetNode;
+    const props = createWidgetDocument(input).root.props!;
+    expect(Object.getPrototypeOf(props) === Object.prototype).to.equal(true);
+    expect(Object.hasOwn(props, '__proto__')).to.equal(true);
+    const resolved = resolveTree(input, context());
+    expect(resolved && 'props' in resolved ? Object.keys(resolved.props) : null).to.deep.equal([]);
+  });
+
+  it('treats an empty $bind as a root binding that needs a stable id', () => {
+    expect(() => resolveTree({ type: 'text', props: { value: { $bind: '' } } }, context('state'))).to.throw(TypeError);
+  });
+
+  it('never resolves a pointer longer than the string ceiling', () => {
+    const key = 'k'.repeat(WIDGET_MAX_STRING_LENGTH);
+    expect(readWidgetPointer({ [key]: 1 }, `/${key}`)).to.equal(undefined);
   });
 });

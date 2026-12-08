@@ -56,6 +56,11 @@ function coordinate(value) {
   return { lng, lat };
 }
 
+function finiteNumber(value, name) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`Expected a finite ${name}`);
+  return value;
+}
+
 export class FakeMap extends FakeEvents {
   #sources = new Map();
   #layers = new Map();
@@ -76,10 +81,11 @@ export class FakeMap extends FakeEvents {
     super();
     this.options = options;
     this.#center = coordinate(options.center ?? [0, 0]);
-    this.#zoom = options.zoom ?? 0;
-    this.#bearing = options.bearing ?? 0;
-    this.#pitch = options.pitch ?? 0;
-    this.#bounds = structuredClone(options.bounds ?? [[-180, -85], [180, 85]]);
+    this.#zoom = finiteNumber(options.zoom ?? 0, 'zoom');
+    this.#bearing = finiteNumber(options.bearing ?? 0, 'bearing');
+    this.#pitch = finiteNumber(options.pitch ?? 0, 'pitch');
+    const [southwest, northeast] = (options.bounds ?? [[-180, -85], [180, 85]]).map(coordinate);
+    this.#bounds = [[southwest.lng, southwest.lat], [northeast.lng, northeast.lat]];
     const doc = options.container?.ownerDocument ?? options.document ?? globalThis.document;
     this.#container = options.container ?? doc?.createElement('div');
     this.#surface = doc?.createElement('div');
@@ -107,11 +113,11 @@ export class FakeMap extends FakeEvents {
 
   #move(method, options) {
     const center = options.center === undefined ? this.#center : coordinate(options.center);
+    const zoom = options.zoom == null ? this.#zoom : finiteNumber(options.zoom, 'zoom');
+    const bearing = options.bearing == null ? this.#bearing : finiteNumber(options.bearing, 'bearing');
+    const pitch = options.pitch == null ? this.#pitch : finiteNumber(options.pitch, 'pitch');
     this.#camera.push({ method, options: structuredClone(options) });
-    this.#center = center;
-    this.#zoom = options.zoom ?? this.#zoom;
-    this.#bearing = options.bearing ?? this.#bearing;
-    this.#pitch = options.pitch ?? this.#pitch;
+    this.#center = center; this.#zoom = zoom; this.#bearing = bearing; this.#pitch = pitch;
     return this;
   }
   flyTo(options) { return this.#move('flyTo', options); }
@@ -195,14 +201,18 @@ export class FakeMap extends FakeEvents {
   remove() {
     if (this.#removed) return;
     this.#removed = true;
-    try { this.fire('remove'); } finally {
-      this.clearListeners();
-      for (const control of this.#controls.keys()) this.removeControl(control);
-      this.#surface?.remove();
-      this.#layers.clear();
-      this.#sources.clear();
-      this.#images.clear();
+    // Each teardown step is isolated; the first failure is rethrown after every step ran.
+    let failure;
+    try { this.fire('remove'); } catch (error) { failure = { error }; }
+    this.clearListeners();
+    for (const control of [...this.#controls.keys()]) {
+      try { this.removeControl(control); } catch (error) { failure ??= { error }; }
     }
+    this.#surface?.remove();
+    this.#layers.clear();
+    this.#sources.clear();
+    this.#images.clear();
+    if (failure) throw failure.error;
   }
 }
 

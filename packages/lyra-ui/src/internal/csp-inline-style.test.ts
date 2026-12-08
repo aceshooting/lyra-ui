@@ -225,3 +225,21 @@ describe('style-src CSP without unsafe-inline', () => {
     expect(MCP_APP_PROXY_DOCUMENT).to.include("document.body.style.margin = '0'");
   });
 });
+
+describe('styleMap() declaration edges', () => {
+  it('honours any spelling of !important and restores a shorthand after its longhand is dropped', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    try {
+      const view = (info: Readonly<StyleInfo>) => html`<span style=${styleMap(info)}></span>`;
+      render(view({ outlineColor: 'rgb(1, 2, 3) ! IMPORTANT ', margin: '8px', marginTop: '4px' }), host);
+      const span = host.querySelector('span')!;
+      expect(span.style.getPropertyPriority('outline-color')).to.equal('important');
+      expect(getComputedStyle(span).outlineColor).to.equal('rgb(1, 2, 3)');
+      expect(getComputedStyle(span).marginTop).to.equal('4px');
+      render(view({ outlineColor: 'rgb(1, 2, 3) ! IMPORTANT ', margin: '8px' }), host);
+      expect(getComputedStyle(span).marginTop).to.equal('8px');
+    } finally {
+      host.remove();
+    }
+  });
+});

@@ -42,9 +42,11 @@ const engineModule: Lyra3dEngineModule<{ readonly count: number }, Lyra3dOrbitCa
 };
 void [contract, pointSize, engineModule];
 
-import { createEngine as createGraphEngine, type GraphEngineData } from '@aceshooting/lyra-3d/graph';
+import { createEngine as createGraphEngine, type GraphEngineData, type GraphLayoutInput, type GraphSpatialAppearance } from '@aceshooting/lyra-3d/graph';
 const graphModule: Lyra3dEngineModule<GraphEngineData, Lyra3dOrbitCamera> = { createEngine: createGraphEngine };
-void graphModule;
+const graphLayout: GraphLayoutInput = { nodeCount: 1, source: new Uint32Array(0), target: new Uint32Array(0) };
+const graphAppearance: GraphSpatialAppearance | undefined = ({ ...graphLayout } as GraphEngineData).spatialAppearance;
+void [graphModule, graphAppearance];
 
 import { createEngine as createPointsEngine, type PointsEngineData } from '@aceshooting/lyra-3d/points';
 const pointsModule: Lyra3dEngineModule<PointsEngineData, Lyra3dOrbitCamera> = { createEngine: createPointsEngine };

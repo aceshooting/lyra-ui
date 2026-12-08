@@ -1,3 +1,5 @@
+import { canonicalizeLocaleTag } from './locale-tag.js';
+import { isPlainDataRecord } from './data-descriptors.js';
 /**
  * Shared memoized `Intl` formatter factories. Constructing an
  * `Intl.NumberFormat` / `Intl.DateTimeFormat` / `Intl.DisplayNames` / `Intl.ListFormat` /
@@ -16,6 +18,8 @@
  */
 
 const MAX_ENTRIES_PER_KIND = 64;
+/** Longer author input still resolves, but is not retained as a cache key. */
+const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 
 const numberFormatCache = new Map<string, Intl.NumberFormat>();
 const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
@@ -46,12 +50,13 @@ export function resolveIntlLocale(locale: string | undefined): string {
   let resolved = 'en';
   if (normalized && normalized.toLowerCase() !== 'auto') {
     try {
-      resolved = Intl.getCanonicalLocales(normalized)[0] ?? 'en';
+      resolved = canonicalizeLocaleTag(normalized);
     } catch {
       // Author-supplied locale values are not trusted formatter input.
     }
   }
 
+  if (raw.length > MAX_CACHEABLE_LOCALE_LENGTH) return resolved;
   if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) resolvedLocaleCache.clear();
   resolvedLocaleCache.set(raw, resolved);
   return resolved;
@@ -144,7 +149,8 @@ function captureFormatterOptions(
   if (options === null || typeof options !== 'object') return { options };
   try {
     const prototype = Object.getPrototypeOf(options);
-    if (prototype !== null && prototype !== Object.prototype) return { options };
+    // A plain bag from another realm (an iframe's) is as cacheable as a local one.
+    if (prototype !== null && prototype !== Object.prototype && !isPlainDataRecord(options)) return { options };
     for (const key of keys) {
       const descriptor = Object.getOwnPropertyDescriptor(options, key) ??
         (prototype !== null && key in prototype ? Object.getOwnPropertyDescriptor(prototype, key) : undefined);

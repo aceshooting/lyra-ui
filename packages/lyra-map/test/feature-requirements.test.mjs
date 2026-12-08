@@ -69,3 +69,17 @@ test('sparse layer metadata preserves trailing holes and stops before inherited 
   assert.equal(Object.hasOwn(projected.layers, 2), false);
   assert.equal(reads, 0);
 });
+
+test('projection expression and transition arrays are copied as bounded primitive trees', () => {
+  const type = ['interpolate', ['linear'], ['zoom'], 10, 'vertical-perspective', 12, 'mercator'];
+  const projected = snapshotFeatureRequirements({ projection: { type } });
+  assert.deepEqual(projected.projection, { type });
+  assert.notEqual(projected.projection.type, type); assert.notEqual(projected.projection.type[1], type[1]);
+  const transition = snapshotFeatureRequirements({ projection: { type: ['vertical-perspective', 'mercator', 0.5] } });
+  assert.deepEqual(transition.projection.type, ['vertical-perspective', 'mercator', 0.5]);
+  let deep = 'mercator';
+  for (let index = 0; index < 40; index++) deep = [deep];
+  for (const bad of [[{}], deep, new Array(3), Array.from({ length: 5000 }, () => 1)]) {
+    assert.throws(() => snapshotFeatureRequirements({ projection: { type: bad } }), TypeError);
+  }
+});

@@ -9,7 +9,7 @@ import {
   recordInheritedDirectionRead,
 } from "./inherited-context-observer.js";
 import { registerLyraLocale } from './localization-runtime.js';
-import { LyraElement } from "./lyra-element.js";
+import { LyraElement, SEED_FIRST_RENDER_STATE } from "./lyra-element.js";
 import type { LyraLocaleStrings } from './localization.js';
 import { tag } from "./prefix.js";
 import '../components/lr-heatmap.js';
@@ -2975,5 +2975,72 @@ describe('LyraElement interrupted loads', () => {
     el.remove();
     parent.append(el);
     expect(el.resumed).to.equal(0);
+  });
+});
+
+describe('LyraElement shared host contracts', () => {
+  class CountingDemo extends LyraElement {
+    updates = 0;
+    protected override updated(changed: PropertyValues<this>): void {
+      super.updated(changed);
+      this.updates += 1;
+    }
+  }
+  customElements.define(tag('demo-counting-updates'), CountingDemo);
+
+  function hydratingDemo(): CountingDemo {
+    const el = document.createElement(tag('demo-counting-updates')) as CountingDemo;
+    // The state a declarative server shadow root leaves before the first browser update.
+    (el as unknown as { hydratingServerShadow: boolean }).hydratingServerShadow = true;
+    return el;
+  }
+
+  async function settleHydration(el: CountingDemo): Promise<void> {
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+  }
+
+  it('restores the empty locale default when the locale attribute is removed', async () => {
+    const el = await fixture<Demo>(html`<lr-demo-base locale="fr"></lr-demo-base>`);
+    el.removeAttribute('locale');
+    await el.updateComplete;
+    expect(el.locale).to.equal('');
+  });
+
+  it('drains a repeatedly queued hydration seed with one corrective update', async () => {
+    const el = hydratingDemo();
+    let seeds = 0;
+    const seed = (): void => { seeds += 1; };
+    for (let index = 0; index < 3; index += 1) el[SEED_FIRST_RENDER_STATE](seed);
+    document.body.append(el);
+    try {
+      await settleHydration(el);
+      expect(seeds).to.equal(1);
+      expect(el.updates, 'the first update plus one correction').to.equal(2);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('runs the remaining hydration seeds and the correction after one seed throws', async () => {
+    const el = hydratingDemo();
+    const reported: unknown[] = [];
+    const originalReportError = globalThis.reportError;
+    globalThis.reportError = (error: unknown) => { reported.push(error); };
+    let ran = false;
+    el[SEED_FIRST_RENDER_STATE](() => { throw new Error('seed failed'); });
+    el[SEED_FIRST_RENDER_STATE](() => { ran = true; });
+    document.body.append(el);
+    try {
+      await settleHydration(el);
+      expect(ran).to.equal(true);
+      expect(reported.length).to.equal(1);
+      expect(el.updates).to.equal(2);
+    } finally {
+      globalThis.reportError = originalReportError;
+      el.remove();
+    }
   });
 });

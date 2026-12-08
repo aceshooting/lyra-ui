@@ -69,7 +69,7 @@ A minority of flags (65 of 249) embed a detailed coat of arms, seal, or emblem i
 artwork (e.g. `es`, `pt`, `sv`) — full illustrative vector detail that isn't visually
 distinguishable at icon scale but costs real transfer bytes regardless (the worst case, `sv`, is
 741 KB raw). Those 65 codes ship **three tiers**, each the best representation for a size band; pick
-one with `flagUrl(code, { variant })` or `<lr-flag variant="...">`:
+one with `flagUrl(code, { variant })` or `<lr-flag fidelity="...">`:
 
 - **`compact`** — a tiny WebP raster (~1–3 KB) for icon-scale use (menu items, language selectors,
   dense lists; ~12–28px), where the emblem is a sub-pixel smudge anyway. At that size a downscaled
@@ -147,7 +147,9 @@ rasters) → `pnpm run generate` (updates the generated loader index).
 
 ## Asset provenance / license
 
-The code in this package (`index.js`, `index.d.ts`) is MIT, © Aceshooting.
+The code in this package (`index.js`, `standard.js`, `compact.js`, `compact-bulk.js`, `detailed.js`,
+their `.d.ts` declarations, and the generated `flags/*.js`, `flags/*.d.ts` and `flags/*/loaders/*.js`
+modules) is MIT, © Aceshooting.
 
 The flag artwork (`flags/*.svg`, and every `flags/detailed/*.svg`) is vendored from Google's
 [**Noto Emoji**](https://github.com/googlefonts/noto-emoji) project

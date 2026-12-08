@@ -397,3 +397,8 @@ describe('shared accessibility visibility', () => {
     expect(isAccessibilityVisible(area)).to.equal(false);
   });
 });
+
+it('does not count comments, template markers included, as real slot content', () => {
+  const markers = [document.createComment('?lit$123$'), document.createTextNode('  \n ')];
+  expect([hasRealContent(markers), hasRealContent([...markers, document.createTextNode('x')])]).to.deep.equal([false, true]);
+});

@@ -12,18 +12,22 @@ function composedChildren(element: Element): HTMLElement[] {
     const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
     if (assigned.length > 0) return assigned as HTMLElement[];
   }
+  // A closed native disclosure renders only its summary; the rest of its content takes no focus.
+  if (element.localName === 'details' && !element.hasAttribute('open')) {
+    const summary = [...element.children].find((child) => child.localName === 'summary');
+    return summary ? [summary as HTMLElement] : [];
+  }
   const shadow = element.shadowRoot;
   return [...(shadow?.children ?? element.children)] as HTMLElement[];
 }
 
-function unavailableSubtree(element: HTMLElement): boolean {
+function unavailableSubtree(element: HTMLElement, style: CSSStyleDeclaration | undefined): boolean {
   if (!element.isConnected || hasFocusExcludingAttributes(element)) return true;
-  return styleExcludesFocusSubtree(element.ownerDocument.defaultView?.getComputedStyle(element));
+  return styleExcludesFocusSubtree(style);
 }
 
-function unavailableTarget(element: HTMLElement): boolean {
+function unavailableTarget(element: HTMLElement, style: CSSStyleDeclaration | undefined): boolean {
   if (element.matches(':disabled')) return true;
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
   return !rendersAsFocusTarget(element, style?.visibility);
 }
 
@@ -43,8 +47,10 @@ export function firstFormControlFocusTarget(host: HTMLElement): HTMLElement | nu
     const element = pending.pop();
     if (!element || visited.has(element)) continue;
     visited.add(element);
-    if (unavailableSubtree(element)) continue;
-    if ('focus' in element && isTabTarget(element) && !unavailableTarget(element)) {
+    // One computed-style object serves both reads.
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    if (unavailableSubtree(element, style)) continue;
+    if ('focus' in element && isTabTarget(element) && !unavailableTarget(element, style)) {
       const tabIndex = element.tabIndex;
       if (tabIndex === 1) return element;
       if (

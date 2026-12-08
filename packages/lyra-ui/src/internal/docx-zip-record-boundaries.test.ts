@@ -121,4 +121,27 @@ describe('DOCX ZIP record boundaries', () => {
     expect(inspect(atLimit).reduce((sum, item) => sum + item.size, 0)).to.equal(DOCX_ZIP_LIMITS.expanded);
     reject(new Uint8Array(assembleZip([...expanded, { ...entry, method: 8, name: 'word/overflow.xml', uncompressedSize: 1 }])), 'resource-limit');
   });
+
+  it('rejects a malformed UTF-8 name as an invalid document and reads an unsigned descriptor whose CRC looks like a signature', async () => {
+    const entry = await zipEntry('word/document.xml', '<document/>');
+    const local = localRecord(entry, { flags: 0x800 });
+    const central = centralRecord(entry, 0, { flags: 0x800 });
+    const malformed = concatBytes(local, central, endRecord({ records: 1, directoryOffset: local.length, directorySize: central.length }));
+    malformed[30] = 0xff;
+    malformed[local.length + 46] = 0xff;
+    reject(malformed);
+
+    const signatureCrc = { ...entry, crc: 0x08074b50 };
+    const head = localRecord(signatureCrc, { flags: 8, crc: 0, compressedSize: 0, uncompressedSize: 0 });
+    const descriptor = new Uint8Array(12);
+    const view = new DataView(descriptor.buffer);
+    view.setUint32(0, signatureCrc.crc, true);
+    view.setUint32(4, signatureCrc.compressedSize, true);
+    view.setUint32(8, signatureCrc.uncompressedSize, true);
+    const body = concatBytes(head, descriptor);
+    const directory = centralRecord(signatureCrc, 0, { flags: 8 });
+    const unsigned = concatBytes(body, directory, endRecord({ records: 1, directoryOffset: body.length, directorySize: directory.length }));
+    expect(inspect(unsigned).map(item => item.end)).to.deep.equal([body.length]);
+  });
 });
+

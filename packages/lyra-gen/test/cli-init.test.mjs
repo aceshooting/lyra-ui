@@ -22,9 +22,12 @@ test('init scaffolds a static starter whose canned view validates against its ow
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.deepEqual((await readdir(target)).sort(), ['dashboard-view.json', 'index.html', 'main.js', 'queries.json']);
     const html = await readFile(join(target, 'index.html'), 'utf8');
-    assert.ok(!html.includes('__LYRA_GEN_VERSION__'));
+    assert.ok(!html.includes('__LYRA_GEN_VERSION__') && !html.includes('__LYRA_UI_PIN__'));
     assert.match(html, /lyra-gen@\d+\.\d+\.\d+/);
-    assert.match(await readFile(join(target, 'main.js'), 'utf8'), /createMockQueryProvider/);
+    const main = await readFile(join(target, 'main.js'), 'utf8');
+    assert.match(main, /createMockQueryProvider/);
+    // Roles load their own element modules on demand; the starter registers no full library up front.
+    assert.doesNotMatch(main, /lyra-ui\/all\.js/);
     const view = JSON.parse(await readFile(join(target, 'dashboard-view.json'), 'utf8'));
     const queries = JSON.parse(await readFile(join(target, 'queries.json'), 'utf8'));
     const catalog = createCatalog({ ...liveDashboardCatalog, id: view.catalog.id, version: view.catalog.version, queries });

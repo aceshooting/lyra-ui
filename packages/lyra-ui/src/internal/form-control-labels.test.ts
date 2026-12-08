@@ -835,6 +835,57 @@ describe('external FACE label contract', () => {
     }
   });
 
+  it('restores the name a control re-rendered while its external label was applied', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      await settle(control);
+      const semantic = composedElements(control).find(
+        (element) => element !== control && element.tagName === 'INPUT',
+      );
+      (control as TestControl & { placeholder: string }).placeholder = 'Search';
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal(label.textContent);
+
+      label.remove();
+      await Promise.resolve();
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal('Search');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('refreshes the external name when content inside the label is hidden or relabelled', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      label.textContent = 'Name';
+      const extra = document.createElement('span');
+      extra.textContent = ' (optional)';
+      label.append(extra);
+      await Promise.resolve();
+      await settle(control);
+      const semantic = composedElements(control).find(
+        (element) => element !== control && element.tagName === 'INPUT',
+      );
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal('Name (optional)');
+
+      extra.hidden = true;
+      await Promise.resolve();
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal('Name');
+
+      extra.hidden = false;
+      extra.setAttribute('aria-label', 'optional field');
+      await Promise.resolve();
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal('Nameoptional field');
+    } finally {
+      container.remove();
+    }
+  });
+
   it('tracks native reassociation when a duplicate id enters and leaves the document', async () => {
     const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
     const { container, control, label } = mountFace(testCase);

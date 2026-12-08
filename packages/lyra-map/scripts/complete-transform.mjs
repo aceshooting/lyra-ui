@@ -429,7 +429,7 @@ export const completePlugin = {
       code = replace(
         code,
         'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;',
-        'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        if((options.validate??true) && validateStyleAndEmit(this,nextState))return false;\n        nextState=snapshotStyle(nextState);\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return false;'
+        'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState))return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return false;'
       );
       code = replace(code, 'nextState = clone(nextState);', 'nextState = snapshotStyle(nextState);');
       code = replace(

@@ -455,6 +455,18 @@ test('double click activates with the double flag and needs a picker', (t) => {
   assert.deepEqual(disabled.calls.hover, []);
 });
 
+test('a resting pointer over a viewport without picking neither measures the canvas nor renders', (t) => {
+  const { browser, canvas } = setup(t, { pick: null });
+  for (let frame = 0; frame < 5 && browser.flushFrames() > 0; frame += 1);
+  let measured = 0;
+  const measure = canvas.getBoundingClientRect.bind(canvas);
+  canvas.getBoundingClientRect = () => { measured += 1; return measure(); };
+  canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 4, clientY: 5 }));
+  canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 6, clientY: 5 }));
+  assert.equal(measured, 0);
+  assert.equal(browser.pendingFrames(), 0);
+});
+
 test('hover reports only changes of the item under a resting pointer and clears when the pointer leaves', (t) => {
   let under = null;
   const { browser, calls, canvas } = setup(t, { pick: () => under });

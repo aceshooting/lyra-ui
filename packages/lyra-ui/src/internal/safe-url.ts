@@ -73,6 +73,8 @@ function isSameOriginCustomScheme(
     return false;
   }
   if (parsed.protocol !== protocol || parsed.host !== host) return false;
+  // Credentials never ride along on a same-origin custom-scheme request.
+  if (parsed.username !== '' || parsed.password !== '') return false;
   // Engines report `null` for a non-special scheme's origin unless the scheme is registered as
   // standard; when an origin is reported it must match too.
   return parsed.origin === 'null' || parsed.origin === origin;

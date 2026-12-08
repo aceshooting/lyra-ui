@@ -12,8 +12,9 @@ const URL_FUNCTION = /url\s*\(/i;
 // Functions that produce an image -- and so a fetch or a paint -- without spelling url(), for
 // example `image-set("https://…" 1x)` inside a var() fallback, which CSS.supports() accepts for any
 // property because var() is only resolved at computed-value time. A caller value never needs them.
-const IMAGE_FUNCTION =
+export const CSS_IMAGE_FUNCTION =
   /(?:^|[^\w-])(?:-webkit-|-moz-)?(?:image-set|cross-fade|image|element|src|paint|attr)\s*\(/i;
+const IMAGE_FUNCTION = CSS_IMAGE_FUNCTION;
 // A color has no string syntax; a quoted string is only ever an image or attr() argument here.
 const CSS_STRING = /["']/;
 const CSS_PROPERTY_NAME = /^-?[_a-zA-Z][\w-]*$|^--[\w-]+$/;

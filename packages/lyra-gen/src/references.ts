@@ -52,6 +52,8 @@ export function resolveReferences(input: unknown, context: LyraGenReferenceConte
   let materializedBytes = 0;
   const maxBytes = resolveLimits(context.limits).maxBytes;
   const encoder = new TextEncoder();
+  // Each entry is admitted once per call, however many references select from it.
+  const admittedEntries = new Map<LyraGenReferenceValue, LyraGenResult<JsonValue>>();
   const walk = (value: JsonValue): JsonValue => {
     if (failureResult) return null;
     if (Array.isArray(value)) return value.map(walk);
@@ -70,7 +72,8 @@ export function resolveReferences(input: unknown, context: LyraGenReferenceConte
       if (!entry) { failureResult = failure('reference.unauthorized', 'The reference is unavailable to this host.'); return null; }
       if (entry.stale || (expected !== undefined && entry.revision !== expected)) { failureResult = failure('reference.stale', 'The reference revision is stale.'); return null; }
       // Account for the entire supplied entry before traversing or copying its selected region.
-      const admitted = snapshotJson(entry.value, context.limits);
+      let admitted = admittedEntries.get(entry);
+      if (!admitted) { admitted = snapshotJson(entry.value, context.limits); admittedEntries.set(entry, admitted); }
       if (!admitted.ok) { failureResult = admitted; return null; }
       const selected = readPointer(admitted.value, match[3]?.slice(1) ?? '');
       if (!selected.ok) { failureResult = selected; return null; }

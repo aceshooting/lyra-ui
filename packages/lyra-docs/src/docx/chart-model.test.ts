@@ -39,6 +39,11 @@ test('series, points and text are bounded', () => {
   assert.equal(parseDocxChart(many)!.series.length, 16);
   const long = chartXml('column').replace('Quarterly column', 'x'.repeat(1000));
   assert.equal(parseDocxChart(long)!.title.length, 256);
+  // The bound never divides a surrogate pair, and text delivered in many chunks stays bounded.
+  const astral = chartXml('column').replace('Quarterly column', `${'x'.repeat(255)}\u{1F600}`);
+  assert.equal(parseDocxChart(astral)!.title, 'x'.repeat(255));
+  const entities = chartXml('column').replace('Quarterly column', '&amp;'.repeat(5000));
+  assert.equal(parseDocxChart(entities)!.title, '&'.repeat(256));
   const far = chartXml('column').replace('<c:pt idx="2"><c:v>9</c:v></c:pt>', '<c:pt idx="2"><c:v>9</c:v></c:pt><c:pt idx="99999"><c:v>1</c:v></c:pt>');
   assert.equal(parseDocxChart(far)!.labels.length, 3);
 });

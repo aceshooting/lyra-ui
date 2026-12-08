@@ -26,10 +26,12 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
   automatically, also from a cross-origin CDN. lyra-3d's layout and model workers run on the main
   thread when a module worker cannot start, which is the case cross-origin.
 - **Locales.** The catalog for the document's `lang` loads automatically, and again when it changes:
-  the exact tag when one ships, otherwise its base language (`fr-FR` uses `fr`).
+  the exact tag when one ships, otherwise the closest shipped tag in the same script (`fr-FR` uses
+  `fr`, `sr-Latn-RS` uses `sr-Latn`, `zh-Hant-TW` uses `zh-TW`, `zh` uses `zh-CN`, `pt` uses `pt-BR`).
 - **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>` and `<lr-docx-editor>` load when they
   first appear, including in an open shadow root. `<lr-flag>` loads its country and language
-  artwork resolver on first discovery. A text-only locale picker does not need it.
+  artwork resolver on first discovery, unless the page registered a flag resolver first. A text-only
+  locale picker does not need it.
 
 ## Modules beside the loader
 
@@ -38,7 +40,7 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
 | `dist/lyra-ui.loader.js` | `start`, `stop`, `discover`, `loadLyraLocale` |
 | `dist/lyra-gen.js` | the `@aceshooting/lyra-gen` root, with `<lr-gen-view>` and `<lr-gen-devtools>` registered |
 | `dist/lyra-docs.js` | the `@aceshooting/lyra-docs/docx` contracts, with `<lr-docx-editor>` registered |
-| `dist/phone-numbers.js` | `loadPhoneNumberAdapter()`: `el.adapter = await loadPhoneNumberAdapter()` for `<lr-phone-input>` |
+| `dist/phone-numbers.js` | `loadPhoneNumberAdapter()`: `el.adapter = await loadPhoneNumberAdapter()` for `<lr-phone-input>`, and `loadLibphonenumberAdapter(importer)` to supply another `libphonenumber-js` metadata build |
 
 They share the loader's chunks, so a page still has one Lit and one element registry:
 
@@ -54,8 +56,13 @@ They share the loader's chunks, so a page still has one Lit and one element regi
   them all). The default is every bundled peer.
 - `data-lyra-autoload-events`: emit the autoloader's lifecycle events.
 - `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`): load the module without starting it;
-  it re-exports `start`, `stop` and `discover` for manual control.
-- `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak markers.
+  it re-exports `start`, `stop` and `discover` for manual control, and the companion elements and
+  flag artwork still load when a manual scan discovers them.
+- `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak
+  markers. The default is 2000; a blank or invalid value keeps it.
+- `data-lyra-loader`: marks the loader's own tag. The loader finds its tag by URL, also when the
+  CDN redirects an unpinned URL; add the marker when the page loads several module scripts from the
+  same origin, so the attributes above are read from the right tag.
 
 Link `dist/utilities.css` and add `class="lr-cloak"` to hide a container while any descendant is
 undefined. The sheet also reveals the container after `--lr-cloak-timeout` (3s by default).

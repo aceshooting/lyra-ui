@@ -1,5 +1,6 @@
 import { topLayerReset } from './top-layer.styles.js';
 import { nativePopoverSupported } from './native-popover.js';
+import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
   fixedContainingBlockParentNode,
@@ -74,9 +75,12 @@ function leaseFor(member: HTMLElement, owner: HTMLElement): TopLayerLease {
   let lease = leaseByOwner.get(owner);
   if (!lease) {
     lease = { owner, members: new Set([owner]), zoom: new Map(), visibility: new Map() };
-    if (typeof MutationObserver === 'function') {
+    // The owner's realm: a surface adopted into an iframe is observed by that window.
+    const Observer = owner.ownerDocument.defaultView?.MutationObserver ??
+      (typeof MutationObserver === 'function' ? MutationObserver : undefined);
+    if (Observer) {
       // Reads the current state, not the record: a close then reopen in one task releases nothing.
-      const observer = new MutationObserver(() => {
+      const observer = new Observer(() => {
         if (owner.hidden) releaseTopLayer(owner);
       });
       observer.observe(owner, { attributes: true, attributeFilter: ['hidden'] });
@@ -108,7 +112,7 @@ export function isLibraryPromotedAndShowing(element: HTMLElement): boolean {
  */
 export function needsTopLayerEscape(element: HTMLElement): boolean {
   let node: Node = fixedContainingBlockParentNode(element);
-  while (node instanceof HTMLElement && !isLastTraversableFixedContainingBlockNode(node)) {
+  while (isHtmlElement(node) && !isLastTraversableFixedContainingBlockNode(node)) {
     if (establishesFixedContainingBlock(node)) return true;
     // A top-layer ancestor is not a containing block; keep walking past it (see above).
     const parent = fixedContainingBlockParentNode(node);
@@ -238,7 +242,7 @@ export function ancestorZoom(element: HTMLElement): number {
   }
   let product = 1;
   let node: Node = fixedContainingBlockParentNode(element);
-  while (node instanceof Element && !isLastTraversableFixedContainingBlockNode(node)) {
+  while (isElementNode(node) && !isLastTraversableFixedContainingBlockNode(node)) {
     product *= computedZoom(node);
     const parent = fixedContainingBlockParentNode(node);
     if (parent === node) break;
@@ -249,7 +253,7 @@ export function ancestorZoom(element: HTMLElement): number {
 
 /** {@link ancestorZoom} including `element`'s own computed `zoom`. */
 function effectiveZoom(element: Element): number {
-  return element instanceof HTMLElement
+  return isHtmlElement(element)
     ? ancestorZoom(element) * computedZoom(element)
     : computedZoom(element);
 }
@@ -299,7 +303,7 @@ export function compensateAncestorZoom(
  */
 export function hasTopLayerAncestor(element: Element): boolean {
   let node: Node = fixedContainingBlockParentNode(element);
-  while (node instanceof Element && !isLastTraversableFixedContainingBlockNode(node)) {
+  while (isElementNode(node) && !isLastTraversableFixedContainingBlockNode(node)) {
     if (isNativeTopLayerElement(node)) return true;
     const parent = fixedContainingBlockParentNode(node);
     if (parent === node) break;

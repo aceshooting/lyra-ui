@@ -116,7 +116,15 @@ export function createOptionalPeerLoader<Capability>(
       if (DEV_DIAGNOSTICS) devWarnOnce(options.warningKey, failed ? (options.failedWarning ?? options.warning) : options.warning);
       return { capability: null, transient: true };
     }
-    const capability = resolveOptionalPeerCapability(module, options.isCapability);
+    let capability: Capability | null;
+    try {
+      capability = resolveOptionalPeerCapability(module, options.isCapability);
+    } catch {
+      // A module whose getters throw is unusable, never an escaping rejection; like an import
+      // failure it stays uncached so a later call can retry.
+      if (DEV_DIAGNOSTICS) devWarnOnce(options.warningKey, options.warning);
+      return { capability: null, transient: true };
+    }
     if (DEV_DIAGNOSTICS && capability === null) devWarnOnce(options.warningKey, options.warning);
     return { capability, transient: false };
   };

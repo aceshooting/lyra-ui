@@ -1,4 +1,3 @@
-import '@aceshooting/lyra-ui/all.js';
 import '@aceshooting/lyra-gen/gen-view.js';
 import { createCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { createMockQueryProvider, mockLiveData } from '@aceshooting/lyra-gen/mock-data.js';

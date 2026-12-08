@@ -128,3 +128,29 @@ for (const retained of [false, true]) {
     });
   }
 }
+
+for (const [name, place] of [['lean', deferredPlace], ['ready', deferredPlaceReady], ['session', deferredPlaceSession]] as const) {
+  it(`keeps a conceal that ${name} placement cleanup starts re-entrantly`, async () => {
+    let started = 0;
+    let next: (() => void) | undefined;
+    const popup = document.createElement('div');
+    popup.style.visibility = 'visible';
+    __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
+      place: () => {
+        started++;
+        return () => { next ??= deferredPlace(document.createElement('button'), popup); };
+      },
+      trackRect: () => () => undefined,
+    }));
+    const dispose = place(document.createElement('button'), popup);
+    try {
+      await waitUntil(() => started === 1, 'placement did not start');
+      dispose();
+      expect([popup.style.visibility, popup.style.getPropertyPriority('visibility')]).to.deep.equal(['hidden', 'important']);
+    } finally {
+      dispose();
+      next?.();
+    }
+    expect(popup.style.visibility).to.equal('visible');
+  });
+}

@@ -54,7 +54,8 @@ export function createPointsLabels(viewport: Lyra3dViewport, data: AdmittedPoint
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, viewport.width, viewport.height);
       context.font = `${style.fontSize}px ${style.fontFamily}`; context.textAlign = 'left'; context.textBaseline = 'middle';
-      const foreground = style.foreground; context.fillStyle = `rgb(${foreground.r * 255} ${foreground.g * 255} ${foreground.b * 255})`;
+      const foreground = style.foreground;
+      context.fillStyle = `rgb(${foreground.r * 255} ${foreground.g * 255} ${foreground.b * 255}${foreground.a < 1 ? ` / ${foreground.a}` : ''})`;
       let count = 0;
       const draw = (label: PointsText, row = -1) => {
         if (count >= 256 || !label.text) return;

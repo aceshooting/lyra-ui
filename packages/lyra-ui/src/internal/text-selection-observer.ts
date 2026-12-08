@@ -15,9 +15,10 @@ type ComposedSelection = Selection & {
 
 interface SelectionDispatcher {
   subscribers: Set<() => void>;
-  roots: Map<Element, () => void>;
-  shadows: Map<ShadowRoot, number>;
-  shadowList?: ShadowRoot[];
+  /** Every subscriber per content root: several observers may watch one root. */
+  roots: Map<Element, Set<() => void>>;
+  /** Each subscriber's shadow-root reader, resolved per delivery so a re-parented root still routes. */
+  shadowSources: Map<() => void, () => readonly ShadowRoot[]>;
   cleanup(): void;
 }
 const selectionDispatchers = new WeakMap<Document, SelectionDispatcher>();
@@ -48,7 +49,7 @@ function selectedAncestor(document: Document, selection: ComposedSelection | nul
 }
 
 /** One document event stream and animation frame, released with the last selection root. */
-function subscribeSelectionEnd(document: Document, root: Element, shadows: readonly ShadowRoot[], notify: () => void): () => void {
+function subscribeSelectionEnd(document: Document, root: Element, shadows: () => readonly ShadowRoot[], notify: () => void): () => void {
   let dispatcher = selectionDispatchers.get(document);
   if (!dispatcher) {
     const subscribers = new Set<() => void>();
@@ -56,9 +57,9 @@ function subscribeSelectionEnd(document: Document, root: Element, shadows: reado
     let selecting = false;
     let frame: number | undefined;
     let previous = new Set<() => void>();
-    const roots = new Map<Element, () => void>();
-    const shadowCounts = new Map<ShadowRoot, number>();
-    const state: SelectionDispatcher = { subscribers, roots, shadows: shadowCounts, cleanup() {
+    const roots = new Map<Element, Set<() => void>>();
+    const shadowSources = new Map<() => void, () => readonly ShadowRoot[]>();
+    const state: SelectionDispatcher = { subscribers, roots, shadowSources, cleanup() {
       document.removeEventListener('selectionchange', change);
       document.removeEventListener('pointerdown', down, true);
       releasePointerListeners();
@@ -66,20 +67,27 @@ function subscribeSelectionEnd(document: Document, root: Element, shadows: reado
     } };
     const route =(node: Node | null, into: Set<() => void>): void => {
       while (node) {
-        const callback = roots.get(node as Element);
-        if (callback) into.add(callback);
+        for (const callback of roots.get(node as Element) ?? []) into.add(callback);
         node = node.nodeType === 11 && 'host' in node ? (node as ShadowRoot).host : node.parentNode;
       }
     };
     const deliver = (): void => {
       const current = new Set<() => void>();
       const selection = view?.getSelection() as ComposedSelection | null | undefined;
-      const shadowList = (state.shadowList ??= [...shadowCounts.keys()]);
+      const active = new Set<ShadowRoot>();
+      for (const source of shadowSources.values()) {
+        try {
+          for (const shadow of source()) active.add(shadow);
+        } catch {
+          // A hostile reader routes nothing for its own subscriber; the others still deliver.
+        }
+      }
+      const shadowList = [...active];
       route(selectedAncestor(document, selection, shadowList), current);
       if (!selection?.getComposedRanges && current.size === 0) {
         // Older engines expose shadow selections only through each ShadowRoot. Keep that
         // compatibility fallback while composed-range engines route directly to the active root.
-        for (const shadow of shadowCounts.keys()) {
+        for (const shadow of shadowList) {
           const local = (shadow as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.();
           route(selectedAncestor(document, local, []), current);
         }
@@ -111,18 +119,17 @@ function subscribeSelectionEnd(document: Document, root: Element, shadows: reado
     dispatcher = state;
   }
   dispatcher.subscribers.add(notify);
-  dispatcher.roots.set(root, notify);
-  for (const shadow of shadows) dispatcher.shadows.set(shadow, (dispatcher.shadows.get(shadow) ?? 0) + 1);
-  dispatcher.shadowList = undefined;
+  let callbacks = dispatcher.roots.get(root);
+  if (!callbacks) dispatcher.roots.set(root, (callbacks = new Set()));
+  callbacks.add(notify);
+  dispatcher.shadowSources.set(notify, shadows);
   const owned = dispatcher;
   return () => {
     if (!owned.subscribers.delete(notify)) return;
-    owned.roots.delete(root);
-    for (const shadow of shadows) {
-      const remaining = (owned.shadows.get(shadow) ?? 1) - 1;
-      if (remaining === 0) owned.shadows.delete(shadow); else owned.shadows.set(shadow, remaining);
-    }
-    owned.shadowList = undefined;
+    const registered = owned.roots.get(root);
+    registered?.delete(notify);
+    if (registered?.size === 0) owned.roots.delete(root);
+    owned.shadowSources.delete(notify);
     if (owned.subscribers.size === 0 && selectionDispatchers.get(document) === owned) {
       selectionDispatchers.delete(document);
       owned.cleanup();
@@ -146,6 +153,12 @@ function selectionRange(root: Element, shadowRoots: readonly ShadowRoot[], legac
     if (!legacyFallback) return null;
   }
   return legacySelectionRange(shadowRoots, globalSelection);
+}
+
+/** Whether a non-collapsed selection exists inside `root`, read through `shadowRoots` (composed
+ *  ranges where supported, else the innermost root's own selection, else the document's). */
+export function hasExpandedTextSelection(root: Element, shadowRoots: readonly ShadowRoot[]): boolean {
+  return selectionRange(root, shadowRoots, true) !== null;
 }
 
 function containsAcrossShadowBoundaries(ancestor: Node, node: Node): boolean {
@@ -226,7 +239,7 @@ export function observeTextSelection(
   contentRoot.addEventListener('pointerup', onSelectionEnd);
   contentRoot.addEventListener('keyup', onSelectionEnd);
   if (mouseup) contentRoot.addEventListener('mouseup', onSelectionEnd);
-  const unsubscribe = subscribeSelectionEnd(contentRoot.ownerDocument, contentRoot, shadowRoots(), onSelectionEnd);
+  const unsubscribe = subscribeSelectionEnd(contentRoot.ownerDocument, contentRoot, shadowRoots, onSelectionEnd);
   return () => {
     contentRoot.removeEventListener('pointerup', onSelectionEnd);
     contentRoot.removeEventListener('keyup', onSelectionEnd);

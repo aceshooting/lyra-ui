@@ -3,9 +3,8 @@ import { canonicalizeLocaleTag } from './locale-tag.js';
 import { warnLocaleFallback } from './dev-warning.js';
 import { DEV_DIAGNOSTICS } from './dev-mode-attribute-warning.js';
 import { domParentElement, flattenedParentElement, ownerView } from './composed-tree.js';
-import { readOwnDataValue } from './data-descriptors.js';
+import { isPlainDataRecord, readOwnDataValue } from './data-descriptors.js';
 import { getDefaultPluralRules, getMessageNumberFormat } from './intl-cache.js';
-import { isPlainRecord } from './object-guards.js';
 import type {
   LyraLocaleDirection,
   LyraLocaleMeta,
@@ -457,7 +456,7 @@ function trusted<T extends object>(snapshot: object): T {
 }
 
 function snapshotPluralMessage(value: unknown): LyraPluralMessage | undefined {
-  if (!isPlainRecord(value)) return undefined;
+  if (!isPlainDataRecord(value)) return undefined;
   const snapshot = Object.create(null) as Record<string, string>;
   let count = 0;
   try {
@@ -482,7 +481,7 @@ function snapshotMessage(value: unknown): LyraMessage | undefined {
 function snapshotCatalog(strings: unknown): LocaleCatalog {
   const snapshot = Object.create(null) as Record<string, LyraMessage>;
   let keys: readonly PropertyKey[] = [];
-  if (isPlainRecord(strings)) {
+  if (isPlainDataRecord(strings)) {
     try {
       keys = Reflect.ownKeys(strings).slice(0, MAX_CATALOG_PROPERTY_READS);
     } catch {
@@ -519,7 +518,7 @@ function snapshotLocaleMeta(
   meta: unknown
 ): Readonly<LyraLocaleMeta> | undefined {
   if (meta === undefined) return undefined;
-  if (!isPlainRecord(meta)) return Object.freeze({});
+  if (!isPlainDataRecord(meta)) return Object.freeze({});
   const snapshot: LyraLocaleMeta = {};
   const dir = readOwnDataValue(meta, 'dir');
   if (dir === 'ltr' || dir === 'rtl') snapshot.dir = dir;
@@ -566,7 +565,7 @@ export function trustedLyraDefaultStrings(
   const known = trustedDefaultCatalogs.get(defaults);
   if (known) return known;
   let trusted = defaults;
-  if (isPlainRecord(defaults) && !trustedMessageRecords.has(defaults)) {
+  if (isPlainDataRecord(defaults) && !trustedMessageRecords.has(defaults)) {
     try {
       if (Reflect.ownKeys(defaults).length <= MAX_CATALOG_MESSAGES)
         trusted = snapshotCatalog(defaults) as Readonly<LyraLocaleStrings>;
@@ -579,7 +578,7 @@ export function trustedLyraDefaultStrings(
 }
 
 function safeMessageAt(source: unknown, key: string): LyraMessage | undefined {
-  if (!isPlainRecord(source)) return undefined;
+  if (!isPlainDataRecord(source)) return undefined;
   if (trustedMessageRecords.has(source)) {
     return (source as Record<string, LyraMessage | undefined>)[key];
   }
@@ -809,9 +808,15 @@ export function registerLyraExactLocale(
 export function getLyraLocaleDirection(locale: string): LyraLocaleDirection {
   const identity = localeIdentity(locale);
   if (!identity.publicTag) return 'ltr';
+  const key = identity.lookupKey;
+  // English terminates every chain as the message fallback; its declared direction belongs only to
+  // English itself and to a locale registered with English as an explicit parent.
+  let englishReached = key === 'en' || key.startsWith('en-');
   for (const candidate of localeCandidates(identity.publicTag)) {
+    if (candidate === 'en' && !englishReached) continue;
     const declared = localeMeta.get(candidate)?.dir;
     if (declared) return declared;
+    if (localeParents.get(candidate) === 'en') englishReached = true;
   }
   try {
     const resolved = new Intl.Locale(identity.publicTag) as LocaleWithTextInfo;
@@ -963,22 +968,22 @@ export function subscribeLyraLocaleForHost(host: HostLocaleTarget): () => void {
  * semantics do not extend to it, and an empty one simply declares nothing.
  */
 function inheritedLocale(host: Element, localeAttribute = host.getAttribute('locale')): string {
-  const explicit = localeAttribute || host.getAttribute('lang');
+  const lang = host.getAttribute('lang');
+  const explicit = localeAttribute?.trim() || lang?.trim();
   if (explicit) return canonicalizeLyraLocale(explicit);
-  if (host.getAttribute('lang') === '') return registry.activeLocale || 'en';
+  if (lang !== null && lang.trim() === '') return registry.activeLocale || 'en';
   const documentElement = host.ownerDocument?.documentElement;
   let parent = domParentElement(host);
   while (parent) {
     const isDocumentElement = parent === documentElement;
-    const locale = isDocumentElement
-      ? parent.getAttribute('locale')
-      : parent.getAttribute('locale') || parent.getAttribute('lang');
+    const parentLang = isDocumentElement ? null : parent.getAttribute('lang');
+    const locale = parent.getAttribute('locale')?.trim() || parentLang?.trim();
     if (locale) return canonicalizeLyraLocale(locale);
-    if (!isDocumentElement && parent.getAttribute('lang') === '') return registry.activeLocale || 'en';
+    if (parentLang !== null && parentLang.trim() === '') return registry.activeLocale || 'en';
     parent = domParentElement(parent);
   }
   if (registry.activeLocale) return registry.activeLocale;
-  const documentLocale = documentElement?.getAttribute('lang');
+  const documentLocale = documentElement?.getAttribute('lang')?.trim();
   return documentLocale ? canonicalizeLyraLocale(documentLocale) : 'en';
 }
 
@@ -1021,7 +1026,7 @@ export function invalidateLyraLocaleCache(host: Element): void {
 
 /** Resolve the locale inherited by a component host. */
 export function resolveLyraLocale(host: Element): string {
-  return cachedLocale(host, host.getAttribute('locale') || '');
+  return cachedLocale(host, host.getAttribute('locale')?.trim() || '');
 }
 
 function cachedLocale(host: Element, localeAttribute: string): string {
@@ -1041,7 +1046,7 @@ function cachedLocale(host: Element, localeAttribute: string): string {
  * ancestors nor a document, so only the host's own `locale`/`lang` and the active locale reach it.
  */
 export function resolveLyraServerLocale(host: Element): string {
-  const explicit = host.getAttribute('locale') || host.getAttribute('lang');
+  const explicit = host.getAttribute('locale')?.trim() || host.getAttribute('lang')?.trim();
   return explicit ? canonicalizeLyraLocale(explicit) : registry.activeLocale || 'en';
 }
 
@@ -1050,8 +1055,9 @@ export function resolveLyraLocaleWithHostOverride(
   host: Element,
   localeOverride: string
 ): string {
-  if (localeOverride) return canonicalizeLyraLocale(localeOverride);
-  return cachedLocale(host, localeOverride);
+  const override = typeof localeOverride === 'string' ? localeOverride.trim() : '';
+  if (override) return canonicalizeLyraLocale(override);
+  return cachedLocale(host, override);
 }
 
 function inheritedDirection(host: Element): 'ltr' | 'rtl' {
@@ -1152,6 +1158,18 @@ function pluralSelector(
 }
 
 /**
+ * The first tag of `locale`'s candidate chain that `Intl` accepts, so a custom or private-use locale
+ * registered over a parent (`x-ru` over `ru`) selects plural categories by that parent's rules,
+ * exactly as its messages resolve through it.
+ */
+function pluralRulesLocale(locale: string): string {
+  for (const candidate of localeCandidates(locale)) {
+    if (candidate === 'en' || localeIdentity(candidate).wellFormed) return candidate;
+  }
+  return 'en';
+}
+
+/**
  * Picks one category's string out of a pluralized message. Selection always
  * uses the host's effective locale, even when the message itself came from the
  * built-in English defaults — an unregistered locale then widens through
@@ -1163,7 +1181,7 @@ function selectPluralMessage(
   count: number | undefined
 ): string {
   if (count === undefined) return message.other;
-  const tag = localeCandidates(locale)[0]!;
+  const tag = pluralRulesLocale(locale);
   const category = getDefaultPluralRules(tag).select(count) as LyraPluralCategory;
   for (const candidate of PLURAL_CATEGORY_FALLBACKS[category] ??
     PLURAL_CATEGORY_FALLBACKS.other) {

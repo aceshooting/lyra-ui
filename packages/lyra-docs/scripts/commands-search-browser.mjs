@@ -175,6 +175,16 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
     assert.equal(await host(id).locator('[part="find-match"]').count(), 3);
     await assertNoAxeViolations(page, id);
     assert.ok((await host(id).locator('[part="find-match"]').nth(1).textContent()).includes('second'));
+    const fill = () => host(id).locator('[part="find-match"]').nth(2).evaluate(element => getComputedStyle(element).backgroundColor);
+    const resting = await fill(), box = await host(id).locator('[part="find-match"]').nth(2).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => document.querySelector('#search-excerpts').shadowRoot.querySelectorAll('[part="find-match"]')[2].matches(':hover'));
+    const hovered = await fill();
+    await page.mouse.down();
+    await page.waitForFunction(() => document.querySelector('#search-excerpts').shadowRoot.querySelectorAll('[part="find-match"]')[2].matches(':active'));
+    const pressed = await fill();
+    await page.mouse.up();
+    assert.equal(new Set([resting, hovered, pressed]).size, 3, JSON.stringify({ resting, hovered, pressed }));
     await host(id).locator('[part="find-match"]').nth(1).click();
     assert.equal(await host(id).locator('[part="find-current"]').textContent(), 'Match 2 of 3');
     await host(id).locator('[part="find-replace"]').getByRole('textbox').fill('thread');
@@ -251,7 +261,8 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
       assert.equal((await host(id).evaluate((element, bytes) => element.open(Uint8Array.from(bytes)), [...zipSync(entries)])).ok, true);
       await host(id).getByRole('button', { name: 'Outline', exact: true }).click();
       assert.equal(await host(id).locator('[part="document-target"]').count(), 1);
-      assert.equal((await host(id).locator('[part="document-target"]').textContent()).trim(), 'Level 1: Corpus opening');
+      // The heading text is direction-isolated inside the localized label.
+      assert.equal((await host(id).locator('[part="document-target"]').textContent()).trim(), 'Level 1: \u2068Corpus opening\u2069');
       assert.equal(await host(id).locator('[part="document-target"]').getAttribute('aria-label'), null);
       const before = await host(id).evaluate(element => element.snapshot().revision);
       await host(id).locator('[part="document-target"]').click();

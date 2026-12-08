@@ -44,3 +44,14 @@ export class Lyra3dXrError extends Error {
     this.code = code;
   }
 }
+
+/** The state callback of caller options, read once from an own data property; malformed options throw. */
+export function xrStateCallback(options: Lyra3dXrOptions | undefined): Lyra3dXrOptions['onStateChange'] {
+  if (options === undefined) return undefined;
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Invalid XR presentation options');
+  const descriptor = Object.getOwnPropertyDescriptor(options, 'onStateChange');
+  if (descriptor && (!Object.hasOwn(descriptor, 'value') || (descriptor.value !== undefined && typeof descriptor.value !== 'function'))) {
+    throw new TypeError('Invalid XR presentation options');
+  }
+  return descriptor?.value as Lyra3dXrOptions['onStateChange'];
+}

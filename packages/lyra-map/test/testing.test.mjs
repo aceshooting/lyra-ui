@@ -242,3 +242,24 @@ test('independent overlay owners can inspect and remove their contributions on a
     assert.deepEqual(host.overlays.layers.map(item => item.layer.id), ['labels']);
   } finally { dom.window.close(); }
 });
+
+test('camera and bounds state refuses non-finite numbers', () => {
+  for (const options of [{ zoom: Number.NaN }, { pitch: Infinity }, { bearing: '3' }, { bounds: [[0, 0], [Number.NaN, 1]] }]) {
+    assert.throws(() => new FakeMap(options), TypeError);
+  }
+  const map = new FakeMap({ zoom: 2 });
+  for (const options of [{ zoom: Number.NaN }, { pitch: -Infinity }, { bearing: '3' }]) {
+    assert.throws(() => map.easeTo(options), TypeError);
+  }
+  assert.equal(map.getZoom(), 2); assert.equal(map.describe().camera.length, 0);
+});
+
+test('map removal tears down every control even when one control throws', () => {
+  const map = new FakeMap(), removed = [];
+  const failing = { onAdd() {}, onRemove() { removed.push('failing'); throw new Error('control'); } };
+  const healthy = { onAdd() {}, onRemove() { removed.push('healthy'); } };
+  map.addControl(failing).addControl(healthy);
+  assert.throws(() => map.remove(), /control/);
+  assert.deepEqual(removed, ['failing', 'healthy']); assert.equal(map.describe().controls.length, 0);
+  assert.equal(map.loaded(), false);
+});

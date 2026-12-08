@@ -8,7 +8,8 @@ import { array, boolean, choice, count, documentation, label, number, object, st
  */
 const example = (id: string, type: string, props: Record<string, unknown>): LyraGenNode => ({ id, type, props } as LyraGenNode);
 const duration: LyraGenSchema = { type: 'number', minimum: 0, maximum: 1e9 };
-const timestamp: LyraGenSchema = { type: 'number', minimum: 0, maximum: 1e12 };
+/** Relative offsets or epoch milliseconds, up to the latest date `Date` represents. */
+const timestamp: LyraGenSchema = { type: 'number', minimum: 0, maximum: 8.64e15 };
 
 /** Closed grammar ids the code block highlights; anything else renders as plain text. */
 const codeLanguages = ['bash', 'c', 'cpp', 'csharp', 'css', 'diff', 'go', 'graphql', 'html', 'java', 'javascript', 'json', 'jsx', 'kotlin', 'markdown', 'php', 'python', 'ruby', 'rust', 'shell', 'sql', 'swift', 'toml', 'tsx', 'typescript', 'xml', 'yaml'];

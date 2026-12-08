@@ -361,7 +361,10 @@ export class A2uiV1Processor {
       if (own(body, 'path') && typeof body['path'] !== 'string') invalid('The data path must be a string.', `${base}/path`);
       const path = typeof body['path'] === 'string' ? body['path'] : '/';
       if (path !== '' && !path.startsWith('/')) invalid('Data updates require an absolute JSON Pointer.', `${base}/path`);
-      const data = this.updateData(previous.data, pointerSegments(path, '', `${base}/path`), body['value']!, base);
+      // The accumulated model is re-admitted, so repeated updates cannot outgrow the processor's limits.
+      const admitted = snapshotJson(this.updateData(previous.data, pointerSegments(path, '', `${base}/path`), body['value']!, base), this.limits);
+      if (!admitted.ok) invalid('The data model exceeds the resource limits.', `${base}/value`);
+      const data = admitted.value as JsonObject;
       next = { ...previous, revision: this.nextRevision(), dataRevision: previous.dataRevision + 1, data };
       resolved = this.resolveFor(next, lifetime, new Map(), `${base}/value`, true);
     }
@@ -398,7 +401,7 @@ export class A2uiV1Processor {
           current[index] = value;
           return root;
         }
-        if (current[index] == null) { if (index > current.length) invalid('Array writes cannot leave gaps.', `${base}/path`); current[index] = INDEX.test(parts[i + 1]!) ? [] : {}; }
+        if (current[index] == null) { if (value === null) return root; if (index > current.length) invalid('Array writes cannot leave gaps.', `${base}/path`); current[index] = INDEX.test(parts[i + 1]!) ? [] : {}; }
         current = current[index]!;
       } else if (object(current)) {
         const target = current as Record<string, JsonValue>;
@@ -679,7 +682,7 @@ export class A2uiV1Processor {
     // Keep the identities of the projection just produced so later reads reuse them.
     this.identities.set(surfaceId, resolved.identities);
     const view: LyraGenView = { version: '1', catalog: { id: this.viewCatalog.id, version: this.viewCatalog.version }, surfaceId, revision: surface.revision, root: resolved.root.node };
-    const result = validateView(view, this.viewCatalog, { limits: { maxComponents: this.limits.maxComponents, maxComponentDepth: this.limits.maxComponentDepth } });
+    const result = validateView(view, this.viewCatalog, { limits: this.limits });
     if (result.ok) return { ...result, diagnostics: [...resolved.diagnostics, ...result.diagnostics] };
     const first = result.diagnostics.find(diagnostic => diagnostic.severity === 'error') ?? result.diagnostics[0];
     const path = this.sourcePath(view.root, first?.path ?? '', resolved.root.sources);

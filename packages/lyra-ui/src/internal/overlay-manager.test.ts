@@ -1,5 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { LitElement, html as litHtml } from 'lit';
 import { focusAfterPointer } from '../../test/wtr-focus.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { acquireAnnouncementSink } from './announcer.js';
@@ -2395,5 +2396,103 @@ it('leaves a modified Escape chord to the application instead of dismissing', ()
   } finally {
     handle.deactivate({ restoreFocus: false });
     overlay.host.remove();
+  }
+});
+
+it('yields topmost ownership, backdrop dismissal and initial focus to a native modal dialog above it', () => {
+  const overlay = createOverlay(document, 'under-native');
+  let backdrops = 0;
+  const handle = activateOverlay({
+    host: overlay.host, panel: () => overlay.panel, onEscape: () => undefined, onBackdrop: () => backdrops++,
+  });
+  const dialog = document.createElement('dialog');
+  const native = document.createElement('button');
+  native.textContent = 'Native';
+  dialog.append(native);
+  document.body.append(dialog);
+  try {
+    expect(handle.isTopmost()).to.equal(true);
+    // showModal() runs the dialog focusing steps, which focus its first control.
+    dialog.showModal();
+    expect(handle.isTopmost(), 'covered by the native modal').to.equal(false);
+    expect(handle.dismissBackdrop()).to.equal(false);
+    handle.focusInitial();
+    expect(document.activeElement === native, 'focus stays in the native modal').to.equal(true);
+    expect(backdrops).to.equal(0);
+    dialog.close();
+    expect(handle.isTopmost()).to.equal(true);
+  } finally {
+    if (dialog.open) dialog.close();
+    handle.deactivate({ restoreFocus: false });
+    dialog.remove();
+    overlay.host.remove();
+  }
+});
+
+it('inerts a light-DOM sibling appended to the shadow host that slots an open modal', async () => {
+  const hostName = `overlay-slot-append-${Math.random().toString(36).slice(2)}`;
+  customElements.define(hostName, class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).append(document.createElement('slot'));
+    }
+  });
+  const wrapper = document.createElement(hostName);
+  const overlay = createOverlay(document, 'slotted-append');
+  wrapper.append(overlay.host);
+  document.body.append(wrapper);
+  const handle = activateOverlay({ host: overlay.host, panel: () => overlay.panel, onEscape: () => undefined });
+  const added = document.createElement('button');
+  try {
+    wrapper.append(added);
+    await waitUntil(() => added.inert, 'a sibling distributed into the same slot becomes inert');
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+    wrapper.remove();
+  }
+  expect(added.inert).to.equal(false);
+});
+
+it('keeps an author inert write made in the same task the modal closes', () => {
+  const background = document.createElement('main');
+  background.dataset['overlayBackground'] = '';
+  background.inert = true;
+  document.body.append(background);
+  const overlay = createOverlay(document, 'inert-drain');
+  const handle = activateOverlay({ host: overlay.host, panel: () => overlay.panel, onEscape: () => undefined });
+  try {
+    background.inert = false;
+    handle.deactivate({ restoreFocus: false });
+    expect(background.inert).to.equal(false);
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+    background.remove();
+    overlay.host.remove();
+  }
+});
+
+class LateAutofocusProbe extends LitElement {
+  protected override render() {
+    return litHtml`<button autofocus>Late</button>`;
+  }
+}
+customElements.define('h3c-late-autofocus-probe', LateAutofocusProbe);
+
+it('retries initial autofocus for a custom element slotted into a shadow panel', async () => {
+  const host = document.createElement('section');
+  const panel = document.createElement('div');
+  panel.tabIndex = -1;
+  panel.append(document.createElement('slot'));
+  host.attachShadow({ mode: 'open' }).append(panel);
+  const probe = document.createElement('h3c-late-autofocus-probe');
+  host.append(probe);
+  document.body.append(host);
+  const handle = activateOverlay({ host, panel: () => panel, onEscape: () => undefined });
+  try {
+    handle.focusInitial();
+    await waitUntil(() => probe.shadowRoot?.activeElement?.localName === 'button', 'the late autofocus target takes focus');
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+    host.remove();
   }
 });

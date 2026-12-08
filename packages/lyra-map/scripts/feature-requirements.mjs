@@ -28,12 +28,27 @@ export function snapshotFeatureRequirements(requirements) {
   const define = (target, key, value) => Object.defineProperty(target, key, {
     value, enumerable: true, configurable: true, writable: true
   });
-  const metadata = (value, keys) => {
+  // A projection type may be an expression or transition array; copy its bounded primitive tree.
+  let expressionNodes = 0;
+  const expression = (value, depth) => {
+    if (++expressionNodes > 4096 || depth > 32) fail();
+    if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return value;
+    if (!Array.isArray(value)) fail();
+    const length = field(value, 'length').value, result = new Array(length);
+    for (let index = 0; index < length; index++) {
+      const entry = field(value, String(index), true);
+      if (!entry) fail();
+      result[index] = expression(entry.value, depth + 1);
+    }
+    return result;
+  };
+  const metadata = (value, keys, expressions = false) => {
     if (!object(value) || Array.isArray(value)) fail();
     const ownEnumerable = plain(value), result = {};
     for (const key of keys) {
       const entry = field(value, key, ownEnumerable);
       if (!entry) continue;
+      if (expressions && Array.isArray(entry.value)) { define(result, key, expression(entry.value, 0)); continue; }
       if (entry.value !== undefined && typeof entry.value !== 'string') fail();
       define(result, key, entry.value);
     }
@@ -66,7 +81,7 @@ export function snapshotFeatureRequirements(requirements) {
     }
   }
   if (projectionEntry) state.projection = projectionEntry.value == null
-    ? projectionEntry.value : metadata(projectionEntry.value, ['type']);
+    ? projectionEntry.value : metadata(projectionEntry.value, ['type'], true);
   if (terrainEntry) state.terrain = Boolean(terrainEntry.value);
   return state;
 }

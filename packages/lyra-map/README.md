@@ -159,7 +159,7 @@ is imported inside the worker (`.mjs` through `script-src`; other module scripts
 
 ## Migrating from Lyra Map 1.x to 2.x
 
-Version 2 uses MapLibre GL JS 6.19. Maps configured through the `Map` constructor can
+Version 2 builds on MapLibre GL JS 6 (6.20 in this release). Maps configured through the `Map` constructor can
 continue to use its gesture options, feature queries and custom layers. Integrations that call
 the exported gesture handlers or renderer classes directly need the following changes.
 
@@ -184,7 +184,8 @@ the exported gesture handlers or renderer classes directly need the following ch
 ## Optional scene markers
 
 `@aceshooting/lyra-map/scene` exports `createSceneBridge(map, host)` and the types `SceneBridge`,
-`SceneBridgeHost`, `SceneBridgeNativeMap`, `SceneRenderInput`, `SceneMarker`, and `SceneBridgeStatus`.
+`SceneBridgeHost`, `SceneBridgeNativeMap`, `SceneRenderInput`, `SceneMarker`, and `SceneBridgeStatus`,
+plus `createSceneLayer` and its types for [custom 3D layers](#custom-3d-layers).
 Import this entry only where scene markers are needed; the default map entry does not load its
 bridge or glyph renderer. The bridge owns one native custom layer for geographic circle markers.
 It does not provide models, Three rendering, labels, picking, clustering, or whole-scene readiness.
@@ -304,9 +305,11 @@ Each mount epoch (first install, style replacement, context restoration) calls `
 disposes the previous instance. Call `invalidateStyle()` before `map.setStyle(...)`; the next
 `style.load` (or `styleReady()`) reinstalls. A lost WebGL context disposes the instance without GL
 work and reports `unavailable` with `context-lost`; restoration remounts. States are `loading`,
-`ready` after a completed frame, and `unavailable` with `invalid`, `engine`, `render`,
-`context-lost`, or a layer-reported `terrain`/`resource` code. `pick(point)` asks the current
-instance and resolves `null` for a stale view or epoch. `dispose()` is idempotent and removes the
+`ready` after the first completed draw, and `unavailable` with `invalid`, `engine`, `render`,
+`context-lost`, or a layer-reported `terrain`/`resource` code. Once a layer reports its own state,
+that report stands until the layer reports `ready`. A collapsed canvas skips frames without retiring
+the instance. `pick(point)` asks the current instance and resolves `null` while hidden or for a
+stale view, epoch or native removal. `dispose()` is idempotent and removes the
 native layer. Native rendering resets cached GL state after each custom-layer callback.
 
 ## Testing without WebGL

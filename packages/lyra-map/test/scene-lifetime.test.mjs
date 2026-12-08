@@ -795,3 +795,56 @@ test('retry after host abort cannot revive the desired layer', async () => {
   assert.equal(item.events.some(event => event.error), false);
   item.lifetime.dispose();
 });
+
+test('readiness follows a completed draw, not a prerender, and never overrides a layer report', async () => {
+  const item = fixture(); let context;
+  await item.mount(item.request(value => { context = value; return { prerender() {}, render() {}, dispose() {} }; }));
+  await item.callback('prerender');
+  assert.equal(item.ready(), 0, 'a prerender alone is not a completed frame');
+  context.reportState('loading', 'terrain'); await flush();
+  await item.callback();
+  assert.equal(item.ready(), 0, 'the layer still reports loading');
+  context.reportState('ready'); await flush();
+  assert.equal(item.ready(), 1);
+  context.reportState('unavailable', 'resource'); await flush();
+  await item.callback(); await item.callback();
+  assert.deepEqual(item.events.slice(-1).map(event => [event.state, event.code]), [['unavailable', 'resource']]);
+  item.lifetime.dispose();
+});
+
+test('layer reports with unknown states or codes are ignored', async () => {
+  const item = fixture(); let context;
+  await item.mount(item.request(value => { context = value; return { render() {}, dispose() {} }; }));
+  await item.callback();
+  const count = item.events.length;
+  for (const [value, code] of [['loading', 'bogus'], ['busy', undefined], ['unavailable', 1]]) context.reportState(value, code);
+  await flush();
+  assert.equal(item.events.length, count);
+  item.lifetime.dispose();
+});
+
+test('a missing before anchor ends the attempt and a retry installs once it exists', async () => {
+  const item = fixture(); let creates = 0;
+  const request = item.request(() => { creates++; return { render() {}, dispose() {} }; }, { before: 'labels' });
+  await item.mount(request);
+  assert.equal(item.calls.add.length, 0);
+  assert.equal(item.calls.prepare[0].signal.aborted, true, 'the abandoned epoch is aborted');
+  item.layers.set('labels', { id: 'labels' });
+  await item.lifetime.retry();
+  assert.equal(item.calls.add.length, 1); assert.equal(item.calls.add[0].before, 'labels');
+  await item.callback(); assert.equal(creates, 1);
+  item.lifetime.dispose();
+});
+
+test('an undefined frame lease skips the draw without failing the layer', async () => {
+  const item = fixture(); let renders = 0;
+  const open = item.services.openFrame;
+  let skip = true;
+  item.services.openFrame = (...values) => skip ? undefined : open(...values);
+  await item.mount(item.request(() => ({ render() { renders++; }, dispose() {} })));
+  await item.callback();
+  assert.equal(renders, 0); assert.equal(item.ready(), 0); assert.equal(item.events.some(event => event.error), false);
+  skip = false; await item.callback();
+  assert.equal(renders, 1); assert.equal(item.ready(), 1);
+  item.lifetime.dispose();
+});

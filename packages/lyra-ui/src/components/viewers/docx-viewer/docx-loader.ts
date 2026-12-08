@@ -14,6 +14,8 @@ export interface DocxDeps {
 }
 
 let resolvedDeps: DocxDeps | undefined;
+/** Bumped by `clearDocxDepsCache()` so a load that started before the clear cannot repopulate it. */
+let cacheGeneration = 0;
 
 function isMammothApi(value: unknown): value is MammothApi {
   return hasPeerMethods(value, 'convertToHtml');
@@ -40,7 +42,9 @@ export async function loadMammothAndSanitizer(
 /** Both peers come from shared loaders that cache a success and retry a failure, so only the complete pair is memoized here. */
 export async function loadDocxDeps(): Promise<DocxDeps> {
   if (resolvedDeps) return resolvedDeps;
+  const generation = cacheGeneration;
   const deps = await loadMammothAndSanitizer();
+  if (generation !== cacheGeneration) return deps;
   if (deps.mammoth && deps.DOMPurify) resolvedDeps ??= deps;
   return resolvedDeps ?? deps;
 }
@@ -50,6 +54,7 @@ export function getDocxDepsIfLoaded(): DocxDeps | undefined {
 }
 
 export function clearDocxDepsCache(): void {
+  cacheGeneration++;
   resolvedDeps = undefined;
   mammothLoader.clear();
 }

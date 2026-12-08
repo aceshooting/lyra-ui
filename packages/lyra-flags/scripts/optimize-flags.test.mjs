@@ -103,6 +103,8 @@ test('re-running derives the standard flag from the pristine original, never fro
   assert.match(second.stdout, /1 flag\(s\) optimized\./u);
   assert.equal(read(scratch.flags, 'aa.svg'), first);
   assert.equal(read(scratch.flags, 'detailed', 'aa.svg'), pristine);
+  const row = second.stdout.split('\n').find(line => line.startsWith('aa '));
+  assert.equal(Number(row.split(/\s+/u)[1]), Buffer.byteLength(pristine), 'the reported size before optimizing is the original');
 });
 
 test('warns, without failing, when an optimized flag still exceeds the standard-tier budget', context => {
@@ -128,4 +130,5 @@ test('refuses a malformed original and leaves the standard flag as it was', cont
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Error/u);
   assert.equal(read(scratch.flags, 'bad.svg'), broken);
+  assert.equal(existsSync(join(scratch.flags, 'detailed', 'bad.svg')), false, 'a refused flag gains no detailed original');
 });

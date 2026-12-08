@@ -72,3 +72,10 @@ describe('rtlAwarePlacement', () => {
     expect(rtlAwarePlacement('top-end', rtl)).to.equal('top-end');
   });
 });
+
+it('reads an explicit direction on a detached element', () => {
+  const wrapper = document.createElement('div');
+  wrapper.setAttribute('dir', 'rtl');
+  const child = wrapper.appendChild(document.createElement('span'));
+  expect(isRtl(child)).to.equal(true);
+});

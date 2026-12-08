@@ -104,6 +104,24 @@ describe('TextViewerTarget mixin', () => {
     expect(internals(el).searchMatches.length).to.equal(0);
   });
 
+  it('lets only the newest search or clear publish after the update wait', async () => {
+    const el = await stubFixture();
+    const details: Array<{ query: string; matchCount: number }> = [];
+    el.addEventListener('lr-search-change', event => { details.push(event.detail); });
+    const first = el.search('fox');
+    const second = el.search('lazy');
+    expect(await first).to.equal(0);
+    expect(await second).to.equal(1);
+    expect(details.map(detail => detail.query)).to.deep.equal(['lazy']);
+
+    details.length = 0;
+    const cleared = el.search('fox');
+    el.clearSearch();
+    expect(await cleared).to.equal(0);
+    expect(details.map(detail => detail.query)).to.deep.equal(['']);
+    expect(internals(el).searchMatches.length).to.equal(0);
+  });
+
   it('does not scroll a stale match when a search-change listener synchronously replaces the document text', async () => {
     const el = await stubFixture();
     expect(await el.search('fox')).to.equal(2);

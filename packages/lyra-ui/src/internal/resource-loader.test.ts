@@ -238,3 +238,43 @@ describe('isPdfRenderCancellation', () => {
     expect(isPdfRenderCancellation(null)).to.equal(false);
   });
 });
+
+describe('resource read boundaries', () => {
+  it('cancels the stream when a read fails after the first chunk', async () => {
+    let reads = 0;
+    let cancelled = 0;
+    const response = responseWithReader(async () => {
+      if (reads++ === 0) return { done: false, value: Uint8Array.of(1) };
+      throw new TypeError('network dropped');
+    }, async () => { cancelled++; });
+    let error: unknown;
+    await readResponseArrayBuffer(response, 64).catch((caught: unknown) => { error = caught; });
+    expect(error instanceof TypeError).to.equal(true);
+    expect(cancelled).to.equal(1);
+  });
+
+  it('treats a fractional ceiling as one byte and never exceeds the 250 MiB ceiling', async () => {
+    expect(new Uint8Array(await readResponseArrayBuffer(new Response(Uint8Array.of(7)), 0.5))).to.deep.equal(Uint8Array.of(7));
+    let error: unknown;
+    const oversized = new Response(null, { headers: { 'content-length': String(250 * 1024 * 1024 + 1) } });
+    await readResponseArrayBuffer(oversized, 300 * 1024 * 1024).catch((caught: unknown) => { error = caught; });
+    expect(error).to.be.instanceOf(LyraResourceLimitError);
+  });
+});
+
+describe('resolveOwnerFetchTarget owner location', () => {
+  it('judges a custom-scheme source against the owning window, never the ambient one', () => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    try {
+      const location = { protocol: 'app:', host: 'shell', origin: 'app://shell' };
+      Object.defineProperty(element, 'ownerDocument', {
+        value: { defaultView: { fetch: () => undefined, URL, location }, baseURI: 'app://shell/' },
+      });
+      expect(resolveOwnerFetchTarget(element, 'app://shell/data.json')?.url).to.equal('app://shell/data.json');
+      expect(resolveOwnerFetchTarget(element, 'app://user:secret@shell/data.json')).to.equal(null);
+    } finally {
+      element.remove();
+    }
+  });
+});

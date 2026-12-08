@@ -157,9 +157,11 @@ after completion rather than reusing it. A `busy` document refusal before an att
 preparation ready. Disposing an unused preparation leaves inline rendering intact.
 
 The current points profile accepts `mode: '3d'`, at most 100,000 points and 100,000 explicit
-segments, plus the existing bounded axes and grids. Every point, axis and tick label must be
-empty, and glow must be absent. Labels are not hidden to obtain entry. Unsupported scenes reject
-preparation with `unsupported-scene` before requesting a session and preserve the inline view.
+segments, plus the existing bounded axes and grids. Glow must be absent. Point, axis and tick
+labels are drawn as world-space text in the container's computed direction, using the style's font
+once every document font face has loaded; labels are never hidden to obtain entry. Unsupported
+scenes, including labels whose fonts or text rendering cannot be prepared, reject preparation with
+`unsupported-scene` before requesting a session and preserve the inline view.
 Coordinates must be normal finite Float32 values or zero. Size, scale and coordinate-offset
 limits can also reject an otherwise valid inline scene.
 

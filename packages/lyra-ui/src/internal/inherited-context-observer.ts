@@ -263,10 +263,17 @@ function groupedAncestors(
   // An unassigned light child cannot yet expose its eventual slot in the flattened-parent walk.
   // When the parent has an open root, share one root-level slotchange listener so later slot
   // insertion/name changes can rebind it. Closed roots deliberately expose no equivalent handle.
-  if (kind === 'direction' && !assignedSlotOf(host)) {
-    const prospectiveSlotRoot = openShadowRoot(host.parentElement);
-    if (prospectiveSlotRoot && !byRoot.has(prospectiveSlotRoot))
-      byRoot.set(prospectiveSlotRoot, []);
+  // Every unassigned element of the flattened chain counts, not only the host: a host inside a
+  // light-DOM wrapper reaches its slot through that wrapper's own later assignment.
+  if (kind === 'direction') {
+    const prospective = (element: Element): void => {
+      if (assignedSlotOf(element)) return;
+      const prospectiveSlotRoot = openShadowRoot(element.parentElement);
+      if (prospectiveSlotRoot && !byRoot.has(prospectiveSlotRoot))
+        byRoot.set(prospectiveSlotRoot, []);
+    };
+    prospective(host);
+    visitAncestorChain(flattenedParentElement(host), flattenedParentElement, new Set(), prospective);
   }
   return byRoot;
 }
@@ -513,6 +520,9 @@ function flushInheritedContextChanges(): void {
 
     if (rebindLocale) rebind(subscription, 'locale');
     if (rebindDirection) rebind(subscription, 'direction');
+    // The memoized values are the fallback baseline below, so read them before invalidating.
+    const memoizedLocale = peekLyraLocale(subscription.host);
+    const memoizedDirection = peekLyraDirection(subscription.host);
     invalidateLyraLocaleCache(subscription.host);
     let changed = false;
     const localeAlreadyRendered =
@@ -530,7 +540,7 @@ function flushInheritedContextChanges(): void {
     ) {
       try {
         const previousLocale =
-          subscription.state.lastLocale ?? peekLyraLocale(subscription.host);
+          subscription.state.lastLocale ?? memoizedLocale;
         const locale = resolveLyraLocale(subscription.host);
         changed ||= previousLocale !== undefined && locale !== previousLocale;
       } catch {
@@ -544,8 +554,7 @@ function flushInheritedContextChanges(): void {
     ) {
       try {
         const previousDirection =
-          subscription.state.lastDirection ??
-          peekLyraDirection(subscription.host);
+          subscription.state.lastDirection ?? memoizedDirection;
         const direction = resolveLyraDirection(subscription.host);
         changed ||=
           previousDirection !== undefined && direction !== previousDirection;

@@ -22,6 +22,11 @@ export function resolveReference(doc: Fields, value: unknown): Fields {
     try {
       for (const token of decodeURIComponent(ref.slice(2)).split('/')) {
         const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
+        if (Array.isArray(target)) {
+          // RFC 6901 array index: zero or a decimal without leading zeros.
+          target = /^(0|[1-9]\d{0,8})$/.test(key) ? target[Number(key)] : undefined;
+          continue;
+        }
         const record = fields(target);
         target = Object.hasOwn(record, key) ? record[key] : undefined;
       }

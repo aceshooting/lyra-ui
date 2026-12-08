@@ -142,9 +142,10 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
 function probeActiveNativeModal(doc: Document): HTMLDialogElement | null {
   const focused = modalAncestor(deepActiveElementIn(doc));
   if (typeof doc.elementFromPoint !== 'function') return focused;
-  if (!focused && !mayHaveNativeModal(doc)) return null;
-  const width = doc.documentElement.clientWidth;
-  const height = doc.documentElement.clientHeight;
+  const root = doc.documentElement;
+  if (!root || (!focused && !mayHaveNativeModal(doc))) return focused;
+  const width = root.clientWidth;
+  const height = root.clientHeight;
   const points: Array<[number, number]> = [
     [0, 0], [width / 2, height / 2], [Math.max(0, width - 1), Math.max(0, height - 1)],
   ];

@@ -79,14 +79,6 @@ export const styles = css`
     font-size: var(--lr-font-size-md-sm);
   }
 
-  [part="error"] {
-    margin: 0;
-    padding: var(--lr-space-l);
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-md-sm);
-    text-align: center;
-  }
-
   [part="highlight-actions"] {
     display: flex;
     flex-wrap: wrap;
@@ -114,6 +106,12 @@ export const styles = css`
 
   [part="highlight-action"]:focus-visible {
     ${focusRingShorthand}
+  }
+
+  /* The action matching activeHighlightId carries aria-current; an outline survives forced colors. */
+  [part="highlight-action"]:where([aria-current="true"]) {
+    outline: var(--lr-border-width-thick) solid var(--lr-docx-viewer-highlight-active-outline, var(--lr-color-brand));
+    outline-offset: calc(-1 * var(--lr-border-width-thick));
   }
 
   ${highlightToneStyles('docx-viewer', {

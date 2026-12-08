@@ -10,7 +10,7 @@ export type LyraGenFailureCallback = (categories: readonly LyraGenFailureCategor
 function categoryFor(code: string): LyraGenFailureCategory {
   if (code.startsWith('limit.') || code.endsWith('-limit') || code === 'source.bytes' || code === 'repair.limit') return 'budget';
   if (code.startsWith('identity.') || ['duplicate-id', 'invalid-id'].includes(code)) return 'identity';
-  if (code.startsWith('security.') || ['json.key', 'json.prototype', 'json.accessor', 'json.cycle', 'action.unknown', 'binding.unknown', 'state.unauthorized', 'reference.unauthorized'].includes(code) || code.startsWith('forbidden-') || code.startsWith('unsafe-')) return 'security';
+  if (code.startsWith('security.') || code.startsWith('content.') || ['json.key', 'json.prototype', 'json.accessor', 'json.cycle', 'action.unknown', 'binding.unknown', 'state.unauthorized', 'reference.unauthorized'].includes(code) || code.startsWith('forbidden-') || code.startsWith('unsafe-')) return 'security';
   if (code.startsWith('catalog.') || code === 'view.catalog' || code === 'props.unknown' || code === 'unknown-tag') return 'catalog';
   if (code.startsWith('a11y.')) return 'accessibility';
   if (code.startsWith('revision.') || code === 'reference.stale' || code === 'cancelled' || code === 'stream-closed') return 'lifecycle';

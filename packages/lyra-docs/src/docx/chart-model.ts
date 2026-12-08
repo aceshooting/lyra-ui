@@ -1,5 +1,6 @@
 import { SaxesParser } from 'saxes';
 import { CHART_NS as C, DRAWING_MAIN_NS as A } from './ooxml.js';
+import { clipText } from './text-clip.js';
 
 const LIMITS = { bytes: 2 * 1024 * 1024, nodes: 50_000, depth: 64, series: 16, points: 500, text: 256 };
 const BAR = new Set(['barChart', 'bar3DChart']);
@@ -36,7 +37,12 @@ function tree(xml: string): Node | null {
     stack.at(-1)!.children.push(node);
     stack.push(node);
   });
-  parser.on('text', text => { if (!failed && stack.length > 1) stack.at(-1)!.text += text.slice(0, LIMITS.text); });
+  // Keep enough of a node's text for surrounding whitespace to trim away, however many chunks deliver it.
+  parser.on('text', text => {
+    if (failed || stack.length < 2) return;
+    const node = stack.at(-1)!;
+    node.text += text.slice(0, Math.max(0, LIMITS.text * 2 - node.text.length));
+  });
   parser.on('closetag', () => { if (!failed) stack.pop(); });
   try { parser.write(xml).close(); } catch { return null; }
   // Without a failure the parser has seen exactly one root element: a missing one is an error it reports.
@@ -52,7 +58,7 @@ function descendants(node: Node | undefined, uri: string, name: string, found: N
   }
   return found;
 }
-const clip = (text: string) => text.trim().slice(0, LIMITS.text);
+const clip = (text: string) => clipText(text.trim(), LIMITS.text);
 
 /** Cached points (`c:strCache`/`c:numCache`) keyed by their declared index. */
 function points(reference: Node | undefined): Map<number, string> {

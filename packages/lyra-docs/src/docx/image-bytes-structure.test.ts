@@ -5,7 +5,6 @@ import { inspectDocxImage, inspectDocxImageForInsertion, isDocxMetafileSignature
 
 const invalid = { ok: false, code: 'invalid-document' } as const;
 const limited = { ok: false, code: 'resource-limit' } as const;
-const unsupported = { ok: false, code: 'unsupported' } as const;
 const concat = (...parts: readonly Uint8Array[]) => Uint8Array.from(parts.flatMap(part => [...part]));
 const zeros = (length: number) => new Uint8Array(length);
 
@@ -60,47 +59,30 @@ const exif = segment(0xe1, [69, 120, 105, 102, 0, 0]);
 const frameHeader = segment(0xc0, [8, 0, 2, 0, 3, 1, 1, 0x11, 0]);
 const scan = concat(segment(0xda, [1, 1, 0, 0, 63, 0]), Uint8Array.of(42));
 
-test('metadata stripping refuses a JPEG whose framing it cannot walk like the inspector does', () => {
+test('metadata stripping walks standalone markers and 0xFF fill bytes like the inspector does', () => {
   const plain = concat(soi, exif, frameHeader, scan, eoi);
   const stripped = inspectDocxImageForInsertion(plain);
   assert(stripped.ok); assert.deepEqual(stripped.value.bytes, concat(soi, frameHeader, scan, eoi));
-  // A standalone marker and 0xFF padding are legal framing the stripper does not understand.
   for (const framing of [Uint8Array.of(0xff, 0x01), Uint8Array.of(0xff)]) {
     const bytes = concat(soi, exif, framing, frameHeader, scan, eoi), inspected = inspectDocxImage(bytes);
     assert(inspected.ok); assert.equal(inspected.value.hasJpegApp1, true);
-    assert.deepEqual(inspectDocxImageForInsertion(bytes), unsupported, `[${[...framing]}]`);
+    const result = inspectDocxImageForInsertion(bytes);
+    assert(result.ok, `[${[...framing]}]`);
+    assert.deepEqual(result.value.bytes, concat(soi, framing, frameHeader, scan, eoi), `[${[...framing]}]`);
+    assert.equal(result.value.metadata.hasJpegApp1, false);
   }
 });
 
-// After the EXIF segment, a padded reserved marker (0xFF 0xFF 0x02 with one payload byte) is legal: the inspector skips the
-// padding and steps over the 3-byte segment. The stripper reads 0xFF as the marker and 0x0200 as its length instead, so it
-// continues 514 bytes after the padding, wherever that lands.
-const padded = Uint8Array.of(0xff, 0xff, 0x02, 0x00, 0x03, 0x00);
-const paddingStart = soi.length + exif.length;
-const landing = paddingStart + 2 + 0x0200;
-const commentStart = paddingStart + padded.length + 4;
-const paddedJpeg = (comment: Uint8Array) => concat(soi, exif, padded, segment(0xfe, comment), frameHeader, scan, eoi);
-const hiddenAtLanding = (...hidden: number[]) => { const comment = zeros(600); comment.set(hidden, landing - commentStart); return comment; };
-
-test('metadata stripping refuses a JPEG whose padded marker sends its walk off a segment boundary', () => {
-  const withoutComment = paddedJpeg(zeros(0)).length;
-  const cases = [
-    ['onto a byte that starts no segment', paddedJpeg(hiddenAtLanding(0x00, 0xda))],
-    ['two bytes before the end of the file', paddedJpeg(zeros(landing + 2 - withoutComment))],
-  ] as const;
-  assert.equal(cases[1][1].length, landing + 2);
-  for (const [label, bytes] of cases) {
-    const inspected = inspectDocxImage(bytes);
-    assert(inspected.ok, label); assert.equal(inspected.value.hasJpegApp1, true, label);
-    assert.deepEqual(inspectDocxImageForInsertion(bytes), unsupported, label);
-  }
-});
-
-test('metadata stripping that would cut inside another segment reports the damaged image', () => {
-  // The comment hides bytes that look like an empty EXIF segment where the stripper lands, followed by a scan marker.
-  const bytes = paddedJpeg(hiddenAtLanding(0xff, 0xe1, 0x00, 0x02, 0xff, 0xda));
+test('metadata stripping steps over a padded reserved marker by its declared length', () => {
+  // After the EXIF segment, a padded reserved marker (0xFF 0xFF 0x02 with one payload byte) is legal framing. A comment
+  // follows that hides bytes resembling an EXIF segment and a scan marker; a misaligned walk would land on them.
+  const padded = Uint8Array.of(0xff, 0xff, 0x02, 0x00, 0x03, 0x00);
+  const hidden = zeros(600); hidden.set([0xff, 0xe1, 0x00, 0x02, 0xff, 0xda], 300);
+  const bytes = concat(soi, exif, padded, segment(0xfe, hidden), frameHeader, scan, eoi);
   assert.equal(inspectDocxImage(bytes).ok, true);
-  assert.deepEqual(inspectDocxImageForInsertion(bytes), invalid);
+  const result = inspectDocxImageForInsertion(bytes);
+  assert(result.ok);
+  assert.deepEqual(result.value.bytes, concat(soi, padded, segment(0xfe, hidden), frameHeader, scan, eoi));
 });
 
 test('metafile signatures require their complete record header', () => {

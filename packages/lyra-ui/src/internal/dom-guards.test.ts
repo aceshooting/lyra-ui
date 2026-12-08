@@ -6,6 +6,7 @@ import {
   isClosedDetailsBranchBounded,
   isDateObject,
   isElementNode,
+  isShadowRoot,
   isShadowRootNode,
   isHtmlElement,
   isSvgElement,
@@ -187,4 +188,15 @@ it('recognizes retained elements and shadow roots after adoption into a document
   expect(isShadowRootNode(root)).to.equal(true);
   expect(isShadowRootNode(inertDocument.createDocumentFragment())).to.equal(false);
   expect(isShadowRootNode(null)).to.equal(false);
+});
+
+it('fails closed for a fragment posing as a shadow root and a shadowed namespace', () => {
+  const fragment = document.createDocumentFragment();
+  Object.defineProperty(fragment, 'host', { value: document.body });
+  expect(isShadowRoot(fragment)).to.equal(false);
+  expect(isShadowRoot(document.createElement('div').attachShadow({ mode: 'open' }))).to.equal(true);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  Object.defineProperty(svg, 'namespaceURI', { value: 'http://www.w3.org/1999/xhtml' });
+  expect(isHtmlElement(svg)).to.equal(false);
+  expect(isSvgElement(svg)).to.equal(true);
 });

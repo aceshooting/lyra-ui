@@ -1,6 +1,7 @@
 import { BufferGeometry, Camera, Color, CustomBlending, Float32BufferAttribute, LinearFilter, LinearSRGBColorSpace, Mesh, NoBlending, NoToneMapping,
   OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget,
   type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { disposeAll } from './dispose.js';
 
 export interface Lyra3dGlow {
   readonly storageBytes: number;
@@ -57,11 +58,8 @@ export function createLyra3dGlow(renderer: WebGLRenderer): Lyra3dGlow {
     type: UnsignedByteType, format: RGBAFormat, colorSpace: LinearSRGBColorSpace, minFilter: LinearFilter, magFilter: LinearFilter,
     generateMipmaps: false, depthBuffer: depth, stencilBuffer: false, samples: 0,
   });
-  const disposeAll = (operations: readonly (() => void)[]) => {
-    let first: unknown; let failed = false;
-    for (const operation of operations) try { operation(); } catch (error) { if (!failed) { failed = true; first = error; } }
-    if (failed) throw first;
-  };
+  // Saved renderer state is copied into these each draw instead of allocating per frame.
+  const savedColor = new Color(), savedViewport = new Vector4(), savedScissor = new Vector4();
   const cleanup = (values: readonly WebGLRenderTarget[]) => disposeAll(values.map(value => () => value.dispose()));
   const resize = (width: number, height: number, pixelRatio: number) => {
     if (disposed) return;
@@ -76,8 +74,9 @@ export function createLyra3dGlow(renderer: WebGLRenderer): Lyra3dGlow {
       if (disposed) return;
       if (!targets) resize(cssWidth, cssHeight, 1);
       const [source, scratch, halo] = targets!;
-      const savedTarget = renderer.getRenderTarget(), savedColor = renderer.getClearColor(new Color()), savedAlpha = renderer.getClearAlpha();
-      const savedViewport = renderer.getViewport(new Vector4()), savedScissor = renderer.getScissor(new Vector4()), savedTest = renderer.getScissorTest();
+      const savedTarget = renderer.getRenderTarget(), savedAlpha = renderer.getClearAlpha();
+      renderer.getClearColor(savedColor); renderer.getViewport(savedViewport); renderer.getScissor(savedScissor);
+      const savedTest = renderer.getScissorTest();
       const saved = { autoClear: renderer.autoClear, color: renderer.autoClearColor, depth: renderer.autoClearDepth, stencil: renderer.autoClearStencil,
         output: renderer.outputColorSpace, tone: renderer.toneMapping, background: scene.background,
         shaderErrors: renderer.debug?.checkShaderErrors, shaderError: renderer.debug?.onShaderError };

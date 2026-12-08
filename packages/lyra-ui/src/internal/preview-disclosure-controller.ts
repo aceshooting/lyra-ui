@@ -1,6 +1,7 @@
 import type { ReactiveControllerHost } from 'lit';
 import { deferredPlace } from './anchored-overlay-runtime.js';
 import { isKeyboardFocusEvent } from './focus-modality.js';
+import { shouldIgnoreNavigationKey } from './list-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { OwnedTimeout } from './owned-timer.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';
@@ -82,7 +83,9 @@ export class PreviewDisclosureController {
 
   /** Some preview wrappers route Escape locally as well as through the shared overlay stack. */
   handleEscape(event: KeyboardEvent): boolean {
-    if (event.key !== 'Escape' || event.isComposing || !this.options.isOpen() || !this.overlayHandle?.isTopmost()) return false;
+    // A modified or already-handled Escape is an application shortcut, not a dismissal.
+    if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event) || !this.options.isOpen() ||
+      !this.overlayHandle?.isTopmost()) return false;
     event.preventDefault();
     this.closeNow();
     return true;

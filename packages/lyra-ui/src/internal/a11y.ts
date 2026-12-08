@@ -119,7 +119,12 @@ export function hostAriaLabel(host: Element): string | null {
  *  whitespace content -- i.e. whether a default slot should be treated as
  *  carrying "real" content rather than being effectively empty. */
 export function hasRealContent(nodes: Iterable<Node>): boolean {
-  return Array.from(nodes).some((n) => n.nodeType === Node.ELEMENT_NODE || (n.textContent ?? '').trim().length > 0);
+  // Numeric node types: comments (template markers included) are never content, and the global
+  // `Node` is absent during server rendering.
+  for (const n of nodes) {
+    if (n.nodeType === 1 || (n.nodeType === 3 && (n.textContent ?? '').trim().length > 0)) return true;
+  }
+  return false;
 }
 
 /** Visually-hidden-but-screen-reader-available helper class.

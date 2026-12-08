@@ -59,3 +59,20 @@ describe('declarative overlay actions', () => {
     expect(calls).to.deep.equal(['open:open', 'close:close']);
   });
 });
+
+it('treats an action in a shadow root beneath an inert host as inert', () => {
+  const inertHost = document.createElement('div');
+  inertHost.inert = true;
+  const inner = document.createElement('div');
+  inertHost.append(inner);
+  const shadowAction = document.createElement('button');
+  inner.attachShadow({ mode: 'open' }).append(shadowAction);
+  const live = document.createElement('button');
+  document.body.append(inertHost, live);
+  try {
+    expect([shadowAction, live].map(isDeclarativeActionInert)).to.deep.equal([true, false]);
+  } finally {
+    inertHost.remove();
+    live.remove();
+  }
+});

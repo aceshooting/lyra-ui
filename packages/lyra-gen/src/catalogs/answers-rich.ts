@@ -120,6 +120,15 @@ function numberInputProperties(props: Readonly<Record<string, JsonValue>>): Read
 }
 
 /** Driving controls: each writes one plain value to view state for other panels to read. */
+/**
+ * An emptied or half-typed number (`-`, `1.`) reads as NaN; it is no value yet, so the edit is left
+ * alone instead of being rejected and overwritten mid-keystroke.
+ */
+const finiteValueAsNumber = (event: Event): number | undefined => {
+  const value: unknown = (event.currentTarget as { valueAsNumber?: unknown } | null)?.valueAsNumber;
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+};
+
 const controls: Readonly<Record<string, LyraGenComponent>> = {
   segmented: {
     tag: 'lr-segmented',
@@ -218,7 +227,7 @@ const controls: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label'],
     interactive: true,
     accessibleName: controlName,
-    bindings: { valueAsNumber: { event: 'lr-input', property: 'valueAsNumber' } },
+    bindings: { valueAsNumber: { event: 'lr-input', property: 'valueAsNumber', fromEvent: finiteValueAsNumber } },
     fieldPurpose: 'general',
     hostProperties: ['value'],
     prepareProperties: numberInputProperties,

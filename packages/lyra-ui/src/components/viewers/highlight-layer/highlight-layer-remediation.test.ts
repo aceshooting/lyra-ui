@@ -207,4 +207,29 @@ describe('lr-highlight-layer remediation', () => {
       await setReducedMotion('no-preference');
     }
   });
+
+  it('rehomes keyboard focus when the focused item stays but loses every valid rectangle', async () => {
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+    await focusByKeyboard(targets(el)[0]!);
+    el.items = [{ ...ITEMS[0]!, rects: [] }, ITEMS[1]!];
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id']).to.equal('b');
+  });
+
+  it('lets the overlap action list take the pointer and marks the current action visibly', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="position:relative; width:200px; height:200px">
+        <lr-highlight-layer active-highlight-id="second" .items=${[
+          { id: 'first', label: 'First', rects: [{ x: 50, y: 50, width: 1, height: 1 }] },
+          { id: 'second', label: 'Second', rects: [{ x: 51, y: 50, width: 1, height: 1 }] },
+        ]}></lr-highlight-layer>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-highlight-layer') as LyraHighlightLayer;
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight-actions"]')!;
+    const [first, second] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="highlight-action"]')];
+    expect([getComputedStyle(list).pointerEvents, getComputedStyle(first!).outlineStyle, getComputedStyle(second!).outlineStyle])
+      .to.deep.equal(['auto', 'none', 'solid']);
+  });
 });

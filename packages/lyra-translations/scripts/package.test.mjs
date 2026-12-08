@@ -84,7 +84,7 @@ function stagedAssembler(root) {
   const [builder] = stageScripts({ from: ownPackage, to: packageDir, files: ['scripts/build.mjs'] });
   stageScripts({
     from: join(ownPackage, '..', 'lyra-ui'), to: join(root, 'packages', 'lyra-ui'),
-    files: ['scripts/translations-companion.mjs', 'src/internal/locale-english-defaults.generated.ts'],
+    files: ['scripts/translations-companion.mjs', 'scripts/is-main-module.mjs', 'src/internal/locale-english-defaults.generated.ts'],
   });
   return { packageDir, builder, catalogs: join(root, 'packages', 'lyra-ui', 'dist', 'translations') };
 }
@@ -214,6 +214,11 @@ test('omits only the listed English-default messages and fails when the list and
   assert.match(readFileSync(join(target, 'de/forms.js'), 'utf8'), /same:"Same"/u);
   writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'same absent',\n};\n");
   assert.throws(() => buildTranslations({ source, target, englishDefaults }), /fr: the published catalogs do not carry exactly/u);
+  // The same key removed from two slices does not stand in for a listed key that is absent.
+  writeFileSync(join(source, 'fr/data.js'), catalog);
+  writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'same absent',\n};\n");
+  assert.throws(() => buildTranslations({ source, target, englishDefaults }), /fr: the published catalogs do not carry exactly/u);
+  writeFileSync(join(source, 'fr/data.js'), 'export {};\n');
   for (const broken of ['const strings={a:1};', 'const strings={a:`${x}`};', 'const strings={a:"open', 'const strings={a:{one:"x"', 'const strings={a b};']) {
     writeFileSync(join(source, 'fr/forms.js'), broken);
     writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'a',\n};\n");

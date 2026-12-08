@@ -1,7 +1,7 @@
 // Assembles the published tree from lyra-ui's build output: every real locale catalog
 // (dist/translations, minus the pseudo-locales that stay in lyra-ui) with its private runtime
 // import retargeted to the public `@aceshooting/lyra-ui/localization.js` entry.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -10,6 +10,7 @@ import {
   relativeSpecifiersOutsideCatalog,
   retargetCatalogImports,
 } from '../../lyra-ui/scripts/translations-companion.mjs';
+import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const defaultSource = join(packageDir, '..', 'lyra-ui', 'dist', 'translations');
@@ -95,22 +96,23 @@ export function buildTranslations({ source = defaultSource, target = defaultTarg
     const stray = relativeSpecifiersOutsideCatalog(output, file);
     if (stray.length > 0) throw new Error(`${file} imports outside the catalog tree: ${stray.join(', ')}`);
     if (trimmed.catalog) {
-      const removed = removedByLocale.get(locale) ?? [];
-      removed.push(...trimmed.removed);
+      const removed = removedByLocale.get(locale) ?? new Set();
+      for (const key of trimmed.removed) removed.add(key);
       removedByLocale.set(locale, removed);
     }
     mkdirSync(dirname(join(target, file)), { recursive: true });
     writeFileSync(join(target, file), compactCatalog(output));
   }
+  // Every assembled locale with listed messages must omit exactly that list, counted once per key.
   for (const [locale, removed] of removedByLocale) {
-    const expected = omitted.get(locale);
-    if (expected && removed.length !== expected.size)
+    const expected = omitted.get(locale) ?? new Set();
+    if (removed.size !== expected.size || [...expected].some((key) => !removed.has(key)))
       throw new Error(`${locale}: the published catalogs do not carry exactly the listed English-default messages`);
   }
   writeFileSync(join(target, 'side-effect-only.d.ts'), 'export {};\n');
   return files.length;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (isMainModule(import.meta.url)) {
   console.log(`Locale catalogs assembled: ${buildTranslations()} modules.`);
 }

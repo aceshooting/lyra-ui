@@ -1,4 +1,5 @@
 import { failure } from '../json-bytes.js';
+import { jsonEqual } from '../json-admission.js';
 import { snapshotJson, validateSchema } from '../schema.js';
 import { object } from '../isolation.js';
 import { parsePointer, readPointer } from '../references.js';
@@ -69,13 +70,6 @@ const member = (source: object, key: string): { readonly value: unknown } | unde
   const descriptor = Object.getOwnPropertyDescriptor(source, key);
   return descriptor && 'value' in descriptor ? { value: descriptor.value } : undefined;
 };
-const sameJson = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
-  const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
-};
 
 /**
  * A synchronous reducer from AG-UI events to validated lyra-gen render inputs. Shared state (or an
@@ -122,7 +116,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       if (!checked.ok) return reject(state, checked.diagnostics);
       if (checked.value.surfaceId !== options.surfaceId) return reject(state, failure('identity.conflict', 'The view belongs to another surface.').diagnostics);
       const current = state.view;
-      if (current && (checked.value.revision < current.revision || (checked.value.revision === current.revision && !sameJson(checked.value, current)))) {
+      if (current && (checked.value.revision < current.revision || (checked.value.revision === current.revision && !jsonEqual(checked.value, current)))) {
         return reject(state, failure('revision.conflict', 'A replacement view must advance the current revision.').diagnostics);
       }
       const unchanged = current && checked.value.revision === current.revision;

@@ -7,6 +7,7 @@ import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngine
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
 import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
 import { ownDataRecord } from './own-data-record.js';
+import { isUint8Array } from './realm-brands.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
   DocxSaveReceipt, DocxSerializationOptions, DocxSelection, DocxSelectionLease, DocxSession,
@@ -41,6 +42,19 @@ function searchRevisionOptions(value: unknown, allowSelection = false): DocxResu
     if (options['expectedRevision'] === undefined) return ok(selection);
     const revision = normalizeDocxRevision(options['expectedRevision']);
     return revision ? ok({ expectedRevision: revision, ...selection }) : refused('invalid-option');
+  } catch { return refused('invalid-option'); }
+}
+/** Snapshot an operation's options once, refusing malformed options or a malformed revision before any state changes.
+ * The signal stays duck-typed, as before: a signal from another realm or a caller's own signal-like object is used as given. */
+function operationOptions(value: unknown, allowRevision: boolean): DocxResult<{ signal?: AbortSignal; expectedRevision?: DocxRevision }> {
+  try {
+    if (value === undefined) return ok({});
+    const options = ownDataRecord(value);
+    if (!options) return refused('invalid-option');
+    const signal = options['signal'], revision = allowRevision ? options['expectedRevision'] : undefined;
+    const expectedRevision = revision === undefined ? undefined : normalizeDocxRevision(revision);
+    if (expectedRevision === null) return refused('invalid-option');
+    return ok({ ...(signal === undefined ? {} : { signal: signal as AbortSignal }), ...(expectedRevision ? { expectedRevision } : {}) });
   } catch { return refused('invalid-option'); }
 }
 interface Operation {
@@ -432,12 +446,22 @@ class InternalDocxSession implements DocxSession {
     if (!this.owned()) return refused('destroyed');
     if (this.operation) return refused('busy');
     if (this.status !== 'idle') return refused('already-open');
-    if (options.signal?.aborted) return refused('aborted');
-    if (!source || (source.kind !== 'blank' && source.kind !== 'docx') ||
-        (source.kind === 'docx' && !(source.bytes instanceof Uint8Array))) return refused('invalid-option');
-    if (source.kind === 'docx' && source.bytes.byteLength > maxInputBytes) return refused('resource-limit');
-    const copy: DocxSource = source.kind === 'blank' ? { kind: 'blank' } : { kind: 'docx', bytes: new Uint8Array(source.bytes) };
-    const operation = this.begin(options.signal);
+    const checked = operationOptions(options, false);
+    if (!checked.ok) return checked;
+    const { signal } = checked.value;
+    if (signal?.aborted) return refused('aborted');
+    // Read the caller's source once, so a getter cannot pass the size check and then supply other bytes.
+    let copy: DocxSource;
+    try {
+      const kind = source?.kind;
+      const bytes: unknown = kind === 'docx' ? (source as { bytes?: unknown }).bytes : undefined;
+      if (kind === 'blank') copy = { kind: 'blank' };
+      else if (kind === 'docx' && isUint8Array(bytes)) {
+        if (bytes.byteLength > maxInputBytes) return refused('resource-limit');
+        copy = { kind: 'docx', bytes: new Uint8Array(bytes) };
+      } else return refused('invalid-option');
+    } catch { return refused('invalid-option'); }
+    const operation = this.begin(signal);
     this.status = 'opening'; this.publish();
     if (!this.owned() || !this.current(operation)) return refused('destroyed');
     if (operation.controller.signal.aborted) return this.failOpen(operation, 'aborted');
@@ -1074,11 +1098,14 @@ class InternalDocxSession implements DocxSession {
     const gate = this.gate();
     if (gate) return refused(gate);
     if (this.composing) return refused('composing');
-    if (options.signal?.aborted) return refused('aborted');
-    if (options.expectedRevision && !equalRevision(options.expectedRevision, this.revision)) return refused('stale-revision');
+    const checked = operationOptions(options, true);
+    if (!checked.ok) return checked;
+    const { signal, expectedRevision } = checked.value;
+    if (signal?.aborted) return refused('aborted');
+    if (expectedRevision && !equalRevision(expectedRevision, this.revision)) return refused('stale-revision');
     if (purpose === 'save') this.receipt = null;
     const revision = this.revision!;
-    const operation = this.begin(options.signal);
+    const operation = this.begin(signal);
     this.publish();
     if (!this.owned() || this.operation !== operation) return refused(this.completionFailure() ?? 'destroyed');
     if (operation.controller.signal.aborted) {
@@ -1089,12 +1116,13 @@ class InternalDocxSession implements DocxSession {
     // Destruction is terminal and can settle promptly without enabling more work.
     let result: DocxResult<Uint8Array>;
     try {
-      result = await Promise.race([this.engine!.save(operation.controller.signal).then(ok), operation.termination]);
+      // A save that destruction already outran may still reject; that late rejection is settled here.
+      result = await Promise.race([this.engine!.save(operation.controller.signal).then(ok, () => refused<Uint8Array>('save-failed')), operation.termination]);
     } catch { result = refused('save-failed'); }
     if (!this.owned() || this.operation !== operation) return refused(this.completionFailure() ?? 'destroyed');
     if (operation.controller.signal.aborted) result = refused('aborted');
     else if (!equalRevision(revision, this.revision)) result = refused('stale-revision');
-    else if (result.ok && (!(result.value instanceof Uint8Array) || result.value.byteLength > maxExportBytes)) result = refused('resource-limit');
+    else if (result.ok && (!isUint8Array(result.value) || result.value.byteLength > maxExportBytes)) result = refused('resource-limit');
     this.end(operation);
     if (!result.ok) { this.publish(); const failure = this.completionFailure(); return failure ? refused(failure) : result; }
     const receipt = Object.freeze({ revision, bytes: new Uint8Array(result.value) });

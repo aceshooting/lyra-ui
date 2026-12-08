@@ -534,10 +534,14 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     };
     const pointerMove = (event: PointerEvent) => {
       if (disposed || cell.lost) return;
-      pointer = local(event);
+      // Without picking there is nothing to hover, so a resting pointer neither measures nor renders.
+      const picking = application?.pickAt !== null;
+      if (picking) pointer = local(event);
       if (!cell.gesture) {
-        hoverPoint = pointer;
-        invalidate();
+        if (picking) {
+          hoverPoint = pointer;
+          invalidate();
+        }
         return;
       }
       if (cell.gesture.id !== event.pointerId) return;

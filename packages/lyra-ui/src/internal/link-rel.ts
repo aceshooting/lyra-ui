@@ -15,13 +15,16 @@ export function resolveGuardedRel(
   rel: string | null | undefined,
   target: string | null | undefined,
 ): string | undefined {
-  const tokens = new Set<string>();
-  for (const token of asciiWhitespaceTokens(rel ?? null)) {
-    if (token.toLowerCase() !== 'opener') tokens.add(token);
-  }
+  // `rel` tokens are ASCII case-insensitive: the first spelling of each one is kept.
+  const tokens = new Map<string, string>();
+  const add = (token: string): void => {
+    const key = token.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+    if (key !== 'opener' && !tokens.has(key)) tokens.set(key, token);
+  };
+  for (const token of asciiWhitespaceTokens(rel ?? null)) add(token);
   if (target) {
-    tokens.add('noopener');
-    tokens.add('noreferrer');
+    add('noopener');
+    add('noreferrer');
   }
-  return tokens.size > 0 ? [...tokens].join(' ') : undefined;
+  return tokens.size > 0 ? [...tokens.values()].join(' ') : undefined;
 }

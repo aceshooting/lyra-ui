@@ -28,16 +28,10 @@ export const styles = css`
     display: block;
     border: none;
   }
-  .status-note,
-  [part="error"] {
+  .status-note {
     margin: 0;
     padding: var(--lr-space-l);
     text-align: center;
-  }
-  .status-note {
     color: var(--lr-color-text-quiet);
-  }
-  [part="error"] {
-    color: var(--lr-color-danger);
   }
 `;

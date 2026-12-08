@@ -27,6 +27,9 @@ function preservationRefusal(blocks: readonly OoxmlNode[], start: number, end: n
       if (node.namespaceUri === WORD_NS) {
         const name = node.localName;
         if (region === 1 && name === 'lock' && wordAttribute(node, 'val') !== 'unlocked') return 'unsupported';
+        // A paragraph's section break ends a section; moving it, or content across it, changes which
+        // pages take that section's orientation, margins, headers and footers.
+        if (region !== 0 && name === 'sectPr') return 'unsupported';
         const marker = rangeMarker.exec(name);
         if (marker || name === 'commentReference') {
           const id = wordAttribute(node, 'id');

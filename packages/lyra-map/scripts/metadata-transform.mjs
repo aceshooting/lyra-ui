@@ -8,7 +8,8 @@ function _lyraValidateTileMetadata(value, type, layers) {
     if (!Array.isArray(value.tiles) || value.tiles.length === 0 ||
         Array.from(value.tiles).some(url => typeof url !== 'string' || !url.trim())) fail('tiles');
     for (const field of ['minzoom', 'maxzoom', 'tileSize']) {
-        if (value[field] !== undefined && (typeof value[field] !== 'number' || !Number.isFinite(value[field]))) fail(field);
+        if (value[field] !== undefined && (typeof value[field] !== 'number' || !Number.isFinite(value[field]) ||
+            (field !== 'tileSize' && value[field] < 0))) fail(field);
     }
     if (value.tileSize !== undefined && (value.tileSize <= 0 || (type === 'vector' && value.tileSize !== 512))) fail('tileSize');
     if ((value.minzoom ?? 0) > (value.maxzoom ?? 22)) fail('zoom range');

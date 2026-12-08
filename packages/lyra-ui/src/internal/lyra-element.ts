@@ -9,7 +9,7 @@ import {
 import { property } from 'lit/decorators.js';
 import { hostTokens } from './host-tokens.styles.js';
 import { ensureLyraTokens, lyraTokenLayerPending, primeLyraTokens } from './document-tokens.js';
-import { DOCUMENT_TOKEN_SCOPE_ATTRIBUTES } from './document-tokens.generated.js';
+import { DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, DOCUMENT_TOKEN_SCOPE_SELECTOR } from './document-tokens.generated.js';
 import { resolveIntlLocale } from './intl-cache.js';
 import { formatLocaleNumber } from './locale-number.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
@@ -220,15 +220,55 @@ export const SLOT_PRESENCE_UNRESOLVED = Symbol('lr-slot-presence-unresolved');
 /** A deferred seed with no state of its own: queuing it only requests the post-hydration render. */
 const rerenderAfterHydration = (): void => {};
 
-const REACTIVE_HOST_ATTRIBUTES = [
+const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
   'aria-label',
   'aria-describedby',
   'lang',
   'dir',
-] as const;
-const DIRECTION_HOST_ATTRIBUTES = ['class', 'style', 'slot'] as const;
+]);
+const DIRECTION_HOST_ATTRIBUTES: ReadonlySet<string> = new Set(['class', 'style', 'slot']);
 /** A change to one of these on the host can make it a theme scope inside an application root. */
 const SCOPE_HOST_ATTRIBUTES: readonly string[] = [...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, 'class'];
+const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
+/** The class names that make an element a theme scope, read from the generated scope selector. */
+const SCOPE_CLASSES: readonly string[] = Array.from(
+  DOCUMENT_TOKEN_SCOPE_SELECTOR.matchAll(/\.([\w-]+)/g),
+  (match) => match[1]!,
+);
+
+/** Only a class list that names a theme-scope class can turn the host into a scope. */
+function namesScopeClass(value: string | null): boolean {
+  if (!value) return false;
+  for (const name of SCOPE_CLASSES) {
+    if (value.includes(name) && value.split(/[\t\n\f\r ]+/).includes(name)) return true;
+  }
+  return false;
+}
+
+/** Reports a deferred seed's failure like any task error, without stopping the remaining seeds. */
+function reportSeedError(error: unknown): void {
+  if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
+  else setTimeout(() => { throw error; }, 0);
+}
+
+/** A `locale` override is set when it carries more than whitespace. */
+function hasLocaleOverride(locale: unknown): boolean {
+  return typeof locale === 'string' && locale.trim() !== '';
+}
+
+/** A removed `locale` attribute restores the empty default rather than Lit's `null` readback. */
+const localeAttributeConverter = {
+  fromAttribute: (value: string | null): string => value ?? '',
+};
+
+/**
+ * The instance-level `blur` installed while a focus is queued. A module-level function keeps its
+ * identity stable, so removal never depends on a function name a minifier may rewrite.
+ */
+function cancelDeferredFocusThenBlur(this: LyraElement): void {
+  (this as unknown as { cancelDeferredFocus(): void }).cancelDeferredFocus();
+  (Object.getPrototypeOf(this) as HTMLElement).blur.call(this);
+}
 
 // Constructed sheets belong to a document. Share replacement sheets only within that document;
 // weak keys let discarded iframe documents and component classes be collected.
@@ -351,7 +391,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   /** Optional locale override. Otherwise the nearest `locale`/`lang` ancestor is used. */
-  @property({ reflect: true }) locale = '';
+  @property({ reflect: true, converter: localeAttributeConverter }) locale = '';
 
   private stringsValue: LyraLocaleStrings = emptyLyraLocaleStrings();
   /** The object last assigned to `strings`, so a same-reference rebind is recognized. */
@@ -692,18 +732,14 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    */
   private interceptBlurWhileFocusPending(): void {
     if (Object.prototype.hasOwnProperty.call(this, 'blur')) return;
-    const cancelThenBlur = function (this: LyraElement): void {
-      this.cancelDeferredFocus();
-      (Object.getPrototypeOf(this) as HTMLElement).blur.call(this);
-    };
-    Object.defineProperty(this, 'blur', { configurable: true, writable: true, value: cancelThenBlur });
+    Object.defineProperty(this, 'blur', { configurable: true, writable: true, value: cancelDeferredFocusThenBlur });
   }
 
   private cancelDeferredFocus(): void {
     this.pendingFocusOptions = undefined;
     this.queuedFocusOrigin = undefined;
     const own = Object.getOwnPropertyDescriptor(this, 'blur');
-    if (own?.value !== undefined && (own.value as { name?: string }).name === 'cancelThenBlur') {
+    if (own?.value === cancelDeferredFocusThenBlur) {
       delete (this as { blur?: unknown }).blur;
     }
   }
@@ -819,22 +855,19 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     value: string | null
   ): void {
     const directionHostAttribute =
-      oldValue !== value &&
-      DIRECTION_HOST_ATTRIBUTES.includes(
-        name as (typeof DIRECTION_HOST_ATTRIBUTES)[number]
-      );
+      oldValue !== value && DIRECTION_HOST_ATTRIBUTES.has(name);
     if (directionHostAttribute)
       queueInheritedDirectionChange(this, name === 'slot');
-    if (oldValue !== value && this.isConnected && SCOPE_HOST_ATTRIBUTES.includes(name)) ensureLyraTokens(this);
+    if (
+      oldValue !== value &&
+      this.isConnected &&
+      (name === 'class' ? namesScopeClass(value) : SCOPE_HOST_ATTRIBUTE_SET.has(name))
+    )
+      ensureLyraTokens(this);
     const finishAliasWarning = oldValue !== value ? deprecatedAliasAttributeHook?.(this, name) : undefined;
     super.attributeChangedCallback(name, oldValue, value);
     finishAliasWarning?.();
-    if (
-      oldValue !== value &&
-      REACTIVE_HOST_ATTRIBUTES.includes(
-        name as (typeof REACTIVE_HOST_ATTRIBUTES)[number]
-      )
-    ) {
+    if (oldValue !== value && REACTIVE_HOST_ATTRIBUTES.has(name)) {
       requestContextUpdate(this);
     } else if (directionHostAttribute) {
       // Capture happened before invalidation, so a same-task getter cannot replace the rendered
@@ -876,9 +909,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       seed();
       return;
     }
-    const pending = (this.deferredFirstRenderSeeds ??= new Set());
-    pending.add(seed);
-    if (pending.size > 1) return;
+    // One post-hydration task drains every seed queued during the first update, however often
+    // the same seed (the shared re-render sentinel, say) is queued.
+    const scheduled = this.deferredFirstRenderSeeds !== undefined;
+    (this.deferredFirstRenderSeeds ??= new Set()).add(seed);
+    if (scheduled) return;
     void this.updateComplete.then(
       () => {
         // Let every observer of the completed hydration update inspect the server-equivalent
@@ -889,7 +924,14 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           this.hydratingServerShadow = false;
           const seeds = this.deferredFirstRenderSeeds;
           this.deferredFirstRenderSeeds = undefined;
-          for (const deferred of seeds ?? []) deferred();
+          // One throwing seed must not strand its siblings or the corrective render.
+          for (const deferred of seeds ?? []) {
+            try {
+              deferred();
+            } catch (error) {
+              reportSeedError(error);
+            }
+          }
           // Presence-driven renderers deliberately expose their slot wrappers while the server's
           // light-DOM answer is unresolved. Even an actually empty slot therefore needs one
           // corrective render after hydration to collapse that progressive fallback.
@@ -1010,7 +1052,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     );
     const locale = effectiveLocale ?? peekLyraLocale(this);
     // effectiveMessageLocale already recorded an inherited (non-overridden) locale it resolved.
-    if (effectiveLocale === undefined || this.locale) recordInheritedLocaleRead(this, locale);
+    if (effectiveLocale === undefined || hasLocaleOverride(this.locale)) recordInheritedLocaleRead(this, locale);
     if (locale !== undefined) {
       this.lastLocalizedLocale = locale;
       // A detached update has no subscription to rely on, so capture its catalogs right away.
@@ -1023,7 +1065,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** The canonical public locale used for message-catalog lookup and propagation to child controls. */
   protected get effectiveMessageLocale(): string {
     const locale = resolveLyraLocaleWithHostOverride(this, this.locale);
-    if (this.locale) return locale;
+    if (hasLocaleOverride(this.locale)) return locale;
     recordInheritedLocaleRead(this, locale);
     this.ensureLocaleSubscription();
     return locale;
@@ -1048,7 +1090,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * text stale.
    */
   private hydratingRenderLocale(locale: string): string {
-    if (this.hydratingServerShadow !== true || this.hasUpdated || this.locale) return locale;
+    if (this.hydratingServerShadow !== true || this.hasUpdated || hasLocaleOverride(this.locale)) return locale;
     const server = resolveLyraServerLocale(this);
     if (server !== locale) this[SEED_FIRST_RENDER_STATE](rerenderAfterHydration);
     return server;

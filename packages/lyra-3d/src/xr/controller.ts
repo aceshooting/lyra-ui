@@ -1,6 +1,6 @@
 import { acquireXrSession, releaseXrPreparation, releaseXrSession, verifyXrPreparationLease,
   type XrPreparationLease, type XrSessionLease } from './coordinator.js';
-import { Lyra3dXrError, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation, type Lyra3dXrState } from './types.js';
+import { Lyra3dXrError, xrStateCallback, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation, type Lyra3dXrState } from './types.js';
 
 /** Internal wrapper; the native adapter observes end from grant and replays it to late observers. */
 export interface XrOwnedSession {
@@ -49,15 +49,6 @@ function platformReason(error: unknown): Lyra3dXrErrorCode {
   } catch { /* Malformed native failures still have a fixed public reason. */ }
   return 'failed';
 }
-function optionCallback(options: Lyra3dXrOptions | undefined): Lyra3dXrOptions['onStateChange'] {
-  if (options === undefined) return undefined;
-  if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Invalid XR presentation options');
-  const descriptor = Object.getOwnPropertyDescriptor(options, 'onStateChange');
-  if (descriptor && (!Object.hasOwn(descriptor, 'value') || (descriptor.value !== undefined && typeof descriptor.value !== 'function'))) {
-    throw new TypeError('Invalid XR presentation options');
-  }
-  return descriptor?.value as Lyra3dXrOptions['onStateChange'];
-}
 
 interface CapturedServices {
   preparationLease: XrPreparationLease;
@@ -76,7 +67,7 @@ const claimedPreparation = new WeakSet<XrPreparationLease>();
 
 /** No browser/renderer access: native ownership and successful submissions are supplied facts. */
 export function createXrPresentationController(services: XrControllerServices, options?: Lyra3dXrOptions): Lyra3dXrPresentation {
-  const callback = optionCallback(options);
+  const callback = xrStateCallback(options);
   verifyXrPreparationLease(services.preparationLease);
   if (claimedPreparation.has(services.preparationLease)) throw new Lyra3dXrError('busy');
   const owner = services.nativeOwner;

@@ -65,18 +65,34 @@ const SHIMS = Object.freeze({
   ].join('\n'),
 });
 
-/** lyra-flags subpath exports, mapped to the verbatim copy under `dist/vendor/lyra-flags`. */
-function vendoredFlagsPath(specifier) {
-  const subpath = specifier.slice('@aceshooting/lyra-flags'.length);
-  const file = subpath === '' ? 'index.js'
-    : ['/standard', '/compact', '/detailed'].includes(subpath) ? `${subpath.slice(1)}.js`
-      : subpath.startsWith('/flags/') ? subpath.slice(1) : undefined;
-  if (!file) throw new Error(`the CDN build has no vendored mapping for "${specifier}"`);
+const FLAGS_PACKAGE = '@aceshooting/lyra-flags';
+
+/**
+ * A lyra-flags specifier, resolved through that package's `exports` map to its file in the verbatim
+ * copy under `dist/vendor/lyra-flags`, so every published subpath works without a separate list.
+ */
+function vendoredFlagsPath(specifier, exportsMap) {
+  const subpath = `.${specifier.slice(FLAGS_PACKAGE.length)}`;
+  let target = exportsMap[subpath];
+  if (target === undefined) {
+    for (const [pattern, value] of Object.entries(exportsMap)) {
+      const star = pattern.indexOf('*');
+      if (star < 0 || !subpath.startsWith(pattern.slice(0, star)) || !subpath.endsWith(pattern.slice(star + 1))) continue;
+      const match = subpath.slice(star, subpath.length - (pattern.length - star - 1));
+      if (match.length === 0 || match.split('/').includes('..')) continue;
+      const resolved = typeof value === 'string' ? value : value?.default;
+      target = typeof resolved === 'string' ? resolved.replace('*', match) : undefined;
+      break;
+    }
+  }
+  const file = typeof target === 'string' ? target : target?.default;
+  if (typeof file !== 'string' || !file.startsWith('./')) throw new Error(`the CDN build has no vendored mapping for "${specifier}"`);
   // Only chunks import it (asserted below), so the path is relative to `dist/chunks/`.
-  return `../${VENDOR_FLAGS}/${file}`;
+  return `../${VENDOR_FLAGS}/${file.slice(2)}`;
 }
 
 function cdnResolution(ui, scriptsDir) {
+  const flagsExports = JSON.parse(readFileSync(join(packagesDir, 'lyra-flags', 'package.json'), 'utf8')).exports;
   return {
     name: 'lyra-cdn-resolution',
     setup(build) {
@@ -91,7 +107,7 @@ function cdnResolution(ui, scriptsDir) {
         path: join(ui, 'dist', 'translations', args.path.slice(TRANSLATIONS_PREFIX.length)),
       }));
       build.onResolve({ filter: /^@aceshooting\/lyra-flags(\/.*)?$/ }, (args) => ({
-        path: vendoredFlagsPath(args.path),
+        path: vendoredFlagsPath(args.path, flagsExports),
         external: true,
       }));
       build.onResolve({ filter: /^(pdfjs-dist|@aceshooting\/lyra-map)$/ }, (args) => (
@@ -177,9 +193,11 @@ async function vendorFlags(outdir) {
   const flagsDir = join(packagesDir, 'lyra-flags');
   const manifest = JSON.parse(readFileSync(join(flagsDir, 'package.json'), 'utf8'));
   const target = join(outdir, VENDOR_FLAGS);
-  for (const entry of manifest.files) {
+  // Type declarations and the changelog serve npm consumers only; the README carries the license
+  // the copied manifest names.
+  for (const entry of [...manifest.files, 'README.md']) {
     if (entry.endsWith('.d.ts') || entry === 'CHANGELOG.md') continue;
-    await cp(join(flagsDir, entry), join(target, entry), { recursive: true });
+    await cp(join(flagsDir, entry), join(target, entry), { recursive: true, filter: (source) => !source.endsWith('.d.ts') });
   }
   await writeFile(join(target, 'package.json'), `${JSON.stringify({ name: manifest.name, version: manifest.version, type: 'module', license: manifest.license }, null, 2)}\n`);
 }
@@ -203,6 +221,21 @@ function licenseTexts(directory) {
     .map((name) => readFileSync(join(directory, name), 'utf8').trim());
 }
 
+/** Orders two semver strings numerically, with code-unit order as the last tie-break. */
+function compareVersions(a = '', b = '') {
+  const parts = (version) => version.split(/[.+-]/u).map((part) => (/^\d+$/u.test(part) ? Number(part) : part));
+  const left = parts(a);
+  const right = parts(b);
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const x = left[index] ?? -1;
+    const y = right[index] ?? -1;
+    if (x === y) continue;
+    if (typeof x === 'number' && typeof y === 'number') return x - y;
+    return String(x) < String(y) ? -1 : 1;
+  }
+  return 0;
+}
+
 /** Third-party notices for exactly what `dist` contains, derived from the build graph. */
 function renderNotices(metafile, ui, extraPackageDirs) {
   const packages = new Map();
@@ -217,7 +250,9 @@ function renderNotices(metafile, ui, extraPackageDirs) {
     consider(owningPackage(join(ui, input)));
   }
   for (const directory of extraPackageDirs) consider(directory);
-  const sections = [...packages].sort(([, a], [, b]) => a.name.localeCompare(b.name, 'en')).map(([directory, manifest]) => {
+  const sections = [...packages].sort(([, a], [, b]) => (
+    a.name.localeCompare(b.name, 'en') || compareVersions(a.version, b.version)
+  )).map(([directory, manifest]) => {
     const license = typeof manifest.license === 'string' ? manifest.license : 'see the package';
     const texts = licenseTexts(directory);
     const body = texts.length > 0 ? texts.join('\n\n') : `No license file ships with this package; its declared license is ${license}.`;

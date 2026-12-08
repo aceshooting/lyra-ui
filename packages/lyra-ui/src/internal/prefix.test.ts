@@ -187,3 +187,26 @@ describe('isRegisteredLyraElement', () => {
     expect(isRegisteredLyraElement(ownerless.createElement('x-widget'))).to.equal(false);
   });
 });
+
+it('does not attribute an external conflicting definition to this package', () => {
+  const name = uniqueName('external-provenance');
+  class ExternalConstructor extends HTMLElement {}
+  class IncomingConstructor extends HTMLElement {}
+  customElements.define(tag(name), ExternalConstructor);
+  const originalWarn = console.warn;
+  const calls: unknown[][] = [];
+  console.warn = (...args: unknown[]) => calls.push(args);
+  try {
+    defineElementForPackageVersion(name, IncomingConstructor, '8.0.0');
+    expect(String(calls[0]?.[0])).to.include('existing unknown ');
+    expect(String(calls[0]?.[0])).not.to.include('lyra-ui@unknown');
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+it('answers false for an element whose constructor is shadowed by a nullish value', () => {
+  const element = document.createElement('lr-shadowed-constructor');
+  Object.defineProperty(element, 'constructor', { configurable: true, value: null });
+  expect(isRegisteredLyraElement(element)).to.equal(false);
+});

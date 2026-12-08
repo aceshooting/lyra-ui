@@ -12,6 +12,14 @@ interface RenderedStateMutationSubscription {
 
 const mutationHubs = new WeakMap<Document, RenderedStateMutationHub>();
 
+const OBSERVE_OPTIONS: MutationObserverInit = {
+  attributeFilter: ['class', 'hidden', 'open', 'style'],
+  attributes: true,
+  characterData: true,
+  childList: true,
+  subtree: true,
+};
+
 class RenderedStateMutationHub {
   private readonly subscriptions = new Map<RenderedStateMutationSubscription, Set<ShadowRoot>>();
   private readonly observer: MutationObserver;
@@ -20,15 +28,29 @@ class RenderedStateMutationHub {
     private readonly document: Document,
     MutationObserverConstructor: typeof MutationObserver,
   ) {
-    this.observer = new MutationObserverConstructor((records) => {
-      const affected = new Set<RenderedStateMutationSubscription>();
-      for (const record of records) {
-        for (const subscription of this.subscriptions.keys()) {
-          if (subscription.affects(record)) affected.add(subscription);
-        }
-      }
-      for (const subscription of affected) subscription.notify();
-    });
+    this.observer = new MutationObserverConstructor((records) => this.deliver(records));
+  }
+
+  private deliver(
+    records: readonly MutationRecord[],
+    recipients: Iterable<RenderedStateMutationSubscription> = this.subscriptions.keys(),
+  ): void {
+    const affected = new Set<RenderedStateMutationSubscription>();
+    for (const subscription of recipients) {
+      if (!this.subscriptions.has(subscription)) continue;
+      if (records.some((record) => subscription.affects(record))) affected.add(subscription);
+    }
+    for (const subscription of affected) subscription.notify();
+  }
+
+  /** Takes the queued records before `changing` joins, leaves or re-roots, and delivers them after
+   *  the current call to every other subscriber: they predate `changing`'s own synchronous check,
+   *  and a re-observing disconnect would otherwise discard them. */
+  private drainFor(changing: RenderedStateMutationSubscription): void {
+    const pending = this.observer.takeRecords();
+    if (pending.length === 0) return;
+    const recipients = [...this.subscriptions.keys()].filter((subscription) => subscription !== changing);
+    if (recipients.length > 0) queueMicrotask(() => this.deliver(pending, recipients));
   }
 
   set(subscription: RenderedStateMutationSubscription, roots: Set<ShadowRoot>): void {
@@ -40,12 +62,15 @@ class RenderedStateMutationHub {
     ) {
       return;
     }
+    this.drainFor(subscription);
     this.subscriptions.set(subscription, roots);
     this.rebuild();
   }
 
   delete(subscription: RenderedStateMutationSubscription): void {
-    if (!this.subscriptions.delete(subscription)) return;
+    if (!this.subscriptions.has(subscription)) return;
+    this.drainFor(subscription);
+    this.subscriptions.delete(subscription);
     if (this.subscriptions.size === 0) {
       this.observer.disconnect();
       mutationHubs.delete(this.document);
@@ -55,17 +80,11 @@ class RenderedStateMutationHub {
   }
 
   private rebuild(): void {
+    // Re-observing discards queued records; the caller drained them for the other subscribers.
     this.observer.disconnect();
-    const options: MutationObserverInit = {
-      attributeFilter: ['class', 'hidden', 'open', 'style'],
-      attributes: true,
-      characterData: true,
-      childList: true,
-      subtree: true,
-    };
-    if (this.document.documentElement) this.observer.observe(this.document.documentElement, options);
+    if (this.document.documentElement) this.observer.observe(this.document.documentElement, OBSERVE_OPTIONS);
     const roots = new Set([...this.subscriptions.values()].flatMap((entries) => [...entries]));
-    for (const root of roots) this.observer.observe(root, options);
+    for (const root of roots) this.observer.observe(root, OBSERVE_OPTIONS);
   }
 }
 
@@ -262,9 +281,11 @@ export class RenderedStateController {
     }
     if (record.type !== 'childList') return false;
     if (target && (record.target === target || target.contains(record.target))) return true;
-    for (const node of [...record.addedNodes, ...record.removedNodes]) {
-      if (mutationNodeContains(node, this.host) || (target && mutationNodeContains(node, target))) {
-        return true;
+    for (const list of [record.addedNodes, record.removedNodes]) {
+      for (const node of list) {
+        if (mutationNodeContains(node, this.host) || (target && mutationNodeContains(node, target))) {
+          return true;
+        }
       }
     }
     return false;

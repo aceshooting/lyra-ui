@@ -162,7 +162,9 @@ export async function assertEpubArchiveWithinLimits(
     const base = [...zipEntryLookupNames(name)].find((lookup) => packages.has(joinEntryPath('', lookup))) ?? name;
     const directory = base.includes('/') ? `${base.slice(0, base.lastIndexOf('/'))}/` : '';
     for (const item of parse(name)?.getElementsByTagNameNS('*', 'item') ?? []) {
-      if (!EPUB_XML_MEDIA_TYPE.test((item.getAttribute('media-type') ?? '').trim())) continue;
+      // Test the MIME essence, so a parameter such as `; charset=utf-8` cannot hide XML content.
+      const essence = (item.getAttribute('media-type') ?? '').split(';', 1)[0]!.trim();
+      if (!EPUB_XML_MEDIA_TYPE.test(essence)) continue;
       for (const path of decodeTarget(item.getAttribute('href') ?? '')) targets.add(joinEntryPath(directory, path));
     }
   }

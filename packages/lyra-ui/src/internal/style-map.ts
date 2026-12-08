@@ -6,7 +6,8 @@ export interface StyleInfo {
   [name: string]: string | number | undefined | null;
 }
 
-const IMPORTANT = '!important';
+/** A trailing `!important` in any spelling CSS accepts: any case, spaces around the `!`. */
+const IMPORTANT = /\s*!\s*important\s*$/i;
 
 const cssName = (name: string): string =>
   name.includes('-') ? name : name.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, '-$&').toLowerCase();
@@ -42,20 +43,23 @@ class CspStyleMapDirective extends Directive {
   override update(part: AttributePart, [styleInfo]: [Readonly<StyleInfo>]): typeof noChange {
     const { style } = part.element as HTMLElement;
     const { applied } = this;
+    let removed = false;
     for (const name of applied.keys()) {
-      if (styleInfo[name] != null) continue;
+      if (Object.hasOwn(styleInfo, name) && styleInfo[name] != null) continue;
       applied.delete(name);
       style.removeProperty(cssName(name));
+      removed = true;
     }
     for (const name of Object.keys(styleInfo)) {
       const value = styleInfo[name];
       if (value == null) continue;
       const text = String(value);
-      // Like an attribute binding, an unchanged value is not committed again.
-      if (applied.get(name) === text) continue;
+      // Like an attribute binding, an unchanged value is not committed again -- unless a removal
+      // above cleared a longhand that a retained shorthand (`margin` after `margin-top`) still sets.
+      if (!removed && applied.get(name) === text) continue;
       applied.set(name, text);
-      const important = text.endsWith(IMPORTANT);
-      style.setProperty(cssName(name), important ? text.slice(0, -IMPORTANT.length).trimEnd() : text, important ? 'important' : '');
+      const priority = IMPORTANT.exec(text);
+      style.setProperty(cssName(name), priority ? text.slice(0, priority.index) : text, priority ? 'important' : '');
     }
     return noChange;
   }

@@ -27,6 +27,8 @@ function pointers(node: LyraGenNode, into = new Set<string>()): Set<string> {
   return into;
 }
 const owned = (pointer: string, bound: ReadonlySet<string>): boolean => { for (const path of bound) if (pointer === path || pointer.startsWith(`${path}/`)) return true; return false; };
+/** Whether `pointer` equals, contains or lies inside one of `bound`. */
+const overlaps = (pointer: string, bound: ReadonlySet<string>): boolean => { for (const path of bound) if (pointer === path || pointer.startsWith(`${path}/`) || path.startsWith(`${pointer}/`)) return true; return false; };
 
 /**
  * Copy one node subtree of a validated source view into a target view as an atomic patch
@@ -47,19 +49,21 @@ export function copyDashboardPanel(source: LyraGenView, panelNodeId: string, tar
   const taken = pointers(target.root);
   const kept = new Set<string>();
   const adapt = (node: LyraGenNode): LyraGenNode => {
-    const component = options.catalog.components[node.type];
-    const bindings = Object.fromEntries(Object.entries(node.bindings ?? {}).filter(([key, pointer]) => component?.bindings?.[key] !== undefined && !taken.has(pointer) && !kept.has(pointer)));
+    const component = Object.hasOwn(options.catalog.components, node.type) ? options.catalog.components[node.type] : undefined;
+    // One owner per path: a pointer inside or above a taken one would also share state.
+    const bindings = Object.fromEntries(Object.entries(node.bindings ?? {}).filter(([key, pointer]) => Object.hasOwn(component?.bindings ?? {}, key) && !overlaps(pointer, taken) && !overlaps(pointer, kept)));
     for (const pointer of Object.values(bindings)) kept.add(pointer);
     const { bindings: _b, reads: _r, liveReads: _l, action: _a, children, ...rest } = node;
     return { ...rest, id: `${prefix}-${node.id}`, ...(Object.keys(bindings).length ? { bindings } : {}), ...(node.reads ? { reads: node.reads } : {}), ...(node.liveReads ? { liveReads: node.liveReads } : {}), ...(node.action ? { action: node.action } : {}), ...(children ? { children: children.map(adapt) } : {}) };
   };
   // Reads and actions depend on what survived, so settle them after the bindings are known.
   const settle = (node: LyraGenNode): LyraGenNode => {
-    const component = options.catalog.components[node.type];
-    const reads = Object.fromEntries(Object.entries(node.reads ?? {}).filter(([key, pointer]) => component?.properties[key] !== undefined && (owned(pointer, kept) || owned(pointer, taken))));
-    const liveReads = Object.fromEntries(Object.entries(node.liveReads ?? {}).filter(([key]) => component?.properties[key] !== undefined));
+    const component = Object.hasOwn(options.catalog.components, node.type) ? options.catalog.components[node.type] : undefined;
+    const declared = (key: string): boolean => Object.hasOwn(component?.properties ?? {}, key);
+    const reads = Object.fromEntries(Object.entries(node.reads ?? {}).filter(([key, pointer]) => declared(key) && (owned(pointer, kept) || owned(pointer, taken))));
+    const liveReads = Object.fromEntries(Object.entries(node.liveReads ?? {}).filter(([key]) => declared(key)));
     const { reads: _r, liveReads: _l, action, children, ...rest } = node;
-    const allowed = action && options.catalog.actions !== undefined && Object.hasOwn(options.catalog.actions, action.name);
+    const allowed = action && !!component?.events?.length && options.catalog.actions !== undefined && Object.hasOwn(options.catalog.actions, action.name);
     return { ...rest, ...(Object.keys(reads).length ? { reads } : {}), ...(Object.keys(liveReads).length ? { liveReads } : {}), ...(allowed ? { action } : {}), ...(children ? { children: children.map(settle) } : {}) };
   };
   const copy = settle(adapt(panel));

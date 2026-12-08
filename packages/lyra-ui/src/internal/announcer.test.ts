@@ -798,3 +798,11 @@ it('releases a lazily mounted channel on request and remounts it on the next ann
     host.remove();
   }
 });
+
+it('hands back an inert channel for a document with nowhere to mount a region', () => {
+  const empty = document.implementation.createHTMLDocument('empty');
+  empty.documentElement.remove();
+  const sink = acquireAnnouncementSink('polite', { document: empty });
+  expect(() => sink.announce('Nowhere')).to.not.throw();
+  sink.release();
+});

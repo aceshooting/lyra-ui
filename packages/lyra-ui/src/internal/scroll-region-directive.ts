@@ -15,6 +15,7 @@ class ScrollRegionDirective extends AsyncDirective {
   private handle: ScrollRegionHandle | undefined;
   private name: string | undefined;
   private role = true;
+  private attachQueued = false;
 
   constructor(part: PartInfo) {
     super(part);
@@ -34,7 +35,14 @@ class ScrollRegionDirective extends AsyncDirective {
       this.role = role;
     }
     // The element's own content commits after this part, so measure once the render is done.
-    queueMicrotask(() => this.attach());
+    // One measurement per burst of renders.
+    if (!this.attachQueued) {
+      this.attachQueued = true;
+      queueMicrotask(() => {
+        this.attachQueued = false;
+        this.attach();
+      });
+    }
     return nothing;
   }
 

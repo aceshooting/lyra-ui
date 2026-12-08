@@ -14,6 +14,8 @@ import { createTerrainNativeBatch } from './terrain-native.mjs';
 import { createTerrainPointQueue } from './terrain-points.mjs';
 
 const fail = () => { throw new TypeError('Scene bridge is unavailable.'); };
+/** Input over a documented count bound reports `limit` rather than a generic engine failure. */
+class SceneLimitError extends RangeError {}
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const positive = value => Number.isSafeInteger(value) && value > 0;
 let bridgeSequence = 0;
@@ -27,7 +29,8 @@ function field(value, name, optional = false) {
 function array(value, maximum, length) {
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) fail();
   const count = field(value, 'length');
-  if (!Number.isSafeInteger(count) || count < 0 || count > maximum || length !== undefined && count !== length) fail();
+  if (!Number.isSafeInteger(count) || count < 0 || length !== undefined && count !== length) fail();
+  if (count > maximum) throw new SceneLimitError('Scene bridge input exceeds its limit.');
   return Array.from({ length: count }, (_, index) => field(value, String(index)));
 }
 function readInput(value) {
@@ -432,19 +435,22 @@ export function createSceneBridge(map, host) {
     for (const [id, record] of owner.requests) if (!next.has(id)) record.handle.release();
     owner.requests = next; owner.terrainByCoordinate = resolved;
   }
+  /** Returns true when the active owner's markers were re-registered against the new stamp. */
   function invalidateTerrain() {
     invalidateCompletion('view');
     viewRevision++; stamp = Object.freeze({});
+    let registered = false;
     try {
       readView();
       if (active && !active.retired) {
         active.queue.setStamp(stamp); active.batch = undefined; active.terrainUnavailable = false;
         retireSampler(active.sampler); active.sampler = undefined;
-        if (current(active)) registerMarkers(active, active.input);
+        if (current(active)) { registerMarkers(active, active.input); registered = true; }
         else schedule();
       }
       requestFrame();
     } catch { report('engine'); }
+    return registered;
   }
   function samplerFor(owner) {
     if (owner.sampler && !owner.sampler.retired) return owner.sampler;
@@ -666,8 +672,8 @@ export function createSceneBridge(map, host) {
         retire(owner); publish('unavailable', input, identity, 'engine'); return;
       }
       owner.identity = identity; owner.input = input;
-      if (previous.allocation?.revision !== input.allocation.revision) invalidateTerrain();
-      registerMarkers(owner, input);
+      // A new allocation re-registers through the terrain invalidation; avoid a second pass.
+      if (!(previous.allocation?.revision !== input.allocation.revision && invalidateTerrain())) registerMarkers(owner, input);
       if (!current(owner) || attempt !== reconcileRevision) return;
       if (!commitInstallation(owner, attempt)) { retire(owner); return; }
       if (current(owner)) requestFrame();
@@ -690,11 +696,12 @@ export function createSceneBridge(map, host) {
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      void reconcile().catch(() => { report('engine'); });
+      void reconcile().catch(error => { report(error instanceof SceneLimitError ? 'limit' : 'engine'); });
     });
   }
   function inputChanged() { invalidateCompletion('input'); reconcileRevision++; schedule(); }
   function lost() {
+    const first = !contextLost, input = active?.input;
     contextLost = true; waitingStyleReady = false; wakeup = false; reconcileRevision++;
     for (const context of retainedContexts) { context.lost = true; if (completion) loseNativeFrameContext(context.gl); }
     invalidateCompletion('context');
@@ -702,6 +709,10 @@ export function createSceneBridge(map, host) {
     for (const owner of [...owners]) { owner.retired = true; cleanupOwner(owner); }
     for (const context of retainedContexts) for (const sampler of [...context.samplers]) retireSampler(sampler, true);
     cleanupListeners();
+    if (first && !disposed && !signal.aborted) {
+      report('context-lost');
+      if (input) notifyState('unavailable', input, 'context-lost');
+    }
   }
   function restored() {
     if (disposed || signal.aborted) return;

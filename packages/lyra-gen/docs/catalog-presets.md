@@ -288,10 +288,11 @@ returns the same role for a host-assembled catalog.
 | Charts | `series-chart` (`lr-chart`: up to 8 series over 200 categories, stacked, area, horizontal, pie, radar or a second axis), `treemap` (three levels), `sankey` (50 nodes, 200 links), `word-cloud` (200 words), `tile-map` (up to 256 named values on Europe, world, US state or custom grids) |
 | Data and controls | `heatmap` (matrix up to 50 by 50), `data-grid` (16 columns `c0`-`c15`, 500 rows, client-side only), `time-range` (binds `start`/`end`), `filter-bar` (up to 12 select filters, binds `value`) |
 | Values and status | `format-number`, `format-date` (a date-only `YYYY-MM-DD` shows that calendar day in UTC, like a table date column; optional `timeZone` `'UTC'` or `'local'`), `relative-time`, `format-bytes` (raw values, reader-locale formatting), `callout`, `tag`, `chip`, read-only `rating`, `kbd`, `divider`, `avatar`, `avatar-group` (initials only; images are never generated) |
-| More charts | `donut-chart`, `radial-chart`, `radar-chart`, `horizontal-bar`, `bar-list` (orientation fixed by the trusted adapter), `bubble-chart`, `category-bar`, `tracker` (theme colour tokens only), `chord` |
+| More charts | `donut-chart`, `radial-chart`, `radial-bar`, `radar-chart`, `horizontal-bar`, `bar-list` (orientation fixed by the trusted adapter), `bubble-chart`, `category-bar`, `tracker` (theme colour tokens only), `chord` |
 | Rich answers and controls | `markdown` (raw HTML shown as text, links and images as plain text), `context-meter`, `stream-status`, `generation-metrics`, bounded `graph` (200 nodes, 400 edges) and `mind-map`, and state-bound controls `segmented`, `toggle-group`, `checkbox-group`, `radio-group`, `number-input`, `date-input` |
 | Technical answers | `code-block`, `json-viewer` (bounded JSON), `diff-view`, `test-results`, `trace-tree`, `span-waterfall` (500 spans) |
 | Structure and statistics | `accordion` with `accordion-item`, read-only `tree` (three levels), `box-plot`, `histogram` (2000 values), `scatter-chart` (1000 points per series) |
+| Layout and extras | `board` (responsive panel grid) with `metric-row`, `period-picker` (binds `value`/`period`), `description-list` (up to 50 facts), `format-duration` (seconds), `histogram-core` (2000 values, no chart engine), `calendar`, `geojson`, `entity-card` |
 
 One number-format vocabulary reaches every numeric role. `stat` (and the `kpi-row` items that
 expand into it), `series-chart`, `chart`, `donut-chart`, `radial-chart`, `radar-chart`,

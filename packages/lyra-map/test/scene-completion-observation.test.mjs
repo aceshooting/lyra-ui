@@ -137,6 +137,34 @@ test('zero-alpha object observation retains a coverage mode distinct from its an
   failing.finish(false); failing.stop();
 });
 
+test('a failed observation program does not wedge the next ordinary paint', () => {
+  const failing = createObservationFixture({ alpha: 0, beforeCapture(gpu) {
+    gpu.beforeCall = name => { if (name === 'compileShader') throw new Error('private shader failure'); };
+  } });
+  assert.throws(() => failing.begin(), TypeError);
+  failing.gpu.beforeCall = undefined; failing.finish(false); failing.open();
+  const opaque = Object.freeze({ ...failing.marker, rgba: Object.freeze([1, 0, 0, 1]) });
+  assert.doesNotThrow(() => failing.renderer.render(failing.frame, [opaque], failing.authority));
+  assert.ok(failing.gpu.draws.length > 0);
+  failing.finish(); failing.stop();
+});
+
+test('a failed observation reservation release still releases the staging reservation', () => {
+  const leases = [];
+  const item = createObservationFixture({ reserve: () => {
+    const lease = { released: false, release() {
+      if (leases.indexOf(lease) === 1) throw new Error('retained');
+      lease.released = true;
+    } };
+    leases.push(lease); return lease;
+  } });
+  item.begin(); item.finish();
+  assert.equal(leases.length, 2, 'staging and observation reservations');
+  assert.throws(() => item.renderer.dispose(), TypeError);
+  assert.equal(leases[0].released, true);
+  item.observation.dispose(); item.envelope?.dispose?.();
+});
+
 test('observed loss at query allocation begin draw or end stops every later raw GL operation', () => {
   for (const boundary of ['createQuery', 'beginQuery', 'drawArrays', 'endQuery']) {
     const item = createObservationFixture(); item.begin(); let fired = false;
@@ -260,6 +288,15 @@ test('polling does not inspect completion in the issue task and uses zero-timeou
   item.finish(); item.raf.step();
   assert.ok(calls(item, 'clientWaitSync').every(call => call[2] === 0 && call[3] === 0));
   assert.equal(calls(item, 'finish').length, 0); assert.ok(item.raf.pending <= 1); item.stop();
+});
+
+test('numeric sample-query results normalize to booleans and malformed numbers fail closed', () => {
+  const item = createObservationFixture(); item.begin(); item.issue(); item.finish(); item.settle([1, 0]);
+  assert.deepEqual(item.completed[0].result, { anchor: true, object: false }); item.stop();
+  for (const bad of [Number.NaN, -1, 0.5]) {
+    const other = createObservationFixture(); other.begin(); const issue = other.issue(); other.finish(); other.settle([bad, 1]);
+    assert.equal(other.completed.length, 0); assert.deepEqual(other.unavailable, [{ issue, code: 'completion-unavailable' }]); other.stop();
+  }
 });
 
 test('available paired results cannot bypass an unsignaled completion fence', () => {

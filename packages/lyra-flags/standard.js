@@ -26,8 +26,9 @@ export async function flagUrls() {
 }
 
 /**
- * Resolves every shipped standard-tier flag URL at once, then hands back a `flagUrl`-shaped
- * resolver that reads from that one shared map — the tier-committed twin of the package root's
+ * Hands back a `flagUrl`-shaped resolver that resolves every shipped standard-tier flag URL at once
+ * on its first call (retrying after a failed load) and reads every call from that one shared map —
+ * the tier-committed twin of the package root's
  * `createFlagUrlResolver()`, for a page that renders most or all flags at once (a country table,
  * a full locale picker) where resolving each flag through its own lazy loader chunk costs one
  * fetch per flag.

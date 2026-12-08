@@ -419,7 +419,11 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       if (!position || item === null) return;
       event.stopImmediatePropagation();
       drag = { id: event.pointerId, item, x: event.clientX, y: event.clientY, position, pinned: pins[item]!, moved: false };
-      current.canvas.setPointerCapture(event.pointerId);
+      try {
+        current.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // An uncapturable pointer still drags while it stays over the canvas.
+      }
     };
     const move = (event: PointerEvent) => {
       if (!drag || drag.id !== event.pointerId) return;
@@ -433,7 +437,12 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       const depthScale = targetProjection.scale / nodeProjection.scale;
       const shifted = panBy(current.orbit, -dx * depthScale, -dy * depthScale, current);
       const target = current.orbit.target;
-      setPins({ indices: new Uint32Array([drag.item]), positions: new Float32Array([drag.position.x + shifted.target.x - target.x, drag.position.y + shifted.target.y - target.y, drag.position.z + shifted.target.z - target.z]), pinned: new Uint8Array([1]) });
+      try {
+        setPins({ indices: new Uint32Array([drag.item]), positions: new Float32Array([drag.position.x + shifted.target.x - target.x, drag.position.y + shifted.target.y - target.y, drag.position.z + shifted.target.z - target.z]), pinned: new Uint8Array([1]) });
+      } catch (error) {
+        // A drag past the supported world range keeps the node at its last accepted position.
+        if (!(error instanceof RangeError)) throw error;
+      }
     };
     const end = (event: PointerEvent) => {
       if (!drag || drag.id !== event.pointerId) return;

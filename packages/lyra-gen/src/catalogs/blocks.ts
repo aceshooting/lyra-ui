@@ -20,7 +20,11 @@ const stepItem = object({ label, description: string(256) }, ['label']);
 
 const record = (value: JsonValue | undefined): JsonObject => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : {});
 const list = (value: JsonValue | undefined): readonly JsonValue[] => (Array.isArray(value) ? value : []);
-const carry = (node: LyraGenNode): { readonly slot?: string } => (node.slot === undefined ? {} : { slot: node.slot });
+/** Members every expanded root keeps: its slot, and the visibility condition validated on the block. */
+const carry = (node: LyraGenNode): Pick<LyraGenNode, 'slot' | 'visible'> => ({
+  ...(node.slot === undefined ? {} : { slot: node.slot }),
+  ...(node.visible === undefined ? {} : { visible: node.visible }),
+});
 
 function kpiRowProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
   return list(props['items']).flatMap((entry, index) =>

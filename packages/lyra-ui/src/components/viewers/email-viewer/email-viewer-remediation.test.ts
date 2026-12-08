@@ -2,6 +2,8 @@ import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import '../../lr-email-viewer.js';
 import type { LyraEmailViewer } from '../../lr-email-viewer.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { setEmailDeps } from './fixtures/email-deps.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
 const originalFetch = window.fetch;
 afterEach(() => { window.fetch = originalFetch; });
@@ -63,4 +65,62 @@ it('wraps the expanded plain-text quote like the visible body, without the pre U
   expect(style.fontFamily).to.equal(getComputedStyle(body).fontFamily);
   expect(style.marginBlockEnd).to.equal('0px');
   expect(quoted.scrollWidth).to.be.at.most(quoted.clientWidth);
+});
+
+describe('lr-email-viewer search, quote and parser edges', () => {
+  afterEach(() => setEmailDeps(undefined));
+
+  it('drops a quote-revealing search that clearSearch() superseded', async () => {
+    const el = await message('html');
+    const queries: string[] = [];
+    el.addEventListener('lr-search-change', (event) => queries.push(event.detail.query));
+    const pending = el.search('Target');
+    el.clearSearch();
+    expect(await pending).to.equal(0);
+    expect(queries.at(-1)).to.equal('');
+  });
+
+  it('keeps normal whitespace collapsing in expanded HTML quotes', async () => {
+    const htmlMessage = await message('html');
+    await htmlMessage.search('Target');
+    const plainMessage = await message('plain');
+    await plainMessage.search('Target');
+    const whiteSpace = (el: LyraEmailViewer) =>
+      getComputedStyle(el.shadowRoot!.querySelector('[part="quoted"]')!).whiteSpace;
+    expect([whiteSpace(htmlMessage), whiteSpace(plainMessage)]).to.deep.equal(['normal', 'pre-wrap']);
+  });
+
+  async function parsedWith(parsed: Record<string, unknown>, sanitize = false): Promise<LyraEmailViewer> {
+    if (!sanitize) expectDevWarning('lyra-dompurify-unavailable');
+    setEmailDeps({
+      PostalMime: { parse: () => Promise.resolve(parsed) },
+      DOMPurify: sanitize ? { sanitize: (value: string) => value } : undefined,
+    });
+    window.fetch = (() => Promise.resolve(new Response('Subject: x\r\n\r\nx'))) as typeof fetch;
+    const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer></lr-email-viewer>`);
+    const settled = Promise.race([oneEvent(el, 'lr-load'), oneEvent(el, 'lr-render-error')]);
+    el.src = 'https://example.test/message.eml';
+    await settled;
+    await el.updateComplete;
+    return el;
+  }
+
+  it('fails closed for HTML without a sanitizer when the text alternative is blank', async () => {
+    const el = await parsedWith({ html: '<p>Rich</p>', text: '  \n ', attachments: [] });
+    expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent).to.include('dompurify');
+  });
+
+  it('names blank attachment filenames and keeps attachments created in another realm', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const Foreign = (frame.contentWindow as unknown as typeof globalThis);
+    const el = await parsedWith({
+      text: 'See attachments.',
+      attachments: [
+        { filename: '   ', mimeType: 'text/plain', content: new Foreign.Uint8Array([1, 2]) },
+        { filename: 'buffer.bin', mimeType: 'application/octet-stream', content: new Foreign.ArrayBuffer(3) },
+      ],
+    }, true);
+    const names = [...el.shadowRoot!.querySelectorAll('[part="attachment-name"]')].map((node) => node.textContent);
+    expect(names).to.deep.equal(['Unnamed attachment', 'buffer.bin']);
+  });
 });

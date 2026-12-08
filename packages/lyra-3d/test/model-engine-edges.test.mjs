@@ -62,9 +62,14 @@ test('meshes with several materials keep their material array through highlighti
   const highlights = mesh.material.slice();
   const highlightDisposals = highlights.map(() => 0);
   highlights.forEach((material, index) => material.addEventListener('dispose', () => highlightDisposals[index]++));
+  const versions = painted.map((material) => material.version);
   engine.setState(state({ dimmed: new Set([0]) }));
   assert.ok(mesh.material.every((material, index) => material === painted[index]), 'clearing the selection restores the model\'s own look');
   assert.ok(mesh.material.every((material) => material.transparent === true && Math.abs(material.opacity - 0.3) < 1e-9), 'dimmed items fade');
+  assert.ok(painted.every((material, index) => material.version > versions[index]), 'blending changes recompile the opaque program');
+  const dimmedVersions = painted.map((material) => material.version);
+  engine.setState(state({ dimmed: new Set([0]) }));
+  assert.deepEqual(painted.map((material) => material.version), dimmedVersions, 'an unchanged blend mode does not recompile');
   browser.flushFrames();
   engine.dispose();
   assert.equal(record.disposed, 1);

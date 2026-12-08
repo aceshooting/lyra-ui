@@ -1,8 +1,9 @@
+import { isSensitiveNode } from './field-hints.js';
 import { failure } from './json-bytes.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
-import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 
 /** Marker that replaces a value the model must not see but whose existence is useful context. */
 export const MODEL_CONTEXT_REDACTED = '[redacted]';
@@ -10,9 +11,7 @@ const DEFAULT_MAX_BYTES = 16384;
 const MIN_MAX_BYTES = 512;
 const DEFAULT_MAX_NODES = 200;
 const DEFAULT_MAX_STRING = 200;
-const SENSITIVE: readonly LyraGenFieldPurpose[] = ['password', 'one-time-code', 'payment-card', 'secret'];
 const LABEL_PROPS: readonly string[] = ['label', 'heading', 'caption', 'title', 'ariaLabel', 'aria-label', 'name'];
-const SENSITIVE_AUTOCOMPLETE = /^(?:one-time-code|current-password|new-password|cc-.*)$/u;
 
 export interface LyraGenModelContextOptions {
   /** Catalog that admitted the view; its `fieldPurpose` declarations decide which state paths are always redacted. */
@@ -112,12 +111,7 @@ const sortKeys = (value: JsonValue): JsonValue => {
 const byteLength = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
 
 function sensitiveNode(node: LyraGenNode, catalog: LyraGenCatalog | undefined): boolean {
-  const purpose = catalog && Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type]!.fieldPurpose : undefined;
-  if (purpose && SENSITIVE.includes(purpose)) return true;
-  const props = node.props ?? {};
-  const type = props['type'];
-  const autocomplete = props['autocomplete'];
-  return type === 'password' || (typeof autocomplete === 'string' && autocomplete.split(/\s+/u).some(token => SENSITIVE_AUTOCOMPLETE.test(token)));
+  return isSensitiveNode(node, catalog && Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined);
 }
 function outline(view: LyraGenView, catalog: LyraGenCatalog | undefined, sensitiveIds: Set<string>): { readonly all: readonly LyraGenModelContextNode[]; readonly sensitive: ReadonlySet<string> } {
   const out: LyraGenModelContextNode[] = [];
@@ -191,7 +185,8 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     const parsed = parsePointer(pointer);
     return parsed.ok && !covered(rules, parsed.value);
   }).sort();
-  const selection = options.selection === undefined ? undefined : sortKeys(options.selection);
+  const redactedSelection = options.selection === undefined ? undefined : redact(sortKeys(options.selection), rules);
+  const selection = redactedSelection === undefined ? undefined : sortKeys(redactedSelection);
   const liveData = options.liveData === undefined ? undefined : sortKeys(redact(sortKeys(options.liveData), rules) ?? {});
 
   const build = (plan: { nodes: number; depth: number; strings: number; values: boolean; dirty: number; selection: boolean; live: boolean; truncated: boolean }): Record<string, unknown> => {

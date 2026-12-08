@@ -1,16 +1,13 @@
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { activeFill, focusRingOffsetInward, focusRingShorthand, focusRingShorthandOutline } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingOffsetInward, focusRingShorthand, focusRingShorthandInset, focusRingShorthandOutline } from '../../../internal/interactive-control.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
     display: block;
     min-inline-size: 0;
-    --_lr-model-viewer-control-fill: var(--lr-model-viewer-action-bg, var(--lr-color-surface));
-    --_lr-model-viewer-control-hover-fill: var(--lr-model-viewer-action-hover-bg, var(--lr-color-surface-raised));
-    --_lr-model-viewer-control-active-fill: var(--lr-model-viewer-action-active-bg, ${activeFill('var(--lr-model-viewer-action-hover-bg, var(--_lr-model-viewer-control-fill))')});
   }
   [part='base'] {
     ${inlineSizeContainer}
@@ -19,6 +16,11 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
     overflow: hidden;
+  }
+  /* no-hover-state: a programmatic focus-repair target only (tabindex -1), not a pointer target;
+     the ring sits inside the clipped frame. */
+  [part='base']:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part='viewport'] {
     position: relative;
@@ -53,6 +55,11 @@ export const styles = css`
   }
   [part='control'],
   [part='download'] {
+    /* Resolved on the action itself so a ::part(control) or ::part(download) token override
+       reaches it; the press fill mixes from the hover fill it follows. */
+    --_lr-model-viewer-control-fill: var(--lr-model-viewer-action-bg, var(--lr-color-surface));
+    --_lr-model-viewer-control-hover-fill: var(--lr-model-viewer-action-hover-bg, var(--lr-color-surface-raised));
+    --_lr-model-viewer-control-active-fill: var(--lr-model-viewer-action-active-bg, ${activeFill('var(--_lr-model-viewer-control-hover-fill)')});
     box-sizing: border-box;
     font: inherit;
     color: var(--lr-color-text);
@@ -65,6 +72,11 @@ export const styles = css`
     cursor: pointer;
     text-decoration: none;
     transition: var(--lr-transition-interactive);
+  }
+  [part='download'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   [part='control']:where(:not(:disabled)):hover,
   [part='download']:hover {

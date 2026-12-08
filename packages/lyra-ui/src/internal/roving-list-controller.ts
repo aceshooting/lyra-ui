@@ -13,11 +13,12 @@ export interface RovingListOptions {
 }
 
 /** Whether `item` can take focus at all, ignoring `aria-disabled` and widget exclusions. */
-function canTakeFocus(item: HTMLElement): boolean {
+function canTakeFocus(item: HTMLElement, boundary: Element): boolean {
   if ('disabled' in item && Boolean(item.disabled)) return false;
   if (item.getAttribute('aria-hidden') === 'true') return false;
   for (let node: Element | null = item; node; node = composedParentElement(node)) {
     if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false;
+    if (node === boundary) break;
   }
   return true;
 }
@@ -102,7 +103,9 @@ export class RovingListController implements ReactiveController {
   };
 
   private isAvailable(item: HTMLElement): boolean {
-    return isRovingTargetAvailable(item) && (this.options.isAvailable?.(item) ?? true);
+    // Stop at the host: a hidden tab panel or a modal's temporary inert lease above it must not
+    // strip every stop, since nothing re-syncs when that ancestor is revealed again.
+    return isRovingTargetAvailable(item, this.host) && (this.options.isAvailable?.(item) ?? true);
   }
 
   /** Nearest available stop at or after the former position, then before it, then any focusable one. */
@@ -114,7 +117,7 @@ export class RovingListController implements ReactiveController {
     for (let index = start - 1; index >= 0; index -= 1) {
       if (this.isAvailable(items[index]!)) return this.remember(items, index);
     }
-    const fallback = items.findIndex(canTakeFocus);
+    const fallback = items.findIndex(item => canTakeFocus(item, this.host));
     return fallback < 0 ? undefined : this.remember(items, fallback);
   }
 

@@ -18,10 +18,11 @@ import {
 } from '../../../internal/resource-loader.js';
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { loadEmailDeps, type EmailDeps, type PostalMimeApi } from './email-loader.js';
 import { styles } from './email-viewer.styles.js';
-import { viewerFrameStyles } from '../viewer-frame.js';
+import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
   getOwnDataDescriptor,
@@ -187,11 +188,22 @@ function projectAddress(
 
 /** Clones admitted attachment bytes immediately so later peer/caller mutation cannot alter the
  * rendered size or a future public attachment snapshot. */
+const ARRAY_BUFFER_BYTE_LENGTH = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get;
+
+/** Brand checks rather than `instanceof`, so bytes created in another realm (an iframe) are kept;
+ * the copy also reads through internal slots, never a caller-shadowed accessor. */
 function normalizeAttachmentContent(content: unknown): Uint8Array | undefined {
   try {
     if (typeof content === 'string') return new TextEncoder().encode(content);
-    if (content instanceof Uint8Array) return new Uint8Array(content);
-    if (content instanceof ArrayBuffer) return new Uint8Array(content.slice(0));
+    if (ArrayBuffer.isView(content)) {
+      if (Object.prototype.toString.call(content) !== '[object Uint8Array]') return undefined;
+      return new Uint8Array(content as unknown as ArrayLike<number>);
+    }
+    if (typeof content === 'object' && content !== null && ARRAY_BUFFER_BYTE_LENGTH) {
+      // Throws for anything without an [[ArrayBufferData]] slot, including SharedArrayBuffer.
+      Reflect.apply(ARRAY_BUFFER_BYTE_LENGTH, content, []);
+      return new Uint8Array(content as ArrayBuffer).slice();
+    }
   } catch {
     return undefined;
   }
@@ -255,10 +267,9 @@ function normalizeParsedEmail(value: unknown): NormalizedParsedEmail | null {
   });
 }
 
+/** `Blob` copies its parts, so the retained bytes need no intermediate copy. */
 function immutableAttachmentBlob(content: Uint8Array, mimeType: string): Blob {
-  const copied = new Uint8Array(content.byteLength);
-  copied.set(content);
-  return new Blob([copied], { type: mimeType });
+  return new Blob([content as Uint8Array<ArrayBuffer>], { type: mimeType });
 }
 
 class LyraEmailViewerBase extends LyraElement<LyraEmailViewerEventMap> {
@@ -436,7 +447,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
+  static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an RFC 822 message. */
   @property() src = '';
   /** Display name associated with the message. Used as the accessible name
@@ -454,6 +465,12 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
    * inside a folded quote reveals matching quotes before navigating the active match, using the
    * same bounded Unicode/whitespace normalization and locale matching as the shared text index. */
   override async search(query: string): Promise<number> {
+    const generation = ++this.quoteSearchGeneration;
+    const fetchState = this.fetchState;
+    // Revealing a quote awaits an update; a newer search, clearSearch(), a new message or a
+    // disconnect in the meantime supersedes this one.
+    const superseded = (): boolean => generation !== this.quoteSearchGeneration || !this.isConnected
+      || this.fetchState !== fetchState;
     if (this.foldQuotes && this.fetchState.kind === 'loaded' && query.trim()
       && query.length <= TEXT_QUOTE_LIMITS.maxQueryCodeUnits) {
       const budget = { remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits };
@@ -473,6 +490,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
         ) {
           this.expandedHtmlQuoteIndices = expanded;
           await this.updateComplete;
+          if (superseded()) return 0;
         }
       } else if (bodyText !== null) {
         const split = splitTrailingQuoteBlock(bodyText);
@@ -481,11 +499,20 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
         if (split && !this.textQuoteExpanded && matchesQuote(quote)) {
           this.textQuoteExpanded = true;
           await this.updateComplete;
+          if (superseded()) return 0;
         }
       }
     }
     return super.search(query);
   }
+
+  /** Clears the query and every painted match, then emits `lr-search-change` with no matches. */
+  override clearSearch(): void {
+    this.quoteSearchGeneration++;
+    super.clearSearch();
+  }
+
+  private quoteSearchGeneration = 0;
   @state() private fetchState: EmailFetchState = { kind: 'idle' };
   @state() private textQuoteExpanded = false;
   @state() private expandedHtmlQuoteIndices: number[] = [];
@@ -518,13 +545,15 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       this.foldQuotes && element.localName === 'button' && element.getAttribute('data-email-chrome') === 'quote-toggle');
   }
 
-  private readonly scrollRegions = trackScrollRegions(this, () => {
-    const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
-  });
+  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Registered on first connection; the controller follows later disconnects and reconnects.
+    this.scrollRegions ??= trackScrollRegions(this, () => {
+      const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+      return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+    });
     this.announcements.connect();
     const moved = this.detached.cancel();
     if (moved && !this.acquiringMessage) return;
@@ -539,9 +568,11 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     this.textQuoteExpanded = false;
     this.expandedHtmlQuoteIndices = [];
     this.foldedHtmlCache = null;
+    this.headerCache = null;
   });
 
   override disconnectedCallback(): void {
+    this.quoteSearchGeneration++;
     this.announcements.disconnect();
     super.disconnectedCallback();
     this.detached.schedule();
@@ -556,6 +587,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('src') || changed.has('foldQuotes')) {
+      this.quoteSearchGeneration++;
       this.textQuoteExpanded = false;
       this.expandedHtmlQuoteIndices = [];
     }
@@ -563,7 +595,6 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -625,7 +656,8 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       }
     }
     if (this.transport.isStale(token)) return null;
-    if (parsed.html && !DOMPurify && !parsed.text) {
+    // A blank text alternative renders nothing, so it cannot stand in for unsanitizable HTML.
+    if (parsed.html?.trim() && !DOMPurify && !parsed.text?.trim()) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
         (localize) => localize('documentViewerMissingSanitizer'),
@@ -637,8 +669,9 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       omittedRecipients: parsed.omittedRecipients,
       htmlBody,
       email: {
-        from: this.formatAddress(parsed.from),
-        to: this.formatAddresses(parsed.to),
+        // The headers render from the retained addresses, formatted for the current locale.
+        from: '',
+        to: '',
         subject: parsed.subject ?? '',
         date: parsed.date ?? '',
         bodyHtml,
@@ -676,13 +709,43 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       : getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
   }
 
+  private headerCache: {
+    from: Address | undefined;
+    to: readonly Address[] | undefined;
+    key: string;
+    strings: unknown;
+    fromText: string;
+    toText: string;
+  } | null = null;
+
+  /** Formats up to 10,000 recipients once per message, locale and string set, not on every render. */
+  private formattedHeaders(fromAddress?: Address, toAddresses?: readonly Address[]): { fromText: string; toText: string } {
+    const locale = this.effectiveLocale;
+    const key = `${locale}|${lyraLocaleCatalogVersion(locale)}`;
+    const cache = this.headerCache;
+    if (cache && cache.from === fromAddress && cache.to === toAddresses && cache.key === key && cache.strings === this.strings) {
+      return cache;
+    }
+    const next = {
+      from: fromAddress,
+      to: toAddresses,
+      key,
+      strings: this.strings,
+      fromText: this.formatAddress(fromAddress),
+      toText: this.formatAddresses(toAddresses),
+    };
+    this.headerCache = next;
+    return next;
+  }
+
   private renderHeaders(email: ParsedEmail, fromAddress?: Address, toAddresses?: readonly Address[], omittedRecipients = 0): TemplateResult {
+    const { fromText, toText } = this.formattedHeaders(fromAddress, toAddresses);
     const omitted = omittedRecipients > 0
       ? ` ${this.localize('showMoreCollapsed', undefined, { count: this.formatLocaleNumber(omittedRecipients) })}`
       : '';
     return html`<div part="headers">
-      <span part="from-label">${this.localize('emailViewerFrom')}</span><span part="from">${bdi(fromAddress ? this.formatAddress(fromAddress) : email.from)}</span>
-      <span part="to-label">${this.localize('emailViewerTo')}</span><span part="to">${bdi(toAddresses ? this.formatAddresses(toAddresses) : email.to)}${omitted}</span>
+      <span part="from-label">${this.localize('emailViewerFrom')}</span><span part="from">${bdi(fromText || email.from)}</span>
+      <span part="to-label">${this.localize('emailViewerTo')}</span><span part="to">${bdi(toAddresses ? toText : email.to)}${omitted}</span>
       <span part="subject-label">${this.localize('emailViewerSubject')}</span><span part="subject">${bdi(email.subject || this.localize('emailViewerNoSubject'))}</span>
       <span part="date-label">${this.localize('emailViewerDate')}</span><span part="date">${bdi(this.formatDate(email.date))}</span>
     </div>`;
@@ -693,7 +756,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     const shown = attachments.length > MAX_RENDERED_EMAIL_ATTACHMENTS ? attachments.slice(0, MAX_RENDERED_EMAIL_ATTACHMENTS) : attachments;
     return html`<div part="attachments"><span part="attachments-label">${this.localize('emailViewerAttachments')}</span><ul part="attachment-list">
       ${shown.map((attachment) => {
-        const filename = attachment.filename || this.localize('emailViewerUnnamedAttachment');
+        const filename = normalizeLabel(attachment.filename) ?? this.localize('emailViewerUnnamedAttachment');
         const size = formatFileSize(attachment.size, this.effectiveLocale);
         return html`<li part="attachment-item"><button
           type="button"
@@ -737,10 +800,10 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   private onBodyClick = (e: MouseEvent): void => {
     const target = e.composedPath().find(isQuoteToggleElement);
     if (!target) return;
-    const index = target.getAttribute('data-quote-toggle');
-    const block = this.renderRoot.querySelector<HTMLElement>(`[data-quote-index="${index}"]`);
-    const numericIndex = Number(index);
-    if (!block || !Number.isInteger(numericIndex) || numericIndex < 0) return;
+    const numericIndex = Number(target.getAttribute('data-quote-toggle'));
+    if (!Number.isInteger(numericIndex) || numericIndex < 0) return;
+    const block = this.renderRoot.querySelector<HTMLElement>(`[data-quote-index="${numericIndex}"]`);
+    if (!block) return;
     this.expandedHtmlQuoteIndices = this.expandedHtmlQuoteIndices.includes(numericIndex)
       ? this.expandedHtmlQuoteIndices.filter((value) => value !== numericIndex)
       : [...this.expandedHtmlQuoteIndices, numericIndex];

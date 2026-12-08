@@ -84,7 +84,8 @@ function collectCodes() {
   const codes = readdirSync(flagsDir)
     .filter((name) => SVG_RE.test(name))
     .map((name) => name.replace(SVG_RE, ''))
-    .sort((a, b) => a.localeCompare(b));
+    // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
+    .sort();
 
   if (codes.length === 0) {
     throw new Error(`No .svg files found in ${flagsDir} — refusing to generate an empty map.`);
@@ -113,7 +114,8 @@ function collectDetailedCodes(allCodes) {
   const codes = readdirSync(detailedDir)
     .filter((name) => SVG_RE.test(name))
     .map((name) => name.replace(SVG_RE, ''))
-    .sort((a, b) => a.localeCompare(b));
+    // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
+    .sort();
 
   for (const code of codes) {
     if (!allCodeSet.has(code)) {
@@ -137,7 +139,8 @@ function collectCompactCodes(allCodes) {
   const codes = readdirSync(compactDir)
     .filter((name) => WEBP_RE.test(name))
     .map((name) => name.replace(WEBP_RE, ''))
-    .sort((a, b) => a.localeCompare(b));
+    // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
+    .sort();
 
   for (const code of codes) {
     if (!allCodeSet.has(code)) {

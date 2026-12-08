@@ -35,6 +35,8 @@ assert.equal(ui.devDependencies?.['@aceshooting/lyra-translations'], undefined, 
 assert.ok(read('packages/lyra-translations/README.md').includes('@aceshooting/lyra-translations/'), 'README documents the import path');
 
 const dist = path.join(packageRoot, 'dist');
+assert.ok(existsSync(dist) || !existsSync(path.join(repoRoot, 'packages/lyra-ui/dist/translations')),
+  'lyra-ui is built but its catalogs are not assembled; run `pnpm --filter @aceshooting/lyra-translations assemble`.');
 if (existsSync(dist)) {
   const files = [];
   const walk = (directory) => {

@@ -1934,3 +1934,15 @@ it('keeps newer synchronized dimensions when an obsolete placement releases its 
   ownership.release(popup, newer);
   expect([popup.style.width, popup.style.height]).to.deep.equal(['', '']);
 });
+
+it('builds a virtual anchor without a DOMRect constructor, as during server rendering', () => {
+  const scope = globalThis as { DOMRect?: typeof DOMRect };
+  const original = scope.DOMRect;
+  scope.DOMRect = undefined;
+  try {
+    const rect = virtualAnchorFromRect({ x: 2, y: 3, width: 4, height: 5 }).getBoundingClientRect();
+    expect([rect.left, rect.top, rect.right, rect.bottom, rect.width, rect.height]).to.deep.equal([2, 3, 6, 8, 4, 5]);
+  } finally {
+    scope.DOMRect = original;
+  }
+});

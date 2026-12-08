@@ -190,6 +190,7 @@ test('asset metadata, samplers, textures and materials accept the documented fie
     ['an emissive texture out of range', (document) => { document.materials[0].emissiveTexture.index = 9; }],
     ['a long emissive factor', (document) => { document.materials[0].emissiveFactor = [0, 0, 0, 0]; }],
     ['an unknown alpha mode', (document) => { document.materials[0].alphaMode = 'ADD'; }],
+    ['a non-text alpha mode', (document) => { document.materials[0].alphaMode = ['MASK']; }],
     ['a non-numeric alpha cutoff', (document) => { document.materials[0].alphaCutoff = null; }],
     ['a non-boolean double-sided flag', (document) => { document.materials[0].doubleSided = 1; }],
     ['an unknown material field', (document) => { document.materials[0].extensions = {}; }],

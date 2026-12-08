@@ -440,3 +440,24 @@ describe('top-layer release ordering', () => {
     expect(order).to.deep.equal(['release', 'place']);
   });
 });
+
+it('settles popup animations without waiting for a looping animation inside the popup', async () => {
+  const host = document.createElement('div');
+  const popup = document.createElement('div');
+  const spinner = document.createElement('span');
+  popup.append(spinner);
+  host.append(popup);
+  document.body.append(host);
+  const loop = spinner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, iterations: Infinity });
+  try {
+    // wait-reason: a hang never resolves, so race it against a bound well past one frame.
+    const settled = await Promise.race([
+      awaitPopupAnimations(host, () => popup, () => true),
+      new Promise((resolve) => setTimeout(() => resolve('timed out'), 500)),
+    ]);
+    expect(settled).to.equal(true);
+  } finally {
+    loop.cancel();
+    host.remove();
+  }
+});

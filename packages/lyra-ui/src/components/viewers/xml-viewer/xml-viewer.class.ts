@@ -1,10 +1,10 @@
 import type { HierarchySourceCopyController, HierarchySourceSearchController } from '../../../internal/hierarchy-source-search.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
-import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { KeyedCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -25,7 +25,6 @@ import {
   resolveMaxResourceBytes,
   isResourceLimitError,
   LyraResourceLimitError,
-  LyraUserFacingError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -69,6 +68,8 @@ const MAX_RENDERED_ROWS = 5_000;
 const MAX_DEPTH = 256;
 /** Attributes rendered per element row; a localized `+N` marker counts the rest. */
 const MAX_RENDERED_ATTRIBUTES = 256;
+/** Nesting levels that indent a legacy row; deeper rows keep this inset so they stay on screen. */
+const MAX_VISUAL_DEPTH = 32;
 
 type PathSegment = number | string;
 
@@ -117,10 +118,6 @@ type XmlState =
   | { kind: 'loaded'; doc: Document }
   | { kind: 'error'; message: () => string };
 
-function elementChildren(node: Element): Element[] {
-  return Array.from(node.children);
-}
-
 interface PathResolutionBudget {
   remaining: number;
 }
@@ -130,13 +127,23 @@ interface RenderBudget {
   truncated: boolean;
 }
 
+/** Namespaces in which engines synthesize `<parsererror>`; an author's own unqualified
+ *  `<parsererror>` element is ordinary content. */
+const PARSER_ERROR_NAMESPACES = new Set(['http://www.mozilla.org/newlayout/xml/parsererror.xml', 'http://www.w3.org/1999/xhtml']);
+
+function isParserError(element: Element | null | undefined): element is Element {
+  return element?.localName === 'parsererror' && PARSER_ERROR_NAMESPACES.has(element.namespaceURI ?? '');
+}
+
 /** Detects the `<parsererror>` document `DOMParser` produces instead of throwing, whose exact
- *  shape (root element vs. nested inside the root) differs across browser engines. */
+ *  shape differs across browser engines: the root itself, the root's first child, or (for input
+ *  with no root element at all) the body of a synthesized XHTML document. */
 function findParserError(doc: Document): string | null {
   const root = doc.documentElement;
-  const onRoot = root?.tagName === 'parsererror';
-  const onFirstChild = root?.firstElementChild?.tagName === 'parsererror';
-  const errorEl = onRoot ? root : onFirstChild ? (root!.firstElementChild as Element) : null;
+  const first = root?.firstElementChild;
+  const body = root?.localName === 'html' && root.namespaceURI === 'http://www.w3.org/1999/xhtml' && first?.localName === 'body'
+    ? first.firstElementChild : undefined;
+  const errorEl = [root, first, body].find(isParserError);
   return errorEl ? (errorEl.textContent ?? 'XML parse error') : null;
 }
 
@@ -144,6 +151,14 @@ class XmlDoctypeError extends Error {
   constructor() {
     super('XML document type declarations are not supported.');
     this.name = 'XmlDoctypeError';
+  }
+}
+
+/** Markup the preflight scan already knows no XML parser accepts. */
+class XmlSyntaxError extends Error {
+  constructor() {
+    super('Invalid XML markup');
+    this.name = 'XmlSyntaxError';
   }
 }
 
@@ -175,7 +190,7 @@ function preflightXml(raw: string, maxBytes = DEFAULT_MAX_RESOURCE_BYTES, maxNod
       const character = raw[end]!;
       if (quote) { if (character === quote) quote = ''; }
       else if (character === '"' || character === "'") quote = character;
-      else if (character === '<') throw new Error('Invalid XML markup');
+      else if (character === '<') throw new XmlSyntaxError();
       else if (character === '>') break;
     }
     if (end === raw.length) break;
@@ -383,7 +398,8 @@ class LyraXmlViewerBase extends LyraElement<LyraXmlViewerEventMap> {}
  * @cssprop --lr-xml-viewer-action-hover-bg - Hover background of viewer actions.
  * @cssprop --lr-xml-viewer-action-active-bg - Pressed background of viewer actions.
  * @cssprop [--lr-xml-viewer-active-attribute-color=var(--lr-color-brand)] - Outline color of the
- *   `[part="attribute"]` an attribute-addressing `node-path` anchor resolved to.
+ *   `[part="attribute"]` an attribute-addressing `node-path` anchor resolved to, and of the
+ *   `[part="node"]` row any `node-path` anchor resolved to.
  * @cssprop [--lr-xml-viewer-tag-color=var(--lr-color-brand)] - Text color of `[part="tag"]`, an
  *   element's rendered tag name, independent of the active-attribute outline above.
  * @cssprop [--lr-xml-viewer-highlight-accent-bg=var(--lr-color-brand-quiet)] - Row
@@ -541,6 +557,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this._treeSource = value;
     this.cancelPendingAnchor();
     this.transport.cancel();
+    if (value !== previous) this.clearActiveTarget();
     this.invalidateSourceSearch();
     this.syncSource(true);
     this.requestUpdate('treeSource', previous);
@@ -626,7 +643,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       ?data-active=${this.activePath === node.path}
       data-highlight=${highlight ? highlight.highlight.tone ?? 'accent' : nothing}
       ?data-active-highlight=${Boolean(highlight) && highlight!.highlight.id === this.activeHighlightId}
-      ><span part=${node.kind === 'attribute' ? 'attribute-name' : 'tag'}>${node.name}</span>${node.value === undefined ? nothing : html`<span part=${node.kind === 'attribute' ? 'attribute-value' : 'text'}>${node.value}</span>`}</span>${this.sourceCopyButton(node)}
+      >${node.kind === 'attribute'
+        ? html`<span part="attribute-name">${node.name}</span>${node.value === undefined ? nothing : html`="<span part="attribute-value">${node.value}</span>"`}`
+        : html`${node.name}${node.value === undefined ? nothing : html` <span class="value">${node.value}</span>`}`}</span>${this.sourceCopyButton(node)}
       ${highlight ? html`<button type="button" part="highlight-action" aria-label=${this.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}
         @keydown=${(event: Event) => event.stopPropagation()}
         @click=${(event: Event) => {
@@ -646,7 +665,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const partial = !search.exact && Boolean(this.searchQuery);
     const count = search.count;
     this.renderedHighlights = this.resolveHighlights();
-    return html`<div class="source-shell" style=${styleMap(sanitizeCssLength(this.maxHeight) ? { '--lr-xml-viewer-max-height': sanitizeCssLength(this.maxHeight)! } : {})}>
+    const maxHeight = sanitizeCssLength(this.maxHeight);
+    return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-xml-viewer-max-height': maxHeight } : {})}>
       ${this.copyable && runtime.search.hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
       ${runtime.view.hierarchySourceView(control, {
         label: hostAriaLabel(this) ?? normalizeLabel(this.name) ?? this.localize('xmlViewerLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
@@ -656,6 +676,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       })}
       ${partial ? html`<div part="search-status">${search.unavailable ? this.localize('sourceSearchUnavailable') :
         this.localize('viewerSearchMatchCount', undefined, { count: this.localize('countAtLeast', undefined, { count: getNumberFormat(this.effectiveLocale).format(count) }), pluralCount: count })}</div>` : nothing}
+      ${this.renderAnchorLiveRegion()}
     </div>`;
   }
 
@@ -676,10 +697,19 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (value === this._xml) return;
     const old = this._xml;
     this._xml = value;
+    this.clearActiveTarget();
     this.requestUpdate('xml', old);
     if (value !== undefined) this.parseInline(value);
   }
   private _xml?: string;
+  /** Limits the current inline document was parsed with, so a same-update limit write reparses only on a real change. */
+  private inlineLimits?: { bytes: number; nodes: number };
+
+  /** A replaced document's paths address unrelated nodes, so the resolved anchor target is dropped. */
+  private clearActiveTarget(): void {
+    this.activePath = null;
+    this.activeAttr = null;
+  }
 
   /** Readonly discriminated snapshot of the effective source authority. */
   get source(): LyraXmlViewerSource {
@@ -735,10 +765,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.xmlState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this), () => this.localize(error instanceof XmlDoctypeError ? 'xmlViewerParseError' : 'documentPreviewFailedToLoad')) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.xmlState = { kind: 'error', message: error instanceof XmlDoctypeError || error instanceof XmlSyntaxError ? () => this.localize('xmlViewerParseError') : message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -796,7 +824,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.treeSource !== undefined) {
       this.sourceMode = true;
       this.treeMemo = undefined;
-      if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined) this.parseInline(this._xml);
+      if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined && this.inlineLimitsChanged()) this.parseInline(this._xml);
       this.sourceSearch?.schedule();
       return;
     }
@@ -806,13 +834,17 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       if (this._xml !== undefined) this.parseInline(this._xml);
       else this.scheduleAfterUpdate(() => { void this.loadFromSrc(); });
     }
-    if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined) this.parseInline(this._xml);
-    if (this.hasUpdated && (changed.has('src') || changed.has('xml'))) this.resetCopyFeedback();
-    if (changed.has('src') || changed.has('xml')) {
+    if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined && this.inlineLimitsChanged()) this.parseInline(this._xml);
+    // An inline document already reset search when it was parsed, and `src` is ignored while it
+    // has authority; only a change that hands display to `src` replaces the document here.
+    const srcAuthority = this._xml === undefined && (changed.has('src') || changed.has('xml'));
+    if (this.hasUpdated && (changed.has('xml') || srcAuthority)) this.resetCopyFeedback();
+    if (srcAuthority) {
+      if (changed.has('src')) this.clearActiveTarget();
       this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
     }
     const locale = this.effectiveLocale;
-    if (this.lastSearchLocale && locale !== this.lastSearchLocale && this.xmlState.kind === 'loaded') {
+    if (this.lastSearchLocale && locale !== this.lastSearchLocale && this.xmlState.kind === 'loaded' && this.searchQuery !== '') {
       this.searchState = this.computeSearch(this.xmlState.doc);
       this.activeSearchIndex = this.searchState.ordered.length
         ? Math.min(Math.max(0, this.activeSearchIndex), this.searchState.ordered.length - 1)
@@ -934,8 +966,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.resetCopyFeedback();
   }
 
+  private inlineLimitsChanged(): boolean {
+    return this.inlineLimits?.bytes !== this.effectiveMaxBytes || this.inlineLimits.nodes !== this.effectiveMaxNodes;
+  }
+
   private parseInline(raw: string): void {
     this.transport.cancel();
+    this.inlineLimits = { bytes: this.effectiveMaxBytes, nodes: this.effectiveMaxNodes };
     const generation = this.transport.generation;
     this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
     try {
@@ -1038,8 +1075,11 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     let matchCountExact = boundedQuery.accepted;
 
     const ancestors: string[] = [];
+    const tracksPaths = this.expandedOverrides.size > 0;
     const walk = (el: Element, pathKey: string): void => {
-      if (this.expandedOverrides.size) paths.add(pathKey);
+      // Past the match ceiling or work budget, only override pruning still needs the paths.
+      if (!tracksPaths && !(query && matchCountExact)) return;
+      if (tracksPaths) paths.add(pathKey);
       if (query && matchCountExact) {
         let hit = false;
         if (budget.includes(el.tagName, query, locale)) {
@@ -1090,7 +1130,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       }
       ancestors.push(pathKey);
       const prefix = pathKey === '[]' ? '[' : pathKey.slice(0, -1) + ',';
-      elementChildren(el).forEach((child, i) => walk(child, `${prefix}${i}]`));
+      let index = 0;
+      for (let child = el.firstElementChild; child; child = child.nextElementSibling) walk(child, `${prefix}${index++}]`);
       ancestors.pop();
     };
 
@@ -1142,8 +1183,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     // reassigned (to `null` for a bare element path) so a later element-granularity anchor clears
     // the previous attribute-level distinction instead of leaving it stranded.
     this.activeAttr = resolved.attr ? attrKey(pathKey, resolved.attr) : null;
+    const loadedState = this.xmlState;
     await this.updateComplete;
-    return this.renderRoot.querySelector('[part="node"][data-active]') !== null;
+    if (!this.isConnected || this.xmlState !== loadedState || this.activePath !== pathKey) return false;
+    const target = this.renderRoot.querySelector('[part="node"][data-active]');
+    if (!target) return false;
+    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this));
+    return true;
   }
 
   /**
@@ -1308,7 +1354,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (pathKey === undefined) return;
     // Search keys are bounded numeric paths created from the parsed document.
     this.expandAncestors(JSON.parse(pathKey) as PathSegment[], true);
+    const loadedState = this.xmlState;
     await this.updateComplete;
+    if (!this.isConnected || this.xmlState !== loadedState) return;
     const active = this.renderRoot.querySelector('[data-active-match]') as HTMLElement | null;
     if (active) revealInOwnScroller(active, 'center', motionScrollBehavior(this));
   }
@@ -1354,18 +1402,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       || generation !== this.copyGeneration
       || this.ownerDocument.defaultView !== owner
     ) return;
-    if (outcome.ok) {
-      this.copyFeedback.show(key, true);
-      this.emit('lr-copy', outcome);
-      return;
-    }
-    this.copyFeedback.show(key, false);
+    this.copyFeedback.show(key, outcome.ok);
     const { src, xml } = this;
-    this.emit('lr-error');
-    if (this.isConnected && generation === this.copyGeneration && this.ownerDocument.defaultView === owner
-      && this.treeSource === undefined && this.src === src && this.xml === xml) {
-      this.emit('lr-copy-error', outcome);
-    }
+    reportCopyOutcome({
+      emit: (name, detail) => this.emitCopyEvent(name, detail),
+      announce: ok => this.announcements.announce(this.localize(ok ? 'copied' : 'copyFailed')),
+    }, outcome, () => this.isConnected && generation === this.copyGeneration && this.ownerDocument.defaultView === owner
+      && this.treeSource === undefined && this.src === src && this.xml === xml);
   }
 
   private serializeXml(node: Node): string | null {
@@ -1419,7 +1462,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const childCount = this.childCounts.get(el) ?? 0;
     const hasChildren = childCount > 0;
     const expanded = hasChildren && this.isExpanded(pathKey, depth);
-    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${depth} * var(--lr-space-l))` };
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${Math.min(depth, MAX_VISUAL_DEPTH)} * var(--lr-space-l))` };
     const isMatch = this.searchState.matches.has(pathKey);
     const activeMatchKey = this.searchState.ordered[this.activeSearchIndex];
     const highlight = this.renderedHighlights.get(pathKey);
@@ -1478,7 +1521,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
           : html`<span part="toggle-placeholder" aria-hidden="true"></span>`}
         <span class="syntax"
           >&lt;<span part="tag" ?data-match=${this.searchState.tagMatches.has(pathKey)}>${el.tagName}</span
-          >${Array.from(el.attributes).slice(0, MAX_RENDERED_ATTRIBUTES).map(
+          >${Array.from({ length: Math.min(el.attributes.length, MAX_RENDERED_ATTRIBUTES) }, (_, index) => el.attributes[index]!).map(
             (a) => html` <span part="attribute"
               ${ref(element => { if (element) this.attributeElements.set(attrKey(pathKey, a.name), element); })}
               ?data-active=${this.activeAttr === attrKey(pathKey, a.name)}

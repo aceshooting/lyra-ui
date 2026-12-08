@@ -19,6 +19,7 @@ describe('collection identity', () => {
     const next = [...items, { id: 'c' }];
     expect(firstByIdentityMemo(next, id)).to.have.length(3);
     expect(firstByIdentityMemo(items, id)).to.equal(first);
+    expect(Object.isFrozen(first)).to.equal(true);
   });
 
   it('tolerates non-array runtime input without throwing', () => {

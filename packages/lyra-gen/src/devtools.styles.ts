@@ -45,7 +45,8 @@ export const styles = css`
     padding-inline: var(--lr-space-s);
     cursor: pointer;
   }
-  button:hover { background: var(--lr-color-surface-container-high); }
+  button:hover:not(:disabled) { background: var(--lr-color-surface-container-high); }
+  button:disabled { opacity: var(--lr-opacity-disabled); cursor: not-allowed; }
   button:focus-visible, [role='treeitem']:focus-visible, [part='panel']:focus-visible {
     outline: var(--lr-focus-ring);
     outline-offset: var(--lr-focus-ring-offset);
@@ -84,7 +85,7 @@ export const styles = css`
   }
   [part~='tree-row']:hover { background: var(--lr-color-surface-container-high); }
   [part~='tree-row-selected'] { background: var(--lr-color-brand-quiet); }
-  [part~='tree-row-selected']:hover { background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-text) 8%); }
+  [part~='tree-row-selected']:hover { background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-hover)); }
   [role='treeitem']:focus-visible > [part~='tree-row'] { outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
   [part='twisty'] { display: inline-flex; inline-size: 1em; justify-content: center; flex: none; }
   :host(:dir(rtl)) [part='twisty'][data-collapsed] { transform: scaleX(-1); }

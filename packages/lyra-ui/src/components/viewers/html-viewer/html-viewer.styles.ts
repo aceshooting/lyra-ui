@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -19,6 +20,12 @@ export const styles = css`
     contain: paint;
     overflow-x: auto;
     overflow-wrap: anywhere;
+  }
+  /* no-hover-state: a scroll region is not a pointer target; the inset ring marks keyboard focus
+     only, drawn inside the box so the clipping frame cannot cut it off. */
+  [part="body"]:focus-visible,
+  [part="html"]:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part="html"] img {
     max-inline-size: 100%;

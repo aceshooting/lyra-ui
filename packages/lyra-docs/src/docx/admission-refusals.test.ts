@@ -177,3 +177,51 @@ test('refuses input that is not a byte array before reading it as an archive', a
   // An array-like claiming to exceed the input ceiling is still not an archive: no size verdict applies.
   assert.deepEqual(await admitDocx({ length: 17 * 1024 * 1024 } as unknown as Uint8Array), invalid);
 });
+
+test('inspects pictures that story parts outside a lowercase word/ folder reference', async () => {
+  const hugePng = new Uint8Array(33);
+  hugePng.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  new DataView(hugePng.buffer).setUint32(16, 100_000);
+  new DataView(hugePng.buffer).setUint32(20, 100_000);
+  const header = `<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>`;
+  const fromStory = (story: string, image: string) => docxFixture({ [story]: header, [image]: hugePng,
+    [story.replace(/([^/]+)$/u, '_rels/$1.rels')]: relationships(`<Relationship Id="r1" Type="${OFFICE}/image" Target="../media/a.bin"/>`) });
+  assert.deepEqual(await admitDocx(fromStory('headers/h1.xml', 'media/a.bin')), limited);
+  assert.deepEqual(await admitDocx(fromStory('Word/h1.xml', 'media/a.bin')), limited);
+  // Raster bytes in a differently cased word folder are inspected even when unreferenced.
+  assert.deepEqual(await admitDocx(docxFixture({ 'Word/media/a.png': hugePng })), limited);
+});
+
+test('refuses pictures that can run script, embed foreign content or load style resources', async () => {
+  const svg = (body: string, attributes = '') => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"${attributes}>${body}</svg>`);
+  const withPicture = (bytes: Uint8Array) => docxFixture({ 'word/media/a.svg': bytes,
+    'word/_rels/document.xml.rels': relationship('media/a.svg', 'image', 'Internal') });
+  const refused: [string, Uint8Array, typeof invalid | typeof external][] = [
+    ['a script element', svg('<script>alert(1)</script>'), invalid],
+    ['an event handler attribute', svg('<rect width="1" height="1"/>', ' onload="alert(1)"'), invalid],
+    ['foreign content', svg('<foreignObject width="1" height="1"/>'), invalid],
+    ['an animation that rewrites a reference', svg('<a><set attributeName="href" to="x"/></a>'), invalid],
+    ['a style sheet import', svg('<style>@import "https://example.com/a.css";</style>'), external],
+    ['a style sheet resource', svg('<style>rect { fill: url(https://example.com/a.svg#p) }</style>'), external],
+    ['an inline style resource', svg('<rect style="fill: url(\'https://example.com/a.svg\')"/>'), external],
+    ['a processing instruction', new TextEncoder().encode('<?mso-application x?><svg xmlns="http://www.w3.org/2000/svg"/>'), invalid],
+  ];
+  for (const [label, bytes, expected] of refused) assert.deepEqual(await admitDocx(withPicture(bytes)), expected, label);
+  const gradient = svg('<defs><linearGradient id="g"/></defs><style>rect { fill: url(#g) }</style><rect fill="url(#g)" width="1" height="1"/>');
+  assert.deepEqual(await admitDocx(withPicture(gradient)), accepted);
+});
+
+test('reads content-type overrides case-insensitively and without media-type parameters', async () => {
+  const types = (override: string) => CONTENT_TYPES.replace('</Types>', `${override}</Types>`);
+  const malformed = '<a>';
+  for (const [label, override] of [
+    ['an override naming the part in another letter case', '<Override PartName="/CUSTOM/Data.bin" ContentType="application/xml"/>'],
+    ['an XML type with parameters', '<Override PartName="/custom/data.bin" ContentType="application/xml; charset=utf-8"/>'],
+  ] as const) {
+    assert.deepEqual(await admitDocx(docxFixture({ '[Content_Types].xml': types(override), 'custom/data.bin': malformed })), invalid, label);
+  }
+  const twice = '<Override PartName="/custom/data.bin" ContentType="text/plain"/><Override PartName="/Custom/Data.bin" ContentType="text/plain"/>';
+  assert.deepEqual(await admitDocx(docxFixture({ '[Content_Types].xml': types(twice), 'custom/data.bin': 'plain' })), invalid);
+  // An extensionless part does not take the type registered for the extension that matches its name.
+  assert.deepEqual(await admitDocx(docxFixture({ 'custom/xml': 'not xml' })), accepted);
+});

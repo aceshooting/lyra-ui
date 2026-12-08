@@ -2,6 +2,7 @@ import type { NativeModalCarrier } from './native-modal-carrier.js';
 import type { OverlayHandle } from './overlay-manager.js';
 import { isLibraryPromotedAndShowing, promoteToTopLayer, releaseTopLayer } from './top-layer-escape.js';
 import { observeOverlayStack } from './overlay-stack.js';
+import { nativePopoverSupported } from './native-popover.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,
@@ -186,14 +187,23 @@ export class ModalSurfaceController {
       if (promoteToTopLayer(surface)) this.presentedSurface = surface;
       return;
     }
-    if (typeof this.host.showPopover !== 'function') return;
+    // A selector-patching polyfill emulates the popover with z-index and has no real top layer.
+    if (!nativePopoverSupported() || typeof this.host.showPopover !== 'function') return;
     this.previousHostPopover = this.host.getAttribute('popover');
     this.host.setAttribute('popover', 'manual');
+    // The popover focusing steps would focus an [autofocus] descendant during showPopover(), even
+    // when the owner vetoed automatic initial focus; a hidden element cannot take focus.
+    const visibility = this.host.style.getPropertyValue('visibility');
+    const priority = this.host.style.getPropertyPriority('visibility');
+    this.host.style.setProperty('visibility', 'hidden', 'important');
     try {
       this.host.showPopover();
       this.presentedSurface = this.host;
     } catch {
       this.restoreHostPopover();
+    } finally {
+      this.host.style.removeProperty('visibility');
+      if (visibility) this.host.style.setProperty('visibility', visibility, priority);
     }
   }
 

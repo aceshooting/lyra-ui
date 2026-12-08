@@ -157,3 +157,10 @@ describe('blankNumberConverter', () => {
     expect(blankNumberConverter(undefined).fromAttribute!(' ', Number)).to.equal(undefined);
   });
 });
+
+it('reads the spellcheck and autocorrect keywords in any ASCII case', () => {
+  expect(spellcheckConverter.fromAttribute?.('FALSE', undefined)).to.equal(false);
+  expect(spellcheckFromAttributeConverter.fromAttribute?.('False', undefined)).to.equal(false);
+  expect(autocorrectConverter.fromAttribute?.('OFF', undefined)).to.equal(false);
+  expect(autocorrectConverter.fromAttribute?.('On', undefined)).to.equal(true);
+});

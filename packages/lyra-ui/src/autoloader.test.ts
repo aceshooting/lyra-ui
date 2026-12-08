@@ -1754,3 +1754,33 @@ describe('autoloader aliases', () => {
     expect(mod.stopLoader).to.equal(mod.stop);
   });
 });
+
+describe('autoloader integration failures', () => {
+  it('finishes a healthy sibling and its rendered children when a companion integration rejects', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Integration failure"></iframe>`);
+    const doc = frame.contentDocument!;
+    const win = doc.defaultView!;
+    const failure = new Error('synthetic integration failure');
+    override('lr-card', async () => class extends win.HTMLElement {});
+    override('lr-badge', async () => class extends win.HTMLElement {});
+    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', async () => { throw failure; }]]));
+    const companion = doc.createElement('lr-gen-view');
+    const valid = doc.createElement('lr-card');
+    Object.defineProperty(valid, 'updateComplete', {
+      configurable: true,
+      value: Promise.resolve().then(() => {
+        valid.attachShadow({ mode: 'open' }).append(doc.createElement('lr-badge'));
+      }),
+    });
+    doc.body.append(companion, valid);
+    let error: unknown;
+    try {
+      await discover(doc);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).to.equal(failure);
+    expect(typeof win.customElements.get('lr-badge')).to.equal('function');
+    expect(companion.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
+  });
+});

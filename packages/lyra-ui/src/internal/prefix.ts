@@ -110,6 +110,8 @@ export function defineElementForPackageVersion(
   ctor: CustomElementConstructor,
   packageVersion: string,
 ): void {
+  // Plain Node without a DOM shim has no registry to define into.
+  if (typeof customElements === 'undefined') return;
   const t = tag(name);
   const registry = customElements;
   const diagnostics = registryDiagnostics(registry);
@@ -120,11 +122,11 @@ export function defineElementForPackageVersion(
     // existing version as unknown rather than attributing it to whichever copy observed it next.
     if (existing === ctor) return;
     const known = diagnostics.registrations.get(t);
-    const existingPackage = known?.ctor === existing ? known.packageName : LYRA_PACKAGE_NAME;
-    const existingVersion = known?.ctor === existing ? known.version : 'unknown';
+    // A definition no Lyra copy recorded is not attributed to this package.
+    const existingProvenance = known?.ctor === existing ? `${known.packageName}@${known.version}` : 'unknown';
     if (shouldWarn(diagnostics, t, existing, ctor)) {
       console.warn(
-        `[lr] duplicate registration for "${t}": existing ${existingPackage}@${existingVersion} ` +
+        `[lr] duplicate registration for "${t}": existing ${existingProvenance} ` +
           `${constructorName(existing)}; ignored incoming ${LYRA_PACKAGE_NAME}@${packageVersion} ` +
           `${constructorName(ctor)}. Existing and incoming constructors follow.`,
         existing,
@@ -160,7 +162,9 @@ export function isRegisteredLyraElement(element: Element): boolean {
   if (!name.includes('-')) return false;
   const shared = sharedDiagnostics();
   const view = element.ownerDocument.defaultView;
-  if (Object.hasOwn(element.constructor, SCOPED_LYRA_DEFINITION)) return true;
+  const ctor: unknown = element.constructor;
+  if (typeof ctor !== 'function') return false;
+  if (Object.hasOwn(ctor, SCOPED_LYRA_DEFINITION)) return true;
   const registries = new Set<CustomElementRegistry | undefined>([
     typeof customElements === 'undefined' ? undefined : customElements,
     view?.customElements,

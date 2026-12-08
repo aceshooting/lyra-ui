@@ -10,12 +10,12 @@ export const styles = css`
   [part='surface'] { min-inline-size: 0; overflow-wrap: anywhere; }
   [part='node'] { display: contents; }
   [data-gen-type] { min-inline-size: 0; max-inline-size: 100%; }
-  :where([data-gen-type='stack'], [data-gen-type='form']) {
+  :where([data-gen-type='stack']:not([hidden]), [data-gen-type='form']:not([hidden])) {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-m);
   }
-  :where([data-gen-type='row']) {
+  :where([data-gen-type='row']:not([hidden])) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -23,6 +23,7 @@ export const styles = css`
   }
   :where([data-gen-type='board']):has(> [data-gen-board-grid]) {
     container: lr-gen-board / inline-size;
+    contain-intrinsic-inline-size: var(--lr-gen-board-intrinsic-inline-size, 20rem);
   }
   :where([data-gen-board-grid]) {
     display: grid;

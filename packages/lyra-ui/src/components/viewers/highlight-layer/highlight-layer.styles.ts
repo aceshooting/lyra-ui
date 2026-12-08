@@ -107,7 +107,9 @@ export const styles = css`
     max-block-size: 50%;
     overflow-y: auto;
     padding: var(--lr-space-xs);
-    pointer-events: none;
+    /* The list is a scroll container: its own scrollbar and the gaps between actions must take
+       the pointer so dragging and wheel scrolling reach the list rather than the page beneath. */
+    pointer-events: auto;
   }
   [part='highlight-action'] {
     ${iconHitTarget}
@@ -115,6 +117,8 @@ export const styles = css`
     background: var(--lr-highlight-layer-action-bg, var(--lr-color-surface));
     ${interactiveTransition}
     border-radius: var(--lr-radius-xs);
+    overflow-wrap: anywhere;
+    text-align: start;
     pointer-events: auto;
     cursor: pointer;
   }
@@ -126,6 +130,12 @@ export const styles = css`
   }
   [part='highlight-action']:focus-visible {
     ${focusRingShorthand}
+  }
+  /* The action matching activeHighlightId carries aria-current; an outline (unlike a fill) also
+     survives forced colors and leaves the hover and press fills untouched. */
+  [part='highlight-action']:where([aria-current='true']) {
+    outline: var(--lr-border-width-thick) solid var(--lr-highlight-layer-accent-outline, var(--lr-color-brand));
+    outline-offset: calc(-1 * var(--lr-border-width-thick));
   }
   [part='rect']:where([data-flash]) {
     background: var(

@@ -544,3 +544,19 @@ it('retires the bridge and popup when the native popup close reports it was alre
     }
   } finally { releaseTopLayer(popup); popup.remove(); bridge.remove(); }
 });
+
+it('detects a containing-block ancestor from another realm after adoption into an iframe', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const frameDocument = iframe.contentDocument!;
+  const trap = frameDocument.createElement('div');
+  trap.style.setProperty('transform', 'translateX(0)');
+  frameDocument.body.append(trap);
+  const popup = document.createElement('div');
+  try {
+    trap.append(popup);
+    expect(needsTopLayerEscape(popup)).to.equal(true);
+  } finally {
+    iframe.remove();
+  }
+});

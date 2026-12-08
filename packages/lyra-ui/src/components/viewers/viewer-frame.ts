@@ -12,3 +12,14 @@ export const viewerFrameStyles = css`
     overflow: hidden;
   }
 `;
+
+/** Shared visible error text for document viewers' `[part="error"]`. */
+export const viewerErrorStyles = css`
+  [part="error"] {
+    margin: 0;
+    padding: var(--lr-space-l);
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-md-sm);
+    text-align: center;
+  }
+`;

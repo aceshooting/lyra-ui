@@ -75,7 +75,7 @@ export function createSceneCompletionGl(options) {
       let index = 0;
       for (const [query, value] of queryRecords) if (value.ended && !gpu.deleted.has(query)) {
         value.available = true; value.result = Array.isArray(results) ? results[index++] : results;
-        assert.equal(typeof value.result, 'boolean');
+        assert.ok(typeof value.result === 'boolean' || typeof value.result === 'number', 'a query result is a GLboolean or the GLuint some engines return');
       }
     },
     foreignQuery(target = gl.ANY_SAMPLES_PASSED) {

@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { cancelDeferredFocusReturn, scheduleDeferredFocusReturn } from './deferred-focus-return.js';
 import {
@@ -1448,4 +1448,46 @@ it('repairs disabled pager focus past hidden choices and respects a later user f
   await focusByKeyboard(button('external'));
   expect(repairUnavailableControlFocus(page, [next])).to.equal(false);
   expect(document.activeElement === button('external')).to.equal(true);
+});
+
+it('keeps scrollable tabindex=-1 content slotted into a shadow tooltip out of the tab order', () => {
+  const tooltip = document.createElement('div');
+  const role = document.createElement('div');
+  role.setAttribute('role', 'tooltip');
+  role.append(document.createElement('slot'));
+  tooltip.attachShadow({ mode: 'open' }).append(role);
+  const body = document.createElement('div');
+  body.tabIndex = -1;
+  body.style.setProperty('overflow', 'auto');
+  body.style.setProperty('block-size', '20px');
+  const tall = document.createElement('div');
+  tall.style.setProperty('block-size', '200px');
+  body.append(tall);
+  tooltip.append(body);
+  document.body.append(tooltip);
+  try {
+    expect(body.scrollHeight > body.clientHeight, 'fixture must overflow').to.equal(true);
+    expect(collectComposedFocusTargets(tooltip).elements.includes(body)).to.equal(false);
+  } finally {
+    tooltip.remove();
+  }
+});
+
+it('abandons a deferred focus return once its host is adopted into another document', async () => {
+  const host = document.createElement('div') as unknown as HTMLElement & { updateComplete: Promise<unknown> };
+  host.updateComplete = Promise.resolve();
+  const next = document.createElement('button');
+  const iframe = document.createElement('iframe');
+  document.body.append(host, next, iframe);
+  let fallbacks = 0;
+  try {
+    scheduleDeferredFocusReturn({ host, candidates: () => [next], fallback: () => { fallbacks++; } });
+    iframe.contentDocument!.body.append(host);
+    for (let frame = 0; frame < 3; frame++) await nextFrame();
+    expect([document.activeElement === next, fallbacks]).to.deep.equal([false, 0]);
+  } finally {
+    host.remove();
+    next.remove();
+    iframe.remove();
+  }
 });

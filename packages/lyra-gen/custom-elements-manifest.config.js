@@ -5,7 +5,7 @@ import lyraUiConfig from '../lyra-ui/custom-elements-manifest.config.js';
 // into lyra-ui's own manifest.
 export default {
   packagejson: false,
-  globs: ['src/gen-view.class.ts', 'src/gen-view.ts'],
+  globs: ['src/gen-view.class.ts', 'src/gen-view.ts', 'src/devtools.class.ts', 'src/devtools.ts'],
   exclude: ['**/*.test.ts', '**/*.styles.ts', '**/*.stories.ts'],
   outdir: '.',
   litelement: true,

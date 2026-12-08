@@ -287,3 +287,28 @@ it('treats repeated start() and stop() calls, and stop() before start(), as no-o
   expect(states).to.deep.equal([true, false]);
   controller.stop();
 });
+
+it('still notifies a subscriber whose mutation was queued when another subscriber joined', async () => {
+  const { host } = createRenderedHost();
+  const states: boolean[] = [];
+  const first = new RenderedStateController(host, (rendered) => states.push(rendered));
+  const shell = document.createElement('div');
+  shell.dataset['renderedStateTest'] = '';
+  const joining = document.createElement('div');
+  shell.attachShadow({ mode: 'open' }).append(joining);
+  document.body.append(shell);
+  const second = new RenderedStateController(joining, () => undefined);
+  try {
+    first.start();
+    await waitForState(states, 1);
+    host.style.display = 'none';
+    second.start();
+    // The mutation path reports within the current turn's microtasks, before any resize
+    // observation can be delivered at the next rendering opportunity.
+    for (let turn = 0; turn < 3; turn++) await Promise.resolve();
+    expect(states).to.deep.equal([true, false]);
+  } finally {
+    first.stop();
+    second.stop();
+  }
+});

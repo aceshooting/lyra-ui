@@ -357,6 +357,22 @@ it('submits an empty string, not a missing field, before `value` is ever assigne
   form.remove();
 });
 
+it('coerces a non-boolean `required` assignment instead of toggling the attribute', () => {
+  const ctl = document.createElement(tag('demo-ctl')) as unknown as Ctl;
+  document.body.appendChild(ctl as unknown as Node);
+  try {
+    (ctl as unknown as { required: unknown }).required = undefined;
+    expect((ctl as unknown as HTMLElement).hasAttribute('required')).to.be.false;
+    expect(ctl.required).to.equal(false);
+    (ctl as unknown as { required: unknown }).required = 1;
+    (ctl as unknown as { required: unknown }).required = 'yes';
+    expect((ctl as unknown as HTMLElement).hasAttribute('required')).to.be.true;
+    expect(ctl.required).to.equal(true);
+  } finally {
+    (ctl as unknown as HTMLElement).remove();
+  }
+});
+
 it('updates constraint validity synchronously when `required` is assigned, with no await', () => {
   const ctl = document.createElement(tag('demo-ctl')) as unknown as Ctl;
   document.body.appendChild(ctl as unknown as Node);

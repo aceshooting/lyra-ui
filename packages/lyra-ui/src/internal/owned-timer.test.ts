@@ -123,3 +123,32 @@ describe('realm-owned schedules without a usable owner', () => {
     }
   });
 });
+
+describe('realm-owned schedules whose host left before they fired', () => {
+  it('stop reporting pending, and a stale interval stops firing', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const originals = [window.setTimeout, window.setInterval, window.clearInterval, window.requestAnimationFrame] as const;
+    const fire: Array<() => void> = [];
+    const cleared: number[] = [];
+    window.setTimeout = ((callback: TimerHandler) => fire.push(callback as () => void)) as typeof window.setTimeout;
+    window.setInterval = ((callback: TimerHandler) => fire.push(callback as () => void)) as typeof window.setInterval;
+    window.clearInterval = ((handle?: number) => { if (handle !== undefined) cleared.push(handle); }) as typeof window.clearInterval;
+    window.requestAnimationFrame = ((callback: FrameRequestCallback) => fire.push(() => callback(0))) as typeof window.requestAnimationFrame;
+    try {
+      const timeout = new OwnedTimeout(host);
+      const interval = new OwnedInterval(host);
+      const frame = new OwnedFrame(host);
+      let calls = 0;
+      timeout.schedule(10, () => { calls++; });
+      interval.schedule(10, () => { calls++; });
+      frame.schedule(() => { calls++; });
+      host.remove();
+      for (const callback of fire) callback();
+      expect([calls, timeout.pending, interval.pending, frame.pending, cleared]).to.deep.equal([0, false, false, false, [2]]);
+    } finally {
+      [window.setTimeout, window.setInterval, window.clearInterval, window.requestAnimationFrame] = originals;
+      host.remove();
+    }
+  });
+});

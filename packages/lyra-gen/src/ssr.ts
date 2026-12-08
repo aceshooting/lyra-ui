@@ -3,7 +3,7 @@ import { tableFormatProblem, tableValueFormatter, type TableValueFormat } from '
 import { initialCatalog } from './catalogs/examples.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
 import { readPointer } from './references.js';
-import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
+import { parseJson, resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult } from './types.js';
 import type { LyraGenViewElement } from './gen-view.class.js';
 
@@ -33,6 +33,7 @@ interface Envelope {
 }
 export interface GenRestoreOptions { readonly signal?: AbortSignal; readonly limits?: Partial<LyraGenLimits> }
 const roles: ReadonlySet<string> = new Set(GEN_SSR_ROLES);
+const DYNAMIC_MEMBERS = ['visible', 'checks', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'computes'] as const;
 const restorations = new WeakMap<HTMLElement, AbortController>();
 const failure = <T>(code: string, message: string): LyraGenResult<T> => ({ ok: false, diagnostics: [{ code, path: '', message, severity: 'error' }] });
 const string = (value: JsonValue | undefined): string => typeof value === 'string' ? value : '';
@@ -59,6 +60,9 @@ function profile(snapshot: LyraGenSnapshot, catalog: LyraGenCatalog, limits?: Pa
       return;
     }
     if (node.slot) reject(node, 'Named slots are not part of the static SSR profile.');
+    // Static markup cannot evaluate conditions, live data, queries, repeats or computed values.
+    if (DYNAMIC_MEMBERS.some(member => node[member] !== undefined)) reject(node, 'Conditions, live data, queries, repeats and computed values are not part of the static SSR profile.');
+    if (node.a11y && Object.keys(node.a11y).some(key => key !== 'label')) reject(node, 'Only an accessible-name label is part of the static SSR profile.');
     if (node.type === 'option' && parent?.type !== 'select') reject(node, 'Static options must be children of a select.');
     if (node.type === 'table') {
       const props = properties(node, snapshot);
@@ -118,17 +122,17 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     const hintId = `gen-ssr-${snapshot.view.surfaceId}-${node.id}-hint`;
     const errorId = `gen-ssr-${snapshot.view.surfaceId}-${node.id}-error`;
     const descriptions = [props['hint'] ? hintId : '', props['errorText'] ? errorId : ''].filter(Boolean).join(' ');
-    const name = string(props['accessibleLabel']) || string(props['label']);
+    const name = string(props['accessibleLabel']) || string(props['label']) || string(node.a11y?.label);
     const value = string(props['value']);
     const supporting = html`${props['hint'] ? html`<small id=${hintId}>${props['hint']}</small>` : nothing}${props['errorText'] ? html`<small id=${errorId}>${props['errorText']}</small>` : nothing}`;
     if (node.type === 'checkbox' || node.type === 'switch') return html`<div data-gen-id=${node.id}><label><input type="checkbox" role=${node.type === 'switch' ? 'switch' : nothing} disabled ?checked=${props['checked'] === true} ?required=${props['required'] === true} name=${string(props['name'])} .value=${props['value'] === undefined ? 'on' : value} aria-describedby=${descriptions || nothing}>${node.text}</label>${supporting}</div>`;
-    if (node.type === 'textarea') return html`<div data-gen-id=${node.id}><span>${props['label']}</span><pre role="textbox" aria-multiline="true" aria-readonly="true" aria-disabled="true" aria-label=${name} aria-describedby=${descriptions || nothing} aria-required=${props['required'] === true ? 'true' : 'false'}>${value}</pre>${supporting}</div>`;
+    if (node.type === 'textarea') return html`<div data-gen-id=${node.id}><span>${props['label']}</span><pre role="textbox" aria-multiline="true" aria-readonly="true" aria-disabled="true" aria-label=${name || nothing} aria-describedby=${descriptions || nothing} aria-required=${props['required'] === true ? 'true' : 'false'}>${value}</pre>${supporting}</div>`;
     if (node.type === 'select') {
       const children = node.children ?? [];
       const selected = children.some(option => string(option.props?.['value']) === value);
-      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
+      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
     }
-    return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${value} name=${string(props['name'])} aria-label=${name} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
+    return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${value} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
   };
   const renderNode = (node: LyraGenNode): TemplateResult => {
     const props = properties(node, snapshot);
@@ -137,8 +141,8 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'stack': case 'row': return html`<div data-gen-id=${node.id} data-gen-type=${node.type}>${children()}</div>`;
       case 'text': return html`<p data-gen-id=${node.id}>${node.text}</p>`;
       case 'heading': return html`<h2 data-gen-id=${node.id}>${node.text}</h2>`;
-      case 'form': return html`<form data-gen-id=${node.id} aria-label=${props['ariaLabel']}><fieldset disabled>${children()}</fieldset></form>`;
-      case 'button': return html`<button data-gen-id=${node.id} type="button" disabled aria-label=${props['accessibleLabel'] ?? nothing}>${node.text}</button>`;
+      case 'form': return html`<form data-gen-id=${node.id} aria-label=${string(props['ariaLabel']) || string(node.a11y?.label) || nothing}><fieldset disabled>${children()}</fieldset></form>`;
+      case 'button': return html`<button data-gen-id=${node.id} type="button" disabled aria-label=${string(props['accessibleLabel']) || string(node.a11y?.label) || nothing}>${node.text}</button>`;
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
@@ -172,10 +176,10 @@ export async function restoreGenSnapshotElement(container: HTMLElement, catalog:
   const ownerDocument = container.ownerDocument;
   const limits = resolveLimits(options.limits);
   if (source.length > limits.maxBytes || new TextEncoder().encode(source).byteLength > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');
-  let parsed: unknown;
-  try { parsed = JSON.parse(source); }
-  catch { return failure('ssr.json', 'Invalid serialized snapshot.'); }
-  const checked = validateEnvelope(parsed, catalog, limits);
+  // Bounded parsing also refuses duplicate member names, which JSON.parse would silently overwrite.
+  const parsed = parseJson(source, limits);
+  if (!parsed.ok) return failure('ssr.json', 'Invalid serialized snapshot.');
+  const checked = validateEnvelope(parsed.value, catalog, limits);
   if (!checked.ok) return checked;
   const envelope = checked.value;
   if (container.getAttribute('data-surface-id') !== envelope.snapshot.view.surfaceId || container.getAttribute('data-revision') !== String(envelope.snapshot.view.revision) || (container.getAttribute('lang') ?? undefined) !== envelope.locale || (container.getAttribute('dir') ?? undefined) !== envelope.direction) return failure('ssr.identity', 'Snapshot container identity or context does not match its payload.');

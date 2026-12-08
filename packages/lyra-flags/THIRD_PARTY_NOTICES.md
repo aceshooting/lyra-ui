@@ -1,6 +1,6 @@
 # Third-party notices
 
-`flags/*.svg` are vendored from Google's **Noto Emoji** project, unmodified:
+The flag artwork is vendored from Google's **Noto Emoji** project:
 
 - Source: <https://github.com/googlefonts/noto-emoji>
 - Path: `third_party/region-flags/waved-svg/`
@@ -8,8 +8,10 @@
 - Upstream license file: `third_party/region-flags/LICENSE`
 
 Each SVG was renamed from its Unicode regional-indicator codepoint pair (e.g.
-`emoji_u1f1eb_1f1f7.svg`) to its lowercase ISO 3166-1 alpha-2 code (`fr.svg`) — a 1:1,
-byte-identical copy otherwise.
+`emoji_u1f1eb_1f1f7.svg`) to its lowercase ISO 3166-1 alpha-2 code (`fr.svg`). For the flags
+with a `flags/detailed/<code>.svg`, that file is the byte-identical original, `flags/<code>.svg` is
+an SVGO-optimized derivative of it and `flags/compact/<code>.webp` a downscaled raster of it. Every
+other `flags/<code>.svg` is the byte-identical original.
 
 ## Upstream `README.third_party`
 

@@ -35,6 +35,12 @@ describe('runFormValidators', () => {
     expect(runFormValidators(revoked.proxy, '', host, 'generic').flags).to.deep.equal({ customError: true });
   });
 
+  it('never pairs a raised flag with an empty message', () => {
+    for (const validator of [() => '', { validate: () => '' }]) {
+      expect(runFormValidators([validator], '', host, 'generic')).to.deep.equal({ flags: { customError: true }, message: 'generic' });
+    }
+  });
+
   it('maps a flags object to its known flags only', () => {
     const outcome = runFormValidators([() => ({ valueMissing: true, bogus: true, tooShort: false })], '', host, 'generic');
     expect(outcome).to.deep.equal({ flags: { valueMissing: true }, message: 'generic' });

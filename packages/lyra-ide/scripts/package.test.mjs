@@ -40,6 +40,45 @@ test('copies every data file when web-types matches the package version', () => 
   }
 });
 
+test('companion references to their own modules carry the package directory', () => {
+  const { root, from, to } = fixture('27.0.0');
+  try {
+    const lyraElement = { name: 'LyraElement', package: '@aceshooting/lyra-ui' };
+    writeFileSync(join(root, 'lyra-docs', 'custom-elements.json'), JSON.stringify({ modules: [
+      {
+        path: 'src/editor.ts',
+        declarations: [{ kind: 'class', name: 'Editor', superclass: { name: 'Base', module: 'src/base.ts' }, mixins: [lyraElement] }],
+        exports: [
+          { kind: 'js', name: 'Editor', declaration: { name: 'Editor', module: 'src/editor.ts' } },
+          { kind: 'custom-element-definition', name: 'lr-editor', declaration: { name: 'Editor', module: '/src/editor.ts' } },
+          { kind: 'js', name: 'Other', declaration: { name: 'Other', module: 'src/elsewhere.ts' } },
+        ],
+      },
+      { path: 'src/base.ts', declarations: [{ kind: 'class', name: 'Base' }] },
+    ] }));
+    syncIdeData({ from, to });
+    const manifest = JSON.parse(readFileSync(join(to, 'custom-elements.json'), 'utf8'));
+    const editor = manifest.modules.find((module) => module.path === 'lyra-docs/src/editor.ts');
+    assert.deepEqual(editor.exports.map((entry) => entry.declaration.module),
+      ['lyra-docs/src/editor.ts', 'lyra-docs/src/editor.ts', 'src/elsewhere.ts']);
+    assert.equal(editor.declarations[0].superclass.module, 'lyra-docs/src/base.ts');
+    assert.deepEqual(editor.declarations[0].mixins, [lyraElement], 'package references stay as written');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('writes nothing when a companion manifest is malformed', () => {
+  const { root, from, to } = fixture('27.0.0');
+  try {
+    writeFileSync(join(root, 'lyra-gen', 'custom-elements.json'), '{"modules": [');
+    assert.throws(() => syncIdeData({ from, to }), SyntaxError);
+    for (const file of IDE_DATA_FILES) assert.throws(() => readFileSync(join(to, file)), { code: 'ENOENT' });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('refuses stale editor data and missing files', () => {
   const { root, from, to } = fixture('26.0.0');
   try {
@@ -87,6 +126,7 @@ function stagedRepository(context, { uiVersion }) {
   const ui = join(root, 'packages', 'lyra-ui');
   mkdirSync(ui, { recursive: true });
   const [script] = stageScripts({ from: packageDir, to: ide, files: ['scripts/sync.mjs'] });
+  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: ui, files: ['scripts/is-main-module.mjs'] });
   writeFileSync(join(ide, 'package.json'), JSON.stringify({ version: '27.0.0' }));
   for (const file of IDE_DATA_FILES) writeFileSync(join(ui, file), JSON.stringify({ file, version: uiVersion, modules: [] }));
   for (const name of ['lyra-docs', 'lyra-gen']) {
@@ -134,4 +174,22 @@ test('ships an attribute description once when it repeats its backing field', ()
   assert.equal(mode.description, 'Mode.', 'short text stays');
   assert.equal(size.description, `${shared} Differs.`, 'different text stays');
   assert.equal(orphan.description, shared, 'no backing member: stays');
+});
+
+test('resolves an attribute through its instance field, never a static member of the same name', () => {
+  const shared = 'Visual treatment applied to the group and its direct items.';
+  const manifest = omitSharedAttributeDescriptions({
+    modules: [{ declarations: [{
+      members: [
+        { kind: 'field', name: 'appearance', description: 'The field.' },
+        { kind: 'field', name: 'appearance', static: true, description: shared },
+        { kind: 'method', name: 'size', description: shared },
+      ],
+      attributes: [
+        { name: 'appearance', fieldName: 'appearance', description: shared },
+        { name: 'size', fieldName: 'size', description: shared },
+      ],
+    }] }],
+  });
+  assert.deepEqual(manifest.modules[0].declarations[0].attributes.map((attribute) => attribute.description), [shared, shared]);
 });

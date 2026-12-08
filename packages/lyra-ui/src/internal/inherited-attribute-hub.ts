@@ -13,7 +13,7 @@ export interface InheritedAttributeRelease {
 }
 
 interface SubscriptionSignals {
-  readonly attributes: readonly string[];
+  readonly attributes: ReadonlySet<string>;
   readonly childList: boolean;
   readonly characterData: boolean;
 }
@@ -29,18 +29,29 @@ interface RootHub {
 
 const hubs = new WeakMap<Node, RootHub>();
 
+/** Every subscriber receives its records even when another throws; the first failure is rethrown
+ * once all have run (several as an `AggregateError`). */
 function deliver(hub: RootHub, records: MutationRecord[]): void {
+  const errors: unknown[] = [];
   for (const subscriber of [...hub.subscribers.keys()]) {
-    if (!hub.subscribers.has(subscriber)) continue;
+    const signals = hub.subscribers.get(subscriber);
+    if (!signals) continue;
     const relevant = records.filter((record) =>
       record.type === 'attributes'
-        ? subscriber.attributes.includes(record.attributeName ?? '')
+        ? signals.attributes.has(record.attributeName ?? '')
         : record.type === 'childList'
-          ? subscriber.childList
-          : subscriber.characterData,
+          ? signals.childList
+          : signals.characterData,
     );
-    if (relevant.length) subscriber.changed(relevant);
+    if (!relevant.length) continue;
+    try {
+      subscriber.changed(relevant);
+    } catch (error) {
+      errors.push(error);
+    }
   }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, 'Inherited attribute subscribers failed');
 }
 
 /** Only changes to the effective signal union require a native observer reconfiguration. */
@@ -117,7 +128,7 @@ export function subscribeInheritedAttributes(
     let changed = false;
     if (!signals) {
       signals = {
-        attributes: [...new Set(subscription.attributes)],
+        attributes: new Set(subscription.attributes),
         childList: Boolean(subscription.childList),
         characterData: Boolean(subscription.characterData),
       };
@@ -146,14 +157,17 @@ export function subscribeInheritedAttributes(
     const changed = updateSignals(owner, signals, -1);
     let pending: MutationRecord[] = [];
     safely(() => { pending = owner.observer.takeRecords(); });
-    if (pending.length) deliver(owner, pending);
-    if (owner.subscribers.size) {
-      if (changed) safely(() => configure(owner));
-    }
-    else {
-      safely(() => owner.observer.disconnect());
-      // Pending delivery may have retired this hub and created another one for the same root.
-      if (hubs.get(root) === owner) hubs.delete(root);
+    try {
+      if (pending.length) deliver(owner, pending);
+    } finally {
+      if (owner.subscribers.size) {
+        if (changed) safely(() => configure(owner));
+      }
+      else {
+        safely(() => owner.observer.disconnect());
+        // Pending delivery may have retired this hub and created another one for the same root.
+        if (hubs.get(root) === owner) hubs.delete(root);
+      }
     }
   };
   return Object.assign(release, {

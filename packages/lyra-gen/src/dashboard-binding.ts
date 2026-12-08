@@ -159,12 +159,15 @@ export function bindDashboardSelection<T>(options: DashboardSelectionBindingOpti
   options.table.rowKey = options.rowId;
   options.table.selectionMode = 'single';
   const apply = (snapshot: DashboardSharedSnapshot) => { options.table.selectedRowKeys = new Set(snapshot.selection); options.onSelection?.(snapshot); };
+  // Only the bound table's and chart's own events select; a nested component's bubbling events do not.
   const table = (event: Event) => {
+    if (event.target !== options.table) return;
     const selected = (event as CustomEvent<{ readonly selectedRowKeys: ReadonlySet<string> }>).detail.selectedRowKeys;
     options.shared.update(options.scope, 'table', { selection: [...selected] });
     options.onSelection?.(options.shared.snapshot(options.scope));
   };
   const chart = (event: Event) => {
+    if (event.target !== options.chart) return;
     const index = (event as CustomEvent<{ readonly index: number }>).detail.index;
     const id = Number.isSafeInteger(index) ? keys[index] : undefined;
     if (id !== undefined) options.shared.update(options.scope, 'chart', { selection: [id] });

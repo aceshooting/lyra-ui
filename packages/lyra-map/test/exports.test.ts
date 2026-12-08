@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { Map, Style, prepareStyle, type MapFeatureRequirements } from '@aceshooting/lyra-map';
 import { NavigationControl } from '@aceshooting/lyra-map/controls/navigation';
-import { lyraMapWorkerPlugin } from '@aceshooting/lyra-map/vite';
+import { lyraMapWorkerPlugin, workerBridgeToken } from '@aceshooting/lyra-map/vite';
 import { createSceneBridge, type SceneBridge, type SceneBridgeHost, type SceneBridgeNativeMap,
   type SceneRenderInput, type SceneMarker, type SceneBridgeStatus, createSceneLayer, type SceneLayer, type SceneLayerHost,
   type SceneLayerNativeMap, type SceneLayerState, type SceneLayerCode, type MapCustom3dLayer, type MapLayerContext,
@@ -105,6 +105,9 @@ new FakeMarker().setLngLat(fake.getCenter()).addTo(fake);
 const fakeHost = createFakeLyraMapHost({ document, map: fake });
 document.body.append(fakeHost);
 fakeHost.addEventListener('lr-map-draw-complete', () => fakeHost.closeAnchor());
+void fake.prepareFeatures({ layers: [] }, { signal: new AbortController().signal });
+const bridgeToken: '__LYRA_MODULAR_WORKER_BRIDGE__' = workerBridgeToken;
+void bridgeToken;
 
 // Domain descriptor interfaces have named fields and do not require a string index signature.
 interface SourceDescriptor { readonly id: string; readonly source: { readonly data: unknown } }

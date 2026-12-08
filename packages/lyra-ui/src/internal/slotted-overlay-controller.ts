@@ -56,6 +56,7 @@ export class SlottedOverlayController implements ReactiveController {
   readonly #tracked = new Set<Element>();
   #open = false;
   #connected = false;
+  #generation = 0;
   #reconcilePending = false;
 
   constructor(host: SlottedOverlayHost, slot: () => HTMLSlotElement | null | undefined) {
@@ -89,6 +90,7 @@ export class SlottedOverlayController implements ReactiveController {
 
   hostDisconnected(): void {
     this.#connected = false;
+    this.#generation++;
     this.#reconcilePending = false;
     for (const type of OVERLAY_LIFECYCLE_EVENTS) {
       this.#host.removeEventListener(type, this.#onLifecycle);
@@ -102,8 +104,12 @@ export class SlottedOverlayController implements ReactiveController {
     const overlay = path[0];
     const slot = this.#slot();
     if (!isAnchoredOverlay(overlay) || !slot || !path.includes(slot)) return;
+    // A disconnect (and reconnect) before the settled read starts a new mount whose own
+    // reconcile owns the answer; a read queued by the previous mount must not add to it.
+    const generation = this.#generation;
     queueMicrotask(() => {
-      if (!this.#connected) return;
+      if (!this.#connected || generation !== this.#generation ||
+        overlay.ownerDocument !== this.#host.ownerDocument) return;
       if (isOpenOverlay(overlay)) this.#tracked.add(overlay);
       else this.#tracked.delete(overlay);
       this.#sync();

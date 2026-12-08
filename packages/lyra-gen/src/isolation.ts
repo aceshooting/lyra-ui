@@ -1,4 +1,4 @@
-import type { JsonValue, LyraGenDiagnostic, LyraGenIsolation, LyraGenNode, LyraGenValidationResult, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenIsolation, LyraGenLimits, LyraGenNode, LyraGenValidationResult, LyraGenView } from './types.js';
 import { failure } from './json-bytes.js';
 import { escapePointerSegment } from './schema.js';
 import { admitJson, limitsKey, resolveLimitValues, validateAdmittedValue, type NodeAdmissions } from './json-admission.js';
@@ -510,7 +510,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       }
     }
     const ref = (candidate: JsonValue | undefined, refPath: string): boolean => {
-      if (!object(candidate) || Object.keys(candidate).some(key => !['source', 'pointer', 'op', 'value'].includes(key)) || !['state', 'live', 'item'].includes(candidate['source'] as string) || typeof candidate['pointer'] !== 'string' || !parsePointer(candidate['pointer']).ok) return false;
+      // A value reference is exactly a source and a pointer; condition members are checked by condition().
+      if (!object(candidate) || Object.keys(candidate).some(key => !['source', 'pointer'].includes(key)) || !['state', 'live', 'item'].includes(candidate['source'] as string) || typeof candidate['pointer'] !== 'string' || !parsePointer(candidate['pointer']).ok) return false;
       if (candidate['source'] === 'item' && !inTemplate) return false;
       if (candidate['source'] === 'state') addRead({ pointer: candidate['pointer'], path: refPath, code: 'condition.unowned' });
       return true;
@@ -562,6 +563,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!object(a11y) || Object.keys(a11y).some(key => !['label', 'description', 'live', 'hidden'].includes(key)) || !text(a11y['label'], 256) || !text(a11y['description'], 1024) || (a11y['live'] !== undefined && !['off', 'polite'].includes(a11y['live'] as string)) || (a11y['hidden'] !== undefined && typeof a11y['hidden'] !== 'boolean')) issue('a11y.invalid', `${path}/a11y`, 'Accessibility needs a bounded label or description, live off or polite, and a boolean hidden.', 'Use {"label": 1 to 256 characters, "description": 1 to 1024 characters, "live": "off" or "polite", "hidden": true or false} with no other members.');
       else if ((a11y['live'] !== undefined || a11y['hidden'] === true) && (component.interactive || component.events?.length || hasFieldBindings(component) || (object(value['bindings']) && Object.keys(value['bindings']).length))) issue('a11y.interactive', `${path}/a11y`, 'Interactive roles cannot be hidden or turned into live regions.', 'Remove a11y.live and a11y.hidden from this interactive component.');
       else if (a11y['label'] !== undefined && !component.accessibleName?.properties?.length) issue('a11y.invalid', `${path}/a11y/label`, 'This role has no accessible-name property for a label.', 'Remove a11y.label; use a11y.description or visible text instead.');
+      else if (a11y['label'] !== undefined && labelProblem(component, props, a11y['label'], limits)) issue('a11y.invalid', `${path}/a11y/label`, 'The label does not satisfy this role\'s accessible-name property.', 'Shorten the label to fit the accessible-name property, or set that property directly.');
       else if (a11y['hidden'] === true && !component.expand && holdsFocusable(value)) {
         // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.
         addWarning({ code: 'a11y.hidden-focus', path: `${path}/a11y/hidden`, message: 'Content holding focusable controls cannot be hidden from assistive technology; a11y.hidden was removed.', severity: 'warning', hint: 'Remove a11y.hidden, or hide only decorative content that holds no controls.' });
@@ -685,6 +687,14 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   return finish(replace(root, '/root'), isolationWarnings, contained);
 }
 
+/** Whether a label the renderer would copy into the role's accessible-name property fails that property's schema. */
+function labelProblem(component: LyraGenComponent, props: JsonValue | undefined, label: JsonValue, limits: Readonly<LyraGenLimits>): boolean {
+  const property = component.accessibleName?.properties?.[0];
+  if (property === undefined || !Object.hasOwn(component.properties, property)) return false;
+  const own = object(props) ? props[property] : undefined;
+  if (own !== undefined && own !== '') return false;
+  return validateAdmittedValue(label, component.properties[property]!, limits) !== undefined;
+}
 /** Tags whose elements render their own focusable controls (toggles, tabs, sort headers, expanders, canvases). */
 const FOCUSABLE_TAGS: ReadonlySet<string> = new Set(['lr-widget', 'lr-tab-group', 'lr-tab', 'lr-details', 'lr-accordion', 'lr-accordion-item', 'lr-data-grid', 'lr-table', 'lr-tree', 'lr-trace-tree', 'lr-map', 'lr-geojson-viewer', 'lr-graph', 'lr-mind-map', 'lr-json-viewer', 'lr-code-block', 'lr-calendar-viewer', 'lr-mcp-app']);
 const PROPERTY_PROBLEM_LIMIT = 16;

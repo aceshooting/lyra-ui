@@ -22,5 +22,8 @@ export interface LyraMapWorkerPlugin {
   generateBundle(): void;
 }
 
+/** Marker the generated renderer passes to its configured-worker guard; the plugin replaces it with the worker URL. */
+export declare const workerBridgeToken: '__LYRA_MODULAR_WORKER_BRIDGE__';
+
 /** Bundles the renderer and module worker into one content-addressed module graph. */
 export declare function lyraMapWorkerPlugin(options?: LyraMapWorkerPluginOptions): LyraMapWorkerPlugin;

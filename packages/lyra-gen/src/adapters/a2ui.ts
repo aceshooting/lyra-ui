@@ -113,7 +113,9 @@ function fields(value: JsonObject, allowed: readonly string[], path = ''): void 
 }
 function escapePointer(value: string): string { return value.replaceAll('~', '~0').replaceAll('/', '~1'); }
 function segments(path: string, scope = ''): string[] {
-  if (path === '' || path === '/') return [];
+  // An empty relative path names the current template item, as in the v1.0 processor.
+  if (path === '') return scope ? segments(scope) : [];
+  if (path === '/') return [];
   const absolute = path.startsWith('/') ? path : `${scope}/${path}`;
   return absolute.slice(1).split('/').map(part => {
     if (/~(?:[^01]|$)/u.test(part)) fail('a2ui-pointer', 'Invalid JSON Pointer escape.');
@@ -615,7 +617,8 @@ export function createA2uiCatalog(catalog: LyraGenCatalog, id = `https://github.
   const components: Record<string, A2uiComponentDefinition> = {};
   for (const [name, definition] of Object.entries(catalog['components'])) {
     const properties: Record<string, A2uiPropertyDefinition> = {};
-    for (const [key, schema] of Object.entries(definition.properties)) properties[key] = { schema, dynamic: true };
+    // URL sinks stay literal so a data update cannot retarget reviewed media.
+    for (const [key, schema] of Object.entries(definition.properties)) properties[key] = { schema, dynamic: !Object.hasOwn(definition.urlSinks ?? {}, key) };
     if (definition['text']) properties['text'] = { schema: { type: 'string' }, dynamic: true };
     const reserved = ['id', 'component', 'children', 'action', 'checks'];
     if (Object.keys(properties).some(key => reserved.includes(key))) throw new TypeError('A catalog property collides with the protocol vocabulary.');

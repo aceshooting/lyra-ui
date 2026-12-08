@@ -3,16 +3,19 @@
 // optional peers, flag assets, locale catalogs and companion elements must work with no further setup.
 // Run after `pnpm run build`: `pnpm test`.
 import assert from 'node:assert/strict';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = join(fileURLToPath(new URL('..', import.meta.url)), 'dist');
 assert.ok(existsSync(join(root, 'lyra-ui.loader.js')), 'dist/lyra-ui.loader.js is missing; run the build first');
 
-const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm' };
+const CUSTOM_FLAG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#123"/></svg>';
+// Another module copy of lyra-ui that registered its own flag resolver before the loader ran.
+const PRESET_FLAG_RESOLVER = '<script>window[Symbol.for("@aceshooting/lyra-ui.flag-resolver.v1")]={resolver:Promise.resolve(()=>"/custom-flag.svg"),generation:1,subscribers:new Set(),warnedMissing:false};</script>';
 const pages = {
   '/default.html': '<!doctype html><lr-button class="lr-cloak" id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/optout.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
@@ -24,6 +27,12 @@ const pages = {
   '/shadow-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools id="initial"></lr-gen-devtools></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
   '/failing-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools></lr-gen-devtools><lr-docx-editor></lr-docx-editor><lr-button>Ready</lr-button></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
   '/text-locales.html': '<!doctype html><lr-locale-picker id="picker" value="fr" without-flags></lr-locale-picker><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/manual-start.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import { start } from "/lyra-ui.loader.js"; await start(document);</script>',
+  '/redirected.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
+  '/cloak-blank.html': '<!doctype html><lr-gen-devtools id="b" lr-cloak></lr-gen-devtools><script type="module" src="/lyra-ui.loader.js" data-lyra-cloak-timeout=""></script>',
+  '/sr-latn.html': '<!doctype html><html lang="sr-Latn-RS"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
+  '/zh-hant.html': '<!doctype html><html lang="zh-Hant-TW"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
+  '/preset-flag.html': `<!doctype html>${PRESET_FLAG_RESOLVER}<lr-flag id="flag" country="fr"></lr-flag><script type="module" src="/lyra-ui.loader.js"></script>`,
   '/late.html': '<!doctype html><script type="module" src="/lyra-ui.loader.js"></script><script>document.addEventListener("DOMContentLoaded",()=>document.body.append(document.createElement("lr-badge")))</script>',
 };
 const requested = [];
@@ -34,8 +43,17 @@ const server = createServer((request, response) => {
     response.writeHead(200, { 'content-type': types['.html'] }).end(pages[path]);
     return;
   }
+  if (path === '/custom-flag.svg') {
+    response.writeHead(200, { 'content-type': types['.svg'] }).end(CUSTOM_FLAG);
+    return;
+  }
+  // An unpinned CDN URL that redirects to the versioned file.
+  if (path === '/latest/lyra-ui.loader.js') {
+    response.writeHead(302, { location: '/lyra-ui.loader.js' }).end();
+    return;
+  }
   const file = join(root, normalize(path));
-  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+  if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) {
     response.writeHead(404).end();
     return;
   }
@@ -80,11 +98,43 @@ try {
   assert.equal(requested.some((path) => tokenChunk.test(path)), false, 'a page that links theme.css never loads the token layer chunk');
 
   const out = await open('/optout.html');
+  // wait-reason: an ignored opt-out would define lr-button within this window.
   await out.page.waitForTimeout(500);
   assert.equal(await out.page.evaluate(() => customElements.get('lr-button') === undefined), true, 'data-lyra-autoload="false" must leave the page unstarted');
 
   const quick = await open('/cloak-timeout.html');
   await quick.page.waitForFunction(() => !document.getElementById('c').hasAttribute('lr-cloak'), undefined, { timeout: 5000 });
+
+  // A blank timeout keeps the default cap: the element stays cloaked while its chunk is pending.
+  const blank = await open('/cloak-blank.html', (page) => page.route(/\/chunks\/devtools-[^/]+\.js$/, () => {}));
+  // wait-reason: the blank attribute must not reveal the page before the 2000 ms default cap.
+  await blank.page.waitForTimeout(800);
+  assert.equal(await blank.page.evaluate(() => document.getElementById('b').hasAttribute('lr-cloak')), true, 'a blank data-lyra-cloak-timeout keeps the default cap');
+  await blank.page.waitForFunction(() => !document.getElementById('b').hasAttribute('lr-cloak'), undefined, { timeout: 5000 });
+  await blank.page.close();
+
+  const manual = await open('/manual-start.html');
+  await manual.page.waitForFunction(() => customElements.get('lr-gen-devtools') !== undefined && document.getElementById('gen').shadowRoot?.childElementCount > 0, undefined, { timeout: 20000 });
+  assert.deepEqual(manual.failures, [], 'a manual start() after data-lyra-autoload="false" still loads companion elements');
+
+  const redirected = await open('/redirected.html');
+  await redirected.page.waitForFunction(() => document.readyState === 'complete');
+  // wait-reason: an ignored opt-out would define lr-button within this window.
+  await redirected.page.waitForTimeout(500);
+  assert.equal(await redirected.page.evaluate(() => customElements.get('lr-button') === undefined), true, 'the script attributes apply when the CDN redirects to the versioned loader');
+
+  for (const [path, label] of [['/sr-latn.html', 'Kopiraj'], ['/zh-hant.html', '複製']]) {
+    const localized = await open(path);
+    await localized.page.waitForFunction((label) => (document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? '').includes(label), label, { timeout: 15000 });
+    assert.deepEqual(localized.failures, [], `${path} loads the catalog in the document's script`);
+  }
+
+  requested.length = 0;
+  const preset = await open('/preset-flag.html');
+  await preset.page.waitForFunction(() => document.getElementById('flag').shadowRoot?.querySelector('img')?.getAttribute('src')?.endsWith('/custom-flag.svg'), undefined, { timeout: 15000 });
+  await preset.page.waitForLoadState('networkidle');
+  assert.equal(requested.some((path) => path.startsWith('/vendor/lyra-flags/')), false, 'a flag resolver registered first is kept');
+  assert.equal(await preset.page.evaluate(() => document.getElementById('flag').shadowRoot.querySelector('img').getAttribute('src').endsWith('/custom-flag.svg')), true);
 
   const late = await open('/late.html');
   await late.page.waitForFunction(() => customElements.get('lr-badge') !== undefined, undefined, { timeout: 15000 });
@@ -92,6 +142,10 @@ try {
   for (const asset of ['chunks/pdf.worker.min.mjs', 'chunks/maplibre-gl-worker.mjs', 'chunks/lyra-map.worker.js', 'chunks/layout.worker.js', 'chunks/model.worker.js', 'vendor/lyra-flags/index.js', 'lyra-gen.js', 'lyra-docs.js', 'phone-numbers.js']) {
     assert.ok(existsSync(join(root, asset)), `dist/${asset} must ship beside the chunks that locate it`);
   }
+  const vendored = join(root, 'vendor', 'lyra-flags');
+  assert.match(JSON.parse(readFileSync(join(vendored, 'package.json'), 'utf8')).license, /README\.md/u);
+  assert.ok(existsSync(join(vendored, 'README.md')), 'the vendored lyra-flags copy carries the README its license names');
+  assert.deepEqual(readdirSync(vendored, { recursive: true }).filter((file) => String(file).endsWith('.d.ts')), [], 'type declarations stay out of dist');
 
   const peers = await open('/peers.html');
   const inShadow = (id, selector) => peers.page.evaluate(([id, selector]) => !!document.getElementById(id).shadowRoot?.querySelector(selector), [id, selector]);

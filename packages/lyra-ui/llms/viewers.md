@@ -148,8 +148,9 @@ matches, the anchor isn't `region`, or the format isn't currently `image`.
   activated. The browser download itself needs no JS (a plain `<a download>` handles it); this is
   purely for a host that wants to observe/log the download.
 - `lr-render-error` — `detail: { error }` — fired when this component rejects an unsafe text/JSON
-  URL or when its own `text/*`/`application/json` `fetch(src)` fails (network error or non-2xx
-  response). Distinct from `status="error"`, which is entirely host-driven.
+  URL, when its own `text/*`/`application/json` `fetch(src)` fails (network error or non-2xx
+  response), when an image preview fails to load, or when local `data` is unreadable or exceeds
+  the 25 MiB local ceiling. Distinct from `status="error"`, which is entirely host-driven.
 - `lr-highlight-activate` — `detail: { highlightId }` — a region highlight was clicked or activated via
   Enter/Space (image format only).
 
@@ -195,7 +196,7 @@ every other element that read them. The tone-specific resting border and hover t
 `--lr-document-preview-highlight-accent-color`, `--lr-document-preview-highlight-success-color`,
 `--lr-document-preview-highlight-warning-color`, `--lr-document-preview-highlight-danger-color`,
 and `--lr-document-preview-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
+brand/success/warning/danger color tokens, and to `--lr-color-neutral` for
 neutral). `--lr-document-preview-download-link-hover-bg`
 defaults to `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner)
 var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` uses the same mix with
@@ -366,7 +367,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   when fetching, parsing, sanitizing, or rendering fails; the composed event reaches the document
   viewer unchanged. The shell also emits it when a renderer fails to load or throws.
 - Composed through from the active renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
-  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook),
+  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook; the email,
+  calendar and archive renderers emit it with a `null` detail),
   `lr-text-select`, `lr-highlight-activate`, `lr-search-change`, `lr-page-change`/`lr-zoom-change`
   (PDF), `lr-page-viewer-state-change` (PDF/PPTX), `lr-slide-change` (PPTX), `lr-location-change`
   (EPUB), and `lr-viewer-diagnostic`.
@@ -553,7 +555,7 @@ For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-cre
 requires `connect-src blob:`. Embedded raster images also use `img-src data:`.
 
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
-ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+ArrayBuffer up to 16 MiB. A supplied value takes precedence over `src` and uses the same
 validation and parsing as a URL source. Clear it with `null` to resume the current URL.
 The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
 to capture the bytes before then. A replacement source supersedes the pending load.
@@ -673,7 +675,8 @@ own class module deferred too can instead import
 same registration lazily and exports `DOCX_VIEWER_TAG` (`'lr-docx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-DOCX resources are capped at 25 MiB. Exceeding the limit surfaces the localized
+DOCX resources are capped at 16 MiB, and a remote body stops streaming at that ceiling. Exceeding
+the limit surfaces the localized
 `documentPreviewResourceTooLarge` message.
 
 ```html
@@ -721,7 +724,7 @@ unwrapped to ordinary text/children where safe, remote navigation/resource attri
 and an `<a>` itself never remains. Images render only inline base64 GIF, JPEG, PNG, or WebP data;
 same-document SVG fragment references may remain.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the message.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
@@ -777,6 +780,15 @@ composed ancestors are exposed to the accessibility tree).
 
 **Themeable custom properties:** `--lr-email-viewer-max-height` (default `none`) — maximum block size
 of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
+`--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and
+`--lr-email-viewer-action-active-bg` are the resting, hover and pressed backgrounds of the viewer's
+actions (attachment buttons and quote toggles).
+
+**Granular registration:** `lr-email-viewer.js` registers the element and its document-viewer
+renderer. To let `<lr-document-viewer>` open `.eml` files without loading this element eagerly,
+import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js` once; it
+installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as a stable
+reference to the tag it eventually registers.
 
 **Optional peer dependencies:** install `postal-mime` and `dompurify` with
 `pnpm add postal-mime dompurify`. The component registers `message/rfc822` and falls back to
@@ -1028,15 +1040,15 @@ non-live shadow content and later loading transitions use the shared document-le
 `mount`, `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
 assertive sink), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
-while the viewer and its composed ancestors are exposed to the accessibility tree). Search results
-are appended to the shared document-level polite sink, which lives in the host's light DOM.
+while the viewer and its composed ancestors are exposed to the accessibility tree). Search state is
+exposed through `lr-search-change`; search results are not announced.
 
 **Themeable custom properties:** `--lr-ebook-viewer-max-height` (default `none`) — maximum block
 size of `[part="mount"]` before it scrolls internally; also settable via the `max-height` property,
 which writes this token inline. Painted highlights read `--lr-ebook-viewer-highlight-accent-bg`,
 `--lr-ebook-viewer-highlight-success-bg`, `--lr-ebook-viewer-highlight-warning-bg`,
 `--lr-ebook-viewer-highlight-danger-bg` and `--lr-ebook-viewer-highlight-neutral-bg` (each falling back to the matching
-shared quiet token), `--lr-ebook-viewer-highlight-active-outline` (the active highlight's stroke)
+shared quiet token, and neutral to `--lr-color-surface-raised`), `--lr-ebook-viewer-highlight-active-outline` (the active highlight's stroke)
 and `--lr-ebook-viewer-search-match-bg`. A host with a definite height gives the reading area the
 remaining height; an auto-height host keeps the `10rem` minimum. The chapter iframes epub.js creates
 carry a `title` taken from `name` (or the localized region name). Changing `src` clears `location`
@@ -1062,7 +1074,7 @@ this registration; without it `<lr-document-viewer>` never recognizes `.epub` fi
 exports `EBOOK_VIEWER_TAG` (`'lr-ebook-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the ebook.
 
 Adopts the shared anchor-target contract (`highlights`, `activeHighlightId`, `scrollToAnchor()`,
@@ -1184,8 +1196,9 @@ wants that deferred too can instead import
 same registration lazily and exports `PPTX_VIEWER_TAG` (`'lr-pptx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Before the renderer opens an archive, remote resources are capped at 25 MB and measured ZIP
-expansion at 256 MB. Exceeding either replaces the presentation with the localized
+Before the renderer opens an archive, remote resources are capped at 25 MiB, the archive at 4,000
+ZIP entries, measured ZIP expansion at 256 MiB, and the parsed XML parts at 1,000,000 nodes.
+Exceeding any of them replaces the presentation with the localized
 `documentPreviewResourceTooLarge` message. The optional peer must expose complete recommended
 ZIP limits within Lyra's safety ceilings; missing, malformed, or more-permissive limits make it
 unavailable and the viewer fails closed.
@@ -1300,13 +1313,18 @@ exactly the tokens the rule used before. The tone-specific resting border and ho
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
-neutral).
+brand/success/warning/danger/neutral color tokens). When overlapping hit areas switch to the
+`region-highlight-action` list, those actions use the native control surface and inherited font,
+wrap long labels, and outline the action matching `activeHighlightId` (which carries
+`aria-current="true"`) in `--lr-svg-viewer-active-border-color`.
 
 **Optional peer dependency:** `dompurify`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the graphic.
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
+`documentPreviewResourceTooLarge` message instead of the graphic. Presentation attributes keep
+only a single local-fragment `url(#id)`; external URLs, CSS comments and image functions such as
+`image-set()` are removed. A `<use>` chain nested more than 256 references deep is refused as too
+large.
 
 ## `lr-html-viewer`
 
@@ -1661,7 +1679,9 @@ a definite block size, such as a dialog body or a sized flex column: the host ta
 `block-size: 100%`, the toolbar keeps its row, and the page list takes the rest and becomes the
 single scroller, replacing the fixed `--lr-pdf-viewer-height` / `max-height` size while set.
 Against an auto-height parent `100%` resolves to `auto`, so give the parent a height.
-`workerSrc: string = ''` (attribute `worker-src`) is the
+`fit: LyraPdfViewerFit = 'none'` (reflected; `'none' | 'width' | 'page'`) and
+`toolbar: LyraPdfViewerToolbar = 'standard'` (reflected; `'standard' | 'compact'`) are described
+above. `workerSrc: string = ''` (attribute `worker-src`) is the
 URL of the PDF.js web worker chunk — see **Configuring the PDF.js worker** below.
 `anchorKinds: readonly LyraAnchorKind[] = ['page',
 'text-quote', 'region']` (this viewer's supported `LyraAnchor.kind` values for the shared
@@ -1771,8 +1791,8 @@ cMap-encoded fonts get no special handling beyond whatever the `pdfjs-dist` peer
 own — no `cMapUrl`/`cMapPacked` is configured. A scanned or image-only PDF has no text layer at
 all, so it has nothing to select, search or anchor into; it still renders and paginates normally.
 
-`page`, `page-canvas`, `text-layer`, `text-span`, `search-match` and `search-match-active` are
-rendered inside the virtualizing `lr-virtual-list`'s own shadow root and forwarded out through
+`page`, `page-canvas`, `page-error`, `page-error-visible`, `text-layer`, `text-span`,
+`search-match` and `search-match-active` are rendered inside the virtualizing `lr-virtual-list`'s own shadow root and forwarded out through
 `exportparts`, so `lr-pdf-viewer::part(page)` (and each of the others) works from a consumer
 stylesheet exactly like the parts in this viewer's own shadow root. The selection tint over a page's
 text is styled on `text-span` rather than on `text-layer`, because a highlight pseudo-element is
@@ -1846,7 +1866,7 @@ prevents stale page/text/region work from scrolling or reporting success.
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
+Replacing a workbook or switching data sources opens the first sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
@@ -1869,14 +1889,17 @@ matching `lr-csv-viewer`/`lr-dataset-viewer` (it wrongly reported `found: true` 
 ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
 dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
 own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
-`max-height` cap while set (ignored under `scroll-mode="page"`); give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
-`LyraAnchor.kind` values for the shared anchor-target contract).
+`max-height` cap while set (ignored under `scroll-mode="page"`); a single-sheet row list also grows into that allocation, while a tabbed workbook keeps its capped row list. Give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
+`LyraAnchor.kind` values for the shared anchor-target contract). The shared anchor-target inputs
+`anchor: LyraAnchor | null`, `highlights: LyraHighlight[]` and `activeHighlightId: string | null`
+are inherited from `DocumentAnchorTarget`.
 
 Input properties and legacy limits:
 
 - `maxRows: number = 10000` (attribute `max-rows`) — rows per sheet, including its header;
   effective range 1–100,000. For fetched ZIP workbooks, this also bounds the total row elements
-  encountered across inspected archive parts before SheetJS parsing.
+  encountered across inspected archive parts before SheetJS parsing; a part encoded as UTF-16 is
+  refused because it cannot be measured that way.
 - `maxColumns: number = 1000` (attribute `max-columns`) — columns per sheet;
   effective range 1–10,000.
 - `maxBytes: number = 26214400` (attribute `max-bytes`) — source bytes, default 25 MiB;
@@ -1965,7 +1988,10 @@ sheet's stringified cell values,
 ordered sheet then row then column, switching tabs as navigation crosses sheets (empty/whitespace
 query behaves like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through
 matches (wrapping, resolving `false` when there are none); `clearSearch()` clears the query,
-matches, and painted marks.
+matches, and active match index (this grid paints no search marks). A newer jump from search
+navigation, `scrollToAnchor()`, or a sheet tab supersedes one still resolving, which then resolves
+`false`. `scrollToAnchor(target): Promise<boolean>` jumps to a `cell-range` anchor or a
+`highlights` entry by id.
 
 **Events:** `lr-load` carries a `null` detail and bubbles across shadow roots after the parsed document renders;
 `lr-render-error` with `detail.error` when fetching, parsing, in-memory admission, or
@@ -1987,8 +2013,9 @@ polite sink only while the viewer and its composed ancestors are exposed to the 
 `data-row`, `cell`, `cell-highlight`, and `cell-highlight-action` are rendered inside the internal
 `<lr-virtual-list>` and forwarded via
 `exportparts`, so `lr-spreadsheet-viewer::part(cell)` reaches them from a consumer stylesheet.
-The spinner always includes visible localized loading text alongside its decorative ring; the text
-remains understandable without CSS or animation and the ring stops under reduced motion.
+For file and workbook input the spinner always includes visible localized loading text alongside
+its decorative ring; the text remains understandable without CSS or animation and the ring stops
+under reduced motion. A `dataSource` loading notice is the same localized text without a ring.
 
 **Themeable custom properties:** `--lr-spreadsheet-viewer-highlight-color` (default
 `var(--lr-color-brand)`) — the outline color of a `cell-highlight` cell. The cell matching
@@ -2219,7 +2246,8 @@ requires `connect-src blob:`.
 Loads an HTML fragment from `src` and transcludes it as sanitized **light-DOM** content, so the
 fragment participates in the surrounding page's CSS cascade like a native server-side include —
 unlike `<lr-html-viewer>`, which renders a foreign document inside an isolated preview card. The
-markup always passes through the shared DOMPurify-backed sanitizer before it reaches `innerHTML`;
+markup always passes through the shared DOMPurify-backed sanitizer before any of it is inserted into
+the light DOM;
 there is deliberately no `allow-scripts`-style escape hatch (the Web Awesome/Shoelace equivalents'
 raw injection option is omitted, not shipped as a no-op).
 The post-sanitization transclusion profile is network-silent and non-interactive: anchors are
@@ -2350,7 +2378,8 @@ same units relative to the rendered page.
 
 **Properties:** `items: HighlightLayerItem[] = []` (attribute: false), with IDs trimmed and required
 to be nonempty and the first item retained when IDs repeat; at most the first 10,000 items and, per
-item, the first 1,000 `rects` positions are read; `activeHighlightId: string | null = null`
+item, the first 1,000 `rects` positions are read, all within the shared 50,000-value deep snapshot
+budget of one assignment; `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`), and `withoutInteraction: boolean = false` (attribute
 `without-interaction`, reflected) — turns off click/keyboard activation. A rectangle is eligible
 only when `x`/`y`/`width`/`height` are finite numbers and both dimensions are nonnegative; an item
@@ -2370,8 +2399,10 @@ rectangle; carries `data-tone`/`data-active`/`data-flash` state attributes), and
 (transparent activation geometry with a minimum pointer/focus area independent of the visual
 rectangle). When more than one logical highlight would create overlapping minimum hit areas, the
 individual targets are replaced by `highlight-actions` (a non-overlapping action list, at most half
-the box tall and scrolling) containing one `highlight-action` button per rendered highlight;
-highlights whose hit areas do not overlap keep their in-place targets. Keyboard focus and the roving
+the box tall and scrolling) containing one `highlight-action` button per rendered highlight. The
+switch is layer-wide: while no two highlights' hit areas overlap, every highlight keeps its in-place
+target, and once any pair overlaps, every highlight in the layer moves to the action list. The
+action matching `activeHighlightId` carries `aria-current="true"` and a thick outline. Keyboard focus and the roving
 tab stop follow a highlight's `id` when `items` is re-sorted or prepended.
 
 Enter/Space activation ignores Alt/Ctrl/Meta-modified, IME-composing and auto-repeating keys, and
@@ -2505,7 +2536,7 @@ Assigning `undefined` clears inline authority and immediately reloads the alread
 or exposes the idle state when no URL exists. `source: LyraNotebookViewerSource` is a readonly
 discriminated snapshot (`{ kind: 'inline', value }`, `{ kind: 'url', url }`, or `null`).
 `name: string = ''` —
-accessible label, and matched against a `fragment` anchor's cell id. `outputCollapseLines: number =
+accessible label; a `fragment` anchor matches a cell's own `id`. `outputCollapseLines: number =
 40` (attribute `output-collapse-lines`) — a plain-text output longer than this many lines renders
 collapsed behind a toggle; `0` disables collapsing. `maxHeight: string = ''` (attribute
 `max-height`) — once set, the notebook scrolls internally past this height; invalid CSS
@@ -2523,9 +2554,10 @@ queries are capped at 4,096 code units and one pass at 4,000,000 source/output c
 `matchCountExact: false` reporting a truncated lower bound;
 `searchNext()`/`searchPrevious()` advance/step back through matches, scrolling to and marking the
 target cell with the persistent active-cell paint, and each resolves `true` once the active match
-moved or `false` when there are none — the same `Promise<boolean>` every other searchable viewer
+moved or `false` when there are none, the target cell could not be shown, or a newer search, a
+cleared search or a replaced notebook superseded the move — the same `Promise<boolean>` every other searchable viewer
 resolves, so one find-in-page host can drive them all; `clearSearch()` clears the query and
-matches.
+matches. A superseded `search()` emits no `lr-search-change`.
 
 **Events:** `lr-load` — `detail: { cellCount, language }`, fired once a notebook has been parsed
 and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`).
@@ -2574,7 +2606,9 @@ selectors, because Shadow Parts forbids an attribute selector after `::part()` �
 `::part(cell)[data-active]` is invalid CSS, so use `::part(cell-active)`. The `data-*` attributes
 remain on the elements for scripting.
 
-**Themeable custom properties:** `--lr-notebook-viewer-max-height` (default `none`).
+**Themeable custom properties:** `--lr-notebook-viewer-max-height` (default `none`). Unset, the
+cell list still scrolls internally past `--lr-virtual-list-height` (`24rem` by default); an
+explicit `none` removes that cap.
 
 `--lr-notebook-viewer-active-bg` (default `var(--lr-color-brand-quiet)`) is the background of the
 cell currently targeted by an anchor or the active search match — the `cell-active` part. It is an
@@ -2624,8 +2658,8 @@ matching. Every document type declaration is rejected before `DOMParser`, preven
 entity access and browser-specific internal-entity expansion. Not `lr-json-viewer` (JS values); not `lr-html-viewer`
 (sanitized _rendered_ HTML). No XPath/XSLT evaluation, no editing, no schema validation.
 
-The registration entry also matches extensionless `application/*+xml` MIME essences, ignoring
-parameters, case and outer whitespace. Exact registered MIME keys retain precedence over this
+The registration entry also matches any extensionless MIME essence ending in `+xml` (for example
+`application/atom+xml` or `image/svg+xml`), ignoring parameters, case and outer whitespace. Exact registered MIME keys retain precedence over this
 fallback matcher.
 
 Importing `components/lr-xml-viewer.js` (this component's own registration entry) loads `<lr-xml-viewer>`'s class
@@ -2721,7 +2755,17 @@ one per element. `maxHeight: string = ''` (attribute `max-height`). `anchorKinds
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract) — each numeric path segment is the 0-based index within the parent's _element_ children,
 and an optional trailing string segment `'@attrName'` addresses one existing, nonempty-named
-attribute. Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored.
+attribute. Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored. The shared
+anchor-target inputs `anchor: LyraAnchor | null`, `highlights: LyraHighlight[]` and
+`activeHighlightId: string | null` are inherited from `DocumentAnchorTarget`; replacing `xml`, `src`
+or `treeSource` drops the previously resolved anchor target. Engine parse-error documents are
+recognized by their engine namespace, so an author's own `<parsererror>` element renders as content.
+Nesting deeper than 32 levels keeps the 32-level indent so deep rows stay in narrow containers.
+
+**Methods:** `scrollToAnchor(target): Promise<boolean>` resolves a `node-path` anchor or a
+`highlights` entry by id, expands its ancestors and scrolls the resolved row into view (in legacy
+and provider modes alike); it resolves `false` when the document is replaced or the viewer
+disconnects before the row renders.
 
 Configurable limits:
 
@@ -2751,7 +2795,9 @@ active match's row has been scrolled into view (`block: 'center'`, `behavior: 'a
 `prefers-reduced-motion`) — before 9.0.0 they moved `data-active-match` without ever scrolling, so
 on a document taller than the viewport the reader never saw the match they had stepped to. Replacing
 the XML source clears document-relative matches and emits the canonical empty `lr-search-change`;
-changing the effective locale re-evaluates and emits the retained query.
+a `search()` started right after a synchronous `xml` assignment keeps its results, and writing
+`src` while `xml` has authority leaves search untouched. Changing the effective locale re-evaluates
+and emits the retained query.
 
 **Highlights:** host-supplied `highlights` are first-class here, not carried and ignored. Every entry
 whose anchor is a `node-path` this document resolves tints its element row — `[part='node']` gains
@@ -2770,6 +2816,9 @@ anywhere in the bounded 10,000-record host snapshot is placed first inside both 
 `detail: { ok: true, text }`. Clipboard absence, synchronous throws, and rejected writes instead
 show the localized `copyFailed` label and emit generic `lr-error` plus `lr-copy-error` with
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported'`, `'denied'`, or `'failed'`.
+Both outcomes are also announced through the shared document-level polite sink in every mode.
+Fetched markup the bounded preflight rejects reports the same localized `xmlViewerParseError` as
+inline input.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`.
 `lr-render-error` — `detail: { error }`, fetching or parsing failed, including a
 parse error or exceeding the node cap. `lr-anchor-result` — non-cancelable; `detail: { found:
@@ -2995,8 +3044,9 @@ metadata search does not traverse the full spatial service. This composition pre
 geometry and text guards above.
 
 The root owns the named `region` landmark while loading, in fallback/error/idle states, and while a
-lazy map initializes. After `lr-map-load`, landmark ownership transfers to the map canvas so there
-is exactly one named region. Serialized metadata is locally inline-scrollable, preventing long
+lazy map initializes. As soon as the map constructs its canvas (before its style loads and before
+`lr-map-load`), landmark ownership transfers to that canvas so there is exactly one named region; a
+same-task DOM move keeps the existing canvas as the owner. Serialized metadata is locally inline-scrollable, preventing long
 unbroken values from widening a 320px allocation.
 
 **Plain data:** `data: unknown = null` (property only) accepts an already-parsed GeoJSON
@@ -3005,8 +3055,9 @@ the same shape validation and the same graph-unit, nesting, text, serialized-siz
 ceilings, with the localized `geojsonViewInvalid` or `documentPreviewResourceTooLarge` message and
 `lr-render-error` on failure. The value must be JSON-compatible plain data: `undefined`, functions,
 non-finite numbers, cycles and an object reused at two places in the graph are rejected as invalid.
-The viewer renders a private copy taken at assignment and never mutates the host object; reassign
-a new object to change the view. Whenever `data` is non-null it takes precedence over `src`, which
+The viewer reads each own member once into a private copy when it applies the assignment (its next
+update), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
+the view. Whenever `data` is non-null it takes precedence over `src`, which
 is not fetched (an in-flight load is superseded); `null` restores `src`. Supplied data survives
 disconnect/reconnect.
 
@@ -3129,9 +3180,9 @@ before a fetch or the companion import; `alt: string = ''` — the text alternat
 state (a built-in sentence is used when empty); `target: string = '_blank'` and `rel: string = ''`
 — download link behavior; `camera?: LyraModelCamera` (attribute: false).
 
-Writing `src`, `name`, `mimeType` or `format` invalidates the current load synchronously: the
-in-flight request is aborted and the engine is disposed before Lit updates, so a stale response can
-never publish. A nonempty host `aria-label` makes the host the named `region` (through `ElementInternals`) and
+Writing `src`, `mimeType` or `format`, or a `name` that changes the detected format, invalidates the
+current load synchronously: the in-flight request is aborted and the engine is disposed before Lit
+updates, so a stale response can never publish. A display-only rename keeps the loaded model. A nonempty host `aria-label` makes the host the named `region` (through `ElementInternals`) and
 the shadow region drops its role and name; an explicitly empty host label keeps the shadow region
 with an empty name; otherwise `name`, then the localized `3D model` label, names the shadow region.
 
@@ -3140,7 +3191,10 @@ with an empty name; otherwise `name`, then the localized `3D model` label, names
 numbers (a `TypeError` leaves the previous camera untouched) and clamps them to the engine's orbit
 ranges, so a stored camera is always safe to hand back. Assigning a camera is silent; `undefined`
 or `null` removes it and the current model returns to its automatic fit. Reading `camera` returns the
-current value, including the automatic fit and every user movement.
+current value, including the automatic fit and every user movement. An assigned camera carries over
+to a replaced source; the automatic fit and user movement belong to the model they were made for, so
+a new source (or a reload) fits again, and until then `camera` reads the assigned camera or
+`undefined`.
 
 **Methods:** `fit(): void` — refits the current model without emitting an event; it does nothing
 until a model is ready. `retry(): void` — abandons the current attempt and reloads the same source,
@@ -3226,7 +3280,8 @@ size ceilings or claims of complete format support; a file outside them shows th
 **Localization.** Visible text uses `modelViewerLabel`, `modelViewerAlternative`,
 `modelViewerInstructions`, `modelViewerReady`, `modelViewerEmpty`, `modelViewerProgress`
 (`{loaded}` and `{total}` byte counts formatted for the active locale), `modelViewerInvalid`,
-`modelViewerUnsupportedFormat`, the toolbar labels `modelViewerRotateLeft`, `modelViewerRotateRight`,
+`modelViewerUnsupportedFormat`, the viewport name `modelViewerViewport`, the toolbar labels
+`modelViewerRotateLeft`, `modelViewerRotateRight`,
 `modelViewerRotateUp`, `modelViewerRotateDown` and `modelViewerFit`, plus the shared `zoomIn`,
 `zoomOut`, `retry`, `download`, `loadingDocument`, `documentPreviewEmpty`,
 `documentPreviewResourceTooLarge`, `documentPreviewUrlNotAllowed` and `engine3d*` messages, all
@@ -3884,7 +3939,16 @@ requires `connect-src blob:`.
 
 The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
 
-**CSS parts:** `base` wraps the reference, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+**Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
+ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribute `hash-prefix`),
+`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+(property only; a non-array value is ignored). Experimental.
+
+**CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+
+A host `aria-label` names the viewer, which is then exposed as a region. Composed events from the
+embedded schema and code-block views stay inside the viewer. Local JSON pointers may address array
+items by index.
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;

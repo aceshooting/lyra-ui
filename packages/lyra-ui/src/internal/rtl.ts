@@ -1,4 +1,5 @@
 import type { Placement } from '@floating-ui/dom';
+import { resolveLyraDirection } from './localization-runtime.js';
 
 /**
  * Whether `el` resolves to RTL text direction. Logical CSS properties
@@ -7,8 +8,19 @@ import type { Placement } from '@floating-ui/dom';
  * arrow-key direction) has to consult this explicitly to match.
  */
 export function isRtl(el: Element): boolean {
-  const view = el.ownerDocument.defaultView;
-  return view ? view.getComputedStyle(el).direction === 'rtl' : false;
+  // A connected element reads its live computed direction: pointer and keyboard handlers run
+  // between renders, so a per-render memo could be stale here.
+  try {
+    const view = el.ownerDocument?.defaultView;
+    if (view && el.isConnected) {
+      const direction = view.getComputedStyle(el).direction;
+      if (direction === 'rtl' || direction === 'ltr') return direction === 'rtl';
+    }
+  } catch {
+    // A discarded or hostile realm falls through to the shared attribute walk.
+  }
+  // Detached (computed style is empty there) or unresolved: the shared `dir` resolution.
+  return resolveLyraDirection(el) === 'rtl';
 }
 
 /**

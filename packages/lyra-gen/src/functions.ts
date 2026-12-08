@@ -79,8 +79,10 @@ export function createDefaultFunctions(): LyraGenFunctionRegistry {
       const [number, digits = 0] = value as readonly number[];
       if (!Number.isInteger(digits) || digits! < 0 || digits! > 12) throw new RangeError('Invalid digits.');
       const factor = 10 ** digits!;
-      // Fifteen significant digits absorb binary error, so 1.005 rounds half up to 1.01.
-      return finite(Math.round(Number((number! * factor).toPrecision(15))) / factor);
+      // Fifteen significant digits absorb binary error, so 1.005 rounds half up to 1.01; a scaled
+      // value of 1e15 or more has no fraction left to correct and keeps every integer digit.
+      const scaled = number! * factor;
+      return finite(Math.round(Math.abs(scaled) < 1e15 ? Number(scaled.toPrecision(15)) : scaled) / factor);
     } }],
     ['clamp', { description: '[value, min, max]; min above max fails', arguments: numberTuple(3), result: numberArgument, run: value => {
       const [number, minimum, maximum] = value as readonly [number, number, number];

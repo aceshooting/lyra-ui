@@ -1,4 +1,6 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import type { LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraInspectionNode } from '../../../data-sources.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-xml-viewer.js';
 import type { LyraXmlViewer } from '../../lr-xml-viewer.js';
 
@@ -49,3 +51,121 @@ for (const method of ['search', 'searchNext', 'searchPrevious'] as const) {
     expect(node(viewer, `branch${selected}`)?.querySelector('[part="toggle"]')?.getAttribute('aria-expanded')).to.equal('false');
   });
 }
+
+const PARSE_ERROR = 'This document could not be parsed as XML.';
+
+describe('lr-xml-viewer remediation', () => {
+  it('reports rootless input as a parse error and keeps an author parsererror element as content', async () => {
+    for (const raw of ['not xml at all', '<?xml version="1.0"?>']) {
+      const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer></lr-xml-viewer>`);
+      const failure = oneEvent(el, 'lr-render-error');
+      el.xml = raw;
+      await failure;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal(PARSE_ERROR);
+    }
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<report><parsererror>0</parsererror></report>'}></lr-xml-viewer>`);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    expect(node(el, 'parsererror') !== undefined).to.equal(true);
+  });
+
+  it('keeps a search run right after a synchronous xml assignment, and ignores src while xml has authority', async () => {
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer></lr-xml-viewer>`);
+    el.xml = '<root><item>needle</item><item>needle</item></root>';
+    expect(await el.search('needle')).to.equal(2);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[data-active-match]').length).to.equal(1);
+    const changes: number[] = [];
+    el.addEventListener('lr-search-change', (event) => changes.push(event.detail.matchCount));
+    el.src = 'https://example.test/ignored.xml';
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(changes).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelectorAll('[data-active-match]').length).to.equal(1);
+  });
+
+  it('reveals a legacy anchor target inside a capped viewer and drops it when the document is replaced', async () => {
+    const padding = Array.from({ length: 40 }, (_, index) => `<pad>${index}</pad>`).join('');
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="120px" .xml=${`<root>${padding}<target/></root>`}></lr-xml-viewer>`);
+    await el.updateComplete;
+    expect(await el.scrollToAnchor({ kind: 'node-path', path: [40] })).to.equal(true);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => {
+      const rect = el.shadowRoot!.querySelector('[part="node"][data-active]')!.getBoundingClientRect();
+      const frame = base.getBoundingClientRect();
+      return rect.top >= frame.top && rect.bottom <= frame.bottom;
+    }, 'the anchor target never scrolled into the capped viewer');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="node"][data-active]')!).outlineStyle).to.equal('solid');
+    el.xml = `<root>${padding}<other/></root>`;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[data-active]').length).to.equal(0);
+  });
+
+  it('localizes markup the preflight scan rejects on the remote path as a parse error', async () => {
+    const original = window.fetch;
+    window.fetch = (() => Promise.resolve(new Response('<root <child/></root>'))) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer></lr-xml-viewer>`);
+      const failure = oneEvent(el, 'lr-render-error');
+      el.src = 'https://example.test/broken.xml';
+      await failure;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal(PARSE_ERROR);
+    } finally {
+      window.fetch = original;
+    }
+  });
+
+  it('announces a legacy copy outcome through the shared document sink', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+    try {
+      const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .xml=${'<root/>'}></lr-xml-viewer>`);
+      await el.updateComplete;
+      const copied = oneEvent(el, 'lr-copy');
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();
+      await copied;
+      await waitUntil(() => sinkTexts().includes('Copied!'), 'the copy outcome was never announced');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('caps legacy indentation and transitions the toggle and copy-button repaints', async () => {
+    const depth = 40;
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable style="inline-size: 320px"
+      .xml=${`${'<d>'.repeat(depth)}${'</d>'.repeat(depth)}`}></lr-xml-viewer>`);
+    await el.updateComplete;
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"]')];
+    const inset = (row: HTMLElement): number => parseFloat(getComputedStyle(row).paddingInlineStart);
+    expect(inset(rows[depth - 1]!)).to.equal(inset(rows[32]!));
+    expect(inset(rows[32]!)).to.be.greaterThan(inset(rows[31]!));
+    for (const part of ['toggle', 'copy-button']) {
+      const control = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+      expect(getComputedStyle(control).transitionProperty, part).to.contain('background-color');
+    }
+  });
+
+  it('renders source-mode syntax parts once per kind with a visible attribute separator', async () => {
+    const values: LyraInspectionNode[] = [
+      { name: 'item', kind: 'element', path: 'e' },
+      { name: 'href', kind: 'attribute', value: 'https://example.test', path: 'a' },
+      { name: '#comment', kind: 'comment', value: 'note', path: 'c' },
+    ];
+    const rows: LyraHierarchyRow<LyraInspectionNode>[] = values.map((value, index) => ({ key: value.path, value, parentKey: null,
+      level: 1, position: index + 1, setSize: values.length, childCount: 0, expanded: false, selected: false }));
+    const provider: LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery> = { revision: 1, async project() {
+      return { state: 'one', total: rows.length, rows: { count: rows.length, indexOfKey: async (key: string) => rows.findIndex((row) => row.key === key),
+        async read({ offset, limit }) { return rows.slice(offset, offset + limit); } } };
+    } };
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .treeSource=${provider}></lr-xml-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part~="source-row"]').length === 3, 'source rows never rendered');
+    const row = (key: string): Element => el.shadowRoot!.querySelector(`[data-source-key="${key}"]`)!;
+    expect(row('e').querySelectorAll('[part="tag"]').length).to.equal(1);
+    expect(row('a').querySelector('.syntax')!.textContent).to.equal('href="https://example.test"');
+    expect(row('c').querySelectorAll('[part="tag"], [part="text"]').length).to.equal(0);
+    expect(el.shadowRoot!.querySelector('[part~="anchor-live-region"]') !== null).to.equal(true);
+  });
+});

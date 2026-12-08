@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import { captureDeprecationWarnings } from '../../test/expected-deprecations.js';
 import * as development from './dev-warning.development.js';
 import * as production from './dev-warning.production.js';
+import { LOCALE_ENGLISH_DEFAULT_KEYS } from './locale-english-defaults.generated.js';
 import { warnThemeScopeUsage, warnUnknownAttributes } from './dev-mode-attribute-warning.production.js';
 
 describe('production diagnostics entry', () => {
@@ -57,5 +58,40 @@ describe('production diagnostics entry', () => {
     const key = production.deprecationWarningKey(usage.tag, usage.kind, usage.name);
     expect(key).to.equal('lyra-deprecated:lr-probe:attribute:legacy');
     expect(captured.map((warning) => warning.key)).to.deep.equal([key]);
+  });
+});
+
+describe('development locale-fallback diagnostic', () => {
+  function warningsWhile(body: () => void): string[] {
+    const warnings: string[] = [];
+    const original = console.warn;
+    const scope = globalThis as { litIssuedWarnings?: Set<string> };
+    const previous = scope.litIssuedWarnings;
+    scope.litIssuedWarnings = new Set();
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')); };
+    try {
+      body();
+    } finally {
+      console.warn = original;
+      scope.litIssuedWarnings = previous;
+    }
+    return warnings;
+  }
+
+  it('accepts a custom tag named like an Object.prototype member', () => {
+    const warnings = warningsWhile(() => {
+      expect(() => development.warnLocaleFallback('constructor', 'prototypeNamedProbe')).not.to.throw();
+    });
+    expect(warnings.length).to.equal(1);
+  });
+
+  it('stays quiet for a message the Tagalog and Western Punjabi catalogs omit as English', () => {
+    const tagalog = LOCALE_ENGLISH_DEFAULT_KEYS['tl']!.split(' ')[0]!;
+    const punjabi = LOCALE_ENGLISH_DEFAULT_KEYS['pnb']!.split(' ')[0]!;
+    const warnings = warningsWhile(() => {
+      development.warnLocaleFallback('fil', tagalog);
+      development.warnLocaleFallback('lah', punjabi);
+    });
+    expect(warnings).to.deep.equal([]);
   });
 });

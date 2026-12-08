@@ -54,13 +54,16 @@ export function resolveOwnerFetchTarget(
   if (!element.isConnected) return null;
   const view = element.ownerDocument.defaultView;
   if (!view || typeof view.fetch !== 'function') return null;
-  const safeSource = safeFetchUrl(source, view.URL);
+  // The owning window's location decides which custom-scheme origin counts as same-origin.
+  const location = view.location;
+  const safeSource = safeFetchUrl(source, view.URL, location);
   if (safeSource === null) return null;
 
   try {
     const url = safeFetchUrl(
       new view.URL(safeSource, element.ownerDocument.baseURI).href,
       view.URL,
+      location,
     );
     return url === null ? null : { url, view };
   } catch {
@@ -88,9 +91,15 @@ export function isResourceLimitError(error: unknown): boolean {
   return error instanceof LyraResourceLimitError;
 }
 
+/** A usable positive cap, clamped to one byte through the 250 MiB ceiling; anything else is the default. */
 function validateLimit(limit: number): number {
-  return Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_MAX_RESOURCE_BYTES;
+  return Number.isFinite(limit) && limit > 0
+    ? Math.min(MAX_RESOURCE_BYTES_CEILING, Math.max(1, Math.floor(limit)))
+    : DEFAULT_MAX_RESOURCE_BYTES;
 }
+
+/** Bytes a declared Content-Length may reserve before any arrive: a header alone never commits more. */
+const MAX_DECLARED_PREALLOCATION = 1024 * 1024;
 
 /** Rejects tabular dimensions before the data is retained or rendered. */
 export function assertTableDimensions(rowCount: number, columnCount: number, maxRows = DEFAULT_MAX_TABLE_ROWS, maxColumns = DEFAULT_MAX_TABLE_COLUMNS): void {
@@ -127,11 +136,15 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
   }
 
   const reader = response.body.getReader();
-  // A declared length within the cap sizes the buffer once, so an honest body needs no growth or trailing slice.
-  let output = new Uint8Array(declared);
+  // A declared length within the cap sizes the buffer (up to a bounded first reservation; the rest
+  // once the bytes actually arrive), so an honest body needs at most one growth and no trailing slice.
+  let output = new Uint8Array(Math.min(declared, MAX_DECLARED_PREALLOCATION));
   let total = 0;
   let chunkCount = 0;
+  // Set once the stream ended or was already cancelled, so `finally` cancels only an abandoned read.
+  let settled = false;
   const rejectStream = async (message?: string): Promise<never> => {
+    settled = true;
     try {
       await reader.cancel();
     } catch {
@@ -143,7 +156,10 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        settled = true;
+        break;
+      }
       chunkCount += 1;
       if (chunkCount > MAX_RESOURCE_STREAM_CHUNKS) {
         await rejectStream('The resource stream contains too many chunks.');
@@ -152,7 +168,9 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
       if (nextTotal > limit) await rejectStream();
 
       if (nextTotal > output.byteLength) {
-        let capacity = output.byteLength || Math.min(limit, Math.max(1_024, value.byteLength));
+        let capacity = declared >= nextTotal
+          ? declared
+          : output.byteLength || Math.min(limit, Math.max(1_024, value.byteLength));
         while (capacity < nextTotal) capacity = Math.min(limit, Math.max(nextTotal, capacity * 2));
         const grown = new Uint8Array(capacity);
         grown.set(output.subarray(0, total));
@@ -165,6 +183,15 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
       total = nextTotal;
     }
   } finally {
+    // Any abnormal exit (a failed read, a hostile chunk) still releases the connection; a caller's
+    // later body discard sees `bodyUsed` and cannot do it. Not awaited: a stalled cancel never hangs us.
+    if (!settled) {
+      try {
+        void reader.cancel().catch(() => undefined);
+      } catch {
+        // A reader that throws synchronously from cancel() is already unusable.
+      }
+    }
     reader.releaseLock();
   }
   return (total === output.byteLength ? output : output.slice(0, total)).buffer;

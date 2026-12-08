@@ -185,12 +185,27 @@ export function bridgeLyraLocale(options: LyraLocaleBridgeOptions = {}): LyraLoc
     // with its catalog, so direction can only resolve correctly once that import has landed.
     // Unrelated registrations are filtered, and every handle shares this one subscription.
   }
+  const previousDir = state.previousDir;
   state.count += 1;
   if (mirrorDirection) {
     if (state.previousDir === undefined) state.previousDir = target.getAttribute('dir');
     state.directionCount += 1;
   }
-  applyLocaleBridge(target, state);
+  try {
+    applyLocaleBridge(target, state);
+  } catch (error) {
+    // A handle that is never returned must not keep its count or the shared subscription alive.
+    state.count -= 1;
+    if (mirrorDirection) {
+      state.directionCount -= 1;
+      if (!state.directionCount) state.previousDir = previousDir;
+    }
+    if (!state.count && localeBridgeStates.get(target) === state) {
+      state.unsubscribe();
+      localeBridgeStates.delete(target);
+    }
+    throw error;
+  }
   let disposed = false;
 
   return () => {

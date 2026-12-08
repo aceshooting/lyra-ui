@@ -619,3 +619,13 @@ it('floors a fractional maxErrors override before comparing against the parser e
   expect(() => parseDelimitedGrid(parser, 'a,x\nb,y\nc,z', { maxErrors: 2.9 })).to.throw(LyraResourceLimitError);
   expect(() => parseDelimitedGrid(parser, 'a,x\nb,y\nc,z', { maxErrors: 3.9 })).to.not.throw();
 });
+
+it('keeps header-keyed cells as own data on records that inherit nothing', () => {
+  const { fields, rows } = parseDelimitedRecords(realParser, '__proto__,name,constructor\n1,Ada\n2,Grace,x');
+  expect(fields).to.deep.equal(['__proto__', 'name', 'constructor']);
+  expect(rows.map((row) => Object.getPrototypeOf(row))).to.deep.equal([null, null]);
+  expect(rows.map((row) => Object.getOwnPropertyDescriptor(row, '__proto__')?.value)).to.deep.equal(['1', '2']);
+  expect(rows.map((row) => row['name'])).to.deep.equal(['Ada', 'Grace']);
+  expect('constructor' in rows[0]!).to.equal(false);
+  expect(rows[1]!['constructor']).to.equal('x');
+});

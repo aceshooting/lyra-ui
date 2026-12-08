@@ -117,3 +117,64 @@ it('reverses Arrow direction for the region-highlight-action list under dir="rtl
   actions[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true, cancelable: true }));
   expect((actions[0]!.getRootNode() as ShadowRoot).activeElement === actions[1]).to.be.true;
 });
+
+it('re-reads unsupported slot content when the generic fallback remounts', async () => {
+  const viewer = await fixture<LyraDocumentPreview>(html`<lr-document-preview src="https://example.test/a.pdf"
+    mime-type="application/pdf"><p slot="unsupported">Custom</p></lr-document-preview>`);
+  const links = () => viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length;
+  expect(links()).to.equal(0);
+  viewer.status = 'converting';
+  await viewer.updateComplete;
+  viewer.querySelector('p')!.remove();
+  viewer.status = 'idle';
+  await viewer.updateComplete;
+  expect(links()).to.equal(1);
+});
+
+it('scrolls to a region of local image data assigned just before the call', async () => {
+  const viewer = await fixture<LyraDocumentPreview>(html`<lr-document-preview></lr-document-preview>`);
+  viewer.data = await (await originalFetch(imageSource(200, 200))).blob();
+  viewer.highlights = [{ id: 'a', anchor: { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } } }];
+  expect(await viewer.scrollToAnchor('a')).to.equal(true);
+  viewer.status = 'error';
+  expect(await viewer.scrollToAnchor('a')).to.equal(false);
+});
+
+it('reports a repeated unsafe text URL after the source was cleared or the format changed', async () => {
+  const viewer = await fixture<LyraDocumentPreview>(html`<lr-document-preview mime-type="text/plain"></lr-document-preview>`);
+  let errors = 0;
+  viewer.addEventListener('lr-render-error', () => { errors++; });
+  viewer.src = 'javascript:void 0';
+  await waitUntil(() => errors === 1, 'the unsafe URL was not reported');
+  viewer.src = '';
+  await viewer.updateComplete;
+  viewer.src = 'javascript:void 0';
+  await waitUntil(() => errors === 2, 'the repeated unsafe URL was not reported');
+  viewer.mimeType = 'application/pdf';
+  await viewer.updateComplete;
+  viewer.mimeType = 'text/plain';
+  await waitUntil(() => errors === 3, 'the unsafe URL was not reported after a format change');
+  expect(viewer.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.not.equal('');
+});
+
+it('re-measures the capped body when highlight actions mount beside unchanged content', async () => {
+  const viewer = await fixture<LyraDocumentPreview>(html`<lr-document-preview style="inline-size:320px"
+    max-height="160px" mime-type="image/png" src=${imageSource(200, 160)}></lr-document-preview>`);
+  await viewer.shadowRoot!.querySelector('img')!.decode();
+  await viewer.updateComplete;
+  const body = viewer.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(body.hasAttribute('tabindex')).to.equal(false);
+  viewer.highlights = ['a', 'b', 'c'].map((id, index) => ({
+    id, anchor: { kind: 'region' as const, rect: { x: 10 + index * 10, y: 10 + index * 10, width: 2, height: 2 } },
+  }));
+  await waitUntil(() => viewer.shadowRoot!.querySelectorAll('[part="region-highlight-action"]').length === 3);
+  await waitUntil(() => body.getAttribute('tabindex') === '0', 'the newly overflowing body never became focusable');
+});
+
+it('paints the active region highlight action distinctly', async () => {
+  const { viewer, actions } = await threeHighlightPreview();
+  viewer.activeHighlightId = 'b';
+  await viewer.updateComplete;
+  const outline = (index: number) => getComputedStyle(actions[index]!).outlineStyle;
+  expect([actions[1]!.getAttribute('aria-current'), outline(0), outline(1)]).to.deep.equal(['true', 'none', 'solid']);
+});

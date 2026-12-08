@@ -174,6 +174,15 @@ export const styles = css`
   [part="region-highlight-action"]:focus-visible {
     ${focusRingShorthand}
   }
+  /* The action matching activeHighlightId carries aria-current; an outline (unlike a fill) also
+     survives forced colors, matching the active region's own outline. */
+  [part="region-highlight-action"]:where([aria-current="true"]) {
+    outline: var(--lr-border-width-thick) solid var(
+      --lr-document-preview-active-border-color,
+      var(--lr-color-warning, var(--lr-color-brand))
+    );
+    outline-offset: calc(-1 * var(--lr-border-width-thick));
+  }
 
   .empty-note {
     margin: 0;
@@ -299,14 +308,5 @@ export const styles = css`
     .ring {
       animation: none !important;
     }
-  }
-
-  /* -- error ------------------------------------------------------------ */
-  [part="error"] {
-    margin: 0;
-    padding: var(--lr-space-l);
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-md-sm);
-    text-align: center;
   }
 `;

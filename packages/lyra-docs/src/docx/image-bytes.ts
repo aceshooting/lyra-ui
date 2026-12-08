@@ -58,14 +58,20 @@ function withoutJpegApp1(bytes: Uint8Array): Uint8Array | null {
   if (bytes[0] !== 255 || bytes[1] !== 216) return null;
   const kept: Uint8Array[] = [bytes.subarray(0, 2)];
   let at = 2;
-  while (at + 4 <= bytes.length) {
+  while (at < bytes.length) {
     if (bytes[at] !== 255) return null;
-    const marker = bytes[at + 1]!;
+    // Walk the markers as the inspector does: 0xFF fill bytes may precede a marker, and TEM has no length.
+    let next = at + 1;
+    while (bytes[next] === 255) next++;
+    const marker = bytes[next];
+    if (marker === undefined) return null;
     if (marker === 0xda || marker === 0xd9) { kept.push(bytes.subarray(at)); at = bytes.length; break; }
-    const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
-    if (length < 2 || at + 2 + length > bytes.length) return null;
-    if (marker !== 0xe1) kept.push(bytes.subarray(at, at + 2 + length));
-    at += 2 + length;
+    if (marker === 0x01) { kept.push(bytes.subarray(at, next + 1)); at = next + 1; continue; }
+    if (next + 3 > bytes.length) return null;
+    const length = (bytes[next + 1]! << 8) | bytes[next + 2]!;
+    if (length < 2 || next + 1 + length > bytes.length) return null;
+    if (marker !== 0xe1) kept.push(bytes.subarray(at, next + 1 + length));
+    at = next + 1 + length;
   }
   if (at !== bytes.length) return null;
   const output = new Uint8Array(kept.reduce((total, part) => total + part.length, 0));

@@ -17,6 +17,14 @@ function fail(code: DocxZipAdmissionError['code'] = 'invalid-document'): never {
 }
 function checkAbort(signal?: AbortSignal): void { if (signal?.aborted) fail('aborted'); }
 const decoder = new TextDecoder('utf-8', { fatal: true });
+/** Strict UTF-8, where malformed bytes are an invalid document rather than a raw decoder error. */
+function decodeName(bytes: Uint8Array): string {
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    return fail();
+  }
+}
 
 export interface DocxZipEntry { name: string; size: number; packed: number; crc: number; method: number; flags: number; offset: number; start: number; end: number }
 export function validDocxZipName(name: string): boolean {
@@ -48,7 +56,7 @@ export function inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireP
       if (id === 1 || id === 0x9901 || start + 4 + length > end) fail();
       // An Info-ZIP Unicode path is admitted only when it spells exactly the validated UTF-8 name.
       if (id === 0x7075 && (length < 5 || bytes[start + 4] !== 1 ||
-        decoder.decode(bytes.subarray(start + 9, start + 4 + length)) !== name)) fail();
+        decodeName(bytes.subarray(start + 9, start + 4 + length)) !== name)) fail();
       start += 4 + length;
     }
   }
@@ -61,7 +69,7 @@ export function inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireP
     if (at + 46 + nameSize + extraSize + commentSize > eocd) fail();
     const nameBytes = bytes.subarray(at + 46, at + 46 + nameSize);
     if (!(flags & 0x800) && nameBytes.some(byte => byte > 127)) fail();
-    const name = decoder.decode(nameBytes);
+    const name = decodeName(nameBytes);
     if (!validDocxZipName(name) || names.has(name.toLowerCase()) || (name.endsWith('/') && size !== 0)) fail();
     names.add(name.toLowerCase());
     if (size > DOCX_ZIP_LIMITS.entry || (expanded += size) > DOCX_ZIP_LIMITS.expanded) fail('resource-limit');
@@ -78,10 +86,13 @@ export function inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireP
     }
     let end = start + packed;
     if (descriptor) {
-      if (end + 12 > central) fail();
-      if (u32(end) === 0x08074b50) end += 4;
-      if (end + 12 > central || u32(end) !== crc || u32(end + 4) !== packed || u32(end + 8) !== size) fail();
-      end += 12;
+      // The descriptor signature is optional, and an unsigned descriptor's CRC may itself equal it:
+      // prefer the signed form when it matches, otherwise read the unsigned one.
+      const matches = (at: number): boolean =>
+        at + 12 <= central && u32(at) === crc && u32(at + 4) === packed && u32(at + 8) === size;
+      if (end + 4 <= central && u32(end) === 0x08074b50 && matches(end + 4)) end += 16;
+      else if (matches(end)) end += 12;
+      else fail();
     }
     if (method === 0 && packed !== size) fail();
     entries.push({ name, flags, size, packed, crc, method, offset, start, end });

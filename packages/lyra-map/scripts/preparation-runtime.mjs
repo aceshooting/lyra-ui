@@ -88,7 +88,11 @@ export function createPreparationRuntime({
       }, controller)));
       signal.throwIfAborted();
     } catch (error) {
-      if (error?.name !== 'AbortError' && error instanceof Error) error.modularPreparationFailure = true;
+      if (error?.name !== 'AbortError' && error instanceof Error) {
+        // A non-extensible failure cannot carry the marker; wrap it so it still reports as an error event.
+        if (!Object.isExtensible(error)) throw Object.assign(new Error(error.message, { cause: error }), { modularPreparationFailure: true });
+        error.modularPreparationFailure = true;
+      }
       throw error;
     }
   }

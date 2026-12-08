@@ -230,3 +230,16 @@ test('playback resuming before a paused fallback retains stalled-native recovery
     assert.equal(f.video.paused, false); assert.equal(f.video.currentTime, 1.5);
   } finally { f.watcher.dispose(); }
 });
+
+test('a frame delivered while observation is ineligible does not block later observation', () => {
+  let updates = 0; const f = fixture(() => updates++);
+  f.video.readyState = 1;
+  f.fire(f.native);
+  assert.equal(updates, 0, 'an unreadable frame is not uploaded');
+  f.video.readyState = 2;
+  f.video.dispatchEvent(new Event('loadeddata'));
+  assert.equal(f.native.size, 1, 'readiness schedules a new observation');
+  const before = updates; f.fire(f.native);
+  assert.ok(updates > before);
+  f.watcher.dispose();
+});

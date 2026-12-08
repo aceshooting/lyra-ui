@@ -1,5 +1,6 @@
 import { DOCX_LIMITS } from './commands.js';
 import { ownDataRecord } from './own-data-record.js';
+import { isAbortSignal, isArrayBuffer, isUint8Array } from './realm-brands.js';
 import type { DocxResult } from './types.js';
 
 /**
@@ -105,7 +106,7 @@ async function readBounded(response: Response, signal: AbortSignal): Promise<Uin
   }
   if (!response.body) {
     const buffer = await untilAborted(response.arrayBuffer(), signal);
-    if (!(buffer instanceof ArrayBuffer)) throw new ReadRefusal('fetch-failed');
+    if (!isArrayBuffer(buffer)) throw new ReadRefusal('fetch-failed');
     if (buffer.byteLength > limit) throw new ReadRefusal('resource-limit');
     return new Uint8Array(buffer.slice(0));
   }
@@ -124,7 +125,7 @@ async function readBounded(response: Response, signal: AbortSignal): Promise<Uin
       if (signal.aborted) return await stop('aborted');
       if (next.done) break;
       const value = next.value;
-      if (!(value instanceof Uint8Array)) return await stop('fetch-failed');
+      if (!isUint8Array(value)) return await stop('fetch-failed');
       if (++chunks > DOCX_REMOTE_LIMITS.chunks) return await stop('resource-limit');
       const size = total + value.byteLength;
       if (size > limit) return await stop('resource-limit');
@@ -158,7 +159,7 @@ export async function fetchDocxBytes(url: string, options: DocxFetchOptions = {}
   const checked = ownDataRecord(options);
   if (!checked || Object.keys(checked).some(key => key !== 'signal' && key !== 'baseUrl' && key !== 'fetch')) return refused('invalid-option');
   const { signal, baseUrl, fetch: fetcher = globalThis.fetch } = checked as DocxFetchOptions;
-  if ((signal !== undefined && !(signal instanceof AbortSignal)) || (baseUrl !== undefined && typeof baseUrl !== 'string') ||
+  if ((signal !== undefined && !isAbortSignal(signal)) || (baseUrl !== undefined && typeof baseUrl !== 'string') ||
     typeof fetcher !== 'function') return refused('invalid-option');
   const base = baseUrl ?? (globalThis as { location?: { href?: unknown } }).location?.href;
   const target = safeDocxFetchUrl(url, typeof base === 'string' ? base : undefined);

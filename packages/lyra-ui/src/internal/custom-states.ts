@@ -2,12 +2,13 @@
  * CSS custom states (`:state()`), and the six validity states every form-associated control in the
  * library publishes.
  *
- * These functions exist standalone because only 11 of the library's 28 form-associated controls use
- * the `FormAssociated` mixin — the rest drive `ElementInternals` directly, because their value is
- * not a string. The validity states were therefore reachable on some controls and silently absent
- * on others, which is worse than absent everywhere: a consumer writes
- * `lr-thing:state(user-invalid) { … }`, sees it work on `lr-input`, and ships a stylesheet that
- * quietly does nothing on `lr-checkbox`.
+ * These functions exist standalone because not every form-associated control uses the
+ * `FormAssociated` mixin — some drive `ElementInternals` directly or through
+ * `FormControlController`, because they own a checked, aggregate or submitter lifecycle the mixin's
+ * value adapters do not model. Without one shared helper the
+ * validity states would be reachable on some controls and silently absent on others, which is
+ * worse than absent everywhere: a consumer writes `lr-thing:state(user-invalid) { … }`, sees it
+ * work on `lr-input`, and ships a stylesheet that quietly does nothing on `lr-checkbox`.
  */
 
 /**

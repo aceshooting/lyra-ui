@@ -243,7 +243,7 @@ export function* readGltfPolicy(bytes: Uint8Array<ArrayBuffer>, format: 'gltf' |
     if (material['occlusionTexture'] !== undefined) yield* textureInfo(material['occlusionTexture'], ['strength']);
     if (material['emissiveTexture'] !== undefined) yield* textureInfo(material['emissiveTexture']);
     if (material['emissiveFactor'] !== undefined) vector(material['emissiveFactor'], 3);
-    if (material['alphaMode'] !== undefined) check(['OPAQUE', 'MASK', 'BLEND'].includes(String(material['alphaMode'])));
+    if (material['alphaMode'] !== undefined) check(typeof material['alphaMode'] === 'string' && ['OPAQUE', 'MASK', 'BLEND'].includes(material['alphaMode']));
     if (material['alphaCutoff'] !== undefined) number(material['alphaCutoff']);
     if (material['doubleSided'] !== undefined) check(typeof material['doubleSided'] === 'boolean');
     return material;

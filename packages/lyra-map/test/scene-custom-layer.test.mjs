@@ -275,3 +275,79 @@ test('host state callbacks that throw stay isolated', async () => {
   assert.equal(layers.size, 1);
   handle.dispose(); item.handle.dispose();
 });
+
+test('a missing before anchor waits without per-frame remounts and installs once the anchor exists', async () => {
+  const item = fixture({ layer: { before: 'labels' } });
+  await flush();
+  assert.equal(item.calls.prepare, 1); assert.equal(item.layers.size, 0);
+  for (let index = 0; index < 3; index++) { item.fire('render'); await flush(); }
+  assert.equal(item.calls.prepare, 1, 'an absent anchor does not re-prepare on every frame');
+  item.map.addLayer({ id: 'labels', type: 'background', onAdd() {} });
+  item.fire('render'); await flush();
+  assert.ok([...item.layers.values()].some(value => value.layer.type === 'custom'));
+  item.handle.dispose();
+});
+
+test('a native removal outside the layer retires picking and items', async () => {
+  const item = fixture({ instance: { pick: async () => ({ id: 'beam' }), items: () => [{ id: 'beam', label: 'Beam', position: { lngLat: [6, 49] } }] } });
+  await flush(); item.render(); await flush();
+  assert.deepEqual(await item.handle.pick([1, 2]), { id: 'beam' });
+  item.map.removeLayer(item.native().id);
+  assert.equal(item.instances[0].disposed, 1);
+  assert.equal(await item.handle.pick([1, 2]), null); assert.deepEqual(item.handle.items(), []);
+  item.handle.dispose();
+});
+
+test('a hidden layer answers no pick', async () => {
+  const item = fixture({ instance: { pick: async () => ({ id: 'beam' }) } });
+  await flush(); item.render(); await flush();
+  item.handle.setVisible(false);
+  assert.equal(await item.handle.pick([1, 2]), null);
+  item.handle.setVisible(true);
+  assert.deepEqual(await item.handle.pick([1, 2]), { id: 'beam' });
+  item.handle.dispose();
+});
+
+test('a style load during context loss still remounts after restoration', async () => {
+  const item = fixture();
+  await flush(); item.render(); await flush();
+  item.handle.invalidateStyle();
+  item.loseContext(true); item.canvas('webglcontextlost');
+  item.fire('style.load'); await flush();
+  item.loseContext(false); item.canvas('webglcontextrestored'); await flush();
+  item.render(); await flush();
+  assert.equal(item.instances.length, 2); assert.equal(item.states.at(-1), 'ready');
+  item.handle.dispose();
+});
+
+test('a zero-size canvas skips frames without retiring the layer', async () => {
+  const item = fixture();
+  await flush(); item.render(); await flush();
+  const canvas = item.map.getCanvas();
+  canvas.width = 0; canvas.height = 0;
+  item.render(); await flush();
+  assert.equal(item.instances[0].disposed, 0); assert.equal(item.states.at(-1), 'ready'); assert.equal(item.layers.size, 1);
+  canvas.width = 800; canvas.height = 600;
+  item.render(); await flush();
+  assert.equal(item.instances.length, 1); assert.equal(item.instances[0].frames.length, 2);
+  item.handle.dispose();
+});
+
+test('a canvas clamped below the requested pixel ratio reports its CSS size and effective ratio', async () => {
+  const item = fixture();
+  Object.assign(item.map.getCanvas(), { width: 600, height: 450, clientWidth: 400, clientHeight: 300 });
+  await flush(); item.render(); await flush();
+  const [frame] = item.instances[0].frames;
+  assert.equal(frame.width, 400); assert.equal(frame.height, 300); assert.equal(frame.pixelRatio, 1.5);
+  item.handle.dispose();
+});
+
+test('a native subscription failure during construction releases earlier listeners', () => {
+  const item = fixture(); item.handle.dispose();
+  const registered = new Set(); let count = 0;
+  const map = { ...item.map,
+    on(name, listener) { if (++count === 3) throw new Error('native'); registered.add(listener); },
+    off(_name, listener) { registered.delete(listener); } };
+  assert.throws(() => createSceneLayer(map, { id: 'x', label: 'x', create() {} }, { signal: new AbortController().signal }));
+  assert.equal(registered.size, 0); assert.equal(item.canvasEvents.size, 0);
+});

@@ -343,9 +343,9 @@ const baseTokens = css`
        library at once without touching a component. */
     --lr-color-mix-hover: var(--lr-theme-color-mix-hover, 12%);
     --lr-color-mix-active: var(--lr-theme-color-mix-active, 22%);
-    /* What each state mixes TOWARD. Following the text colour makes the direction automatic: on a
-       light surface the text is dark, so a hover darkens; on a dark surface it is light, so the
-       same declaration lightens. That is the property filter: brightness() never had. */
+    /* What each state mixes TOWARD: a mid-grey partner by default, in both modes, so the same
+       declaration darkens a light surface and lightens a dark one -- the property
+       filter: brightness() never had. A theme can point it at its own colour instead. */
     --lr-color-mix-partner: var(--lr-theme-color-mix-partner, #737373);
 
     --lr-hover-brightness: var(--lr-theme-hover-brightness, 1.08);
@@ -547,6 +547,7 @@ const auxTokens = css`
 const forcedColorTokens = css`
       --lr-color-surface: Canvas;
       --lr-color-surface-raised: Canvas;
+      --lr-color-surface-overlay: Canvas;
       --lr-color-surface-container-lowest: Canvas;
       --lr-color-surface-container-low: Canvas;
       --lr-color-surface-container: Canvas;

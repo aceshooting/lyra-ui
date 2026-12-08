@@ -44,6 +44,9 @@ const GLOBAL_ATTRIBUTE_EXEMPTIONS = new Set([
   'itemref',
   'itemscope',
   'itemtype',
+  'autocorrect',
+  'writingsuggestions',
+  'virtualkeyboardpolicy',
 ]);
 
 /**
@@ -124,6 +127,8 @@ function closestObservedAttribute(
   let best: string | undefined;
   let bestDistance = SUGGESTION_MAX_DISTANCE + 1;
   for (const candidate of observed) {
+    // The length difference bounds the distance from below, so a far-off candidate is skipped.
+    if (Math.abs(name.length - candidate.length) >= bestDistance) continue;
     const distance = levenshteinDistance(name, candidate);
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -255,8 +260,12 @@ const GLASS_SHARE = '--lr-theme-surface-glass-dark-share';
 function checkGlassShare(doc: Document): void {
   if (glassShareChecked.has(doc) || !doc.documentElement || !doc.defaultView) return;
   glassShareChecked.add(doc);
-  const value = doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(GLASS_SHARE).trim();
-  if (value && !CSS.supports('color', `color-mix(in srgb, red clamp(0%, ${value}, 100%), blue)`)) {
+  const view = doc.defaultView as Window & typeof globalThis;
+  const value = view.getComputedStyle(doc.documentElement).getPropertyValue(GLASS_SHARE).trim();
+  // The document's own realm answers; a realm without CSS.supports() cannot judge the value.
+  const css = view.CSS;
+  if (typeof css?.supports !== 'function') return;
+  if (value && !css.supports('color', `color-mix(in srgb, red clamp(0%, ${value}, 100%), blue)`)) {
     devWarnOnce(
       'lyra-style:glass-dark-share',
       `${GLASS_SHARE}: ${value} is not a percentage, so dark Glass chrome loses its fill; use a percentage such as 10% (the default).`

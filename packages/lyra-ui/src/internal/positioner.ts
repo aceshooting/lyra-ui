@@ -15,6 +15,7 @@ import {
   type Placement,
   type SideObject,
 } from '@floating-ui/dom';
+import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
   findFixedContainingBlockAncestor,
@@ -547,6 +548,8 @@ interface PlacementEscapeHooks {
    *  popup and that pass's middleware data. Returning true rolls this pass back and runs the
    *  update once more. */
   afterResolve(offsetParent: Element | Window, data: MiddlewareData): boolean;
+  /** Once per committed pass, after any rolled-back reruns, with the data that pass commits. */
+  commitResolved?(data: MiddlewareData): void;
 }
 
 /** Consecutive roll-back-and-rerun passes one run may take before it commits regardless. */
@@ -895,6 +898,11 @@ function placeImpl(
             }
           }
           escapeReruns = 0;
+          try {
+            hooks?.commitResolved?.(middlewareData);
+          } catch {
+            // Like afterResolve: an unavailable optional style write never blocks placement.
+          }
           if (hoverBridge) {
             const anchorRect = validatedClientRect(
               anchor.getBoundingClientRect(),
@@ -1002,14 +1010,6 @@ function placeImpl(
   return session;
 }
 
-function isElementNode(value: unknown): value is Element {
-  return value !== null && typeof value === 'object' && (value as Node).nodeType === 1;
-}
-
-function isHtmlElement(value: unknown): value is HTMLElement {
-  return isElementNode(value) && 'style' in value;
-}
-
 function isWindowLike(value: Element | Window): value is Window {
   return !isElementNode(value);
 }
@@ -1106,8 +1106,13 @@ export function placeAnchoredSurfaceSession(
         },
       },
     ],
-    afterResolve(offsetParent, data) {
+    // Reference visibility follows the committed pass only: a rolled-back pre-escape pass measured
+    // clipping ancestors the escape is about to leave, and a final pass past the rerun cap skips
+    // afterResolve entirely.
+    commitResolved(data) {
       applyReferenceHidden(popup, data.hide?.referenceHidden === true);
+    },
+    afterResolve(offsetParent) {
       if (!fixed) {
         return compensateAncestorZoom(popup, isWindowLike(offsetParent) ? null : offsetParent);
       }

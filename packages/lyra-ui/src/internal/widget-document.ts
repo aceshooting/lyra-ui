@@ -119,19 +119,25 @@ function snapshotDocumentPropValue(value: unknown): unknown {
   });
 }
 
+/** Writes one prop as own data: a JSON-parsed `__proto__` key must never re-parent the record. */
+function defineProp(output: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(output, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
 function snapshotDocumentProps(
   input: object
 ): Readonly<Record<string, unknown>> | typeof DOCUMENT_INVALID {
   const output: Record<string, unknown> = {};
-  let admitted = 0;
+  let visited = 0;
   try {
     for (const key in input) {
+      // Inherited enumerable keys count against the same budget as own ones.
+      if (visited >= WIDGET_MAX_PROPS_PER_NODE) break;
+      visited += 1;
       if (!Object.hasOwn(input, key)) continue;
-      if (admitted >= WIDGET_MAX_PROPS_PER_NODE) break;
       const value = snapshotDocumentPropValue(Reflect.get(input, key));
       if (value === DOCUMENT_INVALID) return DOCUMENT_INVALID;
-      admitted += 1;
-      output[key] = value;
+      defineProp(output, key, value);
     }
   } catch {
     return DOCUMENT_INVALID;
@@ -457,7 +463,7 @@ function snapshotProps(
     }
     visited++;
     if (!Object.hasOwn(input, key)) continue;
-    out[key] = snapshotBindingValue((input as Record<string, unknown>)[key]);
+    defineProp(out, key, snapshotBindingValue((input as Record<string, unknown>)[key]));
   }
   return out;
 }
@@ -576,7 +582,7 @@ function filterRowColProps(
   const out: Record<string, unknown> = {};
   if (!props) return out;
   for (const [key, allowed] of Object.entries(ROW_COL_PROP_ENUMS)) {
-    const value = props[key];
+    const value = Object.hasOwn(props, key) ? props[key] : undefined;
     if (typeof value === 'string' && allowed.includes(value)) out[key] = value;
   }
   return out;
@@ -596,7 +602,7 @@ function filterMappedProps(
   const allowlist = def.props ?? {};
   if (props) {
     for (const [key, rawValue] of Object.entries(props)) {
-      const expectedType = allowlist[key];
+      const expectedType = Object.hasOwn(allowlist, key) ? allowlist[key] : undefined;
       const { value, path } = resolveValue(rawValue, ctx);
       if (expectedType === undefined || typeof value !== expectedType) {
         warnOnce(
@@ -615,7 +621,7 @@ function filterMappedProps(
               `string prop "${key}" on type "${type}"`
             )
           : value;
-      if (path)
+      if (path !== undefined)
         bindings.push({ prop: key, path, event: def.bindings?.[key]?.event });
     }
   }
@@ -664,7 +670,10 @@ function resolveNode(
     props = filterRowColProps(node.props);
   } else if (node.type === 'text') {
     kind = 'builtin-text';
-    const resolved = resolveValue(node.props?.['value'], ctx);
+    const resolved = resolveValue(
+      node.props && Object.hasOwn(node.props, 'value') ? node.props['value'] : undefined,
+      ctx,
+    );
     props =
       typeof resolved.value === 'string' || typeof resolved.value === 'number'
         ? {
@@ -676,7 +685,8 @@ function resolveNode(
             ),
           }
         : {};
-    if (resolved.path) {
+    // An empty pointer (`$bind: ''`) binds the whole state: still a binding, still needs an id.
+    if (resolved.path !== undefined) {
       if (!authoredId) {
         warnOnce(
           ctx,

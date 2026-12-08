@@ -14,6 +14,8 @@ type FocusFallback = HTMLElement | null | undefined;
  */
 export class ControlFocusRepairController implements ReactiveController {
   private focused?: HTMLElement;
+  /** Read before render: a button the render removes has no parent afterwards. */
+  private focusedParent?: ParentNode | null;
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
@@ -25,14 +27,18 @@ export class ControlFocusRepairController implements ReactiveController {
   hostUpdate(): void {
     const active = shadowFocusTarget(this.host);
     this.focused = isHtmlElement(active) && active.localName === 'button' ? active : undefined;
+    // `parentNode`, not `parentElement`: a top-level shadow child's parent is the shadow root.
+    this.focusedParent = this.focused?.parentNode;
   }
 
   hostUpdated(): void {
     const control = this.focused;
+    const parent = this.focusedParent;
     this.focused = undefined;
+    this.focusedParent = undefined;
     if (!control) return;
-    const siblings = control.isConnected && control.parentElement
-      ? control.parentElement.querySelectorAll<HTMLElement>(':scope > button')
+    const siblings = parent
+      ? [...parent.children].filter((child): child is HTMLElement => child.localName === 'button' && isHtmlElement(child))
       : [];
     repairUnavailableControlFocus(control, [...siblings, ...this.extra(control)]);
   }

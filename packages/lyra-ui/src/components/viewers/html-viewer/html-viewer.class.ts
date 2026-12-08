@@ -69,7 +69,8 @@ class LyraHtmlViewerBase extends LyraElement<LyraHtmlViewerEventMap> {}
  * @csspart body - The wrapper around the fetched-state content.
  * @csspart html - The sanitized HTML document, once loaded.
  * @csspart spinner - The visible tokenized loading treatment and ordinary text label.
- * @csspart error - The error region.
+ * @csspart error - Visible ordinary error text; transitions announce through the shared
+ *   document-level assertive region.
  * @cssprop [--lr-html-viewer-max-height=none] - Maximum block size of `[part="body"]` before it
  *   scrolls internally. The `maxHeight` property sets this token inline on `[part="base"]`.
  * @status stable
@@ -122,14 +123,10 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     },
   });
   private readonly announcements = new ViewerAnnouncementController(this);
-  private readonly scrollRegions = trackScrollRegions(this, () => {
-    const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
-  });
+  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -141,6 +138,17 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Registered on first connection; the controller follows later disconnects and reconnects. The
+    // body scrolls vertically; the sanitized document scrolls wide content inline, so it gains its
+    // own tab stop while it overflows, its document role and name staying Lit-owned.
+    this.scrollRegions ??= trackScrollRegions(this, () => {
+      const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+      const content = this.renderRoot.querySelector<HTMLElement>('[part="html"]');
+      return [
+        body ? { el: body, name: this.localize('scrollerLabel') } : null,
+        content ? { el: content, role: false } : null,
+      ];
+    });
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });

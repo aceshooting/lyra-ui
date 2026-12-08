@@ -21,3 +21,17 @@ describe('aria-reflection: stale idref retargeting (aria-controls)', () => {
     expect(target.ariaControlsElements ?? []).to.deep.equal([]);
   });
 });
+
+describe('aria-reflection: clearing aria-controls', () => {
+  it('clears with null so the internal control never carries an empty aria-controls attribute', async function () {
+    if (!('ariaControlsElements' in HTMLElement.prototype)) this.skip();
+    const root = await fixture<HTMLElement>(html`<div><button></button><span id="controlled-one"></span></div>`);
+    const target = root.querySelector<Reflected>('button')!;
+    syncAriaControlsElements(root, target, null);
+    const neverSet = target.hasAttribute('aria-controls');
+    syncAriaControlsElements(root, target, 'controlled-one');
+    const reflected = (target.ariaControlsElements ?? []).map((element) => element.id);
+    syncAriaControlsElements(root, target, 'controlled-missing');
+    expect([neverSet, reflected, target.hasAttribute('aria-controls')]).to.deep.equal([false, ['controlled-one'], false]);
+  });
+});

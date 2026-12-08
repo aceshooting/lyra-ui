@@ -1,5 +1,7 @@
 import type { JsonValue, LyraGenCatalogReference, LyraGenDiagnostic, LyraGenNode, LyraGenSourceRange, LyraGenView } from './types.js';
 
+const JSON_NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+const PARTIAL_JSON_NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][+-]?[0-9]*)?/y;
 export interface MarkupLimits {
   readonly maxBytes: number;
   readonly maxLength: number;
@@ -189,16 +191,19 @@ class Scanner {
     }
     for (const [literal, value] of [['true', true], ['false', false], ['null', null]] as const) {
       if (this.source.startsWith(literal, this.position)) { this.position += literal.length; return value; }
-      if (literal.startsWith(this.source.slice(this.position)) && this.source.length - this.position < literal.length) this.error('unfinished-json', start, true);
+      if (this.source.length - this.position < literal.length && literal.startsWith(this.source.slice(this.position))) this.error('unfinished-json', start, true);
     }
-    const match = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(this.source.slice(this.position));
+    // Sticky matches read in place: slicing the rest of the source per number is quadratic.
+    JSON_NUMBER.lastIndex = this.position;
+    const match = JSON_NUMBER.exec(this.source);
     if (!match) {
       if (this.source.slice(start) === '-') this.error('unfinished-json-number', start, true);
       this.error('invalid-json', start, this.position === this.source.length);
     }
     this.position += match[0].length;
-    const remainingNumber = this.source.slice(start);
-    if (this.position < this.source.length && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][+-]?[0-9]*)?$/.test(remainingNumber)) {
+    // A number prefix running to the end of a truncated source may still be growing.
+    PARTIAL_JSON_NUMBER.lastIndex = start;
+    if (this.position < this.source.length && PARTIAL_JSON_NUMBER.exec(this.source) !== null && PARTIAL_JSON_NUMBER.lastIndex === this.source.length) {
       this.error('unfinished-json-number', start, true);
     }
     const number = Number(match[0]);

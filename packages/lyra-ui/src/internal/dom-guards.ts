@@ -2,19 +2,23 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES = 10_000;
 
+/**
+ * The `Element` interface object for a brand probe: the candidate's own realm, else this one. Web-IDL
+ * members brand-check their receiver's internal slots across realms, so either works.
+ */
+function elementInterfaceFor(candidate: Element): typeof Element | undefined {
+  return candidate.ownerDocument?.defaultView?.Element ??
+    (typeof Element === 'undefined' ? undefined : Element);
+}
+
+/** The element brand plus its namespace, read through the native getter so an own property
+ * shadowing `namespaceURI` cannot pass an element off as another namespace's. */
 function hasElementBrand(value: unknown, namespace: string): value is Element {
-  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
+  if (!isElementNode(value)) return false;
   try {
-    const candidate = value as Element;
-    if (candidate.nodeType !== 1 || candidate.namespaceURI !== namespace) return false;
-    const ElementConstructor = candidate.ownerDocument?.defaultView?.Element ??
-      (typeof Element === 'undefined' ? undefined : Element);
-    if (!ElementConstructor) return false;
-    // Web-IDL methods brand-check their receiver's internal Element slots across realms. Unlike an
-    // `instanceof ownerDocument.defaultView.Element` check, this remains true after adoption:
-    // adoption changes `ownerDocument` but intentionally does not rewrite the node's prototype.
-    ElementConstructor.prototype.getAttribute.call(candidate, 'data-lyra-brand-probe');
-    return true;
+    const ElementConstructor = elementInterfaceFor(value)!;
+    const getter = Object.getOwnPropertyDescriptor(ElementConstructor.prototype, 'namespaceURI')?.get;
+    return (getter ? getter.call(value) : value.namespaceURI) === namespace;
   } catch {
     return false;
   }
@@ -90,9 +94,10 @@ export function isElementNode(value: unknown): value is Element {
   try {
     const candidate = value as Element;
     if (candidate.nodeType !== 1) return false;
-    const ElementConstructor = candidate.ownerDocument?.defaultView?.Element ??
-      (typeof Element === 'undefined' ? undefined : Element);
+    const ElementConstructor = elementInterfaceFor(candidate);
     if (!ElementConstructor) return false;
+    // Unlike an `instanceof ownerDocument.defaultView.Element` check, this remains true after
+    // adoption: adoption changes `ownerDocument` but does not rewrite the node's prototype.
     ElementConstructor.prototype.getAttribute.call(candidate, 'data-lyra-brand-probe');
     return true;
   } catch {
@@ -100,17 +105,19 @@ export function isElementNode(value: unknown): value is Element {
   }
 }
 
-/** Realm-neutral ShadowRoot check: a DocumentFragment-branded node whose `host` is an element. */
+/** Realm-neutral ShadowRoot check: the native `ShadowRoot` `host` getter brand-checks the node, so
+ * a plain fragment carrying an expando `host` fails closed. */
 export function isShadowRoot(value: unknown): value is ShadowRoot {
   if (typeof value !== 'object' || value === null) return false;
   try {
     const candidate = value as ShadowRoot;
     if (candidate.nodeType !== 11) return false;
-    const FragmentConstructor = candidate.ownerDocument?.defaultView?.DocumentFragment ??
-      (typeof DocumentFragment === 'undefined' ? undefined : DocumentFragment);
-    if (!FragmentConstructor) return false;
-    FragmentConstructor.prototype.getElementById.call(candidate, '');
-    return isElementNode(candidate.host);
+    const ShadowRootConstructor = candidate.ownerDocument?.defaultView?.ShadowRoot ??
+      (typeof ShadowRoot === 'undefined' ? undefined : ShadowRoot);
+    const host = ShadowRootConstructor &&
+      Object.getOwnPropertyDescriptor(ShadowRootConstructor.prototype, 'host')?.get;
+    if (!host) return false;
+    return isElementNode(host.call(candidate));
   } catch {
     return false;
   }
@@ -193,9 +200,9 @@ export function someNode(
   return false;
 }
 
-/** True when `element` or a light-DOM descendant is a `<slot>`. */
+/** True when `element` or a light-DOM descendant is a `<slot>`; see {@link nodeContainsSlot}. */
 export function containsSlot(element: Element): boolean {
-  return someNode(element, (node) => isElementNode(node) && node.localName === 'slot');
+  return nodeContainsSlot(element);
 }
 
 /** True when `node` is a `<slot>` or an element whose light-DOM subtree contains one. */

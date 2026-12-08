@@ -10,7 +10,7 @@ import { snapshotVisualState } from '../core/visual-state.js';
 import { acquireXrPreparation, releaseXrPreparation, type XrPreparationLease } from '../xr/coordinator.js';
 import { xrDocumentScope } from '../xr/document-scope.js';
 import { observeXrRelease } from '../xr/release-observer.js';
-import { Lyra3dXrError, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
+import { Lyra3dXrError, xrStateCallback, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
 import { captureViewportXrPreparation, getViewportXrLifetimeStamp, getViewportXrResources, handoffViewportXr,
   isViewportXrPreparationCurrent, releaseViewportXrPreparation, type ViewportXrLifetimeStamp, type ViewportXrPreparation } from '../core/viewport-xr.js';
 import type { PointsXrDrawGate, PointsXrEntryCell } from './xr.js';
@@ -57,11 +57,7 @@ function clearPreparationCell(cell: PreparationCell, reason = cell.failure): voi
   try { labels?.dispose(); } catch (error) { reportApplicationError(error); }
 }
 function snapshotXrOptions(options: Lyra3dXrOptions | undefined): Lyra3dXrOptions | undefined {
-  if (options === undefined) return undefined;
-  if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Invalid XR presentation options');
-  const descriptor = Object.getOwnPropertyDescriptor(options, 'onStateChange');
-  if (descriptor && (!Object.hasOwn(descriptor, 'value') || (descriptor.value !== undefined && typeof descriptor.value !== 'function'))) throw new TypeError('Invalid XR presentation options');
-  return { onStateChange: descriptor?.value as Lyra3dXrOptions['onStateChange'] };
+  return options === undefined ? undefined : { onStateChange: xrStateCallback(options) };
 }
 function preparationValidator(cell: PreparationCell): () => Lyra3dXrErrorCode | null {
   return () => cell.validate ? cell.validate() : cell.failure;

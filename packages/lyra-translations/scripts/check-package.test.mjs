@@ -30,7 +30,7 @@ const validDist = () => ({
  * `edit` mutates clones of the manifests and the README text; `dist` is the assembled tree
  * (`null` means the package has not been assembled).
  */
-function check(context, { edit = () => {}, dist = null, locales = { fr: { import: `${TRANSLATIONS}/fr.js` } } } = {}) {
+function check(context, { edit = () => {}, dist = null, uiCatalogs = false, locales = { fr: { import: `${TRANSLATIONS}/fr.js` } } } = {}) {
   const repository = mkdtempSync(join(tmpdir(), 'lyra-translations-contract-'));
   context.after(() => rmSync(repository, { recursive: true, force: true }));
   const manifest = structuredClone(realManifest);
@@ -56,6 +56,7 @@ function check(context, { edit = () => {}, dist = null, locales = { fr: { import
   write(join(repository, 'package.json'), state.root);
   if (state.locales) write(join(repository, 'packages/lyra-ui/locales.json'), state.locales);
   for (const [file, content] of Object.entries(state.dist ?? {})) write(join(own, 'dist', file), content);
+  if (uiCatalogs) write(join(repository, 'packages/lyra-ui/dist/translations/fr.js'), 'export {};\n');
   return spawnSync(process.execPath, [script], { encoding: 'utf8' });
 }
 
@@ -69,6 +70,12 @@ test('an assembled catalog tree that follows the contract passes', context => {
   const result = check(context, { dist: validDist() });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'lyra-translations package contract passed.\n');
+});
+
+test('refuses a built lyra-ui whose catalogs were never assembled', context => {
+  const result = check(context, { uiCatalogs: true });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not assembled; run `pnpm --filter @aceshooting\/lyra-translations assemble`/u);
 });
 
 // Each edit breaks exactly one rule; the failure must name the offending value or rule.

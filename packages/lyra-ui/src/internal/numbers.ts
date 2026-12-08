@@ -66,7 +66,9 @@ export function finiteInteger(
 
 /** Returns a finite, non-negative integer suitable for a count or index. */
 export function finiteCount(value: number, fallback = 0, max = Number.MAX_SAFE_INTEGER): number {
-  return finiteInteger(value, Math.max(0, fallback), 0, max);
+  // A NaN, negative or unsafe ceiling never widens the result past the safe non-negative range.
+  const upper = Number.isNaN(max) ? Number.MAX_SAFE_INTEGER : Math.min(Math.max(0, max), Number.MAX_SAFE_INTEGER);
+  return finiteInteger(value, Math.max(0, fallback), 0, upper);
 }
 
 /** Returns a positive integer input or the caller's configured fallback. */
@@ -83,7 +85,9 @@ export function finiteDuration(
   min = 0,
   max = MAX_TIMEOUT_MS,
 ): number {
-  return finiteRange(value, fallback, min, Math.min(max, MAX_TIMEOUT_MS));
+  // Both bounds stay at or below the ceiling, so neither a NaN maximum nor an inverted pair lifts it.
+  const upper = Number.isNaN(max) ? MAX_TIMEOUT_MS : Math.min(max, MAX_TIMEOUT_MS);
+  return finiteRange(value, fallback, Math.min(min, MAX_TIMEOUT_MS), upper);
 }
 
 /**
@@ -153,17 +157,17 @@ export function finiteMidpoint(start: number, end: number): number {
   return finiteInterpolate(start, end, 0.5);
 }
 
-/** Finds the numeric extent in one pass, returning `null` for an empty input. */
+/** Finds the numeric extent in one pass, skipping `NaN` wherever it sits; `null` when nothing remains. */
 export function minMax(values: readonly number[]): [number, number] | null {
-  if (values.length === 0) return null;
-  let lo = values[0]!;
-  let hi = values[0]!;
-  for (let i = 1; i < values.length; i++) {
+  let lo = Number.NaN;
+  let hi = Number.NaN;
+  for (let i = 0; i < values.length; i++) {
     const value = values[i]!;
-    if (value < lo) lo = value;
-    if (value > hi) hi = value;
+    if (Number.isNaN(value)) continue;
+    if (!(value >= lo)) lo = value;
+    if (!(value <= hi)) hi = value;
   }
-  return [lo, hi];
+  return Number.isNaN(lo) ? null : [lo, hi];
 }
 
 export interface PointExtent {
@@ -173,7 +177,8 @@ export interface PointExtent {
   maxY: number;
 }
 
-/** Scans point coordinates without allocating mapped arrays; returns `null` for an empty input. */
+/** Scans point coordinates without allocating mapped arrays, skipping a point with a `NaN`
+ * coordinate wherever it sits; returns `null` when no point remains. */
 export function extent<T>(
   points: Iterable<T>,
   x: (point: T) => number,
@@ -187,6 +192,7 @@ export function extent<T>(
   for (const point of points) {
     const px = x(point);
     const py = y(point);
+    if (Number.isNaN(px) || Number.isNaN(py)) continue;
     if (!hasPoint) {
       minX = maxX = px;
       minY = maxY = py;

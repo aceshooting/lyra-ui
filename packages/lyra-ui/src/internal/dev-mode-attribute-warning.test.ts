@@ -263,6 +263,14 @@ describe('warnUnknownAttributes', () => {
     expect(messages.some((message) => message?.includes('kown-attr'))).to.equal(true);
     expect(messages.some((message) => message?.includes('_foo'))).to.equal(true);
   });
+
+  it('stays silent for the HTML global attributes every element accepts', () => {
+    withDevMode();
+    const host = document.createElement('lr-fake-tag');
+    for (const name of ['autocorrect', 'writingsuggestions', 'virtualkeyboardpolicy']) host.setAttribute(name, '');
+    warnUnknownAttributes(host, ['known-attr']);
+    expect(warnStub.calls).to.have.length(0);
+  });
 });
 
 describe('warnDeprecatedUsage', () => {

@@ -88,6 +88,65 @@ describe('observeTextSelection', () => {
     }
   });
 
+  it('notifies every observer sharing a content root, and keeps the rest after one unsubscribes', async () => {
+    const page = await fixture<HTMLDivElement>(html`<div><span>Shared</span></div>`);
+    const content = page.firstElementChild!;
+    const selection = window.getSelection()!;
+    const reports: string[] = [];
+    const releaseFirst = observeTextSelection(page, content, (_range, text) => reports.push(`first:${text}`));
+    const releaseSecond = observeTextSelection(page, content, (_range, text) => reports.push(`second:${text}`));
+    try {
+      selection.removeAllRanges();
+      selection.addRange(contentRange(content));
+      document.dispatchEvent(new Event('selectionchange'));
+      await frames();
+      expect(reports.sort()).to.deep.equal(['first:Shared', 'second:Shared']);
+      releaseFirst();
+      reports.length = 0;
+      const shorter = contentRange(content);
+      shorter.setEnd(content.firstChild!, 3);
+      selection.removeAllRanges();
+      selection.addRange(shorter);
+      document.dispatchEvent(new Event('selectionchange'));
+      await frames();
+      expect(reports).to.deep.equal(['second:Sha']);
+    } finally {
+      releaseFirst();
+      releaseSecond();
+      selection.removeAllRanges();
+    }
+  });
+
+  it('routes a composed selection through the shadow root the content moved into after binding', async () => {
+    const page = await fixture<HTMLDivElement>(html`<div></div>`);
+    const content = document.createElement('p');
+    content.textContent = 'moved text';
+    page.append(content);
+    const reports: string[] = [];
+    const release = observeTextSelection(page, content, (_range, text) => reports.push(text));
+    const later = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = later.attachShadow({ mode: 'open' });
+    root.append(content);
+    const seen: number[] = [];
+    const restore = stubProperty(window, 'getSelection', () => ({
+      ...legacySelection(null),
+      getComposedRanges: (options: { shadowRoots: ShadowRoot[] }) => {
+        seen.push(options.shadowRoots.length);
+        if (!options.shadowRoots.includes(root)) return [];
+        const range = contentRange(content);
+        return [new StaticRange({ startContainer: range.startContainer, startOffset: range.startOffset, endContainer: range.endContainer, endOffset: range.endOffset })];
+      },
+    }));
+    try {
+      document.dispatchEvent(new Event('selectionchange'));
+      await frames();
+      expect(reports).to.deep.equal(['moved text']);
+    } finally {
+      release();
+      restore();
+    }
+  });
+
   it('reports synchronously from mouseup only when opted in, sharing the range de-duplication', async () => {
     const page = await fixture<HTMLDivElement>(html`<div><span>Opted in</span><span>Default</span></div>`);
     const [optedIn, plain] = [...page.children] as HTMLElement[];

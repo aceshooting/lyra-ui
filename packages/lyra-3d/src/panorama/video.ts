@@ -21,8 +21,10 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
     if (animation !== undefined || !eligible()) return;
     const token = generation;
     animation = view?.requestAnimationFrame(() => {
-      if (token !== generation || !eligible()) return;
+      if (token !== generation) return;
+      // A delivered request is spent even when ineligible, so a later start can schedule again.
       animation = undefined;
+      if (!eligible()) return;
       if (video.currentTime !== lastTime) { lastTime = video.currentTime; update(); }
       if (token === generation) fallback();
     });
@@ -33,8 +35,10 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
     if (pending !== undefined) return;
     const token = generation;
     pending = video.requestVideoFrameCallback(() => {
-      if (token !== generation || !eligible()) return;
-      pending = undefined; generation++; cancelFallback(); lastTime = video.currentTime;
+      if (token !== generation) return;
+      pending = undefined;
+      if (!eligible()) { cancelFallback(); return; }
+      generation++; cancelFallback(); lastTime = video.currentTime;
       const resumed = generation; update(); if (resumed === generation) schedule();
     });
     // Some media pipelines expose frame callbacks without delivering them. Keep one request

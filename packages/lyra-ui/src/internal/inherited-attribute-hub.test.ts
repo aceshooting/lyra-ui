@@ -183,3 +183,35 @@ it('retains a replacement hub created while the old hub drains its final subscri
     expect(joined).to.equal(1);
   } finally { a(); b?.(); c?.(); d?.(); }
 });
+
+it('delivers to every subscriber when one throws, and still reconfigures on release', () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  let observes = 0;
+  class CountingObserver extends MutationObserver {
+    override observe(target: Node, options?: MutationObserverInit): void {
+      observes += 1;
+      super.observe(target, options);
+    }
+  }
+  const seen: string[] = [];
+  const releaseThrowing = subscribeInheritedAttributes(root, CountingObserver, {
+    attributes: ['lang'],
+    changed: () => { throw new Error('subscriber failed'); },
+  });
+  const releaseOther = subscribeInheritedAttributes(root, CountingObserver, {
+    attributes: ['lang', 'dir'],
+    changed: (records) => seen.push(...records.map((record) => record.attributeName ?? '')),
+  });
+  try {
+    root.setAttribute('lang', 'fr');
+    expect(() => releaseOther!.flush()).to.throw('subscriber failed');
+    expect(seen).to.deep.equal(['lang']);
+    root.setAttribute('lang', 'de');
+    const before = observes;
+    expect(() => releaseOther!()).to.throw('subscriber failed');
+    expect(observes - before, 'dropping dir reconfigured the observer').to.equal(1);
+  } finally {
+    releaseThrowing!();
+    root.remove();
+  }
+});

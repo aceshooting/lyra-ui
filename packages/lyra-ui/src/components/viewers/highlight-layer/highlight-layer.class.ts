@@ -7,12 +7,11 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraHighlightTone, HighlightActivateDetail } from '../../../internal/document-anchors.js';
 import { styles } from './highlight-layer.styles.js';
 import { maxPairedAnimationEndMs } from './highlight-layer-timing.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
-import { shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { highlightHitAreasOverlap } from '../../../internal/region-hit-targets.js';
@@ -161,7 +160,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   @state() private focusedId: string | null = null;
   @state() private flashingId: string | null = null;
   /** The latest observed box; a resize re-measures the overlap of minimum hit areas. */
-  @state() private boxSize?: DOMRectReadOnly;
+  private boxSize?: DOMRectReadOnly;
   private actionList = false;
   private sizeObserver?: ResizeObserver;
   private flashTimer?: number;
@@ -174,7 +173,11 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     const Observer = this.ownerDocument.defaultView?.ResizeObserver;
     this.sizeObserver = Observer
       ? new Observer((entries) => {
-          this.boxSize = entries.at(-1)?.contentRect ?? this.boxSize;
+          const old = this.boxSize;
+          this.boxSize = entries.at(-1)?.contentRect ?? old;
+          // Only an interactive layer with two or more items can switch to the action list, so
+          // only then is a resize worth an update; the box is kept current either way.
+          if (!this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', old);
         })
       : undefined;
     this.sizeObserver?.observe(this);
@@ -187,9 +190,11 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       const positionOf = (items: readonly HighlightLayerItem[] | undefined, id: string | null): number =>
         items?.findIndex((item) => item.id === id) ?? -1;
       const previousItems = changed.get('items') as readonly HighlightLayerItem[] | undefined;
-      if (this.focusedId !== null && positionOf(this.items, this.focusedId) < 0) {
+      const focusedIndex = positionOf(this.items, this.focusedId);
+      // An item kept without a valid rectangle renders no target, so its focus rehomes too.
+      if (this.focusedId !== null && (focusedIndex < 0 || this.items[focusedIndex]!.rects.length === 0)) {
         const previousIndex = positionOf(previousItems, this.focusedId);
-        const renderedIndexes = this.itemIndexesWithRects(this.items.map((item) => item.rects));
+        const renderedIndexes = this.itemIndexesWithRects(this.items);
         const nextIndex = renderedIndexes.reduce<number | null>((nearest, index) => {
           if (nearest === null) return index;
           return Math.abs(index - previousIndex) < Math.abs(nearest - previousIndex) ? index : nearest;
@@ -201,7 +206,11 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       if (changed.get('items') !== undefined) this.clearFlash();
     }
     if (changed.has('items') || changed.has('boxSize') || changed.has('withoutInteraction')) {
-      this.actionList = !this.withoutInteraction && this.hitAreasOverlap();
+      // Layout is browser-only: a hydrating first render reproduces the server's in-place
+      // targets, and the measurement corrects it on the next update.
+      const measure = (): void => { this.actionList = !this.withoutInteraction && this.hitAreasOverlap(); };
+      if (this.hasUpdated) measure();
+      else this.seedFirstRenderState(measure);
       // Targets are reused by position or swapped for actions, so focus follows the focused id.
       if (refocus) this.pendingFocusId = this.focusedId;
     }
@@ -292,16 +301,15 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     this.flashingId = null;
   }
 
-  private itemIndexesWithRects(rectsByItem: readonly (readonly SafePercentRect[])[]): number[] {
+  private itemIndexesWithRects(items: readonly HighlightLayerItem[]): number[] {
     const indexes: number[] = [];
-    rectsByItem.forEach((rects, index) => {
-      if (rects.length > 0) indexes.push(index);
-    });
+    for (let index = 0; index < items.length; index++) {
+      if (items[index]!.rects.length > 0) indexes.push(index);
+    }
     return indexes;
   }
 
-  private tabStopIndex(rectsByItem: readonly (readonly SafePercentRect[])[]): number | null {
-    const renderedIndexes = this.itemIndexesWithRects(rectsByItem);
+  private tabStopIndex(renderedIndexes: readonly number[]): number | null {
     if (renderedIndexes.length === 0) return null;
     if (this.focusedId !== null) {
       const focusedIndex = this.items.findIndex((item) => item.id === this.focusedId);
@@ -309,7 +317,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     }
     if (this.activeHighlightId) {
       const activeIndex = this.items.findIndex(
-        (item, index) => item.id === this.activeHighlightId && rectsByItem[index]!.length > 0,
+        (item) => item.id === this.activeHighlightId && item.rects.length > 0,
       );
       if (activeIndex >= 0) return activeIndex;
     }
@@ -325,19 +333,13 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private primaryTarget(itemIndex: number): HTMLElement | null {
-    return (
-      [...this.renderRoot.querySelectorAll<HTMLElement>('[data-item-action]')].find(
-        (target) => target.dataset['itemIndex'] === String(itemIndex),
-      ) ?? null
-    );
+    if (!Number.isSafeInteger(itemIndex) || itemIndex < 0) return null;
+    return this.renderRoot.querySelector<HTMLElement>(`[data-item-action][data-item-index="${itemIndex}"]`);
   }
 
   private primaryVisualRect(itemIndex: number): HTMLElement | null {
-    return (
-      [...this.renderRoot.querySelectorAll<HTMLElement>('[part="rect"][data-primary]')].find(
-        (rect) => rect.dataset['itemIndex'] === String(itemIndex),
-      ) ?? null
-    );
+    if (!Number.isSafeInteger(itemIndex) || itemIndex < 0) return null;
+    return this.renderRoot.querySelector<HTMLElement>(`[part="rect"][data-primary][data-item-index="${itemIndex}"]`);
   }
 
   private focusRect(itemIndex: number): void {
@@ -352,16 +354,15 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       return;
     }
     if (shouldIgnoreNavigationKey(e) || e.shiftKey) return;
-    const rtl = this.effectiveDirection === 'rtl';
-    const forward = e.key === 'ArrowDown' || (rtl ? e.key === 'ArrowLeft' : e.key === 'ArrowRight');
-    const backward = e.key === 'ArrowUp' || (rtl ? e.key === 'ArrowRight' : e.key === 'ArrowLeft');
-    const renderedIndexes = this.itemIndexesWithRects(this.items.map((item) => item.rects));
-    const position = renderedIndexes.indexOf(itemIndex);
-    let nextIndex: number | undefined;
-    if (forward) nextIndex = renderedIndexes[Math.min(renderedIndexes.length - 1, position + 1)];
-    else if (backward) nextIndex = renderedIndexes[Math.max(0, position - 1)];
-    else if (e.key === 'Home') nextIndex = renderedIndexes[0];
-    else if (e.key === 'End') nextIndex = renderedIndexes.at(-1);
+    const renderedIndexes = this.itemIndexesWithRects(this.items);
+    const nextPosition = resolveListMove(e, {
+      count: renderedIndexes.length,
+      current: renderedIndexes.indexOf(itemIndex),
+      orientation: 'both',
+      direction: this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr',
+      wrap: false,
+    });
+    const nextIndex = nextPosition === null ? undefined : renderedIndexes[nextPosition];
     if (nextIndex === undefined || nextIndex === itemIndex) return;
     e.preventDefault();
     const id = this.items[nextIndex]!.id;
@@ -375,27 +376,20 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private rectLabel(item: HighlightLayerItem, index: number, total: number): string {
-    const numberFormat = getNumberFormat(this.effectiveLocale);
-    const label = normalizeLabel(item.label);
-    return label
-      ? this.localize('highlightWithLabel', undefined, { label })
-      : this.localize('highlightOfTotal', undefined, {
-          index: numberFormat.format(index + 1),
-          total: numberFormat.format(total),
-        });
+    return regionHighlightLabel(item, index, total, this.effectiveLocale,
+      (key, values) => this.localize(key, undefined, values));
   }
 
   override render(): TemplateResult | typeof nothing {
-    const rectsByItem = this.items.map((item) => item.rects);
-    const renderedIndexes = this.itemIndexesWithRects(rectsByItem);
+    const renderedIndexes = this.itemIndexesWithRects(this.items);
     if (renderedIndexes.length === 0) {
       viewerSemanticRole(this, null);
       return nothing;
     }
-    const tabStop = this.tabStopIndex(rectsByItem);
+    const tabStop = this.tabStopIndex(renderedIndexes);
     const activeIndex = this.activeHighlightId
       ? this.items.findIndex(
-          (item, index) => item.id === this.activeHighlightId && rectsByItem[index]!.length > 0,
+          (item) => item.id === this.activeHighlightId && item.rects.length > 0,
         )
       : -1;
     const renderedPosition = new Map(renderedIndexes.map((itemIndex, position) => [itemIndex, position]));
@@ -419,7 +413,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
           // Rect coordinates are physical percent-of-box over content that never mirrors (a
           // rendered image/page), so position with physical left/top -- logical
           // inset-inline-start would flip the overlay under RTL while the content stays put.
-          return rectsByItem[index]!.map((rect, rectIndex) => {
+          return item.rects.map((rect, rectIndex) => {
             const isPrimary = rectIndex === 0;
             return html`
               ${interactive

@@ -75,27 +75,32 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
   if (value === null || typeof value !== 'object') {
     throw new TypeError('A document renderer payload must provide a file object.');
   }
-  const file = value as Record<string, unknown>;
+  // Each field is read exactly once, so a getter cannot pass validation with one value and
+  // publish another.
+  const {
+    name, mimeType, src, data: rawData, workerSrc, anchor, highlights: rawHighlights, alt,
+  } = value as Record<string, unknown>;
   if (
-    typeof file['name'] !== 'string'
-    || typeof file['mimeType'] !== 'string'
-    || (typeof file['src'] !== 'string' && (file['src'] !== undefined || file['data'] === undefined))
+    typeof name !== 'string'
+    || typeof mimeType !== 'string'
+    || (typeof src !== 'string' && (src !== undefined || rawData === undefined))
   ) {
     throw new TypeError('A document renderer payload file must provide string name, mimeType, and src fields.');
   }
-  const data = file['data'] === undefined ? undefined : getLocalSourceBlob(file['data'] as Blob | ArrayBuffer);
-  const highlights = file['highlights'] === undefined
-    ? undefined
-    : snapshotLyraHighlights(file['highlights']);
+  if (anchor !== undefined && typeof anchor !== 'string' && (anchor === null || typeof anchor !== 'object' || Array.isArray(anchor))) {
+    throw new TypeError('A document renderer payload file anchor must be a string or an anchor object.');
+  }
+  const data = rawData === undefined ? undefined : getLocalSourceBlob(rawData as Blob | ArrayBuffer);
+  const highlights = rawHighlights === undefined ? undefined : snapshotLyraHighlights(rawHighlights);
   return Object.freeze({
-    name: file['name'],
-    mimeType: file['mimeType'],
-    src: typeof file['src'] === 'string' ? file['src'] : '',
+    name,
+    mimeType,
+    src: typeof src === 'string' ? src : '',
     ...(data ? { data } : {}),
-    ...(typeof file['workerSrc'] === 'string' ? { workerSrc: file['workerSrc'] } : {}),
-    ...(file['anchor'] !== undefined ? { anchor: file['anchor'] as LyraAnchor | string } : {}),
+    ...(typeof workerSrc === 'string' ? { workerSrc } : {}),
+    ...(anchor !== undefined ? { anchor: anchor as LyraAnchor | string } : {}),
     ...(highlights ? { highlights } : {}),
-    ...(typeof file['alt'] === 'string' ? { alt: file['alt'] } : {}),
+    ...(typeof alt === 'string' ? { alt } : {}),
   });
 }
 
@@ -574,15 +579,26 @@ export function loadDocumentRenderer(
   const cached = documentRendererState.loadCache.get(definition);
   if (cached) return cached;
 
-  const promise = definition.load().then((value) => {
+  let loaded: Promise<unknown>;
+  try {
+    // A synchronous throw from `load()` rejects like an asynchronous one, and is retried the same way.
+    loaded = Promise.resolve(definition.load());
+  } catch (error) {
+    loaded = Promise.reject(error);
+  }
+  const promise = loaded.then((value) => {
     const resolved = validateDefinition(unwrapLoadedDefinition(value));
     if (resolved.load || Boolean(resolved.adapter) !== (definition.rendererKind === 'adapted')) {
       throw new TypeError('A lazy renderer must resolve to its declared direct or adapted kind.');
     }
     return resolved;
   });
-  documentRendererState.loadCache.set(definition, promise);
-  promise.catch(() => documentRendererState.loadCache.delete(definition));
+  const cache = documentRendererState.loadCache;
+  cache.set(definition, promise);
+  // Evict only this attempt: a cache reset or a newer load for the same definition stays put.
+  promise.catch(() => {
+    if (cache.get(definition) === promise) cache.delete(definition);
+  });
   return promise;
 }
 

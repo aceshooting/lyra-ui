@@ -24,3 +24,7 @@ it('retries an interrupted shadow stylesheet adoption while preserving applicati
     expect(getComputedStyle(host).getPropertyValue('--app-color').trim()).to.equal('blue');
   } finally { host.remove(); }
 });
+
+it('adopts nothing for a missing root', () => {
+  expect(adoptStyles(null as unknown as ShadowRoot, 'b { color: red; }')).to.equal(false);
+});

@@ -1,11 +1,11 @@
-import { html, nothing, svg, type TemplateResult, type SVGTemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
-import { fileIcon, iconFrame } from '../../../internal/icons.js';
+import { downloadIcon, fileIcon } from '../../../internal/icons.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { safeDownloadHref, safeFetchUrl, safeMediaSrc } from '../../../internal/safe-url.js';
@@ -17,9 +17,9 @@ import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './document-preview.styles.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { RegionHitTargetsController } from '../../../internal/region-hit-targets.js';
-import { viewerFrameStyles } from '../viewer-frame.js';
+import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import {
   regionHighlightLabel,
   renderRegionHighlightActions,
@@ -137,15 +137,6 @@ function projectRegionAnchor(
   }
 }
 
-/** A downward arrow into a tray -- the conventional "download" glyph. */
-function downloadIcon(): SVGTemplateResult {
-  return iconFrame(svg`
-    <path d="M12 3v12"></path>
-    <polyline points="7 11 12 16 17 11"></polyline>
-    <path d="M4 18v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
-  `);
-}
-
 export interface LyraDocumentPreviewEventMap {
   'lr-render-error': CustomEvent<{ error: unknown }>;
   'lr-download': CustomEvent<{ src: string; filename: string }>;
@@ -216,8 +207,9 @@ export interface LyraDocumentPreviewEventMap {
  *   needs no JS (a plain `<a download>` handles it); this is purely for a host
  *   that wants to observe/log the download.
  * @event lr-render-error - `detail: { error }` — fired when this
- *   component rejects an unsafe text/JSON URL or when its own
- *   `text/*`/`application/json` `fetch(src)` fails. Distinct from
+ *   component rejects an unsafe text/JSON URL, when its own
+ *   `text/*`/`application/json` `fetch(src)` fails, when an image preview fails to load, or when
+ *   local `data` is unreadable or exceeds the 25 MiB local ceiling. Distinct from
  *   `status="error"`, which is entirely host-driven (see the class doc).
  * @event lr-highlight-activate - A region highlight was activated (image format only).
  *   `detail: { highlightId }`.
@@ -294,7 +286,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly];
+  static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly];
 
   /** URL to fetch (for `text`/`application/json`) or display (`image`, or as
    *  the generic fallback's download `href`). The value is validated against
@@ -376,7 +368,11 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   @state() private imageFailedSrc: string | null = null;
   private readonly regionTargets = new RegionHitTargetsController(this, () =>
     this._regionHighlights.map(({ anchor }) => anchor.rect));
-  private readonly scrollRegions = new Map<Element, { child: Element | null; name: string; dispose: () => void }>();
+  // The scroll bodies are the preview's only named owners, so they take the host name first.
+  private readonly scrollRegions = trackScrollRegions(this, () => {
+    const name = resolveAccessibleName(this, this.displayName) ?? this.localize('documentPreviewGenericFile');
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="body"], pre.text')].map((el) => ({ el, name }));
+  });
 
   private localBlob?: Blob;
   private localFilename = '';
@@ -449,7 +445,6 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       this.emit('lr-render-error', { error });
     },
   });
-  private invalidUrlReportedFor: string | null = null;
   private readonly announcements = new ViewerAnnouncementController(this);
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedPreview());
@@ -457,7 +452,6 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   override connectedCallback(): void {
     super.connectedCallback();
     this.announcements.connect();
-    if (this.hasUpdated) this.syncScrollRegions();
     const moved = this.detached.cancel();
     if (this.hasUpdated && (!moved || this.textFetch.kind === 'loading')) {
       this.refreshSource = true;
@@ -467,7 +461,6 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.disposeScrollRegions();
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -485,9 +478,9 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
-      this.hasUnsupportedSlot = hasSlotContent(this, 'unsupported');
-    }
+    // Slot content can change while the generic fallback's slot is unmounted, and remounting an
+    // empty slot fires no slotchange, so re-read the light DOM before each update.
+    this.hasUnsupportedSlot = hasSlotContent(this, 'unsupported');
     const sourceChanged = this.sourceChanged(changed);
     const previousStatus = changed.get('status');
     const statusChanged = changed.has('status') && (previousStatus === 'converting' || previousStatus === 'error' ||
@@ -508,33 +501,14 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       (this.data == null && changed.has('src'));
   }
 
-  private syncScrollRegions(): void {
-    if (!this.isConnected) return;
-    const live = new Set<Element>(this.renderRoot.querySelectorAll('[part="body"], pre.text'));
-    // The scroll bodies are the preview's only named owners, so they take the host name first.
-    const name = resolveAccessibleName(this, this.displayName) ?? this.localize('documentPreviewGenericFile');
-    for (const el of live) {
-      const child = el.firstElementChild;
-      const existing = this.scrollRegions.get(el);
-      if (existing?.child === child && existing.name === name) continue;
-      existing?.dispose();
-      this.scrollRegions.set(el, { child, name, dispose: makeScrollRegionFocusable(el as HTMLElement, name) });
-    }
-    for (const [el, region] of this.scrollRegions) {
-      if (!live.has(el)) { region.dispose(); this.scrollRegions.delete(el); }
-    }
-  }
-
-  private disposeScrollRegions(): void {
-    for (const region of this.scrollRegions.values()) region.dispose();
-    this.scrollRegions.clear();
-  }
-
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncAnnouncementState();
-    this.syncScrollRegions();
-    if (changed.has('highlights')) this.regionTargets.sync();
+    if (changed.has('highlights')) {
+      this.regionTargets.sync();
+      // Hit-target sizing runs after the controller measured, and can change the body's overflow.
+      this.scrollRegions.sync();
+    }
 
     if (this.sourceChanged(changed) || (changed.has('status') && this.textFetch.kind === 'idle')) {
       this.scheduleAfterUpdate(() => { void this.fetchText(); });
@@ -542,11 +516,20 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     this.refreshSource = false;
   }
 
-  private async fetchText(url = this.data == null ? safeFetchUrl(this.src) : null): Promise<void> {
+  /** The controller resolves `src` in the owner realm and reports a rejected URL through
+   *  `onError`, so an unsafe URL is reported once per load attempt, never from `render()`. */
+  private async fetchText(): Promise<void> {
     if (this.format !== 'text' || this.status === 'converting' || this.status === 'error' || this.localFailure) return;
-    if (!this.localBlob && !url) return;
+    const src = this.data == null ? this.src : null;
+    if (!this.localBlob && !src) return;
     this.textFetch = { kind: 'loading' };
-    await this.textSource.begin(url, this.localBlob);
+    await this.textSource.begin(src, this.localBlob);
+  }
+
+  /** `safeFetchUrl()` against the owner document's realm, which can differ after adoption. */
+  private ownerSafeFetchUrl(url: string): string | null {
+    const view = this.ownerDocument.defaultView;
+    return view ? safeFetchUrl(url, view.URL, view.location) : safeFetchUrl(url);
   }
 
   private syncAnnouncementState(): void {
@@ -578,7 +561,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       this.announcements.transition('preview', 'idle');
       return;
     }
-    if (this.data == null && safeFetchUrl(this.src) === null) {
+    if (this.data == null && this.ownerSafeFetchUrl(this.src) === null) {
       this.announcements.transition(
         'preview',
         'error',
@@ -654,21 +637,9 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   private renderTextPreview(): TemplateResult {
     if (this.data == null && this.src === '')
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`;
-    if (this.data == null && safeFetchUrl(this.src) === null) {
-      if (this.invalidUrlReportedFor !== this.src) {
-        this.invalidUrlReportedFor = this.src;
-        // Keep the URL error independent of any queued load.
-        this.scheduleAfterUpdate(() => {
-          if (this.isConnected && this.data == null && this.invalidUrlReportedFor === this.src) {
-            this.emit('lr-render-error', {
-              error: new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed')),
-            });
-          }
-        }, 'render-error');
-      }
+    if (this.data == null && this.ownerSafeFetchUrl(this.src) === null) {
       return this.renderError(this.localize('documentPreviewUrlNotAllowed'));
     }
-    this.invalidUrlReportedFor = null;
     switch (this.textFetch.kind) {
       case 'loaded':
         return html`<pre class="text" dir="auto">${this.textFetch.text}</pre>`;
@@ -684,7 +655,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   private renderImagePreview(): TemplateResult {
     if (this.data == null && this.src === '')
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`;
-    const src = safeMediaSrc(this.sourceUrl);
+    const src = this.ownerSafeMediaSrc(this.sourceUrl);
     if (src === null) return this.renderDownloadFallback();
     if (this.imageFailedSrc === this.sourceUrl) return this.renderError(this.localize('documentPreviewFailedToLoad'));
     return this.renderZoomableWrapper(
@@ -694,11 +665,16 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   private readonly onImageError = (event: Event): void => {
     const image = event.currentTarget as HTMLImageElement;
-    if (!this.isConnected || !image.isConnected || image.getAttribute('src') !== safeMediaSrc(this.sourceUrl) ||
+    if (!this.isConnected || !image.isConnected || image.getAttribute('src') !== this.ownerSafeMediaSrc(this.sourceUrl) ||
         this.imageFailedSrc === this.sourceUrl) return;
     this.imageFailedSrc = this.sourceUrl;
     this.emit('lr-render-error', { error: new LyraUserFacingError(this.localize('documentPreviewFailedToLoad')) });
   };
+
+  private ownerSafeMediaSrc(url: string): string | null {
+    const view = this.ownerDocument.defaultView;
+    return view ? safeMediaSrc(url, view.URL, view.location) : safeMediaSrc(url);
+  }
 
   private stopPanZoomEvent(event: Event): void {
     event.stopPropagation();
@@ -753,7 +729,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Scrolls a `region` highlight into view (image format only). See `<lr-svg-viewer>`'s
    *  identical method for the id/anchor-reference resolution and no-retry-loop rationale. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    const { sourceUrl, data, mimeType, ownerDocument } = this;
+    const { src, data, mimeType, ownerDocument } = this;
     const regions = this._regionHighlights;
     let region: ProjectedRegionHighlight | undefined;
     if (typeof target === 'string') {
@@ -771,11 +747,15 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
         }
       }
     }
-    const ready = this.format === 'image' && safeMediaSrc(sourceUrl) !== null;
-    if (!region || !ready) return false;
+    if (!region) return false;
+    // Local data mints its object URL and MIME type during the update, so readiness is judged after it.
     await this.updateComplete;
-    if (!this.isConnected || this.ownerDocument !== ownerDocument || this.sourceUrl !== sourceUrl || this.data !== data
+    if (!this.isConnected || this.ownerDocument !== ownerDocument || this.src !== src || this.data !== data
       || this.mimeType !== mimeType || this._regionHighlights !== regions) return false;
+    const sourceUrl = this.sourceUrl;
+    const ready = this.format === 'image' && this.status !== 'converting' && this.status !== 'error' &&
+      !this.localFailure && this.imageFailedSrc !== sourceUrl && this.ownerSafeMediaSrc(sourceUrl) !== null;
+    if (!ready) return false;
     // A constant selector plus exact comparison works in partial/adopted DOM realms without
     // depending on the ambient `CSS.escape`, and accepts ids containing selector punctuation.
     const regionElement = [...this.renderRoot.querySelectorAll('[part~="region-highlight"][data-id]')]
@@ -787,7 +767,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   private renderDownloadFallback(): TemplateResult {
     const label = this.displayName || this.localize('documentPreviewGenericFile');
-    const href = safeDownloadHref(this.sourceUrl);
+    const href = safeDownloadHref(this.sourceUrl, this.ownerDocument.defaultView?.URL ?? URL);
     return html`
       <div class="fallback">
         <span class="fallback-icon" aria-hidden="true">${fileIcon()}</span>

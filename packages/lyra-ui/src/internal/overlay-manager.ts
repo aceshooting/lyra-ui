@@ -195,30 +195,12 @@ function handleMutations(state: ModalDocumentState, records: MutationRecord[]): 
       needsInertUpdate = true;
       continue;
     }
-    const element = record.target as HTMLElement;
-    let nextRecord: MutationRecord | undefined;
-    for (let nextIndex = index + 1; nextIndex < records.length; nextIndex++) {
-      const candidate = records[nextIndex];
-      if (
-        candidate?.type === 'attributes' &&
-        candidate.attributeName === 'inert' &&
-        candidate.target === element
-      ) {
-        nextRecord = candidate;
-        break;
-      }
-    }
-    const newValue = nextRecord ? nextRecord.oldValue !== null : element.hasAttribute('inert');
-    const pending = state.pendingInertWrites.get(element);
-    if (pending?.[0] === newValue) {
-      pending.shift();
-      if (pending.length === 0) state.pendingInertWrites.delete(element);
+    if (record.attributeName === 'slot') {
+      // A light-DOM child reassigned into or out of a slot on a modal's path changes its siblings.
+      if (state.allowedParents.has((record.target as Node).parentNode as ParentNode)) needsInertUpdate = true;
       continue;
     }
-    if (state.inerted.has(element)) {
-      state.inerted.set(element, newValue);
-      needsInertUpdate = true;
-    }
+    if (recordInertChange(state, records, index)) needsInertUpdate = true;
   }
   if (needsInertUpdate) {
     if (prunedExternalModal) applyTopmostInert(state);
@@ -227,8 +209,50 @@ function handleMutations(state: ModalDocumentState, records: MutationRecord[]): 
   stopModalStateIfIdle(state);
 }
 
+/** Applies one `inert` attribute record to the authored baselines. Returns whether a managed
+ *  element's authored state changed. Our own writes are matched against `pendingInertWrites`. */
+function recordInertChange(state: ModalDocumentState, records: MutationRecord[], index: number): boolean {
+  const record = records[index]!;
+  const element = record.target as HTMLElement;
+  let nextRecord: MutationRecord | undefined;
+  for (let nextIndex = index + 1; nextIndex < records.length; nextIndex++) {
+    const candidate = records[nextIndex];
+    if (
+      candidate?.type === 'attributes' &&
+      candidate.attributeName === 'inert' &&
+      candidate.target === element
+    ) {
+      nextRecord = candidate;
+      break;
+    }
+  }
+  const newValue = nextRecord ? nextRecord.oldValue !== null : element.hasAttribute('inert');
+  const pending = state.pendingInertWrites.get(element);
+  if (pending?.[0] === newValue) {
+    pending.shift();
+    if (pending.length === 0) state.pendingInertWrites.delete(element);
+    return false;
+  }
+  if (!state.inerted.has(element)) return false;
+  state.inerted.set(element, newValue);
+  return true;
+}
+
+/** Folds author `inert` writes still queued in the observer into the baselines before they are
+ *  restored or recomputed; otherwise a write made right before a modal closes would be undone. */
+function absorbPendingInertRecords(state: ModalDocumentState): void {
+  const records = state.observer?.takeRecords();
+  if (!records?.length) return;
+  // The observer callback will not see these records: keep its external-modal pruning too.
+  pruneExternalModalSuspensions(state);
+  for (let index = 0; index < records.length; index++) {
+    const record = records[index];
+    if (record?.type === 'attributes' && record.attributeName === 'inert') recordInertChange(state, records, index);
+  }
+}
+
 const mutationObserverOptions: MutationObserverInit = {
-  attributeFilter: ['inert', 'open'],
+  attributeFilter: ['inert', 'open', 'slot'],
   attributeOldValue: true,
   attributes: true,
   childList: true,
@@ -237,10 +261,9 @@ const mutationObserverOptions: MutationObserverInit = {
 
 function observeMutationRoot(state: ModalDocumentState, root: Document | ShadowRoot): void {
   if (!state.observer || state.observedRoots.has(root)) return;
-  state.observer.observe(
-    root === state.document ? state.document.documentElement : root,
-    mutationObserverOptions,
-  );
+  const target = root === state.document ? state.document.documentElement : root;
+  if (!target) return;
+  state.observer.observe(target, mutationObserverOptions);
   state.observedRoots.add(root);
 }
 
@@ -261,11 +284,13 @@ function stopModalState(state: ModalDocumentState): void {
   state.started = false;
   state.unsubscribeStack?.();
   state.unsubscribeStack = undefined;
+  absorbPendingInertRecords(state);
   for (const [element, intended] of state.inerted) element.inert = intended;
   state.inerted.clear();
   state.observer?.disconnect();
   state.observer = undefined;
   state.observedRoots.clear();
+  state.allowedParents = new Set();
   state.pendingInertWrites.clear();
   state.snapshot = EMPTY_STACK;
 }
@@ -361,6 +386,7 @@ function modalAllowedRoot(entry: OverlayStackEntrySnapshot, doc: Document): HTML
 }
 
 function applyTopmostInert(state: ModalDocumentState): void {
+  absorbPendingInertRecords(state);
   let modalIndex = -1;
   for (let index = state.snapshot.entries.length - 1; index >= 0; index--) {
     if (state.snapshot.entries[index]?.modal) {
@@ -414,6 +440,11 @@ function inertOutsideAllowedPaths(
 ): void {
   for (const [parent, children] of allowed) {
     state.allowedParents.add(parent);
+    if ((parent as Element).localName === 'slot') {
+      // A slot's children are its assigned nodes: a sibling appended to the light-DOM host that
+      // distributes them is recorded against that host, so watch it too.
+      for (const child of children) if (child.parentNode) state.allowedParents.add(child.parentNode);
+    }
     if (isShadowRootNode(parent)) observeMutationRoot(state, parent);
     for (const child of composedChildren(parent)) {
       if (!children.has(child)) inertElement(state, child, desired);

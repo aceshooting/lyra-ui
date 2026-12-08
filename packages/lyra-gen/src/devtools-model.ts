@@ -1,6 +1,9 @@
 import { parsePointer, readPointer } from './references.js';
 import { hasFieldBindings } from './binding-kinds.js';
-import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenFieldPurpose, LyraGenNode } from './types.js';
+import { isSensitiveNode } from './field-hints.js';
+
+export { isSensitiveNode };
+import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenNode } from './types.js';
 
 /** One visible row of the inspector's view tree. */
 export interface DevtoolsTreeRow {
@@ -110,25 +113,6 @@ export class DevtoolsEventLog {
     this.start = 0;
     this.count = 0;
   }
-}
-
-/** Same native hints content policy treats as sensitive; labels deliberately never count. */
-function hintedPurpose(props: Readonly<Record<string, JsonValue>>): LyraGenFieldPurpose | undefined {
-  if (typeof props['type'] === 'string' && props['type'].toLowerCase() === 'password') return 'password';
-  const autocomplete = props['autocomplete'] ?? props['autoComplete'];
-  if (typeof autocomplete === 'string') {
-    const tokens = autocomplete.toLowerCase().split(/\s+/u);
-    if (tokens.includes('one-time-code')) return 'one-time-code';
-    if (tokens.some(token => token === 'current-password' || token === 'new-password')) return 'password';
-    if (tokens.some(token => token.startsWith('cc-'))) return 'payment-card';
-  }
-  return undefined;
-}
-
-/** Whether a node collects a password, one-time code, payment card or secret. */
-export function isSensitiveNode(node: LyraGenNode, component: LyraGenComponent | undefined): boolean {
-  const purpose = hintedPurpose(node.props ?? {}) ?? component?.fieldPurpose;
-  return purpose !== undefined && purpose !== 'general';
 }
 
 /** State pointers bound by sensitive nodes; their values are never displayed. */

@@ -62,4 +62,25 @@ describe('xlsx resource guard', () => {
     expect(aborted).to.be.instanceOf(DOMException);
     expect((aborted as DOMException).name).to.equal('AbortError');
   });
+  it('refuses a UTF-16 part the byte-oriented XML count cannot measure, whichever byte order', async () => {
+    const utf16 = (text: string, bigEndian: boolean): Uint8Array => {
+      const bytes = new Uint8Array(2 + text.length * 2);
+      bytes.set(bigEndian ? [0xfe, 0xff] : [0xff, 0xfe]);
+      for (let index = 0; index < text.length; index++) {
+        const code = text.charCodeAt(index);
+        bytes[2 + index * 2] = bigEndian ? code >> 8 : code & 255;
+        bytes[3 + index * 2] = bigEndian ? code & 255 : code >> 8;
+      }
+      return bytes;
+    };
+    const rows = '<worksheet><sheetData><row><c/></row></sheetData></worksheet>';
+    for (const bigEndian of [false, true]) {
+      const source = await new JSZip().file('xl/worksheets/sheet1.xml', utf16(rows, bigEndian))
+        .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+      await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source));
+    }
+    const utf8 = await new JSZip().file('xl/worksheets/sheet1.xml', rows)
+      .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    await assertXlsxArchiveWithinLimits(utf8);
+  });
 });

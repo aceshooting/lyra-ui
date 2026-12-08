@@ -134,7 +134,8 @@ function writeAt(root: JsonValue | undefined, pointer: string, value: JsonValue)
 interface Reads { readonly pointer: string; readonly schema: LyraGenSchema | undefined }
 
 function propertySchema(catalog: LyraGenCatalog, node: LyraGenNode, property: string): LyraGenSchema | undefined {
-  return catalog.components[node.type]?.properties[property];
+  const component = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
+  return component && Object.hasOwn(component.properties, property) ? component.properties[property] : undefined;
 }
 function walk(node: LyraGenNode, visit: (node: LyraGenNode) => void, depth = 0): void {
   if (depth > 64) return;
@@ -160,7 +161,10 @@ function buildReads(nodes: readonly LyraGenNode[], catalog: LyraGenCatalog, rand
       const items: JsonValue[] = [];
       for (let index = 0; index < count; index++) {
         let item: JsonValue | undefined;
-        for (const [property, pointer] of Object.entries(template.itemReads ?? {})) item = writeAt(item, pointer, sample(propertySchema(catalog, template, property), random, options, 0));
+        // Item reads anywhere in the template subtree, not only on its root, read the same item.
+        walk(template, member => {
+          for (const [property, pointer] of Object.entries(member.itemReads ?? {})) item = writeAt(item, pointer, sample(propertySchema(catalog, member, property), random, options, 0));
+        });
         item = writeAt(item, repeat.key, repeat.key === '' ? index : `item-${index}`) ?? item;
         items.push(item ?? {});
       }
@@ -205,10 +209,16 @@ export function createMockQueryProvider(catalog: LyraGenCatalog, options: LyraGe
   return async request => {
     const delay = Math.max(0, Math.min(10_000, finite(options.latencyMs, 0)));
     if (delay) {
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, delay);
-        request.signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
-      });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let rejectDelay: (reason: unknown) => void = () => {};
+      const onAbort = (): void => { clearTimeout(timer); rejectDelay(new DOMException('Aborted', 'AbortError')); };
+      request.signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        await new Promise<void>((resolve, reject) => { rejectDelay = reject; timer = setTimeout(resolve, delay); });
+      } finally {
+        // A delay that completes normally must not leave its listener on a long-lived signal.
+        request.signal?.removeEventListener('abort', onAbort);
+      }
     }
     if (request.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const result = mockQueryResult(catalog, request.name, request.params, options);

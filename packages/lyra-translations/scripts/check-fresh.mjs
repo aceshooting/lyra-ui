@@ -1,10 +1,11 @@
 // The assembled catalogs must be what lyra-ui's current build would assemble: a stale dist silently
 // falls back to English for every message added since. Re-assembles into a scratch directory and
 // reports each locale module that is missing, stale or surplus, with the message keys that differ.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildTranslations } from './build.mjs';
+import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -16,7 +17,10 @@ function files(directory, prefix = '') {
 /** Message keys a catalog module registers, read by running it against a recording stand-in for the localization entry. */
 export function catalogKeys(source) {
   const registered = [];
-  const body = source.replace(/import\s*\{[^}]*\}\s*from\s*["']@aceshooting\/lyra-ui\/localization\.js["'];?/gu, '').replace(/import\s*["'][^"']+["'];?/gu, '');
+  // Only the module's leading import statements are removed; message text may contain the same words.
+  const imports = /^\s*import\s*(?:\{[^}]*\}\s*from\s*)?(?:"[^"]*"|'[^']*')\s*;?/u;
+  let body = source;
+  for (let match; (match = imports.exec(body));) body = body.slice(match[0].length);
   try {
     // registerLyraLocale(locale, strings) and registerLyraLocaleDelta(locale, parent, strings): a regional delta lists only its own differences and inherits the rest from its parent at runtime, so it is compared with its own fresh assembly, never against the full key set.
     const record = (...args) => { registered.push(...Object.keys(args.find(arg => arg !== null && typeof arg === 'object') ?? {})); };
@@ -45,11 +49,14 @@ export function staleCatalogs(actual, expected) {
   return findings;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (isMainModule(import.meta.url)) {
   const dist = join(packageDir, 'dist');
   const source = join(packageDir, '..', 'lyra-ui', 'dist', 'translations');
-  if (!existsSync(source) || !existsSync(dist)) {
-    console.log('lyra-translations freshness check skipped: build lyra-ui and assemble first.');
+  if (!existsSync(source)) {
+    console.log('lyra-translations freshness check skipped: build lyra-ui first.');
+  } else if (!existsSync(dist)) {
+    console.error('lyra-ui is built but its catalogs are not assembled; run `pnpm --filter @aceshooting/lyra-translations assemble`.');
+    process.exitCode = 1;
   } else {
     const scratch = mkdtempSync(join(packageDir, '.fresh-'));
     try {

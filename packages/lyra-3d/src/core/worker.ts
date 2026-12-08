@@ -92,6 +92,7 @@ export function serveLyra3dTask<Input, Output>(
   let running = false;
   let finished = false;
   let inFlight = 0;
+  let looping = false;
   let pending: { output: Output; done: boolean } | undefined;
   const channel = new MessageChannel();
   let resume: (() => void) | undefined;
@@ -115,6 +116,18 @@ export function serveLyra3dTask<Input, Output>(
     scope.postMessage(message, transferablesOf(output));
   };
   const loop = async () => {
+    looping = true;
+    try {
+      await iterate();
+    } finally {
+      looping = false;
+    }
+  };
+  // A loop still awaiting its yield resumes on its own, so a restart never runs a second one.
+  const run = () => {
+    if (!looping) void loop();
+  };
+  const iterate = async () => {
     while (running && kernel && !finished) {
       try {
         const result = kernel.step();
@@ -137,12 +150,12 @@ export function serveLyra3dTask<Input, Output>(
       kernel = factory(message.input);
       running = true;
       finished = false;
-      void loop();
+      run();
     } else if (message.type === 'update' && kernel) {
       kernel.update?.(message.input);
       if (finished && running) {
         finished = false;
-        void loop();
+        run();
       }
     } else if (message.type === 'ack') {
       inFlight = Math.max(0, inFlight - 1);

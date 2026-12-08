@@ -250,3 +250,11 @@ for (const mode of ['navigation', 'command'] as const) {
     }
   });
 }
+
+test('admitted media with bytes after its end marker still qualifies for image actions', () => {
+  const h = fixture('image-simple'), expected = imageCandidatesInPackage(h.pkg, h.part);
+  assert.equal(expected.ok, true);
+  const [name, bytes] = [...h.pkg.partBytes].find(([part]) => /\/media\//u.test(part))!;
+  (h.pkg.partBytes as Map<string, Uint8Array>).set(name, Uint8Array.from([...bytes, 0, 0, 0]));
+  assert.deepEqual(imageCandidatesInPackage(h.pkg, h.part), expected);
+});

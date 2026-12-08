@@ -48,7 +48,7 @@ test('bounds reach the prompt, the role reference and the JSON Schema', () => {
   const children = (definitions['board']!['properties'] as JsonObject)['children'] as JsonObject;
   assert.equal(children['minItems'], 1);
   assert.equal(children['maxItems'], 3);
-  assert.deepEqual(children['allOf'], [{ contains: { $ref: '#/$defs/panel' }, minContains: 1, maxContains: 2 }, { contains: { $ref: '#/$defs/metrics' }, maxContains: 1 }]);
+  assert.deepEqual(children['allOf'], [{ contains: { $ref: '#/$defs/panel' }, minContains: 1, maxContains: 2 }, { contains: { $ref: '#/$defs/metrics' }, minContains: 0, maxContains: 1 }]);
   assert.equal(((definitions['stat']!['properties'] as JsonObject)['children'] as JsonObject)['maxItems'], 0);
 });
 

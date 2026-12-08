@@ -50,6 +50,12 @@ export const styles = css`
   /* --lr-xml-viewer-match-color, not the bare --lr-color-warning, so a consumer retints this
      non-active search match without touching every warning-toned surface on the page reading that
      shared token -- as --lr-xml-viewer-active-match-color does below for the active match. */
+  /* The element row a node-path anchor resolved to; search outlines below take precedence. */
+  [part='node'][data-active],
+  [part='source-row']:has(.syntax[data-active]) {
+    outline: var(--lr-border-width-medium) solid var(--lr-xml-viewer-active-attribute-color, var(--lr-color-brand));
+    outline-offset: calc(-1 * var(--lr-border-width-medium));
+  }
   [part='node'][data-match],
   [part='source-row']:has([data-match]) {
     outline: var(--lr-border-width-thin) dashed var(--lr-xml-viewer-match-color, var(--lr-color-warning));
@@ -203,7 +209,7 @@ export const styles = css`
     border-radius: var(--lr-radius);
     ${iconCentring}
   }
-  [part='toggle'] { cursor: pointer; background: var(--lr-xml-viewer-action-bg, transparent); }
+  [part='toggle'] { cursor: pointer; background: var(--lr-xml-viewer-action-bg, transparent); ${interactiveTransition} }
   [part='toggle'] .chevron {
     display: inline-flex;
     transform: rotate(0deg);
@@ -241,6 +247,7 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-xs);
     padding: var(--lr-size-0-125rem) var(--lr-space-xs);
+    ${interactiveTransition}
   }
   [part='copy-button']:hover {
     background: var(--lr-xml-viewer-action-hover-bg, var(--lr-color-brand-quiet));

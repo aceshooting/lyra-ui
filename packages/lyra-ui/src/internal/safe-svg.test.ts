@@ -72,3 +72,21 @@ describe('isUnsafeSvgCloneElement', () => {
     }
   });
 });
+
+describe('isUnsafeSvgPresentationValue network silence', () => {
+  it('refuses image functions, comments and unclosed url() while keeping local fragments', () => {
+    for (const value of [
+      'image-set("https://attacker.example/pixel.png" 1x)',
+      '-webkit-image-set(url(https://attacker.example/a.png) 1x)',
+      'cross-fade(url(#a), url(#b))',
+      'url("https://attacker.example/leak.svg#x',
+      'url(/* */"https://attacker.example/leak.svg#x")',
+      'url(#a) url(https://attacker.example/b.svg#c)',
+    ]) {
+      expect(isUnsafeSvgPresentationValue('mask', value), value).to.equal(true);
+    }
+    for (const value of ['url(#a)', ' url( "#grad" ) ', 'none', 'currentColor']) {
+      expect(isUnsafeSvgPresentationValue('fill', value), value).to.equal(false);
+    }
+  });
+});

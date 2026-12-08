@@ -25,18 +25,21 @@ const states = new WeakMap<Document, ScrollLockState>();
  */
 export function lockScroll(doc: Document = document): () => void {
   const root = doc.documentElement;
+  // An empty document has no root to lock.
+  if (!root) return () => undefined;
   let state = states.get(doc);
   if (!state) {
     const view = doc.defaultView;
     const scrollbarWidth = (view?.innerWidth ?? 0) - root.clientWidth;
+    // Read every computed value before the overflow write, which would force a second style pass.
+    const computed = view?.getComputedStyle(root);
     // A `scrollbar-gutter: stable` root keeps its gutter reserved under `overflow: hidden`, so
     // there is no removed scrollbar to compensate for; padding would narrow the page instead.
-    const stableGutter = view?.getComputedStyle(root).getPropertyValue('scrollbar-gutter')
-      .trim().startsWith('stable') === true;
+    const stableGutter = computed?.getPropertyValue('scrollbar-gutter').trim().startsWith('stable') === true;
+    const currentPadding = parseFloat(computed?.paddingInlineEnd ?? '') || 0;
     const overflow = leaseInlineStyleProperty(root, 'overflow', 'hidden');
     let padding: InlineStylePropertyLease | undefined;
     if (scrollbarWidth > 0 && view && !stableGutter) {
-      const currentPadding = parseFloat(view.getComputedStyle(root).paddingInlineEnd) || 0;
       padding = leaseInlineStyleProperty(
         root,
         'padding-inline-end',

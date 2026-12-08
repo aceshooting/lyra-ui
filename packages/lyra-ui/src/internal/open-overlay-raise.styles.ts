@@ -1,5 +1,6 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import { OPEN_OVERLAY_ANCESTOR_SELECTOR } from './open-overlay-ancestors.js';
+import { tag } from './prefix.js';
 
 /**
  * The anchored overlays whose open panel is positioned inside the element that hosts them. A panel
@@ -8,8 +9,10 @@ import { OPEN_OVERLAY_ANCESTOR_SELECTOR } from './open-overlay-ancestors.js';
  * the box holding an open overlay above its siblings instead.
  * @internal
  */
-const ANCHORED_OVERLAY_OPEN_SELECTOR =
-  `lr-dropdown[open], lr-popover[open], lr-select[open], lr-combobox[open], ${OPEN_OVERLAY_ANCESTOR_SELECTOR}`;
+const ANCHORED_OVERLAY_OPEN_SELECTOR = [
+  ...['dropdown', 'popover', 'select', 'combobox'].map((name) => `${tag(name)}[open]`),
+  OPEN_OVERLAY_ANCESTOR_SELECTOR,
+].join(', ');
 
 /**
  * Raises `selector` while it holds focus and while it `:has()` an open anchored overlay. The state

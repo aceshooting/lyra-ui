@@ -116,7 +116,6 @@ export function isAccessibilityVisibilityHidden(element: Element): boolean {
   return accessibilityElementState(element).visibilityHidden;
 }
 
-/** Whether an element itself is excluded; use the subtree predicate when recursively extracting. */
 /**
  * Whether `host` itself takes part in rendered layout. A component computing its own name passes
  * this as `requireRendered`, so a `display: none` ancestor OUTSIDE the component (a hidden tab
@@ -126,9 +125,20 @@ export function isAccessibilityVisibilityHidden(element: Element): boolean {
  */
 export function isHostLayoutRendered(host: Element): boolean {
   const candidate = host as Element & { checkVisibility?: () => boolean };
-  return typeof candidate.checkVisibility !== 'function' || candidate.checkVisibility();
+  if (typeof candidate.checkVisibility !== 'function') return true;
+  try {
+    if (candidate.checkVisibility()) return true;
+    // A `display: contents` host generates no box of its own, so `checkVisibility()` is always
+    // false for it; it is rendered exactly when its flattened-tree parent is.
+    if (host.ownerDocument.defaultView?.getComputedStyle(host).display !== 'contents') return false;
+    const parent = composedParentElement(host);
+    return parent === null || isHostLayoutRendered(parent);
+  } catch {
+    return true;
+  }
 }
 
+/** Whether an element itself is excluded; use the subtree predicate when recursively extracting. */
 export function isAccessibilityExcluded(element: Element): boolean {
   return isAccessibilitySubtreeExcluded(element) || isAccessibilityVisibilityHidden(element);
 }
@@ -189,6 +199,7 @@ function visibilityKey(element: Element, state = accessibilityElementState(eleme
 
 function ancestorPresentationKey(element: Element): string {
   const style = (element as HTMLElement).style;
+  if (!style?.length) return element.getAttribute('class') ?? '';
   const customProperties = style
     ? Array.from(style).filter((name) => name.startsWith('--')).sort()
       .map((name) => `${name}:${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`)

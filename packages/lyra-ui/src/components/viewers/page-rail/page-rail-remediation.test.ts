@@ -3,6 +3,7 @@ import '../../lr-page-rail.js';
 import type { LyraPageRail } from '../../lr-page-rail.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 function key(el: LyraPageRail, init: KeyboardEventInit): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { bubbles: true, composed: true, cancelable: true, ...init });
@@ -69,5 +70,82 @@ describe('lr-page-rail remediation', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+});
+
+function focusedRowIndex(el: LyraPageRail): number {
+  const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  const active = list.shadowRoot!.activeElement;
+  return Number(active?.closest('[data-row-index]')?.getAttribute('data-row-index') ?? -1);
+}
+
+class ThrowingHandleViewer extends EventTarget {
+  page = 1;
+  disposals = 0;
+  pageViewerSnapshot = { identity: 1, status: 'ready' as const, page: 1, pageCount: 2 };
+  renderPageThumbnailToContainer(page: number): Promise<{ dispose(): void }> {
+    return Promise.resolve({
+      dispose: () => {
+        this.disposals++;
+        if (page === 1) throw new Error('dispose failed');
+      },
+    });
+  }
+}
+
+describe('lr-page-rail lifecycle and keyboard remediation', () => {
+  it('keeps disposing thumbnails and finishes disconnect when a handle throws', async () => {
+    const viewer = new ThrowingHandleViewer();
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail .viewer=${viewer}></lr-page-rail>`);
+    await waitUntil(() => rows(el).length === 2);
+    await waitUntil(() => !rows(el)[1]!.querySelector('lr-skeleton'));
+    el.remove();
+    expect(viewer.disposals).to.equal(2);
+    el.page = 2;
+    document.body.append(el);
+    await el.updateComplete;
+    expect(el.isConnected).to.equal(true);
+    el.remove();
+  });
+
+  it('normalizes legacy page-change details', async () => {
+    const viewer = new EventTarget() as EventTarget & { page: number; renderPageThumbnail(): Promise<boolean> };
+    viewer.page = -4;
+    viewer.renderPageThumbnail = () => Promise.resolve(true);
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail .viewer=${viewer}></lr-page-rail>`);
+    expect(el.page).to.equal(1);
+    viewer.dispatchEvent(new CustomEvent('lr-page-change'));
+    expect(el.page).to.equal(1);
+    viewer.dispatchEvent(new CustomEvent('lr-page-change', { detail: { page: 3.7 } }));
+    expect(el.page).to.equal(3);
+  });
+
+  it('moves focus with arrow, Home and End keys and reveals a typed page', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="200"></lr-page-rail>`);
+    await waitUntil(() => rows(el).length > 2);
+    await focusByKeyboard(rows(el)[0]!);
+    const down = key(el, { key: 'ArrowDown' });
+    expect(down.defaultPrevented).to.equal(true);
+    await waitUntil(() => focusedRowIndex(el) === 1);
+    key(el, { key: 'End' });
+    await waitUntil(() => focusedRowIndex(el) === 199);
+    key(el, { key: 'ArrowUp' });
+    await waitUntil(() => focusedRowIndex(el) === 198);
+    key(el, { key: 'Home' });
+    await waitUntil(() => focusedRowIndex(el) === 0);
+    for (const digit of ['1', '5', '0']) key(el, { key: digit });
+    expect(el.page).to.equal(150);
+    await waitUntil(() => focusedRowIndex(el) === 149);
+  });
+
+  it('overlays the loading skeleton and lets the rail shrink', async () => {
+    const viewer = new EventTarget() as EventTarget & { page: number; renderPageThumbnail(): Promise<boolean> };
+    viewer.page = 1;
+    viewer.renderPageThumbnail = () => new Promise<boolean>(() => {});
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail .viewer=${viewer}></lr-page-rail>`);
+    viewer.dispatchEvent(new CustomEvent('lr-load', { detail: { pageCount: 1 } }));
+    await waitUntil(() => !!rows(el)[0]?.querySelector('lr-skeleton'));
+    expect(getComputedStyle(rows(el)[0]!.querySelector('lr-skeleton')!).position).to.equal('absolute');
+    expect(getComputedStyle(el).minInlineSize).to.equal('0px');
   });
 });

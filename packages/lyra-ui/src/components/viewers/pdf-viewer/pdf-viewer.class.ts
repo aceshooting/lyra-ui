@@ -13,7 +13,7 @@ import {
   LyraUserFacingError,
   resolveOwnerFetchTarget,
 } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { sanitizeCssLength, sanitizePercentRect } from '../../../internal/safe-css.js';
@@ -35,16 +35,17 @@ import {
 import { createTextQuoteIndex, type TextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import type { LyraHighlightLayer, HighlightLayerItem, LyraHighlightLayerEventMap } from '../highlight-layer/highlight-layer.class.js';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
-import { PageViewerSnapshotController } from '../page-rail/page-viewer-snapshot.js';
+import { createPageNumberSource, PageViewerSnapshotController } from '../page-rail/page-viewer-snapshot.js';
 import type {
   LyraPageViewerSnapshot,
   LyraPageViewerStateChangeDetail,
 } from '../page-rail/page-rail.class.js';
-import type { LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
+import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
+import { hasExpandedTextSelection } from '../../../internal/text-selection-observer.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT, VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -562,8 +563,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  specifier cannot be resolved from inside this library at runtime (there is no import map for it
    *  in a bundled app, and joining it to Lyra's own module URL points into Lyra's dist tree, where no
    *  worker exists), so a bundled application supplies the URL here. Document-relative values resolve
-   *  against the document base; only `http:`, `https:`, `blob:` and `file:` URLs are accepted and
-   *  anything else is ignored.
+   *  against the document base; only `http:`, `https:`, `blob:`, `file:` and URLs on the app's own
+   *  custom-scheme origin are accepted and anything else is ignored.
    *
    *  `GlobalWorkerOptions` is PDF.js's process-wide singleton, so this is applied only while that
    *  singleton is still unset: a worker the application configured itself is never overwritten, and
@@ -627,7 +628,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private textSelectionCleanup?: () => void;
   private readonly pendingPageMountWaitCancels = new Set<() => void>();
   private pdfPageSourceCount = -1;
-  private pdfPageSource: LyraVirtualListIndexedSource<number> = this.createPageSource(0);
+  private pdfPageSource: LyraVirtualListIndexedSource<number> = createPageNumberSource(0);
 
   private readonly searchState = new ViewerSearchState<PdfSearchMatch[]>(
     () => [],
@@ -676,6 +677,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing a document retires navigation aimed at it. This runs before the inherited hook
+    // applies a declarative anchor assigned in the same update, which must survive.
+    if (
+      (changed.has('data') && changed.get('data') != null)
+      || (this.data == null && changed.has('src') && changed.get('src'))
+    ) this.cancelPendingAnchor();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
     const active = shadowFocusTarget(this);
     this.focusedToolbarPart = active?.localName === 'button' && !(active as HTMLButtonElement).disabled
@@ -721,6 +728,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       for (const [pageNumber, fallback] of this.failedPageFallbacks) {
         fallback.textContent = this.pageFailedText(pageNumber);
       }
+      // Rows come from a stable renderItem, so the list repaints localized row names only on request.
+      this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate();
+    }
+    if (changed.has('loadState') && this.loadState.kind === 'ready' && this.isConnected) {
+      // The page list (and its shadow root) exists only once ready; observe selections there too.
+      const base = this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+      if (base) this.bindTextSelection(base);
     }
     this.announcements.transition(
       'load',
@@ -815,6 +829,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   override disconnectedCallback(): void {
     this.fitObserver?.disconnect();
+    // A reconnect, possibly into another realm, builds a fresh observer from its own window.
+    this.fitObserver = undefined;
     this.fitViewport = undefined;
     this.textSelectionCleanup?.();
     this.textSelectionCleanup = undefined;
@@ -823,11 +839,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.detached.schedule();
   }
 
-  private teardownDetachedDocument(): void {
-    this.source.cancel();
-    this.retirePendingDocument();
-    this.resetSearchState();
-    this.pendingSearchResetEvent = false;
+  /** Stops every render, text-layer, thumbnail and navigation task of the outgoing document. */
+  private retireDocumentWork(): void {
     this.anchorOperationGeneration++;
     this.cancelPendingPageMountWaits();
     for (const task of this.pageRenderTasks.values()) task.cancel();
@@ -836,6 +849,17 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.pageRenderTasks.clear();
     this.pageRenderVersions.clear();
     this.textLayers.clear();
+    this.textLayerReadyPromises.clear();
+    this.thumbnailRenderTasks.clear();
+    this.thumbnailRenderVersions.clear();
+  }
+
+  private teardownDetachedDocument(): void {
+    this.source.cancel();
+    this.retirePendingDocument();
+    this.resetSearchState();
+    this.pendingSearchResetEvent = false;
+    this.retireDocumentWork();
     this.pageCanvases.clear();
     this.failedPageFallbacks.clear();
     this.textLayerContainers.clear();
@@ -902,19 +926,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.isConnected) this.emit('lr-page-viewer-state-change', { snapshot });
   }
 
-  private createPageSource(count: number): LyraVirtualListIndexedSource<number> {
-    return Object.freeze({
-      count,
-      itemAt: (index: number) => index + 1,
-      keyAt: (index: number) => index + 1,
-      indexOfKey: (key: string | number) => typeof key === 'number' ? key - 1 : -1,
-    });
-  }
-
   private indexedPages(count: number): LyraVirtualListIndexedSource<number> {
     if (count !== this.pdfPageSourceCount) {
       this.pdfPageSourceCount = count;
-      this.pdfPageSource = this.createPageSource(count);
+      this.pdfPageSource = createPageNumberSource(count);
     }
     return this.pdfPageSource;
   }
@@ -927,6 +942,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.source.cancel();
     this.firstVisiblePage = 1;
     this.retirePendingDocument();
+    this.retireDocumentWork();
     this.pageViewerState.advance();
     this.destroyLoadedDoc();
     if (!src) {
@@ -1006,10 +1022,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private reportLoadError(cause: unknown, token: ViewerSourceToken): void {
     if (this.isLoadStale(token)) return;
     const missingWorker = cause instanceof PdfWorkerConfigurationError;
-    const error = cause instanceof ViewerSourceUrlNotAllowedError
-      ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-      : cause;
-    this.loadState = { kind: 'error', message: viewerFailureMessage(error, this.localize.bind(this)) };
+    const { failure: error, message } = resolveViewerSourceError(cause, this.localize.bind(this));
+    this.loadState = { kind: 'error', message };
     this.publishPageViewerSnapshot('error', 0);
     if (missingWorker && !this.isLoadStale(token)) {
       this.emit('lr-viewer-diagnostic', {
@@ -1041,6 +1055,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.scrollDrivenPage = false;
     this.page = page;
     await this.updateComplete;
+    if (!this.isConnected || this.currentDocument() !== ready) return false;
     return this.waitForPageMount(page);
   }
 
@@ -1092,8 +1107,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.fitObserver?.disconnect();
       this.fitViewport = viewport;
       if (viewport) {
-        this.fitObserver ??= new ResizeObserver(this.updateFit);
-        this.fitObserver.observe(viewport);
+        const ResizeObserverCtor = this.ownerDocument.defaultView?.ResizeObserver;
+        this.fitObserver ??= ResizeObserverCtor ? new ResizeObserverCtor(this.updateFit) : undefined;
+        this.fitObserver?.observe(viewport);
       }
     }
     if (!viewport || !viewport.clientWidth) return;
@@ -1102,7 +1118,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (!page || !canvas?.parentElement) return;
     const original = page.getViewport({ scale: 1 });
     if (!(original.width > 0 && original.height > 0)) return;
-    const style = getComputedStyle(canvas.parentElement);
+    const style = (this.ownerDocument.defaultView ?? globalThis).getComputedStyle(canvas.parentElement);
     const width = viewport.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
     let scale = width / original.width;
     if (this.fit === 'page') {
@@ -1521,7 +1537,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.thumbnailRenderTasks.set(canvas, renderTask);
       await renderTask.promise;
       return this.thumbnailRenderTasks.get(canvas) === renderTask &&
-        this.thumbnailRenderVersions.get(canvas) === version;
+        this.thumbnailRenderVersions.get(canvas) === version &&
+        this.loadState.kind === 'ready' && this.loadState.doc === doc;
     } catch (error) {
       if (isPdfRenderCancellation(error)) return false;
       throw error;
@@ -1904,12 +1921,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private async focusSearchMatch(index: number): Promise<void> {
     const match = this.searchMatches[index];
     if (!match) return;
-    await this.goToPage(match.page);
+    const generation = this.searchGeneration;
+    const ready = this.currentDocument();
+    const current = (): boolean => generation === this.searchGeneration && this.currentDocument() === ready;
+    if (!(await this.goToPage(match.page)) || !current()) return;
     // Wait for an in-flight text-layer render for the target page, if any, so the very first paint
     // attempt lands on real content instead of an empty container -- the renderTextLayer() hook below
     // re-paints anyway once ready, but this avoids a needless empty-container round-trip.
     await this.textLayerReadyPromises.get(match.page);
-    this.paintSearchMatches(match.page);
+    if (current()) this.paintSearchMatches(match.page);
   }
 
   /** Unwraps every painted `<mark part="search-match">` back into plain text, across every mounted
@@ -1999,6 +2019,29 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   // -- highlight painting --------------------------------------------------------------------------------
+
+  private highlightResolutionQueued = false;
+
+  /** Coalesces the highlight re-resolution of pages whose text layers mount in the same task. */
+  private scheduleMountedHighlightResolution(): void {
+    if (this.highlightResolutionQueued) return;
+    this.highlightResolutionQueued = true;
+    queueMicrotask(() => {
+      this.highlightResolutionQueued = false;
+      if (this.isConnected) this.resolveMountedPageHighlights();
+    });
+  }
+
+  private matchPagesCache?: { matches: readonly PdfSearchMatch[]; pages: ReadonlySet<number> };
+
+  /** Pages holding at least one search match, derived once per match list. */
+  private searchMatchPages(): ReadonlySet<number> {
+    const matches = this.searchMatches;
+    if (this.matchPagesCache?.matches !== matches) {
+      this.matchPagesCache = { matches, pages: new Set(matches.map((match) => match.page)) };
+    }
+    return this.matchPagesCache.pages;
+  }
 
   private resolveMountedPageHighlights(): void {
     const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId);
@@ -2217,9 +2260,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const canvas = this.pageCanvases.get(pageNumber);
     const selection = canvas?.ownerDocument.defaultView?.getSelection();
     if (selection && !selection.isCollapsed) return;
+    // Text runs live in the page list's shadow root, where the document selection alone can read
+    // as collapsed (WebKit) during an active drag-selection.
+    const base = this.shadowRoot?.querySelector('[part="base"]');
+    if (base && hasExpandedTextSelection(base, this.selectionShadowRoots(base))) return;
     const items = this.pageHighlightItems.get(pageNumber);
     if (!canvas || !items || items.length === 0) return;
     const pageRect = canvas.getBoundingClientRect();
+    if (!(pageRect.width > 0 && pageRect.height > 0)) return;
     const xPct = ((e.clientX - pageRect.left) / pageRect.width) * 100;
     const yPct = ((e.clientY - pageRect.top) / pageRect.height) * 100;
     for (let i = items.length - 1; i >= 0; i--) {
@@ -2386,10 +2434,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   ): Promise<void> {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container || !page.streamTextContent || this.loadState.kind !== 'ready') return;
+    const doc = this.loadState.doc;
     const pdfjsLib = await this.loadLibrary(this.workerSrc || null);
     if (
       !pdfjsLib ||
       !pdfjsLib.TextLayer ||
+      !this.isConnected ||
+      this.loadState.kind !== 'ready' ||
+      this.loadState.doc !== doc ||
       this.pageRenderVersions.get(pageNumber) !== version ||
       this.textLayerContainers.get(pageNumber) !== container
     ) return;
@@ -2411,11 +2463,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     await renderPromise;
     if (current()) {
       this.markTextRunParts(container);
-      this.resolveMountedPageHighlights();
+      this.scheduleMountedHighlightResolution();
       // A page that mounts (or remounts, e.g. after a zoom change re-renders every visible page) while
       // it already has search matches needs its marks painted here too -- focusSearchMatch() only
       // paints the page it just navigated to, not every page that might scroll into view afterward.
-      if (this.searchMatches.some((match) => match.page === pageNumber)) this.paintSearchMatches(pageNumber);
+      if (this.searchMatchPages().has(pageNumber)) this.paintSearchMatches(pageNumber);
     }
   }
 
@@ -2517,7 +2569,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private renderBody(): TemplateResult {
     switch (this.loadState.kind) {
       case 'ready': {
-        return html`${this.renderToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active" .source=${this.indexedPages(this.loadState.pageCount)} .renderItem=${this.renderPageItem} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.onVisibleRangeChanged} @lr-virtual-scroll=${this.stopInternalEvent}></lr-virtual-list>`;
+        return html`${this.renderToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active" .source=${this.indexedPages(this.loadState.pageCount)} .renderItem=${this.renderPageItem} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.onVisibleRangeChanged} @lr-virtual-scroll=${this.stopInternalEvent}></lr-virtual-list>`;
       }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.loadState.message()}</div>`;

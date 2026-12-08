@@ -162,7 +162,7 @@ it('clears supported reflected lists for falsy controls and descriptions', async
 
   syncAriaControlsElements(root, target, 'clear-reference');
   syncAriaControlsElements(root, target, null);
-  expect(target.ariaControlsElements?.length ?? -1).to.equal(0);
+  expect([target.ariaControlsElements ?? null, target.hasAttribute('aria-controls')]).to.deep.equal([null, false]);
   expect(syncAriaDescribedByElements(root, target, 'clear-reference')).to.equal(true);
   expect(syncAriaDescribedByElements(root, target, null)).to.equal(false);
   expect(target.ariaDescribedByElements === null).to.equal(true);
@@ -914,5 +914,24 @@ it('waits for the first render root before resolving a host description target',
     expect(() => description.refresh()).to.not.throw();
   } finally {
     host.remove();
+  }
+});
+
+it('projects labelled-by element references set through ariaLabelledByElements', function () {
+  const host = document.createElement('div');
+  if (!('ariaLabelledByElements' in host)) this.skip();
+  const author = document.createElement('span');
+  const target = document.createElement('button');
+  author.id = 'label-by-element';
+  document.body.append(host, author, target);
+  (host as HTMLElement & { ariaLabelledByElements: Element[] | null }).ariaLabelledByElements = [author];
+  const resolved = acquireResolvedAriaRelationship(host, target, 'aria-labelledby');
+  try {
+    expect(reflectedIds(target, 'aria-labelledby')).to.deep.equal([author.id]);
+  } finally {
+    resolved.release();
+    host.remove();
+    author.remove();
+    target.remove();
   }
 });

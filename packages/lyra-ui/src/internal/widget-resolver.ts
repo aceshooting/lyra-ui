@@ -3,6 +3,8 @@ export const WIDGET_MAX_DEPTH = 32;
 export const WIDGET_MAX_NODES = 5000;
 export const WIDGET_MAX_PROPS_PER_NODE = 100;
 export const WIDGET_MAX_WARNINGS = 100;
+/** Longest `$bind` pointer resolved; the same ceiling as an authored widget string. */
+const WIDGET_MAX_POINTER_LENGTH = 16_384;
 
 function decodePointerSegment(raw: string): string | undefined {
   let decoded = '';
@@ -29,6 +31,8 @@ function canonicalArrayIndex(segment: string): number | undefined {
 /** Resolves an RFC 6901 pointer without accepting noncanonical array-index spellings. */
 export function readWidgetPointer(root: unknown, path: string): unknown {
   if (path === '') return root;
+  // Bounded like every authored string: an oversized pointer never reaches split().
+  if (path.length > WIDGET_MAX_POINTER_LENGTH) return undefined;
   if (!path.startsWith('/')) return undefined;
   let current = root;
   for (const raw of path.slice(1).split('/')) {

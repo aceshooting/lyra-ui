@@ -16,6 +16,11 @@ test('catalogKeys lists the registered message keys', () => {
   assert.deepEqual([...catalogKeys(catalog(['genExportTitle', 'close']))], ['genExportTitle', 'close']);
 });
 
+test('catalogKeys strips only the leading imports, never message text that reads like one', () => {
+  const source = `import"./shared.js";import{registerLyraLocale}from"@aceshooting/lyra-ui/localization.js";const strings={importFailed:"Échec de l’import",fileInputDefaultLabel:"Choisir 'import' ou \\"import\\""};registerLyraLocale('fr',strings);`;
+  assert.deepEqual([...catalogKeys(source)], ['importFailed', 'fileInputDefaultLabel']);
+});
+
 test('a regional delta lists only its own keys and is not reported while it matches its fresh assembly', () => {
   const delta = `import"../zh-TW.js";import{registerLyraLocaleDelta}from"@aceshooting/lyra-ui/localization.js";const strings={drilldownRuns:"x"};registerLyraLocaleDelta('zh-HK','zh-TW',strings);`;
   assert.deepEqual([...catalogKeys(delta)], ['drilldownRuns']);

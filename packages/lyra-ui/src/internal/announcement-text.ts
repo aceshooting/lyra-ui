@@ -41,7 +41,7 @@ class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
 
 /** Attributes whose change can alter the announced text or its exposure. */
 const ANNOUNCEMENT_ATTRIBUTES = [
-  'alt', 'aria-hidden', 'aria-label', 'class', 'hidden', 'inert', 'open', 'slot', 'style',
+  'alt', 'aria-hidden', 'aria-label', 'aria-labelledby', 'class', 'hidden', 'id', 'inert', 'open', 'slot', 'style',
 ];
 
 export interface SlottedAnnouncementOptions {
@@ -121,7 +121,9 @@ export class SlottedAnnouncementController implements ReactiveController {
         this.observe();
         this.armed = true;
         this.options.armed?.(this);
-      });
+      })
+      // A failed host update leaves the controller unarmed (silent) rather than unhandled.
+      .catch(() => undefined);
   }
 
   hostDisconnected(): void {

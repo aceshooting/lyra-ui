@@ -64,6 +64,16 @@ function concealPendingPopup(popup: HTMLElement, strategy: PlaceStrategy | undef
   return pending;
 }
 
+/** Lifts this operation's conceal at most once, so a later conceal by another owner survives. */
+function pendingConcealRelease(popup: HTMLElement, pending: PendingVisibility): () => void {
+  let concealed = true;
+  return () => {
+    if (!concealed) return;
+    concealed = false;
+    releasePendingPopup(popup, pending);
+  };
+}
+
 function releasePendingPopup(popup: HTMLElement, pending: PendingVisibility): void {
   const [value, priority] = pending;
   if (
@@ -77,44 +87,9 @@ function releasePendingPopup(popup: HTMLElement, pending: PendingVisibility): vo
 
 /** Starts positioning after the shared runtime chunk resolves and remains synchronously disposable. */
 export function deferredPlace(...args: Parameters<typeof placeAnchoredSurface>): () => void {
-  const [anchor, popup, options = {}] = args;
-  const pendingVisibility = concealPendingPopup(popup, options.strategy);
-  let active = true;
-  let cleanup: (() => void) | undefined;
-  let positioned = false;
-
-  const dispose = (): void => {
-    if (!active) return;
-    active = false;
-    activePlacementByPopup.delete(popup);
-    cleanup?.();
-    releasePendingPopup(popup, pendingVisibility);
-  };
-  activePlacementByPopup.set(popup, dispose);
-
-  void loadAnchoredOverlayRuntime().then((runtime) => {
-    if (!active) return;
-    try {
-      const next = runtime.place(anchor, popup, {
-        ...options,
-        onPlaced: (result) => {
-          if (!active) return;
-          if (!positioned) {
-            positioned = true;
-            releasePendingPopup(popup, pendingVisibility);
-          }
-          options.onPlaced?.(result);
-        },
-      });
-      if (active) cleanup = next;
-      else next();
-    } catch {
-      // A deferred caller has no failure channel. Keep the surface concealed and let a later
-      // generation retry, just as when the runtime chunk itself cannot load.
-    }
-  }, () => undefined);
-
-  return dispose;
+  // The same operation without a caller for its readiness: a placement failure keeps the surface
+  // concealed and a later generation retries, just as when the runtime chunk cannot load.
+  return deferredPlaceReady(...args);
 }
 
 /** Adds first-placement readiness for callers whose open lifecycle must wait for real geometry. */
@@ -122,7 +97,7 @@ export function deferredPlaceReady(
   ...args: Parameters<typeof placeAnchoredSurface>
 ): DeferredOperationHandle {
   const [anchor, popup, options = {}] = args;
-  const pendingVisibility = concealPendingPopup(popup, options.strategy);
+  const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
   let active = true;
   let cleanup: (() => void) | undefined;
   let settle: ((value: boolean) => void) | undefined;
@@ -134,8 +109,10 @@ export function deferredPlaceReady(
     if (!active) return;
     active = false;
     activePlacementByPopup.delete(popup);
+    // Release before cleanup: a placement started re-entrantly from cleanup conceals afresh, and
+    // that newer conceal is not this operation's to lift.
+    release();
     cleanup?.();
-    releasePendingPopup(popup, pendingVisibility);
     settle?.(false);
   }) as DeferredOperationHandle;
   activePlacementByPopup.set(popup, dispose);
@@ -149,7 +126,7 @@ export function deferredPlaceReady(
           onPlaced: (result) => {
             if (!active) return;
             if (settle) {
-              releasePendingPopup(popup, pendingVisibility);
+              release();
               settle(true);
               settle = undefined;
             }
@@ -172,7 +149,7 @@ export function deferredPlaceSession(
   ...args: Parameters<typeof placeAnchoredSurface>
 ): DeferredPlacementSession {
   const [anchor, popup, options = {}] = args;
-  const pendingVisibility = concealPendingPopup(popup, options.strategy);
+  const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
   let active = true, suspended = false, starting = false, failed = false;
   let generation = 0;
   let runtime: AnchoredOverlayRuntime | undefined;
@@ -187,8 +164,8 @@ export function deferredPlaceSession(
     active = false;
     if (activePlacementByPopup.get(popup) === dispose) activePlacementByPopup.delete(popup);
     const stop = cleanup; cleanup = undefined; retained = undefined;
+    release();
     stop?.();
-    releasePendingPopup(popup, pendingVisibility);
     finish(false);
   };
   activePlacementByPopup.set(popup, dispose);
@@ -202,7 +179,7 @@ export function deferredPlaceSession(
         ...options,
         onPlaced: result => {
           if (!active || suspended || !capability && installed !== generation) return;
-          if (settle) { releasePendingPopup(popup, pendingVisibility); finish(true); }
+          if (settle) { release(); finish(true); }
           options.onPlaced?.(result);
         },
       };
@@ -263,6 +240,15 @@ export async function waitForDeferredPlacement(
   return true;
 }
 
+function finishes(animation: Animation): boolean {
+  try {
+    const end = animation.effect?.getComputedTiming().endTime;
+    return end === undefined || Number.isFinite(Number(end));
+  } catch {
+    return true;
+  }
+}
+
 /** Waits for the next paint and the popup's current animations without settling a superseded open. */
 export async function awaitPopupAnimations(
   host: HTMLElement,
@@ -274,8 +260,10 @@ export async function awaitPopupAnimations(
   if (!host.isConnected) return true;
   if (ownerDocument.defaultView) await afterFrameOrHidden(ownerDocument);
   if (host.ownerDocument !== ownerDocument || !isCurrent()) return false;
-  const animations = popup()?.getAnimations({ subtree: true }) ?? [];
-  await Promise.all(animations.map(animation => animation.finished.catch(() => undefined)));
+  const element = popup();
+  const animations = (typeof element?.getAnimations === 'function' ? element.getAnimations({ subtree: true }) : undefined) ?? [];
+  // A looping animation (a spinner inside the popup) never finishes; only finite ones settle.
+  await Promise.all(animations.filter(finishes).map(animation => animation.finished.catch(() => undefined)));
   return host.ownerDocument === ownerDocument && isCurrent();
 }
 

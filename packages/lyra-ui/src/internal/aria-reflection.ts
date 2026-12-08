@@ -27,6 +27,14 @@ export function hostDescriptionReferences(host: HTMLElement): Element[] {
   return [...new Set((host as HTMLElement & { ariaDescribedByElements: readonly Element[] | null }).ariaDescribedByElements ?? [])];
 }
 
+/** The host's authored `aria-labelledby` references, including element references set through
+ *  `ariaLabelledByElements` (which leave an empty attribute). */
+export function hostLabelReferences(host: HTMLElement): Element[] {
+  const value = host.getAttribute('aria-labelledby');
+  if (value !== '' || !('ariaLabelledByElements' in host)) return resolveIdReferencesIn(host.getRootNode(), value);
+  return [...new Set((host as HTMLElement & { ariaLabelledByElements: readonly Element[] | null }).ariaLabelledByElements ?? [])];
+}
+
 function resolveIdReferences(host: HTMLElement, value: string | null): Element[] {
   return resolveIdReferencesIn(host.getRootNode(), value);
 }
@@ -64,14 +72,13 @@ export function syncAriaControlsElements(
 ): void {
   if (!control || !('ariaControlsElements' in control)) return;
   const reflected = control as HTMLElement & { ariaControlsElements: Element[] | null };
-  if (!controls) {
-    reflected.ariaControlsElements = [];
-    return;
-  }
   // A truthy `controls` that currently resolves to nothing (id removed, renamed, or not yet
   // rendered) must still clear a previously reflected relationship -- otherwise the internal
   // control keeps pointing at a stale target that no longer matches the host's own attribute.
-  reflected.ariaControlsElements = resolveIdReferences(host, controls);
+  // Clearing assigns null: an empty array would write an empty `aria-controls` attribute.
+  const targets = controls ? resolveIdReferences(host, controls) : [];
+  if (targets.length > 0) reflected.ariaControlsElements = targets;
+  else if (control.hasAttribute('aria-controls')) reflected.ariaControlsElements = null;
 }
 
 /** Reflects a host's `aria-describedby` relationship onto its shadow semantic control. */

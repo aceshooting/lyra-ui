@@ -116,6 +116,9 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private _mimeType = '';
   private _format: LyraModelFormatPreference = 'auto';
   private _camera?: LyraModelCamera;
+  /** The camera last assigned through the property; it carries over to a replaced source, while
+   *  the automatic fit and user movement belong to the model they were made for. */
+  private assignedCamera?: LyraModelCamera;
   private authoredCamera = false;
   private formatChangedByName = false;
 
@@ -128,7 +131,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     const next = typeof value === 'string' ? value : '';
     const old = this._src;
     if (next === old) return;
-    this.retire();
+    this.retire(true);
     this._src = next;
     this.requestUpdate('src', old);
   }
@@ -145,7 +148,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     // A label-only rename keeps the loaded model; only a name that changes the detected format reloads.
     if (this.nameChangesFormat(old, next)) {
       this.formatChangedByName = true;
-      this.retire();
+      this.retire(true);
     }
     this._name = next;
     this.requestUpdate('name', old);
@@ -160,7 +163,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     const next = typeof value === 'string' ? value : '';
     const old = this._mimeType;
     if (next === old) return;
-    this.retire();
+    this.retire(true);
     this._mimeType = next;
     this.requestUpdate('mimeType', old);
   }
@@ -174,7 +177,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     const next = value ?? 'auto';
     const old = this._format;
     if (next === old) return;
-    this.retire();
+    this.retire(true);
     this._format = next;
     this.requestUpdate('format', old);
   }
@@ -196,12 +199,13 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   /** Additional link relationships for the download link; `opener` is always removed. */
   @property() rel = '';
 
-  /** Orbit camera copied on assignment. Assigning a camera is silent; assigning null or undefined returns to automatic fit. User camera changes emit `lr-camera-change`. */
+  /** Orbit camera copied on assignment. Assigning a camera is silent; assigning null or undefined returns to automatic fit. User camera changes emit `lr-camera-change`. An assigned camera carries over to a replaced source; the automatic fit and user movement are reset with it. */
   @property({ attribute: false, noAccessor: true }) get camera(): LyraModelCamera | undefined { return this._camera; }
   set camera(value: LyraModelCamera | null | undefined) {
     const next = value === undefined || value === null ? undefined : snapshotModelCamera(value);
     const old = this._camera;
     this._camera = next;
+    this.assignedCamera = next;
     this.authoredCamera = next !== undefined;
     const generation = this.generation;
     try {
@@ -298,8 +302,9 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     return resolveModelFormat(this.format, before, this.mimeType, this.src) !== resolveModelFormat(this.format, after, this.mimeType, this.src);
   }
 
-  /** Invalidates the current generation synchronously and releases every resource it owned. */
-  private retire(): void {
+  /** Invalidates the current generation synchronously and releases every resource it owned. A
+   *  source change (`resetCamera`) also drops the fit and user movement of the retired model. */
+  private retire(resetCamera = false): void {
     this.generation++;
     this.controller?.abort();
     this.controller = undefined;
@@ -308,6 +313,14 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     this.engine = undefined;
     try { engine?.dispose(); } catch { /* The engine attempts all owned resource releases. */ }
     this.viewport?.replaceChildren();
+    if (resetCamera) {
+      if (this._camera !== this.assignedCamera) {
+        const old = this._camera;
+        this._camera = this.assignedCamera;
+        this.requestUpdate('camera', old);
+      }
+      this.authoredCamera = this.assignedCamera !== undefined;
+    }
     this.status = 'idle';
     this.message = '';
     this.software = false;
@@ -328,12 +341,13 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   private async load(): Promise<void> {
-    this.retire();
+    this.retire(true);
     if (!this.src || !this.isConnected) return;
     const owner = this.ownerDocument;
     const view = owner.defaultView;
     const container = this.viewport;
     if (!view || !container) return;
+    if (typeof view.AbortController !== 'function') { this.fail('engineUnsupported', 'unsupported'); return; }
     const generation = this.generation;
     const controller = new view.AbortController();
     this.controller = controller;
@@ -440,7 +454,8 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private scheduleRefresh(restyle: boolean): void {
     const pending = this.refreshFrame;
     if (pending) { pending.restyle ||= restyle; return; }
-    const owner = this.ownerDocument.defaultView!;
+    const owner = this.ownerDocument.defaultView;
+    if (!owner) return;
     const frame = { owner, restyle, handle: 0 };
     frame.handle = owner.requestAnimationFrame(() => {
       this.refreshFrame = undefined;
@@ -474,11 +489,15 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   private watchEnvironment(current: () => boolean): void {
-    const view = this.ownerDocument.defaultView!;
+    const view = this.ownerDocument.defaultView;
+    const viewport = this.viewport;
+    if (!view || !viewport) return;
     const refresh = () => { if (current()) this.scheduleRefresh(true); };
-    const resize = new view.ResizeObserver(() => { if (current()) this.scheduleRefresh(false); });
-    resize.observe(this.viewport!);
-    this.observers.push(resize);
+    if (typeof view.ResizeObserver === 'function') {
+      const resize = new view.ResizeObserver(() => { if (current()) this.scheduleRefresh(false); });
+      resize.observe(viewport);
+      this.observers.push(resize);
+    }
     // Theme attributes and the style media queries only, never every ancestor attribute.
     this.mediaCleanup.push(watchEngineStyle(this, refresh));
   }
@@ -586,7 +605,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
       <div part="viewport" role="group" aria-label=${this.localize('modelViewerViewport')} aria-busy=${String(this.status === 'loading')} tabindex=${ready ? '0' : '-1'} ?data-ready=${ready} ?hidden=${this.status === 'idle' || this.status === 'empty' || this.status === 'error'} @keydown=${this.keydown}></div>
       <div part="toolbar">${controls.map(([action, label]) => html`<button part="control" type="button" ?disabled=${!ready} @click=${() => this.move(action)}>${label}</button>`)}</div>
       <p part="instructions">${this.localize('modelViewerInstructions')}</p>
-      <p part="alternative">${this.alt || this.localize('modelViewerAlternative')}</p><slot></slot>
+      <p part="alternative">${normalizeLabel(this.alt) ?? this.localize('modelViewerAlternative')}</p><slot></slot>
       ${this.status === 'error' || this.status === 'context-lost' ? html`<p part="error">${this.statusText()}</p>` : html`<p part="status">${this.statusText()}</p>`}
       ${this.software ? html`<p part="status">${this.localize('engine3dSoftwareRendering')}</p>` : nothing}
       <div part="footer" ?hidden=${!href && this.status !== 'error'}>${href ? html`<a part="download" href=${href} download=${this.name} target=${ifDefined(this.target || undefined)} rel=${ifDefined(resolveGuardedRel(this.rel, this.target))}>${this.localize('download')}</a>` : nothing}${this.status === 'error' ? html`<button part="control" type="button" @click=${this.retry}>${this.localize('retry')}</button>` : nothing}</div>

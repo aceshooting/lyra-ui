@@ -1,7 +1,7 @@
 import type { ReviewModelInput, ReviewItem, ReviewRevisionItem, ReviewCommentItem } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode, OoxmlPart } from '@docx-editor.dev/core/store';
+import { WORD_NS as W } from './ooxml.js';
 
-const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 export const REVIEW_MODEL_LIMITS = Object.freeze({ nodes: 30000, characters: 1000000, depth: 64, parts: 64, items: 1000 });
 type Limits = typeof REVIEW_MODEL_LIMITS;
 export type EigenpalReviewDependencies = Pick<typeof import('@docx-editor.dev/core/store'),
@@ -78,11 +78,17 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
   const states = input.commentsExtendedPart ? threadStateOfPart(input.commentsExtendedPart) : new Map();
   const anchors = parts.flatMap(commentAnchorsOfStory);
   const anchorIndex = new Map<string, typeof anchors>();
-  for (const anchor of anchors) anchorIndex.set(anchor.commentId, [...(anchorIndex.get(anchor.commentId) ?? []), anchor]);
+  for (const anchor of anchors) {
+    const known = anchorIndex.get(anchor.commentId);
+    if (known) known.push(anchor); else anchorIndex.set(anchor.commentId, [anchor]);
+  }
   const ids = new Map<string, number>(), paragraphs = new Map<string, string[]>();
   for (const comment of comments) {
     ids.set(comment.id, (ids.get(comment.id) ?? 0) + 1);
-    if (comment.paraId) paragraphs.set(comment.paraId, [...(paragraphs.get(comment.paraId) ?? []), comment.id]);
+    if (comment.paraId) {
+      const known = paragraphs.get(comment.paraId);
+      if (known) known.push(comment.id); else paragraphs.set(comment.paraId, [comment.id]);
+    }
   }
   const parents = new Map<string, string>(), invalid = new Set<string>();
   for (const comment of comments) {
@@ -104,6 +110,14 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
       path.add(at); at = parents.get(at);
     }
   }
+  // Replies in document order, collected once instead of filtering every comment per comment.
+  const replies = new Map<string, string[]>();
+  for (const candidate of comments) {
+    const parent = invalid.has(candidate.id) ? undefined : parents.get(candidate.id);
+    if (parent === undefined) continue;
+    const known = replies.get(parent);
+    if (known) known.push(candidate.id); else replies.set(parent, [candidate.id]);
+  }
   return comments.map((comment, index) => {
     const found = anchorIndex.get(comment.id) ?? [];
     const parentId = invalid.has(comment.id) ? undefined : parents.get(comment.id);
@@ -118,7 +132,7 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
       range: !orphaned && anchor ? { partName: anchor.partName, start: anchor.start, end: anchor.end } : null,
       resolved: Boolean(comment.paraId && states.get(comment.paraId)?.done), orphaned,
       ...(parentId ? { parentId } : {}),
-      replyIds: invalid.has(comment.id) ? [] : comments.filter(candidate => !invalid.has(candidate.id) && parents.get(candidate.id) === comment.id).map(candidate => candidate.id),
+      replyIds: invalid.has(comment.id) ? [] : [...(replies.get(comment.id) ?? [])],
     };
   });
 }

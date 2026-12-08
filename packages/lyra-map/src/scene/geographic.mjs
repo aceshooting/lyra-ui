@@ -58,7 +58,8 @@ export function geographicToTile(value, tile) {
   const { size, x, y } = tileCoordinates(tile);
   // A canonical tile and its wrapped copy have the same local coordinates.
   const worldX = (longitude + 180) / 360;
-  const worldY = latitude === 0 ? 0.5 : (1 - Math.asinh(Math.tan(latitude * radians)) / Math.PI) / 2;
+  // Rounding at the Mercator latitude bound lands just outside the world square; clamp onto its edge.
+  const worldY = latitude === 0 ? 0.5 : Math.min(1, Math.max(0, (1 - Math.asinh(Math.tan(latitude * radians)) / Math.PI) / 2));
   return [(worldX * size - x) * 8192, (worldY * size - y) * 8192, altitude];
 }
 

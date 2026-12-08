@@ -36,6 +36,23 @@ test('reports an empty set of originals and creates nothing', context => {
   assert.equal(existsSync(join(scratch.flags, 'compact')), false);
 });
 
+test('reports a missing originals directory as nothing to rasterize', context => {
+  const scratch = scratchPackage(context, 'build-compact.mjs');
+  const result = scratch.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'No flags/detailed/*.svg originals found — nothing to rasterize.\n');
+});
+
+test('removes a compact raster whose original no longer exists', context => {
+  const scratch = scratchPackage(context, 'build-compact.mjs');
+  addOriginals(scratch, { aa: SPLIT });
+  put(compact(scratch, 'zz'), 'RIFF');
+  put(join(scratch.flags, 'compact', 'loaders', 'aa.js'), '');
+  const result = scratch.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(join(scratch.flags, 'compact')).sort(), ['aa.webp', 'loaders']);
+});
+
 test('rasterizes each pristine original to a 128 px WebP, in code order, and reports exact totals', async context => {
   const scratch = scratchPackage(context, 'build-compact.mjs');
   addOriginals(scratch, { bb: SPLIT, aa: GRADIENT });

@@ -735,3 +735,68 @@ describe('lr-model-viewer footer region', () => {
     expect(getComputedStyle(footer).display).to.equal('none');
   });
 });
+
+describe('lr-model-viewer source replacement, alternatives and actions', () => {
+  it('fits a replaced source again instead of carrying the previous model\'s user camera', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj"></lr-model-viewer>`);
+    await ready(viewer);
+    viewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="control"]')!.click();
+    await viewer.updateComplete;
+    expect(viewer.camera!.yaw).to.not.equal(0);
+    viewer.src = `${source}%0A`;
+    expect(viewer.camera).to.equal(undefined);
+    await waitUntil(() => data.length === 2);
+    await ready(viewer);
+    expect(viewer.camera).to.deep.equal(camera());
+  });
+
+  it('keeps an assigned camera across a replaced source', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj" .camera=${{ ...camera(), distance: 100 }}></lr-model-viewer>`);
+    await ready(viewer);
+    viewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="control"]')!.click();
+    await viewer.updateComplete;
+    viewer.src = `${source}%0A`;
+    await waitUntil(() => data.length === 2);
+    await ready(viewer);
+    expect([viewer.camera!.distance, viewer.camera!.yaw]).to.deep.equal([100, 0]);
+  });
+
+  it('uses the localized alternative for a whitespace-only alt', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer alt="   "></lr-model-viewer>`);
+    expect(viewer.shadowRoot!.querySelector('[part="alternative"]')!.textContent).to.contain('3D');
+  });
+
+  it('fails closed with a visible message when AbortController is unavailable', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
+    const original = window.AbortController;
+    (window as { AbortController?: typeof AbortController }).AbortController = undefined;
+    try {
+      viewer.src = source;
+      await waitUntil(() => viewer.shadowRoot!.querySelector('[part="error"]') !== null, 'no visible failure');
+      expect(imports).to.equal(0);
+    } finally { window.AbortController = original; }
+  });
+
+  it('resolves action tokens set through ::part() and centres the download link', async () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('lr-model-viewer::part(control) { --lr-model-viewer-action-bg: rgb(1, 2, 3); }');
+    const previous = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previous, sheet];
+    try {
+      // An unknown extension fails before any request while the guarded download link stays.
+      const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src="/models/shape.unknown"></lr-model-viewer>`);
+      await waitUntil(() => viewer.shadowRoot!.querySelector('[part="download"]') !== null, 'no download link');
+      const control = viewer.shadowRoot!.querySelector<HTMLElement>('[part="control"]')!;
+      const download = viewer.shadowRoot!.querySelector<HTMLElement>('[part="download"]')!;
+      expect([getComputedStyle(control).backgroundColor, getComputedStyle(download).display, getComputedStyle(download).alignItems])
+        .to.deep.equal(['rgb(1, 2, 3)', 'flex', 'center']);
+    } finally { document.adoptedStyleSheets = previous; }
+  });
+
+  it('draws the token ring when focus repair lands on the base after keyboard use', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer></lr-model-viewer>`);
+    const base = viewer.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await focusByKeyboard(base);
+    expect([viewer.shadowRoot!.activeElement === base, getComputedStyle(base).outlineStyle]).to.deep.equal([true, 'solid']);
+  });
+});

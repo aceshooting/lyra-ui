@@ -32,7 +32,9 @@ function ownedScroller(target: Element): HTMLElement | null {
   let node: Node | null = target.parentNode;
   while (node && node.nodeType === 1) {
     const element = node as HTMLElement;
-    const style = getComputedStyle(element);
+    // The element's own window: a row inside an iframe or another realm resolves its styles there.
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    if (!style) return null;
     if ((scrolls(style.overflowY) && element.scrollHeight > element.clientHeight)
       || (scrolls(style.overflowX) && element.scrollWidth > element.clientWidth)) return element;
     node = element.parentNode;

@@ -362,3 +362,26 @@ it('re-resolves direction when a removed slot drops its host back to the shadow 
     shell.remove();
   }
 });
+
+it('rebinds direction when an unassigned light ancestor of the host gains a slot', async () => {
+  const shell = document.body.appendChild(document.createElement('div'));
+  const root = shell.attachShadow({ mode: 'open' });
+  const wrapper = shell.appendChild(document.createElement('div'));
+  const host = document.createElement('div') as unknown as TestHost;
+  let updates = 0;
+  host.requestUpdate = () => { updates += 1; };
+  wrapper.append(host);
+  const stop = observeInheritedContext(host);
+  try {
+    recordInheritedDirectionRead(host, 'ltr');
+    const rtl = root.appendChild(document.createElement('div'));
+    rtl.setAttribute('dir', 'rtl');
+    rtl.append(document.createElement('slot'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrapper.assignedSlot === rtl.firstChild).to.equal(true);
+    expect(updates, 'the host re-renders for the direction its new slot gives it').to.equal(1);
+  } finally {
+    stop();
+    shell.remove();
+  }
+});

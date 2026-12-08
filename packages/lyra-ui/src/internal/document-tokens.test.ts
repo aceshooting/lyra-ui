@@ -1221,3 +1221,31 @@ describe('document token layer: root re-derivation key (Chromium)', () => {
     }
   });
 });
+
+describe('document token layer: a removed browsing context', () => {
+  it('skips a removed iframe document whose layer arrived through a media-qualified import', async () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const frameDocument = frame.contentDocument!;
+    const style = frameDocument.createElement('style');
+    const loaded = new Promise<void>((resolve, reject) => {
+      style.addEventListener('load', () => resolve(), { once: true });
+      style.addEventListener('error', () => reject(new Error('token stylesheet did not load')), { once: true });
+    });
+    const url = new URL('../styles/tokens-root.css', import.meta.url).href;
+    style.textContent = `@import url("${url}") screen;`;
+    frameDocument.head.append(style);
+    await loaded;
+    const probe = frameDocument.createElement(tag('layer-probe')) as LayerProbe;
+    frameDocument.body.append(probe);
+    await probe.updateComplete;
+    adoptLyraTokens(frameDocument);
+    expect(hasLyraTokens(frameDocument), 'the import provides the layer').to.equal(true);
+    frame.remove();
+    expect(frameDocument.defaultView).to.equal(null);
+    expect(() => {
+      hasLyraTokens(frameDocument);
+      adoptLyraTokens(frameDocument);
+      probe.setAttribute('data-lr-mode', 'dark');
+    }).not.to.throw();
+  });
+});

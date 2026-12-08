@@ -116,3 +116,13 @@ test('a late refusal retires the session before native redo can replay the move'
   assert.equal((await facade.session.execute('redo')).ok, false);
   assert.equal(store.canRedo, false, 'the refused move was never made available through a compensating undo');
 });
+
+test('moves refuse to carry content across or move a paragraph-level section break', () => {
+  const sectioned = '<w:p><w:pPr><w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/></w:sectPr></w:pPr><w:r><w:t>End</w:t></w:r></w:p>';
+  const pkg = documentPackage([paragraph('A'), sectioned, paragraph('B'), '<w:sectPr/>']);
+  for (const [start, end, before, label] of [[1, 2, 0, 'the break itself'], [2, 3, 0, 'content across the break'], [0, 1, 3, 'content across the break forwards']] as const) {
+    assert.deepEqual(move(pkg, start, end, before), { ok: false, code: 'unsupported' }, label);
+  }
+  const plain = move(documentPackage([paragraph('A'), paragraph('B'), sectioned, '<w:sectPr/>']), 0, 1, 2);
+  assert.equal(plain.ok, true, 'a move that stays before the break');
+});

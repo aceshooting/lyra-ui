@@ -4,8 +4,8 @@
  * preserves the pristine vendored original at `flags/detailed/<code>.svg` and (re)derives the
  * `standard`-tier `flags/<code>.svg` from that original with an aggressive-but-geometry-lossless
  * SVGO pass. The `standard` tier is what `<lr-flag>` renders by default and targets card/row
- * sizes (~28-96px); the pristine `flags/detailed/<code>.svg` backs `variant="detailed"` (hero
- * scale), and a separate WebP raster (`scripts/build-compact.mjs`) backs `variant="compact"`
+ * sizes (~28-96px); the pristine `flags/detailed/<code>.svg` backs `fidelity="detailed"` (hero
+ * scale), and a separate WebP raster (`scripts/build-compact.mjs`) backs `fidelity="compact"`
  * (icon scale).
  *
  * Why a size threshold rather than "optimize everything": 175 of 249 flags are already <= 10 KB
@@ -69,7 +69,8 @@ function main() {
   const codes = readdirSync(flagsDir)
     .filter((name) => name.endsWith('.svg'))
     .map((name) => name.replace(/\.svg$/, ''))
-    .sort((a, b) => a.localeCompare(b));
+    // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
+    .sort();
 
   mkdirSync(detailedDir, { recursive: true });
 
@@ -83,17 +84,14 @@ function main() {
     // would compound lossy precision rounding on every re-run), so re-running with a changed SVGO
     // config cleanly re-optimizes. A code with no preserved original is only touched if it is
     // large enough to be worth optimizing, and its pristine art is preserved first.
-    const beforeSize = statSync(svgPath).size;
-    let source;
-    if (existsSync(detailedPath)) {
-      source = readFileSync(detailedPath, 'utf8');
-    } else {
-      if (beforeSize <= SIZE_THRESHOLD_BYTES) continue;
-      source = readFileSync(svgPath, 'utf8');
-      writeFileSync(detailedPath, source);
-    }
+    const preserved = existsSync(detailedPath);
+    if (!preserved && statSync(svgPath).size <= SIZE_THRESHOLD_BYTES) continue;
+    const source = readFileSync(preserved ? detailedPath : svgPath, 'utf8');
+    const beforeSize = Buffer.byteLength(source, 'utf8');
 
+    // Optimize before writing anything, so a refused original leaves both files as they were.
     const result = optimize(source, { path: svgPath, ...SVGO_CONFIG });
+    if (!preserved) writeFileSync(detailedPath, source);
     writeFileSync(svgPath, result.data);
     const afterSize = Buffer.byteLength(result.data, 'utf8');
 

@@ -5,6 +5,7 @@ import { activeFill, focusRingShorthand, interactiveTransition } from '../../../
 export const styles = css`
   :host {
     display: block;
+    min-inline-size: 0;
     --_lr-page-rail-height: var(--lr-size-24rem);
   }
   [part="base"] {

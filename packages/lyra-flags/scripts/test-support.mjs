@@ -26,6 +26,6 @@ export function scratchPackage(context, script) {
   return {
     root,
     flags: join(root, 'flags'),
-    run: () => spawnSync(process.execPath, [staged], { encoding: 'utf8' }),
+    run: (env) => spawnSync(process.execPath, [staged], { encoding: 'utf8', env: env ? { ...process.env, ...env } : process.env }),
   };
 }

@@ -230,7 +230,7 @@ describe('parsing and tree rendering', () => {
     const original = DOMParser.prototype.parseFromString;
     DOMParser.prototype.parseFromString = function (): Document {
       const doc = original.call(this, '<html></html>', 'application/xml');
-      const errorEl = doc.createElement('parsererror');
+      const errorEl = doc.createElementNS('http://www.w3.org/1999/xhtml', 'parsererror');
       errorEl.textContent = 'engine-specific nested diagnostic';
       doc.documentElement.appendChild(errorEl);
       return doc;

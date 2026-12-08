@@ -641,7 +641,7 @@ export function deferComposedFocusRepair(
 ): void {
   const snapshot = captureComposedFocusRepair(owner, bridge);
   if (!snapshot) return;
-  void nextHostUpdateOpportunity().then(() => {
+  void nextHostUpdateOpportunity(snapshot.document).then(() => {
     let target: HTMLElement | null;
     try {
       target = resolveTarget();
@@ -866,13 +866,23 @@ function isOverflowingTabStop(element: HTMLElement): boolean {
   return overflowX === 'auto' && element.scrollWidth - element.clientWidth > 1;
 }
 
+/** Content slotted into a tooltip whose `role="tooltip"` lives in its shadow root counts too. */
+function insideTooltip(element: Element): boolean {
+  let depth = 0;
+  for (let node: Element | null = element; node && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
+    if (node.getAttribute('role') === 'tooltip') return true;
+    node = composedParentElement(node);
+  }
+  return false;
+}
+
 function isTabbableCandidate(element: BrowserFocusElement): boolean {
   if (element.hasAttribute('tabindex')) {
     if (element.tabIndex >= 0) return true;
     // A passive tooltip can scroll without contributing a keyboard stop. Its body deliberately
     // has a negative tabindex, so the managed order must not promote it when content overflows.
     return isHtmlElement(element) && !isNativeAction(element) &&
-      !element.closest('[role="tooltip"]') && isOverflowingTabStop(element);
+      !insideTooltip(element) && isOverflowingTabStop(element);
   }
   // Editing hosts have a `tabIndex` IDL value of -1 even when they participate in sequential
   // navigation. A nested editing host is omitted unless it opts in with an authored tabindex.

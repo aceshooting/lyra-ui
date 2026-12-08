@@ -1,4 +1,7 @@
 const fail = () => { throw new TypeError('Scene GL operation unavailable.'); };
+// The typed-array brand survives realms (a context from another frame returns its own arrays).
+const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
+const attributeMethods = new Map([['Float32Array', 'vertexAttrib4fv'], ['Int32Array', 'vertexAttribI4iv'], ['Uint32Array', 'vertexAttribI4uiv']]);
 const capabilities = ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'STENCIL_TEST', 'SCISSOR_TEST',
   'POLYGON_OFFSET_FILL', 'SAMPLE_ALPHA_TO_COVERAGE', 'SAMPLE_COVERAGE', 'RASTERIZER_DISCARD', 'DITHER'];
 const scalars = ['CURRENT_PROGRAM', 'VERTEX_ARRAY_BINDING', 'ARRAY_BUFFER_BINDING',
@@ -247,7 +250,7 @@ function createCompleteEnvelope(gl, options) {
     }));
     state.attributes = Object.freeze(Array.from({ length: counts.MAX_VERTEX_ATTRIBS }, (_, index) => {
       const value = invoke('getVertexAttrib', index, gl.CURRENT_VERTEX_ATTRIB);
-      const type = value instanceof Float32Array ? 'vertexAttrib4fv' : value instanceof Int32Array ? 'vertexAttribI4iv' : value instanceof Uint32Array ? 'vertexAttribI4uiv' : undefined;
+      const type = attributeMethods.get(typedArrayTag.call(value));
       if (!type || value.length !== 4) fail();
       return Object.freeze({ method: type, value: copyTuple(value, 4) });
     }));

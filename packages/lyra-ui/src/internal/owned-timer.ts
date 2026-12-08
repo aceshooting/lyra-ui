@@ -32,6 +32,14 @@ abstract class OwnedSchedule {
       this.host.ownerDocument === snapshot.document;
   }
 
+  /** A browser callback for `snapshot` that is no longer current. When nothing replaced it (only
+   *  the host moved or disconnected), its handle is spent: report it as no longer pending. */
+  protected settleStale(snapshot: { generation: number }): void {
+    if (this.generation !== snapshot.generation) return;
+    if (this.handle !== undefined && this.owner) this.clear(this.owner, this.handle);
+    this.finish();
+  }
+
   protected finish(): void {
     this.handle = undefined;
     this.owner = undefined;
@@ -52,7 +60,10 @@ export class OwnedTimeout extends OwnedSchedule {
     const snapshot = this.begin();
     if (!snapshot) return;
     this.handle = snapshot.owner.setTimeout(() => {
-      if (!this.isCurrent(snapshot)) return;
+      if (!this.isCurrent(snapshot)) {
+        this.settleStale(snapshot);
+        return;
+      }
       this.finish();
       callback();
     }, delay);
@@ -68,7 +79,9 @@ export class OwnedInterval extends OwnedSchedule {
     const snapshot = this.begin();
     if (!snapshot) return;
     this.handle = snapshot.owner.setInterval(() => {
+      // A stale interval would otherwise keep firing (and retain the host) until cancelled.
       if (this.isCurrent(snapshot)) callback();
+      else this.settleStale(snapshot);
     }, delay);
   }
 
@@ -82,7 +95,10 @@ export class OwnedFrame extends OwnedSchedule {
     const snapshot = this.begin();
     if (!snapshot) return;
     this.handle = snapshot.owner.requestAnimationFrame((nowMs) => {
-      if (!this.isCurrent(snapshot)) return;
+      if (!this.isCurrent(snapshot)) {
+        this.settleStale(snapshot);
+        return;
+      }
       this.finish();
       callback(nowMs);
     });

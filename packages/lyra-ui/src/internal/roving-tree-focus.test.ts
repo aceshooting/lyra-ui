@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
+import { RovingTreeFocus } from './roving-tree-focus.js';
 import '../components/lr-json-viewer.js';
 import '../components/lr-xml-viewer.js';
 import type { LyraJsonViewer } from '../components/lr-json-viewer.js';
@@ -44,3 +45,17 @@ for (const { name, mount } of cases) {
     expect(document.activeElement === wrapper.querySelector('button')).to.equal(true);
   });
 }
+
+it('keeps the column when moving between rows of unnamed controls', async () => {
+  const tree = await fixture<HTMLDivElement>(html`<div>
+    <div class="row"><button>a1</button><button>a2</button></div>
+    <div class="row"><button>b1</button><button>b2</button></div>
+  </div>`);
+  const focus = new RovingTreeFocus({ tree: () => tree, row: '.row', control: 'button', direction: () => 'ltr' });
+  tree.addEventListener('keydown', focus.onKeyDown);
+  focus.sync();
+  const buttons = [...tree.querySelectorAll<HTMLButtonElement>('button')];
+  await focusByKeyboard(buttons[1]!);
+  await sendKeys({ press: 'ArrowDown' });
+  expect(document.activeElement?.textContent).to.equal('b2');
+});

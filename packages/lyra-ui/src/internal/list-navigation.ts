@@ -1,4 +1,5 @@
 import { composedParentElement } from './active-element.js';
+import { isAriaTrue } from './aria-values.js';
 
 export interface ListMoveOptions {
   count: number;
@@ -106,13 +107,27 @@ export function resolveListMove(event: KeyboardEvent | string, options: ListMove
  *  `boundary`: the walk stops after that element, so the widget can still settle its roving stop
  *  while the container is between states and the container focuses it once it is shown. */
 export function isRovingTargetAvailable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
-  if ('disabled' in element && Boolean(element.disabled)) return false;
-  if (element.getAttribute('aria-disabled') === 'true' || element.getAttribute('aria-hidden') === 'true') return false;
+  if (isDisabledTarget(element)) return false;
+  if (isAriaTrue(element.getAttribute('aria-disabled'))) return false;
   for (let node: Element | null = element; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false;
+    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
+      return false;
+    }
     if (node === boundary) break;
   }
   return !('hidden' in element && element.hidden);
+}
+
+/** Disabled by its own property, by its attribute before a custom element upgrades, or by an
+ *  ancestor `<fieldset disabled>` (`:disabled`), where `focus()` silently does nothing. */
+function isDisabledTarget(element: Element): boolean {
+  if ('disabled' in element && Boolean((element as { disabled?: unknown }).disabled)) return true;
+  if (element.hasAttribute('disabled')) return true;
+  try {
+    return element.matches(':disabled');
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -122,8 +137,8 @@ export function isRovingTargetAvailable(element: HTMLElement | SVGElement, bound
  * ancestor still excludes it.
  */
 export function isCatalogOptionAvailable(option: HTMLElement, owner: Element): boolean {
-  if ('disabled' in option && Boolean(option.disabled)) return false;
-  if (option.getAttribute('aria-disabled') === 'true') return false;
+  if (isDisabledTarget(option)) return false;
+  if (isAriaTrue(option.getAttribute('aria-disabled'))) return false;
   for (let node: Element | null = option; node && node !== owner; node = node.parentElement) {
     if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false;
   }

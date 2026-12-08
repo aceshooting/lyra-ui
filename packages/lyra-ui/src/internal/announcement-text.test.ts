@@ -534,4 +534,12 @@ describe('SlottedAnnouncementController', () => {
     host.live.announceCurrent(true);
     expect(host.announced).to.deep.equal(['Hello']);
   });
+
+  it('announces a fed child relabelled through aria-labelledby', async () => {
+    const host = await armed(html`<lr-announcement-probe><b aria-labelledby="announce-one">x</b><span
+      slot="x" id="announce-one">Alpha</span><span slot="x" id="announce-two">Beta</span></lr-announcement-probe>`);
+    host.querySelector('b')!.setAttribute('aria-labelledby', 'announce-two');
+    await waitUntil(() => host.announced.length === 1, 'the relabelled text is announced');
+    expect(host.announced).to.deep.equal(['Beta']);
+  });
 });

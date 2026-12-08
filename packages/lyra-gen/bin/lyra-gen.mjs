@@ -3,7 +3,7 @@ import { mkdir, open, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { initialCatalog, selectCatalogPreset } from '../dist/catalog.js';
-import { buildCatalogPrompt, exportCatalogArtifact, exportCatalogJsonSchema } from '../dist/prompts.js';
+import { buildCatalogPrompt, exportCatalogJsonSchema } from '../dist/prompts.js';
 import { validateView } from '../dist/runtime.js';
 import { parseJson } from '../dist/schema.js';
 import { createReplayRecord, parseGeneratedSource, replayRecord } from '../dist/replay.js';
@@ -117,6 +117,9 @@ async function init(directory) {
   const target = resolve(directory ?? 'lyra-gen-app');
   const templates = new URL('./templates/init/', import.meta.url);
   const metadata = readJson(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  // A published manifest names a concrete Lyra UI peer range; pin the CDN to it. A workspace link has none.
+  const uiRange = String(metadata.peerDependencies?.['@aceshooting/lyra-ui'] ?? '');
+  const lyraUiPin = /^[\^~]?\d+\.\d+\.\d+$/u.test(uiRange) ? `@${uiRange}` : '';
   const existing = [];
   for (const name of INIT_FILES) {
     try { await (await open(join(target, name), 'r')).close(); existing.push(name); } catch (error) { if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error; }
@@ -127,7 +130,7 @@ async function init(directory) {
   }
   await mkdir(target, { recursive: true });
   for (const name of INIT_FILES) {
-    const text = (await readFile(new URL(name, templates), 'utf8')).replaceAll('__LYRA_GEN_VERSION__', metadata.version);
+    const text = (await readFile(new URL(name, templates), 'utf8')).replaceAll('__LYRA_GEN_VERSION__', metadata.version).replaceAll('__LYRA_UI_PIN__', lyraUiPin);
     await writeFile(join(target, name), text, { flag: 'wx' });
   }
   emit({ ok: true, directory: target, files: INIT_FILES, next: 'Serve the directory with any static server and open index.html.' });
@@ -148,13 +151,7 @@ async function main() {
   const catalog = selected.value;
   if (command === 'prompt') {
     const format = formatFor(flags.format);
-    const prompt = format === 'json' ? buildCatalogPrompt(catalog) : [
-      'Return one restricted Lyra Markup root. Tag names are catalog roles, never arbitrary HTML.',
-      'Every node needs id="stable-id". String properties use quoted attributes; typed properties use ={JSON}.',
-      'Use bindings={{"value":"/localStateKey"}} only on declared binding properties. Plain text uses XML entities; no comments, scripts, CSS, URLs or declarations.',
-      'Close every tag. Do not invent properties or roles. Runtime validation is required.',
-      JSON.stringify(exportCatalogArtifact(catalog))
-    ].join('\n');
+    const prompt = buildCatalogPrompt(catalog, { format });
     process.stdout.write(`${prompt}\n`); return;
   }
   if (command === 'schema') { emit(exportCatalogJsonSchema(catalog)); return; }

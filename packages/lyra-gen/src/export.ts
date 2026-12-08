@@ -1,5 +1,6 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
+import { safeKey } from './json-admission.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
 import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
@@ -27,7 +28,7 @@ const forbiddenProperty = /^(?:on|innerHTML$|outerHTML$|textContent$|srcdoc$)|(?
 function referenceOrSecret(value: JsonValue, depth = 0): boolean {
   if (depth > 32) return true;
   if (Array.isArray(value)) return value.some(item => referenceOrSecret(item, depth + 1));
-  if (value !== null && typeof value === 'object') return Object.entries(value).some(([key, item]) => key === '$ref' || key === '__proto__' || key === 'constructor' || forbiddenProperty.test(key) || referenceOrSecret(item, depth + 1));
+  if (value !== null && typeof value === 'object') return Object.entries(value).some(([key, item]) => key === '$ref' || !safeKey(key) || forbiddenProperty.test(key) || referenceOrSecret(item, depth + 1));
   return typeof value === 'number' && !Number.isFinite(value);
 }
 function expression(value: JsonValue): string {
@@ -77,8 +78,8 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     if (++count > maxNodes || depth > 64 || ancestors.has(node) || !node.id || ids.has(node.id)) return error(path, 'Invalid identity or export budget exceeded.');
     ancestors.add(node);
     ids.add(node.id);
-    const component = catalog.components[node.type];
-    const approved = policy.components[node.type];
+    const component = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
+    const approved = Object.hasOwn(policy.components, node.type) ? policy.components[node.type] : undefined;
     if (!component || !approved || approved.tag !== component.tag) return error(path, 'Component is not approved for public export.');
     const preparesTable = component.tag === 'lr-table' && component.prepareProperties === tableProperties;
     // The grid adapter changes only formatted columns, so an unformatted grid exports as written.

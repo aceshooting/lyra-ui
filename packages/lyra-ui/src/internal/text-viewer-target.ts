@@ -145,6 +145,8 @@ export function TextViewerTarget(
     private lastPaintSearchActiveIndex = -2;
     private lastPaintHandle?: HighlightHandle;
     private readonly disconnectWaiters = new Set<() => void>();
+    /** Bumped by every `search()`, `clearSearch()` and disconnect; a waiting search publishes only while it is current. */
+    private searchRequest = 0;
 
     /** Viewer-specific hook for the rendered document region. */
     protected textContentRoot(): Element | null {
@@ -210,6 +212,7 @@ export function TextViewerTarget(
     }
 
     override disconnectedCallback(): void {
+      this.searchRequest++;
       for (const resolve of this.disconnectWaiters) resolve();
       this.disconnectWaiters.clear();
       this.searchHandle?.release();
@@ -356,13 +359,15 @@ export function TextViewerTarget(
     /** Resolves the retained match count. The emitted `matchCountExact` is false when that return
      * value is only a lower bound because a corpus, query, match, or work ceiling was reached. */
     async search(query: string): Promise<number> {
+      const request = ++this.searchRequest;
       this.searchQuery = query;
       this.searchActiveIndex = -1;
       this.searchMatches = emptyTextQuoteMatches();
       this.searchMatchCountExact = true;
       this.lastSearchGeneration = -1;
       this.lastSearchLocale = '';
-      if (!(await this.waitForUpdateOrDisconnect())) return 0;
+      // A newer search, a clear or a disconnect during the wait owns the published state now.
+      if (!(await this.waitForUpdateOrDisconnect()) || request !== this.searchRequest) return 0;
       this.updateSearchRanges();
       this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
       this.paintRanges();
@@ -408,6 +413,7 @@ export function TextViewerTarget(
 
     /** Clears the query and every painted match, then emits `lr-search-change` with no matches. */
     clearSearch(): void {
+      this.searchRequest++;
       this.searchQuery = '';
       this.lastSearchGeneration = this.observedContentGeneration;
       this.lastSearchLocale = '';

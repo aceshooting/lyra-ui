@@ -1,9 +1,11 @@
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
+import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
     display: block;
+    min-inline-size: 0;
   }
   [part="base"] {
     min-inline-size: 0;
@@ -12,6 +14,11 @@ export const styles = css`
   [part="notice"],
   [part="nav"] {
     padding: var(--lr-space-s) var(--lr-space-m);
+  }
+  [part="header"],
+  [part="name"],
+  [part="error"] {
+    overflow-wrap: anywhere;
   }
   [part="header"] {
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
@@ -45,6 +52,11 @@ export const styles = css`
     max-block-size: var(--lr-pptx-viewer-max-height, none);
     overflow: auto;
     position: relative;
+  }
+  /* no-hover-state: an overflowing container is a keyboard scroll region, not a pointer target;
+     the inset ring marks keyboard focus only, drawn inside so the frame cannot clip it. */
+  [part="container"]:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part="error"] {
     padding: var(--lr-space-l);

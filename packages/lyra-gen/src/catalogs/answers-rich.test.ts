@@ -81,7 +81,9 @@ test('driving controls declare their value bindings, a general field purpose and
   };
   for (const [name, [key, event, property]] of Object.entries(expected)) {
     const component = role(name);
-    assert.deepEqual(component.bindings, { [key]: { event, property } }, name);
+    assert.deepEqual(Object.keys(component.bindings ?? {}), [key], name);
+    const { fromEvent: _fromEvent, ...binding } = component.bindings![key]!;
+    assert.deepEqual(binding, { event, property }, name);
     assert.equal(component.fieldPurpose, 'general', name);
     assert.equal(component.interactive, true, name);
     assert.deepEqual(component.accessibleName, { required: true, properties: ['label'] }, name);
@@ -113,4 +115,13 @@ test('number input turns its generated number into the component string value', 
   assert.deepEqual(prepare({ label: 'Limit', valueAsNumber: 42, min: 0 }), { label: 'Limit', min: 0, value: '42' });
   assert.deepEqual(prepare({ label: 'Limit' }), { label: 'Limit' });
   assert.deepEqual(role('number-input').hostProperties, ['value']);
+});
+
+test('number-input commits only finite numbers, so an emptied or half-typed field is left alone', () => {
+  const fromEvent = role('number-input').bindings!['valueAsNumber']!.fromEvent!;
+  const typed = (valueAsNumber: unknown): unknown => fromEvent({ currentTarget: { valueAsNumber } } as unknown as Event, 4);
+  assert.equal(typed(42.5), 42.5);
+  assert.equal(typed(Number.NaN), undefined);
+  assert.equal(typed(Number.POSITIVE_INFINITY), undefined);
+  assert.equal(typed(undefined), undefined);
 });

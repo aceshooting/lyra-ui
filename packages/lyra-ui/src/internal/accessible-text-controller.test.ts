@@ -338,3 +338,19 @@ for (const retirement of ['disconnect', 'disable', 'reconnect', 'adopt'] as cons
     } finally { controller.hostDisconnected(); wrapper.remove(); }
   });
 }
+
+it('reads only the named slots from light DOM before a shadow root renders', () => {
+  const host = controllerHost(() => undefined);
+  const label = document.createElement('span');
+  label.slot = 'label';
+  label.textContent = 'Name';
+  host.append(document.createTextNode('Stray default text '), label);
+  document.body.append(host);
+  const controller = new AccessibleTextController(host, ['label'], () => undefined);
+  try {
+    expect(controller.text().trim()).to.equal('Name');
+  } finally {
+    controller.hostDisconnected();
+    host.remove();
+  }
+});

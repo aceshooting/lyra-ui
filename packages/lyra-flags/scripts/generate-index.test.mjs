@@ -34,6 +34,16 @@ function generatedFiles(directory) {
 const importGenerated = (scratch, file) => import(pathToFileURL(join(scratch.flags, file)).href);
 const fileUrl = (scratch, ...parts) => pathToFileURL(join(scratch.flags, ...parts)).href;
 
+test('orders codes identically under a locale whose collation differs from code-unit order', context => {
+  const scratch = scratchPackage(context, 'generate-index.mjs');
+  // Czech collation sorts the digraph "ch" after "h".
+  addFlags(scratch, { standard: ['hu', 'ch', 'ci'] });
+  const result = scratch.run({ LC_ALL: 'cs_CZ.UTF-8', LANG: 'cs_CZ.UTF-8' });
+  assert.equal(result.status, 0, result.stderr);
+  const lazy = readFileSync(join(scratch.flags, 'generated.js'), 'utf8');
+  assert.deepEqual([...lazy.matchAll(/^ {2}(\w+): \(\) => import/gmu)].map(([, key]) => key), ['ch', 'ci', 'hu']);
+});
+
 test('writes one loader per flag, the lazy and eager maps and their declarations in code order', context => {
   const scratch = scratchPackage(context, 'generate-index.mjs');
   addFlags(scratch, { standard: ['fr', 'do', 'ae', 'in'] });

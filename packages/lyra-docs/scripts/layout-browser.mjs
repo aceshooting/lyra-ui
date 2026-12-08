@@ -186,9 +186,11 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
   });
   await check('RTL mirrors history and image navigation glyphs while preserving physical alignment', async () => {
     await editor.evaluate(async element => { element.setAttribute('dir', 'rtl'); await element.updateComplete; });
-    const transforms = await editor.evaluate(element => Object.fromEntries(['undo', 'redo', 'image-previous', 'image-next', 'alignment-left', 'alignment-right'].map(key => [key, getComputedStyle(element.shadowRoot.querySelector(`#tool-${key} .tool-icon`)).transform])));
-    for (const key of ['undo', 'redo', 'image-previous', 'image-next']) assert.equal(transforms[key], 'matrix(-1, 0, 0, 1, 0, 0)');
-    for (const key of ['alignment-left', 'alignment-right']) assert.equal(transforms[key], 'none');
+    const mirrored = ['undo', 'redo', 'image-previous', 'image-next', 'indent-increase', 'indent-decrease', 'list-bullet', 'outline'];
+    const transforms = await editor.evaluate((element, keys) => Object.fromEntries(keys.map(key => [key, getComputedStyle(element.shadowRoot.querySelector(`#tool-${key} .tool-icon`)).transform])),
+      [...mirrored, 'alignment-left', 'alignment-right', 'list-numbered']);
+    for (const key of mirrored) assert.equal(transforms[key], 'matrix(-1, 0, 0, 1, 0, 0)', key);
+    for (const key of ['alignment-left', 'alignment-right', 'list-numbered']) assert.equal(transforms[key], 'none');
     await editor.evaluate(async element => { element.setAttribute('dir', 'ltr'); await element.updateComplete; });
   });
   await check('a consumer icon slot replaces the glyph while retaining the formatting action', async () => {

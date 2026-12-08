@@ -3,7 +3,7 @@ import { property } from 'lit/decorators.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { collectionSupport, collectionTruncationWarningKey, publicCollectionTruncation } from './collection-snapshot.js';
-import { expectDevWarning } from '../../test/expected-dev-warnings.js';
+import { captureDevWarnings, expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { tag } from './prefix.js';
 
 class LossRebindingDemo extends LyraElement {
@@ -159,4 +159,14 @@ it('preserves rejected-hole retained counts when an explicit deep change detecto
   host.rows = host.rows; await host.updateComplete;
   expect(publicCollectionTruncation(host, 'rows')).to.deep.equal({ source: 2, retained: 1, kept: 'oldest' });
   expect(reads).to.equal(0);
+});
+
+it('reports the property\'s own entry ceiling in the truncation diagnostic', async () => {
+  const host = document.createElement(tag('deep-loss-rebinding-demo')) as DeepLossRebindingDemo;
+  const messages = await captureDevWarnings(() => {
+    host.rows = [{ label: 'a' }, { label: 'b' }, { label: 'c' }];
+  });
+  expect(messages.length).to.equal(1);
+  expect(messages[0]).to.include('kept 2 of 3 entries');
+  expect(messages[0]).to.include('keeps at most 2 per array');
 });

@@ -105,3 +105,38 @@ it('reveals both inline edges across a shadow boundary without moving the outer 
   expect(inner.scrollLeft).to.equal(0);
   expect(outer.scrollLeft).to.equal(0);
 });
+
+describe('scroll region ownership and scrollport', () => {
+  it('leaves an attribute its author rewrote after the region added it', async () => {
+    const body = await fixture<HTMLElement>(html`
+      <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
+    const dispose = makeScrollRegionFocusable(body, 'Result');
+    body.setAttribute('aria-label', 'Author label');
+    dispose();
+    expect([body.getAttribute('aria-label'), body.hasAttribute('tabindex')]).to.deep.equal(['Author label', false]);
+  });
+
+  it('reveals slotted content inside the shadow scroller that wraps its slot', async () => {
+    const host = await fixture<HTMLElement>(html`<div><p style="block-size:400px">filler</p><p id="slotted">target</p></div>`);
+    const scroller = document.createElement('div');
+    scroller.style.setProperty('block-size', '100px');
+    scroller.style.setProperty('overflow', 'auto');
+    scroller.append(document.createElement('slot'));
+    host.attachShadow({ mode: 'open' }).append(scroller);
+    const target = host.querySelector<HTMLElement>('#slotted')!;
+    revealWithinScrollParent(target);
+    expect(scroller.scrollTop).to.be.greaterThan(0);
+  });
+
+  it('reveals past a thick border into the scrollport', async () => {
+    const box = await fixture<HTMLElement>(html`
+      <div style="block-size:100px;overflow:auto;border:20px solid transparent">
+        <div style="block-size:400px"></div><p id="target" style="margin:0;block-size:10px">target</p><div style="block-size:400px"></div>
+      </div>`);
+    const target = box.querySelector<HTMLElement>('#target')!;
+    revealWithinScrollParent(target);
+    const port = box.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    expect(rect.bottom <= port.top + box.clientTop + box.clientHeight + 0.5).to.equal(true);
+  });
+});

@@ -7,6 +7,7 @@ import {
 import { sharedRealmRegistry } from './a11y.js';
 import {
   hostDescriptionReferences,
+  hostLabelReferences,
   registerDescriptionBaselineUpdater,
   resolveIdReferencesIn,
 } from './aria-reflection.js';
@@ -782,7 +783,7 @@ function resolvedRelationshipElements(state: ResolvedRelationshipState): Element
   try {
     const references = state.relationship === 'aria-describedby'
       ? hostDescriptionReferences(state.host)
-      : resolveIdReferencesIn(state.host.getRootNode(), state.host.getAttribute(state.relationship));
+      : hostLabelReferences(state.host);
     return state.compose ? state.compose(references) : references;
   } catch {
     return [];

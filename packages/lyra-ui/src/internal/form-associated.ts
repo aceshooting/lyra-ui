@@ -10,6 +10,7 @@ import {
   VALIDITY_ANCHOR,
 } from './anchored-validity.js';
 import { setCustomState, syncValidityStates } from './custom-states.js';
+import { isPlainDataRecord } from './data-descriptors.js';
 import { omittedEmptyStringConverter } from './converters.js';
 import { attachInternalsSafely, createFallbackInternals } from './element-internals.js';
 import {
@@ -165,22 +166,8 @@ export function isEmptyFormValue(value: unknown): boolean {
   if (typeof value === 'object') {
     try {
       if (Array.isArray(value)) return value.length === 0;
-      const prototype = Object.getPrototypeOf(value);
-      if (prototype === null) return Object.keys(value).length === 0;
-      // A plain object's prototype is its creator realm's Object.prototype, whose own prototype is
-      // null and whose own constructor points back to it. Unlike an ambient Object.prototype
-      // identity comparison, this remains exact after values cross an iframe boundary while still
-      // rejecting class instances and custom prototype chains.
-      if (Object.getPrototypeOf(prototype) === null) {
-        const constructor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
-        if (
-          typeof constructor === 'function' &&
-          constructor.name === 'Object' &&
-          constructor.prototype === prototype
-        ) {
-          return Object.keys(value).length === 0;
-        }
-      }
+      // Cross-realm exact: an iframe's plain object counts, a class instance or custom chain never.
+      if (isPlainDataRecord(value)) return Object.keys(value).length === 0;
     } catch {
       return false;
     }
@@ -786,8 +773,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
 
     set required(next: boolean) {
       const old = this._required;
-      this._required = next;
-      this.toggleAttribute('required', next);
+      this._required = Boolean(next);
+      // A bare `toggleAttribute(name, undefined)` would flip the attribute instead of clearing it.
+      this.toggleAttribute('required', this._required);
       this.updateValidity();
       // Also synced from `[SET_ANCHORED_VALIDITY]`, but `required`/`optional` must flip even for a
       // subclass whose `updateValidity()` override short-circuits without touching validity.
@@ -867,9 +855,8 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.updateValidity();
       // Reporting is what a submit attempt does, and a failed submit is precisely when native
       // `:user-invalid` starts matching — so it counts as interaction.
-      this._hasInteracted = true;
+      this.setInteracted(true);
       this.syncValidityStates();
-      this.interactionChanged();
       return this.internals.reportValidity();
     }
 
@@ -880,9 +867,8 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.restoreLiveValueFromDefault();
       // A reset form is pristine again: drop the interaction flag so the `user-*` states stop
       // matching. The custom error deliberately survives (native `setCustomValidity()` semantics).
-      this._hasInteracted = false;
+      this.setInteracted(false);
       this.syncValidityStates();
-      this.interactionChanged();
     }
 
     private restoreLiveValueFromDefault(): void {

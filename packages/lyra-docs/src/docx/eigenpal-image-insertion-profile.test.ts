@@ -147,6 +147,12 @@ test('malformed current raster is refused without changing original resources', 
   const before = structuredClone(h.pkg); assert.deepEqual(h.check(), { ok: false, code: 'invalid-document' }); assert.deepEqual(h.pkg, before);
 });
 
+test('current media with bytes after its end marker, which admission accepts, qualifies', () => {
+  const h = pictureFixture(), [name, image] = [...h.pkg.partBytes].find(([part]) => part.startsWith('/word/media/'))!;
+  (h.pkg.partBytes as Map<string, Uint8Array>).set(name, Uint8Array.from([...image, 0, 0, 0]));
+  assert.equal(h.check().ok, true);
+});
+
 test('pretty-printed content types accept XML whitespace between declarations without mutation', () => {
   const h = fixture(), compact = h.check(); assert(compact.ok);
   const raw = new TextDecoder().decode(h.pkg.partBytes.get(TYPES)!);

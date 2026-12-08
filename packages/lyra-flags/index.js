@@ -78,8 +78,9 @@ export async function flagUrls() {
  * Builds a `flagUrl`-shaped resolver backed by one shared `flagUrls()` call instead of a fresh
  * per-code lazy `import()` each time -- for a page that renders most or all flags at once (a
  * country table, a full locale picker), where independently resolving each `<lr-flag>` instance
- * costs one loader-chunk fetch per flag. `flagUrls()` runs exactly once, at the moment this factory
- * is called, and every returned resolver call shares that one promise via closure.
+ * costs one loader-chunk fetch per flag. `flagUrls()` runs on the first standard-tier call of the
+ * returned resolver, never when this factory is called, and every later call shares that one promise;
+ * a failed load is retried by the next call.
  *
  * Only the standard tier is bulk-fetchable this way (`flagUrls()` -- and the `flags/eager.js` it
  * wraps -- only ever built an eager map for the standard tier: the ~65-code detailed originals

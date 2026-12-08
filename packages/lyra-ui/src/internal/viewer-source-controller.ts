@@ -182,14 +182,18 @@ export class ViewerSourceController implements ReactiveController {
     };
     let response: Response | undefined;
     try {
-      if (data != null && view) {
-        response = new view.Response(getLocalSourceBlob(data, this.options.maxBytes));
+      if (data != null) {
+        // Local bytes never fall back to `src`: without a browsing context there is nothing to read them into.
+        if (!view) throw new ViewerSourceUrlNotAllowedError();
+        const blob = getLocalSourceBlob(data, this.options.maxBytes);
+        response = new view.Response(blob, { headers: { 'content-length': String(blob.size) } });
       } else {
         response = readDocumentObjectUrl(this.host.isConnected ? view : null, src);
         if (!response) {
           const target = resolveOwnerFetchTarget(this.host, src);
           if (!target) {
-            this.options.onError(new ViewerSourceUrlNotAllowedError(), token);
+            // The gate also refuses a disconnected host; a stale load never reports.
+            if (!this.isStale(token)) this.options.onError(new ViewerSourceUrlNotAllowedError(), token);
             return;
           }
           response = await target.view.fetch(target.url, token.signal ? { signal: token.signal } : undefined);

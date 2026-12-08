@@ -660,18 +660,28 @@ export class IncrementalTextQuoteScope {
     const prefix = this.dirty ? undefined : this.scan;
     if (!prefix) this.scopeIdentity = {};
     const start = prefix && this.lastRoot ? this.lastRoot.nextSibling : this.root.firstChild;
-    const next = scanElementScope(this.root, this.limits, undefined, prefix, start, stop);
+    // Trailing comment markers (Lit parts) never settle: scan them with the unsettled tail, so a
+    // later update does not recount them into the retained prefix's traversal budget.
+    let settledStop = stop;
+    if (start && start !== stop) {
+      for (let node = stop ? stop.previousSibling : this.root.lastChild;
+        node?.nodeType === Node.COMMENT_NODE; node = node.previousSibling) {
+        settledStop = node;
+        if (node === start) break;
+      }
+    }
+    const next = scanElementScope(this.root, this.limits, undefined, prefix, start, settledStop);
     this.scannedNodes += next.traversalNodesVisited - (prefix?.traversalNodesVisited ?? 0);
     this.scan = next; this.dirty = false;
     if (!prefix) { this.retainedRoots.clear(); this.lastRoot = undefined; }
-    for (let node = start as ChildNode | null; node && node !== stop; node = node.nextSibling) {
+    for (let node = start as ChildNode | null; node && node !== settledStop; node = node.nextSibling) {
       this.retainedRoots.add(node); this.lastRoot = node;
     }
     while (this.lastRoot?.nodeType === Node.COMMENT_NODE) {
       this.retainedRoots.delete(this.lastRoot);
       this.lastRoot = this.lastRoot.previousSibling ?? undefined;
     }
-    const complete = stop ? scanElementScope(this.root, this.limits, undefined, next, stop) : next;
+    const complete = settledStop ? scanElementScope(this.root, this.limits, undefined, next, settledStop) : next;
     this.scannedNodes += complete.traversalNodesVisited - next.traversalNodesVisited;
     const mutationVersion = this.mutationVersion;
     incrementalScopeFreshness.set(complete.scope, () => {

@@ -1610,7 +1610,10 @@ describe("region highlights (image format)", () => {
     ] as HTMLElement[];
     expect(actions.length).to.equal(2);
     el.style.setProperty("--lr-document-preview-action-bg", "rgb(1, 2, 3)");
-    expect(getComputedStyle(actions[0]!).backgroundColor).to.equal("rgb(1, 2, 3)");
+    // The scroll-region measurement has already resolved the resting fill, so the token change
+    // runs the control's background transition before it settles.
+    await waitUntil(() => getComputedStyle(actions[0]!).backgroundColor === "rgb(1, 2, 3)",
+      "the action background token was not applied");
     el.style.removeProperty("--lr-document-preview-action-bg");
     el.style.fontFamily = 'Georgia, serif';
     expect(getComputedStyle(actions[0]!).fontFamily).to.equal(getComputedStyle(el).fontFamily);

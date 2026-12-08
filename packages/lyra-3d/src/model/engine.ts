@@ -114,7 +114,9 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
         if (override && 'color' in material && material.color instanceof Color) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
         const dimmed = !resolved.forcedColors && state.dimmed.has(index);
         material.opacity = dimmed ? saved.opacity * 0.3 : saved.opacity;
-        material.transparent = dimmed || saved.transparent;
+        const transparent = dimmed || saved.transparent;
+        // Three selects an opaque program variant from this flag, so a change needs a recompile.
+        if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
         return material;
       });
       (drawable.object as Object3D & { material: Material | Material[] }).material = drawable.array ? painted : painted[0]!;
@@ -132,7 +134,8 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     paintDrawables();
   };
   const pick = (x: number, y: number): number | null => {
-    if (!viewport || disposed || viewport.lost || !current || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > viewport.width || y > viewport.height) return null;
+    if (!viewport || disposed || viewport.lost || !current || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > viewport.width || y > viewport.height ||
+      !(viewport.width > 0) || !(viewport.height > 0)) return null;
     if (current.points) return current.points.pick?.(x, y) ?? null;
     pointer.set(x / viewport.width * 2 - 1, 1 - y / viewport.height * 2);
     const pose = orbitCameraPose(viewport.orbit);

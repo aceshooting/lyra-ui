@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { createSceneBridge } from '../src/scene/bridge.mjs';
-import { fixture, packet, absolute, latest, sanitized, events, ownedLive } from './scene-bridge-fixture.mjs';
+import { fixture, marker, packet, absolute, latest, sanitized, events, ownedLive, sampleCalls, hasUniform } from './scene-bridge-fixture.mjs';
 
 for (const [name, change] of [
   ['missing revision', input => { delete input.acceptedSceneRevision; }],
@@ -192,4 +193,37 @@ test('a missing optional preparation method still permits ordinary native layer 
     assert.equal(item.calls.add.length, 1); assert.ok(item.gpu.draws.length > 0);
     assert.equal(latest(item).state, 'installed');
   } finally { item.stop(); }
+});
+
+test('context loss reports the context-lost code once through status and errors', async () => {
+  const item = fixture(); item.start(); await item.ready(); await item.frames();
+  item.loss(); item.loss(); await item.ready();
+  assert.deepEqual(item.errors.filter(code => code === 'context-lost'), ['context-lost']);
+  assert.deepEqual([item.states.at(-1).state, item.states.at(-1).code], ['unavailable', 'context-lost']);
+  item.stop();
+});
+
+test('more markers than the packet bound report the limit code', async () => {
+  const markers = Array.from({ length: 2001 }, (_, index) => marker(`m${index}`));
+  const item = fixture({ input: packet({ markers }) }); item.start(); await item.ready();
+  assert.deepEqual(item.errors, ['limit']); assert.equal(item.calls.add.length, 0);
+  item.stop();
+});
+
+test('terrain markers on the Mercator latitude bound install without an engine failure', async () => {
+  const edge = (id, latitude) => marker(id, { position: { lngLat: [0, latitude], altitude: 0, altitudeReference: 'terrain' } });
+  const item = fixture({ input: packet({ markers: [edge('north', 85.0511287798066), edge('south', -85.0511287798066)] }) });
+  item.start(); await item.ready(); await item.frames();
+  assert.deepEqual(item.errors, []); assert.equal(item.calls.add.length, 1);
+  item.stop();
+});
+
+test('vertex attribute snapshots accept typed arrays from another realm', async () => {
+  const foreign = runInNewContext('({ Float32Array, Int32Array, Uint32Array })');
+  const item = fixture(), original = item.gl.getVertexAttrib;
+  item.gl.getVertexAttrib = function (...values) { const value = original.apply(this, values); return new foreign[value.constructor.name](value); };
+  item.gpu.setCoverage(125, 1); item.start(); await item.ready(); await item.frames();
+  assert.equal(sampleCalls(item), 1, 'terrain sampling snapshots and restores vertex attributes');
+  assert.ok(item.gpu.draws.some(draw => hasUniform(draw, [4096, 4096, 132])));
+  item.stop();
 });

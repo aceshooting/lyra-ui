@@ -9,9 +9,9 @@
 // files are excluded; the helper they share is real code that runs, so it is measured. Every other
 // JavaScript file must be classified here, so a new script cannot silently leave the report.
 import { dirname, resolve } from 'node:path';
-import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runNodeCoverage } from '../../../scripts/lib/coverage/node-coverage.mjs';
+import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 export const GENERATED_BANNER = '// AUTO-GENERATED FILE. Do not edit by hand.\n';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +35,6 @@ export const SCOPE = Object.freeze({
   ],
 });
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (isMainModule(import.meta.url)) {
   process.exitCode = (await runNodeCoverage({ root: ROOT, ...SCOPE })).exitCode;
 }

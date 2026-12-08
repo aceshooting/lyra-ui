@@ -1,6 +1,7 @@
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import type { LyraWorkbookSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult, LyraWorkbookHit } from '../../../data-sources.js';
 /** Host-owned indexed or rectangular source for this viewer. */
@@ -70,7 +71,9 @@ const MAX_SPREADSHEET_CELLS = 1_000_000;
 
 function cell(value: unknown, locale: string): string {
   if (value === undefined || value === null) return '';
-  if (value instanceof Date) {
+  if (isDateObject(value)) {
+    // An unparseable date cell has no time to format.
+    if (!Number.isFinite(value.getTime())) return '';
     // Date cells carry their wall-clock time in UTC fields; a time-only value precedes 1900.
     const dated = value.getUTCFullYear() >= 1900;
     const seconds = value.getUTCSeconds() > 0;
@@ -215,7 +218,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const previous = this._dataSource;
     this._dataSource = value;
     this.provider?.refresh();
-    this.transport.cancel();
+    this.transport?.cancel();
     this.requestUpdate('dataSource', previous);
   }
 
@@ -304,14 +307,18 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   @state() private activeSheetIndex = 0;
   /** The sheet that owns `table.activeRowKey`, the row last scrolled into view. */
   @state() private activeRowSheet = 0;
+  /** Identifies the newest cell jump; an older one resuming after an await stops there. */
+  private jumpGeneration = 0;
+  /** Inputs a higher-precedence input currently supersedes, so writing them neither reloads nor resets. */
+  private supersededInputs(): readonly string[] {
+    return this.dataSource !== undefined ? ['src', 'workbook'] : this.input.value !== undefined ? ['src'] : [];
+  }
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.table.lastLoadSrc) return;
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -327,9 +334,12 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
     load: () => this.load(),
     research: (query) => this.search(query),
-    jump: (match) => this.jumpToCell(match.sheetIndex, match.row, match.col),
+    // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
+    jump: (match) => { this.cancelPendingAnchor(); return this.jumpToCell(match.sheetIndex, match.row, match.col); },
+    supersededInputs: () => this.supersededInputs(),
     // A genuine disconnect drops the grid (the query survives and re-runs after the reload).
     teardown: () => {
+      this.jumpGeneration++;
       this.transport.cancel();
       this.fetchState = { kind: 'idle' };
       this.table.activeRowKey = '';
@@ -390,7 +400,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     this.provider.update();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
     this.table.willUpdate(changed, this.highlights, this.activeHighlightId, true);
-    if (changed.has('src') || changed.has('workbook') || changed.has('dataSource')) this.activeSheetIndex = 0;
+    const superseded = this.supersededInputs();
+    if (['src', 'workbook', 'dataSource'].some(key => changed.has(key) && !superseded.includes(key))) this.activeSheetIndex = 0;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -400,7 +411,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   }
 
   private async load(): Promise<void> {
-    if (this.dataSource !== undefined) return;
+    if (this.dataSource !== undefined) {
+      // The source owns the display, so a previous workbook is released rather than retained.
+      this.fetchState = { kind: 'idle' };
+      return;
+    }
     this.table.lastLoadSrc = this.src;
     if (this.input.value !== undefined) {
       this.transport.cancel();
@@ -464,7 +479,9 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     let totalCells = 0;
     for (const name of sheetNames) {
       await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
-      const sheet = (workbook.Sheets[name] ?? {}) as Record<string, unknown>;
+      const own = typeof workbook.Sheets === 'object' && workbook.Sheets !== null && Object.hasOwn(workbook.Sheets, name)
+        ? workbook.Sheets[name] : undefined;
+      const sheet = (typeof own === 'object' && own !== null ? own : {}) as Record<string, unknown>;
       // `sheet_to_json` visits every cell of the declared range, so bound that range first.
       const range = parseCellRange(String(sheet['!ref'] ?? 'A1'));
       if (!range) throw new Error('The xlsx peer returned a malformed workbook.');
@@ -479,7 +496,14 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       }
       // Formatted numbers render as the workbook shows them; General numbers stay numeric.
       for (const value of Object.values(sheet)) {
+        if (typeof value !== 'object' || value === null) continue;
         const formatted = value as { t?: unknown; z?: unknown; w?: unknown; v?: unknown };
+        // An unparseable date keeps the text the workbook itself displays for it.
+        if (formatted.t === 'd' && !(isDateObject(formatted.v) && Number.isFinite(formatted.v.getTime())) && typeof formatted.w === 'string') {
+          formatted.t = 's';
+          formatted.v = formatted.w;
+          continue;
+        }
         if (formatted.t === 'n' && formatted.z !== undefined && formatted.z !== 'General' && typeof formatted.w === 'string') {
           formatted.t = 's';
           formatted.v = formatted.w;
@@ -558,7 +582,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       @scroll=${(event: Event) => this.table.scrollColumns(sheet.name, event.currentTarget as HTMLElement)}
       data-sheet-index=${index}
       role="table"
-      aria-label=${sheet.name}
+      aria-label=${normalizeLabel(sheet.name) ?? this.localize('spreadsheetViewerLabel')}
       aria-rowcount=${sheet.rows.length}
       aria-colcount=${count}
     >
@@ -606,7 +630,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       @lr-tab-show=${this.onTabsChange}
       >${sheets.map(
         (sheet, index) =>
-          html`<lr-tab panel=${`sheet-${index}`}>${sheet.name}</lr-tab>`
+          html`<lr-tab panel=${`sheet-${index}`}>${normalizeLabel(sheet.name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`
       )}${sheets.map(
         (sheet, index) =>
           html`<lr-tab-panel name=${`sheet-${index}`}
@@ -619,7 +643,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   private onTabsChange = (e: CustomEvent<{ name: string }>): void => {
     e.stopPropagation();
     const match = /^sheet-(\d+)$/.exec(e.detail.name);
-    if (match) this.activeSheetIndex = Number(match[1]);
+    if (!match || Number(match[1]) === this.activeSheetIndex) return;
+    // A reader's tab choice supersedes a jump still resolving on another sheet.
+    this.jumpGeneration++;
+    this.activeSheetIndex = Number(match[1]);
   };
 
   // -- anchor resolution ---------------------------------------------------------------------------
@@ -635,7 +662,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return false;
     const ownerDocument = this.ownerDocument;
-    const isCurrent = (): boolean => this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
+    const jump = ++this.jumpGeneration;
+    const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
     const { sheets } = loadedState;
     if (sheetIndex < 0 || sheetIndex >= sheets.length) return false;
     const sheet = sheets[sheetIndex]!;
@@ -737,6 +765,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
    *  0-match/no-active-index state. */
   clearSearch(): void {
     if (this.dataSource !== undefined) { this.provider.clearSearch(); return; }
+    this.jumpGeneration++;
     this.table.clearSearch();
   }
 

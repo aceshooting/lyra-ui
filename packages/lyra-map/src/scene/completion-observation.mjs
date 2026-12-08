@@ -252,8 +252,13 @@ export function createSceneCompletionObservation({ gl, isCurrent, requestAnimati
         const available = record.queries.map(query => call(record, 'completed', 'getQueryParameter', [query.handle, gl.QUERY_RESULT_AVAILABLE]));
         if (!available.every(value => value === true)) retry = true;
         else {
-          const values = record.queries.map(query => call(record, 'completed', 'getQueryParameter', [query.handle, gl.QUERY_RESULT]));
-          if (values.some(value => typeof value !== 'boolean')) fail();
+          // Engines report a sample-query result as a GLboolean or as a GLuint sample count.
+          const values = record.queries.map(query => {
+            const value = call(record, 'completed', 'getQueryParameter', [query.handle, gl.QUERY_RESULT]);
+            if (typeof value === 'boolean') return value;
+            if (!Number.isSafeInteger(value) || value < 0) fail();
+            return value > 0;
+          });
           result = Object.freeze({ anchor: values[0], object: values[1] });
         }
       }

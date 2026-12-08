@@ -63,4 +63,8 @@ describe('resolveGuardedRel', () => {
     );
     expect(resolveGuardedRel(' opener ', '_blank')).to.equal('noopener noreferrer');
   });
+
+  it('de-duplicates tokens ASCII case-insensitively, keeping the first spelling', () => {
+    expect(resolveGuardedRel('NoOpener NOFOLLOW nofollow', '_blank')).to.equal('NoOpener NOFOLLOW noreferrer');
+  });
 });

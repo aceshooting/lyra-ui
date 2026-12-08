@@ -31,7 +31,7 @@ export function createObservationFixture(options = {}) {
     }) });
   const envelope = createSceneGlEnvelope(gl, { profile: 'point', isCurrent: () => current || disposing });
   const renderer = createSceneGlyphRenderer({ gl, geographic: { frameFor: () => origin }, isCurrent: () => current || disposing,
-    reserve: () => ({ release() {} }), withState: (kind, work) => {
+    reserve: options.reserve ?? (() => ({ release() {} })), withState: (kind, work) => {
       disposing = kind === 'dispose';
       try { return envelope.run(work); } finally { disposing = false; }
     } });

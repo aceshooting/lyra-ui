@@ -134,8 +134,10 @@ export interface LyraGenObservation {
 
 const object = (value: unknown): Record<string, unknown> => typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
 const length = (value: unknown): number => Array.isArray(value) ? value.length : 0;
+const encoder = new TextEncoder();
+/** UTF-8 byte length of the JSON text, the size a transport would carry. */
 const bytes = (value: unknown): number => {
-  try { return JSON.stringify(value)?.length ?? 0; } catch { return 0; }
+  try { const text = JSON.stringify(value); return text === undefined ? 0 : encoder.encode(text).byteLength; } catch { return 0; }
 };
 
 /**

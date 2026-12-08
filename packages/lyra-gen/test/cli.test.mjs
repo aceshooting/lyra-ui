@@ -40,7 +40,7 @@ test('CLI defaults retain the full prompt and schema while presets use exact rev
     assert.deepEqual(JSON.parse(schema.stdout), exportCatalogJsonSchema(selected));
     const markup = run('prompt', '--format', 'markup', '--preset', name);
     assert.equal(markup.status, 0, markup.stderr || markup.stdout);
-    assert.equal(JSON.parse(markup.stdout.trim().split('\n').at(-1)).id, selected.id);
+    assert.equal(markup.stdout, `${buildCatalogPrompt(selected, { format: 'markup' })}\n`);
   }
 });
 

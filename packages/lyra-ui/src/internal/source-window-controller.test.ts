@@ -500,4 +500,37 @@ describe('SourceWindowController', () => {
     expect(reads).to.equal(4);
     test.disconnect();
   });
+  it('retries a range abandoned while a deferred-disconnect host was briefly detached', async () => {
+    const controllers = new Set<ReactiveController>();
+    const host = Object.assign(document.createElement('div'), {
+      addController: (c: ReactiveController) => controllers.add(c),
+      removeController: (c: ReactiveController) => controllers.delete(c),
+      requestUpdate: () => {},
+      updateComplete: Promise.resolve(true),
+    }) satisfies HTMLElement & ReactiveControllerHost;
+    document.body.append(host);
+    const control = new SourceWindowController<Row>(host, {
+      pageSize: 10, maxRows: 50, maxPages: 5, maxConcurrent: 1, deferDisconnect: true,
+      maxWeight: 100, weightOf: () => 1, keyOf: value => value.key,
+      normalize: value => value as Row, onChange: () => {},
+    });
+    const reconnect = () => { document.body.append(host); controllers.forEach(c => c.hostConnected?.()); };
+    const disconnect = () => { host.remove(); controllers.forEach(c => c.hostDisconnected?.()); };
+    let reads = 0;
+    control.bind({ owner: {}, revision: 1, epoch: 0, locale: 'en', view: { count: 10, read: ({ offset, limit }) => {
+      reads++;
+      // The first reply is delivered while the host is detached; a same-checkpoint move then
+      // re-inserts it before the deferred teardown runs, so the controller keeps its state.
+      if (reads === 1) queueMicrotask(() => { queueMicrotask(reconnect); disconnect(); });
+      // A synchronous reply keeps the microtask order above deterministic.
+      return Array.from({ length: limit }, (_, i) => row(offset + i)) as unknown as Promise<Row[]>;
+    } } });
+    try {
+      control.requestRange(0, 10);
+      const ready = await Promise.race([control.ensure(0), tick().then(() => tick()).then(() => 'stuck')]);
+      expect(ready).to.equal(true);
+      expect(reads).to.equal(2);
+      expect((control as unknown as { totalWeight: number }).totalWeight).to.equal(10);
+    } finally { disconnect(); }
+  });
 });

@@ -1,4 +1,5 @@
 import { failure } from '../json-bytes.js';
+import { jsonEqual } from '../json-admission.js';
 import { escapePointerSegment, resolveLimits, snapshotJson } from '../schema.js';
 import { isValidatedView, object } from '../isolation.js';
 import { parsePointer } from '../references.js';
@@ -20,13 +21,6 @@ const encoder = new TextEncoder();
 const jsonBytes = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
 const INDEX = /^(0|[1-9][0-9]*)$/u;
 
-const sameJson = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
-  const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
-};
 
 /** Admit an untrusted RFC 6902 document: bounded JSON, at most 128 operations, safe pointers only. */
 export function parseJsonPatch(input: unknown, limits?: Partial<LyraGenLimits>): LyraGenResult<readonly LyraGenJsonPatchOperation[]> {
@@ -125,7 +119,7 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
         { const value = remove(operation.from); bytes -= jsonBytes(value); add(operation.path, value); }
         break;
       case 'copy': add(operation.path, structuredClone(get(operation.from))); break;
-      case 'test': if (!sameJson(get(operation.path), operation.value)) fail('patch.test', 'A test operation did not match.'); break;
+      case 'test': if (!jsonEqual(get(operation.path), operation.value)) fail('patch.test', 'A test operation did not match.'); break;
     }
   });
   return box['value'];
@@ -159,7 +153,7 @@ const childNodes = (node: PlainNode): PlainNode[] | undefined => {
 const sameOwnMembers = (base: LyraGenNode, next: PlainNode): boolean => {
   const keys = new Set([...Object.keys(base), ...Object.keys(next)]);
   keys.delete('id'); keys.delete('children');
-  return [...keys].every(key => sameJson((base as unknown as PlainNode)[key], next[key]));
+  return [...keys].every(key => jsonEqual((base as unknown as PlainNode)[key], next[key]));
 };
 
 /** Express a position-addressed result as identity-addressed operations, replacing a subtree whenever children moved or reordered. */
@@ -235,7 +229,7 @@ export function jsonPatchToScopedPatch(view: LyraGenView, operations: unknown, l
   let next: unknown;
   try { next = applyOperations(JSON.parse(JSON.stringify(view)), parsed.value, resolveLimits(limits).maxBytes); } catch (error) { return patchFailure(error); }
   const document = next as PlainNode;
-  for (const key of VIEW_MEMBERS) if (key !== 'revision' && !sameJson(document[key], (view as unknown as PlainNode)[key])) return failure('patch.reserved', 'View identity members cannot change.');
+  for (const key of VIEW_MEMBERS) if (key !== 'revision' && !jsonEqual(document[key], (view as unknown as PlainNode)[key])) return failure('patch.reserved', 'View identity members cannot change.');
   const root = document['root'];
   if (!object(root as JsonValue) || (root as PlainNode)['id'] !== view.root.id) return failure('patch.root', 'The root node must keep its identity.');
   let scoped: LyraGenPatchOperation[];
@@ -272,7 +266,7 @@ function positionalOperations(base: LyraGenNode, next: LyraGenNode, path: string
   const keys = [...new Set([...Object.keys(old), ...Object.keys(current)])].filter(key => key !== 'id' && key !== 'children');
   for (const key of keys) {
     const before = old[key], after = current[key];
-    if (sameJson(before, after)) continue;
+    if (jsonEqual(before, after)) continue;
     if (!Object.hasOwn(current, key)) operations.push({ op: 'remove', path: pointer(path, key) });
     else if (!Object.hasOwn(old, key)) operations.push({ op: 'add', path: pointer(path, key), value: after! });
     else if (object(before!) && object(after!)) {
@@ -280,7 +274,7 @@ function positionalOperations(base: LyraGenNode, next: LyraGenNode, path: string
       for (const entry of new Set([...Object.keys(before), ...Object.keys(after)])) {
         if (!Object.hasOwn(after, entry)) operations.push({ op: 'remove', path: pointer(member, entry) });
         else if (!Object.hasOwn(before, entry)) operations.push({ op: 'add', path: pointer(member, entry), value: after[entry]! });
-        else if (!sameJson(before[entry], after[entry])) operations.push({ op: 'replace', path: pointer(member, entry), value: after[entry]! });
+        else if (!jsonEqual(before[entry], after[entry])) operations.push({ op: 'replace', path: pointer(member, entry), value: after[entry]! });
       }
     } else operations.push({ op: 'replace', path: pointer(path, key), value: after! });
   }
@@ -309,7 +303,7 @@ function positionalOperations(base: LyraGenNode, next: LyraGenNode, path: string
  * `jsonPatchToViewPatch(previous, ...)` reproduces `next` when it is the following revision.
  */
 export function viewPatchToJsonPatch(previous: LyraGenView, next: LyraGenView): LyraGenResult<readonly LyraGenJsonPatchOperation[]> {
-  if (previous.surfaceId !== next.surfaceId || previous.version !== next.version || !sameJson(previous.catalog, next.catalog)) return failure('revision.conflict', 'Both views must address the same surface and catalog.');
+  if (previous.surfaceId !== next.surfaceId || previous.version !== next.version || !jsonEqual(previous.catalog, next.catalog)) return failure('revision.conflict', 'Both views must address the same surface and catalog.');
   let operations: LyraGenJsonPatchOperation[] = [];
   if (previous.root.id !== next.root.id) operations.push({ op: 'replace', path: '/root', value: next.root as unknown as JsonValue });
   else if (previous.root !== next.root) positionalOperations(previous.root, next.root, '/root', operations);

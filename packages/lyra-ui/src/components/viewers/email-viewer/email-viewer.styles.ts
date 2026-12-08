@@ -54,12 +54,16 @@ export const styles = css`
     max-inline-size: 100%;
     block-size: auto;
   }
-  /* The folded quote is the same plain-text body, so it wraps and resets margins the same way. */
+  /* A folded quote resets margins and wraps like the body; only the plain-text forms keep their
+     line breaks, since an HTML quote block holds markup whose source whitespace must collapse. */
   [part="body-text"],
   [part="quoted"] {
     margin: 0;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  pre[part="body-text"],
+  pre[part="quoted"] {
+    white-space: pre-wrap;
   }
   [part="attachments"] {
     padding: var(--lr-space-m);
@@ -164,12 +168,5 @@ export const styles = css`
     padding: var(--lr-space-m);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
-  }
-  [part="error"] {
-    margin: 0;
-    padding: var(--lr-space-l);
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-md-sm);
-    text-align: center;
   }
 `;

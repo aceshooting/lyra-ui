@@ -1,9 +1,11 @@
-import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 
 export const styles = css`
   :host {
     display: block;
+    min-inline-size: 0;
     --_lr-pdf-viewer-height: var(--lr-size-24rem);
   }
   [part="toolbar"] {
@@ -54,8 +56,7 @@ export const styles = css`
     background: ${activeFill('var(--_lr-pdf-viewer-button-hover-bg)')};
   }
   [part="toolbar"] button:disabled {
-    opacity: var(--lr-opacity-disabled);
-    cursor: default;
+    ${disabledControl}
   }
   [part="toolbar"] button:focus-visible {
     ${focusRingShorthand}
@@ -77,23 +78,8 @@ export const styles = css`
   /* fill: the host and base take a definite parent's block size; the toolbar keeps its own row and
      the page list flexes into the rest. A flexed item's size is definite, so the list's own 100%
      viewport resolves against it and the list -- not an outer container -- scrolls. */
-  :host([fill]) {
-    block-size: 100%;
-    min-block-size: 0;
-  }
-  :host([fill]) [part="base"] {
-    display: flex;
-    flex-direction: column;
-    block-size: 100%;
-    min-block-size: 0;
-    box-sizing: border-box;
-  }
-  :host([fill]) [part="toolbar"] {
-    flex: none;
-  }
+  ${viewerFillStyles('[part="pages"]')}
   :host([fill]) [part="pages"] {
-    flex: 1 1 0;
-    min-block-size: 0;
     --lr-virtual-list-height: 100%;
   }
   /* Everything below renders through <lr-virtual-list>'s renderItem, into that element's own
@@ -213,10 +199,5 @@ export const styles = css`
   }
   [part="error"] {
     color: var(--lr-color-danger);
-  }
-  [part="spinner"] {
-    display: flex;
-    justify-content: center;
-    padding: var(--lr-space-l);
   }
 `;

@@ -14,6 +14,8 @@ interface AssociationRootSubscription {
 
 const MAX_ASSOCIATION_CANDIDATES_PER_MUTATION = 2_048;
 const MAX_ASSOCIATION_REFRESHES_PER_TASK = 256;
+/** Attributes that change a label's text alternative without changing which control it names. */
+const LABEL_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(['hidden', 'inert', 'aria-hidden', 'aria-label', 'alt']);
 
 function isLabelElement(node: EventTarget | null): node is HTMLLabelElement {
   return node !== null && (node as Node).nodeType === 1 && (node as Element).localName === 'label';
@@ -333,6 +335,12 @@ function affectedAssociationSubscriptions(
   };
 
   for (const mutation of mutations) {
+    // Label-content attributes matter only inside a label; elsewhere they are not association work.
+    if (
+      mutation.type === 'attributes' &&
+      LABEL_CONTENT_ATTRIBUTES.has(mutation.attributeName ?? '') &&
+      !containingLabel(mutation.target)
+    ) continue;
     if (candidates.work >= MAX_ASSOCIATION_CANDIDATES_PER_MUTATION) {
       candidates.truncated = true;
       break;
@@ -425,7 +433,9 @@ export function observeIndexedLabelAssociations(
         });
     observer?.observe(root, {
       attributes: true,
-      attributeFilter: ['for', 'id', 'type'],
+      // Membership (`for`/`id`/`type`) plus everything `labelText()` reads inside a label, so
+      // hiding or relabelling label content refreshes the bridged name.
+      attributeFilter: ['for', 'id', 'type', ...LABEL_CONTENT_ATTRIBUTES],
       attributeOldValue: true,
       childList: true,
       characterData: true,

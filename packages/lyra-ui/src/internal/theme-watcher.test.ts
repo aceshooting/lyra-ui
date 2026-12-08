@@ -73,6 +73,10 @@ describe('ThemeWatcher', () => {
     ['data-lr-density', 'compact'],
     ['data-lr-accent', 'ruby'],
     ['data-lr-theme-scope', ''],
+    ['data-lr-chart-palette', 'vivid'],
+    ['data-lr-shape', 'square'],
+    ['data-lr-elevation', 'flat'],
+    ['data-lr-typography', 'automatic'],
   ] as const) {
     it(`invalidates inherited theme measurements when ${attribute} changes`, async () => {
       const { host, connect, disconnect } = await makeHost();
@@ -1647,4 +1651,50 @@ it('skips hub dispatch for inline declarations while retaining rule dispatch', a
     hub.subscribers.delete(subscriber);
     style.remove();
   }
+});
+
+describe('ThemeWatcher shared observation edges', () => {
+  it('joins a hub another realm\'s copy created with its own Set', async () => {
+    const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
+    const frameWindow = iframe.contentWindow as Window & typeof globalThis;
+    const subscribers = new frameWindow.Set<unknown>();
+    Object.defineProperty(frameWindow, THEME_HUB_KEY, {
+      configurable: false,
+      enumerable: false,
+      writable: false,
+      value: { schemaVersion: 1, subscribers, patches: new frameWindow.Array(), installed: false, realm: frameWindow },
+    });
+    const watched = await makeHost(iframe.contentDocument!);
+    new ThemeWatcher(watched.host, () => {});
+    try {
+      watched.connect();
+      expect(subscribers.size, 'the shared hub carries the subscription').to.equal(1);
+    } finally {
+      watched.disconnect();
+      iframe.remove();
+    }
+  });
+
+  it('observes the shadow root of an unrendered parent once it slots the host', async () => {
+    const { host, connect, disconnect } = await makeHost();
+    const shell = document.createElement('div');
+    host.replaceWith(shell);
+    const shellRoot = shell.attachShadow({ mode: 'open' });
+    shell.append(host);
+    let calls = 0;
+    new ThemeWatcher(host, () => calls++);
+    try {
+      connect();
+      const wrapper = shellRoot.appendChild(document.createElement('div'));
+      wrapper.append(document.createElement('slot'));
+      await aTimeout(0);
+      const before = calls;
+      wrapper.setAttribute('data-theme', 'dark');
+      await aTimeout(0);
+      expect(calls - before, 'the slot ancestry inside the parent root is observed').to.equal(1);
+    } finally {
+      disconnect();
+      shell.remove();
+    }
+  });
 });

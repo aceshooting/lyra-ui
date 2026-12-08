@@ -199,7 +199,19 @@ export function adaptPptxViewer(value: unknown): PptxViewerAdapter | null {
     highlightSearchResult: async (
       result: PptxTextSearchResult,
       options?: { scrollIntoView?: boolean | ScrollIntoViewOptions },
-    ) => viewer.highlightSearchResult(result, options),
+    ) => {
+      const raw: unknown = await viewer.highlightSearchResult(result, options);
+      const dispose = (raw as { dispose?: unknown } | null | undefined)?.dispose;
+      if (typeof dispose !== 'function') return null;
+      let disposed = false;
+      return Object.freeze({
+        dispose() {
+          if (disposed) return;
+          disposed = true;
+          dispose.call(raw);
+        },
+      });
+    },
     renderThumbnailToContainer(
       index: number,
       container: HTMLElement,

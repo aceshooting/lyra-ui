@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import { tag } from '../../../internal/prefix.js';
-import { registerDocumentRenderer, type LyraDocumentFile } from '../document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile } from '../../../internal/document-renderer-registry.js';
 
 export const HTML_VIEWER_TAG = tag('html-viewer');
 

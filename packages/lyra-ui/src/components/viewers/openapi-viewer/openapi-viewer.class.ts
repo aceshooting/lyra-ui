@@ -8,6 +8,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { exampleCode, fields, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { viewerHostOwnsName, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { styles } from './openapi-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -25,6 +26,9 @@ export interface OpenapiOperationRequest {
   readonly body: string;
   readonly signal: AbortSignal;
 }
+
+const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
+  'lr-toggle', 'lr-line-activate', 'lr-text-select'] as const;
 
 export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
 
@@ -91,6 +95,9 @@ export class LyraOpenapiViewer extends LyraElement {
     this.outcome = undefined;
   }
 
+  private eventsSealed = false;
+  private readonly stopChildEvent = (event: Event): void => { event.stopPropagation(); };
+
   private hashWindow?: Window;
   private readonly readHash = (): void => {
     if (!this.hashPrefix || !this.hashWindow) return;
@@ -124,6 +131,11 @@ export class LyraOpenapiViewer extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (!this.eventsSealed) {
+      // Composed schema and code-block events are implementation details of this viewer.
+      for (const type of CHILD_EVENTS) this.renderRoot.addEventListener(type, this.stopChildEvent);
+      this.eventsSealed = true;
+    }
     this.hashWindow = this.ownerDocument.defaultView ?? undefined;
     this.hashWindow?.addEventListener('hashchange', this.readHash);
     this.readHash();
@@ -132,9 +144,12 @@ export class LyraOpenapiViewer extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('operationFetcher') || changed.has('spec') || changed.has('src')) this.cancelExecution();
+    // A defined spec takes precedence, so a src change alone is inert while it is set.
+    const sourceChanged = changed.has('spec') || (changed.has('src') && this.spec === undefined);
+    if (changed.has('operationFetcher') || sourceChanged) this.cancelExecution();
     if (changed.has('hashPrefix')) this.readHash();
-    if (!changed.has('spec') && !changed.has('src')) return;
+    if (!sourceChanged) return;
+    this.searchText = new WeakMap();
     this.source.cancel();
     this.reference = undefined;
     this.filter = '';
@@ -195,7 +210,9 @@ export class LyraOpenapiViewer extends LyraElement {
 
   private content(value: unknown) {
     const node = resolveReference(this.reference!.doc, value);
-    return html`${stringField(node['description'])}${stringField(node['$ref'])}
+    const description = stringField(node['description']);
+    const ref = stringField(node['$ref']);
+    return html`${description ? html`<p>${description}</p>` : nothing}${ref ? html`<p><code>${ref}</code></p>` : nothing}
       ${Object.entries(fields(node['content'])).slice(0, 12).map(([type, media]) => html`
         <div><code>${type}</code>${this.schema(fields(media)['schema'])}${this.examples(fields(media))}</div>`)}`;
   }
@@ -255,10 +272,14 @@ export class LyraOpenapiViewer extends LyraElement {
     const raw = operation['x-codeSamples'];
     const authored = Array.isArray(raw) ? raw.slice(0, 32).map(item => ({ lang: stringField(fields(item)['lang']), source: stringField(fields(item)['source']) }))
       .filter(sample => sample.lang && sample.source) : [];
-    const clients = this.clients?.slice(0, 8) ?? (authored.length ? authored.map(sample => sample.lang) : ['http']);
     const url = new URL('https://example.invalid');
     url.pathname = path;
-    return clients.slice(0, 8).map(lang => {
+    if (!Array.isArray(this.clients)) {
+      const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + url.pathname + ' HTTP/1.1' }];
+      return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source}></lr-code-block-core>`);
+    }
+    const clients: readonly unknown[] = this.clients.slice(0, 8);
+    return clients.map(lang => {
       if (typeof lang !== 'string') return nothing;
       const name = lang.toLowerCase();
       let source = authored.find(sample => sample.lang.toLowerCase() === name)?.source;
@@ -276,8 +297,9 @@ export class LyraOpenapiViewer extends LyraElement {
       const p = resolveReference(this.reference!.doc, raw);
       parameters.set(JSON.stringify([p['in'], p['name'], p['$ref']].map(stringField)), p);
     }
+    const description = stringField(operation['description']);
     return html`<article part="operation">
-      <p>${stringField(operation['description'])}</p>
+      ${description ? html`<p>${description}</p>` : nothing}
       ${parameters.size ? html`<h3><code>parameters</code></h3>${[...parameters.values()].map(p => html`
         <p><code>${stringField(p['in'])} ${stringField(p['name']) || stringField(p['$ref'])}</code>
           ${p['required'] === true ? this.localize('schemaViewerRequired') : nothing} ${stringField(p['description'])}</p>
@@ -290,7 +312,21 @@ export class LyraOpenapiViewer extends LyraElement {
     </article>`;
   }
 
+  private searchText = new WeakMap<object, { locale: string; text: string }>();
+
+  private operationSearchText(item: NonNullable<typeof this.reference>['operations'][number]): string {
+    const locale = resolveIntlLocale(this.effectiveLocale);
+    const cached = this.searchText.get(item);
+    if (cached?.locale === locale) return cached.text;
+    const text = [item.method, item.path, item.group, stringField(item.operation['summary']), stringField(item.operation['operationId'])]
+      .join(' ').toLocaleLowerCase(locale);
+    this.searchText.set(item, { locale, text });
+    return text;
+  }
+
   protected override render() {
+    // A host aria-label names the whole reference, so the host becomes the named region.
+    viewerSemanticRole(this, viewerHostOwnsName(this) ? 'region' : null);
     if (!this.reference?.operations.length) return html`<div part="base" aria-busy=${String(this.status === 'loading')}>
       ${this.status === 'loading'
         ? renderViewerLoading(this.message())
@@ -301,8 +337,7 @@ export class LyraOpenapiViewer extends LyraElement {
     const query = this.filter.trim().toLocaleLowerCase(locale);
     const groups = new Map<string, typeof this.reference.operations>();
     for (const item of this.reference.operations) {
-      const text = [item.method, item.path, item.group, stringField(item.operation['summary']), stringField(item.operation['operationId'])].join(' ');
-      if (!text.toLocaleLowerCase(locale).includes(query)) continue;
+      if (query && !this.operationSearchText(item).includes(query)) continue;
       if (!groups.has(item.group)) groups.set(item.group, []);
       groups.get(item.group)!.push(item);
     }

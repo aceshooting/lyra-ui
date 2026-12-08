@@ -189,6 +189,8 @@ let importIndexedLabelAssociation = importIndexedLabelAssociationChunk;
 
 /** Records a lean root retains for replay while the indexed observer loads. */
 const MAX_LEAN_ASSOCIATION_RECORDS = 2_048;
+/** Descendant `id`s a lean root inspects per mutation batch before handing over to the indexed observer. */
+const MAX_LEAN_ID_CANDIDATES_PER_BATCH = 2_048;
 
 /** What a root's lean association observer watches: the same records as the indexed one. */
 const ASSOCIATION_OBSERVER_OPTIONS: MutationObserverInit = {
@@ -226,8 +228,11 @@ const leanAssociationRoots = new Map<Node, LeanAssociationRoot>();
  */
 function mayAssociateLabel(entry: LeanAssociationRoot, records: readonly MutationRecord[]): boolean {
   let ids: Set<string> | undefined;
-  const isControlId = (id: string | null | undefined): boolean =>
-    !!id && (ids ??= new Set([...entry.subscriptions].map(({ host }) => host.id))).has(id);
+  const controlIds = (): Set<string> =>
+    (ids ??= new Set([...entry.subscriptions].map(({ host }) => host.id).filter(Boolean)));
+  const isControlId = (id: string | null | undefined): boolean => !!id && controlIds().has(id);
+  // Bounded like the indexed observer: past the cap, escalate to it rather than keep scanning.
+  let scanned = 0;
   for (const record of records) {
     if (containingLabel(record.target)) return true;
     if (record.type === 'attributes') {
@@ -243,8 +248,10 @@ function mayAssociateLabel(entry: LeanAssociationRoot, records: readonly Mutatio
         if (isLabelElement(element) || element.querySelector('label') || isControlId(element.getAttribute('id'))) {
           return true;
         }
+        // Without an identified control, no descendant `id` can be (or duplicate) one.
+        if (controlIds().size === 0 || element.firstElementChild === null) continue;
         for (const identified of element.querySelectorAll('[id]')) {
-          if (isControlId(identified.getAttribute('id'))) return true;
+          if (++scanned > MAX_LEAN_ID_CANDIDATES_PER_BATCH || isControlId(identified.getAttribute('id'))) return true;
         }
       }
     }
@@ -686,6 +693,10 @@ export class ExternalLabelController implements ReactiveController {
         had: target.hasAttribute('aria-label'),
         previous: target.getAttribute('aria-label'),
       };
+    } else if (!(target === this.host && hostOwner) && target.getAttribute('aria-label') !== this.applied.name) {
+      // The control re-rendered its own name over the bridged one: that is the name to restore.
+      this.applied.had = target.hasAttribute('aria-label');
+      this.applied.previous = target.getAttribute('aria-label');
     }
     if (target === this.host && hostOwner) {
       hostOwner[EXTERNAL_LABEL_HOST_SEMANTICS]({ type: 'apply', name });

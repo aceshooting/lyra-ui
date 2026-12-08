@@ -50,8 +50,10 @@ export function normalizeDocxReviewAction(value: unknown): DocxResult<DocxReview
     if (Object.keys(action).some(key => !allowed.includes(key))) return invalid;
     for (const key of allowed.filter(key => key === 'author' || key === 'text' || key === 'id')) {
       const text = action[key];
-      if (typeof text !== 'string' || !text.trim() || !isDocxXmlText(text)) return invalid;
+      if (typeof text !== 'string') return invalid;
+      // Bound the length before any whole-string scan.
       if (text.length > DOCX_REVIEW_LIMITS[key as 'author' | 'text' | 'id']) return { ok: false, code: 'resource-limit' };
+      if (!text.trim() || !isDocxXmlText(text)) return invalid;
     }
     if (type === 'track-changes' && typeof action['enabled'] !== 'boolean') return invalid;
     if (type === 'review-decision' && (typeof action['decision'] !== 'string' || !['accept', 'reject', 'resolve', 'reopen', 'delete'].includes(action['decision']))) return invalid;

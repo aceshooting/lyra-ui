@@ -37,3 +37,9 @@ test('projection snapshots require a record input', () => {
     assert.throws(() => createProjectionSnapshot(value), { name: 'TypeError', message: 'Invalid geographic projection.' });
   }
 });
+
+test('positions on the Mercator latitude bound encode on the world edge', () => {
+  const tile = { z: 0, x: 0, y: 0, wrap: 0 };
+  assert.equal(geographicToTile({ lngLat: [0, 85.0511287798066] }, tile)[1], 0);
+  assert.equal(geographicToTile({ lngLat: [0, -85.0511287798066] }, tile)[1], 8192);
+});

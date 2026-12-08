@@ -3,6 +3,7 @@ import { SaxesParser } from 'saxes';
 import { DOCX_ZIP_LIMITS, DocxZipAdmissionError, inspectDocxZip, validDocxZipName, type DocxZipEntry } from '@aceshooting/lyra-ui/utils/docx-zip-admission.js';
 import { CRC32_TABLE, inspectDocxImage, isDocxMetafileSignature, isDocxRasterSignature } from './image-bytes.js';
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
+import { isUint8Array } from './realm-brands.js';
 import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from './ooxml.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
@@ -13,6 +14,12 @@ const INERT_EXTERNAL = new Set(['hyperlink', 'attachedTemplate', 'image']);
 /** Embedded content that can execute or import foreign markup stays refused; fonts and OLE/chart packages are opaque. */
 const ACTIVE_INTERNAL = new Set(['aFChunk', 'control']);
 const OFFICE_REL = `${OFFICE_REL_NS}/`;
+/** SVG content that can run script, load or embed foreign content, or animate a reference into a navigation. */
+const ACTIVE_SVG = new Set(['script', 'foreignobject', 'handler', 'listener', 'iframe', 'object', 'embed', 'animate', 'set',
+  'animatemotion', 'animatetransform', 'animatecolor', 'discard']);
+const isWordPart = (name: string) => name.slice(0, 5).toLowerCase() === 'word/';
+/** A content type without parameters such as `; charset=utf-8`, which never change the XML family. */
+const bareType = (type: string) => type.split(';', 1)[0]!.trim();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 class Refusal extends Error {
@@ -68,10 +75,10 @@ function internalTarget(part: string, target: string): string {
   if (!parts) reject();
   return parts.join('/');
 }
-async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, signal?: AbortSignal): Promise<void> {
+async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, signal?: AbortSignal, svg = false): Promise<void> {
   if (bytes.length > LIMITS.xml) reject('resource-limit');
   const text = decoder.decode(bytes);
-  let depth = 0, root = false;
+  let depth = 0, root = false, styleDepth = 0;
   const ids = new Set<string>();
   const parser = new SaxesParser({ xmlns: true });
   parser.on('error', () => reject());
@@ -88,16 +95,17 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     const attr = (key: string): string => node.attributes[key]?.value ?? '';
     if (name === '[Content_Types].xml' && depth === 2) {
       if (node.uri !== TYPE_NS) reject();
-      const type = attr('ContentType').trim().toLowerCase();
+      const type = bareType(attr('ContentType').toLowerCase());
       if (!type) reject();
       if (node.local === 'Default') {
         const ext = attr('Extension').toLowerCase();
         if (!ext || info.defaults.has(ext)) reject();
         info.defaults.set(ext, type);
       } else if (node.local === 'Override') {
-        const part = attr('PartName');
-        if (!part.startsWith('/') || !validDocxZipName(part.slice(1)) || info.overrides.has(part.slice(1))) reject();
-        info.overrides.set(part.slice(1), type);
+        // OPC part names compare case-insensitively, as the engine's own content-type lookup does.
+        const part = attr('PartName'), key = part.slice(1).toLowerCase();
+        if (!part.startsWith('/') || !validDocxZipName(part.slice(1)) || info.overrides.has(key)) reject();
+        info.overrides.set(key, type);
       } else reject();
     }
     if (name.endsWith('.rels') && depth > 1) {
@@ -112,7 +120,8 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
       } else if (!(type === OFFICE_REL + 'hyperlink' && target.startsWith('#'))) {
         const resolved = internalTarget(name, target);
         if (!info.names.has(resolved)) reject();
-        if (kind === 'image' && name.startsWith('word/')) info.images.add(resolved);
+        // Any story part, wherever it lives, can reference a picture the engine resolves and paints.
+        if (kind === 'image') info.images.add(resolved);
         if (ACTIVE_INTERNAL.has(kind)) reject();
         if (name === '_rels/.rels' && type === OFFICE_REL + 'officeDocument') {
           if (resolved !== 'word/document.xml' || info.officeDocument) reject();
@@ -123,16 +132,26 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     // Inline legacy image references can bypass OPC relationships.
     for (const attribute of Object.values(node.attributes)) {
       if (['src', 'href'].includes(attribute.local) && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && attribute.value && !attribute.value.startsWith('#')) reject('external-resource');
+      // A picture opened on its own (for example in a new tab) is a document: event handlers would run.
+      if (svg && /^on/i.test(attribute.local)) reject();
+      if (svg && /url\s*\(\s*['"]?\s*[^#'"\s)]/i.test(attribute.value)) reject('external-resource');
     }
+    if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
+    if (svg && node.local.toLowerCase() === 'style') styleDepth = depth;
   });
-  parser.on('closetag', () => { depth--; });
+  parser.on('closetag', () => { if (depth-- === styleDepth) styleDepth = 0; });
   const countNode = () => { if (++info.nodes > LIMITS.nodes) reject('resource-limit'); };
-  parser.on('text', countNode);
-  parser.on('cdata', countNode);
+  // Style sheets inside a picture may import or reference foreign resources.
+  const styleText = (text: string) => {
+    countNode();
+    if (styleDepth && /@import|url\s*\(\s*['"]?\s*[^#'"\s)]/i.test(text)) reject('external-resource');
+  };
+  parser.on('text', styleText);
+  parser.on('cdata', styleText);
   parser.on('comment', countNode);
   // Office writes inert mso-* instructions (for example SharePoint content types) into custom XML parts.
   parser.on('processinginstruction', instruction => {
-    if (name.startsWith('word/') || name.endsWith('.rels') || name === '[Content_Types].xml' || !instruction.target.startsWith('mso-')) reject();
+    if (svg || isWordPart(name) || name.endsWith('.rels') || name === '[Content_Types].xml' || !instruction.target.startsWith('mso-')) reject();
   });
   for (let offset = 0; offset < text.length; offset += 16384) {
     if (offset % 262144 === 0) await checkpoint(signal);
@@ -147,7 +166,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
 export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promise<DocxResult<void>> {
   try {
     check(signal);
-    if (!(bytes instanceof Uint8Array)) reject();
+    if (!isUint8Array(bytes)) reject();
     if (bytes.length > LIMITS.input) reject('resource-limit');
     const entries = inspectDocxZip(bytes, signal);
     await checkpoint(signal);
@@ -156,12 +175,15 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
     await inspectXml(await expand(bytes, content, signal), content.name, info, signal);
     const checkedImages = new Set<string>();
     let totalPixels = 0;
-    const typeOf = (name: string) => info.overrides.get(name) ?? info.defaults.get(name.split('.').at(-1)!.toLowerCase()) ?? '';
+    const typeOf = (name: string) => {
+      const leaf = name.slice(name.lastIndexOf('/') + 1);
+      return info.overrides.get(name.toLowerCase()) ?? (leaf.includes('.') ? info.defaults.get(leaf.split('.').at(-1)!.toLowerCase()) : undefined) ?? '';
+    };
     // Pictures the document body references reach the browser's decoders. Bytes claiming PNG, GIF or
     // JPEG must be well formed and within pixel limits; Windows metafiles, which no browser decodes, are
     // painted as placeholders; SVG must be plain XML without external references; anything else (WebP,
     // BMP, TIFF, unknown) is refused because browsers sniff and decode it. Unreferenced images such as
-    // package thumbnails are never decoded; every PNG, GIF or JPEG under word/ is still inspected.
+    // package thumbnails are never decoded; every PNG, GIF or JPEG under word/ (in any letter case) is still inspected.
     const inspectBodyImage = async (name: string, payload: Uint8Array): Promise<void> => {
       if (checkedImages.has(name)) return;
       checkedImages.add(name);
@@ -171,7 +193,7 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
         if (!image.ok) reject(image.code);
         totalPixels += image.value.pixels;
         if (totalPixels > LIMITS.totalPixels) reject('resource-limit');
-      } else if (typeOf(name) === 'image/svg+xml' || /\.svg$/i.test(name)) await inspectXml(payload, name, info, signal);
+      } else if (typeOf(name) === 'image/svg+xml' || /\.svg$/i.test(name)) await inspectXml(payload, name, info, signal, true);
       else if (!isDocxMetafileSignature(payload)) reject();
     };
     for (const entry of entries) {
@@ -181,7 +203,7 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
       if (entry.name.endsWith('/')) continue;
       const type = typeOf(entry.name);
       if (/\.(?:xml|rels)$/i.test(entry.name) || /(?:\+xml|\/xml)$/.test(type) && type !== 'image/svg+xml') await inspectXml(expanded, entry.name, info, signal);
-      if (entry.name.startsWith('word/') && isDocxRasterSignature(expanded)) await inspectBodyImage(entry.name, expanded);
+      if (isWordPart(entry.name) && isDocxRasterSignature(expanded)) await inspectBodyImage(entry.name, expanded);
       await checkpoint(signal);
     }
     // Relationships may follow their targets in ZIP order, so referenced pictures are expanded

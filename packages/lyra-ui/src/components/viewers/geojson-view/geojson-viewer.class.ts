@@ -1,6 +1,6 @@
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { guard } from 'lit/directives/guard.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -160,22 +160,47 @@ function assertGeoJsonSerializedSize(root: unknown): void {
     else if (typeof value === 'string') units += stringUnits(value);
     else if (typeof value !== 'object') units += String(value).length;
     else {
-      const entries = Array.isArray(value) ? value.map(entry => [undefined, entry] as const) : Object.entries(value);
+      const isArray = Array.isArray(value);
+      const keys = isArray ? null : Object.keys(value);
+      const count = keys ? keys.length : (value as unknown[]).length;
       units += 2;
-      if (entries.length) units += entries.length * (2 * (depth + 1) + 2) + 2 * depth;
-      for (const [key, entry] of entries) {
-        if (key !== undefined) units += stringUnits(key) + 2;
-        tasks.push({ value: entry, depth: depth + 1 });
+      if (count) units += count * (2 * (depth + 1) + 2) + 2 * depth;
+      for (let index = 0; index < count; index++) {
+        if (keys) {
+          const key = keys[index]!;
+          units += stringUnits(key) + 2;
+          tasks.push({ value: (value as Record<string, unknown>)[key], depth: depth + 1 });
+        } else tasks.push({ value: (value as unknown[])[index], depth: depth + 1 });
       }
     }
     if (units > MAX_GEOJSON_SERIALIZED_UNITS) throw new LyraResourceLimitError('The serialized GeoJSON is too large.');
   }
 }
 
-function assertGeoJsonGraphWithinLimits(root: unknown): void {
-  const tasks: Array<{ value: unknown; depth: number }> = [
-    { value: root, depth: 0 },
+type GraphParent = Record<string, unknown> | unknown[];
+
+/** Writes one cloned member the way `JSON.parse` would, so a `__proto__` key stays an own data
+ *  property instead of replacing the clone's prototype. */
+function defineClonedMember(parent: GraphParent, key: string | number, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(parent, key, { value, enumerable: true, writable: true, configurable: true });
+  } else (parent as Record<string | number, unknown>)[key] = value;
+}
+
+/** Walks the graph under the node/depth/text ceilings, rejecting cycles, shared objects and
+ *  non-JSON values. With `copy`, the same single read of every own enumerable member also builds
+ *  a plain private clone (a getter runs once, an inherited `toJSON()` never does), returned as
+ *  the admitted value; without it the walk only validates and returns `root`. */
+function admitGeoJsonGraph(root: unknown, copy = false): unknown {
+  const tasks: Array<{ value: unknown; depth: number; parent: GraphParent | null; key: string | number }> = [
+    { value: root, depth: 0, parent: null, key: 0 },
   ];
+  let result: unknown = root;
+  const place = (task: { parent: GraphParent | null; key: string | number }, value: unknown): void => {
+    if (!copy) return;
+    if (task.parent === null) result = value;
+    else defineClonedMember(task.parent, task.key, value);
+  };
   const seen = new WeakSet<object>();
   let graphUnits = 0;
   let textUnits = 0;
@@ -204,11 +229,16 @@ function assertGeoJsonGraphWithinLimits(root: unknown): void {
     const value = task.value;
     if (typeof value === 'string') {
       accountText(value);
+      place(task, value);
       continue;
     }
-    if (value === null || typeof value === 'boolean') continue;
+    if (value === null || typeof value === 'boolean') {
+      place(task, value);
+      continue;
+    }
     if (typeof value === 'number') {
       if (!Number.isFinite(value)) throw new Error('invalid JSON number');
+      place(task, value);
       continue;
     }
     if (typeof value !== 'object') throw new Error('invalid JSON value');
@@ -216,17 +246,22 @@ function assertGeoJsonGraphWithinLimits(root: unknown): void {
     seen.add(value);
 
     if (Array.isArray(value)) {
-      if (graphUnits + tasks.length + value.length > MAX_GEOJSON_NODES) {
+      const length = value.length;
+      if (graphUnits + tasks.length + length > MAX_GEOJSON_NODES) {
         throw new LyraResourceLimitError(
           'The GeoJSON contains too many nested values.'
         );
       }
-      for (let index = value.length - 1; index >= 0; index--) {
-        tasks.push({ value: value[index], depth: task.depth + 1 });
+      const clone: unknown[] | null = copy ? new Array<unknown>(length) : null;
+      place(task, clone);
+      for (let index = length - 1; index >= 0; index--) {
+        tasks.push({ value: value[index], depth: task.depth + 1, parent: clone, key: index });
       }
       continue;
     }
 
+    const clone: Record<string, unknown> | null = copy ? {} : null;
+    place(task, clone);
     for (const key in value) {
       if (!Object.hasOwn(value, key)) continue;
       accountGraphUnit(); // object keys consume the same structural work budget as values
@@ -234,21 +269,24 @@ function assertGeoJsonGraphWithinLimits(root: unknown): void {
       tasks.push({
         value: (value as Record<string, unknown>)[key],
         depth: task.depth + 1,
+        parent: clone,
+        key,
       });
     }
   }
+  return result;
 }
 
 /**
  * Validates the complete GeoJSON structure and derives bounds in one bounded iterative pass. It
  * never recursively descends or retains a second coordinate array, so adversarial nesting and
  * large coordinate sets have explicit depth/node/position ceilings before map rendering. Every node
- * visited here is a distinct value of the graph that `assertGeoJsonGraphWithinLimits` has already
+ * visited here is a distinct value of the graph that `admitGeoJsonGraph` has already
  * admitted under `MAX_GEOJSON_NODES` (keys and scalar members included), so the walk needs no
  * second node count.
  */
-function analyzeGeoJson(value: unknown): GeoJsonAnalysis {
-  assertGeoJsonGraphWithinLimits(value);
+function analyzeGeoJson(value: unknown, admitted = false): GeoJsonAnalysis {
+  if (!admitted) admitGeoJsonGraph(value);
   if (!isSafeNonArrayObject(value)) throw new Error('not a GeoJSON object');
   const root = value as GeoJsonLike;
   const tasks: GeoTask[] = [{ kind: 'geo', value, depth: 0, mode: 'any' }];
@@ -449,19 +487,12 @@ function analyzeGeoJson(value: unknown): GeoJsonAnalysis {
   return { value: root, metadata, featureCount: count, bounds };
 }
 
-/** Admits host-supplied, already-parsed GeoJSON under the fetched-document contract: the
- *  caller's graph is first walked under the same node/depth/text/serialized ceilings (rejecting
- *  cycles, functions, `undefined` and non-finite numbers), then serialized and re-parsed into a
- *  private copy that `analyzeGeoJson` validates exactly as it would a fetched body. */
+/** Admits host-supplied, already-parsed GeoJSON under the fetched-document contract: one walk
+ *  under the same node/depth/text ceilings (rejecting cycles, shared objects, functions,
+ *  `undefined` and non-finite numbers) reads each own member once into a plain private copy,
+ *  which `analyzeGeoJson` then validates and size-checks exactly as it would a fetched body. */
 function snapshotGeoJson(value: unknown): unknown {
-  assertGeoJsonGraphWithinLimits(value);
-  assertGeoJsonSerializedSize(value);
-  const text = JSON.stringify(value);
-  if (typeof text !== 'string') throw new Error('not a GeoJSON object');
-  if (text.length > MAX_GEOJSON_SERIALIZED_UNITS) {
-    throw new LyraResourceLimitError('The serialized GeoJSON is too large.');
-  }
-  return JSON.parse(text);
+  return admitGeoJsonGraph(value, true);
 }
 
 const FIT_PADDING = 24;
@@ -615,8 +646,9 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
    * `undefined`, functions, non-finite numbers, or object reused at two places in the graph) and
    * is admitted under the same shape validation and feature, position, nesting, text and
    * serialized-size ceilings as a fetched document, rendering the localized invalid or too-large
-   * message on failure. The viewer keeps a private copy taken at assignment: reassign a new
-   * object to change the view.
+   * message on failure. The viewer reads each own member once into a private copy when it
+   * applies the assignment (its next update) and never calls `toJSON()`: later mutation of the
+   * host object never reaches the view, so reassign a new object to change it.
    */
   @property({ attribute: false }) data: unknown = null;
   /** Accessible-name fallback for the current region owner: the root in non-map states, or the
@@ -647,8 +679,9 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
    *  uninstall `maplibre-gl` in this test environment. */
   forceMissingMaplibreForTesting = false;
 
+  /** Only loaded content is searchable and quotable, never the empty-note, spinner or error text. */
   protected override textContentRoot(): Element | null {
-    return this.renderRoot.querySelector('[part="base"]');
+    return this.loadState.kind === 'loaded' ? this.renderRoot.querySelector('[part="base"]') : null;
   }
 
   private stopChildEvent(event: Event): void {
@@ -691,34 +724,29 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       setMapCanvasReadyCallback(next, (canvas) =>
         this.onMapCanvasReady(next, canvas)
       );
+      // A same-task move keeps the map's live canvas without constructing it again, so hand the
+      // landmark back to that canvas (after this update) instead of waiting for a construction
+      // that never comes.
+      const canvas = (next.map as { getCanvas?: () => HTMLCanvasElement | undefined } | undefined)?.getCanvas?.();
+      if (canvas) this.scheduleAfterUpdate(() => this.onMapCanvasReady(next, canvas), 'map-canvas');
     }
   }
 
-  private readonly scrollRegions = new Map<Element, { name: string; dispose: () => void }>();
-
-  private syncScrollRegions(): void {
-    const live = new Set<Element>(this.renderRoot.querySelectorAll('[part="base"], [part="metadata"]'));
-    // The viewer (or map) owner carries the viewer name; a scroll body gets its own, kept current.
-    const name = this.localize('scrollerLabel');
-    for (const el of live) {
-      const existing = this.scrollRegions.get(el);
-      if (existing?.name === name) continue;
-      existing?.dispose();
-      this.scrollRegions.set(el, { name, dispose: makeScrollRegionFocusable(el as HTMLElement, name) });
-    }
-    for (const [el, region] of this.scrollRegions) {
-      if (!live.has(el)) { region.dispose(); this.scrollRegions.delete(el); }
-    }
-  }
-
-  private disposeScrollRegions(): void {
-    for (const region of this.scrollRegions.values()) region.dispose();
-    this.scrollRegions.clear();
-  }
+  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegions();
+    // Registered on first connection; the controller follows later disconnects, reconnects and
+    // adoptions itself. The base only gains a tab stop when it overflows: its role and name stay
+    // Lit-owned (the viewer region outside map ownership), so the helper never adds or strips them.
+    this.scrollRegions ??= trackScrollRegions(this, () => {
+      const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+      const metadata = this.renderRoot.querySelector<HTMLElement>('[part="metadata"]');
+      return [
+        base ? { el: base, role: false } : null,
+        metadata ? { el: metadata, name: this.localize('scrollerLabel') } : null,
+      ];
+    });
     this.announcements.connect();
     if (this.hasUpdated && (this.data != null || (this.src.trim() && this.src === this.lastLoadSrc)) && this.loadState.kind !== 'loaded') {
       this.scheduleAfterUpdate(() => {
@@ -735,7 +763,6 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.mapReady = false;
     this.mapCanvas = null;
     this.announcements.disconnect();
-    this.disposeScrollRegions();
     super.disconnectedCallback();
   }
 
@@ -747,7 +774,6 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegions();
     if (this.loadState.kind === 'loaded') {
       const peerAvailable = this.loadState.peerAvailable;
       this.announcements.transition(
@@ -769,10 +795,12 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     }
     this.syncMapCanvasReadyCallback();
     this.fitLoadedData();
-    if (changed.has('src') || changed.has('data'))
+    // While data is set, src is ignored: a src-only write keeps the rendered data and its map.
+    if (changed.has('data') || (changed.has('src') && this.data == null))
       this.scheduleAfterUpdate(() => {
         void this.load();
       });
+    else if (changed.has('src')) this.lastLoadSrc = this.src;
     if (this.isConnected && changed.has('loadState') && this.loadState.kind === 'loaded') this.emit('lr-load', null);
   }
 
@@ -798,7 +826,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       );
     };
     if (typeof map.fitBounds === 'function') fit();
-    else void customElements.whenDefined(map.localName).then(fit);
+    else void this.ownerDocument.defaultView?.customElements.whenDefined(map.localName).then(fit);
   }
 
   private async load(): Promise<void> {
@@ -821,7 +849,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     const token: ViewerSourceToken = { generation: this.transport.generation, signal: undefined, view: view as Window & typeof globalThis };
     this.loadState = { kind: 'loading' };
     try {
-      await this.admitParsed(snapshotGeoJson(data), token);
+      await this.admitParsed(snapshotGeoJson(data), token, true);
     } catch (error) {
       if (this.transport.isStale(token)) return;
       this.loadState = { kind: 'error', message: viewerFailureMessage(error, this.localize.bind(this), () => this.localize('geojsonViewInvalid')) };
@@ -835,12 +863,11 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     await this.admitParsed(JSON.parse(text) as unknown, token);
   }
 
-  private async admitParsed(parsed: unknown, token: ViewerSourceToken): Promise<void> {
-    const analysis = analyzeGeoJson(parsed);
+  private async admitParsed(parsed: unknown, token: ViewerSourceToken, admitted = false): Promise<void> {
+    const analysis = analyzeGeoJson(parsed, admitted);
     const { center, zoom } = analysis.bounds
       ? fitBboxToView(analysis.bounds)
       : { center: [0, 0] as [number, number], zoom: 1 };
-    this.pendingFitBounds = analysis.bounds ?? null;
     const maplibre = this.forceMissingMaplibreForTesting
       ? null
       : await loadMaplibre();
@@ -851,6 +878,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       await import('../../lr-json-viewer.js');
     }
     if (this.transport.isStale(token)) return;
+    this.pendingFitBounds = analysis.bounds ?? null;
     this.loadState = {
       kind: 'loaded',
       value: analysis.value,
@@ -953,8 +981,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       aria-label=${label ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}
     >
-      ${this.renderBody()}${this.renderAnchorLiveRegion()}
-    </div>`;
+      ${this.renderBody()}
+    </div>${this.renderAnchorLiveRegion()}`;
   }
 }
 

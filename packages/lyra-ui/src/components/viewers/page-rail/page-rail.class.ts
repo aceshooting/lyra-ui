@@ -26,7 +26,8 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
-import type { LyraPageViewerStatus, LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
+import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -38,6 +39,8 @@ export { PageViewerSnapshotController } from './page-viewer-snapshot.js';
 const DIGIT_BUFFER_MS = 500;
 const DEFAULT_ALLOCATION_WIDTH = 320;
 const DEFAULT_THUMB_WIDTH = 96;
+/** Overlays the loading skeleton on the not-yet-painted preview target instead of beside it. */
+const SKELETON_OVERLAY = Object.freeze({ position: 'absolute', inset: '0' });
 
 export type { LyraPageViewerStatus, LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
 
@@ -167,7 +170,9 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
 
   @state() private resolvedPageCount = 0;
   @state() private thumbnailStates = new Map<number, ThumbnailState>();
-  @state() private allocationWidth = DEFAULT_ALLOCATION_WIDTH;
+  /** Read only through `safeThumbWidth`; a change that alters it invalidates the thumbnails. */
+  private allocationWidth = DEFAULT_ALLOCATION_WIDTH;
+  private localeDigits?: { locale: string | undefined; digits: readonly string[] };
 
   private readonly thumbnailRowRefs = new Map<number, (el: Element | undefined) => void>();
   private readonly thumbnailRefs = new Map<number, (el: Element | undefined) => void>();
@@ -196,7 +201,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private focusRepairPending = false;
   private focusRepairGeneration = 0;
   private pageSourceCount = -1;
-  private pageSource: LyraVirtualListIndexedSource<number> = this.createPageSource(0);
+  private pageSource: LyraVirtualListIndexedSource<number> = createPageNumberSource(0);
   private viewerSnapshotIdentity?: number;
   private viewerSnapshotStatus?: LyraPageViewerStatus;
 
@@ -214,7 +219,8 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
 
   private readonly onViewerPageChange = (e: Event): void => {
     if (this.viewerSnapshotStatus !== undefined || this.boundViewer?.pageViewerSnapshot) return;
-    this.page = (e as CustomEvent<{ page: number }>).detail.page;
+    const page = (e as CustomEvent<{ page?: unknown } | null | undefined>).detail?.page;
+    this.page = finiteInteger(typeof page === 'number' ? page : Number.NaN, this.page, 1);
   };
 
   private readonly onViewerStateChange = (event: Event): void => {
@@ -338,7 +344,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (snapshot) {
       this.applyViewerSnapshot(snapshot);
     } else {
-      this.page = next.page || this.page;
+      this.page = finiteInteger(next.page, finiteInteger(this.page, 1, 1), 1);
       next.addEventListener('lr-load', this.onViewerLoad);
       next.addEventListener('lr-page-change', this.onViewerPageChange);
     }
@@ -430,19 +436,10 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     return this.boundViewer ? this.resolvedPageCount : this.safePageCount;
   }
 
-  private createPageSource(count: number): LyraVirtualListIndexedSource<number> {
-    return Object.freeze({
-      count,
-      itemAt: (index: number) => index + 1,
-      keyAt: (index: number) => index + 1,
-      indexOfKey: (key: string | number) => typeof key === 'number' ? key - 1 : -1,
-    });
-  }
-
   private indexedPages(count: number): LyraVirtualListIndexedSource<number> {
     if (count !== this.pageSourceCount) {
       this.pageSourceCount = count;
-      this.pageSource = this.createPageSource(count);
+      this.pageSource = createPageNumberSource(count);
     }
     return this.pageSource;
   }
@@ -575,14 +572,25 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.pageSourceCount = -1;
   }
 
+  /** Releases a peer-owned preview. A throwing peer must not abort the rail's own cleanup. */
+  private releaseHandle(handle: PageThumbnailRenderHandle | undefined): void {
+    try {
+      handle?.dispose();
+    } catch {
+      // The preview is already detached from rail state; the peer owns its failure.
+    }
+  }
+
   private disposeThumbnailHandle(pageNumber: number): void {
-    this.thumbnailHandles.get(pageNumber)?.dispose();
+    const handle = this.thumbnailHandles.get(pageNumber);
     this.thumbnailHandles.delete(pageNumber);
+    this.releaseHandle(handle);
   }
 
   private disposeThumbnailHandles(): void {
-    for (const handle of this.thumbnailHandles.values()) handle.dispose();
+    const handles = [...this.thumbnailHandles.values()];
     this.thumbnailHandles.clear();
+    for (const handle of handles) this.releaseHandle(handle);
   }
 
   private async loadThumbnail(pageNumber: number, target: HTMLElement): Promise<void> {
@@ -616,7 +624,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
       width !== this.safeThumbWidth ||
       this.thumbnailTargets.get(pageNumber) !== target
     ) {
-      handle?.dispose();
+      this.releaseHandle(handle);
       return;
     }
     if (handle) this.thumbnailHandles.set(pageNumber, handle);
@@ -641,13 +649,48 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.digitBuffer = '';
   }
 
+  /** The ten digits the effective locale displays page numbers in, cached per locale. */
+  private digitsForLocale(): readonly string[] {
+    const locale = this.effectiveLocale;
+    if (this.localeDigits?.locale !== locale) {
+      const format = getNumberFormat(locale);
+      this.localeDigits = { locale, digits: Array.from({ length: 10 }, (_unused, value) => format.format(value)) };
+    }
+    return this.localeDigits.digits;
+  }
+
+  /** Moves focus between page rows, scrolling an unmounted target row into the window first. */
+  private moveFocus(e: KeyboardEvent): boolean {
+    const count = this.effectivePageCount();
+    const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    if (count <= 0 || !list) return false;
+    const row = shadowFocusTarget(list)?.closest('[data-row-index]')?.getAttribute('data-row-index');
+    if (row == null) return false;
+    const index = finiteInteger(Number(row), 0, 0, count - 1);
+    const target = e.key === 'Home' ? 0
+      : e.key === 'End' ? count - 1
+        : Math.min(count - 1, Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1)));
+    this.revealPage(target + 1);
+    return true;
+  }
+
+  private revealPage(pageNumber: number): void {
+    // A new generation supersedes any in-flight repair, so the latest keyboard move wins.
+    this.focusRepairGeneration++;
+    void this.focusVirtualPage(pageNumber, this.focusRepairGeneration);
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (shouldIgnoreNavigationKey(e)) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      if (e.shiftKey) return;
+      if (this.moveFocus(e)) e.preventDefault();
+      return;
+    }
+    if (e.key.length !== 1) return;
     // ASCII digits, or the digits the effective locale displays page numbers in.
-    const format = getNumberFormat(this.effectiveLocale);
-    const digit = /^[0-9]$/.test(e.key)
-      ? Number(e.key)
-      : Array.from({ length: 10 }, (_unused, value) => format.format(value)).indexOf(e.key);
-    if (shouldIgnoreNavigationKey(e) || digit < 0) return;
+    const digit = /^[0-9]$/.test(e.key) ? Number(e.key) : this.digitsForLocale().indexOf(e.key);
+    if (digit < 0) return;
     const count = this.effectivePageCount();
     let buffer = this.digitBuffer + digit;
     // An impossible prefix restarts the buffer at this digit, like native type-ahead.
@@ -664,6 +707,9 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
         this.page = target;
         this.emit('lr-page-select', { page: target });
       }
+      // Only move focus that is already on a row; a typed jump from elsewhere just changes the page.
+      const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+      if (list && shadowFocusTarget(list)?.closest('[data-row-index]')) this.revealPage(target);
     }
   };
 
@@ -701,14 +747,15 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
                   this.boundViewer.renderPageThumbnailToContainer
                     ? html`<div part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></div>`
                     : html`<canvas part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></canvas>`,
-                )}${thumbState !== 'ready' ? html`<lr-skeleton shape="rect" .announce=${false} aria-hidden="true"></lr-skeleton>` : nothing}`
+                )}${thumbState !== 'ready' ? html`<lr-skeleton shape="rect" .announce=${false} aria-hidden="true"
+                  style=${styleMap(SKELETON_OVERLAY)}></lr-skeleton>` : nothing}`
             : html`<lr-file-icon decorative></lr-file-icon>`}
         </span>
         <span part="page-number" aria-hidden="true">${numberFormat.format(number)}</span>
         ${count > 0
           ? html`<span part="heat" aria-hidden="true">
               ${shownTones.map((tone) => html`<span part="heat-dot heat-dot-${tone}" data-tone=${tone}></span>`)}
-              ${overflow > 0 ? html`<span part="heat-dot heat-dot-overflow" data-overflow="true">+${numberFormat.format(overflow)}</span>` : nothing}
+              ${overflow > 0 ? html`<span part="heat-dot heat-dot-overflow" data-overflow="true">${getNumberFormat(this.effectiveLocale, { signDisplay: 'always' }).format(overflow)}</span>` : nothing}
             </span>`
           : nothing}
       </button>

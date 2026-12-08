@@ -84,7 +84,8 @@ function walk(root: OoxmlElement, limits: typeof LIMITS): Frame[] {
       if (attrs.has(key)) reject();
       attrs.add(key);
     }
-    for (let index = node.children.length - 1; index >= 0; index--) stack.push({ node: node.children[index]!, path: [...frame.path, node] });
+    const path = [...frame.path, node];
+    for (let index = node.children.length - 1; index >= 0; index--) stack.push({ node: node.children[index]!, path });
   }
   return frames;
 }
@@ -295,7 +296,8 @@ function inspectDrawing(document: ImageDocument, target: Frame,
   if (!checked) {
     budget.bytes += bytes.length;
     if (budget.bytes > budget.maximum) reject('resource-limit');
-    const inspected = inspectDocxImage(bytes);
+    // Admission accepted bytes after the image's end marker; already admitted media keeps that allowance.
+    const inspected = inspectDocxImage(bytes, { trailing: true });
     if (!inspected.ok) reject(inspected.code === 'resource-limit' ? 'resource-limit' : 'unsupported');
     checked = inspected.value; mediaCache.set(media, checked);
   }

@@ -298,3 +298,18 @@ it('hands an options proxy that rejects reflection straight to Intl', () => {
   expect(reads, 'the constructor itself read the options').to.be.greaterThan(0);
   expect(formatter === getNumberFormat('en-US', options)).to.equal(false);
 });
+
+it('shares one formatter for equal plain options built in another realm', () => {
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  try {
+    const foreign = frame.contentWindow as Window & typeof globalThis;
+    const options = (): Intl.NumberFormatOptions => {
+      const bag = new foreign.Object() as Record<string, unknown>;
+      bag['maximumFractionDigits'] = 3;
+      return bag as Intl.NumberFormatOptions;
+    };
+    expect(getNumberFormat('en', options()) === getNumberFormat('en', options())).to.equal(true);
+  } finally {
+    frame.remove();
+  }
+});

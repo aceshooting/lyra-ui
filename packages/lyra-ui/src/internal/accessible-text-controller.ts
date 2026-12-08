@@ -172,7 +172,10 @@ export class AccessibleTextController implements ReactiveController {
     const nodes = slots.length
       ? slots.flatMap((slot) => [...slot.assignedNodes({ flatten: true })])
       : [...this.host.childNodes].filter((node) =>
-        node.nodeType !== 1 || this.slots.includes((node as Element).getAttribute('slot') ?? ''),
+        node.nodeType === 1
+          ? this.slots.includes((node as Element).getAttribute('slot') ?? '')
+          // Unslotted text feeds the default slot only (every slot when none are named).
+          : this.slots.length === 0 || this.slots.includes(''),
       );
     return composedAccessibilityText(nodes);
   }

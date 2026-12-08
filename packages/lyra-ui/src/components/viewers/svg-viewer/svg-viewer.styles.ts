@@ -1,6 +1,7 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
+import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 
 export const styles = css`
   :host {
@@ -55,6 +56,7 @@ export const styles = css`
       var(--lr-color-brand)
     );
     position: absolute;
+    box-sizing: border-box;
     pointer-events: none;
     border: var(--lr-border-width-thick) solid
       var(--_lr-svg-viewer-highlight-color);
@@ -130,9 +132,12 @@ export const styles = css`
   }
   [part="region-highlight-action"] {
     ${iconHitTarget}
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    ${nativeControlSurface}
+    box-sizing: border-box;
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
+    overflow-wrap: anywhere;
+    text-align: start;
     border-radius: var(--lr-radius-xs);
-    color: var(--lr-color-text);
     background: var(--lr-svg-viewer-action-bg, var(--lr-color-surface));
     cursor: pointer;
     ${interactiveTransition}
@@ -145,6 +150,15 @@ export const styles = css`
   }
   [part="region-highlight-action"]:focus-visible {
     ${focusRingShorthand}
+  }
+  /* The action matching activeHighlightId carries aria-current; an outline (unlike a fill) also
+     survives forced colors, matching the active region's own outline. */
+  [part="region-highlight-action"]:where([aria-current="true"]) {
+    outline: var(--lr-border-width-thick) solid var(
+      --lr-svg-viewer-active-border-color,
+      var(--lr-color-warning, var(--lr-color-brand))
+    );
+    outline-offset: calc(-1 * var(--lr-border-width-thick));
   }
   ${viewerFillStyles('[part="body"]')}
 `;

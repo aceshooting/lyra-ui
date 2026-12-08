@@ -929,7 +929,8 @@
       "description": "Canonical shared component token for color surface overlay.",
       "values": {
         "light": "var(--lr-theme-color-surface-overlay, var(--lr-color-surface))",
-        "dark": "var(--lr-theme-color-surface-overlay, #171717)"
+        "dark": "var(--lr-theme-color-surface-overlay, #171717)",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-surface-overlay"
     },

@@ -882,6 +882,25 @@ describe('aria-label forwarding', () => {
     expect(instance.canvas.getAttribute('aria-label')).to.equal('Named zones');
   });
 
+  it('keeps the live canvas as the sole named region across a same-task DOM move', async () => {
+    stubFetch(FEATURE_COLLECTION);
+    const el = await fixture<LyraGeoJsonViewer>(
+      html`<lr-geojson-viewer name="Named zones" src=${GEOJSON_URL}></lr-geojson-viewer>`
+    );
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-map') !== null);
+    const { instance } = await constructMapBeforeStyleLoad(el);
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector('[part="base"]')!;
+    expect(base.getAttribute('role')).to.equal(null);
+
+    el.parentElement!.append(el);
+    await el.updateComplete;
+    await twoFrames();
+
+    expect([base.getAttribute('role'), base.getAttribute('aria-label'), instance.canvas.isConnected,
+      instance.canvas.getAttribute('role')]).to.deep.equal([null, null, true, 'region']);
+  });
+
   it('ignores a stale canvas construction and map-load event after src is replaced', async () => {
     stubFetch(FEATURE_COLLECTION);
     const el = await fixture<LyraGeoJsonViewer>(

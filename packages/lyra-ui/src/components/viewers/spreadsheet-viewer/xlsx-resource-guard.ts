@@ -2,6 +2,7 @@ import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import {
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
+  type ZipEntryInspector,
 } from '../archive-viewer/zip-resource-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
@@ -14,6 +15,29 @@ const MIN_BINARY_CELL_BYTES = 7;
 /** Parts that make SheetJS read the archive as OpenDocument, Numbers or a nested workbook. */
 const FOREIGN_PACKAGE_PART = /^(?:meta-inf\/manifest\.xml|objectdata\.xml|index\/document\.iwa|(?:.*\/)?index\.zip)$/;
 
+/**
+ * SheetJS decodes a part that opens with a UTF-16 byte-order mark, whose two-byte code units the
+ * byte-oriented XML count cannot see, so such a part is refused before it reaches the parser.
+ */
+function refusingUtf16(inner: ZipEntryInspector): ZipEntryInspector {
+  let first: number | undefined;
+  let checked = false;
+  return {
+    write(chunk) {
+      for (let index = 0; !checked && index < chunk.length; index++) {
+        const byte = chunk[index]!;
+        if (first === undefined) { first = byte; continue; }
+        checked = true;
+        if ((first === 0xff && byte === 0xfe) || (first === 0xfe && byte === 0xff)) {
+          throw new LyraResourceLimitError('The spreadsheet archive contains a UTF-16 part.');
+        }
+      }
+      inner.write(chunk);
+    },
+    close: () => inner.close(),
+  };
+}
+
 export interface XlsxResourceGuardOptions {
   signal?: AbortSignal;
   maxXmlNodes?: number;
@@ -24,8 +48,8 @@ export interface XlsxResourceGuardOptions {
 /**
  * Checks ZIP expansion plus worksheet row/cell and XML-node complexity before SheetJS expands an
  * XLSX archive. Every part is measured, because SheetJS parses parts by reference whatever their
- * name; `.bin` parts are bounded by size and OpenDocument or Numbers packages are refused. Legacy
- * binary XLS input is not ZIP-based and passes through to the parser.
+ * name; `.bin` parts are bounded by size, while OpenDocument or Numbers packages and UTF-16
+ * parts are refused. Legacy binary XLS input is not ZIP-based and passes through to the parser.
  */
 export function assertXlsxArchiveWithinLimits(
   source: ArrayBuffer,
@@ -53,7 +77,7 @@ export function assertXlsxArchiveWithinLimits(
         throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
       }
       const xml = inspectXml(entry)!;
-      if (!name.endsWith('.bin')) return xml;
+      if (!name.endsWith('.bin')) return refusingUtf16(xml);
       return {
         write(chunk) {
           binaryBytes += chunk.byteLength;

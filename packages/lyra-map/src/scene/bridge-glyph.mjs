@@ -122,13 +122,16 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
     if (released || releaseFailed) return;
     staging = undefined; anchor = undefined; radius = undefined; color = undefined;
     completionStorage = undefined; lastPaint = undefined;
+    // Each reservation is released independently; one failure cannot strand the other.
+    let failed = false;
     if (completionLease) {
       const retained = completionLease;
       try { retained.release(); completionLease = undefined; }
-      catch { releaseFailed = true; fail(); }
+      catch { failed = true; }
     }
     try { lease.release(); released = true; }
-    catch { releaseFailed = true; fail(); }
+    catch { failed = true; }
+    if (failed) { releaseFailed = true; fail(); }
   }
 
   function programFor(shader) {
@@ -387,6 +390,13 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
       const plan = Object.freeze({}); observationPlans.set(plan, { gl, authority, record }); paint.plans.set(marker, plan);
       return plan;
     } catch { fail(); }
+    finally {
+      // A partial program candidate would occupy the second slot and fail the next ordinary paint.
+      if ([...variants].some(variant => variant !== current)) {
+        try { withState('dispose', () => retireVariants(false)); }
+        catch { /* The next paint retries retirement of a retained candidate. */ }
+      }
+    }
   }
   renderers.set(result, prepareObservation);
   return result;

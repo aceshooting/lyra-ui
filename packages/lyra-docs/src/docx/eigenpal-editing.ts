@@ -4,6 +4,7 @@ import type { DocxAction, DocxTableAction, DocxImageAction, DocxCommandAvailabil
 import type { DocxEngineSearchOptions } from './engine-port.js';
 import type { DocxReviewAction } from './review-types.js';
 import { paragraphStyleLevels, paragraphStyleRoot } from './eigenpal-document-inspection.js';
+import { clipText } from './text-clip.js';
 
 /** Clip display context without dividing a UTF-16 surrogate pair. */
 function clip(value: string, limit: number, tail = false): string {
@@ -13,9 +14,7 @@ function clip(value: string, limit: number, tail = false): string {
     if (value.charCodeAt(start) >= 0xdc00 && value.charCodeAt(start) <= 0xdfff) start++;
     return value.slice(start);
   }
-  let end = limit;
-  if (value.charCodeAt(end - 1) >= 0xd800 && value.charCodeAt(end - 1) <= 0xdbff) end--;
-  return value.slice(0, end);
+  return clipText(value, limit);
 }
 
 export function eigenpalCommand(action: Exclude<DocxAction, DocxTableAction | DocxImageAction | DocxReviewAction>): EditorCommand {

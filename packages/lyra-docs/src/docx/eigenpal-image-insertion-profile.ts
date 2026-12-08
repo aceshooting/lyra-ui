@@ -441,7 +441,7 @@ function qualify(pkg: OoxmlPackage, target: Readonly<{ paragraphId: string; offs
     else {
       requireProfile(!pkg.parts.has(name)); const bytes = pkg.partBytes.get(name); requireProfile(bytes !== undefined, 'invalid-document');
       expected = name.endsWith('.png') ? 'image/png' : name.endsWith('.gif') ? 'image/gif' : 'image/jpeg';
-      const image = inspectDocxImage(bytes); requireProfile(image.ok, image.ok ? 'invalid-document' : image.code);
+      const image = inspectDocxImage(bytes, { trailing: true }); requireProfile(image.ok, image.ok ? 'invalid-document' : image.code);
       requireProfile(image.value.mimeType === expected); pixels = add(pixels, image.value.pixels, 32000000);
       media.add(name); bounded(media.size + 1, 1, 128); sizes.set(name, bytes.byteLength);
     }

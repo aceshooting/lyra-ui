@@ -722,3 +722,109 @@ test('a picked document file opens once, then focuses the document or the Open b
   await flush();
   assert.deepEqual([opened, cancelled.value], [0, ''], 'cancelling the picker opens nothing');
 });
+
+// --- Edits that settle asynchronously ------------------------------------------------------------------
+
+/** An editor whose public execution waits on the returned gate, recording refusals and closed panels. */
+function settlingEditor(editError: DocxRefusalCode | null) {
+  const owner = session();
+  const gate = { resolve: (_result: DocxResult<unknown>) => {} };
+  const trace = { refusals: [] as DocxRefusalCode[], hidden: 0, linkClosed: 0 };
+  const { i, stub } = editor({ session: owner, editError });
+  stub('execute', () => new Promise<DocxResult<unknown>>(resolve => { gate.resolve = resolve; }));
+  stub('reportEditRefusal', (code: DocxRefusalCode) => { trace.refusals.push(code); i.editError = code; });
+  stub('toolPanel', () => ({ hide: async () => { trace.hidden++; } }));
+  stub('closeLinkEditor', () => { trace.linkClosed++; });
+  return { i, gate, trace };
+}
+const applied: DocxResult<unknown> = { ok: true, value: { documentId: 'document', value: 2 } };
+
+test('a palette edit updates its swatch and closes only once the edit has applied', async () => {
+  const success = settlingEditor('unsupported');
+  const pending = (success.i['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
+    { type: 'text-color', color: '#112233' }, 'text-color-popover');
+  assert.notEqual(success.i['lastTextColor'], '#112233');
+  success.gate.resolve(applied); await pending;
+  assert.deepEqual([success.i['lastTextColor'], success.trace.hidden, success.i.editError], ['#112233', 1, null]);
+
+  const failure = settlingEditor(null), before = failure.i['lastHighlight'];
+  const refused = (failure.i['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
+    { type: 'highlight', color: 'yellow' }, 'highlight-popover');
+  failure.gate.resolve(refusal('stale-selection')); await refused;
+  assert.deepEqual([failure.i['lastHighlight'], failure.trace.hidden, failure.trace.refusals], [before, 0, ['stale-selection']]);
+});
+
+test('applying or removing a link closes its editor only after the edit applied', async () => {
+  for (const [edit, result, closed] of [[{ type: 'link', href: 'https://example.com/' }, applied, 1], [{ type: 'link', href: 'https://example.com/' }, refusal('unsupported'), 0],
+    [{ type: 'remove-link' }, applied, 1], [{ type: 'remove-link' }, refusal('unsupported'), 0]] as const) {
+    const { i, gate, trace } = settlingEditor(closed ? 'unsupported' : null);
+    const pending = (i['settleLink'] as (edit: unknown) => Promise<void>)(edit);
+    assert.equal(trace.linkClosed, 0, edit.type);
+    gate.resolve(result); await pending;
+    assert.equal(trace.linkClosed, closed, `${edit.type} ${result.ok}`);
+  }
+});
+
+test('the review toggle closes its open panel, except for the click that follows the press that opened it', () => {
+  for (const [openedByPointer, closes] of [[false, 1], [true, 0]] as const) {
+    const trace = { closed: 0, shown: 0 };
+    const { i, stub } = editor({ documentPanel: 'review', reviewOpenedByPointer: openedByPointer });
+    stub('closeDocumentPanel', () => { trace.closed++; });
+    stub('showDocumentPanel', () => { trace.shown++; });
+    (i['toggleDocumentPanel'] as (panel: string) => void)('review');
+    assert.deepEqual([trace.closed, trace.shown, i['reviewOpenedByPointer']], [closes, 0, false], String(openedByPointer));
+    (i['toggleDocumentPanel'] as (panel: string) => void)('outline');
+    assert.equal(trace.shown, 1);
+  }
+});
+
+test('Escape inside the document panel closes it and returns focus to its toggle', context => {
+  withPageGlobals(context);
+  const trace = { closed: 0, focused: [] as string[] };
+  const { i, stub } = chordEditor(idle, { documentPanel: 'checks' } as Partial<Internals>);
+  i.renderRoot = { querySelector: (selector: string) => ({ focus: () => { trace.focused.push(selector); } }), contains: () => false };
+  stub('closeDocumentPanel', () => { trace.closed++; });
+  const { event, trace: keys } = keyEvent({ key: 'Escape', keyCode: 27 }, [new DoubleElement({ part: 'document-panel' })]);
+  i.onHostKeyDown(event);
+  assert.deepEqual([trace.closed, trace.focused, keys.prevented], [1, ['#tool-checks'], 1]);
+});
+
+test('a stale replacement intent whose picker never reported back is released and re-enables replacement', () => {
+  const next = { status: 'ready', revision: { documentId: 'document', value: 2 }, selection: { version: 4, kind: 'caret' }, activity: null };
+  const owner = session({ snapshot: () => next });
+  for (const [phase, resets] of [['reading', 1], ['idle', 1], ['replacing', 0]] as const) {
+    let resetCount = 0;
+    const { i, stub } = editor({ session: owner, currentSnapshot: null, imageReplacementPhase: phase,
+      imageReplacementIntent: { session: owner, revision: { documentId: 'document', value: 1 }, selectionVersion: 3, lease: { release() {} } } });
+    stub('resetImageReplacement', () => { resetCount++; });
+    stub('releaseToolbarSelection', () => {});
+    i.isConnected = false;
+    (i['syncSession'] as () => void)();
+    assert.equal(resetCount, resets, phase);
+  }
+});
+
+test('turning the resize ratio back on fits the height to the current width', () => {
+  const { i } = editor({ imageIntent: { image: { widthPoints: 200, heightPoints: 100 } }, imageWidth: '50', imageHeight: '80', imageKeepRatio: false });
+  (i['changeImageKeepRatio'] as (checked: boolean) => void)(true);
+  assert.deepEqual([i['imageKeepRatio'], i['imageHeight']], [true, '25']);
+  i['imageHeight'] = '70';
+  (i['changeImageKeepRatio'] as (checked: boolean) => void)(false);
+  assert.deepEqual([i['imageKeepRatio'], i['imageHeight']], [false, '70']);
+});
+
+test('an editor error announces the same specific explanation the error region shows', () => {
+  const announced: string[] = [];
+  const { i } = editor({ announcementsArmed: true, assertiveSink: { announce: (text: string) => { announced.push(text); } } });
+  (i['reportError'] as (code: DocxRefusalCode) => void)('resource-limit');
+  assert.equal(announced.length, 1);
+  assert.equal(announced[0], (i['errorMessage'] as () => string)());
+  assert.notEqual(announced[0], (i['localize'] as (key: string) => string)('docxEditorError'));
+});
+
+test('remembered command availability stays bounded however many distinct drafts are checked', () => {
+  const { i } = editor({ currentSnapshot: { activity: null } });
+  const usable = i['usable'] as (key: string, availability: { enabled: boolean }) => boolean;
+  for (let index = 0; index < 2000; index++) usable.call(i, JSON.stringify({ type: 'link', href: 'x'.repeat(index) }), { enabled: true });
+  assert.ok((i['lastUsable'] as Map<string, boolean>).size <= 256);
+});

@@ -150,9 +150,12 @@ export const styles = css`
   }
   lr-virtual-list::part(output-loading),
   lr-virtual-list::part(output-stream-label) { ${visuallyHidden} }
+  /* Block display starts the toggle on its own line after the collapsed text, which never ends in
+     a line break. */
   lr-virtual-list::part(output-toggle) {
-    align-self: flex-start;
+    display: block;
     min-block-size: var(--lr-icon-button-size);
+    min-inline-size: var(--lr-icon-button-size);
     border: none;
     background: none;
     color: var(--lr-color-brand);

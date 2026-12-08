@@ -65,18 +65,23 @@ export async function loadEmailAndSanitizer(
 
 /** Shared load; only a complete result is kept, so a missing peer is retried by the next call. */
 export function loadEmailDeps(): Promise<EmailDeps> {
-  depsPromise ??= loadEmailAndSanitizer().then((result) => {
+  if (depsPromise) return depsPromise;
+  // A clear while this load is in flight replaces `depsPromise`; the superseded load then leaves
+  // the cache to the newer one.
+  const pending: Promise<EmailDeps> = loadEmailAndSanitizer().then((result) => {
+    if (depsPromise !== pending) return result;
     if (!result.PostalMime || !result.DOMPurify) {
       depsPromise = undefined;
     } else {
       resolvedDeps = result;
     }
     return result;
-  }, (error) => {
-    depsPromise = undefined;
+  }, (error: unknown) => {
+    if (depsPromise === pending) depsPromise = undefined;
     throw error;
   });
-  return depsPromise;
+  depsPromise = pending;
+  return pending;
 }
 
 export function getEmailDepsIfLoaded(): EmailDeps | undefined {

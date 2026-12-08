@@ -180,4 +180,29 @@ describe('catalog option availability', () => {
       outer.remove();
     }
   });
+
+  it('treats fieldset-disabled, unupgraded disabled, aria-hidden subtrees and ASCII-case ARIA as unavailable', () => {
+    const root = document.createElement('div');
+    const fieldset = document.createElement('fieldset');
+    fieldset.disabled = true;
+    const inFieldset = fieldset.appendChild(document.createElement('button'));
+    const pending = document.createElement('x-pending-roving-control');
+    pending.setAttribute('disabled', '');
+    const hiddenGroup = document.createElement('div');
+    hiddenGroup.setAttribute('aria-hidden', ' TRUE ');
+    const inHidden = hiddenGroup.appendChild(document.createElement('button'));
+    const mixedCase = document.createElement('button');
+    mixedCase.setAttribute('aria-disabled', 'TRUE');
+    const available = document.createElement('button');
+    root.append(fieldset, pending, hiddenGroup, mixedCase, available);
+    document.body.append(root);
+    try {
+      expect([inFieldset, pending, inHidden, mixedCase, available].map((element) => isRovingTargetAvailable(element)))
+        .to.deep.equal([false, false, false, false, true]);
+      expect([inFieldset, mixedCase, available].map((option) => isCatalogOptionAvailable(option, root)))
+        .to.deep.equal([false, false, true]);
+    } finally {
+      root.remove();
+    }
+  });
 });

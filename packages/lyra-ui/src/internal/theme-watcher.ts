@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { flattenedThemeParent, THEME_ATTRIBUTES } from './theme-observation.js';
-import { sameNodes, visitAncestorChain } from './composed-tree.js';
+import { assignedSlotOf, sameNodes, visitAncestorChain } from './composed-tree.js';
 import { isShadowRootNode, nodeContainsSlot, someListedNode } from './dom-guards.js';
 import { addAncestorSubscriber, removeAncestorSubscriber, subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 
@@ -59,6 +59,14 @@ function createHub(realm: BrowserRealm): SharedThemeHub {
   };
 }
 
+/** Structural, realm-neutral: another frame's copy may have created the hub with its own `Set`. */
+function isSetLike(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<Set<unknown>>;
+  return typeof candidate.add === 'function' && typeof candidate.delete === 'function' &&
+    typeof candidate.has === 'function';
+}
+
 function hubFor(realm: BrowserRealm): SharedThemeHub {
   const scope = realm as unknown as Record<PropertyKey, unknown>;
   const existing = scope[THEME_HUB_KEY];
@@ -66,7 +74,7 @@ function hubFor(realm: BrowserRealm): SharedThemeHub {
     existing &&
     typeof existing === 'object' &&
     (existing as Partial<SharedThemeHub>).schemaVersion === 1 &&
-    (existing as Partial<SharedThemeHub>).subscribers instanceof Set &&
+    isSetLike((existing as Partial<SharedThemeHub>).subscribers) &&
     Array.isArray((existing as Partial<SharedThemeHub>).patches) &&
     (existing as Partial<SharedThemeHub>).realm === realm
   ) {
@@ -271,6 +279,12 @@ function flattenedPath(host: Element): [Set<Element>, Set<ObservedRoot>] {
   visitAncestorChain(host, flattenedThemeParent, chain, current => {
     const root = current.getRootNode();
     if (isShadowRootNode(root)) roots.add(root);
+    // An unassigned light child gains a slot when its parent next renders one; observing that
+    // parent's open root lets the slotchange re-resolve the path.
+    if (!assignedSlotOf(current)) {
+      const prospective = current.parentElement?.shadowRoot;
+      if (prospective) roots.add(prospective);
+    }
   });
   return [chain, roots];
 }

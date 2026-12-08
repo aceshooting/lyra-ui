@@ -631,6 +631,8 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
     if (!context.active) return;
 
     const postUpdateRoots = new Map<ShadowRoot, number>();
+    let hasFinishFailure = false;
+    let firstFinishFailure: unknown;
     await runBounded(elementsToFinish, context.options.maxConcurrency, async (work) => {
       try {
         if (work.definition && failedDefinitions.has(work.definition)) return;
@@ -639,6 +641,12 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
           return finishDiscoveredElement(context, work.element);
         });
         if (shadowRoot) postUpdateRoots.set(shadowRoot, work.depth + 1);
+      } catch (error) {
+        // Like a failed definition: healthy siblings still finish and their roots are discovered.
+        if (!hasFinishFailure) {
+          hasFinishFailure = true;
+          firstFinishFailure = error;
+        }
       } finally {
         if (work.markerClaim) clearPending(work.markerClaim);
       }
@@ -651,6 +659,7 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
       );
     }
     if (hasDefinitionFailure) throw firstDefinitionFailure;
+    if (hasFinishFailure) throw firstFinishFailure;
   } finally {
     // Definition/update failures and stop() paths still clear every loader-owned marker.
     for (const { markerClaim } of elementsToFinish) {

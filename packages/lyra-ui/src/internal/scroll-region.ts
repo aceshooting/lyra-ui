@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
+import { flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
@@ -34,11 +35,23 @@ export function makeScrollRegionFocusable(
 ): ScrollRegionHandle {
   const withRole = options.role !== false;
   const label = normalizeLabel(name);
-  const added = new Set<string>();
-  const add = (attribute: string, value: string): void => {
-    if (!added.has(attribute) && el.hasAttribute(attribute)) return;
+  // The value last written per attribute. An attribute whose value no longer matches was
+  // rewritten by its author since, so it is theirs: never overwritten or removed again.
+  const added = new Map<string, string>();
+  const owns = (attribute: string): boolean => {
+    const written = added.get(attribute);
+    if (written === undefined) return false;
+    if (el.getAttribute(attribute) === written) return true;
+    added.delete(attribute);
+    return false;
+  };
+  const write = (attribute: string, value: string): void => {
     el.setAttribute(attribute, value);
-    added.add(attribute);
+    added.set(attribute, value);
+  };
+  const add = (attribute: string, value: string): void => {
+    if (!owns(attribute) && el.hasAttribute(attribute)) return;
+    write(attribute, value);
   };
   let disposed = false;
   // A stop kept only for the focused body is re-checked once focus leaves it.
@@ -48,9 +61,10 @@ export function makeScrollRegionFocusable(
     });
   };
   const clear = (keepFocus: boolean): void => {
-    for (const attribute of added) {
+    for (const attribute of [...added.keys()]) {
+      if (!owns(attribute)) continue;
       if (keepFocus && attribute === 'tabindex' && el.matches(':focus')) {
-        el.setAttribute(attribute, '-1');
+        write(attribute, '-1');
         el.addEventListener('focusout', onFocusOut, { once: true });
       } else {
         el.removeAttribute(attribute);
@@ -73,7 +87,10 @@ export function makeScrollRegionFocusable(
     const next = new Set<Element>([el]);
     for (const child of Array.from(el.children)) {
       next.add(child);
-      if (child instanceof HTMLSlotElement) for (const a of child.assignedElements({ flatten: true })) next.add(a);
+      // Structural, not `instanceof`: a body adopted into an iframe holds that realm's slots.
+      if (child.localName === 'slot' && isHtmlElement(child)) {
+        for (const a of (child as HTMLSlotElement).assignedElements({ flatten: true })) next.add(a);
+      }
     }
     for (const target of observed) if (!next.has(target)) observer.unobserve(target);
     for (const target of next) if (!observed.has(target)) observer.observe(target);
@@ -116,7 +133,7 @@ export interface ScrollRegionTarget {
  * on disconnect and re-attaches on reconnect. Nothing is attached while the host is detached.
  */
 export class ScrollRegionController implements ReactiveController {
-  private readonly regions = new Map<HTMLElement, { name: string | undefined; handle: ScrollRegionHandle }>();
+  private readonly regions = new Map<HTMLElement, { name: string | undefined; role: boolean; handle: ScrollRegionHandle }>();
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean },
@@ -147,14 +164,15 @@ export class ScrollRegionController implements ReactiveController {
     for (const target of this.resolve()) {
       if (!target) continue;
       const { el, name } = target;
+      const role = target.role !== false;
       live.add(el);
       const existing = this.regions.get(el);
-      if (existing && existing.name === name) {
+      if (existing && existing.name === name && existing.role === role) {
         existing.handle.refresh();
         continue;
       }
       existing?.handle();
-      this.regions.set(el, { name, handle: makeScrollRegionFocusable(el, name, { role: target.role !== false }) });
+      this.regions.set(el, { name, role, handle: makeScrollRegionFocusable(el, name, { role }) });
     }
     for (const [el, region] of this.regions) {
       if (live.has(el)) continue;
@@ -184,7 +202,8 @@ export function trackScrollRegions(
 
 function scrollParent(el: Element): HTMLElement | null {
   const view = el.ownerDocument.defaultView;
-  let node: Element | null = el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null;
+  // The flattened tree: slotted content scrolls inside the shadow container wrapping its slot.
+  let node: Element | null = flattenedParentElement(el);
   while (node) {
     if (node === el.ownerDocument.documentElement || node === el.ownerDocument.body) return null;
     const style = view?.getComputedStyle(node);
@@ -192,7 +211,7 @@ function scrollParent(el: Element): HTMLElement | null {
     if (isHtmlElement(node) && style &&
         ((scrolls(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX) ||
          (scrolls(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX))) return node;
-    node = node.parentElement ?? (node.getRootNode() as ShadowRoot).host ?? null;
+    node = flattenedParentElement(node);
   }
   return null;
 }
@@ -208,7 +227,14 @@ export function revealWithinScrollParent(
   const parent = scrollParent(el);
   if (!parent) return;
   const box = el.getBoundingClientRect();
-  const port = parent.getBoundingClientRect();
+  const outer = parent.getBoundingClientRect();
+  // The scrollport: inside the borders and clear of the scrollbars (on either side under RTL).
+  const port = {
+    top: outer.top + parent.clientTop,
+    left: outer.left + parent.clientLeft,
+    bottom: outer.top + parent.clientTop + parent.clientHeight,
+    right: outer.left + parent.clientLeft + parent.clientWidth,
+  };
   const block = opts.block ?? 'nearest';
   if (block === 'center') {
     parent.scrollTop += box.top - port.top - (parent.clientHeight - box.height) / 2;

@@ -42,8 +42,8 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-function sameRegionAnchor(a: LyraAnchor, b: LyraAnchor): boolean {
-  return a.kind === 'region' && b.kind === 'region' && sameRegionRect(a, b);
+function sameRegionAnchor(a: LyraAnchor | undefined, b: LyraAnchor): boolean {
+  return a?.kind === 'region' && b.kind === 'region' && Boolean(a.rect) && Boolean(b.rect) && sameRegionRect(a, b);
 }
 
 /**
@@ -305,7 +305,18 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     return html`${frame}${this.renderHighlightActions(regionHighlights, showActions)}`;
   }
 
+  private regionHighlightMemo?: { highlights: readonly LyraHighlight[]; active: string | null; resolved: ResolvedRegionHighlight[] };
+
+  /** Resolved once per `highlights`/`activeHighlightId` pair, then shared by render and hit-target sync. */
   private regionHighlights(): ResolvedRegionHighlight[] {
+    const memo = this.regionHighlightMemo;
+    if (memo && memo.highlights === this.highlights && memo.active === this.activeHighlightId) return memo.resolved;
+    const resolved = this.resolveRegionHighlights();
+    this.regionHighlightMemo = { highlights: this.highlights, active: this.activeHighlightId, resolved };
+    return resolved;
+  }
+
+  private resolveRegionHighlights(): ResolvedRegionHighlight[] {
     const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId);
     const seen = new Set<string>();
     const resolved: ResolvedRegionHighlight[] = [];
@@ -357,10 +368,16 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
    *  matches -- the mixin's own retry loop covers the case where `anchor`/`scrollToAnchor()` is
    *  called before `src` has finished loading. */
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (anchor.kind !== 'region' || this.fetchState.kind !== 'loaded') return false;
-    const highlight = this.highlights.find((h) => h.anchor === anchor || sameRegionAnchor(h.anchor, anchor));
+    const loadedState = this.fetchState;
+    const ownerDocument = this.ownerDocument;
+    if (anchor.kind !== 'region' || loadedState.kind !== 'loaded') return false;
+    const highlight = this.highlights.find((h) => h.anchor === anchor)
+      ?? this.highlights.find((h) => sameRegionAnchor(h.anchor, anchor));
     if (!highlight) return false;
     await this.updateComplete;
+    // A genuine disconnect resets the load state, and an adoption moves the owner, so a stale
+    // resolution is detected by identity rather than by connectedness at this instant.
+    if (this.fetchState !== loadedState || this.ownerDocument !== ownerDocument) return false;
     // Use a constant selector plus an exact attribute comparison. Besides accepting every valid
     // consumer id (including selector punctuation), this keeps anchor resolution independent of
     // an ambient or missing `CSS.escape` when the element is adopted into another realm.

@@ -213,6 +213,9 @@ export function wrapTextRangeInMarks(
   return marks;
 }
 
+/** `Node.TEXT_NODE`, spelled as its value so no ambient realm's `Node` is consulted. */
+const TEXT_NODE = 3;
+
 export function unwrapTextMark(mark: HTMLElement): void {
   const parent = mark.parentNode;
   if (!parent) return;
@@ -221,10 +224,10 @@ export function unwrapTextMark(mark: HTMLElement): void {
   while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
   const after = mark.nextSibling;
   parent.removeChild(mark);
-  let cursor = before?.nodeType === Node.TEXT_NODE ? before : firstMoved ?? after;
+  let cursor = before?.nodeType === TEXT_NODE ? before : firstMoved ?? after;
   let localSteps = 0;
   while (cursor && cursor.parentNode === parent && localSteps++ < 4) {
-    if (cursor.nodeType !== Node.TEXT_NODE) break;
+    if (cursor.nodeType !== TEXT_NODE) break;
     const text = cursor as Text;
     if (text.data === '') {
       const next = text.nextSibling;
@@ -233,7 +236,7 @@ export function unwrapTextMark(mark: HTMLElement): void {
       continue;
     }
     const next = text.nextSibling;
-    if (next?.nodeType !== Node.TEXT_NODE) break;
+    if (next?.nodeType !== TEXT_NODE) break;
     text.appendData((next as Text).data);
     next.remove();
   }

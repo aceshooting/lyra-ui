@@ -66,6 +66,7 @@ export class Lyra3dIdPicker {
   });
   private readonly pixel = new Uint8Array(4);
   private readonly clearColor = new Color();
+  private disposed = false;
 
   constructor(private readonly renderer: WebGLRenderer) {}
 
@@ -74,12 +75,15 @@ export class Lyra3dIdPicker {
    * the background or a point outside the view. Restores the renderer's clear color and target.
    */
   read(scene: Scene, camera: PerspectiveCamera, x: number, y: number, width: number, height: number): number | null {
-    if (!(x >= 0 && y >= 0 && x < width && y < height) || this.renderer.getContext().isContextLost()) return null;
+    if (this.disposed || !Number.isFinite(width) || !Number.isFinite(height) || !(x >= 0 && y >= 0 && x < width && y < height) ||
+      this.renderer.getContext().isContextLost()) return null;
     const renderer = this.renderer;
     const previousTarget = renderer.getRenderTarget();
     const previousAlpha = renderer.getClearAlpha();
     renderer.getClearColor(this.clearColor);
     camera.setViewOffset(width, height, Math.floor(x), Math.floor(y), 1, 1);
+    // A read that does not complete must not report the previous pixel.
+    this.pixel.fill(0);
     try {
       renderer.setRenderTarget(this.target);
       renderer.setClearColor(0x000000, 0);
@@ -91,10 +95,12 @@ export class Lyra3dIdPicker {
       renderer.setRenderTarget(previousTarget);
       renderer.setClearColor(this.clearColor, previousAlpha);
     }
+    if (renderer.getContext().isContextLost()) return null;
     return decodePickId(this.pixel[0] ?? 0, this.pixel[1] ?? 0, this.pixel[2] ?? 0);
   }
 
   dispose(): void {
+    this.disposed = true;
     this.target.dispose();
   }
 }

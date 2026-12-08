@@ -29,6 +29,7 @@ function check(context, edit = () => {}) {
   edit(manifest, ui, root);
   const ide = join(repository, 'packages/lyra-ide');
   const [script] = stageScripts({ from: packageDir, to: ide, files: ['scripts/check-package.mjs', 'scripts/sync.mjs'] });
+  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: join(repository, 'packages/lyra-ui'), files: ['scripts/is-main-module.mjs'] });
   writeJson(join(ide, 'package.json'), manifest);
   writeJson(join(repository, 'packages/lyra-ui/package.json'), ui);
   writeJson(join(repository, 'package.json'), root);

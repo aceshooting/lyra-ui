@@ -4,6 +4,7 @@ import {
   DOCUMENT_TOKEN_SENTINEL,
 } from './document-tokens.generated.js';
 import { isRegisteredLyraElement } from './prefix.js';
+import { isShadowRootNode } from './dom-guards.js';
 
 /**
  * Delivery of the document token layer (RFC 0002). The shared --lr-* outputs are declared once per
@@ -237,8 +238,12 @@ function mediaMatches(view: Window, media: string): boolean {
 
 function importApplies(rule: CSSImportRule, view: Window): boolean {
   const media = rule.media.mediaText.trim();
-  return (media === '' || media === 'all' || mediaMatches(view, media)) &&
-    (!rule.supportsText || CSS.supports(`(${rule.supportsText})`));
+  if (media !== '' && media !== 'all' &&
+    (typeof view.matchMedia === 'function' ? !mediaMatches(view, media) : !/\bscreen\b/.test(media))) return false;
+  if (!rule.supportsText) return true;
+  // The rule's own realm answers; a realm without CSS.supports cannot rule the import out.
+  const css = (view as Window & typeof globalThis).CSS;
+  return typeof css?.supports !== 'function' || css.supports(`(${rule.supportsText})`);
 }
 
 /**
@@ -258,7 +263,9 @@ function staticSheetApplies(sheet: CSSStyleSheet): boolean {
 }
 
 function providerApplies(scope: Document | ShadowRoot, provider: CSSStyleSheet): boolean {
-  const view = documentOf(scope).defaultView!;
+  // A document that lost its browsing context (a removed iframe's) applies no stylesheet.
+  const view = documentOf(scope).defaultView;
+  if (!view) return false;
   let current = provider;
   while (current.parentStyleSheet) {
     if (current.disabled || !importApplies(current.ownerRule as CSSImportRule, view)) return false;
@@ -300,12 +307,13 @@ function resolvedSentinel(doc: Document): string {
 }
 
 function layerState(doc: Document): DocumentLayerState | undefined {
-  const known = documentStates.get(doc);
-  if (known) return known;
-  // A document without a browsing context (a template's, or one made by DOMParser) cannot construct
-  // stylesheets. It is skipped, and checked again when the element connects to a real document.
+  // A document without a browsing context (a template's, one made by DOMParser, or a removed
+  // iframe's) cannot construct stylesheets. It is skipped, and checked again when the element
+  // connects to a real document; a known state is kept for the document regaining one.
   const view = doc.defaultView;
   if (!view || typeof view.CSSStyleSheet !== 'function' || !('adoptedStyleSheets' in doc)) return undefined;
+  const known = documentStates.get(doc);
+  if (known) return known;
   const state: DocumentLayerState = { unreadableProvider: false, arrivedLate: false };
   state.provider = findProvider(doc, undefined, false);
   if (!state.provider) {
@@ -546,10 +554,6 @@ function verifyRoot(root: ShadowRoot, doc: Document, state: DocumentLayerState, 
   else adopt(root, rootLayerSheet(doc, state));
 }
 
-function isShadowRoot(node: Node): node is ShadowRoot {
-  return node.nodeType === 11 && 'host' in node && (node as ShadowRoot).host !== null;
-}
-
 function isLibraryRoot(root: ShadowRoot): boolean {
   let known = libraryRoots.get(root);
   if (known === undefined) {
@@ -585,7 +589,7 @@ function ensureAlongTrees(start: Element, doc: Document, state: DocumentLayerSta
   let node: Element = start;
   for (;;) {
     const root = node.getRootNode();
-    const shadow = isShadowRoot(root);
+    const shadow = isShadowRootNode(root);
     if (shadow && isLibraryRoot(root)) return;
     followAssignedSlot(node, doc, state, hops);
     if (!shadow) return;
@@ -693,7 +697,7 @@ export function adoptLyraTokens(root: Document | ShadowRoot): void {
   const state = layerState(doc);
   if (!state) return;
   if (root === doc) verifyDocument(doc, state, 'explicit');
-  else if (isShadowRoot(root)) verifyRoot(root, doc, state, true);
+  else if (isShadowRootNode(root)) verifyRoot(root, doc, state, true);
 }
 
 /**

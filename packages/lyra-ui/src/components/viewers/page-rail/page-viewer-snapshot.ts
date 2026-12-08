@@ -1,3 +1,15 @@
+import type { LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
+
+/** A frozen one-based page-number source for `<lr-virtual-list>`, keyed by page number. */
+export function createPageNumberSource(count: number): LyraVirtualListIndexedSource<number> {
+  return Object.freeze({
+    count,
+    itemAt: (index: number) => index + 1,
+    keyAt: (index: number) => index + 1,
+    indexOfKey: (key: string | number) => typeof key === 'number' ? key - 1 : -1,
+  });
+}
+
 /** Lifecycle state shared by page-addressed viewers and `<lr-page-rail>`. */
 export type LyraPageViewerStatus = 'idle' | 'loading' | 'ready' | 'error';
 

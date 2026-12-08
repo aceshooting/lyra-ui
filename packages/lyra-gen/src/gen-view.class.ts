@@ -6,6 +6,7 @@ import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
 import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
 import { setSurfaceStateWithLimits } from './surface-state.js';
+import { jsonEqual } from './json-admission.js';
 import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -132,17 +133,6 @@ function requestFrame(win: Window, callback: () => void): () => void {
   frame = win.requestAnimationFrame(run);
   return () => { if (!settled) stop(); };
 }
-const jsonEqual = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
-  if (Array.isArray(left) !== Array.isArray(right)) return false;
-  const a = left as Record<string, unknown>;
-  const b = right as Record<string, unknown>;
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  for (const key of keys) if (!Object.hasOwn(b, key) || !jsonEqual(a[key], b[key])) return false;
-  return true;
-};
 const conflictsWithRevision = (previous: LyraGenView | undefined, next: LyraGenView): boolean =>
   previous?.surfaceId === next.surfaceId &&
   (next.revision < previous.revision || (next.revision === previous.revision && !jsonEqual(next, previous)));
@@ -260,6 +250,7 @@ const RENDER_SLICE_MS = 4;
  * @cssprop [--lr-gen-heading-margin=0] - Generated heading margin.
  * @cssprop [--lr-gen-text-font-size=var(--lr-font-size-m)] - Generated paragraph size.
  * @cssprop [--lr-gen-text-margin=0] - Generated paragraph margin.
+ * @cssprop [--lr-gen-board-intrinsic-inline-size=20rem] - Inline size a dashboard board container claims while shrink-to-fit layout sizes it.
  * @csspart surface - Generated content container.
  * @csspart loading - A pending component's localized placeholder.
  * @csspart error - A localized failure message.
@@ -368,10 +359,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   whenSettled(revision?: number): Promise<LyraGenSettled> {
     const target = revision ?? this.pendingSettle?.revision ?? (this.document && !this.previewing ? this.document.revision : undefined);
     const last = this.lastSettled;
-    if (last && (target === undefined ? !this.pendingSettle && this.document?.revision === last.revision : last.revision === target)) return Promise.resolve(last);
+    // A settled revision only answers for the surface it belongs to; another surface waits for its own.
+    const sameSurface = last !== undefined && last.surfaceId === (this.pendingSettle?.surfaceId ?? this.document?.surfaceId);
+    if (last && sameSurface && (target === undefined ? !this.pendingSettle && this.document?.revision === last.revision : last.revision === target)) return Promise.resolve(last);
+    if (last && sameSurface && target !== undefined && target < last.revision) return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
     return new Promise(resolve => { this.settleWaiters.push({ revision: target, resolve }); });
   }
   private pendingSettle?: { readonly surfaceId: string; readonly revision: number };
+  /** Rendered elements a `visible` condition currently hides. */
+  private readonly conditionHidden = new WeakSet<HTMLElement>();
   private lastSettled?: LyraGenSettled;
   private readonly settleWaiters: { readonly revision: number | undefined; readonly resolve: (detail: LyraGenSettled) => void }[] = [];
   private settle(outcome: LyraGenSettledOutcome): void {
@@ -743,7 +739,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (!current()) return;
       this.readinessErrorGeneration = this.generation;
       this.setReadiness('error');
+      this.settle('error');
       this.report('genViewLoadFailed', 'component.properties');
+      this.requestUpdate();
     } finally {
       if (this.renderTask === task) { this.renderTask = undefined; this.renderCurrent = undefined; }
     }
@@ -1136,6 +1134,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const shown = result.ok && computation.format && typeof result.value === 'number' ? formatComputed(computation.format, result.value, this.effectiveLocale) : result.ok ? result.value : undefined;
       if (shown !== undefined && schema && validateSchema(shown, schema, this.resolvedLimits).ok) values[propertyName] = shown;
     }
+    // Host-owned values always win, over reads, live data, item data and computes as well as props.
+    Object.assign(values, hostOwnedDefaults(definition));
     // Several datasets always keep the legend that tells them apart.
     Object.assign(values, keepSeriesKey(definition, values));
     const locale = this.effectiveLocale;
@@ -1221,7 +1221,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       return;
     }
     element.dataset['genType'] = node.type;
-    if (record.hidden || node.visible) element.hidden = record.hidden === true;
+    // Only a hide this view applied is undone, so a revision dropping `visible` shows the node again.
+    if (record.hidden) { element.hidden = true; this.conditionHidden.add(element); }
+    else if (node.visible || this.conditionHidden.has(element)) { element.hidden = false; this.conditionHidden.delete(element); }
     const partial = this.previewNodes.has(node.id);
     element.part.toggle('partial', partial);
     if (partial) element.setAttribute('aria-busy', 'true'); else if (element.getAttribute('aria-busy') === 'true' && record.ready) element.removeAttribute('aria-busy');
@@ -1300,7 +1302,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const pointer = record.node.bindings?.[propertyName];
         const owner = pointer === undefined ? undefined : this.localState?.owners[pointer];
         if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
-        if (pointer === undefined || binding.event !== name || !this.localState || target['readonly'] === true) continue;
+        if (pointer === undefined || binding.event !== name || !this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
         let proposed: unknown = target[binding.property];
         if (binding.fromEvent) {
           const current = readPointer(this.localState.values, pointer);
@@ -1396,12 +1398,14 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const paths = new Set<string>();
       for (const [pointer, owner] of Object.entries(fresh.owners)) {
         if (!include(pointer, owner.nodeId)) continue;
-        paths.add(pointer);
         const value = readPointer(fresh.values, pointer);
         const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property));
+        // Without a default there is nothing to restore, so the edited value stays and stays dirty.
         if (!value.ok && !fallback.ok) continue;
         const changed = setSurfaceStateWithLimits(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null, next.revision, this.resolvedLimits);
-        if (changed.ok) next = changed.value;
+        if (!changed.ok) continue;
+        next = changed.value;
+        paths.add(pointer);
       }
       if (!paths.size && !always) return;
       next = Object.freeze({ ...next, dirty: Object.freeze(next.dirty.filter(pointer => !paths.has(pointer))) });
@@ -1456,10 +1460,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   exportSnapshot(): LyraGenView | undefined {
     const accepted = this.accepted;
     const root = this.exportRoot;
-    if (!accepted || !root || this.invalid) return undefined;
+    // A streaming preview is not committed, matching `acceptedView`.
+    if (!accepted || !root || this.invalid || this.acceptedPreview) return undefined;
     const convert = (prepared: PreparedNode): LyraGenNode | undefined => {
       const { record } = prepared;
-      if (record.hidden || record.node.type === LYRA_GEN_ISOLATED_TYPE) return undefined;
+      // A failed node shows its fallback, not its props, so it is omitted like an isolated one.
+      if (record.hidden || record.node.type === LYRA_GEN_ISOLATED_TYPE || this.failedNodes.has(record.node.id)) return undefined;
       const children = prepared.children.map(convert).filter((child): child is LyraGenNode => child !== undefined);
       const props = record.preparedInputs?.values ?? record.node.props;
       return { id: record.node.id, type: record.node.type, ...(props ? { props } : {}), ...(record.node.text !== undefined ? { text: record.node.text } : {}), ...(children.length ? { children } : {}) };

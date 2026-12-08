@@ -80,7 +80,8 @@
     "./compact/bulk": {
       "types": "./compact-bulk.d.ts",
       "default": "./compact-bulk.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "packageManager": "pnpm@12.26.0",
   "devDependencies": {

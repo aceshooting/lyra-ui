@@ -147,3 +147,13 @@ it('still schedules URL revocation when the download anchor throws on activation
     view.URL.revokeObjectURL = originalRevoke;
   }
 });
+
+it('quotes a finite number whose text contains the delimiter and never exports Object.prototype members', () => {
+  expect(escapeDelimitedField(1.5, { delimiter: '.' })).to.equal('"1.5"');
+  expect(escapeDelimitedField(-2, { delimiter: '-' })).to.equal('"-2"');
+  expect(escapeDelimitedField(1.5, { delimiter: ';' })).to.equal('1.5');
+  const columns = [{ key: 'constructor', label: 'C' }, { key: 'toString', label: 'T' }, { key: 'total', label: 'N' }];
+  class Row { get total(): number { return 3; } }
+  expect(buildCsv([{}, new Row() as unknown as Record<string, unknown>, { constructor: 'own' }], columns))
+    .to.equal('C,T,N\r\n,,\r\n,,3\r\nown,,');
+});

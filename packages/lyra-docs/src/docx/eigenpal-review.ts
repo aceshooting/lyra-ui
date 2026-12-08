@@ -1,6 +1,7 @@
 import type { DocxEditorInstance, EditorModule, ReviewModelInput, ReviewItem, ReviewRevisionItem, ReviewCommentItem, ExecResult } from '@docx-editor.dev/core';
 import type { OoxmlPart, OoxmlPackage } from '@docx-editor.dev/core/store';
 import type { DocxResult, DocxCommandAvailability } from './types.js';
+import { clipText as clipped } from './text-clip.js';
 import { DOCX_REVIEW_LIMITS, normalizeDocxReviewAction } from './review-types.js';
 import type { DocxReviewAction, DocxReviewDecision, DocxReviewItem, DocxReviewReport } from './review-types.js';
 
@@ -67,11 +68,6 @@ export interface EigenpalReviewGates {
   navigate(run: () => DocxResult<void>): DocxResult<void>;
   mutate(run: () => DocxResult<void>): DocxResult<void>;
   guard(): DocxResult<void>;
-}
-function clipped(text: string, limit: number): string {
-  let end = Math.min(limit, text.length);
-  if (end < text.length && /[\ud800-\udbff]/.test(text[end - 1] ?? '')) end--;
-  return text.slice(0, end);
 }
 function inputOf(editor: DocxEditorInstance, deps: EigenpalReviewDependencies): { input: ReviewModelInput; pkg: OoxmlPackage; revision: number } | null {
   const { stylesPartOf, commentPartNameOf, commentsExtendedPartNameOf } = deps;

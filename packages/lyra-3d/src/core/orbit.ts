@@ -113,9 +113,12 @@ export function projectOrbitPoint(
   viewport: Lyra3dViewportSize,
 ): Lyra3dProjectedPoint | null {
   const eye = cameraSpace(point, camera);
-  if (eye.z < orbitNearPlane(camera)) return null;
+  if (!(eye.z >= orbitNearPlane(camera))) return null;
   const scale = viewport.height / (2 * Math.tan(LYRA_3D_FIELD_OF_VIEW / 2) * eye.z);
-  return { x: viewport.width / 2 + eye.x * scale, y: viewport.height / 2 + eye.y * scale, depth: eye.z, scale };
+  const x = viewport.width / 2 + eye.x * scale, y = viewport.height / 2 + eye.y * scale;
+  // A non-finite point or view has no screen position.
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale)) return null;
+  return { x, y, depth: eye.z, scale };
 }
 
 /**
@@ -141,7 +144,8 @@ export function boundsOfPositions(positions: ArrayLike<number>, radii?: ArrayLik
   for (let index = 0; index < count; index += 1) {
     const x = positions[index * 3] ?? Number.NaN, y = positions[index * 3 + 1] ?? Number.NaN, z = positions[index * 3 + 2] ?? Number.NaN;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-    const radius = Math.max(0, Number(radii?.[index] ?? 0) || 0);
+    const value = Number(radii?.[index] ?? 0);
+    const radius = Number.isFinite(value) ? Math.max(0, value) : 0;
     minX = Math.min(minX, x - radius); maxX = Math.max(maxX, x + radius);
     minY = Math.min(minY, y - radius); maxY = Math.max(maxY, y + radius);
     minZ = Math.min(minZ, z - radius); maxZ = Math.max(maxZ, z + radius);

@@ -119,7 +119,9 @@ function failEncode(code: string, path: string, message: string): LyraGenResult<
 }
 const encodeText = (text: string): string => text.replace(/[\\\u0000-\u001f\u007f-\u009f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/gu, character =>
   character === '\\' ? '\\\\' : character === '\n' ? '\\n' : character === '\r' ? '\\r' : character === '\t' ? '\\t' : `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
-const headerWord = (value: string): string => headerWordPattern.test(value) ? value : JSON.stringify(value);
+/** JSON text with the C1 controls JSON.stringify leaves raw escaped, since a line never carries them raw. */
+const json = (value: JsonValue): string => JSON.stringify(value).replace(/[\u007f-\u009f]/gu, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+const headerWord = (value: string): string => headerWordPattern.test(value) ? value : json(value);
 
 /**
  * Encode a view as Lyra Lines for the given catalog. Required properties are written positionally in
@@ -144,9 +146,9 @@ export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options:
     const props = node.props ?? {};
     const required = role.required ?? [];
     const value = (key: string, entry: JsonValue | undefined): string | undefined => {
-      if (typeof entry === 'string') return isBareWord(entry, role.properties[key]) ? entry : JSON.stringify(entry);
+      if (typeof entry === 'string') return isBareWord(entry, role.properties[key]) ? entry : json(entry);
       if (entry === undefined || (typeof entry === 'number' && !Number.isFinite(entry))) return undefined;
-      return JSON.stringify(entry);
+      return json(entry);
     };
     let positional = 0;
     for (const key of required) {
@@ -160,10 +162,11 @@ export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options:
     for (const [key, entry] of Object.entries(props)) {
       if (positionalKeys.has(key)) continue;
       const written = value(key, entry);
-      if (written === undefined || !keyPattern.test(`${key}=`)) return failEncode('lines.encode.value', `${path}/props/${key}`, 'The property cannot be written in Lines.');
+      // An @-prefixed name would read back as a member directive, not a property.
+      if (written === undefined || key.startsWith('@') || !keyPattern.test(`${key}=`)) return failEncode('lines.encode.value', `${path}/props/${key}`, 'The property cannot be written in Lines.');
       parts.push(`${key}=${written}`);
     }
-    for (const member of LINES_MEMBERS) if (node[member] !== undefined) parts.push(`@${member}=${JSON.stringify(node[member])}`);
+    for (const member of LINES_MEMBERS) if (node[member] !== undefined) parts.push(`@${member}=${json(node[member] as unknown as JsonValue)}`);
     if (node.text !== undefined) parts.push(node.text === '' ? '|' : `| ${encodeText(node.text)}`);
     lines.push(parts.join(' '));
     const children = node.children ?? [];

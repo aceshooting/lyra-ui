@@ -3,6 +3,7 @@ import type { LyraGenRepairLimits, LyraGenRepairRequest } from './repair.js';
 import { createSurfaceState, reconcileSurfaceState, restoreSnapshot, validateView } from './runtime.js';
 import type { LyraGenPatch, LyraGenSurfaceState, LyraGenValidationOptions } from './runtime.js';
 import { resolveLimits, snapshotJson } from './schema.js';
+import { jsonEqual } from './json-admission.js';
 import type { LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 
 export interface LyraGenRepairBoundary {
@@ -72,7 +73,7 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
     if (!baseline || !baseline.view || !['string', 'number'].includes(typeof baseline.generation) || (typeof baseline.generation === 'number' && !Number.isSafeInteger(baseline.generation))) return failure('repair.boundary', 'Repair needs an explicit host generation and current view.');
     if (baseline.state) {
       const reconstructed = createSurfaceState(baseline.view, baseline.state.values);
-      if (baseline.state.surfaceId !== baseline.view.surfaceId || baseline.state.revision !== baseline.view.revision || !Array.isArray(baseline.state.dirty) || baseline.state.dirty.some(pointer => !Object.hasOwn(reconstructed.owners, pointer)) || JSON.stringify(reconstructed.owners) !== JSON.stringify(baseline.state.owners) || JSON.stringify(reconstructed.values) !== JSON.stringify(baseline.state.values)) return failure('state.unauthorized', 'Repair state must match the current binding ownership.');
+      if (baseline.state.surfaceId !== baseline.view.surfaceId || baseline.state.revision !== baseline.view.revision || !Array.isArray(baseline.state.dirty) || baseline.state.dirty.some(pointer => !Object.hasOwn(reconstructed.owners, pointer)) || !jsonEqual(reconstructed.owners, baseline.state.owners) || !jsonEqual(reconstructed.values, baseline.state.values)) return failure('state.unauthorized', 'Repair state must match the current binding ownership.');
     }
     const fingerprint = JSON.stringify(admitted.value);
     const currentMatches = (): boolean => {
@@ -122,7 +123,7 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
         if (baseline.state) {
           const reconciled = reconcileSurfaceState(baseline.state, baseline.view, merged.value);
           if (!reconciled.ok) return reconciled;
-          if (baseline.state.dirty.some(pointer => !reconciled.value.dirty.includes(pointer) || JSON.stringify(baseline.state!.owners[pointer]) !== JSON.stringify(reconciled.value.owners[pointer]))) return failure('state.unauthorized', 'Repair cannot discard dirty binding ownership.');
+          if (baseline.state.dirty.some(pointer => !reconciled.value.dirty.includes(pointer) || !jsonEqual(baseline.state!.owners[pointer], reconciled.value.owners[pointer]))) return failure('state.unauthorized', 'Repair cannot discard dirty binding ownership.');
           const validated = restoreSnapshot({ version: '1', view: merged.value, state: reconciled.value }, catalog, validation);
           if (!validated.ok) return validated;
           state = validated.value.state;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_ORBIT_CAMERA, boundsOfPositions, interpolateOrbit } from '../dist/core/orbit.js';
+import { DEFAULT_ORBIT_CAMERA, boundsOfPositions, interpolateOrbit, projectOrbitPoint } from '../dist/core/orbit.js';
+import { Lyra3dIdPicker } from '../dist/core/picking.js';
 import { parseCssColor } from '../dist/core/style.js';
 import { transferablesOf } from '../dist/core/worker.js';
 
@@ -11,6 +12,38 @@ test('bounds skip rows with missing or non-finite coordinates and report nothing
   assert.deepEqual(boundsOfPositions({ length: 6, 0: 1, 1: 2, 2: 3, 3: 9 }), { min: { x: 1, y: 2, z: 3 }, max: { x: 1, y: 2, z: 3 } }, 'the incomplete second row is ignored');
   const mixed = boundsOfPositions([0, 0, 0, Number.NaN, 1, 1, 4, -2, 6]);
   assert.deepEqual(mixed, { min: { x: 0, y: -2, z: 0 }, max: { x: 4, y: 0, z: 6 } });
+  assert.deepEqual(boundsOfPositions([1, 2, 3], [Number.POSITIVE_INFINITY]), { min: { x: 1, y: 2, z: 3 }, max: { x: 1, y: 2, z: 3 } }, 'a non-finite radius adds nothing');
+});
+
+test('projection reports no screen point for a non-finite world point or view', () => {
+  const view = { width: 640, height: 480 };
+  assert.equal(projectOrbitPoint({ x: Number.NaN, y: 0, z: 0 }, DEFAULT_ORBIT_CAMERA, view), null);
+  assert.equal(projectOrbitPoint({ x: 0, y: Number.POSITIVE_INFINITY, z: 0 }, DEFAULT_ORBIT_CAMERA, view), null);
+  assert.equal(projectOrbitPoint({ x: 0, y: 0, z: 0 }, DEFAULT_ORBIT_CAMERA, { width: Number.POSITIVE_INFINITY, height: 480 }), null);
+  assert.notEqual(projectOrbitPoint({ x: 0, y: 0, z: 0 }, DEFAULT_ORBIT_CAMERA, view), null);
+});
+
+test('id picking never reports a stale pixel, an unbounded view or a read after disposal', () => {
+  let lost = false, renders = 0;
+  const renderer = {
+    getContext: () => ({ isContextLost: () => lost }), getRenderTarget: () => null, getClearAlpha: () => 1, getClearColor: (color) => color,
+    setRenderTarget() {}, setClearColor() {}, clear() {}, render() { renders += 1; },
+    readRenderTargetPixels(_target, _x, _y, _width, _height, pixel) { if (!lost) pixel.set([1, 0, 0, 255]); },
+  };
+  const camera = { setViewOffset() {}, clearViewOffset() {} };
+  const picker = new Lyra3dIdPicker(renderer);
+  const first = picker.read({}, camera, 1, 1, 4, 4);
+  assert.notEqual(first, null);
+  renderer.render = () => { renders += 1; lost = true; };
+  assert.equal(picker.read({}, camera, 1, 1, 4, 4), null, 'a context lost during the read reports nothing');
+  lost = false;
+  const before = renders;
+  assert.equal(picker.read({}, camera, 1, 1, Number.POSITIVE_INFINITY, 4), null);
+  assert.equal(picker.read({}, camera, 1, 1, 4, Number.NaN), null);
+  assert.equal(renders, before, 'an unbounded view renders nothing');
+  picker.dispose();
+  assert.equal(picker.read({}, camera, 1, 1, 4, 4), null);
+  assert.equal(renders, before, 'a disposed picker renders nothing');
 });
 
 test('orbit interpolation returns its endpoints for a settled parameter and turns the short way round', () => {

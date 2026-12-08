@@ -1,3 +1,4 @@
+import { jsonEqual } from './json-admission.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from './types.js';
 
 /** Exact provider identifiers are supplied by the host; this package maintains no model aliases. */
@@ -187,14 +188,6 @@ export interface SemanticNodeExpectation {
 }
 export interface SemanticOracle { readonly nodes: readonly SemanticNodeExpectation[] }
 export interface SemanticResult { readonly ok: boolean; readonly failures: readonly string[] }
-function equalJson(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
-  if (Array.isArray(left) !== Array.isArray(right)) return false;
-  const a = Object.keys(left), b = Object.keys(right);
-  return a.length === b.length && a.every(key => Object.hasOwn(right, key)
-    && equalJson((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]));
-}
 /** Check explicit task requirements in addition to structural validity. */
 export function evaluateSemantics(view: LyraGenView, oracle: SemanticOracle): SemanticResult {
   const nodes = new Map<string, LyraGenNode>();
@@ -208,7 +201,7 @@ export function evaluateSemantics(view: LyraGenView, oracle: SemanticOracle): Se
     if (expected.text !== undefined && node.text !== expected.text) failures.push(`${expected.id}: text mismatch`);
     if (expected.action !== undefined && node.action?.name !== expected.action) failures.push(`${expected.id}: action mismatch`);
     for (const [key, value] of Object.entries(expected.props ?? {})) {
-      if (!equalJson(node.props?.[key], value)) failures.push(`${expected.id}: property ${key} mismatch`);
+      if (!jsonEqual(node.props?.[key], value)) failures.push(`${expected.id}: property ${key} mismatch`);
     }
     for (const [key, value] of Object.entries(expected.bindings ?? {})) {
       if (node.bindings?.[key] !== value) failures.push(`${expected.id}: binding ${key} mismatch`);

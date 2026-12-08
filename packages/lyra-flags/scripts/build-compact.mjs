@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Maintenance job: renders each pristine `flags/detailed/<code>.svg` original to a small WebP
- * raster at `flags/compact/<code>.webp` — the `compact` tier `<lr-flag variant="compact">` and
+ * raster at `flags/compact/<code>.webp` — the `compact` tier `<lr-flag fidelity="compact">` and
  * `flagUrl(code, { variant: 'compact' })` serve for icon-scale use (menu items, language
  * selectors, dense lists; ~12-28px).
  *
@@ -28,7 +28,7 @@
  * generated index. Maintenance order after a source-art change: optimize -> build-compact ->
  * generate.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
@@ -48,12 +48,23 @@ async function toWebp(svg) {
   return sharp(png).webp({ quality: QUALITY }).toBuffer();
 }
 
+/** Removes compact rasters whose original is gone, so `flags/compact/` mirrors `flags/detailed/`. */
+function pruneRasters(codes) {
+  if (!existsSync(compactDir)) return;
+  const current = new Set(codes);
+  for (const name of readdirSync(compactDir)) {
+    if (name.endsWith('.webp') && !current.has(name.slice(0, -'.webp'.length))) rmSync(path.join(compactDir, name));
+  }
+}
+
 async function main() {
-  const codes = readdirSync(detailedDir)
+  const codes = (existsSync(detailedDir) ? readdirSync(detailedDir) : [])
     .filter((name) => name.endsWith('.svg'))
     .map((name) => name.replace(/\.svg$/, ''))
-    .sort((a, b) => a.localeCompare(b));
+    // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
+    .sort();
 
+  pruneRasters(codes);
   if (codes.length === 0) {
     console.log('No flags/detailed/*.svg originals found — nothing to rasterize.');
     return;

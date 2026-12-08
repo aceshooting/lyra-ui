@@ -197,6 +197,24 @@ describe('ViewerSourceController', () => {
     expect(el.harness.errors[0] instanceof ViewerSourceUrlNotAllowedError).to.equal(true);
   });
 
+  it('does not report a URL-gate failure for a host that is no longer connected', async () => {
+    const el = await host();
+    el.remove();
+    await el.harness.controller.begin('https://example.test/data.csv');
+    expect(el.harness.errors).to.deep.equal([]);
+  });
+
+  it('declares the size of a local body on its synthetic response', async () => {
+    const el = await host();
+    const lengths: Array<string | null> = [];
+    const controller = new ViewerSourceController(el, {
+      load: async (response) => { lengths.push(response.headers.get('content-length')); },
+      onError: () => {},
+    });
+    await controller.begin('', new Blob(['12345']));
+    expect(lengths).to.deep.equal(['5']);
+  });
+
   it('treats an empty source as a cancel only', async () => {
     const el = await host();
     const before = el.harness.controller.generation;

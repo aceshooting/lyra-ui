@@ -1,4 +1,5 @@
 import type { PapaParseApi } from './papaparse-loader.js';
+import { requireOwnDataValue } from './data-descriptors.js';
 import {
   DEFAULT_MAX_TABLE_COLUMNS,
   DEFAULT_MAX_TABLE_ROWS,
@@ -413,10 +414,36 @@ function isQuoteDiagnostic(value: unknown): boolean {
     && (diagnostic.code === 'InvalidQuotes' || diagnostic.code === 'MissingQuotes');
 }
 
+const PARSED_EXTRA = '__parsed_extra';
+
 function recordFieldCount(row: Record<string, string>): number {
-  const extra = (row as Record<string, unknown>)['__parsed_extra'];
-  return Object.keys(row).filter((key) => key !== '__parsed_extra').length
+  const extra = (row as Record<string, unknown>)[PARSED_EXTRA];
+  return Object.keys(row).filter((key) => key !== PARSED_EXTRA).length
     + (Array.isArray(extra) ? extra.length : 0);
+}
+
+/**
+ * Rebuilds one header-keyed row as own data on a prototype-free record. PapaParse assigns header
+ * cells onto `{}`, where a `__proto__` header hits the prototype setter (losing the cell) and a short
+ * row inherits `constructor`/`toString`. The cells PapaParse handed to `transform` for this row
+ * restore what the assignment lost; a peer that never calls `transform` falls back to own keys.
+ */
+function ownRecord(source: object, captured: readonly (readonly [string, unknown])[]): Record<string, string> {
+  const record = Object.create(null) as Record<string, unknown>;
+  const define = (key: string, value: unknown): void => {
+    Object.defineProperty(record, key, { value, writable: true, enumerable: true, configurable: true });
+  };
+  if (captured.length) {
+    let extra: unknown[] | undefined;
+    for (const [field, value] of captured) {
+      if (field !== PARSED_EXTRA) define(field, value);
+      else if (extra) extra.push(value);
+      else define(field, (extra = [value]));
+    }
+  } else {
+    for (const key of Object.keys(source)) define(key, (source as Record<string, unknown>)[key]);
+  }
+  return record as Record<string, string>;
 }
 
 function boundedParse<T>(
@@ -482,9 +509,21 @@ function boundedParse<T>(
     }
   };
 
+  // Header mode only: the cells of the row PapaParse is about to hand to `step`, in column order.
+  let captured: [string, unknown][] = [];
+  const headerOptions = header
+    ? {
+        transform: (value: unknown, field: unknown): unknown => {
+          if (typeof field === 'string') captured.push([field, value]);
+          return value;
+        },
+      }
+    : {};
+
   let returned: unknown;
   try {
     returned = parser.parse(text, {
+      ...headerOptions,
       delimiter: dialect.delimiter,
       newline: dialect.newline,
       header,
@@ -494,6 +533,8 @@ function boundedParse<T>(
       fastMode: false,
       step: (rawResult: unknown, handle: PapaParserHandle): void => {
         const result = rawResult as PapaStepResult<T>;
+        const cells = captured;
+        captured = [];
         if (header) setFields(result.meta?.fields);
         appendErrors(result.errors);
         if (limitError) {
@@ -501,8 +542,9 @@ function boundedParse<T>(
           return;
         }
         if (!isRow(result.data)) throw new TypeError('PapaParse returned an invalid row.');
+        const row = header ? ownRecord(result.data as object, cells) as T : result.data;
 
-        const columnCount = rowFieldCount(result.data);
+        const columnCount = rowFieldCount(row);
         parsedRows++;
         totalCells += columnCount;
         if (parsedRows > limits.maxRows) {
@@ -516,7 +558,7 @@ function boundedParse<T>(
           abort(handle);
           return;
         }
-        rows.push(result.data);
+        rows.push(row);
       },
     });
   } catch (error) {
@@ -609,10 +651,21 @@ export async function parseDelimitedRecordsYielding(parser: PapaParseApi, text: 
 /** Reads one own data property without invoking consumer accessors. */
 export function ownTableValue(value: unknown, key: PropertyKey): unknown {
   if (typeof value !== 'object' || value === null) throw new TypeError('Invalid table input.');
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor) return undefined;
-  if (!('value' in descriptor)) throw new TypeError('Table input must use data properties.');
-  return descriptor.value;
+  return requireOwnDataValue(value, key, 'Table input must use data properties.');
+}
+
+/** UTF-8 byte count without encoding: a lone surrogate counts 3, like `TextEncoder`'s U+FFFD. */
+function utf8ByteLength(text: string): number {
+  let bytes = text.length;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code < 0x80) continue;
+    if (code < 0x800) bytes += 1;
+    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length &&
+      text.charCodeAt(index + 1) >= 0xdc00 && text.charCodeAt(index + 1) <= 0xdfff) { bytes += 2; index++; }
+    else bytes += 2;
+  }
+  return bytes;
 }
 
 /** Owns a bounded grid of scalar cells without walking arbitrary consumer object graphs. */
@@ -621,7 +674,6 @@ export function snapshotViewerRows(input: unknown, maxRows: number, maxColumns: 
   const length = ownTableValue(input, 'length') as number;
   if (length > maxRows) throw new LyraResourceLimitError();
   const rows: unknown[][] = [];
-  const encoder = new TextEncoder();
   for (let r = 0; r < length; r++) {
     const source = ownTableValue(input, String(r));
     if (!Array.isArray(source)) throw new TypeError('Invalid table row.');
@@ -631,10 +683,11 @@ export function snapshotViewerRows(input: unknown, maxRows: number, maxColumns: 
     const row: unknown[] = [];
     for (let c = 0; c < count; c++) {
       const value = ownTableValue(source, String(c));
-      if (value !== null && value !== undefined && !['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Table cells must be scalar values.');
+      const kind = typeof value;
+      if (value != null && kind !== 'string' && kind !== 'number' && kind !== 'boolean') throw new TypeError('Table cells must be scalar values.');
       const text = value == null ? '' : String(value);
       if (text.length > maxBytes - budget.bytes) throw new LyraResourceLimitError();
-      budget.bytes += encoder.encode(text).byteLength;
+      budget.bytes += utf8ByteLength(text);
       if (budget.bytes > maxBytes) throw new LyraResourceLimitError();
       row.push(value);
     }

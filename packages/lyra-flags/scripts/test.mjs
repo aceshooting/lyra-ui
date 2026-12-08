@@ -343,15 +343,17 @@ for (const code of svgCodes) {
 // --- tiers' generated loader maps — see standard.js/compact.js/detailed.js's own JSDoc. ---
 
 const pkg = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
-for (const subpath of ['./standard', './compact', './detailed']) {
+for (const subpath of ['./standard', './compact', './detailed', './compact/bulk']) {
   assert.ok(
     pkg.exports?.[subpath]?.default && pkg.exports[subpath]?.types,
     `package.json#exports is missing a "${subpath}" subpath entry with "default"/"types".`,
   );
-  const entryFile = subpath.slice(2) + '.js';
-  assert.ok(pkg.files.includes(entryFile), `package.json#files is missing "${entryFile}".`);
-  assert.ok(pkg.files.includes(subpath.slice(2) + '.d.ts'), `package.json#files is missing "${subpath.slice(2)}.d.ts".`);
+  for (const target of [pkg.exports[subpath].default, pkg.exports[subpath].types]) {
+    assert.ok(pkg.files.includes(target.slice(2)), `package.json#files is missing "${target.slice(2)}".`);
+    assert.ok(existsSync(path.join(pkgDir, target)), `package.json#exports names a missing file: ${target}`);
+  }
 }
+assert.equal(pkg.exports?.['./package.json'], './package.json', 'tools read the manifest through its own export');
 
 assert.equal(Object.keys(FLAG_LOADERS_STANDARD_ENTRY).length, svgCodes.length);
 assert.equal(Object.keys(FLAG_LOADERS_COMPACT_ENTRY).length, compactCodes.length);

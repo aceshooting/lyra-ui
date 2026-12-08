@@ -101,4 +101,24 @@ it('rejects a range across omitted item text while preserving the original corpu
   extra.element.remove();
   const rebuilt = scopeFromItems([first, last]);
   expect(rangeFromTextQuoteMatch(rebuilt, match)?.toString()).to.equal('firstlast');
+
+  it('does not recount trailing comment markers on every incremental update', () => {
+    const root = document.createElement('div');
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'streamed text';
+    root.append(paragraph, document.createComment('marker'), document.createComment('marker'));
+    const builder = new IncrementalTextQuoteScope(root, { maxTraversalNodes: 40 });
+    try {
+      let scope = builder.update();
+      for (let update = 0; update < 60; update++) scope = builder.update();
+      expect(scope.truncated).to.equal(false);
+      expect(scope.text).to.equal(scopeFromElement(root).text);
+      const preview = document.createElement('p');
+      preview.textContent = ' tail';
+      root.append(preview);
+      for (let update = 0; update < 60; update++) scope = builder.update(preview);
+      expect(scope.truncated).to.equal(false);
+      expect(scope.text).to.equal(scopeFromElement(root).text);
+    } finally { builder.disconnect(); }
+  });
 });

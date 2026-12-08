@@ -1,5 +1,7 @@
 import { snapshotJson } from './schema.js';
+import { jsonEqual } from './json-admission.js';
 import { hasFieldBindings } from './binding-kinds.js';
+import { hintedPurpose } from './field-hints.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy, LyraGenUrlSink } from './types.js';
 
 const purposes: readonly LyraGenFieldPurpose[] = ['general', 'password', 'one-time-code', 'payment-card', 'secret'];
@@ -87,7 +89,7 @@ export function validateContentProperties(props: Readonly<Record<string, unknown
   for (const [key, value] of Object.entries(props)) {
     const path = `/props/${segment(key)}`;
     const sink = Object.hasOwn(component.urlSinks ?? {}, key) ? component.urlSinks![key] : undefined;
-    const schema = component.properties[key];
+    const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
     if (schema && (hasNestedUrlSchema(schema) || mapCarriesUrlKey(schema, value))) issues.push(diagnostic('content.url-profile', path, 'Nested URL properties are outside the supported sink profile.'));
     if (navigationProperty.test(key)) issues.push(diagnostic('content.navigation', path, 'Navigation requires an explicitly authorized host action.'));
     else if (sink || urlProperty.test(key)) {
@@ -101,12 +103,6 @@ export function isContentUrlProperty(property: string, component: LyraGenCompone
   return navigationProperty.test(property) || urlProperty.test(property) || Object.hasOwn(component.urlSinks ?? {}, property);
 }
 
-function equalJson(left: JsonValue, right: JsonValue): boolean {
-  if (left === right) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && equalJson((left as Record<string, JsonValue>)[key]!, (right as Record<string, JsonValue>)[key]!));
-}
 
 /** Check host registry shape once; runtime matching still uses the current active catalog. */
 export function snapshotFieldPolicy(catalog: LyraGenCatalog): LyraGenFieldPolicy | undefined {
@@ -125,18 +121,6 @@ export function snapshotFieldPolicy(catalog: LyraGenCatalog): LyraGenFieldPolicy
   return admitted.value as unknown as LyraGenFieldPolicy;
 }
 
-function hintedPurpose(props: Readonly<Record<string, unknown>>): LyraGenFieldPurpose | undefined {
-  // Native machine-readable hints have defined semantics; labels deliberately do not.
-  if (typeof props['type'] === 'string' && props['type'].toLowerCase() === 'password') return 'password';
-  const autocomplete = props['autocomplete'] ?? props['autoComplete'];
-  if (typeof autocomplete === 'string') {
-    const tokens = autocomplete.toLowerCase().split(/\s+/u);
-    if (tokens.includes('one-time-code')) return 'one-time-code';
-    if (tokens.some(token => token === 'current-password' || token === 'new-password')) return 'password';
-    if (tokens.some(token => token.startsWith('cc-'))) return 'payment-card';
-  }
-  return undefined;
-}
 function concretePurpose(node: LyraGenNode, component: LyraGenComponent): LyraGenFieldPurpose | undefined {
   return hintedPurpose(node.props ?? {}) ?? component.fieldPurpose ?? (hasFieldBindings(component) || ['input', 'textarea', 'select'].includes(component.tag) ? 'general' : undefined);
 }
@@ -150,6 +134,6 @@ export function validateFieldPurpose(node: LyraGenNode, surfaceId: string, catal
   const approval = catalog.fieldPolicy?.approvedFields?.find(entry => entry.surfaceId === surfaceId && entry.node.id === node.id);
   const sensitive = purpose !== 'general';
   if (!approval && !sensitive && !catalog.fieldPolicy?.requireApprovedFields) return [];
-  if (!approval || approval.purpose !== purpose || (sensitive && approval.allowSensitive !== true) || !equalJson(node as unknown as JsonValue, approval.node as unknown as JsonValue)) return [diagnostic('content.field', '', 'Field requires an exact scoped host approval for its collection purpose.')];
+  if (!approval || approval.purpose !== purpose || (sensitive && approval.allowSensitive !== true) || !jsonEqual(node as unknown as JsonValue, approval.node as unknown as JsonValue)) return [diagnostic('content.field', '', 'Field requires an exact scoped host approval for its collection purpose.')];
   return [];
 }

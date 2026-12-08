@@ -904,7 +904,7 @@ function snapshotIdentityCollection(
     if (budget && !consumeSnapshotWork(budget))
       return EXHAUSTED_COLLECTION_VALUE;
     const sourceLength = readOwnArrayLength(value) ?? 0;
-    const length = Math.min(sourceLength, boundedSnapshotLimit(root?.limits?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT));
+    const length = Math.min(sourceLength, boundedSnapshotLimit(root?.limits?.entries, budget?.entryLimit ?? PUBLIC_COLLECTION_ENTRY_LIMIT));
     const kept: CollectionRetention = root?.retain ?? 'oldest';
     const offset = kept === 'newest' ? sourceLength - length : 0;
     const output = new realm.Array(length) as unknown[];
@@ -1285,7 +1285,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
           source: retainedLoss.source,
         });
       }
-      recordCollectionTruncation(this, name, truncation);
+      recordCollectionTruncation(this, name, truncation, policy.limits);
       originalSet.call(this, snapshot);
       const source = normalizedCollectionWrites.get(this)?.has(name) && previous
         ? previous.source
@@ -1294,7 +1294,8 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
           : { primitive: value };
       lastAssignments.set(this, {
         source,
-        retained: descriptor.get?.call(this) ?? snapshot,
+        // The getter's own answer, even `null`/`undefined`, is what a round-trip assigns back.
+        retained: descriptor.get ? descriptor.get.call(this) : snapshot,
       });
     };
     ownershipBoundarySetters.set(set, { policy, originalSet });
@@ -1316,7 +1317,8 @@ export function collectionTruncationWarningKey(tagName: string, property: Proper
 function recordCollectionTruncation(
   host: LyraElement,
   name: PropertyKey,
-  truncation: CollectionTruncation | undefined
+  truncation: CollectionTruncation | undefined,
+  limits?: PublicCollectionSnapshotOptions['limits']
 ): void {
   let byName = collectionTruncations.get(host);
   if (!truncation) {
@@ -1334,8 +1336,9 @@ function recordCollectionTruncation(
   devWarnOnce(
     collectionTruncationWarningKey(tagName, property),
     `<${tagName}>: '${property}' kept ${truncation.retained} of ${truncation.source} entries, the ` +
-      `${truncation.kept}; an assignment keeps at most ${PUBLIC_COLLECTION_ENTRY_LIMIT} per array ` +
-      `and ${PUBLIC_COLLECTION_NODE_LIMIT} values, and drops values it cannot copy.`
+      `${truncation.kept}; an assignment keeps at most ` +
+      `${boundedSnapshotLimit(limits?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)} per array and ` +
+      `${boundedSnapshotLimit(limits?.nodes, PUBLIC_COLLECTION_NODE_LIMIT)} values, and drops values it cannot copy.`
   );
 }
 

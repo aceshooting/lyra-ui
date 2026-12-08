@@ -393,3 +393,12 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
   };
   return inspect(value);
 }
+
+/** Structural equality of JSON trees. Object member order does not matter; array order does. */
+export function jsonEqual(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
+  const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && jsonEqual(a[key], b[key]));
+}

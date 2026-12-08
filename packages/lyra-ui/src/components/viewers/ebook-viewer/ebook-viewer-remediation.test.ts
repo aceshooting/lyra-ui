@@ -206,3 +206,144 @@ it('reports an independent transport abort on the current source', async () => {
   expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('Book unavailable');
   expect(requests).to.equal(1);
 });
+
+function epubFetch(): void {
+  const bytes = Uint8Array.from(atob(MINIMAL_EPUB_BASE64), (character) => character.charCodeAt(0));
+  window.fetch = (() => Promise.resolve(new Response(bytes))) as typeof fetch;
+}
+
+interface ControlledBook {
+  book: EpubBook;
+  relocated: Array<(location: unknown) => void>;
+  destroyed: number;
+  findCalls: number;
+}
+
+function controlledBook(options: {
+  ready?: Promise<void>;
+  display?: (target?: string) => Promise<void>;
+  next?: () => Promise<void>;
+  spine?: string[];
+} = {}): ControlledBook {
+  const state: ControlledBook = { book: undefined as unknown as EpubBook, relocated: [], destroyed: 0, findCalls: 0 };
+  const rendition = {
+    display: options.display ?? (() => Promise.resolve()),
+    prev: () => Promise.resolve(),
+    next: options.next ?? (() => Promise.resolve()),
+    annotations: { highlight: () => {}, remove: () => {} },
+    on(type: string, callback: (location: unknown) => void) {
+      if (type === 'relocated') state.relocated.push(callback);
+    },
+  };
+  state.book = {
+    ready: options.ready ?? Promise.resolve(),
+    load: () => Promise.resolve(),
+    destroy: () => { state.destroyed++; },
+    navigation: { toc: [{ id: 'c2', label: 'Chapter Two', href: 'ch2.xhtml' }] },
+    spine: {
+      spineItems: (options.spine ?? []).map((href) => ({
+        href,
+        load: () => Promise.resolve(),
+        unload: () => {},
+        find: () => {
+          state.findCalls++;
+          return new Promise<never>(() => {});
+        },
+      })),
+    },
+    renderTo(mount: Element) {
+      mount.append(mount.ownerDocument.createElement('iframe'));
+      return rendition;
+    },
+  } as unknown as EpubBook;
+  return state;
+}
+
+it('strips resource hints whose rel tokens are separated by any ASCII whitespace', async () => {
+  const contentHooks: Array<(document: Document, section: unknown) => unknown> = [];
+  const book = {
+    ...controlledBook().book,
+    spine: { hooks: { content: { register: (hook: (document: Document, section: unknown) => unknown) => contentHooks.push(hook) } } },
+  } as unknown as EpubBook;
+  __setEpubJsForTesting(() => book);
+  epubFetch();
+  await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/hints.epub"></lr-ebook-viewer>`);
+  await waitUntil(() => contentHooks.length === 1);
+  const chapter = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head>'
+    + '<link rel="&#9;dns-prefetch" href="//a.invalid"/><link rel="icon&#10;preconnect" href="//b.invalid"/>'
+    + '<link rel="stylesheet&#13;PreConnect" href="//c.invalid"/><link rel="icon" href="d.png"/>'
+    + '</head><body/></html>', 'application/xhtml+xml');
+  contentHooks[0]!(chapter, {});
+  expect([...chapter.querySelectorAll('link')].map((link) => link.getAttribute('href'))).to.deep.equal(['d.png']);
+});
+
+it('reports a failed anchor jump requested while the book was still loading', async () => {
+  const state = controlledBook({ display: (target) => (target ? Promise.reject(new Error('bad cfi')) : Promise.resolve()) });
+  __setEpubJsForTesting(() => state.book);
+  epubFetch();
+  const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer></lr-ebook-viewer>`);
+  const failures: unknown[] = [];
+  const results: boolean[] = [];
+  el.addEventListener('lr-render-error', (event) => failures.push(event.detail.error));
+  el.addEventListener('lr-anchor-result', (event) => results.push(event.detail.found));
+  el.src = 'https://example.test/anchored.epub';
+  const found = await el.scrollToAnchor({ kind: 'cfi', cfi: 'epubcfi(/6/4!/2)' });
+  expect([found, results, failures.length]).to.deep.equal([false, [false], 1]);
+});
+
+it('destroys a book that is still opening when its source is replaced', async () => {
+  const state = controlledBook({ ready: new Promise<void>(() => {}) });
+  __setEpubJsForTesting(() => state.book);
+  epubFetch();
+  const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/pending.epub"></lr-ebook-viewer>`);
+  const mount = el.shadowRoot!.querySelector('[part="mount"]')!;
+  await waitUntil(() => mount.querySelector('iframe') !== null);
+  el.src = '';
+  await waitUntil(() => state.destroyed === 1, 'the pending book was never destroyed');
+});
+
+it('announces the relocation of the latest chapter navigation when an earlier one settles first', async () => {
+  const settles: Array<() => void> = [];
+  const state = controlledBook({ next: () => new Promise<void>((resolve) => { settles.push(resolve); }) });
+  __setEpubJsForTesting(() => state.book);
+  epubFetch();
+  const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/nav.epub"></lr-ebook-viewer>`);
+  const next = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')!;
+  await waitUntil(() => next().disabled === false);
+  const announced: string[] = [];
+  (el as unknown as { announcements: { announce(message: string): void } }).announcements.announce =
+    (message: string) => { announced.push(message); };
+  next().click();
+  next().click();
+  settles[0]!();
+  await new Promise((resolve) => setTimeout(resolve));
+  state.relocated[0]!({ start: { cfi: 'epubcfi(/6/4!/2)', href: 'ch2.xhtml' } });
+  expect(announced.length).to.equal(1);
+});
+
+it('stops a superseded text-quote scan before it reaches the next spine item', async () => {
+  const state = controlledBook({ spine: ['ch1.xhtml', 'ch2.xhtml'] });
+  __setEpubJsForTesting(() => state.book);
+  epubFetch();
+  const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/scan.epub"></lr-ebook-viewer>`);
+  await waitUntil(() => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')?.disabled === false);
+  const book = state.book as unknown as { spine: { spineItems: Array<{ find: () => unknown }> } };
+  let releaseFirst!: () => void;
+  book.spine.spineItems[0]!.find = () => {
+    state.findCalls++;
+    return new Promise<unknown[]>((resolve) => { releaseFirst = () => resolve([]); });
+  };
+  void el.scrollToAnchor({ kind: 'text-quote', quote: 'needle' });
+  await waitUntil(() => state.findCalls === 1);
+  void el.scrollToAnchor({ kind: 'cfi', cfi: 'epubcfi(/6/2!/4)' });
+  releaseFirst();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(state.findCalls).to.equal(1);
+});
+
+it('retitles open chapter frames when the viewer name changes', async () => {
+  const { el, frame } = await mountedBook();
+  el.name = 'Renamed book';
+  await el.updateComplete;
+  expect(frame.getAttribute('title')).to.equal('Renamed book');
+});

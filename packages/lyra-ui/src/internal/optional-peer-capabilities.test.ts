@@ -177,4 +177,25 @@ describe('createOptionalPeerLoader', () => {
     });
     expect(imports).to.equal(2);
   });
+
+  it('fails closed, uncached, when a module throws from a capability getter', async () => {
+    let imports = 0;
+    const hostile = { get default(): never { throw new Error('hostile getter'); } };
+    const loader = createOptionalPeerLoader({
+      load: () => {
+        imports += 1;
+        return Promise.resolve(imports === 1 ? hostile : greeter);
+      },
+      isCapability: isGreeter,
+      warningKey: 'lyra-test-peer-hostile-getter',
+      warning: 'test peer unavailable',
+    });
+    const messages = await devWarnings(async () => {
+      expect((await loader.get()) === null).to.equal(true);
+      expect((await loader.loadWith(() => Promise.resolve(hostile))) === null).to.equal(true);
+      expect((await loader.get()) === greeter).to.equal(true);
+    });
+    expect(messages).to.deep.equal(['test peer unavailable']);
+  });
 });
+

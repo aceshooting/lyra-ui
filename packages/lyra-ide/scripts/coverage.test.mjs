@@ -33,6 +33,7 @@ function stagedRunner(context, partialTest) {
   const own = join(root, 'packages', 'lyra-ide');
   mkdirSync(join(root, 'packages'));
   symlinkSync(join(ROOT, '../..', 'scripts'), join(root, 'scripts'), 'junction');
+  stageScripts({ from: join(ROOT, '..', 'lyra-ui'), to: join(root, 'packages', 'lyra-ui'), files: ['scripts/is-main-module.mjs'] });
   const staged = stageScripts({ from: ROOT, to: own, files: SCOPE.include });
   writeFileSync(join(own, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { test: 'node --test scripts/partial.test.mjs' } }));
   writeFileSync(join(own, 'scripts/partial.test.mjs'), partialTest);

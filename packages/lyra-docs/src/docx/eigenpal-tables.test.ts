@@ -220,6 +220,13 @@ test('canonical matching values report unchanged without consulting rendered con
   assert.deepEqual(h.qualify({ type: 'table-cell-alignment', value: 'center' }), { ok: false, code: 'unsupported' });
 });
 
+test('a header row marked without an explicit value is already on', () => {
+  const h = fixture();
+  children(h.rows[0]!).unshift(h.el('trPr', [prop(h, 'tblHeader', {})]));
+  const result = h.qualify({ type: 'table-header-row', enabled: true });
+  assert(result.ok); assert.equal(result.value.unchanged, true);
+});
+
 test('public core table store operations preserve existing records and produce canonical no-op values', () => {
   for (const action of [
     { type: 'table-header-row', enabled: true }, { type: 'table-width', widthPoints: 100.05 },

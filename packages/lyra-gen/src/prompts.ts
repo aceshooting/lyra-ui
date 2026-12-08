@@ -286,7 +286,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
     if (component.children) {
       const children = Array.isArray(component.children) ? component.children.map(child => ({ $ref: `#/$defs/${child}` })) : [{ $ref: '#/$defs/__lyra_gen_node' }];
-      const counted = Object.entries(component.childLimits ?? {}).flatMap(([role, limit]): JsonObject[] => [{ contains: { $ref: `#/$defs/${role}` }, ...(limit.min === undefined ? {} : { minContains: limit.min }), ...(limit.max === undefined ? {} : { maxContains: limit.max }) }]);
+      const counted = Object.entries(component.childLimits ?? {}).flatMap(([role, limit]): JsonObject[] => [{ contains: { $ref: `#/$defs/${role}` }, minContains: limit.min ?? 0, ...(limit.max === undefined ? {} : { maxContains: limit.max }) }]);
       properties['children'] = { type: 'array', ...(component.minChildren ? { minItems: component.minChildren } : {}), maxItems: Math.min(DEFAULT_LIMITS.maxArrayLength, component.maxChildren ?? DEFAULT_LIMITS.maxArrayLength), ...(counted.length ? { allOf: counted } : {}), items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
     }
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
@@ -294,12 +294,12 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     if (bindings.length) properties['bindings'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(bindings.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
     const readable = Object.keys(modelProperties(component, includeHostState)).filter(key => !isContentUrlProperty(key, component));
     const pointer = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)*$' };
-    if (component.children) properties['repeat'] = { type: 'object', additionalProperties: false, required: ['items', 'key'], properties: { items: pointer, key: pointer, from: { enum: ['live', 'state'] }, max: { type: 'integer', minimum: 1, maximum: 200 } } };
+    if (component.children) properties['repeat'] = { type: 'object', additionalProperties: false, required: ['items', 'key'], properties: { items: { ...pointer, minLength: 1 }, key: pointer, from: { enum: ['live', 'state'] }, max: { type: 'integer', minimum: 1, maximum: 200 } } };
     const ref = { type: 'object', additionalProperties: false, required: ['source', 'pointer'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer } };
     const literal = { type: 'object', required: ['value'], additionalProperties: false, properties: { value: {} } };
     const condition = { type: 'object', additionalProperties: false, required: ['source', 'pointer', 'op'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer, op: { enum: ['truthy', 'falsy', 'equals', 'notEquals', 'in', 'gt', 'gte', 'lt', 'lte'] }, value: {} } };
     properties['visible'] = condition;
-    properties['a11y'] = { type: 'object', additionalProperties: false, properties: { label: { type: 'string', minLength: 1, maxLength: 256 }, description: { type: 'string', minLength: 1, maxLength: 1024 }, ...(component.interactive || component.events?.length || hasFieldBindings(component) ? {} : { live: { enum: ['off', 'polite'] }, hidden: { type: 'boolean' } }) } };
+    properties['a11y'] = { type: 'object', additionalProperties: false, properties: { ...(component.accessibleName?.properties?.length ? { label: { type: 'string', minLength: 1, maxLength: 256 } } : {}), description: { type: 'string', minLength: 1, maxLength: 1024 }, ...(component.interactive || component.events?.length || hasFieldBindings(component) ? {} : { live: { enum: ['off', 'polite'] }, hidden: { type: 'boolean' } }) } };
     properties['checks'] = { type: 'array', minItems: 1, maxItems: 16, items: condition };
     if (readable.length) properties['computes'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn: functionNames ? { enum: [...functionNames] } : { type: 'string', maxLength: 64 }, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } }])) } as unknown as JsonObject;
     if (readable.length) properties['itemReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, pointer])) };
@@ -780,14 +780,16 @@ export function exportCatalogSchemaForProfile(catalog: LyraGenCatalog, profile: 
       for (const [key, child] of Object.entries(current.properties)) simple(child, `${path}/properties/${key}`);
     }
   };
-  for (const [key, value] of Object.entries(component.properties)) simple(value, `/components/${role}/properties/${key}`);
+  // Host-owned and host-state properties are not model-authored, as in every other exported schema.
+  const authored = modelProperties(component);
+  for (const [key, value] of Object.entries(authored)) simple(value, `/components/${role}/properties/${key}`);
   const names = component.accessibleName?.required ? [
     ...(component.accessibleName.text && component.text ? ['text'] : []),
     ...(component.accessibleName.properties ?? []).filter(key => Object.hasOwn(component.properties, key)).map(key => `props/${key}`),
   ] : [];
   if (names.length > 1) unsupported(`/components/${role}/accessibleName`, 'Alternative accessible-name paths need schema composition.');
   if (diagnostics.length) return { ok: false, diagnostics };
-  const props = Object.fromEntries(Object.entries(component.properties).map(([key, value]) => [key, schema(value)]));
+  const props = Object.fromEntries(Object.entries(authored).map(([key, value]) => [key, schema(value)]));
   const requiredProps = [...(component.required ?? [])];
   const required = ['id', 'type'];
   const nodeProperties: Record<string, JsonValue> = {

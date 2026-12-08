@@ -41,7 +41,7 @@ import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { renderViewerPagerButton, viewerPagerStyles } from '../viewer-pager.js';
-import { viewerFrameStyles } from '../viewer-frame.js';
+import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -206,9 +206,10 @@ function silenceChapterNetwork(chapter: Document): void {
     if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) chapter.removeChild(node);
   }
   for (const element of [...chapter.querySelectorAll('link, meta')]) {
-    const rel = ` ${(element.getAttribute('rel') ?? '').toLowerCase()} `;
+    // `rel` is a set of tokens separated by any ASCII whitespace, not only spaces.
+    const rel = (element.getAttribute('rel') ?? '').toLowerCase();
     if (
-      / (?:dns-prefetch|preconnect) /.test(rel)
+      /(?:^|[\t\n\f\r ])(?:dns-prefetch|preconnect)(?=[\t\n\f\r ]|$)/.test(rel)
       || (element.getAttribute('http-equiv') ?? '').trim().toLowerCase() === 'refresh'
     ) {
       element.remove();
@@ -567,7 +568,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerPagerStyles, srOnly, viewerLoadingStyles];
+  static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, viewerPagerStyles, srOnly, viewerLoadingStyles];
 
   /** URL fetched as an ArrayBuffer and rendered as an EPUB. */
   @property() src = '';
@@ -595,6 +596,17 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   private readonly mountRef: Ref<HTMLDivElement> = createRef();
   private book?: SafeEpubBook;
+  /** A book `openBook()` created that is not yet current; teardown destroys it with the current one. */
+  private pendingBook?: SafeEpubBook;
+  /** The live `(generation, book, rendition)` an anchor operation last applied against. */
+  private anchorAttempt?: {
+    operation: number;
+    generation: number;
+    book: SafeEpubBook | undefined;
+    rendition: SafeEpubRendition;
+  };
+  /** Projected table of contents, cached per opened book for chapter announcements. */
+  private tocCache?: { book: SafeEpubBook; toc: readonly EbookTocItem[] };
   /** The `src` the current `book` was opened from; a newer assignment has not loaded yet. */
   private bookSrc?: string;
   private loadingSrc?: string;
@@ -633,6 +645,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed); // reaches DocumentAnchorTarget's own cleanup/live-region wiring
+    // The frames' accessible title follows `name`, the locale and `strings`.
+    if (this.ebookState.kind === 'ready') this.titleChapterFrames();
     // Both chapter buttons disable together, so focus moves to the book mount instead of dropping to the body.
     if (this.chapterButtonFocused && this.ebookState.kind !== 'ready') {
       this.shadowRoot?.querySelector<HTMLElement>('[part="mount"]')?.focus();
@@ -727,9 +741,13 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   private teardown(): void {
     const shouldEmitSearchReset = this.hasSearchState();
+    this.destroyBook(this.pendingBook);
+    this.pendingBook = undefined;
     this.destroyBook(this.book);
     this.book = undefined;
     this.rendition = undefined;
+    this.tocCache = undefined;
+    this.navigationToken++;
     this.resetSearchState();
     this.paintedHighlightCfis = [];
     if (shouldEmitSearchReset && this.isConnected) this.emitSearchChange();
@@ -825,21 +843,22 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       const book = normalizeBook(factory(data));
       if (!book) throw new Error('EPUB peer returned an unusable book.');
       candidateBook = book;
+      this.pendingBook = book;
       registerNetworkSilentChapters(book);
       const rawRendition = book.renderTo(mount, { width: '100%', height: '100%' });
       guardEpubUnloadListener({ settings: inheritedDataValue(rawRendition, 'settings'), requireManager: savedCallable(rawRendition, 'requireManager') });
       const rendition = normalizeRendition(rawRendition);
       if (!rendition) throw new Error('EPUB peer returned an unusable rendition.');
       await book.ready;
-      if (!this.isCurrentLoad(generation, ownerView)) {
-        this.destroyBook(book);
+      if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
+        this.releaseCandidate(book);
         candidateBook = undefined;
         return;
       }
       book.getNavigation();
       await rendition.display(this.location || undefined);
-      if (!this.isCurrentLoad(generation, ownerView)) {
-        this.destroyBook(book);
+      if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
+        this.releaseCandidate(book);
         candidateBook = undefined;
         return;
       }
@@ -855,8 +874,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         this.relocatedLocation = cfi;
         this.location = cfi;
         this.emit('lr-location-change', { cfi, href: typeof href === 'string' ? href : '' });
-        if (this.navigationPending) {
-          this.navigationPending = false;
+        if (this.pendingNavigation === this.navigationToken) {
+          this.pendingNavigation = undefined;
           this.announceLocation(book, typeof href === 'string' ? href : '');
         }
       });
@@ -880,16 +899,25 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         }
       });
       this.book = book;
+      this.pendingBook = undefined;
       this.bookSrc = this.loadingSrc;
       this.rendition = rendition;
       candidateBook = undefined;
       this.ebookState = { kind: 'ready' };
       this.repaintAnnotations();
     } catch (error) {
-      this.destroyBook(candidateBook);
+      this.releaseCandidate(candidateBook);
       if (this.source.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
       this.failCurrentLoad(error);
     }
+  }
+
+  /** Destroys a book that never became current. One no longer pending was already destroyed by
+   *  `teardown()` (every new load tears down first), so it is never destroyed twice. */
+  private releaseCandidate(book: SafeEpubBook | undefined): void {
+    if (!book || this.pendingBook !== book) return;
+    this.pendingBook = undefined;
+    this.destroyBook(book);
   }
 
   /** Native Selection accessors brand-check their receiver across realms. Calling the owner's
@@ -1023,12 +1051,21 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     }
   }
 
-  /** Set by a toolbar navigation so the relocation it causes is announced. */
-  private navigationPending = false;
+  /** Bumped by every toolbar navigation and teardown; only the latest navigation is announced. */
+  private navigationToken = 0;
+  /** The token of the navigation whose relocation is still to be announced. */
+  private pendingNavigation?: number;
+
+  private projectedToc(book: SafeEpubBook): readonly EbookTocItem[] {
+    if (this.tocCache?.book !== book) {
+      this.tocCache = { book, toc: projectToc(inheritedDataValue(book.getNavigation(), 'toc')) };
+    }
+    return this.tocCache.toc;
+  }
 
   private announceLocation(book: SafeEpubBook, href: string): void {
     const path = href.split('#')[0];
-    const toc = projectToc(inheritedDataValue(book.getNavigation(), 'toc'));
+    const toc = this.projectedToc(book);
     const entry = toc.find((item) => item.href === href) ?? toc.find((item) => item.href.split('#')[0] === path);
     this.announcements.announce(entry?.label
       ? this.localize('ebookViewerShowingChapter', undefined, { chapter: entry.label })
@@ -1041,18 +1078,20 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!ownerView) return;
-    this.navigationPending = true;
+    const token = ++this.navigationToken;
+    this.pendingNavigation = token;
+    // A navigation that settles without relocating (already at the edge) must not leave the
+    // announcement armed for a later, unrelated relocation; a newer navigation owns it instead.
+    const settle = (): void => {
+      if (this.pendingNavigation === token) this.pendingNavigation = undefined;
+    };
     try {
       const task = action === 'previous' ? rendition.prev() : rendition.next();
       void Promise.resolve(task).catch((error: unknown) => {
         this.reportRenditionFailure(error, rendition, generation, ownerView);
-      }).finally(() => {
-        // A navigation that settles without relocating (already at the edge) must not leave the
-        // flag armed for a later, unrelated relocation.
-        this.navigationPending = false;
-      });
+      }).finally(settle);
     } catch (error) {
-      this.navigationPending = false;
+      settle();
       this.reportRenditionFailure(error, rendition, generation, ownerView);
     }
   }
@@ -1082,7 +1121,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       return [];
     }
     if (!this.isCurrentLoad(generation, ownerView) || this.book !== book) return [];
-    return [...projectToc(inheritedDataValue(book.getNavigation(), 'toc'))];
+    return [...this.projectedToc(book)];
   }
 
   // -- anchor-target: applyAnchor per kind ---------------------------------------------------------
@@ -1115,14 +1154,19 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       ).performScrollToAnchor;
       return await performScrollToAnchor.call(this, target);
     } catch (error) {
+      // An anchor assigned before the book opened is retried against the book that then loads,
+      // so the failure is judged against that live attempt rather than the pre-load snapshot.
+      const attempt = this.anchorAttempt?.operation === operation
+        ? this.anchorAttempt
+        : { generation, book, rendition };
       if (
         operation !== this.anchorOperationGeneration
         || !ownerView
-        || !this.isCurrentLoad(generation, ownerView)
-        || this.book !== book
-        || this.rendition !== rendition
+        || !this.isCurrentLoad(attempt.generation, ownerView)
+        || this.book !== attempt.book
+        || this.rendition !== attempt.rendition
       ) return false;
-      if (rendition) this.reportRenditionFailure(error, rendition, generation, ownerView);
+      if (attempt.rendition) this.reportRenditionFailure(error, attempt.rendition, attempt.generation, ownerView);
       this.emit('lr-anchor-result', { found: false });
       return false;
     }
@@ -1134,6 +1178,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!rendition || !ownerView) return false;
+    this.anchorAttempt = { operation, generation, book: this.book, rendition };
     if (anchor.kind === 'cfi') {
       if (
         operation !== this.anchorOperationGeneration
@@ -1147,7 +1192,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         && rendition === this.rendition;
     }
     if (anchor.kind === 'text-quote') {
-      const cfi = await this.findTextQuoteCfi(anchor);
+      const cfi = await this.findTextQuoteCfi(anchor, operation);
       if (!cfi) return false;
       if (
         operation !== this.anchorOperationGeneration
@@ -1166,6 +1211,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** First spine hit of the trimmed quote carrying all its prefix/suffix context, else the best hit. */
   private async findTextQuoteCfi(
     anchor: { readonly quote: string; readonly prefix?: string; readonly suffix?: string },
+    operation = this.anchorOperationGeneration,
   ): Promise<string | null> {
     const book = this.book;
     const generation = this.generation;
@@ -1178,16 +1224,20 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     let bestScore = -1;
     const work = new ViewerSearchWorkBudget();
     const spine = projectSpineItems(book);
+    // A newer anchor operation supersedes this scan as well as a replaced book.
+    const current = (): boolean => operation === this.anchorOperationGeneration
+      && this.isCurrentLoad(generation, ownerView) && this.book === book;
     for (const item of spine.items) {
+      if (!current()) return null;
       if (!work.consume('')) return bestMatch;
       let loaded = false;
       try {
         await awaitPeerResult(item.load(book.load));
         loaded = true;
-        if (!this.isCurrentLoad(generation, ownerView) || this.book !== book) return null;
+        if (!current()) return null;
         const { value: rawResults } = await awaitPeerResult(item.find(quote));
         const results = projectFindResults(rawResults, work);
-        if (!this.isCurrentLoad(generation, ownerView) || this.book !== book) return null;
+        if (!current()) return null;
         for (const result of results.matches) {
           if (!work.consume('')) return bestMatch;
           const score = fullContextScore === 0
@@ -1422,7 +1472,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** Advances to the next match, wrapping to the first after the last. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchNext(): Promise<boolean> {
-    if (!this.searchMatches.length) return false;
+    if (!this.isConnected || !this.currentBook() || !this.searchMatches.length) return false;
     const generation = ++this.searchGeneration;
     this.searchActiveIndex = (this.searchActiveIndex + 1) % this.searchMatches.length;
     this.emitSearchChange();
@@ -1432,7 +1482,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchPrevious(): Promise<boolean> {
-    if (!this.searchMatches.length) return false;
+    if (!this.isConnected || !this.currentBook() || !this.searchMatches.length) return false;
     const generation = ++this.searchGeneration;
     this.searchActiveIndex = (this.searchActiveIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
     this.emitSearchChange();
@@ -1460,6 +1510,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     if (!cfi || !rendition || !ownerView) return;
     try {
       rendition.annotations.remove(cfi, 'highlight');
+      // epub.js keys annotations by CFI and type, so the removal also took a host highlight there.
+      if (this.paintedHighlightCfis.includes(cfi)) this.repaintHighlights();
     } catch (error) {
       this.reportRenditionFailure(error, rendition, generation, ownerView);
     }
@@ -1570,8 +1622,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         style=${styleMap(maxHeight ? { '--lr-ebook-viewer-max-height': maxHeight } : {})}
       >
         <div part="toolbar">
-          ${renderViewerPagerButton('previous', this.localize('ebookViewerPreviousChapter'), disabled, () => this.previous())}
-          ${renderViewerPagerButton('next', this.localize('ebookViewerNextChapter'), disabled, () => this.next())}
+          ${renderViewerPagerButton('previous', this.localize('ebookViewerPreviousChapter'), disabled, this.previous)}
+          ${renderViewerPagerButton('next', this.localize('ebookViewerNextChapter'), disabled, this.next)}
         </div>
         <div
           part="mount"

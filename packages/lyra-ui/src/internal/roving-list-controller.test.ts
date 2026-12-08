@@ -145,3 +145,12 @@ describe('RovingListController', () => {
     expect(el.roving.active?.id).to.equal('p2');
   });
 });
+
+describe('RovingListController inside a hidden container', () => {
+  it('keeps one tab stop so the list is reachable once the container is shown', async () => {
+    const wrapper = await fixture<HTMLDivElement>(fixtureHtml`<div hidden><h3c-roving-host .rows=${rows('a', 'b')}></h3c-roving-host></div>`);
+    const el = wrapper.querySelector<RovingHost>('h3c-roving-host')!;
+    await el.updateComplete;
+    expect(stops(el)).to.deep.equal(['a:0', 'b:-1']);
+  });
+});

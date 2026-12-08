@@ -63,6 +63,13 @@ describe('delimited table input admission', () => {
     expect(snapshotViewerRows([['é']], 1, 1, 4, budget)).to.deep.equal([['é']]);
     expect(budget).to.deep.equal({ cells: 2, bytes: 4 });
     expect(() => snapshotViewerRows([['x']], 1, 1, 4, budget)).to.throw(LyraResourceLimitError);
+    // Encoded the way TextEncoder would: a pair is 4 bytes, a BMP symbol or lone surrogate 3.
+    const mixed = 'é€😀\ud800';
+    const encoded = new TextEncoder().encode(mixed).byteLength;
+    const counted = { cells: 0, bytes: 0 };
+    expect(snapshotViewerRows([[mixed]], 1, 1, encoded, counted)).to.deep.equal([[mixed]]);
+    expect(counted.bytes).to.equal(encoded);
+    expect(() => snapshotViewerRows([[mixed]], 1, 1, encoded - 1)).to.throw(LyraResourceLimitError);
   });
 
   it('retains opaque peer diagnostics while deduplicating a matching structural quote diagnostic', () => {

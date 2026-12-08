@@ -55,3 +55,30 @@ it('refuses an SVG whose nested <use> references fan out past the clone ceiling'
   expect(exploding.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('This document is too large to preview.');
   expect(exploding.shadowRoot!.querySelector('use') === null).to.be.true;
 });
+
+it('keeps region borders inside their rect and themes overlapping-highlight actions like native controls', async () => {
+  window.fetch = (() => Promise.resolve(new Response('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200"/></svg>'))) as typeof fetch;
+  const viewer = await fixture<LyraSvgViewer>(html`<lr-svg-viewer style="font-family: monospace" src="https://example.test/overlap.svg"
+    .highlights=${[
+      { id: 'a', anchor: { kind: 'region', rect: { x: 10, y: 10, width: 5, height: 5 } } },
+      { id: 'b', anchor: { kind: 'region', rect: { x: 11, y: 11, width: 5, height: 5 } } },
+    ]}></lr-svg-viewer>`);
+  viewer.activeHighlightId = 'b';
+  await waitUntil(() => viewer.shadowRoot!.querySelectorAll('[part="region-highlight-action"]').length === 2, 'actions never rendered');
+  expect(getComputedStyle(viewer.shadowRoot!.querySelector('[part="region-highlight"]')!).boxSizing).to.equal('border-box');
+  const actions = [...viewer.shadowRoot!.querySelectorAll<HTMLElement>('[part="region-highlight-action"]')];
+  const current = actions.find((action) => action.getAttribute('aria-current') === 'true')!;
+  const resting = actions.find((action) => action !== current)!;
+  expect(getComputedStyle(resting).fontFamily).to.equal('monospace');
+  expect(getComputedStyle(resting).overflowWrap).to.equal('anywhere');
+  expect([getComputedStyle(resting).outlineStyle, getComputedStyle(current).outlineStyle]).to.deep.equal(['none', 'solid']);
+});
+
+it('resolves a structurally equal region anchor past a highlight whose rect is missing', async () => {
+  window.fetch = (() => Promise.resolve(new Response('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200"/></svg>'))) as typeof fetch;
+  const rect = { x: 10, y: 10, width: 20, height: 20 };
+  const viewer = await fixture<LyraSvgViewer>(html`<lr-svg-viewer src="https://example.test/same.svg"
+    .highlights=${[{ id: 'missing-rect', anchor: { kind: 'region', rect: undefined } }, { id: 'valid', anchor: { kind: 'region', rect } }]}></lr-svg-viewer>`);
+  await waitUntil(() => viewer.shadowRoot!.querySelector('[part="svg"] svg') !== null);
+  expect(await viewer.scrollToAnchor({ kind: 'region', rect: { ...rect } })).to.equal(true);
+});

@@ -39,6 +39,7 @@ export const dashboardExtraRoles: Readonly<Record<string, LyraGenComponent>> = O
     required: ['ariaLabel'],
     accessibleName: { required: true, properties: ['ariaLabel'] },
     bindings: { value: { event: 'lr-change', property: 'value' }, period: { event: 'lr-change', property: 'period' } },
+    interactive: true,
     fieldPurpose: 'general',
     useWhen: 'Let the reader step or pick a reporting period. value is all, year:YYYY, month:YYYY-MM, week:YYYY-MM-DD, day:YYYY-MM-DD or custom:YYYY-MM-DD/YYYY-MM-DD; bind period for its {granularity,start,end} ISO days.',
     examples: [example('period', 'period-picker', { ariaLabel: 'Reporting period', value: 'month:2026-11', granularities: 'year month week' })],

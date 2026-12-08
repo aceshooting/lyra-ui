@@ -5,6 +5,7 @@ import { AnnouncementSinkController } from './announcer.js';
 import { isAccessibilityVisible } from './accessibility-visibility.js';
 import type { LyraElement } from './lyra-element.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
+import { SnapshotProperty } from './collection-source-tracker.js';
 import { observeTextSelection, textSelectionShadowRoots } from './text-selection-observer.js';
 import type {
   LyraAnchor,
@@ -124,18 +125,16 @@ export function DocumentAnchorTargetBase(
       'lr-text-select',
     ]);
 
-    private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
-    private _highlightsSource?: readonly LyraHighlight[];
+    // Tracks the caller's array weakly: the viewer retains only its bounded snapshot.
+    private readonly highlightsStore = new SnapshotProperty<readonly LyraHighlight[]>(
+      snapshotLyraHighlights([]), snapshotLyraHighlights,
+    );
     @property({ attribute: false })
-    get highlights(): readonly LyraHighlight[] { return this._highlights; }
+    get highlights(): readonly LyraHighlight[] { return this.highlightsStore.read(); }
     set highlights(value: readonly LyraHighlight[]) {
       // A parent template re-commits an object binding on every render. Re-assigning the same
       // source, or the retained snapshot itself, is not a change and must not repaint highlights.
-      if (value === this._highlightsSource || value === this._highlights) return;
-      const previous = this._highlights;
-      this._highlightsSource = value;
-      this._highlights = snapshotLyraHighlights(value);
-      this.requestUpdate('highlights', previous);
+      this.highlightsStore.assign(this, 'highlights', value);
     }
     @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;
     /** Declarative jump target (a `LyraAnchor`, or the `id` of a `highlights` entry): assigning a new

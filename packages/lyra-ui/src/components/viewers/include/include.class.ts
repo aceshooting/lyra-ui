@@ -20,7 +20,7 @@ import {
 } from './include-resource.js';
 import { styles } from './include.styles.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { sanitizePassiveMarkup } from '../../../internal/passive-markup.js';
+import { elementsIncludingTemplateContents, sanitizePassiveMarkup } from '../../../internal/passive-markup.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -122,20 +122,18 @@ function isTemplateElement(element: Element): element is HTMLTemplateElement {
   return element.localName === 'template' && 'content' in element;
 }
 
-function allElements(root: ParentNode): Element[] {
-  const elements = [...root.querySelectorAll('*')];
-  for (const template of elements.filter(isTemplateElement)) {
-    elements.push(...allElements(template.content));
-  }
-  return elements;
-}
-
-function elementWithId(root: ParentNode, id: string): Element | null {
-  for (const element of allElements(root)) {
+/** The first element with `id`: the fragment's own tree first, then nested template contents. */
+function elementWithId(root: DocumentFragment, id: string): Element | null {
+  const direct = root.getElementById(id);
+  if (direct) return direct;
+  if (!root.querySelector('template')) return null;
+  for (const element of elementsIncludingTemplateContents(root)) {
     if (element.id === id) return element;
   }
   return null;
 }
+
+const utf8 = new TextEncoder();
 
 /**
  * `<lr-include>` loads an HTML fragment from `src` and transcludes it into
@@ -146,7 +144,7 @@ function elementWithId(root: ParentNode, id: string): Element | null {
  *
  * Loaded markup always passes through the shared DOMPurify-backed
  * sanitizer (`loadDompurify()`, the same loader `<lr-html-viewer>`
- * uses) before it ever touches `innerHTML` — there is no `allow-scripts`
+ * uses) before any of it is inserted into the light DOM — there is no `allow-scripts`
  * escape hatch here, unlike the Web Awesome/Shoelace components this element
  * otherwise mirrors: their raw, unsanitized injection (with an opt-in to
  * actually re-execute embedded `<script>` tags) is incompatible with this
@@ -202,7 +200,7 @@ function elementWithId(root: ParentNode, id: string): Element | null {
  *
  * @customElement lr-include
  * @slot - Fallback content shown until (or unless) a fetch succeeds; overwritten with the sanitized fragment once one does.
- * @event lr-load - The source fragment was sanitized and written into the light DOM.
+ * @event lr-load - The source fragment was sanitized and written into the light DOM. `detail: { src }`.
  * @event lr-include-error - Loading, selecting, or sanitizing the fragment failed; see `LyraIncludeErrorReason` for `detail.reason`. Mirrors Web Awesome's `wa-include-error`.
  * @event lr-error - The same failure under the spelling Shoelace's `sl-error` migrates to; it always fires alongside `lr-include-error` with the identical detail object. Neither spelling is deprecated.
  * @event {CustomEvent<LyraSearchChangeDetail>} lr-search-change -
@@ -357,7 +355,8 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
     generation: number,
   ): Promise<string | null> {
     const markup = source.innerHTML;
-    if (new TextEncoder().encode(markup).byteLength > MAX_INCLUDE_BYTES) {
+    // UTF-8 never takes fewer bytes than UTF-16 code units, so a long string fails without encoding.
+    if (markup.length > MAX_INCLUDE_BYTES || utf8.encode(markup).byteLength > MAX_INCLUDE_BYTES) {
       this.fail(0, 'resource-too-large');
       return null;
     }
@@ -389,7 +388,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
   private rebaseFragmentIds(fragment: DocumentFragment): void {
     const idMap = new Map<string, string>();
     let index = 0;
-    const elements = allElements(fragment);
+    const elements = elementsIncludingTemplateContents(fragment);
     for (const element of elements) {
       // A named `<img>` in the light DOM would become a `window`/`document` property.
       element.removeAttribute('name');
@@ -497,7 +496,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
         (source.kind === 'remote' && this.ownerDocument.defaultView !== source.owner)
       ) return;
       this.replaceChildren(fragment);
-      // `innerHTML` is imperative light-DOM work and does not schedule a Lit update. The shared
+      // `replaceChildren()` is imperative light-DOM work and does not schedule a Lit update. The shared
       // text-viewer target observes loaded text during `updated()`, so explicitly invalidate it
       // to recompute any active search against the replacement fragment.
       this.requestUpdate();
@@ -532,9 +531,10 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
    * cannot observe a difference between them.
    */
   private emitError(detail: LyraIncludeErrorDetail): void {
-    const { generation, src, mode, withoutCache } = this;
+    const { generation, src, mode, withoutCache, withoutFragment } = this;
     this.emit('lr-include-error', detail);
-    if (this.isConnected && this.generation === generation && this.src === src && this.mode === mode && this.withoutCache === withoutCache) {
+    if (this.isConnected && this.generation === generation && this.src === src && this.mode === mode &&
+      this.withoutCache === withoutCache && this.withoutFragment === withoutFragment) {
       this.emit('lr-error', detail);
     }
   }

@@ -1,4 +1,5 @@
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { domParentElement } from './composed-tree.js';
 
 /**
  * Declarative overlay actions: markup-only open and close triggers driven by a `data-<kind>`
@@ -46,7 +47,17 @@ export function isDeclarativeActionInert(element: Element): boolean {
     || state.disabled === true
     || element.hasAttribute('disabled')
     || element.getAttribute('aria-disabled')?.trim().toLowerCase() === 'true'
-    || element.closest('[inert]') !== null;
+    || hasInertComposedAncestor(element);
+}
+
+/** An inert ancestor in the element's own tree or above any shadow host it lives in. Slot
+ *  assignment is not followed: the owning component's internal state (a popover panel kept inert
+ *  until positioned) is that owner's to gate, never a veto on its own declarative action. */
+function hasInertComposedAncestor(element: Element): boolean {
+  for (let node: Element | null = element; node; node = domParentElement(node)) {
+    if (node.hasAttribute('inert')) return true;
+  }
+  return false;
 }
 
 /**

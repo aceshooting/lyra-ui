@@ -8,6 +8,7 @@ import {
   getRegisteredLyraLocaleKeys,
   registerLyraExactLocale,
   registerLyraLocale,
+  registerLyraLocaleDelta,
   peekLyraDirection,
   resolveLyraDirection,
   resolveLocalizedParts,
@@ -560,4 +561,52 @@ it('keeps rich slot markers distinct when the template exhausts the private-use 
   const template = Array.from({ length: 0xf8ff - 0xe000 + 1 }, (_, index) => String.fromCharCode(0xe000 + index)).join('');
   const parts = resolveLocalizedSlots(template, ['a', 'b'], (m) => `L${m['a']}M${m['b']}R`);
   expect(parts).to.deep.equal(['L', { slot: 'a' }, 'M', { slot: 'b' }, 'R']);
+});
+
+it('selects plural categories through a custom delta locale\'s parent chain', () => {
+  registerLyraLocale('ru', { pluralChainProbe: { one: 'one', few: 'few', many: 'many', other: 'other' } });
+  registerLyraLocaleDelta('customrussianvariant', 'ru', {});
+  const host = localeHost('customrussianvariant');
+  expect(resolveLyraString(host, 'pluralChainProbe', undefined, undefined, { count: 2 })).to.equal('few');
+  expect(resolveLyraString(host, 'pluralChainProbe', undefined, undefined, { count: 5 })).to.equal('many');
+});
+
+it('treats whitespace-only locale and lang attributes as declaring nothing', () => {
+  const previous = getLyraLocale();
+  setLyraLocale('fr');
+  try {
+    expect(resolveLyraLocale(localeHost('   '))).to.equal('fr');
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('lang', '  ');
+    const child = wrapper.appendChild(document.createElement('div'));
+    expect(resolveLyraLocale(child)).to.equal('fr');
+  } finally {
+    setLyraLocale(previous);
+  }
+});
+
+it('reads catalogs and metadata built in another realm', async () => {
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  try {
+    const foreign = frame.contentWindow as Window & typeof globalThis;
+    const strings = new foreign.Object() as Record<string, unknown>;
+    strings['crossRealmGreeting'] = 'Hallo';
+    const meta = new foreign.Object() as Record<string, unknown>;
+    meta['dir'] = 'rtl';
+    registerLyraLocale('qaa', strings as Record<string, string>, meta);
+    const defaults = { crossRealmGreeting: 'English' };
+    expect(resolveLyraString(localeHost('qaa'), 'crossRealmGreeting', undefined, undefined, undefined, defaults))
+      .to.equal('Hallo');
+    expect(getLyraLocaleDirection('qaa')).to.equal('rtl');
+  } finally {
+    frame.remove();
+  }
+});
+
+// Registers English metadata, so it stays the last case in this file.
+it('keeps a registered English direction off unrelated right-to-left locales', () => {
+  registerLyraLocale('en', {}, { dir: 'ltr' });
+  expect(getLyraLocaleDirection('ar')).to.equal('rtl');
+  expect(getLyraLocaleDirection('he-IL')).to.equal('rtl');
+  expect(getLyraLocaleDirection('en-GB')).to.equal('ltr');
 });

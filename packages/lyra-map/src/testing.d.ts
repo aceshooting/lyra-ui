@@ -33,7 +33,7 @@ export declare class FakeMap extends FakeEvents {
   getContainer(): HTMLElement | undefined;
   getCanvasContainer(): HTMLDivElement | undefined;
   getCanvas(): HTMLCanvasElement | undefined;
-  prepareFeatures(requirements?: unknown): Promise<void>;
+  prepareFeatures(requirements?: unknown, options?: { readonly signal?: AbortSignal }): Promise<void>;
   getCenter(): { lng: number; lat: number };
   getZoom(): number;
   getPitch(): number;

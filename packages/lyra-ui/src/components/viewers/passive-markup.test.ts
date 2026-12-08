@@ -72,6 +72,25 @@ describe('sanitizePassiveMarkup', () => {
     expect(() => sanitizePassiveMarkup(DOMPurify, bomb.replace('#g5', '#g2'), document, 'passive-svg')).not.to.throw();
   });
 
+  it('refuses a deep linear use chain as too large instead of overflowing the stack', () => {
+    let defs = '<g id="g0"><rect width="1" height="1"/></g>';
+    for (let level = 1; level <= 12_000; level++) defs += `<g id="g${level}"><use href="#g${level - 1}"/></g>`;
+    const chain = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><use href="#g12000"/></svg>`;
+    expect(() => sanitizePassiveMarkup(DOMPurify, chain, document, 'passive-svg')).to.throw('too many <use>');
+  });
+
+  it('removes CSS image functions that would fetch from SVG presentation attributes', () => {
+    const fragment = sanitizePassiveMarkupFragment(DOMPurify, `<svg xmlns="http://www.w3.org/2000/svg">
+      <rect id="a" mask='image-set("https://example.test/a.png" 1x)'/>
+      <rect id="b" fill='-webkit-image-set("https://example.test/b.png" 1x)'/>
+      <rect id="c" stroke="cross-fade(red, blue)" fill="rgb(0, 0, 0)" filter="blur(2px)" clip-path="circle(50%)"/>
+      <rect id="d" fill="ur/**/l(x)"/>
+    </svg>`, document, 'passive-svg');
+    const attribute = (id: string, name: string): string | null => fragment.getElementById(id)!.getAttribute(name);
+    expect([attribute('a', 'mask'), attribute('b', 'fill'), attribute('c', 'stroke'), attribute('d', 'fill')]).to.deep.equal([null, null, null, null]);
+    expect([attribute('c', 'fill'), attribute('c', 'filter'), attribute('c', 'clip-path')]).to.deep.equal(['rgb(0, 0, 0)', 'blur(2px)', 'circle(50%)']);
+  });
+
   it('retains only unescaped local SVG fragment references', () => {
     const clean = sanitizePassiveMarkup(DOMPurify, `
       <svg>

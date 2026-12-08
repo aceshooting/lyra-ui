@@ -90,3 +90,19 @@ describe('explicit and rendered overlay suspension', () => {
     expect(document.documentElement.style.overflow).to.equal(previousOverflow);
   });
 });
+
+describe('never-rendered suspended overlays', () => {
+  it('releases the entry once its host is removed for good', async () => {
+    const { host, panel } = await surface(true);
+    const handle = activateOverlay({ host, panel: () => panel, suspendWhenUnrendered: true, onEscape: () => undefined });
+    try {
+      expect(handle.isActive()).to.equal(true);
+      host.remove();
+      handle.suspend();
+      await Promise.resolve();
+      expect(handle.isActive()).to.equal(false);
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+    }
+  });
+});

@@ -4,6 +4,7 @@ import {
   composedAccessibilityTextResult,
   composedAccessibleVisibleText,
   isAccessibilityExcluded,
+  isHostLayoutRendered,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
   isAccessibilityVisible,
@@ -1045,4 +1046,12 @@ describe('observeAccessibleTextReferences', () => {
     expect(changed).to.be.greaterThan(0);
     releaseAccessibleTextReferences(references);
   });
+});
+
+it('reports a display: contents host as laid out exactly when its parent is', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <div><span id="shown" style="display:contents">Shown</span></div>
+    <div style="display:none"><span id="hidden" style="display:contents">Hidden</span></div>
+  </div>`);
+  expect(['shown', 'hidden'].map((id) => isHostLayoutRendered(root.querySelector(`#${id}`)!))).to.deep.equal([true, false]);
 });

@@ -14,7 +14,8 @@ attach retained user state to the wrong control.
 The explicit `exports` map in the installed `package.json` is the import boundary. The package
 root and `index.js` expose the same registration-free APIs. Granular paths include the complete
 chat, saved/live dashboard, repair, replay and evaluation APIs. Browser registration stays in
-`gen-view.js` and `dashboard-binding.js`; the renderer class has its own `gen-view.class.js` entry.
+`gen-view.js`, `devtools.js` and `dashboard-binding.js`; the renderer class has its own
+`gen-view.class.js` entry.
 Node must satisfy the package's declared engine, and the installed Lyra UI must satisfy its peer
 range. A type-only import of a browser API does not make its runtime server-compatible.
 
@@ -26,8 +27,8 @@ Those guides define the supported versions, catalogs and rejected semantics; the
 application source, not generic exported transports. Custom catalogs retain host-owned semantics
 and authorization. A stable designation requires the [acceptance criteria below](#criteria-for-10).
 
-Only `adapters/a2ui-candidate.js` is separately classified as an experimental artifact API; it does
-not export a candidate processor. Its candidate schema and catalog do not expand the supported
+Only `adapters/a2ui-candidate.js` is separately classified as an experimental API, including its
+`A2uiV1Processor`. Its candidate schema, catalog and processor do not expand the supported
 processor's capability profile.
 
 The previous wildcard also exposed implementation modules. Replace `catalogs/presets.js` imports
@@ -55,6 +56,8 @@ integers and clamped to the hard ceiling; invalid overrides retain the default.
 | `maxBytes` | 1048576 | 4194304 |
 | `maxDepth` | 32 | 64 |
 | `maxNodes` | 20000 | 100000 |
+| `maxComponents` | 100000 | 100000 |
+| `maxComponentDepth` | 64 | 64 |
 | `maxStringLength` | 65536 | 262144 |
 | `maxArrayLength` | 2000 | 10000 |
 | `maxObjectKeys` | 256 | 1024 |

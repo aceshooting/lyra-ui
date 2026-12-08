@@ -45,10 +45,11 @@ import type {
 import { loadDocxDeps, type DocxDeps } from './docx-loader.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { regionHighlightLabel } from '../region-highlight-layer.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { DOCX_ZIP_LIMITS } from '../../../internal/docx-zip-admission.js';
 import { assertDocxArchiveWithinLimits } from './docx-resource-guard.js';
 import { styles } from './docx-viewer.styles.js';
-import { viewerFrameStyles } from '../viewer-frame.js';
+import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 export type {
   LyraViewerDiagnostic,
@@ -214,10 +215,10 @@ class LyraDocxViewerBase extends LyraElement<LyraDocxViewerEventMap> {}
  * @cssprop --lr-docx-viewer-search-match-active-bg - Active search-match background.
  * @cssprop --lr-docx-viewer-search-match-active-color - Active search-match foreground.
  * @cssprop [--lr-docx-viewer-action-bg=var(--lr-color-surface)] - Resting background of
- *   the fallback highlight action buttons.
+ *   the keyboard highlight action buttons.
  * @cssprop [--lr-docx-viewer-action-hover-bg=var(--lr-color-surface-raised)] - Hover background
- *   of the fallback highlight action buttons.
- * @cssprop --lr-docx-viewer-action-active-bg - Pressed background of the fallback highlight action buttons. Defaults to
+ *   of the keyboard highlight action buttons.
+ * @cssprop --lr-docx-viewer-action-active-bg - Pressed background of the keyboard highlight action buttons. Defaults to
  *   the hover background mixed by the press step.
  * @status stable
  * @since 4.0.0
@@ -248,7 +249,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
+  static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
 
   /** URL to fetch and convert as a DOCX document. */
   @property() src = '';
@@ -303,6 +304,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.emit('lr-render-error', { error });
     },
     retainAcrossMove: () => this.pendingTransport === undefined,
+    // Strict admission rejects anything larger, so stop reading the body there.
+    maxBytes: DOCX_ZIP_LIMITS.input,
   });
   private lastLoadSrc: Blob | ArrayBuffer | string = '';
   private loadLibrary: () => Promise<DocxDeps> = loadDocxDeps;
@@ -331,24 +334,17 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
 
-  private scrollRegion?: { el: HTMLElement; child: Element | null; name: string; dispose: () => void };
-
-  private syncScrollRegion(): void {
-    const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    if (!el || !this.isConnected) return;
-    // The outer document owner carries the viewer name; the scroll body gets its own name.
-    const name = this.localize('scrollerLabel');
-    const child = el.firstElementChild;
-    const current = this.scrollRegion;
-    if (current?.el === el && current.child === child && current.name === name) return;
-    current?.dispose();
-    this.scrollRegion = { el, child, name, dispose: makeScrollRegionFocusable(el, name) };
-  }
+  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Registered on first connection; the controller follows later disconnects and reconnects.
+    // The outer document owner carries the viewer name; the scroll body gets its own name.
+    this.scrollRegions ??= trackScrollRegions(this, () => {
+      const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+      return [el && { el, name: this.localize('scrollerLabel') }];
+    });
     this.announcements.connect();
-    if (this.hasUpdated) this.syncScrollRegion();
     const moved = this.detached.cancel();
     if (moved) {
       // The mixin's disconnect released the selection listener; the content itself stayed.
@@ -363,8 +359,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.scrollRegion?.dispose();
-    this.scrollRegion = undefined;
     super.disconnectedCallback(); // reaches DocumentAnchorTarget's own cleanup (anchor retry, selection binding)
     this.detached.schedule();
   }
@@ -374,6 +368,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.resetResolvedHighlightActions();
     this.highlightHandle?.release();
     this.highlightHandle = undefined;
+    // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
+    this.textIndexCache = null;
   }
 
   override adoptedCallback(): void {
@@ -393,7 +389,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
     const locale = this.effectiveLocale;
     const localeChanged = this.textIndexLocale !== undefined && this.textIndexLocale !== locale;
     this.textIndexLocale = locale;
@@ -430,7 +425,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private resetSearchForContentChange(): void {
     const shouldEmit = this.searchState.dirty;
     this.searchState.reset();
-    this.clearSearchPaint();
+    // The content itself is being replaced; its highlights are re-resolved once it renders.
+    this.clearSearchPaint(false);
     if (shouldEmit) this.searchState.emit();
   }
 
@@ -489,6 +485,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       content: this.stampHeadings(content),
     };
     for (const cause of converted.messages) {
+      // A listener may replace the source or detach the viewer mid-loop.
+      if (isStale()) return;
       this.emit('lr-viewer-diagnostic', {
         diagnostic: Object.freeze({
           code: 'docx-conversion-message',
@@ -659,6 +657,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
               part="highlight-action"
               type="button"
               aria-label=${label}
+              aria-current=${highlight.id === this.activeHighlightId ? 'true' : 'false'}
               @click=${() => this.activateHighlightAction(highlight)}
             >${normalizeLabel(highlight.label) ?? label}</button>
           `;
@@ -764,10 +763,18 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (active) revealInOwnScroller(active, 'center', motionScrollBehavior(this));
   }
 
-  private clearSearchPaint(): void {
-    if (this.paintedSearchMarks.length > 0) this.textIndexMappingDirty = true;
+  /** Unwrapping merges and removes text nodes, which collapses any live highlight range bounded
+   *  by them, so painted highlights are re-resolved against the restored DOM. */
+  private clearSearchPaint(repaint = true): void {
+    if (this.paintedSearchMarks.length === 0) return;
+    this.textIndexMappingDirty = true;
     for (const mark of this.paintedSearchMarks) unwrapTextMark(mark);
     this.paintedSearchMarks = [];
+    if (repaint) this.repaintHighlightsAfterSearchPaint();
+  }
+
+  private repaintHighlightsAfterSearchPaint(): void {
+    if (this.highlights.length > 0 && this.contentRoot()) this.repaintHighlights();
   }
 
   /** Unwraps any previously-painted marks, then re-derives fresh `Range`s from every stored
@@ -779,9 +786,13 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
    *  only ever truncates the *end* of a shared node, which never shifts an earlier, not-yet-processed
    *  offset. */
   private paintSearchMatches(): void {
-    this.clearSearchPaint();
+    const hadMarks = this.paintedSearchMarks.length > 0;
+    this.clearSearchPaint(false);
     const root = this.contentRoot();
-    if (!root || this.searchState.matches.length === 0) return;
+    if (!root || this.searchState.matches.length === 0) {
+      if (hadMarks) this.repaintHighlightsAfterSearchPaint();
+      return;
+    }
     const { scope } = this.currentTextIndex(root);
     const marks: HTMLElement[] = [];
     const count = Math.min(this.searchState.matches.length, MAX_DOCX_PAINTED_SEARCH_MATCHES);
@@ -812,6 +823,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     }
     this.paintedSearchMarks = marks;
     if (marks.length > 0) this.textIndexMappingDirty = true;
+    // Wrapping moves text nodes into marks, collapsing highlight ranges bounded by them.
+    if (marks.length > 0 || hadMarks) this.repaintHighlightsAfterSearchPaint();
   }
 
   private renderBody(): TemplateResult {

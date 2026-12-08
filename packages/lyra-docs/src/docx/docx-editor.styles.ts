@@ -206,7 +206,8 @@ export const styles = css`
     inline-size: var(--_docx-tool-icon-size, var(--lr-font-size-lg));
     block-size: var(--_docx-tool-icon-size, var(--lr-font-size-lg));
   }
-  :host(:dir(rtl)) :is(#tool-undo, #tool-redo, #tool-image-previous, #tool-image-next) .tool-icon {
+  :host(:dir(rtl)) :is(#tool-undo, #tool-redo, #tool-image-previous, #tool-image-next, #tool-indent-increase, #tool-indent-decrease,
+    #tool-list-bullet, #tool-outline) .tool-icon {
     transform: scaleX(-1);
   }
   .tool-icon ::slotted(*) { inline-size: 100%; block-size: 100%; }
@@ -329,6 +330,9 @@ export const styles = css`
   [part='find-match']:where(:hover:not(:disabled)) {
     background: color-mix(in srgb, var(--_docx-match-fill), var(--lr-color-text) var(--lr-color-mix-hover));
   }
+  [part='find-match']:where(:active:not(:disabled)) {
+    background: color-mix(in srgb, var(--_docx-match-fill), var(--lr-color-text) var(--lr-color-mix-active));
+  }
   [part='find-match']:focus-visible { outline: var(--lr-focus-ring); outline-offset: var(--lr-focus-ring-offset); }
   [part='find-match']:disabled { cursor: default; opacity: var(--lr-opacity-disabled); }
   [part='find-match'] mark { background: var(--lr-color-brand-quiet); color: var(--lr-color-text); }
@@ -377,6 +381,9 @@ export const styles = css`
     cursor: pointer;
   }
   [part='document-target']:where(:hover:not(:disabled)) { background: var(--lr-color-brand-quiet); }
+  [part='document-target']:where(:active:not(:disabled)) {
+    background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-text) var(--lr-color-mix-active));
+  }
   [part='document-target']:focus-visible { outline: var(--lr-focus-ring); outline-offset: var(--lr-focus-ring-offset); }
   [part='document-target']:disabled { opacity: var(--lr-opacity-disabled); cursor: default; }
   [part='review-draft'], [part='table-format-fields'] { display: grid; gap: var(--lr-space-s); min-inline-size: 0; }

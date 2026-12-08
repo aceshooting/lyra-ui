@@ -53,3 +53,28 @@ describe('ControlFocusRepairController', () => {
     expect([el.page, focusedPart(el)]).to.deep.equal([1, 'next']);
   });
 });
+
+class TopLevelPagerProbe extends LyraElement {
+  @property({ type: Number }) page = 0;
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this);
+  }
+
+  override render() {
+    return litHtml`${this.page > 0 ? litHtml`<button part="previous" type="button" @click=${() => this.page--}>Previous</button>` : ''}${
+      this.page < 1 ? litHtml`<button part="next" type="button" @click=${() => this.page++}>Next</button>` : ''}`;
+  }
+}
+defineElement('top-level-pager-focus-probe', TopLevelPagerProbe);
+
+describe('ControlFocusRepairController with top-level and removed buttons', () => {
+  it('moves focus to a sibling when the focused top-level shadow button is removed by the render', async () => {
+    const el = await fixture<TopLevelPagerProbe>(html`<lr-top-level-pager-focus-probe></lr-top-level-pager-focus-probe>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="next"]')!);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('part') ?? null]).to.deep.equal([1, 'previous']);
+  });
+});

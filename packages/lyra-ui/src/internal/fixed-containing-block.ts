@@ -1,4 +1,5 @@
 import { assignedSlotOf } from './composed-tree.js';
+import { isElementNode, isHtmlElement, isShadowRootNode } from './dom-guards.js';
 import { nativePopoverSupported } from './native-popover.js';
 
 /**
@@ -59,7 +60,7 @@ export function establishesFixedContainingBlock(element: Element): boolean {
   // Non-replaced inline boxes are not transformable and do not apply layout/paint containment.
   // Computed style retains those declarations, but they cannot establish a containing block.
   const nonAtomicInline =
-    element instanceof HTMLElement && NON_ATOMIC_INLINE_DISPLAYS.test(css.display) &&
+    isHtmlElement(element) && NON_ATOMIC_INLINE_DISPLAYS.test(css.display) &&
     !INLINE_REPLACED_ELEMENTS.test(element.localName);
   // Internal table boxes other than cells do not apply layout/paint containment. Their valid
   // transforms and filters still establish containing blocks independently of containment.
@@ -103,7 +104,7 @@ export function isNativeTopLayerElement(element: Element): boolean {
 }
 
 function fixedContainingBlockNodeName(node: Node): string {
-  return node.nodeType === Node.DOCUMENT_NODE ? '#document' : ((node as Element).localName ?? '');
+  return node.nodeType === 9 ? '#document' : ((node as Element).localName ?? '');
 }
 
 /** Replicates `@floating-ui/utils/dom`'s own unexported `getParentNode()`, including its
@@ -112,14 +113,16 @@ function fixedContainingBlockNodeName(node: Node): string {
  *  `backdrop-filter` panel) that establish the containing block this module cares about. */
 export function fixedContainingBlockParentNode(node: Node): Node {
   if (fixedContainingBlockNodeName(node) === 'html') return node;
-  const assignedSlot = node instanceof Element ? assignedSlotOf(node) : null;
+  // Structural checks, not `instanceof`: a component adopted into an iframe walks nodes of the
+  // iframe's realm, which are not instances of this window's constructors.
+  const assignedSlot = node.nodeType === 1 ? assignedSlotOf(node) : null;
   const result: Node =
     assignedSlot ??
     node.parentNode ??
-    (node instanceof ShadowRoot ? node.host : null) ??
+    (isShadowRootNode(node) ? node.host : null) ??
     node.ownerDocument?.documentElement ??
     node;
-  return result instanceof ShadowRoot ? result.host : result;
+  return isShadowRootNode(result) ? result.host : result;
 }
 
 export function isLastTraversableFixedContainingBlockNode(node: Node): boolean {
@@ -139,7 +142,7 @@ export function findFixedContainingBlockAncestor(element: Element, absolute: tru
  *  preserves its HTMLElement-only traversal. */
 export function findFixedContainingBlockAncestor(element: Element, absolute = false): Element | null {
   let node: Node = fixedContainingBlockParentNode(element);
-  while (node instanceof Element && (absolute || node instanceof HTMLElement) &&
+  while (isElementNode(node) && (absolute || isHtmlElement(node)) &&
     !isLastTraversableFixedContainingBlockNode(node)) {
     const css = absolute ? node.ownerDocument.defaultView?.getComputedStyle(node) : undefined;
     if (css && css.display !== 'contents' && css.display !== 'none' && css.position !== 'static') return node;

@@ -131,8 +131,9 @@ function createOwner(captured: CapturedTransfer): XrNativeOwner {
     removeNativeEnd = undefined;
     try { record?.release(); } catch { failed = true; }
     record = undefined;
-    if (failed) throw new Error('XR resource retirement failed.');
+    // Every release has been attempted; a failed one must not keep the renderer and canvas alive.
     renderer = undefined; canvas = undefined;
+    if (failed) throw new Error('XR resource retirement failed.');
   };
 
   return {

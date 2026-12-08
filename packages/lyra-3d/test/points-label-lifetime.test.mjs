@@ -63,6 +63,18 @@ test('ordinary label updates preserve text ordering appearance caching and bound
   } finally { labels.dispose(); }
 });
 
+test('ordinary labels keep a translucent foreground color', () => {
+  const draws = [], viewport = viewportFixture();
+  const context = { globalAlpha: 1, fillStyle: '', font: '', setTransform() {}, clearRect() {}, fillText(text) { draws.push({ text, color: this.fillStyle }); } };
+  const data = admitPointsData({ positions: new Float32Array(3), labels: ['row'] });
+  viewport.style = resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, foreground: 'rgb(255 0 0 / 0.5)' });
+  const labels = createPointsLabels(viewport, data, [], () => ({ width: 0, height: 0, getContext: () => context }));
+  try {
+    labels.update(emptyState());
+    assert.deepEqual(draws.map(row => row.color), ['rgb(255 0 0 / 0.5)']);
+  } finally { labels.dispose(); }
+});
+
 test('actual points replacement and disposal retire every label resource before completing batch and viewport cleanup', async () => {
   for (const failAt of ['geometry', 'material', 'texture']) {
     const browser = installFakeBrowser(), canvases = [], callbacks = [], calls = [], restores = [], labelResources = [];

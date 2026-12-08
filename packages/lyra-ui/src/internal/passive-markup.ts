@@ -18,6 +18,7 @@ const REMOVED_WITH_CONTENT = new Set([
 
 const REMOVED_ENTIRELY = new Set([
   'animate',
+  'animatecolor',
   'animatemotion',
   'animatetransform',
   'applet',
@@ -40,6 +41,8 @@ const REMOVED_ENTIRELY = new Set([
   'script',
   'set',
   'discard',
+  'feimage',
+  'mpath',
   'source',
   'style',
   'track',
@@ -66,12 +69,16 @@ const NETWORK_ATTRIBUTES = new Set([
 
 const INTERACTION_ATTRIBUTES = new Set([
   'autofocus',
+  'command',
+  'commandfor',
   'contenteditable',
   'download',
   'draggable',
   'form',
   'formaction',
   'popover',
+  'popovertarget',
+  'popovertargetaction',
   'tabindex',
   'target',
 ]);
@@ -96,10 +103,13 @@ const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/=\
 
 /** Elements that rendering may clone through `<use>` references before the SVG is refused. */
 const MAX_USE_CLONES = 100_000;
+/** Nested `<use>` reference depth before the SVG is refused, far below any engine's stack. */
+const MAX_USE_DEPTH = 256;
 
 /** Elements cloned by the `<use>` references within `scope` (itself included); Infinity for a
- *  reference cycle or past the ceiling. */
-function useClones(root: DocumentFragment, scope: Element | DocumentFragment, memo: Map<Element, number>): number {
+ *  reference cycle, a chain deeper than the depth ceiling, or past the clone ceiling. */
+function useClones(root: DocumentFragment, scope: Element | DocumentFragment, memo: Map<Element, number>, depth = 0): number {
+  if (depth > MAX_USE_DEPTH) return Infinity;
   let uses: Element[] = [...scope.querySelectorAll('use')];
   // Definitions render only when referenced, and a reference is counted through its target below,
   // so a `<use>` merely sitting in the document's own `<defs>`/`<symbol>` adds nothing by itself.
@@ -112,7 +122,7 @@ function useClones(root: DocumentFragment, scope: Element | DocumentFragment, me
     let clones = memo.get(target);
     if (clones === undefined) {
       memo.set(target, Infinity);
-      clones = 1 + target.querySelectorAll('*').length + useClones(root, target, memo);
+      clones = 1 + target.querySelectorAll('*').length + useClones(root, target, memo, depth + 1);
       memo.set(target, clones);
     }
     total += clones;
@@ -128,7 +138,10 @@ function replaceWithContents(element: Element): void {
   element.remove();
 }
 
-function elementsIncludingTemplateContents(root: ParentNode): Element[] {
+/** Every element under `root`, then those of each nested `<template>`'s contents, collected
+ *  iteratively (no recursion or argument spreading, so deep or very large markup cannot overflow
+ *  the stack). */
+export function elementsIncludingTemplateContents(root: ParentNode): Element[] {
   const elements = [...root.querySelectorAll('*')];
   for (let index = 0; index < elements.length; index++) {
     const element = elements[index]!;
@@ -229,10 +242,11 @@ export function sanitizePassiveMarkupFragment(
         continue;
       }
 
-      if (SVG_FRAGMENT_ATTRIBUTES.has(name) && /url\s*\(|\\/i.test(value)) {
-        // Escaped/multiple/external CSS URL grammars are deliberately outside the passive SVG
-        // profile. A single unescaped local-fragment URL is the only retained form and can later
-        // be deterministically rebased by lr-include.
+      if (SVG_FRAGMENT_ATTRIBUTES.has(name) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value))) {
+        // Escaped/multiple/external CSS URL grammars, comments, and image functions such as
+        // image-set() are deliberately outside the passive SVG profile. A single unescaped
+        // local-fragment URL is the only retained form and can later be deterministically rebased
+        // by lr-include.
         if (!isSvgElement(element) || !LOCAL_FRAGMENT_URL.test(value)) {
           element.removeAttribute(attributeName);
         }
@@ -263,4 +277,5 @@ export function sanitizePassiveMarkup(
   return template.innerHTML;
 }
 import { isSvgElement } from './dom-guards.js';
+import { CSS_IMAGE_FUNCTION } from './safe-css.js';
 import { LyraResourceLimitError } from './resource-loader.js';

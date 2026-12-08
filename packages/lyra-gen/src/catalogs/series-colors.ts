@@ -78,13 +78,17 @@ export function trackerProperties(props: Readonly<Record<string, JsonValue>>): R
   return { ...props, categories: categories.map(category => {
     if (!isObject(category)) return category;
     const { variant, ...rest } = category;
-    return { ...rest, color: variant !== undefined ? variantColor(variant as SeriesVariant) : rest['color'] ?? variantColor('neutral') };
+    return { ...rest, color: variant !== undefined ? variantColor(variant as SeriesVariant) : rest['color'] === LEGACY_NEUTRAL_QUIET ? NEUTRAL_QUIET : rest['color'] ?? variantColor('neutral') };
   }) };
 }
 
+/** The deprecated alias accepts a quiet neutral token the theme never defined; it paints the quiet neutral fill. */
+const LEGACY_NEUTRAL_QUIET = 'var(--lr-color-neutral-quiet)';
+const NEUTRAL_QUIET = 'var(--lr-color-neutral-fill-quiet)';
+
 const usesTrackerVariant = (props: Readonly<Record<string, JsonValue>> | undefined): boolean => {
   const categories = props?.['categories'];
-  return Array.isArray(categories) && categories.some(category => !isObject(category) || category['color'] === undefined);
+  return Array.isArray(categories) && categories.some(category => !isObject(category) || category['color'] === undefined || category['color'] === LEGACY_NEUTRAL_QUIET);
 };
 
 /**

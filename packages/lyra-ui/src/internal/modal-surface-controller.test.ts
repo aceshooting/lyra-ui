@@ -1,4 +1,4 @@
-import { expect, fixture, html as fixtureHtml } from '@open-wc/testing';
+import { expect, fixture, html as fixtureHtml, waitUntil } from '@open-wc/testing';
 import { LitElement, html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ModalSurfaceController } from './modal-surface-controller.js';
@@ -177,4 +177,45 @@ it('restores the host popover declaration when modal presentation closes', async
     expect(presented(host)).to.equal(false);
     expect(host.getAttribute('popover')).to.equal(baseline);
   }
+});
+
+class AutofocusVetoHost extends ModalHost {
+  override activate(): void {
+    this.activations += 1;
+    this.overlay = activateOverlay({
+      host: this,
+      panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
+      onEscape: () => { this.open = false; },
+      beforeInitialFocus: () => false,
+      suspendWhenUnrendered: true,
+    });
+  }
+
+  protected override updated(): void {
+    if (this.open) this.surface.show();
+  }
+
+  protected override render() {
+    return this.open ? html`<div part="panel"><slot></slot></div>` : html``;
+  }
+}
+customElements.define('h3c-autofocus-veto-host', AutofocusVetoHost);
+
+describe('ModalSurfaceController host presentation', () => {
+  it('promotes the host without letting the popover focusing steps take an autofocus target', async () => {
+    const host = await fixture<AutofocusVetoHost>(fixtureHtml`<h3c-autofocus-veto-host><button>Auto</button></h3c-autofocus-veto-host>`);
+    const button = host.querySelector('button')!;
+    // Set after insertion so document autofocus processing never considers it.
+    button.autofocus = true;
+    try {
+      host.open = true;
+      await host.updateComplete;
+      await waitUntil(() => presented(host), 'the host is promoted once its panel renders');
+      expect(document.activeElement === button, 'focus is left to the owner').to.equal(false);
+      expect(host.style.getPropertyValue('visibility')).to.equal('');
+    } finally {
+      host.open = false;
+      await host.updateComplete;
+    }
+  });
 });

@@ -3,7 +3,7 @@ import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { templateContent } from 'lit/directives/template-content.js';
@@ -12,8 +12,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates, type LyraAnchorTargetEventMap } from '../../../internal/anchor-target-base.js';
 import type { LyraAnchor, LyraAnchorKind, LyraHighlight } from '../../../internal/document-anchors.js';
-import { isResourceLimitError, LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, LyraResourceLimitError, LyraUserFacingError } from '../../../internal/resource-loader.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -244,6 +244,46 @@ function joinText(text: unknown): string {
     : '';
 }
 
+/** A traceback as lines; a single string (accepted by validation) is one line, not characters. */
+function tracebackLines(traceback: unknown): readonly string[] {
+  if (typeof traceback === 'string') return [traceback];
+  return Array.isArray(traceback) ? traceback as readonly string[] : [];
+}
+
+/** Whether a MIME payload is non-empty text, without joining its chunks. */
+function hasMimeText(data: Readonly<Record<string, unknown>>, mime: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(data, mime)) return false;
+  const value = data[mime];
+  if (typeof value === 'string') return value !== '';
+  return Array.isArray(value) && isDenseArray(value) && value.every((item) => typeof item === 'string')
+    && value.some((item) => item !== '');
+}
+
+/** The joined text of a text-bearing MIME payload, or '' when it is absent or not text. */
+function mimeText(data: Readonly<Record<string, unknown>>, mime: string): string {
+  return Object.prototype.hasOwnProperty.call(data, mime) ? joinText(data[mime]) : '';
+}
+
+/** Keys and primitive values of a validated JSON output, the text `lr-json-viewer` shows. */
+function* jsonSearchParts(value: unknown): Generator<string> {
+  const pending: unknown[] = [value];
+  while (pending.length) {
+    const current = pending.pop();
+    if (current === null || typeof current !== 'object') {
+      yield String(current);
+      yield ' ';
+      continue;
+    }
+    if (Array.isArray(current)) {
+      for (let index = current.length - 1; index >= 0; index--) pending.push(current[index]);
+      continue;
+    }
+    const entries = Object.entries(current as Record<string, unknown>);
+    // A key is a string, so it pops (and is searched) just ahead of its own value.
+    for (let index = entries.length - 1; index >= 0; index--) pending.push(entries[index]![1], entries[index]![0]);
+  }
+}
+
 function* notebookSearchTextParts(text: unknown): Generator<string> {
   if (typeof text === 'string') {
     yield text;
@@ -331,7 +371,7 @@ function* notebookOutputSearchParts(outputs: readonly NotebookOutput[]): Generat
       const parser = createAnsiParser();
       const parts = output.output_type === 'stream'
         ? notebookSearchTextParts(output.text)
-        : [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...(output.traceback ?? [])];
+        : [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...tracebackLines(output.traceback)];
       let first = true;
       for (const part of parts) {
         if (!first && output.output_type === 'error') yield '\n';
@@ -348,10 +388,15 @@ function* notebookOutputSearchParts(outputs: readonly NotebookOutput[]): Generat
       yield* notebookSearchTextParts(data['text/plain']);
       yield ' ';
     }
-    if (data && !data['image/png'] && !data['image/jpeg']) {
-      if (data['image/svg+xml']) yield visibleMarkupText(joinText(data['image/svg+xml']));
-      else if (data['text/html']) yield visibleMarkupText(joinText(data['text/html']));
-      else if (data['application/json']) yield* notebookSearchTextParts(data['application/json']);
+    if (data && !mimeText(data, 'image/png') && !mimeText(data, 'image/jpeg')) {
+      const svg = mimeText(data, 'image/svg+xml');
+      const markup = svg || mimeText(data, 'text/html');
+      if (markup) yield visibleMarkupText(markup);
+      else if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
+        const json = data['application/json'];
+        if (typeof json === 'string') yield json;
+        else yield* jsonSearchParts(json);
+      }
     }
     yield ' ';
   }
@@ -577,7 +622,9 @@ class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
  * @csspart error - The error region.
  * @csspart spinner - Visible ordinary loading content with a motion-safe progress indicator.
  * @cssprop [--lr-notebook-viewer-max-height=none] - Maximum block size of the scrollable body
- *   before it scrolls internally. Also settable via the `max-height` property.
+ *   before it scrolls internally. Also settable via the `max-height` property. Unset, the cell
+ *   list still scrolls internally past `--lr-virtual-list-height` (`24rem` by default); an explicit
+ *   `none` removes that cap.
  * @cssprop [--lr-notebook-viewer-active-bg=var(--lr-color-brand-quiet)] - Background of the
  *   `[part="cell"]` currently targeted by an anchor or the active search match.
  * @cssprop [--lr-notebook-viewer-highlight-accent-bg=var(--lr-color-brand-quiet)] -
@@ -667,6 +714,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     this._notebook = next;
     this.requestUpdate('notebook', old);
     if (next === undefined) {
+      // A navigation started against the previous document must never land in the next one.
+      this.cancelPendingAnchor();
       this.beginSourceTransition(this.src ? 'loading' : 'idle');
       if (this.isConnected) this.scheduleSourceLoad();
     } else {
@@ -688,8 +737,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     // Deliberate no-op; see getter doc comment above.
   }
 
-  /** Display name used as the viewer's accessible label, and matched against a `fragment` anchor's
-   *  cell id. */
+  /** Display name used as the viewer's accessible label. */
   @property() name = '';
 
   /** A plain-text output longer than this many lines renders collapsed behind a toggle. `0`
@@ -714,7 +762,13 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   private searchMatchCountExact = true;
   @state() private activeSearchIndex = -1;
   @query(tag('virtual-list')) private virtualListEl?: LyraVirtualList;
-  private readonly cellKey = (item: unknown, index: number): string | number => (item as NotebookCell).id ?? index;
+  /** Ids that name exactly one cell. A repeated or empty id keys its rows by index instead, so
+   *  every row key (and the active-row id derived from it) stays unique. */
+  private uniqueCellIds: ReadonlySet<string> = new Set();
+  private readonly cellKey = (item: unknown, index: number): string | number => {
+    const id = (item as NotebookCell).id;
+    return id !== undefined && this.uniqueCellIds.has(id) ? id : index;
+  };
   /** Cell index -> the highest-priority `highlights` entry resolved against it, recomputed by
    *  `repaintHighlights()` (called from `willUpdate()`, ahead of the render pass that same property
    *  change already triggers -- a plain field, not `@state()`, is enough since nothing else needs to
@@ -725,10 +779,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.loadState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -791,6 +843,9 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing a fetched document retires navigation aimed at it. This runs before the inherited
+    // hook applies a declarative anchor assigned in the same update, which must survive.
+    if (changed.has('src') && changed.get('src') && this._notebook === undefined) this.cancelPendingAnchor();
     super.willUpdate(changed);
     if (changed.has('src') && this._notebook === undefined) {
       this.beginSourceTransition(this.src ? 'loading' : 'idle');
@@ -842,10 +897,18 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   private parseInline(): void {
     if (this._notebook === undefined) return;
+    this.cancelPendingAnchor();
     this.transport.cancel();
     const generation = this.transport.generation;
     this.resetParsedState();
     this.loadState = { kind: 'idle' };
+    if (typeof this._notebook === 'string' && this._notebook.length > DEFAULT_MAX_RESOURCE_BYTES) {
+      // The same ceiling a fetched notebook gets, before any parse allocates for it.
+      const error = new LyraResourceLimitError();
+      this.loadState = { kind: 'error', message: () => this.localize('documentPreviewResourceTooLarge') };
+      this.emit('lr-render-error', { error });
+      return;
+    }
     try {
       const raw = typeof this._notebook === 'string' ? JSON.parse(this._notebook) : this._notebook;
       this.setDoc(raw, generation);
@@ -920,6 +983,15 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return;
     }
     this.resetParsedState();
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const cell of raw.cells) {
+      if (!cell.id) continue;
+      if (seen.has(cell.id)) repeated.add(cell.id);
+      seen.add(cell.id);
+    }
+    for (const id of repeated) seen.delete(id);
+    this.uniqueCellIds = seen;
     this.loadState = { kind: 'loaded', doc: raw };
     const language = raw.metadata?.language_info?.name ?? raw.metadata?.kernelspec?.language ?? '';
     this.emit('lr-load', { cellCount: raw.cells.length, language });
@@ -1025,7 +1097,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       this.searchMatches = matches;
     }
     this.activeSearchIndex = this.searchMatches.length ? 0 : -1;
+    const generation = ++this.searchGeneration;
     await this.activateSearchMatch();
+    // A newer search, a cleared search or a replaced document owns the outcome now.
+    if (generation !== this.searchGeneration) return this.searchMatches.length;
     this.emitSearchChange();
     return this.searchMatches.length;
   }
@@ -1037,9 +1112,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   async searchNext(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
     this.activeSearchIndex = (this.activeSearchIndex + 1) % this.searchMatches.length;
-    await this.activateSearchMatch();
-    this.emitSearchChange();
-    return true;
+    return this.settleSearchMove();
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
@@ -1047,9 +1120,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   async searchPrevious(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
     this.activeSearchIndex = (this.activeSearchIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
-    await this.activateSearchMatch();
-    this.emitSearchChange();
-    return true;
+    return this.settleSearchMove();
   }
 
   /** Clears the query, matches, and active index, and resets `lr-search-change` to a
@@ -1060,15 +1131,27 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   private clearSearchState(): void {
+    this.searchGeneration++;
     this.searchQuery = '';
     this.searchMatches = [];
     this.searchMatchCountExact = true;
     this.activeSearchIndex = -1;
   }
 
-  private async activateSearchMatch(): Promise<void> {
+  private searchGeneration = 0;
+
+  /** Navigates to the active match; `false` once superseded or when the cell could not be shown. */
+  private async settleSearchMove(): Promise<boolean> {
+    const generation = ++this.searchGeneration;
+    const moved = await this.activateSearchMatch();
+    if (generation !== this.searchGeneration) return false;
+    this.emitSearchChange();
+    return moved;
+  }
+
+  private async activateSearchMatch(): Promise<boolean> {
     const index = this.searchMatches[this.activeSearchIndex];
-    if (index !== undefined) await this.activateCell(index, 'auto');
+    return index !== undefined && this.activateCell(index, 'auto');
   }
 
   private emitSearchChange(): void {
@@ -1092,15 +1175,18 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   private segmentStyle(s: AnsiStyles): Record<string, string> {
-    const fg = sanitizeCssColor(s.fg) ?? 'var(--lr-color-text)';
-    const bg = sanitizeCssColor(s.bg) ?? 'transparent';
+    const fg = sanitizeCssColor(s.fg);
+    const bg = sanitizeCssColor(s.bg);
     return {
       'font-weight': s.bold ? 'bold' : 'normal',
       opacity: s.dim ? '0.7' : '1',
       'font-style': s.italic ? 'italic' : 'normal',
       'text-decoration': s.underline ? 'underline' : 'none',
-      color: s.inverse ? bg : fg,
-      'background-color': s.inverse ? fg : bg,
+      // Unstyled text inherits the output's tone (danger for stderr and tracebacks). Inverse
+      // without an explicit background paints on the text token in the surface colour, never
+      // transparent text.
+      color: s.inverse ? bg ?? 'var(--lr-color-surface)' : fg ?? 'inherit',
+      'background-color': s.inverse ? fg ?? 'var(--lr-color-text)' : bg ?? 'transparent',
     };
   }
 
@@ -1132,7 +1218,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return this.renderTextOutput(key, joinText(output.text), output.name === 'stderr' ? 'danger' : undefined);
     }
     if (output.output_type === 'error') {
-      const text = [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...(output.traceback ?? [])].join('\n');
+      const text = [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...tracebackLines(output.traceback)].join('\n');
       // The localized label sits in its own block element rather than being
       // string-joined onto the traceback, so the label's position relative to
       // the data never depends on the sentence order of any one language.
@@ -1146,13 +1232,17 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       this.localize('notebookViewerCodeCell', undefined, {
         index: getNumberFormat(this.effectiveLocale).format(cellIndex + 1),
       });
-    if (data['image/png']) {
-      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/png;base64,${joinText(data['image/png'])}" alt=${mediaName} /></div>`;
+    // MIME payloads are chosen by their own non-empty text, so a wrong-typed or empty payload
+    // falls through to the next representation instead of rendering a broken one.
+    const png = mimeText(data, 'image/png');
+    if (png) {
+      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/png;base64,${png}" alt=${mediaName} /></div>`;
     }
-    if (data['image/jpeg']) {
-      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/jpeg;base64,${joinText(data['image/jpeg'])}" alt=${mediaName} /></div>`;
+    const jpeg = mimeText(data, 'image/jpeg');
+    if (jpeg) {
+      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/jpeg;base64,${jpeg}" alt=${mediaName} /></div>`;
     }
-    if (data['image/svg+xml']) {
+    if (hasMimeText(data, 'image/svg+xml')) {
       // Name the sanitized image while keeping loading and fallback text readable.
       const svg = this.renderSanitized(output, data['image/svg+xml'], 'svg', key, joinText(data['text/plain']));
       const named = this.sanitizedOutputCache.get(output)?.content.hasChildNodes();
@@ -1160,10 +1250,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         ? html`<div part="output" data-output-type=${output.output_type} role="img" aria-label=${mediaName}>${svg}</div>`
         : html`<div part="output" data-output-type=${output.output_type}>${svg}</div>`;
     }
-    if (data['text/html']) {
+    if (hasMimeText(data, 'text/html')) {
       return html`<div part="output" data-output-type=${output.output_type}>${this.renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
     }
-    if (data['application/json']) {
+    if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
       const parsed = typeof data['application/json'] === 'string' ? this.parsedJsonOutput(output, data['application/json']) : data['application/json'];
       return html`<div part="output" data-output-type=${output.output_type}><lr-json-viewer
         .data=${parsed}
@@ -1174,7 +1264,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         @lr-search-change=${this.stopOwnedEvent}
       ></lr-json-viewer></div>`;
     }
-    if (data['text/plain']) return this.renderTextOutput(key, joinText(data['text/plain']));
+    const plain = mimeText(data, 'text/plain');
+    if (plain) return this.renderTextOutput(key, plain);
     return html`<div part="output" data-output-type=${output.output_type}>${this.localize('notebookViewerUnrenderedOutput')}</div>`;
   }
 
@@ -1297,6 +1388,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
               @lr-link-activate=${this.stopOwnedEvent}
               @lr-copy=${this.stopOwnedEvent}
               @lr-copy-error=${this.stopOwnedEvent}
+              @lr-error=${this.stopOwnedEvent}
               @lr-content-settled=${this.stopOwnedEvent}
               @lr-highlight-activate=${this.stopOwnedEvent}
               @lr-text-select=${this.stopOwnedEvent}
@@ -1351,7 +1443,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
             .items=${this.loadState.doc.cells}
             .renderItem=${(cell: unknown, index: number) => this.renderCell(cell, index)}
             .keyFunction=${this.cellKey}
-            .activeItemId=${this.activeCellIndex === null ? '' : this.loadState.doc.cells[this.activeCellIndex]?.id ?? this.activeCellIndex}
+            .activeItemId=${this.activeCellIndex === null ? '' : this.cellKey(this.loadState.doc.cells[this.activeCellIndex], this.activeCellIndex)}
             @lr-visible-range-change=${this.onNotebookVisibleRange}
             @lr-virtual-scroll=${this.stopOwnedEvent}
           ></lr-virtual-list>`

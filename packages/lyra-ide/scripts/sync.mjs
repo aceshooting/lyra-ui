@@ -1,8 +1,9 @@
 // Copies the editor data lyra-ui generates (`pnpm generate-editor-data`, `pnpm manifest`) into this
 // package so the published tarball carries exactly what the same commit's lyra-ui build produced.
-import { copyFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 export const IDE_DATA_FILES = Object.freeze([
   'custom-elements.json',
@@ -29,7 +30,9 @@ const MIN_SHARED_DESCRIPTION = 40;
 export function omitSharedAttributeDescriptions(manifest) {
   for (const module of manifest.modules ?? []) {
     for (const declaration of module.declarations ?? []) {
-      const members = new Map((declaration.members ?? []).map((member) => [member.name, member]));
+      // An attribute is backed by an instance field; a static member or method may share its name.
+      const fields = (declaration.members ?? []).filter((member) => (member.kind ?? 'field') === 'field' && !member.static);
+      const members = new Map(fields.map((member) => [member.name, member]));
       for (const attribute of declaration.attributes ?? []) {
         const text = attribute.description;
         if (typeof text === 'string' && text.length >= MIN_SHARED_DESCRIPTION && members.get(attribute.fieldName)?.description === text) {
@@ -39,6 +42,26 @@ export function omitSharedAttributeDescriptions(manifest) {
     }
   }
   return manifest;
+}
+
+/**
+ * A companion module moved under `<name>/`, with every reference to one of that companion's own
+ * modules (exports, superclasses, mixins, inheritance) moved with it. References into another
+ * package name it through `package` and stay as written.
+ */
+function prefixCompanionModule(module, name, ownPaths) {
+  const normalize = (path) => path.replace(/^\/+/u, '');
+  const visit = (value) => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (value === null || typeof value !== 'object') return value;
+    const copy = {};
+    for (const [key, entry] of Object.entries(value)) copy[key] = visit(entry);
+    if (typeof copy.module === 'string' && copy.package === undefined && ownPaths.has(normalize(copy.module))) {
+      copy.module = `${name}/${normalize(copy.module)}`;
+    }
+    return copy;
+  };
+  return { ...visit(module), path: `${name}/${module.path}` };
 }
 
 export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
@@ -58,18 +81,23 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   if (webTypes.version !== version) {
     throw new Error(`web-types.json describes lyra-ui ${webTypes.version}, but this package is ${version}; regenerate the editor data.`);
   }
-  for (const file of IDE_DATA_FILES) copyFileSync(join(from, file), join(to, file));
+  // Every input is parsed before anything is written, so a malformed manifest leaves the package as it was.
   // The published manifest also lists the companion elements; their module paths carry the package
   // directory so no two modules collide.
   const merged = JSON.parse(readFileSync(join(from, 'custom-elements.json'), 'utf8'));
+  const companions = companionFiles.map((file) => JSON.parse(readFileSync(file, 'utf8')));
   IDE_COMPANION_PACKAGES.forEach((name, index) => {
-    const companion = JSON.parse(readFileSync(companionFiles[index], 'utf8'));
-    for (const module of companion.modules ?? []) merged.modules.push({ ...module, path: `${name}/${module.path}` });
+    const modules = companions[index].modules ?? [];
+    const ownPaths = new Set(modules.map((module) => module.path));
+    for (const module of modules) merged.modules.push(prefixCompanionModule(module, name, ownPaths));
   });
+  for (const file of IDE_DATA_FILES) {
+    if (file !== 'custom-elements.json') copyFileSync(join(from, file), join(to, file));
+  }
   writeFileSync(join(to, 'custom-elements.json'), `${JSON.stringify(omitSharedAttributeDescriptions(merged))}\n`);
   return IDE_DATA_FILES.length;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (isMainModule(import.meta.url)) {
   console.log(`Editor data copied from lyra-ui: ${syncIdeData()} files.`);
 }

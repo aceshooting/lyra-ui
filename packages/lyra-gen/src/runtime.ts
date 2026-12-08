@@ -1,4 +1,5 @@
 import { failure } from './json-bytes.js';
+import { jsonEqual } from './json-admission.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
 import { readPointer } from './references.js';
@@ -307,15 +308,8 @@ export interface LyraGenViewChanges {
   /** Ids present only in the previous view. */
   readonly removed: readonly string[];
 }
-const sameJson = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
-  const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
-};
 const OWN_MEMBERS = ['type', 'props', 'text', 'slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'] as const;
-const sameOwnMembers = (left: LyraGenNode, right: LyraGenNode): boolean => OWN_MEMBERS.every(key => sameJson(left[key], right[key]));
+const sameOwnMembers = (left: LyraGenNode, right: LyraGenNode): boolean => OWN_MEMBERS.every(key => jsonEqual(left[key], right[key]));
 const flatten = (root: LyraGenNode): LyraGenNode[] => {
   const nodes: LyraGenNode[] = [];
   const pending = [root];
@@ -405,7 +399,7 @@ export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: Lyra
     const edited = dirtySet.has(pointer);
     const oldDefault = previousNodes.get(owner.nodeId)?.props?.[owner.property];
     const newDefault = nextNodes.get(owner.nodeId)?.props?.[owner.property];
-    if (retained.ok && (edited || JSON.stringify(oldDefault) === JSON.stringify(newDefault))) {
+    if (retained.ok && (edited || jsonEqual(oldDefault, newDefault))) {
       writes.push([pointer, retained.value]);
       if (edited) dirty.push(pointer);
     }
@@ -430,7 +424,7 @@ export function restoreSnapshot(input: unknown, catalog: LyraGenCatalog, options
   if (!view.ok) return view;
   if (!object(value['state']) || Object.keys(value['state']).some(key => !['surfaceId', 'revision', 'values', 'dirty', 'owners'].includes(key)) || value['state']['surfaceId'] !== view.value.surfaceId || value['state']['revision'] !== view.value.revision || !Array.isArray(value['state']['dirty']) || !object(value['state']['owners'])) return failure('snapshot.state', 'Snapshot state does not match its view.');
   const state = createSurfaceState(view.value, value['state']['values'] ?? {});
-  if (JSON.stringify(state.owners) !== JSON.stringify(value['state']['owners']) || JSON.stringify(state.values) !== JSON.stringify(value['state']['values']) || value['state']['dirty'].some(pointer => typeof pointer !== 'string' || !Object.hasOwn(state.owners, pointer))) return failure('state.unauthorized', 'Snapshot contains undeclared state or binding ownership.');
+  if (!jsonEqual(state.owners, value['state']['owners']) || !jsonEqual(state.values, value['state']['values']) || value['state']['dirty'].some(pointer => typeof pointer !== 'string' || !Object.hasOwn(state.owners, pointer))) return failure('state.unauthorized', 'Snapshot contains undeclared state or binding ownership.');
   for (const [pointer, owner] of Object.entries(state.owners)) {
     const supplied = readPointer(state.values, pointer);
     if (!supplied.ok) continue;

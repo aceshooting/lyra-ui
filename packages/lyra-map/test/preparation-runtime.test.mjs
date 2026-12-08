@@ -331,3 +331,15 @@ test('cancellation during actor readiness settlement prevents worker preparation
     return { workers };
   });
 });
+
+test('a frozen preparation failure is wrapped with its marker instead of a tagging TypeError', async () => {
+  await both(async generated => {
+    const failure = Object.freeze(new Error('frozen')), h = harness(generated, { failure });
+    let observed;
+    try { await h.operations.prepareMapFeatures(h.map, input()); } catch (error) { observed = error; }
+    assert.equal(observed.cause, failure); assert.equal(observed.message, 'frozen');
+    assert.equal(observed.modularPreparationFailure, true);
+    assert.equal(h.style._modularFeaturePreparations.size, 0);
+    return h.trace;
+  });
+});

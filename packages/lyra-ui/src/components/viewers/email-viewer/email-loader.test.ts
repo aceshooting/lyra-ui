@@ -69,3 +69,10 @@ describe('email loader', () => {
     await pending;
   });
 });
+
+it('does not cache peers from a load that started before the cache was cleared', async () => {
+  const pending = loadEmailDeps();
+  clearEmailDepsCache();
+  await pending;
+  expect(getEmailDepsIfLoaded()).to.equal(undefined);
+});

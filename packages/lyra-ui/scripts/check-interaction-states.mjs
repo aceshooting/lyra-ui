@@ -839,8 +839,6 @@ const PRE_TOKEN_TRANSITION_GAPS = new Set([
   'src/components/forms/select/select.styles.ts:trigger',
   'src/components/forms/select/select.styles.ts:option',
   'src/components/utility/mention-popover/mention-popover.styles.ts:option',
-  'src/components/viewers/xml-viewer/xml-viewer.styles.ts:toggle',
-  'src/components/viewers/xml-viewer/xml-viewer.styles.ts:copy-button',
 
   // Second block, same class of defect, found only once rule 3 learned to read a transition's
   // VALUE and stopped counting an ancestor's transition or a `:host` one. Each of these carries a

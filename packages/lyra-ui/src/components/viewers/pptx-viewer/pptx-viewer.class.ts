@@ -41,7 +41,8 @@ import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { renderViewerPagerButton, viewerPagerStyles } from '../viewer-pager.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -186,13 +187,15 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
    * `lr-search-change.detail.matchCountExact=false` identifies a ceiling-truncated lower bound.
    */
   override async search(query: string): Promise<number> {
+    // `lang` can change without a Lit property update; validate against a fresh effective locale.
+    invalidateLyraLocaleCache(this);
     const generation = ++this.pptxSearchGeneration;
     const viewer = this.viewer;
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     this.pptxSearchQuery = query;
     this.lastSearchLocale = this.effectiveLocale;
     this.disposeSearchHighlight();
-    viewer?.clearSearchHighlights();
+    this.clearPeerSearchHighlights(viewer);
     if (!boundedQuery.accepted) {
       this.pptxSearchMatches = [];
       this.pptxSearchMatchCountExact = false;
@@ -261,11 +264,22 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.pptxSearchMatchCountExact = true;
     this.pptxSearchActiveIndex = -1;
     this.disposeSearchHighlight();
-    this.viewer?.clearSearchHighlights();
+    this.clearPeerSearchHighlights(this.viewer);
     this.emitPptxSearchChange();
   }
 
+  /** Clears renderer highlights; a throwing peer is reported, never allowed to abort the search. */
+  private clearPeerSearchHighlights(viewer: PptxViewerAdapter | undefined): void {
+    try {
+      viewer?.clearSearchHighlights();
+    } catch (cause) {
+      if (viewer === this.viewer) this.reportPeerDiagnostic('pptx-search-error', cause);
+    }
+  }
+
   @state() private phase: PptxPhase = 'idle';
+  /** The renderer is opening into the mounted container; still busy, spinner shown. */
+  @state() private opening = false;
   private readonly renderErrorMessage = () => this.localize('pptxViewerRenderError');
   @state() private errorMessage = this.renderErrorMessage;
   @state() private slideCount = 0;
@@ -291,6 +305,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         this.reportLoadError(error, viewerFailureMessage(error, this.localize.bind(this)), token);
       }
     },
+    // A pending renderer open owns the mounted container, so a same-task move keeps it too.
     retainAcrossMove: () => this.phase !== 'loading',
   });
   private readonly announcements = new ViewerAnnouncementController(this);
@@ -318,7 +333,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   protected override textContentRoot(): Element | null {
-    return this.renderRoot.querySelector('[part="container"]') ?? this.renderRoot.querySelector('[part="base"]');
+    // Only renderer output is document text; the header, notice, spinner and error are chrome.
+    return this.phase === 'mounted' && !this.opening ? this.renderRoot.querySelector('[part="container"]') : null;
   }
 
   /** Deck-wide `text-quote`, one-based `page`, and `fragment` ids in the mounted output. */
@@ -339,6 +355,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         await this.goToSlide(slideIndex);
         if (viewer !== this.viewer || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
+        if (!this.isConnected || viewer !== this.viewer) return false;
       }
     }
     return this.applyMountedAnchor(anchor);
@@ -407,7 +424,6 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.keepPagerFocus();
-    this.syncScrollRegion();
     this.announcements.transition(
       'load',
       this.phase,
@@ -418,11 +434,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       this.pendingSearchResetEvent = false;
       this.emitPptxSearchChange();
     }
+    // Only a committed slide is a page change: a requested page that is still navigating (or
+    // whose navigation fails) is announced by commitSlide() once it lands, or never.
     if (
       changed.has('page')
       && this.phase === 'mounted'
       && changed.get('page') !== undefined
       && changed.get('page') !== this.page
+      && this.page - 1 === this.currentSlideIndex
     ) this.emit('lr-page-change', { page: this.page, pageCount: this.slideCount });
     if (changed.has('page') && this.viewer && this.page - 1 !== this.currentSlideIndex) {
       const page = this.page;
@@ -443,6 +462,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing a deck retires navigation aimed at it. This runs before the inherited hook applies
+    // a declarative anchor assigned in the same update, which must survive.
+    if (changed.has('src') && changed.get('src')) this.cancelPendingAnchor();
     super.willUpdate(changed);
     const active = shadowFocusTarget(this);
     this.focusedPagerPart = active?.localName === 'button' && !(active as HTMLButtonElement).disabled
@@ -458,23 +480,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedPresentation());
-  private scrollRegion?: { el: HTMLElement; name: string; dispose: () => void };
-
-  private syncScrollRegion(): void {
-    const el = this.containerEl;
-    if (!el) return;
-    // The outer region carries the viewer name; the scroll body gets its own name.
-    const name = this.localize('scrollerLabel');
-    const current = this.scrollRegion;
-    if (current?.el === el && current.name === name) return;
-    current?.dispose();
-    this.scrollRegion = { el, name, dispose: makeScrollRegionFocusable(el, name) };
-  }
+  // The outer region carries the viewer name; the scroll body gets its own name.
+  private readonly scrollRegions = trackScrollRegions(this, () => [
+    this.containerEl ? { el: this.containerEl, name: this.localize('scrollerLabel') } : null,
+  ]);
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.announcements.connect();
-    if (this.hasUpdated) this.syncScrollRegion();
     const moved = this.detached.cancel();
     // After a genuine disconnect updated()'s `src` gate won't fire again, so re-arm the mount.
     if (this.hasUpdated && this.src && (!moved || this.phase === 'loading')) this.scheduleAfterUpdate(() => { void this.mount(); });
@@ -482,8 +495,6 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.scrollRegion?.dispose();
-    this.scrollRegion = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -498,6 +509,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // live-looking prev/next buttons that silently no-op every click,
     // instead of an empty/idle state.
     this.phase = 'idle';
+    this.opening = false;
     this.slideCount = 0;
     this.currentSlideIndex = 0;
     this.page = 1;
@@ -539,7 +551,12 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       this.emit('lr-render-error', { error });
       return;
     }
-    if (viewer === this.viewer && viewer.currentSlideIndex !== this.currentSlideIndex) {
+    if (
+      this.isConnected
+      && generation === this.generation
+      && viewer === this.viewer
+      && viewer.currentSlideIndex !== this.currentSlideIndex
+    ) {
       this.commitSlide(viewer.currentSlideIndex);
     }
   }
@@ -578,17 +595,18 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       restorePreviousChildren();
       return false;
     }
+    const release = (): false => {
+      try { handle!.dispose(); } catch { /* The retired preview must not block restoring the target. */ }
+      restorePreviousChildren();
+      return false;
+    };
     try {
       await handle.ready;
     } catch {
-      handle.dispose();
-      restorePreviousChildren();
-      return false;
+      return release();
     }
-    if (generation !== this.generation || viewer !== this.viewer || !container.isConnected) {
-      handle.dispose();
-      restorePreviousChildren();
-      return false;
+    if (generation !== this.generation || viewer !== this.viewer || !this.isConnected || !container.isConnected) {
+      return release();
     }
     for (const child of previousChildren) {
       if (child.parentNode === container) child.remove();
@@ -603,10 +621,13 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   private commitSlide(index: number): void {
     if (!this.isValidSlideIndex(index)) return;
     const changed = index !== this.currentSlideIndex;
+    // A requested `page` already equals the target, so updated() sees no page change to announce.
+    const requested = changed && this.page === index + 1;
     this.currentSlideIndex = index;
     this.page = index + 1;
     this.publishPageViewerSnapshot('ready', this.slideCount);
     if (!changed) return;
+    if (requested && this.phase === 'mounted') this.emit('lr-page-change', { page: this.page, pageCount: this.slideCount });
     this.emit('lr-slide-change', { index, count: this.slideCount });
     if (!this.isConnected || !this.currentViewer() || this.page !== index + 1 || this.currentSlideIndex !== index) return;
     // The visible "Slide X of Y" text is not live; speak each accepted transition like pdf-viewer's page.
@@ -706,10 +727,12 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     const match = this.pptxSearchMatches[index];
     if (!match) return;
     this.disposeSearchHighlight();
-    viewer.clearSearchHighlights();
     try {
+      viewer.clearSearchHighlights();
       await viewer.goToSlide(match.slideIndex);
       if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return;
+      // A peer that navigates without a slidechange still moves the viewer's own slide state.
+      if (viewer.currentSlideIndex !== this.currentSlideIndex) this.commitSlide(viewer.currentSlideIndex);
       const highlight = await viewer.highlightSearchResult(match, { scrollIntoView: false });
       if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) {
         highlight?.dispose();
@@ -768,6 +791,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   private async mount(): Promise<void> {
     const src = this.src;
     this.loadSrc = src;
+    this.opening = false;
     this.teardown();
     this.pageViewerState.advance();
     this.slideCount = 0;
@@ -807,19 +831,26 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     if (this.isLoadStale(token)) return;
     await assertPptxArchiveWithinLimits(buffer, { signal: token.signal });
     if (this.isLoadStale(token)) return;
+    // The renderer needs a laid-out container, so mount it now but stay busy until open settles.
     this.phase = 'mounted';
+    this.opening = true;
     await this.updateComplete;
-    if (this.isLoadStale(token) || !this.containerEl) return;
+    if (this.isLoadStale(token) || !this.containerEl) { this.opening = false; return; }
     try {
       const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {
         externalMedia: 'block',
         zipLimits: module.RECOMMENDED_ZIP_LIMITS,
         listOptions: { windowed: true },
       });
-      if (this.isLoadStale(token)) { openedViewer.destroy(); return; }
+      const destroyOpened = (): void => {
+        const destroy = (openedViewer as { destroy?: unknown } | null | undefined)?.destroy;
+        if (typeof destroy !== 'function') return;
+        try { destroy.call(openedViewer); } catch { /* Retiring a malformed or superseded peer must not mask the outcome. */ }
+      };
+      if (this.isLoadStale(token)) { destroyOpened(); return; }
       const viewer = adaptPptxViewer(openedViewer);
       if (!viewer) {
-        openedViewer.destroy();
+        destroyOpened();
         throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
       }
       this.viewer = viewer;
@@ -829,10 +860,15 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         this.currentSlideIndex = viewer.currentSlideIndex;
         this.page = viewer.currentSlideIndex + 1;
       }
+      this.opening = false;
+      // Renderer-mounted slides can overflow without any host update; re-measure the scroller.
+      this.scrollRegions.sync();
       this.publishPageViewerSnapshot('ready', viewer.slideCount);
       if (!this.isLoadStale(token)) this.emit('lr-load', { slideCount: viewer.slideCount });
     } catch (error) {
       if (!this.isLoadStale(token)) this.reportLoadError(error, this.renderErrorMessage, token);
+    } finally {
+      if (!this.isLoadStale(token)) this.opening = false;
     }
   }
 
@@ -840,8 +876,10 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     if (this.phase === 'loading') return renderViewerLoading(this.localize('loading'));
     if (this.phase === 'error') return html`<div part="error">${this.errorMessage()}</div>`;
     if (this.phase !== 'mounted') return nothing;
+    // One template for both states, so the container the renderer opened into is kept.
     return html`
-      <div part="nav" ?hidden=${this.slideCount <= 1}>
+      ${this.opening ? renderViewerLoading(this.localize('loading')) : nothing}
+      <div part="nav" ?hidden=${this.opening || this.slideCount <= 1}>
         ${renderViewerPagerButton('previous', this.localize('pptxViewerPreviousSlide'), this.currentSlideIndex <= 0, () => void this.goToSlide(this.currentSlideIndex - 1))}
         <span part="slide-count">${this.localize('pptxViewerSlideOf', undefined, {
           current: getNumberFormat(this.effectiveLocale).format(this.currentSlideIndex + 1),
@@ -867,7 +905,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         part="base"
         role=${viewerSemanticRole(this, 'region') ?? nothing}
         aria-label=${ariaLabel ?? nothing}
-        aria-busy=${this.phase === 'loading' ? 'true' : 'false'}
+        aria-busy=${this.phase === 'loading' || this.opening ? 'true' : 'false'}
         style=${styleMap(maxHeight ? { '--lr-pptx-viewer-max-height': maxHeight } : {})}
       >
         <div part="header" ?hidden=${!this.name}><span part="name">${this.name}</span></div>

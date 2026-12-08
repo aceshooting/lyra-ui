@@ -70,3 +70,19 @@ describe('createPreviewDisclosure', () => {
     expect(el.popoverOpen).to.equal(false);
   });
 });
+
+describe('createPreviewDisclosure Escape routing', () => {
+  it('leaves a modified or already-handled Escape to the application', async () => {
+    const el = await fixture<PreviewHost>(fixtureHtml`<h3c-preview-host></h3c-preview-host>`);
+    el.preview.pointerEnter();
+    await el.updateComplete;
+    const chord = new KeyboardEvent('keydown', { key: 'Escape', ctrlKey: true, cancelable: true });
+    const handled = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    handled.preventDefault();
+    expect([el.preview.handleEscape(chord), chord.defaultPrevented, el.preview.handleEscape(handled)])
+      .to.deep.equal([false, false, false]);
+    expect(el.popoverOpen).to.equal(true);
+    expect(el.preview.handleEscape(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))).to.equal(true);
+    expect(el.popoverOpen).to.equal(false);
+  });
+});

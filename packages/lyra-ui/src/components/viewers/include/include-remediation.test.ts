@@ -128,3 +128,29 @@ it('reports an independent transport abort on the current source', async () => {
   await el.updateComplete;
   expect(el.getAttribute('aria-busy')).to.equal('false');
 });
+
+it('cancels a live body whose declared length exceeds the cap before reading it', async () => {
+  const { response, state } = trackedResponse('<p>Unused body</p>', { headers: { 'content-length': String(MAX_INCLUDE_BYTES + 1) } });
+  window.fetch = (() => Promise.resolve(response)) as typeof fetch;
+  const viewer = await fixture<LyraInclude>(html`<lr-include>Fallback</lr-include>`);
+  const failed = oneEvent(viewer, 'lr-include-error');
+  viewer.src = '/declared-oversized.html';
+  expect((await failed).detail.reason).to.equal('resource-too-large');
+  await waitUntil(() => state.cancelled, 'the oversized body stream was never cancelled');
+  expect(state.pulls).to.equal(0);
+});
+
+it('suppresses the companion lr-error once a listener retries without the fragment', async () => {
+  window.fetch = (() => Promise.resolve(new Response('<p>Whole document</p>'))) as typeof fetch;
+  const viewer = await fixture<LyraInclude>(html`<lr-include>Fallback</lr-include>`);
+  let errors = 0;
+  viewer.addEventListener('lr-error', () => errors++);
+  const failed = oneEvent(viewer, 'lr-include-error');
+  viewer.addEventListener('lr-include-error', () => { viewer.withoutFragment = true; }, { once: true });
+  const loaded = oneEvent(viewer, 'lr-load');
+  viewer.src = '/partial.html#missing';
+  expect((await failed).detail.reason).to.equal('missing-fragment');
+  await loaded;
+  expect([errors, viewer.textContent]).to.deep.equal([0, 'Whole document']);
+});
+

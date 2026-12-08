@@ -4,7 +4,7 @@ import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devtools-strings.js';
 import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
 import { styles } from './devtools.styles.js';
-import { styleMap } from './style-map.js';
+import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import type { LyraGenReady, LyraGenStateChange, LyraGenViewElement } from './gen-view.class.js';
 import type { JsonValue, LyraGenNode } from './types.js';
 
@@ -82,7 +82,8 @@ export class LyraGenDevtoolsElement extends LyraElement {
     const type = event.type as DevtoolsEventType;
     const detail = (event as CustomEvent<unknown>).detail;
     const target = this.observed;
-    if (!target) return;
+    // Only the observed view's own events count; a nested view's bubbling events are not its state.
+    if (!target || event.target !== target) return;
     if (type === 'lr-gen-ready') this.lastReady = detail as LyraGenReady;
     if (type === 'lr-gen-state-change') this.lastState = { change: detail as LyraGenStateChange, bindingState: target.bindingState };
     const state = type === 'lr-gen-state-change' ? (detail as LyraGenStateChange).values : this.currentState();
@@ -170,7 +171,8 @@ export class LyraGenDevtoolsElement extends LyraElement {
     const target = this.target;
     if (!target) return {};
     if (!target.controlled && this.lastState && this.lastState.bindingState === target.bindingState && this.lastState.change.surfaceId === target.document?.surfaceId) return this.lastState.change.values;
-    return target.bindingState;
+    // Attached after edits it has seen no state event, but the view still reports its current state.
+    return (!target.controlled ? target.surfaceState?.values : undefined) ?? target.bindingState;
   }
 
   private dirtyPointers(): readonly string[] {
@@ -265,7 +267,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   private onTabKeydown(event: KeyboardEvent): void {
     const rtl = this.effectiveDirection === 'rtl';
-    const index = TABS.indexOf(this.tab);
+    const index = TABS.indexOf(this.activeTab);
     let next: number;
     if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = TABS.length - 1;
@@ -273,7 +275,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     else return;
     event.preventDefault();
     this.tab = TABS[next]!;
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`#tab-${this.tab}`)?.focus());
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`#tab-${this.activeTab}`)?.focus());
   }
 
   private text(key: LyraGenDevtoolsStringKey, values?: Record<string, string | number>): string {
@@ -294,17 +296,23 @@ export class LyraGenDevtoolsElement extends LyraElement {
     `;
   }
 
+  /** The shown tab: an unknown `tab` value falls back to the tree so one tab and panel stay reachable. */
+  private get activeTab(): LyraGenDevtoolsTab {
+    return TABS.includes(this.tab) ? this.tab : 'tree';
+  }
+
   private renderTabs(): TemplateResult {
+    const active = this.activeTab;
     return html`
       <div part="tabs" role="tablist" aria-label=${this.text('genDevtoolsLabel')} @keydown=${this.onTabKeydown}>
-        ${TABS.map(tab => html`<button part=${tab === this.tab ? 'tab tab-selected' : 'tab'} type="button" role="tab" id=${`tab-${tab}`} aria-controls="panel" aria-selected=${tab === this.tab ? 'true' : 'false'} tabindex=${tab === this.tab ? '0' : '-1'} @click=${() => { this.tab = tab; }}>${this.text(TAB_LABELS[tab])}</button>`)}
+        ${TABS.map(tab => html`<button part=${tab === active ? 'tab tab-selected' : 'tab'} type="button" role="tab" id=${`tab-${tab}`} aria-controls="panel" aria-selected=${tab === active ? 'true' : 'false'} tabindex=${tab === active ? '0' : '-1'} @click=${() => { this.tab = tab; }}>${this.text(TAB_LABELS[tab])}</button>`)}
       </div>
-      <div part="panel" id="panel" role="tabpanel" aria-labelledby=${`tab-${this.tab}`} tabindex="0">${this.renderPanel()}</div>
+      <div part="panel" id="panel" role="tabpanel" aria-labelledby=${`tab-${active}`} tabindex="0">${this.renderPanel()}</div>
     `;
   }
 
   private renderPanel(): TemplateResult {
-    switch (this.tab) {
+    switch (this.activeTab) {
       case 'tree': return this.renderTree();
       case 'revision': return this.renderRevision();
       case 'state': return this.renderState();

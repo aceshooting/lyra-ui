@@ -1,5 +1,11 @@
 import { expect } from '@open-wc/testing';
-import { createDocumentRendererRegistry, findDocumentRenderer, type LyraDocumentFile } from './document-renderer-registry.js';
+import {
+  createDocumentRendererRegistry,
+  findDocumentRenderer,
+  loadDocumentRenderer,
+  snapshotLyraDocumentRendererPayload,
+  type LyraDocumentFile,
+} from './document-renderer-registry.js';
 
 describe('document renderer lookup keys', () => {
   const definition = {
@@ -20,5 +26,31 @@ describe('document renderer lookup keys', () => {
     expect(findDocumentRenderer(untyped, registry)?.matches).to.equal(definition.matches);
     const other = { name: 'notes.txt', src: 'notes.txt' } as unknown as LyraDocumentFile;
     expect(findDocumentRenderer(other, registry)?.matches === definition.matches).to.equal(false);
+  });
+});
+
+describe('document renderer payload and lazy-load boundaries', () => {
+  it('reads each file field once and rejects a non-anchor anchor', () => {
+    let reads = 0;
+    const file = { mimeType: 'application/pdf', src: 'a.pdf', get name() { reads++; return reads === 1 ? 'a.pdf' : 7; } };
+    const payload = snapshotLyraDocumentRendererPayload({ kind: 'document', file } as never);
+    expect(payload.file.name).to.equal('a.pdf');
+    expect(reads).to.equal(1);
+    for (const anchor of [3, null, ['x']]) {
+      expect(() => snapshotLyraDocumentRendererPayload({ kind: 'document', file: { name: 'a', mimeType: 'text/plain', src: 'a', anchor } } as never))
+        .to.throw(TypeError);
+    }
+  });
+
+  it('turns a synchronous load() throw into a retried rejection', async () => {
+    let calls = 0;
+    const definition = { load: () => { calls++; if (calls === 1) throw new Error('sync'); return Promise.resolve({ render: () => 'ok' }); } };
+    const first = loadDocumentRenderer(definition as never);
+    expect(first).to.be.instanceOf(Promise);
+    let message = '';
+    await first.catch((error: unknown) => { message = (error as Error).message; });
+    expect(message).to.equal('sync');
+    expect((await loadDocumentRenderer(definition as never)).render({} as never)).to.equal('ok');
+    expect(calls).to.equal(2);
   });
 });

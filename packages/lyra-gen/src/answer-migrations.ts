@@ -2,6 +2,7 @@ import { restoreSnapshot } from './runtime.js';
 import type { LyraGenSnapshot, LyraGenValidationOptions } from './runtime.js';
 import { readPointer } from './references.js';
 import { resolveLimits, snapshotJson } from './schema.js';
+import { jsonEqual } from './json-admission.js';
 import type { LyraGenCatalog, LyraGenCatalogReference, LyraGenNode, LyraGenResult } from './types.js';
 
 export interface LyraGenAnswerMigrationStep {
@@ -84,7 +85,7 @@ export function migrateStoredAnswer(input: unknown, target: LyraGenCatalog, opti
     for (const pointer of snapshot.state.dirty) {
       const before = readPointer(snapshot.state.values, pointer);
       const after = readPointer(checked.value.state.values, pointer);
-      if (!checked.value.state.dirty.includes(pointer) || JSON.stringify(snapshot.state.owners[pointer]) !== JSON.stringify(checked.value.state.owners[pointer]) || !before.ok || !after.ok || JSON.stringify(before.value) !== JSON.stringify(after.value)) return failure('answer.state', 'Catalog migration cannot discard or overwrite dirty local state.');
+      if (!checked.value.state.dirty.includes(pointer) || !jsonEqual(snapshot.state.owners[pointer], checked.value.state.owners[pointer]) || !before.ok || !after.ok || !jsonEqual(before.value, after.value)) return failure('answer.state', 'Catalog migration cannot discard or overwrite dirty local state.');
     }
     snapshot = checked.value;
     steps.push(step);

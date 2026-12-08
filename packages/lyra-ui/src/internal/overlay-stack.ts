@@ -234,6 +234,26 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   retryPendingAutofocus(entry, panel, candidates);
 }
 
+const MAX_PENDING_SCAN_NODES = 2_000;
+
+/** Custom elements in `panel`'s flattened tree: slotted content and open shadow roots included,
+ *  since a shadow panel's consumer content is assigned through a slot. Bounded. */
+function composedCustomElements(panel: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const pending: Element[] = [...panel.children, ...(panel.shadowRoot?.children ?? [])];
+  let budget = MAX_PENDING_SCAN_NODES;
+  while (pending.length > 0 && budget-- > 0) {
+    const element = pending.pop()!;
+    if (element.localName.includes('-') && isHtmlElement(element)) found.push(element);
+    if (element.localName === 'slot' && 'assignedElements' in element) {
+      pending.push(...(element as HTMLSlotElement).assignedElements({ flatten: true }));
+    }
+    if (element.shadowRoot) pending.push(...element.shadowRoot.children);
+    pending.push(...element.children);
+  }
+  return found;
+}
+
 /** A just-connected custom control, or one whose controls render after its first update, can have
  *  no focus target on the first pass: retry once next frame while this opening still owns focus. */
 function retryPendingAutofocus(
@@ -248,9 +268,7 @@ function retryPendingAutofocus(
   const doc = entry.state.document;
   const fallback = deepActiveElement(doc);
   const generation = entry.suspendGeneration;
-  const customElementsInPanel = scanAll
-    ? [...panel.querySelectorAll<HTMLElement>('*')].filter(el => el.localName.includes('-'))
-    : pending;
+  const customElementsInPanel = scanAll ? composedCustomElements(panel) : pending;
   if (scanAll && customElementsInPanel.length === 0) return;
   const waitUpdates: Promise<unknown>[] = [];
   for (const el of customElementsInPanel) {
@@ -368,6 +386,15 @@ function stopState(state: OverlayDocumentState): void {
   state.document.removeEventListener('keydown', state.onKeyDown);
 }
 
+/** Whether no native modal dialog covers the entry: either none is open, or the entry's panel is
+ *  inside it. A panel behind a native modal is inert there and cannot own keys, focus or clicks. */
+function ownsNativeModalContext(entry: OverlayEntry): boolean {
+  const nativeModal = getActiveNativeModal(entry.state.document);
+  if (!nativeModal) return true;
+  const panel = entry.options.panel();
+  return panel !== null && composedContains(nativeModal, panel);
+}
+
 function stopStateIfIdle(state: OverlayDocumentState): void {
   if (state.stack.length === 0) stopState(state);
 }
@@ -383,9 +410,7 @@ function createState(doc: Document): OverlayDocumentState {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || state.routingSuspensions.size > 0) return;
     const entry = state.stack[state.stack.length - 1];
     if (!entry || (event.key !== 'Escape' && event.key !== 'Tab')) return;
-    const nativeModal = getActiveNativeModal(doc);
-    const panel = entry.options.panel();
-    if (nativeModal && (!panel || !composedContains(nativeModal, panel))) return;
+    if (!ownsNativeModalContext(entry)) return;
     if (event.key === 'Escape') {
       // A modified Escape is an application or system shortcut, not a dismissal.
       if (shouldIgnoreNavigationKey(event)) return;
@@ -402,6 +427,7 @@ function createState(doc: Document): OverlayDocumentState {
       // by the popup outside the trapping panel is left alone.
       const trapping = nearestTrappingEntryBelowTop(state);
       const trappingPanel = trapping?.options.panel();
+      const nativeModal = getActiveNativeModal(doc);
       if (
         trapping && trappingPanel && !event.defaultPrevented &&
         (!nativeModal || composedContains(nativeModal, trappingPanel)) &&
@@ -598,11 +624,12 @@ function deactivateActiveEntry(
       // hint closing on the trigger's blur runs before the browser lands focus on the next
       // control. Reclaiming now would yank focus to the trap's first stop and defeat that Tab;
       // wait out the move, then reclaim only if focus really was lost.
-      setTimeout(() => {
-        if (next.active && next.registered && entry.state.stack[entry.state.stack.length - 1] === next) {
-          focusEntry(next);
-        }
-      }, 0);
+      const reclaim = (): void => {
+        if (next.handle.isTopmost()) focusEntry(next);
+      };
+      const view = doc.defaultView;
+      if (view) view.setTimeout(reclaim, 0);
+      else setTimeout(reclaim, 0);
     }
   }
   return deferredResourceRelease;
@@ -645,14 +672,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
   entry.stackOrder = takeOverlayOrder(doc, options.orderReservation);
   entry.handle = {
     focusInitial: () => {
-      if (
-        entry.active &&
-        entry.registered &&
-        entry.state.routingSuspensions.size === 0 &&
-        entry.state.stack[entry.state.stack.length - 1] === entry
-      ) {
-        focusEntry(entry);
-      }
+      if (entry.handle.isTopmost()) focusEntry(entry);
     },
     focusAutofocus: () => {
       if (!entry.active || !entry.registered || entry.state.routingSuspensions.size > 0) return false;
@@ -675,10 +695,15 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
         deactivateOptions.deferScrollLockRelease === true,
       ),
     suspend: () => {
-      if (!entry.active || entry.manuallySuspended) return;
-      entry.manuallySuspended = true;
-      syncEntryRegistration(entry);
-      const generation = ++entry.suspendGeneration;
+      if (!entry.active) return;
+      // An already-suspended entry (one whose panel never rendered) still needs the disconnect
+      // check below: a host removed for good must release the entry and its observers.
+      let generation = entry.suspendGeneration;
+      if (!entry.manuallySuspended) {
+        entry.manuallySuspended = true;
+        syncEntryRegistration(entry);
+        generation = ++entry.suspendGeneration;
+      }
       queueMicrotask(() => {
         if (entry.active && !entry.registered && entry.suspendGeneration === generation && !entry.options.host.isConnected) {
           deactivateEntry(entry, true);
@@ -696,7 +721,8 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
         entry.active &&
         entry.registered &&
         entry.state.routingSuspensions.size === 0 &&
-        entry.state.stack[entry.state.stack.length - 1] === entry
+        entry.state.stack[entry.state.stack.length - 1] === entry &&
+        ownsNativeModalContext(entry)
       );
     },
     isActive: () => entry.active,

@@ -339,3 +339,20 @@ it('keeps wide preformatted content horizontally scrollable', async () => {
     expect(surface.scrollLeft).to.be.greaterThan(0);
   } finally { restore(); }
 });
+
+it('gives wide sanitized content its own keyboard scroll stop and an inset focus ring', async () => {
+  const original = window.fetch;
+  window.fetch = async () => new Response('<pre>' + 'column'.repeat(120) + '</pre>');
+  try {
+    const el = await fixture<LyraHtmlViewer>(html`<lr-html-viewer src="/wide.html" name="Wide"></lr-html-viewer>`);
+    el.style.inlineSize = '200px';
+    await waitUntil(() => !!el.shadowRoot!.querySelector('[part="html"] pre'));
+    const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="html"]')!;
+    await waitUntil(() => surface.tabIndex === 0, 'wide content never became a scroll stop');
+    expect([surface.getAttribute('role'), surface.getAttribute('aria-label')]).to.deep.equal(['document', 'Wide']);
+    await focusByKeyboard(surface);
+    const style = getComputedStyle(surface);
+    expect([el.shadowRoot!.activeElement === surface, style.outlineStyle, parseFloat(style.outlineOffset) < 0])
+      .to.deep.equal([true, 'solid', true]);
+  } finally { window.fetch = original; }
+});

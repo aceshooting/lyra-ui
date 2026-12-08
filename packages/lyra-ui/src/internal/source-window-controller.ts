@@ -545,7 +545,6 @@ export class SourceWindowController<T> implements ReactiveController {
       this.running.set(channel, page);
       const current = () => lease.isCurrent() && this.current(binding, generation, owner) && this.pages.get(page.start) === page;
       let acceptanceVersion: number | undefined;
-      let restart = false;
       void Promise.resolve().then(() => {
         if (!current()) return undefined;
         const read = view.read;
@@ -597,9 +596,8 @@ export class SourceWindowController<T> implements ReactiveController {
         this.releasePageValues(page);
         if (this.options.maxWeight !== undefined && acceptanceVersion !== undefined && acceptanceVersion !== this.demandVersion) {
           // Superseded admission is cancellation, not a payload failure. Keep waiters
-          // pending and restart only after this attempt releases its physical permit.
-          if (this.demands(page.start, page.length)) restart = true;
-          else this.drop(page);
+          // pending and restart (from `finally`) only after this attempt releases its physical permit.
+          if (!this.demands(page.start, page.length)) this.drop(page);
           return;
         }
         page.error = this.options.maxWeight === undefined ? error : new Error('Source range admission failed');
@@ -607,9 +605,17 @@ export class SourceWindowController<T> implements ReactiveController {
       }).finally(() => {
         if (this.running.get(channel) === page) this.running.delete(channel);
         page.channel = undefined;
-        if (restart && current()) {
-          page.state = 'queued';
-          this.queue.push(page);
+        // Restarted, or abandoned without settling (the reply arrived while a deferred-disconnect
+        // host was detached, or its lease was superseded): never leave the page loading with its
+        // values charged. Retry it while this binding still demands it, otherwise drop it.
+        if (page.state === 'loading' && this.pages.get(page.start) === page) {
+          this.releasePageValues(page);
+          if (this.binding === binding && this.demands(page.start, page.length)) {
+            page.state = 'queued';
+            this.queue.push(page);
+          } else {
+            this.drop(page);
+          }
         }
         this.schedulePump();
       });
@@ -636,6 +642,8 @@ export class SourceWindowController<T> implements ReactiveController {
     const moved = this.detached?.cancel() ?? false;
     const reconnecting = !this.connected && !moved;
     this.connected = true;
+    // A move keeps queued pages; resume any that waited out the detached window.
+    if (moved && this.queue.length) this.schedulePump();
     if (reconnecting && this.binding) {
       const requested = this.requested;
       if (requested) this.requestRange(requested.start, requested.end);

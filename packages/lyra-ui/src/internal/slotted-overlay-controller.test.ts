@@ -40,3 +40,22 @@ for (const [name, markup] of [
     await waitUntil(() => !host.overlay.open, `a closed ${name} is released`);
   });
 }
+
+it('drops a settled read queued by a previous mount', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const overlay = document.createElement('lr-export-button');
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  host.append(overlay);
+  const parent = host.parentNode!;
+  try {
+    overlay.dispatchEvent(new Event('lr-show', { bubbles: true, composed: true }));
+    document.body.append(overlay);
+    host.remove();
+    parent.append(host);
+    await Promise.resolve();
+    await host.updateComplete;
+    expect(host.overlay.open).to.equal(false);
+  } finally {
+    overlay.remove();
+  }
+});
