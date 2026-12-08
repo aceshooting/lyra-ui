@@ -242,4 +242,15 @@ describe('styleMap() declaration edges', () => {
       host.remove();
     }
   });
+
+  it('rejects static prefix or suffix style text alongside styleMap()', () => {
+    const host = document.createElement('div');
+    expect(() => render(html`<span style="color:red; ${styleMap({ opacity: '0.5' })}"></span>`, host))
+      .to.throw('styleMap() must be the only part in a style attribute');
+    expect(() => render(html`<span style="${styleMap({ opacity: '0.5' })}; color:red"></span>`, host))
+      .to.throw('styleMap() must be the only part in a style attribute');
+    expect(() => render(html`<span style="${styleMap({ opacity: '0.5' })}"></span>`, host))
+      .to.not.throw();
+    expect(host.querySelector('span')!.style.opacity).to.equal('0.5');
+  });
 });

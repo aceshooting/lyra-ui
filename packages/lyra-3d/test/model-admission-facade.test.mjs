@@ -45,3 +45,15 @@ test('offset views snapshot only their admitted range and detached backing store
   assert.throws(() => admitModel(null, 'unknown'), error => error instanceof ModelAdmissionError && error.code === 'unsupported');
   assert.throws(() => admitModel(null, 'xyz'), error => error instanceof ModelAdmissionError && error.code === 'invalid');
 });
+
+test('admission accepts cross-realm byte sources and rejects resizable ArrayBuffers', async () => {
+  const vm = await import('node:vm');
+  const payload = utf8('0 0 0\n');
+  const foreignBytes = vm.runInNewContext(`new Uint8Array([${Array.from(payload).join(',')}])`);
+  assert.deepEqual(readModelAdmission(admitModel(foreignBytes, 'xyz')).bytes, payload);
+  assert.deepEqual(readModelAdmission(admitModel(foreignBytes.buffer, 'xyz')).bytes, payload);
+  const resizable = new ArrayBuffer(payload.length, { maxByteLength: payload.length * 2 });
+  new Uint8Array(resizable).set(payload);
+  assert.throws(() => admitModel(resizable, 'xyz'), error => error instanceof ModelAdmissionError && error.code === 'invalid');
+  assert.throws(() => admitModel(new Uint8Array(resizable), 'xyz'), error => error instanceof ModelAdmissionError && error.code === 'invalid');
+});

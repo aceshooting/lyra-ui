@@ -1,3 +1,4 @@
+import { safeKey } from './json-admission.js';
 import type { JsonObject, JsonPrimitive, JsonValue, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
 import { initialCatalog } from './catalogs/examples.js';
 import { array, boolean, choice, label, number, object, string } from './catalogs/shared.js';
@@ -46,7 +47,7 @@ function columns(input: unknown): LyraGenResult<readonly LyraGenTableColumn[]> {
   if (!parsed.ok) return parsed;
   const result = parsed.value as unknown as readonly LyraGenTableColumn[];
   if (new Set(result.map(column => column.key)).size !== result.length) return fail('convert.columns', '/columns', 'Column keys must be unique.');
-  for (const column of result) if (['__proto__', 'constructor', 'prototype'].includes(column.key)) return fail('convert.columns', '/columns', 'Prototype-related column keys are not permitted.');
+  for (const column of result) if (!safeKey(column.key)) return fail('convert.columns', '/columns', 'Prototype-related column keys are not permitted.');
   return pass(result);
 }
 

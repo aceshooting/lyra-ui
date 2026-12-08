@@ -256,3 +256,58 @@ test('screen-expanded point and line quads survive mirrored world winding withou
   assert.deepEqual([0, 1].map((row) => decodePickId(...Array.from(ids.slice(row * 3, row * 3 + 3), (v) => Math.round(v * 255)))), [0, 1]);
   engine.dispose();
 });
+
+test('points admission snapshots each column once, accepts cross-realm arrays and rejects resizable buffers', async () => {
+  const vm = await import('node:vm');
+  const foreignPos = vm.runInNewContext('new Float32Array([1, 2, 3, 4, 5, 6])');
+  const foreignSizes = vm.runInNewContext('new Float32Array([8, 10])');
+  const foreignCats = vm.runInNewContext('new Uint16Array([0, 1])');
+  const foreignColors = vm.runInNewContext('new Float32Array([1, 0, 0, 0, 1, 0])');
+  const foreignSegs = vm.runInNewContext('new Uint32Array([0, 1])');
+  const reads = { positions: 0, sizes: 0, categories: 0, colors: 0, segments: 0 };
+  const admitted = admitPointsData({
+    get positions() { reads.positions += 1; return reads.positions === 1 ? foreignPos : new Float32Array([NaN, 0, 0]); },
+    get sizes() { reads.sizes += 1; return reads.sizes === 1 ? foreignSizes : new Float32Array([-1, -1]); },
+    get categories() { reads.categories += 1; return reads.categories === 1 ? foreignCats : new Uint16Array([]); },
+    get colors() { reads.colors += 1; return reads.colors === 1 ? foreignColors : new Float32Array([2, 2, 2]); },
+    get segments() { reads.segments += 1; return reads.segments === 1 ? foreignSegs : new Uint32Array([99, 99]); },
+  });
+  assert.deepEqual(reads, { positions: 1, sizes: 1, categories: 1, colors: 1, segments: 1 });
+  assert.deepEqual([...admitted.positions], [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...admitted.sizes], [8, 10]);
+  assert.deepEqual([...admitted.categories], [0, 1]);
+  assert.deepEqual([...admitted.colors], [1, 0, 0, 0, 1, 0]);
+  assert.deepEqual([...admitted.segments], [0, 1]);
+  const resizable = new ArrayBuffer(32, { maxByteLength: 64 });
+  assert.throws(() => admitPointsData({ positions: new Float32Array(resizable, 0, 3) }), RangeError);
+  assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0]), sizes: new Float32Array(resizable, 0, 1) }), RangeError);
+  assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0]), categories: new Uint16Array(resizable, 0, 1) }), RangeError);
+  assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0]), colors: new Float32Array(resizable, 0, 3) }), RangeError);
+  assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0, 1, 0, 0]), segments: new Uint32Array(resizable, 0, 2) }), RangeError);
+});
+
+test('point axes labels follow RTL style direction when configured', async () => {
+  const { createPointsLabels, pointsAxes } = await import('../dist/points/axes.js');
+  const { resolveLyra3dStyle } = await import('../dist/core/style.js');
+  const { projectOrbitPoint } = await import('../dist/core/orbit.js');
+  const { Group, Scene } = await import('three');
+  const directions = [];
+  const alignments = [];
+  const context = {
+    direction: 'ltr', textAlign: 'left',
+    setTransform() {}, clearRect() {},
+    fillText() { directions.push(this.direction); alignments.push(this.textAlign); },
+  };
+  const viewport = {
+    world: new Group(), scene: new Scene(), width: 640, height: 480,
+    orbit: DEFAULT_ORBIT_CAMERA,
+    style: resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, direction: 'rtl' }),
+    project(point) { return projectOrbitPoint(point, this.orbit, this); },
+  };
+  const admitted = admitPointsData(input({ labels: ['Point A', 'Point B'], axes: [{ axis: 'x', label: 'Axis', min: -10, max: 10, ticks: [{ value: 0, label: '0' }] }] }));
+  const labels = createPointsLabels(viewport, admitted, pointsAxes(admitted).labels, () => ({ width: 0, height: 0, getContext: () => context }));
+  labels.update({ selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 });
+  assert.ok(directions.length > 0 && directions.every((d) => d === 'rtl'));
+  assert.ok(alignments.includes('right'));
+  labels.dispose();
+});

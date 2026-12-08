@@ -876,7 +876,7 @@ size of `[part="body"]`; also settable via the `max-height` property, which writ
 **Optional peer dependency:** install `ical.js` with `pnpm add ical.js`. The component registers
 `text/calendar` and falls back to matching `.ics` filenames in `<lr-document-viewer>`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the calendar. The accepted model is further
 bounded by `max-events` and 2 MiB of rendered event text. Search, selection and text-quote anchors cover every accepted event.
 
@@ -970,7 +970,7 @@ through to the generic download fallback described above. That entry also export
 `ARCHIVE_VIEWER_TAG` (`'lr-archive-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the entry listing.
 
 ## `lr-ebook-viewer`
@@ -1387,7 +1387,7 @@ filenames, declaring `{ anchors: ['text-quote', 'fragment'], search: true, textS
 capabilities and forwarding `anchor`/`highlights` onto the created element, so a deep link opened
 through `<lr-document-viewer>` survives the registry hop.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the document.
 
 ## `lr-dataset-viewer`
@@ -1586,7 +1586,7 @@ Fetches a vCard document and renders one accessible card per contact. The docume
 but never rendered — the card's heading uses `FN` (falling back to a localized "unnamed contact"
 label when `FN` is absent).
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the contacts. The viewer applies `max-contacts` and a 2 MiB ceiling on rendered contact text. Search and text-quote anchors cover every accepted contact.
 
 **Properties:** `src: string = ''`, `name: string = ''`,
@@ -1649,7 +1649,7 @@ validation and parsing as a URL source. Clear it with `null` to resume the curre
 The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
 to capture the bytes before then. A replacement source supersedes the pending load.
 
-Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of icon buttons with localized names and tooltips. The default `toolbar="standard"` shows text buttons.
+Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of centered SVG icon buttons with localized accessible names. The default `toolbar="standard"` shows text buttons.
 
 Reads a PDF from `src` or local `data` and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
 `lr-virtual-list`, and PDF.js's selectable text layer is positioned over each rendered canvas.
@@ -1889,7 +1889,7 @@ matching `lr-csv-viewer`/`lr-dataset-viewer` (it wrongly reported `found: true` 
 ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
 dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
 own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
-`max-height` cap while set (ignored under `scroll-mode="page"`); a single-sheet row list also grows into that allocation, while a tabbed workbook keeps its capped row list. Give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
+`max-height` cap while set (ignored under `scroll-mode="page"`); both single-sheet and tabbed workbooks grow their virtualized row list into that allocation without mounting every row. Give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
 `LyraAnchor.kind` values for the shared anchor-target contract). The shared anchor-target inputs
 `anchor: LyraAnchor | null`, `highlights: LyraHighlight[]` and `activeHighlightId: string | null`
 are inherited from `DocumentAnchorTarget`.
@@ -2457,7 +2457,7 @@ viewer, allocation width, status, or document identity changes.
 a page number was typed in mediated mode. `detail: { page }`. In wired mode the rail also sets
 `viewer.page` itself.
 
-If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
+Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while Arrow, Home, End, and Page keys move across pages. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
 page instead of using the rendered window's local index or being lost with the virtualized row.
 Rapid consecutive shrinks supersede an in-flight repair, so focus lands on the latest count. The
 numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the digits of the
@@ -2511,7 +2511,7 @@ plain preformatted text. A code cell's `execute_result`/`display_data` outputs p
 `danger` for stderr/tracebacks) with embedded ANSI SGR color/style escapes interpreted through the
 same shared `internal/ansi.ts` parser `lr-terminal` uses — a traceback keeps its coloring instead of
 showing raw `ESC[` sequences. Sanitizing raw HTML/SVG output markup lazy-loads the
-optional peer `dompurify`; without it, the output renders a localized notice instead of raw markup.
+optional peer `dompurify`; without it, the output renders a localized missing-sanitizer notice instead of raw markup, while an HTML or SVG output exceeding the passive-markup limits renders the localized resource-too-large notice.
 Sanitized `text/html` output uses the passive-document profile: anchors, form controls, and custom
 elements are unwrapped to ordinary text/children where safe, remote navigation/resource attributes
 are removed, and only inline base64 raster image sources render. Sanitized `image/svg+xml` output
@@ -2539,7 +2539,8 @@ discriminated snapshot (`{ kind: 'inline', value }`, `{ kind: 'url', url }`, or 
 accessible label; a `fragment` anchor matches a cell's own `id`. `outputCollapseLines: number =
 40` (attribute `output-collapse-lines`) — a plain-text output longer than this many lines renders
 collapsed behind a toggle; `0` disables collapsing. `maxHeight: string = ''` (attribute
-`max-height`) — once set, the notebook scrolls internally past this height; invalid CSS
+`max-height`) — CSS length that caps the notebook and its virtualized cell list (`24rem` by
+default when unset; `'none'` removes the cap); invalid CSS
 `max-height` values, declaration breaks, and `url()` are ignored. `anchorKinds: readonly
 LyraAnchorKind[] = ['node-path', 'fragment']` (this viewer's supported `LyraAnchor.kind` values for
 the shared anchor-target contract). The inherited carrier fields `highlights: readonly LyraHighlight[] = []`
@@ -3055,8 +3056,7 @@ the same shape validation and the same graph-unit, nesting, text, serialized-siz
 ceilings, with the localized `geojsonViewInvalid` or `documentPreviewResourceTooLarge` message and
 `lr-render-error` on failure. The value must be JSON-compatible plain data: `undefined`, functions,
 non-finite numbers, cycles and an object reused at two places in the graph are rejected as invalid.
-The viewer reads each own member once into a private copy when it applies the assignment (its next
-update), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
+The viewer synchronously snapshots each own data property once at assignment (rejecting own getters without invoking them), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
 the view. Whenever `data` is non-null it takes precedence over `src`, which
 is not fetched (an in-flight load is superseded); `null` restores `src`. Supplied data survives
 disconnect/reconnect.
@@ -3946,7 +3946,7 @@ ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribu
 
 **CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
 
-A host `aria-label` names the viewer, which is then exposed as a region. Composed events from the
+A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
 embedded schema and code-block views stay inside the viewer. Local JSON pointers may address array
 items by index.
 

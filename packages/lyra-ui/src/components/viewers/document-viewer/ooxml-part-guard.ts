@@ -3,9 +3,12 @@ import {
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
   zipEntryLookupNames,
+  type VerifiedZipEntry,
   type ZipArchiveGuardOptions,
   type ZipEntryInspector,
 } from '../archive-viewer/zip-resource-guard.js';
+
+export type { VerifiedZipEntry };
 
 const MAX_RELATIONSHIP_BYTES = 8 * 1024 * 1024;
 const RELATIONSHIP_PART_NAME = /^(?:(.*)\/)?_rels\/[^/]*\.rels$/i;

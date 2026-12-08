@@ -123,4 +123,17 @@ describe('lr-email-viewer search, quote and parser edges', () => {
     const names = [...el.shadowRoot!.querySelectorAll('[part="attachment-name"]')].map((node) => node.textContent);
     expect(names).to.deep.equal(['Unnamed attachment', 'buffer.bin']);
   });
+
+  it('releases decoded fetchState on a genuine detach while keeping it across a same-task move', async () => {
+    const el = await message('plain');
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((el as unknown as { fetchState: { kind: string } }).fetchState.kind).to.equal('loaded');
+
+    el.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((el as unknown as { fetchState: { kind: string } }).fetchState.kind).to.equal('idle');
+  });
 });

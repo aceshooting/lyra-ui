@@ -367,7 +367,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
    *  update to decide what to announce. */
   private previousStatusById = new Map<string, AgentStatusKind>();
 
-  private get normalizedExamples(): EvalExampleResult[] {
+  private get normalizedExamples(): readonly EvalExampleResult[] {
     return firstByIdentityMemo(Array.isArray(this.examples) ? this.examples : [], exampleId);
   }
 

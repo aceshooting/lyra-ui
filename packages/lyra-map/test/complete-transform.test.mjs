@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { basePlugin } from '../scripts/base-transform.mjs';
 import { changed, completePlugin, src, virtual } from '../scripts/complete-transform.mjs';
+import { relativeSourcePath } from '../scripts/transform-utils.mjs';
 import { COMPLETE_TRANSFORM_SOURCE_FILES, upstreamModules } from './pinned-upstream.mjs';
 
 const read = (relative) => readFile(join(src, relative), 'utf8');
@@ -187,4 +188,33 @@ test('a uniform table without the always-loaded programs generates an empty core
     virtual.clear();
     for (const [id, code] of saved) virtual.set(id, code);
   }
+});
+
+test('relativeSourcePath normalizes path separators and rejects sibling prefixes or non-strings', () => {
+  assert.equal(relativeSourcePath(join(src, 'ui', 'map.ts'), src), 'ui/map.ts');
+  assert.equal(relativeSourcePath(`${src}/ui\\map.ts`, src), 'ui/map.ts');
+  assert.equal(relativeSourcePath(`${src}2/ui/map.ts`, src), undefined);
+  assert.equal(relativeSourcePath(src, src), undefined);
+  assert.equal(relativeSourcePath(null, src), undefined);
+});
+
+test('transformed style replacement defers metadata updates until commit and avoids redundant style cloning', async () => {
+  const rewritten = await drive();
+  const mapCode = rewritten.get('ui/map.ts').code;
+  const styleCode = rewritten.get('style/style.ts').code;
+  // Failed async replacement/diff restores prior _styleUrl and _localIdeographFontFamily until commit.
+  assert.match(mapCode, /this\._modularPendingMeta=\{url:this\._styleUrl,font:this\._localIdeographFontFamily\};/u);
+  assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=prevMeta\.url;this\._localIdeographFontFamily=prevMeta\.font;\}/u);
+  assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=nextUrl;this\._localIdeographFontFamily=nextFont;\}\s*this\._commitStyle\(state,\{\.\.\.options,transformStyle:undefined,modularPrepared:true\}\);/u);
+  assert.match(mapCode, /if\(diffMeta&&this\.style===targetStyle\)\{this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
+  // Style._load skips redundant cloning when prepareReplacement already produced a fresh snapshot.
+  assert.match(styleCode, /options\.modularPrepared \? json : snapshotStyle\(/u);
+  const setStateStart = styleCode.indexOf('async setState(');
+  const setStateSnippet = styleCode.slice(setStateStart, setStateStart + 600);
+  assert.doesNotMatch(setStateSnippet, /nextState = clone\(nextState\);/u);
+  // Narrowed package.json#sideEffects excludes scene modules and root barrels.
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.ok(Array.isArray(manifest.sideEffects));
+  assert.equal(manifest.sideEffects.includes('./dist/modules/**/*.mjs'), false);
+  assert.ok(manifest.sideEffects.some(entry => entry.includes('worker-')));
 });

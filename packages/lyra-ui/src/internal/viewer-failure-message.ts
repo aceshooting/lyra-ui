@@ -19,9 +19,10 @@ export function viewerFailureMessage(
 export function resolveViewerSourceError(
   error: unknown,
   localize: (key: string) => string,
+  fallback?: () => string,
 ): { readonly failure: unknown; readonly message: () => string } {
   const failure = error instanceof ViewerSourceUrlNotAllowedError
     ? new LyraUserFacingError(localize('documentPreviewUrlNotAllowed'), (l) => l('documentPreviewUrlNotAllowed'))
     : error;
-  return { failure, message: viewerFailureMessage(failure, localize) };
+  return { failure, message: viewerFailureMessage(failure, localize, fallback) };
 }

@@ -85,8 +85,8 @@ export function finiteDuration(
   min = 0,
   max = MAX_TIMEOUT_MS,
 ): number {
-  // Both bounds stay at or below the ceiling, so neither a NaN maximum nor an inverted pair lifts it.
-  const upper = Number.isNaN(max) ? MAX_TIMEOUT_MS : Math.min(max, MAX_TIMEOUT_MS);
+  // Both bounds stay at or below the ceiling, so neither a non-finite maximum nor an inverted pair lifts it.
+  const upper = !Number.isFinite(max) ? MAX_TIMEOUT_MS : Math.min(max, MAX_TIMEOUT_MS);
   return finiteRange(value, fallback, Math.min(min, MAX_TIMEOUT_MS), upper);
 }
 

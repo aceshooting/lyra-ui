@@ -1,19 +1,9 @@
+import { exactArray, ownDataField } from './validation.mjs';
+
 let identity = 0;
 const invalid = () => { throw new TypeError('Invalid native terrain batch.'); };
-function own(value, key) {
-  if (!value || typeof value !== 'object') invalid();
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor || !Object.hasOwn(descriptor, 'value')) invalid();
-  return descriptor.value;
-}
-function list(value, limit) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) invalid();
-  const length = own(value, 'length');
-  if (!Number.isSafeInteger(length) || length > limit || Reflect.ownKeys(value).length !== length + 1) invalid();
-  const result = [];
-  for (let index = 0; index < length; index++) result.push(own(value, String(index)));
-  return result;
-}
+const own = (value, key) => ownDataField(value, key, invalid);
+const list = (value, limit) => exactArray(value, invalid, { limit });
 
 /** Borrows one native context and synchronously lends completed samples until onComplete returns. */
 export function createTerrainNativeBatch(options = {}) {
@@ -97,6 +87,19 @@ export function createTerrainNativeBatch(options = {}) {
     resource = null;
   }
   function cancel() { markRetired(); if (!running) cleanup(); }
+  function deletePendingFence() {
+    if (!resource?.fence || lost()) return;
+    try { gl.deleteSync(resource.fence); resource.fence = null; }
+    catch { markRetired(); }
+  }
+  /** Cancels only the active sampling batch so owned GPU textures, FBO and PBO can be reused. */
+  function reset() {
+    active = null; generation++;
+    if (!running && !cleaning && resource?.fence && !lost()) {
+      try { guard(deletePendingFence); } catch { markRetired(); }
+      if (!running) cleanup();
+    }
+  }
   function allocate(current) {
     if (resource) return resource;
     const key = `${prefix}-${++allocation}`;
@@ -181,6 +184,7 @@ export function createTerrainNativeBatch(options = {}) {
             if (!live(current)) return;
             const record = allocate(current);
             if (!record || !live(current)) return;
+            if (record.fence) { gl.deleteSync(record.fence); record.fence = null; }
             for (const bounds of current.points) {
               const elapsed = now() - start;
               if (!live(current)) return;
@@ -226,6 +230,7 @@ export function createTerrainNativeBatch(options = {}) {
       return result;
     },
     cancel,
+    reset,
     dispose({ contextLost = false } = {}) {
       disposed = true; invalidated ||= contextLost; markRetired();
       if (!running) cleanup();

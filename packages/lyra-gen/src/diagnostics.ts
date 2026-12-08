@@ -8,15 +8,16 @@ export type LyraGenFailureCategory = typeof LYRA_GEN_FAILURE_CATEGORIES[number];
 export type LyraGenFailureCallback = (categories: readonly LyraGenFailureCategory[]) => void | Promise<void>;
 
 function categoryFor(code: string): LyraGenFailureCategory {
-  if (code.startsWith('limit.') || code.endsWith('-limit') || code === 'source.bytes' || code === 'repair.limit') return 'budget';
-  if (code.startsWith('identity.') || ['duplicate-id', 'invalid-id'].includes(code)) return 'identity';
-  if (code.startsWith('security.') || code.startsWith('content.') || ['json.key', 'json.prototype', 'json.accessor', 'json.cycle', 'action.unknown', 'binding.unknown', 'state.unauthorized', 'reference.unauthorized'].includes(code) || code.startsWith('forbidden-') || code.startsWith('unsafe-')) return 'security';
-  if (code.startsWith('catalog.') || code === 'view.catalog' || code === 'props.unknown' || code === 'unknown-tag') return 'catalog';
+  if (code.startsWith('limit.') || code.startsWith('lines.limit-') || code.endsWith('-limit') || code === 'source.bytes' || code === 'repair.limit') return 'budget';
+  if (code.startsWith('identity.') || ['duplicate-id', 'invalid-id', 'lines.duplicate-id', 'lines.id', 'lines.id-required'].includes(code)) return 'identity';
+  if (code.startsWith('security.') || code.startsWith('content.') || ['json.key', 'json.prototype', 'json.accessor', 'json.cycle', 'action.unknown', 'binding.unknown', 'state.unauthorized', 'reference.unauthorized', 'lines.unsafe-key'].includes(code) || code.startsWith('forbidden-') || code.startsWith('unsafe-')) return 'security';
+  if (code.startsWith('catalog.') || ['view.catalog', 'props.unknown', 'unknown-tag', 'lines.catalog-mismatch', 'lines.unknown-type'].includes(code)) return 'catalog';
   if (code.startsWith('a11y.')) return 'accessibility';
-  if (code.startsWith('revision.') || code === 'reference.stale' || code === 'cancelled' || code === 'stream-closed') return 'lifecycle';
-  if (code.startsWith('json.') || ['source.incomplete', 'source.json', 'expected-token', 'invalid-name', 'invalid-entity', 'invalid-unicode', 'invalid-json-unicode', 'mismatched-tag', 'unclosed-tag', 'invalid-input', 'attribute-separator', 'duplicate-attribute', 'duplicate-json-key', 'duplicate-text', 'expected-attribute-value', 'expected-json-key', 'invalid-json', 'invalid-json-string', 'mismatched-close', 'mixed-content', 'nonfinite-number', 'raw-less-than', 'trailing-content', 'unfinished-attribute', 'unfinished-element', 'unfinished-json', 'unfinished-json-number', 'unfinished-json-string', 'unfinished-tag'].includes(code)) return 'syntax';
+  if (code.startsWith('revision.') || ['reference.stale', 'cancelled', 'stream-closed', 'lines.cancelled', 'lines.closed'].includes(code)) return 'lifecycle';
+  if (code.startsWith('lines.encode.')) return 'validation';
+  if (code.startsWith('json.') || code.startsWith('lines.') || ['source.incomplete', 'source.json', 'expected-token', 'invalid-name', 'invalid-entity', 'invalid-unicode', 'invalid-json-unicode', 'mismatched-tag', 'unclosed-tag', 'invalid-input', 'attribute-separator', 'duplicate-attribute', 'duplicate-json-key', 'duplicate-text', 'expected-attribute-value', 'expected-json-key', 'invalid-json', 'invalid-json-string', 'mismatched-close', 'mixed-content', 'nonfinite-number', 'raw-less-than', 'trailing-content', 'unfinished-attribute', 'unfinished-element', 'unfinished-json', 'unfinished-json-number', 'unfinished-json-string', 'unfinished-tag'].includes(code)) return 'syntax';
   if (['invalid-action', 'invalid-bindings', 'invalid-reads', 'invalid-live-reads', 'invalid-data-query', 'invalid-repeat', 'invalid-item-reads', 'invalid-visible', 'invalid-checks', 'invalid-computes', 'invalid-a11y', 'invalid-slot', 'invalid-text', 'invalid-context'].includes(code)) return 'validation';
-  if (['schema.', 'view.', 'node.', 'props.', 'children.', 'binding.', 'action.', 'state.', 'snapshot.', 'patch.', 'pointer.', 'repair.'].some(prefix => code.startsWith(prefix))) return 'validation';
+  if (['schema.', 'view.', 'node.', 'props.', 'children.', 'binding.', 'action.', 'state.', 'snapshot.', 'patch.', 'pointer.', 'repair.', 'read.', 'live.', 'query.', 'repeat.', 'item.', 'condition.', 'compute.', 'block.', 'isolation.', 'tool-input.', 'model-context.', 'export.'].some(prefix => code.startsWith(prefix))) return 'validation';
   return 'internal';
 }
 

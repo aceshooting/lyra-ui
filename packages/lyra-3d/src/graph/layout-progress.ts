@@ -34,12 +34,15 @@ export function createGraphLayoutProgress(input: GraphLayoutInput) {
   let stable = 0;
   let alpha = 1;
   let maxSpeed = 0;
+  let unpinned = 0;
   let done = false;
   const queuedPins: GraphLayoutPinUpdate[] = [];
 
   function applyPin(input: GraphLayoutPinUpdate, item: number): void {
     const index = input.indices[item]!;
-    pins[index] = input.pinned[item]!;
+    const nextPin = input.pinned[item]!;
+    if (pins[index] !== nextPin) unpinned += nextPin ? -1 : 1;
+    pins[index] = nextPin;
     for (let axis = 0; axis < 3; axis += 1) {
       positions[index * 3 + axis] = input.positions[item * 3 + axis]!;
       velocities[index * 3 + axis] = 0;
@@ -51,7 +54,7 @@ export function createGraphLayoutProgress(input: GraphLayoutInput) {
     stable = 0;
     alpha = 1;
     maxSpeed = 0;
-    done = false;
+    done = count === 0;
   }
 
   function* initialize(): Generator<void, undefined> {
@@ -82,7 +85,9 @@ export function createGraphLayoutProgress(input: GraphLayoutInput) {
       if (--budget.remaining === 0) yield;
     }
     for (let index = 0; index < count; index += 1) {
-      pins[index] = input.pinned ? input.pinned[index]! : input.positions ? 1 : 0;
+      const pinned = input.pinned ? input.pinned[index]! : input.positions ? 1 : 0;
+      pins[index] = pinned;
+      if (!pinned) unpinned += 1;
       if (--budget.remaining === 0) yield;
     }
     for (let edge = 0; edge < source.length; edge += 1) {
@@ -102,63 +107,69 @@ export function createGraphLayoutProgress(input: GraphLayoutInput) {
 
   function* advanceIteration(): Generator<void, GraphLayoutOutput> {
     if (!done) {
-      phase = 'tree';
-      const tree = yield* buildGraphOctreeProgress(positions, budget);
-      phase = 'charge';
-      const force = yield* graphChargeForcesProgress(tree, options.charge, options.theta, options.softening, budget);
-      phase = 'springs';
-      for (let edge = 0; edge < source.length; edge += 1) {
-        const a = source[edge]!;
-        const b = target[edge]!;
-        if (a !== b) {
-          const dx = positions[b * 3]! - positions[a * 3]!;
-          const dy = positions[b * 3 + 1]! - positions[a * 3 + 1]!;
-          const dz = positions[b * 3 + 2]! - positions[a * 3 + 2]!;
-          const distance = Math.hypot(dx, dy, dz);
-          const magnitude = options.linkStrength * (distance - options.linkDistance) / Math.max(1, degrees[a]!, degrees[b]!);
-          const direction = distance === 0 ? graphCoincidentDirection(b, a) : [dx / distance, dy / distance, dz / distance];
-          for (let axis = 0; axis < 3; axis += 1) {
-            const value = magnitude * direction[axis]!;
-            force[a * 3 + axis] = force[a * 3 + axis]! + value;
-            force[b * 3 + axis] = force[b * 3 + axis]! - value;
+      if (unpinned === 0) {
+        maxSpeed = 0;
+        iteration += 1;
+        alpha *= options.cooling;
+        stable += 1;
+        done = true;
+      } else {
+        phase = 'tree';
+        const tree = yield* buildGraphOctreeProgress(positions, budget);
+        phase = 'charge';
+        const force = yield* graphChargeForcesProgress(tree, options.charge, options.theta, options.softening, budget);
+        phase = 'springs';
+        for (let edge = 0; edge < source.length; edge += 1) {
+          const a = source[edge]!;
+          const b = target[edge]!;
+          if (a !== b) {
+            const dx = positions[b * 3]! - positions[a * 3]!;
+            const dy = positions[b * 3 + 1]! - positions[a * 3 + 1]!;
+            const dz = positions[b * 3 + 2]! - positions[a * 3 + 2]!;
+            const distance = Math.hypot(dx, dy, dz);
+            const magnitude = options.linkStrength * (distance - options.linkDistance) / Math.max(1, degrees[a]!, degrees[b]!);
+            const direction = distance === 0 ? graphCoincidentDirection(b, a) : [dx / distance, dy / distance, dz / distance];
+            for (let axis = 0; axis < 3; axis += 1) {
+              const value = magnitude * direction[axis]!;
+              force[a * 3 + axis] = force[a * 3 + axis]! + value;
+              force[b * 3 + axis] = force[b * 3 + axis]! - value;
+            }
           }
+          if (--budget.remaining === 0) yield;
         }
-        if (--budget.remaining === 0) yield;
-      }
-      phase = 'integrate';
-      let nextMaxSpeed = 0;
-      let movable = 0;
-      for (let index = 0; index < count; index += 1) {
-        if (pins[index]) {
-          for (let axis = 0; axis < 3; axis += 1) {
-            const offset = index * 3 + axis;
-            nextPositions[offset] = positions[offset]!;
-            nextVelocities[offset] = velocities[offset]!;
+        phase = 'integrate';
+        let nextMaxSpeed = 0;
+        for (let index = 0; index < count; index += 1) {
+          if (pins[index]) {
+            for (let axis = 0; axis < 3; axis += 1) {
+              const offset = index * 3 + axis;
+              nextPositions[offset] = positions[offset]!;
+              nextVelocities[offset] = velocities[offset]!;
+            }
+          } else {
+            for (let axis = 0; axis < 3; axis += 1) {
+              const offset = index * 3 + axis;
+              nextVelocities[offset] = (velocities[offset]! + alpha * (force[offset]! - positions[offset]! * options.centerStrength)) * options.damping;
+            }
+            const speed = Math.hypot(nextVelocities[index * 3]!, nextVelocities[index * 3 + 1]!, nextVelocities[index * 3 + 2]!);
+            const scale = speed > options.maxSpeed ? options.maxSpeed / speed : 1;
+            nextMaxSpeed = Math.max(nextMaxSpeed, Math.min(speed, options.maxSpeed));
+            for (let axis = 0; axis < 3; axis += 1) {
+              const offset = index * 3 + axis;
+              nextVelocities[offset] = nextVelocities[offset]! * scale;
+              nextPositions[offset] = Math.max(-FLOAT32_MAX, Math.min(FLOAT32_MAX, positions[offset]! + nextVelocities[offset]!));
+            }
           }
-        } else {
-          movable += 1;
-          for (let axis = 0; axis < 3; axis += 1) {
-            const offset = index * 3 + axis;
-            nextVelocities[offset] = (velocities[offset]! + alpha * (force[offset]! - positions[offset]! * options.centerStrength)) * options.damping;
-          }
-          const speed = Math.hypot(nextVelocities[index * 3]!, nextVelocities[index * 3 + 1]!, nextVelocities[index * 3 + 2]!);
-          const scale = speed > options.maxSpeed ? options.maxSpeed / speed : 1;
-          nextMaxSpeed = Math.max(nextMaxSpeed, Math.min(speed, options.maxSpeed));
-          for (let axis = 0; axis < 3; axis += 1) {
-            const offset = index * 3 + axis;
-            nextVelocities[offset] = nextVelocities[offset]! * scale;
-            nextPositions[offset] = Math.max(-FLOAT32_MAX, Math.min(FLOAT32_MAX, positions[offset]! + nextVelocities[offset]!));
-          }
+          if (--budget.remaining === 0) yield;
         }
-        if (--budget.remaining === 0) yield;
+        [positions, nextPositions] = [nextPositions, positions];
+        [velocities, nextVelocities] = [nextVelocities, velocities];
+        maxSpeed = nextMaxSpeed;
+        iteration += 1;
+        alpha *= options.cooling;
+        stable = maxSpeed <= options.tolerance ? stable + 1 : 0;
+        done = iteration >= options.maxSteps || alpha <= options.minAlpha || stable >= options.stableSteps;
       }
-      [positions, nextPositions] = [nextPositions, positions];
-      [velocities, nextVelocities] = [nextVelocities, velocities];
-      maxSpeed = nextMaxSpeed;
-      iteration += 1;
-      alpha *= options.cooling;
-      stable = maxSpeed <= options.tolerance ? stable + 1 : 0;
-      done = movable === 0 || iteration >= options.maxSteps || alpha <= options.minAlpha || stable >= options.stableSteps;
     }
     phase = 'snapshot';
     const snapshot = new Float32Array(positions.length);

@@ -1,4 +1,5 @@
-import { jsonStringBytes } from './json-bytes.js';
+import { jsonStringBytes, pointerSegment, safeKey } from './json-bytes.js';
+export { pointerSegment, safeKey };
 import type { JsonValue, LyraGenDiagnostic, LyraGenLimits, LyraGenMapSchema, LyraGenResult, LyraGenSchema } from './types.js';
 
 /*
@@ -51,14 +52,6 @@ export function limitsKey(limits: Readonly<LyraGenLimits>): string {
   let key = limitKeys.get(limits);
   if (key === undefined) { key = LIMIT_NAMES.map(name => limits[name]).join(','); limitKeys.set(limits, key); }
   return key;
-}
-
-export function safeKey(key: string): boolean {
-  return key !== '__proto__' && key !== 'prototype' && key !== 'constructor';
-}
-
-export function pointerSegment(value: string): string {
-  return value.includes('~') || value.includes('/') ? value.replace(/~/g, '~0').replace(/\//g, '~1') : value;
 }
 
 /** JSON Pointer of a segment stack; built only when a diagnostic needs it. */
@@ -401,4 +394,55 @@ export function jsonEqual(left: unknown, right: unknown): boolean {
   const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && jsonEqual(a[key], b[key]));
+}
+
+/**
+ * Read-only resource-limit verification for already-admitted plain JSON data (no cloning or freezing).
+ * Returns the first limit diagnostic, or undefined when the value fits within `limits`.
+ */
+export function checkJsonBounds(input: JsonValue, limits: Readonly<LyraGenLimits>): LyraGenDiagnostic | undefined {
+  let nodes = 0;
+  let bytes = 0;
+  const segments: string[] = [];
+  const fail = (code: string, message: string): never => {
+    throw new AdmissionFailure(errorDiagnostic(code, pointerOf(segments), message));
+  };
+  const count = (amount: number): void => {
+    bytes += amount;
+    if (bytes > limits.maxBytes) fail('limit.bytes', 'JSON exceeds the byte limit.');
+  };
+  const stringBytes = (value: string): void => {
+    if (value.length > limits.maxStringLength) fail('limit.string', 'String exceeds the length limit.');
+    count(jsonStringBytes(value));
+  };
+  const visit = (value: JsonValue, depth: number): void => {
+    if (++nodes > limits.maxNodes) fail('limit.nodes', 'JSON exceeds the value count limit.');
+    if (depth > limits.maxDepth) fail('limit.depth', 'JSON exceeds the nesting limit.');
+    if (value === null) { count(4); return; }
+    if (typeof value === 'string') { stringBytes(value); return; }
+    if (typeof value === 'boolean') { count(value ? 4 : 5); return; }
+    if (typeof value === 'number') { count(String(value).length); return; }
+    if (Array.isArray(value)) {
+      if (value.length > limits.maxArrayLength) fail('limit.array', 'Array exceeds the item limit.');
+      count(2 + Math.max(0, value.length - 1));
+      for (let index = 0; index < value.length; index++) {
+        segments.push(String(index));
+        visit(value[index]!, depth + 1);
+        segments.pop();
+      }
+      return;
+    }
+    const keys = Object.keys(value);
+    if (keys.length > limits.maxObjectKeys) fail('limit.keys', 'Object exceeds the property limit.');
+    count(2 + Math.max(0, keys.length - 1));
+    for (const key of keys) {
+      segments.push(key);
+      stringBytes(key);
+      count(1);
+      visit((value as Record<string, JsonValue>)[key]!, depth + 1);
+      segments.pop();
+    }
+  };
+  try { visit(input, 0); return undefined; }
+  catch (error: unknown) { return error instanceof AdmissionFailure ? error.diagnostic : errorDiagnostic('json.unreadable', '', 'Value could not be inspected safely.'); }
 }

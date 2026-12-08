@@ -7,7 +7,7 @@ function assetUrl(url) {
   return url.href;
 }
 
-export const FLAG_URLS = {
+export const FLAG_URLS = Object.freeze({
   __proto__: null,
   ad: assetUrl(new URL('./compact/ad.webp?no-inline', import.meta.url)),
   ae: assetUrl(new URL('./ae.svg?no-inline', import.meta.url)),
@@ -258,4 +258,4 @@ export const FLAG_URLS = {
   za: assetUrl(new URL('./za.svg?no-inline', import.meta.url)),
   zm: assetUrl(new URL('./compact/zm.webp?no-inline', import.meta.url)),
   zw: assetUrl(new URL('./zw.svg?no-inline', import.meta.url)),
-};
+});

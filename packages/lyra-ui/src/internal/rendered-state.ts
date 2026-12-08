@@ -1,3 +1,5 @@
+import { isShadowRootNode } from './dom-guards.js';
+
 export type RenderedStateTarget = HTMLElement | (() => HTMLElement | null);
 
 /** Returns true when `element` is connected and generates at least one CSS layout box. */
@@ -13,7 +15,7 @@ interface RenderedStateMutationSubscription {
 const mutationHubs = new WeakMap<Document, RenderedStateMutationHub>();
 
 const OBSERVE_OPTIONS: MutationObserverInit = {
-  attributeFilter: ['class', 'hidden', 'open', 'style'],
+  attributeFilter: ['class', 'hidden', 'open', 'slot', 'style'],
   attributes: true,
   characterData: true,
   childList: true,
@@ -120,11 +122,9 @@ function collectComposedAncestors(
       continue;
     }
     const root: Node = current.getRootNode();
-    const shadowRoot: ShadowRoot | undefined =
-      root.nodeType === 11 && 'host' in root ? (root as ShadowRoot) : undefined;
-    if (!shadowRoot) break;
-    roots.add(shadowRoot);
-    current = shadowRoot.host;
+    if (!isShadowRootNode(root)) break;
+    roots.add(root);
+    current = root.host;
   }
 }
 
@@ -149,11 +149,14 @@ export class RenderedStateController {
   private resizeObserver?: ResizeObserver;
   private mutationHub?: RenderedStateMutationHub;
   private observedVisibilityElements = new Set<Element>();
+  private observedHostParent: Node | null = null;
+  private observedHostSlot: HTMLSlotElement | null = null;
+  private ancestorsDirty = true;
   private frame?: number;
   private frameView?: Window;
   private readonly mutationSubscription: RenderedStateMutationSubscription = {
     affects: (record) => this.mutationAffects(record),
-    notify: () => this.check(),
+    notify: () => this.evaluate(false),
   };
 
   constructor(
@@ -190,7 +193,8 @@ export class RenderedStateController {
     if (this.started) return;
     this.started = true;
     this.lastRendered = undefined;
-    this.check();
+    this.ancestorsDirty = true;
+    this.evaluate(true);
   }
 
   /** Stops all observers and frame work. The controller can be started again. */
@@ -203,14 +207,21 @@ export class RenderedStateController {
     this.mutationHub = undefined;
     this.observedDocument = undefined;
     this.observedTarget = undefined;
+    this.observedHostParent = null;
+    this.observedHostSlot = null;
+    this.ancestorsDirty = true;
     this.observedVisibilityElements.clear();
     this.cancelFrame();
   }
 
   /** Re-reads the target immediately and returns its current state. */
   check(): boolean {
+    return this.evaluate(true);
+  }
+
+  private evaluate(forceAncestors: boolean): boolean {
     const target = this.resolveTarget();
-    if (this.started) this.refreshObservers(target);
+    if (this.started) this.refreshObservers(target, forceAncestors);
     const rendered = target !== null && hasRenderedLayoutBox(target);
     if (this.started && rendered !== this.lastRendered) {
       this.lastRendered = rendered;
@@ -236,8 +247,9 @@ export class RenderedStateController {
     return target !== null && hasRenderedLayoutBox(target);
   }
 
-  private refreshObservers(target: HTMLElement | null): void {
+  private refreshObservers(target: HTMLElement | null, forceAncestors: boolean): void {
     const doc = this.host.ownerDocument;
+    let needsAncestors = forceAncestors || this.ancestorsDirty;
     if (doc !== this.observedDocument) {
       this.resizeObserver?.disconnect();
       this.mutationHub?.delete(this.mutationSubscription);
@@ -245,26 +257,39 @@ export class RenderedStateController {
       this.mutationHub = undefined;
       this.observedTarget = undefined;
       this.observedDocument = doc;
+      needsAncestors = true;
 
       const ResizeObserverConstructor =
         doc.defaultView?.ResizeObserver ??
         (typeof globalThis.ResizeObserver === 'function' ? globalThis.ResizeObserver : undefined);
       if (ResizeObserverConstructor) {
-        this.resizeObserver = new ResizeObserverConstructor(() => this.check());
+        this.resizeObserver = new ResizeObserverConstructor(() => this.evaluate(false));
       }
       this.mutationHub = mutationHubFor(doc);
     }
 
-    const visibilityElements = new Set<Element>();
-    const mutationRoots = new Set<ShadowRoot>();
-    collectComposedAncestors(this.host, visibilityElements, mutationRoots);
-    if (target && target !== this.host) {
-      collectComposedAncestors(target, visibilityElements, mutationRoots);
+    const targetChanged = target !== (this.observedTarget ?? null);
+    const hostParent = this.host.parentNode;
+    const hostSlot = this.host.assignedSlot;
+    if (targetChanged || hostParent !== this.observedHostParent || hostSlot !== this.observedHostSlot) {
+      needsAncestors = true;
     }
-    this.observedVisibilityElements = visibilityElements;
-    this.mutationHub?.set(this.mutationSubscription, mutationRoots);
 
-    if (target === this.observedTarget) return;
+    if (needsAncestors) {
+      const visibilityElements = new Set<Element>();
+      const mutationRoots = new Set<ShadowRoot>();
+      collectComposedAncestors(this.host, visibilityElements, mutationRoots);
+      if (target && target !== this.host) {
+        collectComposedAncestors(target, visibilityElements, mutationRoots);
+      }
+      this.observedVisibilityElements = visibilityElements;
+      this.observedHostParent = hostParent;
+      this.observedHostSlot = hostSlot;
+      this.ancestorsDirty = false;
+      this.mutationHub?.set(this.mutationSubscription, mutationRoots);
+    }
+
+    if (!targetChanged) return;
     if (this.observedTarget) this.resizeObserver?.unobserve(this.observedTarget);
     this.observedTarget = target ?? undefined;
     if (target) this.resizeObserver?.observe(target);
@@ -272,7 +297,9 @@ export class RenderedStateController {
 
   private mutationAffects(record: MutationRecord): boolean {
     if (record.type === 'attributes') {
-      return this.observedVisibilityElements.has(record.target as Element);
+      if (!this.observedVisibilityElements.has(record.target as Element)) return false;
+      if (record.attributeName === 'slot') this.ancestorsDirty = true;
+      return true;
     }
 
     const target = this.observedTarget;
@@ -284,6 +311,7 @@ export class RenderedStateController {
     for (const list of [record.addedNodes, record.removedNodes]) {
       for (const node of list) {
         if (mutationNodeContains(node, this.host) || (target && mutationNodeContains(node, target))) {
+          this.ancestorsDirty = true;
           return true;
         }
       }
@@ -299,7 +327,7 @@ export class RenderedStateController {
     this.frame = view.requestAnimationFrame(() => {
       this.frame = undefined;
       this.frameView = undefined;
-      if (this.started) this.check();
+      if (this.started) this.evaluate(false);
     });
   }
 

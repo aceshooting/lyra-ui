@@ -1,13 +1,9 @@
+import { isPositiveInteger, isTrimmedText, ownDataField } from './validation.mjs';
+
 const invalid = () => { throw new TypeError('Invalid layer lifetime input.'); };
-function field(value, key, optional = false) {
-  if (!value || typeof value !== 'object') invalid();
-  const property = Object.getOwnPropertyDescriptor(value, key);
-  if (!property) { if (optional) return undefined; invalid(); }
-  if (!Object.hasOwn(property, 'value')) invalid();
-  return property.value;
-}
-const text = value => typeof value === 'string' && value.trim().length > 0;
-const revision = value => Number.isSafeInteger(value) && value > 0;
+const field = (value, key, optional = false) => ownDataField(value, key, invalid, optional);
+const text = isTrimmedText;
+const revision = isPositiveInteger;
 const layerCodes = new Set(['terrain', 'resource']);
 const thenable = value => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 

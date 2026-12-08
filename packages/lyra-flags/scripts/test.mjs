@@ -343,7 +343,7 @@ for (const code of svgCodes) {
 // --- tiers' generated loader maps — see standard.js/compact.js/detailed.js's own JSDoc. ---
 
 const pkg = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
-for (const subpath of ['./standard', './compact', './detailed', './compact/bulk']) {
+for (const subpath of ['./standard', './standard/bulk', './compact', './detailed', './compact/bulk']) {
   assert.ok(
     pkg.exports?.[subpath]?.default && pkg.exports[subpath]?.types,
     `package.json#exports is missing a "${subpath}" subpath entry with "default"/"types".`,
@@ -408,6 +408,7 @@ assert.equal(await selfReferencedFlagUrl('fr'), await flagUrlStandard('fr'));
 
 const readmeText = readFileSync(path.join(pkgDir, 'README.md'), 'utf8');
 assert.match(readmeText, /@aceshooting\/lyra-flags\/standard/);
+assert.match(readmeText, /@aceshooting\/lyra-flags\/standard\/bulk/);
 assert.match(readmeText, /@aceshooting\/lyra-flags\/compact/);
 assert.match(readmeText, /@aceshooting\/lyra-flags\/detailed/);
 
@@ -534,4 +535,8 @@ console.log(
 
 const compactBulkGraph = collectModuleGraph(path.join(pkgDir, 'compact-bulk.js'));
 assert.deepEqual([...compactBulkGraph].map(file => path.relative(pkgDir, file)).sort(),
-  ['compact-bulk.js', 'flags/eager-compact.js']);
+  ['bulk-loader.js', 'compact-bulk.js', 'flags/eager-compact.js']);
+
+const standardBulkGraph = collectModuleGraph(path.join(pkgDir, 'standard-bulk.js'));
+assert.deepEqual([...standardBulkGraph].map(file => path.relative(pkgDir, file)).sort(),
+  ['bulk-loader.js', 'flags/eager.js', 'standard-bulk.js']);

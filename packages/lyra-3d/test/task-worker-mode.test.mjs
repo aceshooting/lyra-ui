@@ -107,27 +107,35 @@ test('a worker failing before its first message hands the whole computation, upd
   assert.deepEqual(errors, []);
 });
 
-test('after the first message a worker error is reported, not recovered', (t) => {
+test('after the first message a worker error terminates the worker and is reported, not recovered', (t) => {
   withWorkerGlobal(t);
-  const worker = fakeWorker();
-  const errors = [];
-  const task = startLyra3dTask({
-    input: { steps: 3 }, kernel: countingKernel, worker: () => worker, onOutput() {},
-    onError: (error) => errors.push(error),
-  });
-  t.after(() => task.stop());
-  worker.emit('message', { data: { type: 'output', output: new Float32Array(2), done: false } });
   const cause = new Error('worker crashed');
-  worker.emit('error', { error: cause });
-  worker.emit('error', { message: 'script error' });
-  worker.emit('error', {});
-  worker.emit('messageerror');
-  assert.equal(errors[0], cause);
-  assert.equal(errors[1].message, 'script error');
-  assert.equal(errors[2].message, 'Worker error');
-  assert.equal(errors[3].message, 'Worker message could not be deserialized');
-  assert.equal(task.mode, 'worker');
-  assert.equal(worker.terminated, 0);
+  const cases = [
+    ['error', { error: cause }, error => assert.equal(error, cause)],
+    ['error', { message: 'script error' }, error => assert.equal(error.message, 'script error')],
+    ['error', {}, error => assert.equal(error.message, 'Worker error')],
+    ['messageerror', undefined, error => assert.equal(error.message, 'Worker message could not be deserialized')],
+    ['message', { data: { type: 'error', message: 'kernel crashed' } }, error => assert.equal(error.message, 'kernel crashed')],
+  ];
+  for (const [type, event, verify] of cases) {
+    const worker = fakeWorker();
+    const errors = [];
+    const task = startLyra3dTask({
+      input: { steps: 3 }, kernel: countingKernel, worker: () => worker, onOutput() {},
+      onError: (error) => errors.push(error),
+    });
+    t.after(() => task.stop());
+    worker.emit('message', { data: { type: 'output', output: new Float32Array(2), done: false } });
+    worker.emit(type, event);
+    assert.equal(errors.length, 1);
+    verify(errors[0]);
+    assert.equal(task.mode, 'worker');
+    assert.equal(worker.terminated, 1);
+    // Subsequent events from the terminated worker are ignored.
+    worker.emit('error', { message: 'after termination' });
+    worker.emit('messageerror');
+    assert.equal(errors.length, 1);
+  }
 });
 
 test('a worker that cannot even be constructed runs the kernel on the main thread', async (t) => {
@@ -196,4 +204,37 @@ test('worker-side messages for a task that never started are ignored', async () 
   listeners[0]({ data: { type: 'stop' } });
   await settle();
   assert.deepEqual(posted, []);
+});
+
+test('update postMessage failure terminates the worker and forwards the error once', (t) => {
+  withWorkerGlobal(t);
+  const worker = fakeWorker();
+  const failure = new Error('uncloneable update');
+  const originalPost = worker.postMessage.bind(worker);
+  worker.postMessage = (message) => {
+    if (message.type === 'update') throw failure;
+    return originalPost(message);
+  };
+  const errors = [];
+  const task = startLyra3dTask({
+    input: { steps: 2 }, kernel: countingKernel, worker: () => worker, onOutput() {},
+    onError: (error) => errors.push(error),
+  });
+  t.after(() => task.stop());
+  task.update({ steps: 5 });
+  assert.deepEqual(errors, [failure]);
+  assert.equal(worker.terminated, 1);
+  // Subsequent updates and worker errors are ignored after failure.
+  task.update({ steps: 6 });
+  worker.emit('error', { message: 'late error' });
+  assert.deepEqual(errors, [failure]);
+});
+
+test('transferablesOf collects cross-realm ArrayBuffers', async () => {
+  const vm = await import('node:vm');
+  const { transferablesOf } = await import('../dist/core/worker.js');
+  const foreignBuffer = vm.runInNewContext('new ArrayBuffer(16)');
+  const foreignView = vm.runInNewContext('new Float32Array(4)');
+  assert.deepEqual(transferablesOf(foreignBuffer), [foreignBuffer]);
+  assert.deepEqual(transferablesOf({ nested: foreignView }), [foreignView.buffer]);
 });

@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three';
+import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 
 interface LightingInput {
   /** Trusted host provenance; arithmetic cannot authenticate a matrix's projection family. */
@@ -31,17 +32,10 @@ function vector(value: unknown, length: number): number[] {
     if (own(value, 'length') !== length) return fail();
     return Array.from({ length }, (_, index) => finite(own(value, String(index))));
   }
-  const prototype = Object.getPrototypeOf(Float32Array.prototype) as object;
-  const get = (key: PropertyKey) => Object.getOwnPropertyDescriptor(prototype, key)?.get?.call(value) as unknown;
-  try {
-    const kind = get(Symbol.toStringTag), backing = get('buffer');
-    if (kind !== 'Float32Array' && kind !== 'Float64Array') return fail();
-    Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get?.call(backing);
-    if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(backing) || get('length') !== length) return fail();
-    const offset = finite(get('byteOffset'));
-    const view = kind === 'Float32Array' ? new Float32Array(backing as ArrayBuffer, offset, length) : new Float64Array(backing as ArrayBuffer, offset, length);
-    return Array.from({ length }, (_, index) => finite(view[index]));
-  } catch { return fail(); }
+  const checked = inspectTypedArray(value, ['Float32Array', 'Float64Array']);
+  if (!checked || checked.length !== length) return fail();
+  const view = viewTypedArray(checked);
+  return Array.from({ length }, (_, index) => finite(view[index]));
 }
 function sphere(longitude: number, latitude: number, altitude: number): readonly [number, number, number] {
   const lng = (longitude % 360) * radians, lat = latitude * radians, r = 1 + altitude / radius;

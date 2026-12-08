@@ -1,6 +1,7 @@
 import { FLAG_LOADERS } from './flags/generated.js';
 import { FLAG_LOADERS_DETAILED } from './flags/generated-detailed.js';
 import { FLAG_LOADERS_COMPACT } from './flags/generated-compact.js';
+import { createLazyTableLoader } from './bulk-loader.js';
 
 /**
  * Resolves the URL of one flag SVG. The browser fetches only the requested flag at runtime; a
@@ -91,17 +92,7 @@ export async function flagUrls() {
  *   A `flagUrl`-shaped resolver, suitable for `<lr-flag>`'s `setFlagUrlResolver()`.
  */
 export function createFlagUrlResolver() {
-  let pending;
-  const load = () => {
-    if (!pending) {
-      const attempt = flagUrls();
-      pending = attempt;
-      void attempt.catch(() => {
-        if (pending === attempt) pending = undefined;
-      });
-    }
-    return pending;
-  };
+  const load = createLazyTableLoader(flagUrls);
   return async function resolveFlagUrl(code, options) {
     if (options?.variant === 'detailed' && FLAG_LOADERS_DETAILED[code]) {
       return FLAG_LOADERS_DETAILED[code]();

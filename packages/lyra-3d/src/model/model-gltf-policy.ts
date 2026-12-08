@@ -93,13 +93,17 @@ function* imageMetadata(bytes: Uint8Array, mime: ImageMime, budget: Budget): Mod
       offset += length;
       if (marker === 218) {
         check(width > 0); scan = true;
-        while (offset < bytes.length) {
-      yield 'records';
-          if (bytes[offset] !== 255) { offset++; continue; }
-          const next = bytes[offset + 1];
-          if (next === 0 || (next !== undefined && next >= 208 && next <= 215)) offset += 2;
-          else break;
-        }
+        yield { unit: 'bytes', run(limit) {
+          let used = 0;
+          while (used < limit && offset < bytes.length) {
+            used++;
+            if (bytes[offset] !== 255) { offset++; continue; }
+            const next = bytes[offset + 1];
+            if (next === 0 || (next !== undefined && next >= 208 && next <= 215)) offset += 2;
+            else return { used, done: true };
+          }
+          return { used, done: offset >= bytes.length };
+        } };
       }
     }
     check(scan && bytes[bytes.length - 2] === 255 && bytes[bytes.length - 1] === 217);

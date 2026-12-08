@@ -2436,7 +2436,7 @@ describe('lr-pptx-viewer load and search races', () => {
       await waitUntil(() => held);
       expect(await el.search('newer')).to.equal(1);
       slide.resolve();
-      expect(await older).to.equal(1);
+      expect(await older).to.equal(0);
       expect(fake.calls.highlighted.map(result => result.text)).to.deep.equal(['newer']);
     } finally {
       restore();

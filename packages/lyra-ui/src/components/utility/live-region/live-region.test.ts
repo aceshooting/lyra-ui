@@ -376,6 +376,17 @@ it('rebinds throttling timers to the adopted document window', async () => {
     el.remove();
     expect(clears).to.include(61);
     expect(callbacks.size).to.equal(0);
+
+    // Adopting into a viewless document cancels and drops the iframe timer host too.
+    iframe.contentDocument!.body.append(el);
+    el.announce('before viewless adopt');
+    const inertDoc = document.implementation.createHTMLDocument('inert');
+    inertDoc.body.append(inertDoc.adoptNode(el));
+    expect(callbacks.size).to.equal(0);
+    // Reconnecting in a viewless document stays detached from the iframe window.
+    el.remove();
+    inertDoc.body.append(el);
+    expect(callbacks.size).to.equal(0);
   } finally {
     el.remove();
     ownerWindow.setTimeout = originalSetTimeout;

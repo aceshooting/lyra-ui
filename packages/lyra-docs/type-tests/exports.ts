@@ -1,5 +1,13 @@
 import { createDocxSession, type DocxSession, type DocxSnapshot, type DocxAction, type DocxEdit, type DocxCommand, type DocxFormatting, type DocxImageDirection, type DocxImageAction, type DocxImageContext, type DocxImageDescription, type DocxTableAction, type DocxTableContext, type DocxParagraphStyles, type DocxFontFamilies, type DocxSearchOptions, type DocxSearchResults, type DocxSearchMatch } from '@aceshooting/lyra-docs/docx';
-import type { DocxDocumentToolsPlacement, DocxToolbarPlacement, DocxToolbarLayout, DocxToolbarDensity, DocxFileRequestDetail, LyraDocxEditor } from '@aceshooting/lyra-docs/docx/editor.class';
+import type { DocxDocumentToolsPlacement, DocxEditorZoom, DocxToolbarPlacement, DocxToolbarLayout, DocxToolbarDensity, DocxFileRequestDetail, LyraDocxEditor } from '@aceshooting/lyra-docs/docx/editor.class';
+import type {
+  DocxDocumentToolsPlacement as RegisteredToolsPlacement,
+  DocxEditorZoom as RegisteredZoom,
+  DocxFileRequestDetail as RegisteredFileRequestDetail,
+  DocxToolbarDensity as RegisteredToolbarDensity,
+  DocxToolbarLayout as RegisteredToolbarLayout,
+  DocxToolbarPlacement as RegisteredToolbarPlacement,
+} from '@aceshooting/lyra-docs/docx/editor';
 import type { DocxImageSource, DocxInsertImageOptions, DocxRevision, DocxResult, DocxTableBorderStyle, DocxTableBorderTarget } from '@aceshooting/lyra-docs/docx';
 import { DOCX_REMOTE_LIMITS, fetchDocxBytes, type DocxFetchOptions } from '@aceshooting/lyra-docs/docx';
 import { DOCX_BATCH_LIMITS, DOCX_FRAGMENT_LIMITS, type DocxBatchEdit, type DocxBatchOptions, type DocxBatchResult, type DocxBatchStep,
@@ -14,7 +22,11 @@ import { createInternalDocxSession } from '@aceshooting/lyra-docs/docx';
 // @ts-expect-error Internal engine injection is not an export.
 import type { DocxSessionPort } from '@aceshooting/lyra-docs/docx/engine-port';
 
-export type ExportWitness = [DocxSession, DocxSnapshot, RootSession, DocxSessionPort, LyraDocxEditor];
+export type ExportWitness = [
+  DocxSession, DocxSnapshot, RootSession, DocxSessionPort, LyraDocxEditor, DocxEditorZoom,
+  RegisteredToolsPlacement, RegisteredZoom, RegisteredFileRequestDetail,
+  RegisteredToolbarDensity, RegisteredToolbarLayout, RegisteredToolbarPlacement,
+];
 void createInternalDocxSession;
 void createDocxSession;
 

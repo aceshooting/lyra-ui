@@ -138,6 +138,29 @@ describe('lr-page-rail lifecycle and keyboard remediation', () => {
     await waitUntil(() => focusedRowIndex(el) === 149);
   });
 
+  it('maintains a single roving tabindex="0" stop across page updates, focus, arrows, and type-ahead', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="5" page="2"></lr-page-rail>`);
+    await waitUntil(() => rows(el).length === 5);
+    const tabStops = () => rows(el).map((button) => button.getAttribute('tabindex'));
+    expect(tabStops()).to.deep.equal(['-1', '0', '-1', '-1', '-1']);
+    await focusByKeyboard(rows(el)[1]!);
+    key(el, { key: 'ArrowDown' });
+    await waitUntil(() => focusedRowIndex(el) === 2);
+    await waitUntil(() => tabStops()[2] === '0');
+    expect(tabStops()).to.deep.equal(['-1', '-1', '0', '-1', '-1']);
+    key(el, { key: '5' });
+    await waitUntil(() => focusedRowIndex(el) === 4);
+    await waitUntil(() => tabStops()[4] === '0');
+    expect(tabStops()).to.deep.equal(['-1', '-1', '-1', '-1', '0']);
+    el.page = 1;
+    await el.updateComplete;
+    await waitUntil(() => tabStops()[0] === '0');
+    expect(tabStops()).to.deep.equal(['0', '-1', '-1', '-1', '-1']);
+    await focusByKeyboard(rows(el)[3]!);
+    await waitUntil(() => tabStops()[3] === '0');
+    expect(tabStops()).to.deep.equal(['-1', '-1', '-1', '0', '-1']);
+  });
+
   it('overlays the loading skeleton and lets the rail shrink', async () => {
     const viewer = new EventTarget() as EventTarget & { page: number; renderPageThumbnail(): Promise<boolean> };
     viewer.page = 1;

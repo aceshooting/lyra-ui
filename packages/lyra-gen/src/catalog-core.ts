@@ -90,7 +90,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
       if (!Array.isArray(host) || host.length > 64 || new Set(host).size !== host.length || !component.prepareProperties) throw new TypeError(`Invalid host properties for ${role}`);
       for (const key of host) {
         if (typeof key !== 'string' || !/^[A-Za-z_$][\w$]{0,127}$/.test(key) || /^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe host property: ${key}`);
-        if (Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || (isContentUrlProperty(key, component) && !component.urlSinks?.[key]?.urls)) throw new TypeError(`Host property ${role}.${key} must not be a generated, bound or URL property`);
+        if (Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || (isContentUrlProperty(key, component) && !(component.urlSinks && Object.hasOwn(component.urlSinks, key) && component.urlSinks[key]?.urls))) throw new TypeError(`Host property ${role}.${key} must not be a generated, bound or URL property`);
       }
     }
     admitDefaults(role, component);
@@ -101,7 +101,9 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);
     if (component.seriesKey !== undefined) {
       const { property, keep, collection } = component.seriesKey;
-      if (typeof property !== 'string' || typeof collection !== 'string' || typeof keep !== 'boolean' || (component.properties[property] as { type?: string } | undefined)?.type !== 'boolean' || (component.properties[collection] as { type?: string } | undefined)?.type !== 'array') throw new TypeError(`Invalid series key for ${role}`);
+      const propSchema = typeof property === 'string' && Object.hasOwn(component.properties, property) ? component.properties[property] as { type?: string } : undefined;
+      const colSchema = typeof collection === 'string' && Object.hasOwn(component.properties, collection) ? component.properties[collection] as { type?: string } : undefined;
+      if (typeof property !== 'string' || typeof collection !== 'string' || typeof keep !== 'boolean' || propSchema?.type !== 'boolean' || colSchema?.type !== 'array') throw new TypeError(`Invalid series key for ${role}`);
     }
     if (component.initialProperties !== undefined) {
       const initial = component.initialProperties;

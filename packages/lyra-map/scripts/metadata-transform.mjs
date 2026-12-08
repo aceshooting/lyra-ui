@@ -1,3 +1,5 @@
+import { replaceExact } from './transform-utils.mjs';
+
 /** Adds metadata validation to the pinned resource loaders before their results reach rendering. */
 const tileValidation = `
 function _lyraMetadataObject(value) {
@@ -65,8 +67,7 @@ function _lyraValidateSpriteEntry(value, width, height, id) {
 export function transformMetadata(code, relativePath) {
   if (!['source/load_tilejson.ts', 'style/load_sprite.ts'].includes(relativePath)) return undefined;
   const replace = (before, after) => {
-    if (code.split(before).length !== 2) throw new Error('Metadata transform anchor changed in ' + relativePath);
-    code = code.replace(before, after);
+    code = replaceExact(code, before, after, 1, `Metadata transform anchor in ${relativePath}`);
   };
   if (relativePath === 'source/load_tilejson.ts') {
     replace(

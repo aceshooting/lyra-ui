@@ -141,9 +141,7 @@ export class LyraLiveRegion extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const timerHost = this.ownerDocument.defaultView;
-    if (timerHost) this.announcer.setTimerHost(timerHost);
-    else this.announcer.cancel();
+    this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
     // Acquired on connect, not on first announcement: assistive tech has to have been observing a
     // live region *before* text arrives for the change to be announced reliably, so the shared
     // region is mounted ahead of any text this element ever writes.
@@ -172,7 +170,7 @@ export class LyraLiveRegion extends LyraElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.announcer.cancel();
+    this.announcer.setTimerHost(undefined);
     this.pendingWrite = undefined;
     this.announcementController.setExclusiveChannel(undefined);
   }
@@ -180,10 +178,8 @@ export class LyraLiveRegion extends LyraElement {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcementController.adopted();
-    // Timers follow the new document's window; a pending burst moves with them.
-    const timerHost = this.ownerDocument.defaultView;
-    if (timerHost) this.announcer.setTimerHost(timerHost);
-    else this.announcer.cancel();
+    // Timers follow the new document's window; a viewless document cancels and releases any prior window.
+    this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   /** Keep the shared region aligned with the current mode. */

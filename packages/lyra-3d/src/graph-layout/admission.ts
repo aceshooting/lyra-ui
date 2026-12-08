@@ -18,8 +18,8 @@ const lengthGetter = Object.getOwnPropertyDescriptor(typedPrototype, 'length')!.
 const bufferGetter = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer')!.get!;
 const tagGetter = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)!.get!;
 const bufferLengthGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const resizableGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
-const typedValues = Uint32Array.prototype.values;
+const resizableGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')!.get!;
+const detachedGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'detached')!.get!;
 
 function fail(): never { throw new GraphDagLayoutError('invalid-input'); }
 function object(value: unknown, code: 'invalid-input' | 'invalid-options'): object {
@@ -41,9 +41,7 @@ export function graphDagColumnLength(value: unknown): number {
     if (tagGetter.call(value) !== 'Uint32Array') return fail();
     const buffer: unknown = bufferGetter.call(value);
     bufferLengthGetter.call(buffer);
-    if (resizableGetter?.call(buffer)) return fail();
-    // Iterator creation validates attachment even for an empty detached view.
-    typedValues.call(value as Uint32Array);
+    if (resizableGetter.call(buffer) || detachedGetter.call(buffer)) return fail();
     return lengthGetter.call(value) as number;
   } catch { return fail(); }
 }

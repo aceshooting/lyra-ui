@@ -928,6 +928,21 @@ describe('TextViewerTarget mixin', () => {
       expect(internals(el).searchHandle).to.not.be.undefined;
     });
 
+    it('returns 0 when clearSearch() interrupts search() during lr-search-change', async () => {
+      const el = await stubFixture();
+      let cleared = false;
+      el.addEventListener('lr-search-change', () => {
+        if (!cleared) {
+          cleared = true;
+          el.clearSearch();
+        }
+      });
+
+      expect(await el.search('fox')).to.equal(0);
+      expect(internals(el).searchQuery).to.equal('');
+      expect(internals(el).searchMatches).to.have.length(0);
+    });
+
     it('rebinds scope observation and search painting after cross-document adoption', async () => {
       const iframe = document.createElement('iframe');
       document.body.append(iframe);

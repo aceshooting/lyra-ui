@@ -51,7 +51,7 @@ export interface SlottedAnnouncementOptions {
   text: (controller: SlottedAnnouncementController) => string;
   /** Called with the changed text once the controller is armed (never for the first mount). */
   announce: (text: string) => void;
-  /** Extra gate (for example `open`); announcements and baselines are skipped while false. */
+  /** Extra gate (for example `open`); announcements are skipped while false (the initial mount still seeds the baseline). */
   canAnnounce?: () => boolean;
   /** Further filter for mutation records whose target is inside the host. Defaults to relevant. */
   isRelevantMutation?: (record: MutationRecord) => boolean;

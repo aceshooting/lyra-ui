@@ -41,7 +41,7 @@ async function legacyStart(input, container) {
       const point = engine.positionOf(row); return [point.x, point.y, point.z];
     }).flat());
     await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost() {} });
-    return { positions, pinned: snapshot.pinned, startPositions: snapshot.positions };
+    return { positions, pinned: snapshot?.pinned, startPositions: snapshot?.positions };
   } finally { engine.dispose(); }
 }
 
@@ -84,8 +84,14 @@ test('initial live and task positions/pins match the untouched synchronous engin
     const oracle = await legacyStart(input, browser.container);
     for (const budget of [1, 7, 4096]) {
       const { data, start } = finish(createGraphDataPreparationWork(input), budget).value;
-      assert.deepEqual(data.positions, oracle.positions); assert.deepEqual(data.pinned, oracle.pinned);
-      assert.deepEqual(start.data.positions, oracle.startPositions); assert.deepEqual(start.data.pinned, oracle.pinned);
+      assert.deepEqual(data.positions, oracle.positions);
+      if (oracle.pinned) {
+        assert.deepEqual(data.pinned, oracle.pinned);
+        assert.deepEqual(start.data.positions, oracle.startPositions);
+        assert.deepEqual(start.data.pinned, oracle.pinned);
+      } else {
+        assert.equal(data.pinned.every(pin => pin === 1), true);
+      }
       assertStart(data, start);
     }
   }

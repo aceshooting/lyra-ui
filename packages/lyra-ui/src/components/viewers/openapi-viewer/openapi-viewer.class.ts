@@ -7,14 +7,80 @@ import { discardBody, ViewerSourceController } from '../../../internal/viewer-so
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { exampleCode, fields, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
-import { viewerHostOwnsName, viewerSemanticRole } from '../viewer-semantic-owner.js';
+import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { styles } from './openapi-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+interface ResolvedMedia {
+  readonly type: string;
+  readonly schema: unknown;
+  readonly examples: readonly { readonly name: string; readonly code: string }[];
+}
+
+interface ResolvedContent {
+  readonly description: string;
+  readonly ref: string;
+  readonly media: readonly ResolvedMedia[];
+}
+
+interface ResolvedOperationDetail {
+  readonly description: string;
+  readonly parameters: readonly {
+    readonly field: Fields;
+    readonly schema: unknown;
+    readonly name: string;
+    readonly location: string;
+    readonly ref: string;
+    readonly required: boolean;
+    readonly description: string;
+  }[];
+  readonly parameterFields: readonly Fields[];
+  readonly requestBody?: ResolvedContent;
+  readonly requestBodyRequired: boolean;
+  readonly responses: readonly { readonly code: string; readonly content: ResolvedContent }[];
+  readonly authoredSamples: readonly { readonly lang: string; readonly source: string }[];
+}
+
+function resolveSchema(doc: Fields, value: unknown): unknown {
+  return value === undefined || typeof value === 'boolean' ? value : resolveReference(doc, value);
+}
+
+function resolveExamples(doc: Fields, media: Fields): readonly { readonly name: string; readonly code: string }[] {
+  const values: [string, unknown][] = [];
+  if (media['example'] !== undefined) values.push(['example', media['example']]);
+  for (const [name, raw] of Object.entries(fields(media['examples'])).slice(0, 4)) {
+    const item = resolveReference(doc, raw);
+    if (item['value'] !== undefined) values.push([name, item['value']]);
+  }
+  const resolved: { readonly name: string; readonly code: string }[] = [];
+  for (const [name, value] of values) {
+    const code = exampleCode(value);
+    if (code !== undefined) resolved.push({ name, code });
+  }
+  return resolved;
+}
+
+function resolveContent(doc: Fields, value: unknown): ResolvedContent {
+  const node = resolveReference(doc, value);
+  return {
+    description: stringField(node['description']),
+    ref: stringField(node['$ref']),
+    media: Object.entries(fields(node['content'])).slice(0, 12).map(([type, rawMedia]) => {
+      const media = fields(rawMedia);
+      return {
+        type,
+        schema: resolveSchema(doc, media['schema']),
+        examples: resolveExamples(doc, media),
+      };
+    }),
+  };
+}
 
 
 /** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
@@ -49,6 +115,7 @@ export class LyraOpenapiViewer extends LyraElement {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     documentPreviewFailedToLoad: LYRA_DEFAULT_documentPreviewFailedToLoad,
+    documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
     openapiViewerTryIt: LYRA_DEFAULT_openapiViewerTryIt,
@@ -111,12 +178,24 @@ export class LyraOpenapiViewer extends LyraElement {
     this.selected = selected;
   };
 
+  private ownerView(): Window & typeof globalThis {
+    return (this.ownerDocument.defaultView ?? globalThis) as Window & typeof globalThis;
+  }
+
+  private bindHashWindow(): void {
+    this.hashWindow?.removeEventListener('hashchange', this.readHash);
+    this.hashWindow = this.isConnected ? (this.ownerDocument.defaultView ?? undefined) : undefined;
+    this.hashWindow?.addEventListener('hashchange', this.readHash);
+    this.readHash();
+  }
+
   private select(key: string): void {
     this.cancelExecution();
     this.selected = key;
     if (!this.hashPrefix || !this.hashWindow) return;
     try {
-      const url = new URL(this.hashWindow.location.href);
+      const view = this.ownerView();
+      const url = new view.URL(this.hashWindow.location.href);
       url.hash = key ? encodeURIComponent(this.hashPrefix) + '/' + encodeURIComponent(key) : '';
       this.hashWindow.history.replaceState(this.hashWindow.history.state, '', url.href);
     } catch { /* The embedding document may restrict history access. */ }
@@ -129,6 +208,14 @@ export class LyraOpenapiViewer extends LyraElement {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.source.cancel();
+    this.cancelExecution();
+    this.announcements.adopted();
+    this.bindHashWindow();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.eventsSealed) {
@@ -136,9 +223,7 @@ export class LyraOpenapiViewer extends LyraElement {
       for (const type of CHILD_EVENTS) this.renderRoot.addEventListener(type, this.stopChildEvent);
       this.eventsSealed = true;
     }
-    this.hashWindow = this.ownerDocument.defaultView ?? undefined;
-    this.hashWindow?.addEventListener('hashchange', this.readHash);
-    this.readHash();
+    this.bindHashWindow();
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
   }
 
@@ -150,6 +235,7 @@ export class LyraOpenapiViewer extends LyraElement {
     if (changed.has('hashPrefix')) this.readHash();
     if (!sourceChanged) return;
     this.searchText = new WeakMap();
+    this.resolvedOperations = new WeakMap();
     this.source.cancel();
     this.reference = undefined;
     this.filter = '';
@@ -189,32 +275,16 @@ export class LyraOpenapiViewer extends LyraElement {
     return this.localize('noData');
   }
 
-  private schema(value: unknown) {
+  private renderSchema(value: unknown) {
     if (value === undefined) return nothing;
     if (typeof value === 'boolean') return html`<code>${String(value)}</code>`;
-    return html`<lr-json-schema-viewer .schema=${resolveReference(this.reference!.doc, value)}></lr-json-schema-viewer>`;
+    return html`<lr-json-schema-viewer .schema=${value as Fields}></lr-json-schema-viewer>`;
   }
 
-  private examples(media: Fields) {
-    const values: [string, unknown][] = [];
-    if (media['example'] !== undefined) values.push(['example', media['example']]);
-    for (const [name, raw] of Object.entries(fields(media['examples'])).slice(0, 4)) {
-      const item = resolveReference(this.reference!.doc, raw);
-      if (item['value'] !== undefined) values.push([name, item['value']]);
-    }
-    return values.map(([name, value]) => {
-      const code = exampleCode(value);
-      return code === undefined ? nothing : html`<p><code>${name}</code></p><lr-code-block-core language="json" .code=${code}></lr-code-block-core>`;
-    });
-  }
-
-  private content(value: unknown) {
-    const node = resolveReference(this.reference!.doc, value);
-    const description = stringField(node['description']);
-    const ref = stringField(node['$ref']);
-    return html`${description ? html`<p>${description}</p>` : nothing}${ref ? html`<p><code>${ref}</code></p>` : nothing}
-      ${Object.entries(fields(node['content'])).slice(0, 12).map(([type, media]) => html`
-        <div><code>${type}</code>${this.schema(fields(media)['schema'])}${this.examples(fields(media))}</div>`)}`;
+  private renderContent(content: ResolvedContent) {
+    return html`${content.description ? html`<p>${content.description}</p>` : nothing}${content.ref ? html`<p><code>${content.ref}</code></p>` : nothing}
+      ${content.media.map(media => html`
+        <div><code>${media.type}</code>${this.renderSchema(media.schema)}${media.examples.map(example => html`<p><code>${example.name}</code></p><lr-code-block-core language="json" .code=${example.code}></lr-code-block-core>`)}</div>`)}`;
   }
 
   private async submitOperation(event: SubmitEvent, method: string, path: string, operation: Fields, parameters: readonly Fields[]): Promise<void> {
@@ -222,10 +292,11 @@ export class LyraOpenapiViewer extends LyraElement {
     const handler = this.operationFetcher;
     if (!handler || this.execution || this.selected !== method + ' ' + path || !this.isConnected) return;
     const form = event.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
+    const view = this.ownerView();
+    const data = new view.FormData(form);
     const spec = this.spec;
     const src = this.src;
-    const controller = new AbortController();
+    const controller = new view.AbortController();
     const request = Object.freeze({
       method, path, operationId: stringField(operation['operationId']),
       parameters: Object.freeze(parameters.map((p, index) => Object.freeze({
@@ -237,7 +308,12 @@ export class LyraOpenapiViewer extends LyraElement {
     });
     this.execution = controller;
     this.outcome = { pending: true };
-    const current = () => this.execution === controller && this.operationFetcher === handler && this.isConnected && this.spec === spec && this.src === src;
+    const current = () =>
+      this.execution === controller
+      && this.operationFetcher === handler
+      && this.isConnected
+      && this.spec === spec
+      && (this.spec !== undefined || this.src === src);
     let response: Response | undefined;
     try {
       response = await handler(request);
@@ -252,14 +328,14 @@ export class LyraOpenapiViewer extends LyraElement {
     }
   }
 
-  private executionForm(method: string, path: string, operation: Fields, parameters: readonly Fields[]) {
+  private executionForm(method: string, path: string, operation: Fields, resolved: ResolvedOperationDetail) {
     if (!this.operationFetcher) return nothing;
-    const inputs = parameters.filter(p => stringField(p['name']) && stringField(p['in']));
+    const inputs = resolved.parameterFields.filter(p => stringField(p['name']) && stringField(p['in']));
     return html`<form @submit=${(event: SubmitEvent) => { void this.submitOperation(event, method, path, operation, inputs); }}>
       ${inputs.map((p, index) => html`<label><code>${stringField(p['in'])} ${stringField(p['name'])}</code>
         <input name=${'p' + index} maxlength="2048" ?required=${p['required'] === true}></label>`)}
-      ${operation['requestBody'] ? html`<label><code>requestBody</code>
-        <textarea name="body" maxlength="16384" ?required=${resolveReference(this.reference!.doc, operation['requestBody'])['required'] === true}></textarea></label>` : nothing}
+      ${resolved.requestBody ? html`<label><code>requestBody</code>
+        <textarea name="body" maxlength="16384" ?required=${resolved.requestBodyRequired}></textarea></label>` : nothing}
       <button type="submit" ?disabled=${!!this.outcome?.pending}>${this.localize('openapiViewerTryIt')}</button>
       ${this.outcome?.pending ? html`<button type="button" @click=${() => this.cancelExecution()}>${this.localize('cancel')}</button>` : nothing}
       ${this.outcome?.pending ? this.localize('loading') : this.outcome?.failed ? this.localize('statusError') : nothing}
@@ -268,11 +344,9 @@ export class LyraOpenapiViewer extends LyraElement {
     </form>`;
   }
 
-  private samples(operation: Fields, method: string, path: string) {
-    const raw = operation['x-codeSamples'];
-    const authored = Array.isArray(raw) ? raw.slice(0, 32).map(item => ({ lang: stringField(fields(item)['lang']), source: stringField(fields(item)['source']) }))
-      .filter(sample => sample.lang && sample.source) : [];
-    const url = new URL('https://example.invalid');
+  private samples(authored: readonly { readonly lang: string; readonly source: string }[], method: string, path: string) {
+    const view = this.ownerView();
+    const url = new view.URL('https://example.invalid');
     url.pathname = path;
     if (!Array.isArray(this.clients)) {
       const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + url.pathname + ' HTTP/1.1' }];
@@ -290,25 +364,65 @@ export class LyraOpenapiViewer extends LyraElement {
     });
   }
 
-  private detail(operation: Fields, inherited: readonly unknown[], method: string, path: string) {
+  private resolvedOperations = new WeakMap<object, ResolvedOperationDetail>();
+
+  private resolveOperationDetail(item: NonNullable<typeof this.reference>['operations'][number]): ResolvedOperationDetail {
+    const cached = this.resolvedOperations.get(item);
+    if (cached) return cached;
+    const doc = this.reference!.doc;
+    const operation = item.operation;
     const own: unknown[] = Array.isArray(operation['parameters']) ? operation['parameters'] : [];
     const parameters = new Map<string, Fields>();
-    for (const raw of [...inherited.slice(0, 64), ...own.slice(0, 64)]) {
-      const p = resolveReference(this.reference!.doc, raw);
+    for (const raw of [...item.parameters.slice(0, 64), ...own.slice(0, 64)]) {
+      const p = resolveReference(doc, raw);
       parameters.set(JSON.stringify([p['in'], p['name'], p['$ref']].map(stringField)), p);
     }
-    const description = stringField(operation['description']);
+    const parameterFields = [...parameters.values()];
+    const rawSamples = operation['x-codeSamples'];
+    const authoredSamples = Array.isArray(rawSamples)
+      ? rawSamples.slice(0, 32)
+          .map(entry => ({ lang: stringField(fields(entry)['lang']), source: stringField(fields(entry)['source']) }))
+          .filter(sample => sample.lang && sample.source)
+      : [];
+    const resolved: ResolvedOperationDetail = {
+      description: stringField(operation['description']),
+      parameters: parameterFields.map(field => ({
+        field,
+        schema: resolveSchema(doc, field['schema']),
+        name: stringField(field['name']),
+        location: stringField(field['in']),
+        ref: stringField(field['$ref']),
+        required: field['required'] === true,
+        description: stringField(field['description']),
+      })),
+      parameterFields,
+      requestBody: operation['requestBody'] ? resolveContent(doc, operation['requestBody']) : undefined,
+      requestBodyRequired: operation['requestBody']
+        ? resolveReference(doc, operation['requestBody'])['required'] === true
+        : false,
+      responses: Object.entries(fields(operation['responses'])).slice(0, 32).map(([code, response]) => ({
+        code,
+        content: resolveContent(doc, response),
+      })),
+      authoredSamples,
+    };
+    this.resolvedOperations.set(item, resolved);
+    return resolved;
+  }
+
+  private detail(item: NonNullable<typeof this.reference>['operations'][number]) {
+    const resolved = this.resolveOperationDetail(item);
     return html`<article part="operation">
-      ${description ? html`<p>${description}</p>` : nothing}
-      ${parameters.size ? html`<h3><code>parameters</code></h3>${[...parameters.values()].map(p => html`
-        <p><code>${stringField(p['in'])} ${stringField(p['name']) || stringField(p['$ref'])}</code>
-          ${p['required'] === true ? this.localize('schemaViewerRequired') : nothing} ${stringField(p['description'])}</p>
-        ${this.schema(p['schema'])}`)}` : nothing}
-      ${operation['requestBody'] ? html`<h3><code>requestBody</code></h3>${this.content(operation['requestBody'])}` : nothing}
-      ${Object.entries(fields(operation['responses'])).slice(0, 32).map(([code, response]) => html`
-        <h3><code>responses / ${code}</code></h3>${this.content(response)}`)}
-      ${this.samples(operation, method, path)}
-      ${keyed(operation, this.executionForm(method, path, operation, [...parameters.values()]))}
+      ${resolved.description ? html`<p>${resolved.description}</p>` : nothing}
+      ${resolved.parameters.length ? html`<h3><code>parameters</code></h3>${resolved.parameters.map(p => html`
+        <p><code>${p.location} ${p.name || p.ref}</code>
+          ${p.required ? this.localize('schemaViewerRequired') : nothing} ${p.description}</p>
+        ${this.renderSchema(p.schema)}`)}` : nothing}
+      ${resolved.requestBody ? html`<h3><code>requestBody</code></h3>${this.renderContent(resolved.requestBody)}` : nothing}
+      ${resolved.responses.map(({ code, content }) => html`
+        <h3><code>responses / ${code}</code></h3>${this.renderContent(content)}`)}
+      ${this.samples(resolved.authoredSamples, item.method, item.path)}
+      ${keyed(item.operation, this.executionForm(item.method, item.path, item.operation, resolved))}
     </article>`;
   }
 
@@ -326,8 +440,10 @@ export class LyraOpenapiViewer extends LyraElement {
 
   protected override render() {
     // A host aria-label names the whole reference, so the host becomes the named region.
-    viewerSemanticRole(this, viewerHostOwnsName(this) ? 'region' : null);
-    if (!this.reference?.operations.length) return html`<div part="base" aria-busy=${String(this.status === 'loading')}>
+    const infoTitle = normalizeLabel(stringField(fields(this.reference?.doc['info'])['title']));
+    const ariaLabel = viewerSemanticLabel(this, infoTitle ?? this.localize('documentViewerLabel'));
+    const role = viewerSemanticRole(this, ariaLabel || viewerHostOwnsName(this) ? 'region' : null);
+    if (!this.reference?.operations.length) return html`<div part="base" role=${role ?? nothing} aria-label=${ariaLabel || nothing} aria-busy=${String(this.status === 'loading')}>
       ${this.status === 'loading'
         ? renderViewerLoading(this.message())
         : this.status === 'error'
@@ -341,7 +457,7 @@ export class LyraOpenapiViewer extends LyraElement {
       if (!groups.has(item.group)) groups.set(item.group, []);
       groups.get(item.group)!.push(item);
     }
-    return html`<section part="base" aria-busy="false">
+    return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
       <label>${this.localize('search')} <input type="search" maxlength="4096" .value=${this.filter}
         @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
       ${groups.size ? [...groups].map(([group, items]) => html`<h2>${group || this.localize('otherCategory')}</h2>
@@ -350,7 +466,7 @@ export class LyraOpenapiViewer extends LyraElement {
           const expanded = key === this.selected;
           return html`<button type="button" aria-expanded=${String(expanded)}
             @click=${() => { this.select(expanded ? '' : key); }}><code>${key}</code> ${stringField(item.operation['summary'])}</button>
-            ${expanded ? this.detail(item.operation, item.parameters, item.method, item.path) : nothing}`;
+            ${expanded ? this.detail(item) : nothing}`;
         })}`) : this.localize('viewerSearchNoMatches')}
     </section>`;
   }

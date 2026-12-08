@@ -218,7 +218,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   private viewCoerced = false;
   private versionCoerced = false;
 
-  private get normalizedVersions(): ArtifactVersion[] {
+  private get normalizedVersions(): readonly ArtifactVersion[] {
     return firstByIdentityMemo(Array.isArray(this.versions) ? this.versions : [], versionId);
   }
 

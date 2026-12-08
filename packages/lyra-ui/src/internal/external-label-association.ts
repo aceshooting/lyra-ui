@@ -15,7 +15,7 @@ interface AssociationRootSubscription {
 const MAX_ASSOCIATION_CANDIDATES_PER_MUTATION = 2_048;
 const MAX_ASSOCIATION_REFRESHES_PER_TASK = 256;
 /** Attributes that change a label's text alternative without changing which control it names. */
-const LABEL_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(['hidden', 'inert', 'aria-hidden', 'aria-label', 'alt']);
+const LABEL_CONTENT_ATTRIBUTES: string[] = ['hidden', 'inert', 'aria-hidden', 'aria-label', 'alt'];
 
 function isLabelElement(node: EventTarget | null): node is HTMLLabelElement {
   return node !== null && (node as Node).nodeType === 1 && (node as Element).localName === 'label';
@@ -32,18 +32,25 @@ interface AssociationSubscription {
   readonly listener: () => void;
   id: string;
   implicitLabels: HTMLLabelElement[];
+  associatedLabels: HTMLLabelElement[];
   fallbackGeneration: number;
   active: boolean;
+}
+
+interface LabelContentObservation {
+  readonly subscriptions: Set<AssociationSubscription>;
+  readonly observer?: MutationObserver;
 }
 
 interface AssociationRootObservation {
   readonly subscriptions: Set<AssociationSubscription>;
   readonly subscriptionsById: Map<string, Set<AssociationSubscription>>;
   readonly implicitSubscriptionsByLabel: WeakMap<HTMLLabelElement, Set<AssociationSubscription>>;
+  readonly labelContentObservers: Map<HTMLLabelElement, LabelContentObservation>;
   readonly subscriptionsByHost: WeakMap<HTMLElement, AssociationSubscription>;
   readonly pending: Set<AssociationSubscription>;
   readonly observer?: MutationObserver;
-  readonly ownerWindow: Window | null;
+  readonly ownerWindow: (Window & typeof globalThis) | null;
   cancelContinuation?: () => void;
   fallbackIterator?: SetIterator<AssociationSubscription>;
   fallbackGeneration: number;
@@ -123,6 +130,67 @@ function updateImplicitSubscriptions(
     }
   }
   subscription.implicitLabels = next;
+}
+
+function addLabelContentSubscription(
+  observation: AssociationRootObservation,
+  label: HTMLLabelElement,
+  subscription: AssociationSubscription,
+): void {
+  let entry = observation.labelContentObservers.get(label);
+  if (!entry) {
+    const Observer = observation.ownerWindow?.MutationObserver;
+    const subscriptions = new Set<AssociationSubscription>();
+    const observer = Observer === undefined
+      ? undefined
+      : new Observer((mutations) => {
+          const current = observation.labelContentObservers.get(label);
+          if (!current || current.observer !== observer) return;
+          if (!mutations.some((mutation) => mutation.target !== label)) return;
+          notifyAssociationSubscriptions(observation, current.subscriptions, false);
+        });
+    observer?.observe(label, {
+      attributes: true,
+      attributeFilter: LABEL_CONTENT_ATTRIBUTES,
+      subtree: true,
+    });
+    entry = { subscriptions, observer };
+    observation.labelContentObservers.set(label, entry);
+  }
+  entry.subscriptions.add(subscription);
+}
+
+function removeLabelContentSubscription(
+  observation: AssociationRootObservation,
+  label: HTMLLabelElement,
+  subscription: AssociationSubscription,
+): void {
+  const entry = observation.labelContentObservers.get(label);
+  if (!entry) return;
+  entry.subscriptions.delete(subscription);
+  if (entry.subscriptions.size > 0) return;
+  entry.observer?.disconnect();
+  observation.labelContentObservers.delete(label);
+}
+
+function updateLabelContentSubscriptions(
+  observation: AssociationRootObservation,
+  subscription: AssociationSubscription,
+  labels: readonly HTMLLabelElement[],
+): void {
+  const next: HTMLLabelElement[] = [];
+  for (const label of labels) {
+    if (!next.includes(label)) next.push(label);
+  }
+  for (const label of subscription.associatedLabels) {
+    if (!next.includes(label)) removeLabelContentSubscription(observation, label, subscription);
+  }
+  for (const label of next) {
+    if (!subscription.associatedLabels.includes(label)) {
+      addLabelContentSubscription(observation, label, subscription);
+    }
+  }
+  subscription.associatedLabels = next;
 }
 
 function hasAssociationRefreshes(observation: AssociationRootObservation): boolean {
@@ -335,12 +403,6 @@ function affectedAssociationSubscriptions(
   };
 
   for (const mutation of mutations) {
-    // Label-content attributes matter only inside a label; elsewhere they are not association work.
-    if (
-      mutation.type === 'attributes' &&
-      LABEL_CONTENT_ATTRIBUTES.has(mutation.attributeName ?? '') &&
-      !containingLabel(mutation.target)
-    ) continue;
     if (candidates.work >= MAX_ASSOCIATION_CANDIDATES_PER_MUTATION) {
       candidates.truncated = true;
       break;
@@ -433,9 +495,7 @@ export function observeIndexedLabelAssociations(
         });
     observer?.observe(root, {
       attributes: true,
-      // Membership (`for`/`id`/`type`) plus everything `labelText()` reads inside a label, so
-      // hiding or relabelling label content refreshes the bridged name.
-      attributeFilter: ['for', 'id', 'type', ...LABEL_CONTENT_ATTRIBUTES],
+      attributeFilter: ['for', 'id', 'type'],
       attributeOldValue: true,
       childList: true,
       characterData: true,
@@ -445,6 +505,7 @@ export function observeIndexedLabelAssociations(
       subscriptions,
       subscriptionsById,
       implicitSubscriptionsByLabel,
+      labelContentObservers: new Map(),
       subscriptionsByHost,
       pending,
       observer,
@@ -459,6 +520,7 @@ export function observeIndexedLabelAssociations(
     listener,
     id: host.id,
     implicitLabels: [],
+    associatedLabels: [],
     fallbackGeneration: -1,
     active: true,
   };
@@ -470,6 +532,7 @@ export function observeIndexedLabelAssociations(
       if (!subscription.active) return;
       updateSubscriptionId(observation!, subscription);
       updateImplicitSubscriptions(observation!, subscription, labels);
+      updateLabelContentSubscriptions(observation!, subscription, labels);
     },
     disconnect() {
       if (!subscription.active) return;
@@ -481,10 +544,16 @@ export function observeIndexedLabelAssociations(
         removeImplicitSubscription(observation!, label, subscription);
       }
       subscription.implicitLabels = [];
+      for (const label of subscription.associatedLabels) {
+        removeLabelContentSubscription(observation!, label, subscription);
+      }
+      subscription.associatedLabels = [];
       removeSubscriptionById(observation!, subscription);
       const current = associationRootObservations.get(root);
       if (!current || current.subscriptions.size > 0) return;
       current.observer?.disconnect();
+      for (const entry of current.labelContentObservers.values()) entry.observer?.disconnect();
+      current.labelContentObservers.clear();
       cancelAssociationContinuation(current);
       current.pending.clear();
       current.fallbackIterator = undefined;
@@ -497,14 +566,23 @@ export function observeIndexedLabelAssociations(
  * Replays the records a root's lean observer collected while this module loaded, through the same
  * targeted refresh an indexed root performs for a live mutation batch. `overflow` means records
  * were dropped beyond the lean buffer bound, so every control in the root is refreshed instead.
+ * `refreshHosts` refreshes controls that already had associated labels while loading so attribute
+ * edits inside those labels during the async chunk load are never missed.
  */
 export function replayIndexedLabelAssociations(
   root: Node,
   records: readonly MutationRecord[],
   overflow: boolean,
+  refreshHosts?: readonly HTMLElement[],
 ): void {
   const observation = associationRootObservations.get(root);
-  if (!observation || (records.length === 0 && !overflow)) return;
+  if (!observation || (records.length === 0 && !overflow && !refreshHosts?.length)) return;
   const affected = affectedAssociationSubscriptions(observation, records);
+  if (refreshHosts) {
+    for (const host of refreshHosts) {
+      const subscription = observation.subscriptionsByHost.get(host);
+      if (subscription) affected.subscriptions.add(subscription);
+    }
+  }
   notifyAssociationSubscriptions(observation, affected.subscriptions, affected.fallbackAll || overflow);
 }

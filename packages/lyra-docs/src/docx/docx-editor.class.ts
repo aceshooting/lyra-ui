@@ -125,7 +125,10 @@ const imageHandles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 type ImageHandle = typeof imageHandles[number];
 interface ImageFrame { left: number; top: number; width: number; height: number }
 interface ImageClip extends ImageFrame { frame: ImageFrame }
-interface ChartLayer { clip: ImageFrame; charts: readonly { placement: DocxChartPlacement; frame: ImageFrame }[] }
+interface ChartLayer {
+  clip: ImageFrame;
+  charts: readonly { placement: DocxChartPlacement; frame: ImageFrame; chrome?: number; measured?: boolean }[];
+}
 const liteChartTag = unsafeStatic(tag('lite-chart'));
 /** Office's default series colors, so document charts look as their author saw them in Word. */
 const officeSeriesColors = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'] as const;
@@ -727,8 +730,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.requestUpdate();
     }
     this.refreshTableLabels();
-    const overlayOnly = [...(changed as Map<PropertyKey, unknown>).keys()].every(key => key === 'imageClip' || key === 'chartLayer');
-    if (!overlayOnly) this.scheduleImageFrame();
+    const keys = changed as Map<PropertyKey, unknown>;
+    const overlayOnly = [...keys.keys()].every(key => key === 'imageClip' || key === 'chartLayer');
+    if (!overlayOnly || (keys.has('chartLayer') && this.chartLayer?.charts.some(chart => !chart.measured))) this.scheduleImageFrame();
     const current = this.renderRoot.querySelector<HTMLElement>(`[data-tool-key="${this.toolbarKey}"]`);
     if (!current || !this.enabledToolbarButtons([current]).length) {
       const first = this.enabledToolbarButtons()[0];
@@ -1550,10 +1554,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private handoffImageInsertion(event: Event): void {
-    if (this.insertionPhase !== 'reading' && this.insertionPhase !== 'draft') return;
-    const otherTool = event.composedPath().some(node => node instanceof HTMLElement && this.renderRoot.contains(node) &&
-      node.hasAttribute('data-tool-key') && node.getAttribute('data-tool-key') !== 'image-insert');
-    if (otherTool) this.cancelImageInsertion(false);
+    const cancelInsert = this.insertionPhase === 'reading' || this.insertionPhase === 'draft';
+    const resetReplace = Boolean(this.imageReplacementIntent) &&
+      (this.imageReplacementPhase === 'idle' || this.imageReplacementPhase === 'reading');
+    if (!cancelInsert && !resetReplace) return;
+    const tool = event.composedPath().find((node): node is HTMLElement =>
+      node instanceof HTMLElement && this.renderRoot.contains(node) && node.hasAttribute('data-tool-key'));
+    if (!tool) return;
+    if (cancelInsert && tool.getAttribute('data-tool-key') !== 'image-insert') this.cancelImageInsertion(false);
+    if (resetReplace) this.resetImageReplacement();
   }
 
   private insertionFeedback(code: DocxRefusalCode): string {
@@ -1917,7 +1926,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private syncCharts(): void {
     if (!this.isConnected) return;
     const placements = this.currentSnapshot?.status === 'ready' ? internalDocxCharts(this.session) : [];
-    if (placements.length) void loadDocumentControls('lite-chart');
+    if (placements.length) void loadDocumentControls('lite-chart').then(() => { if (this.isConnected && this.chartLayer) this.scheduleImageFrame(); });
     const surface = placements.length ? this.mount?.querySelector('[data-lr-docx-surface]') ?? null : null;
     if (surface !== this.observedSurface) {
       this.surfaceObserver?.disconnect();
@@ -1933,18 +1942,36 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (clip && this.mount) {
       const painted = new Map<string, Element>();
       for (const node of this.mount.querySelectorAll('[data-drawing-node-id]')) painted.set(node.getAttribute('data-drawing-node-id')!, node);
+      const rendered = new Map<string, HTMLElement>();
+      for (const node of this.renderRoot.querySelectorAll<HTMLElement>('[part="chart"][data-drawing-id]')) {
+        rendered.set(node.getAttribute('data-drawing-id')!, node);
+      }
       const round = (value: number) => Math.round(value * 100) / 100;
+      const measureChrome = (drawingId: string, model: DocxChartModel): { chrome: number; measured: boolean } => {
+        const host = rendered.get(drawingId);
+        const titleHeight = model.title ? Math.ceil(host?.querySelector<HTMLElement>('.chart-title')?.getBoundingClientRect().height ?? 0) : 0;
+        const legend = model.series.length > 1
+          ? host?.querySelector(tag('lite-chart'))?.shadowRoot?.querySelector<HTMLElement>('[part="legend"]') ?? null : null;
+        const legendBox = legend?.getBoundingClientRect().height ?? 0;
+        const margin = (value: string) => { const parsed = parseFloat(value); return Number.isFinite(parsed) ? parsed : 0; };
+        const legendStyle = legend && legendBox > 0 ? getComputedStyle(legend) : null;
+        const legendHeight = legendBox > 0 ? Math.ceil(legendBox + margin(legendStyle!.marginTop) + margin(legendStyle!.marginBottom)) : 0;
+        const measured = (!model.title || titleHeight > 0) && (model.series.length <= 1 || legendHeight > 0);
+        return { chrome: (model.title ? titleHeight || 20 : 0) + (model.series.length > 1 ? legendHeight || 24 : 0), measured };
+      };
       const charts = placements.flatMap(placement => {
         const box = painted.get(placement.drawingId)?.getBoundingClientRect();
         return box?.width && box.height ? [{ placement, frame: { left: round(box.left - clip.x), top: round(box.top - clip.y),
-          width: round(box.width), height: round(box.height) } }] : [];
+          width: round(box.width), height: round(box.height) }, ...measureChrome(placement.drawingId, placement.model) }] : [];
       });
       if (charts.length) next = { clip: { left: clip.left, top: clip.top, width: clip.width, height: clip.height }, charts };
     }
     const previous = this.chartLayer;
     const same = (a: ImageFrame, b: ImageFrame) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
     if (next === previous || (next && previous && same(next.clip, previous.clip) && next.charts.length === previous.charts.length &&
-        next.charts.every((chart, index) => chart.placement === previous.charts[index]!.placement && same(chart.frame, previous.charts[index]!.frame)))) return;
+        next.charts.every((chart, index) => chart.placement === previous.charts[index]!.placement &&
+          chart.chrome === previous.charts[index]!.chrome && chart.measured === previous.charts[index]!.measured &&
+          same(chart.frame, previous.charts[index]!.frame)))) return;
     this.chartLayer = next;
   }
 
@@ -1954,14 +1981,17 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const px = (value: number) => `${value}px`;
     return html`<div class="overlay-layer" inert aria-hidden="true"
       style=${styleMap({ left: px(layer.clip.left), top: px(layer.clip.top), width: px(layer.clip.width), height: px(layer.clip.height) })}>
-      ${layer.charts.map(({ placement: { model }, frame }) => html`<div part="chart" data-chart-type=${model.type}
+      ${layer.charts.map(({ placement: { drawingId, model }, frame, chrome }) => {
+        const reserved = chrome ?? (model.title ? 20 : 0) + (model.series.length > 1 ? 24 : 0);
+        return html`<div part="chart" data-chart-type=${model.type} data-drawing-id=${drawingId}
         style=${styleMap({ left: px(frame.left), top: px(frame.top), width: px(frame.width), height: px(frame.height) })}>
         ${model.title ? html`<div class="chart-title">${model.title}</div>` : nothing}
         <${liteChartTag} type=${model.type} ?stacked=${model.stacked} ?with-legend=${model.series.length > 1}
-          height=${px(Math.max(32, frame.height - (model.title ? 20 : 0) - (model.series.length > 1 ? 24 : 0)))}
+          height=${px(Math.max(32, frame.height - reserved))}
           label=${model.title || this.localize('docxEditorChart')} .labels=${model.labels}
           .datasets=${datasets(model)}></${liteChartTag}>
-      </div>`)}
+      </div>`;
+      })}
     </div>`;
   }
 
@@ -2309,6 +2339,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       event.preventDefault(); event.stopPropagation(); this.cancelImageInsertion(true); return;
     }
     if (event.key === 'Escape' && this.insertionPhase === 'idle' && this.insertionIntent) this.cancelImageInsertion(false);
+    if (event.key === 'Escape' && (this.imageReplacementPhase === 'idle' || this.imageReplacementPhase === 'reading') &&
+      this.imageReplacementIntent) this.resetImageReplacement();
     if (isToolActivationKey(event)) this.handoffImageInsertion(event);
     if (event.altKey && event.key === 'F10') {
       event.preventDefault();

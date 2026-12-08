@@ -1,3 +1,4 @@
+import { safeKey, utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenCatalogReference, LyraGenDiagnostic, LyraGenNode, LyraGenSourceRange, LyraGenView } from './types.js';
 
 const JSON_NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
@@ -38,7 +39,6 @@ const forbidden = new Set(['__proto__', 'constructor', 'prototype', 'style', 'cl
 const nameStart = /[A-Za-z]/;
 const namePart = /[A-Za-z0-9_-]/;
 const white = /[ \t\r\n]/;
-const encoder = new TextEncoder();
 
 function limitsFor(input?: Partial<MarkupLimits>): Required<MarkupLimits> {
   const result = { ...MARKUP_LIMITS };
@@ -178,7 +178,7 @@ class Scanner {
         if (object) {
           if (this.source[this.position] !== '"') this.error('expected-json-key', this.position, this.position === this.source.length);
           key = this.jsonString();
-          if (['__proto__', 'prototype', 'constructor'].includes(key)) this.error('unsafe-json-key', start);
+          if (!safeKey(key)) this.error('unsafe-json-key', start);
           if (Object.hasOwn(result, key)) this.error('duplicate-json-key', start);
           this.skip(); this.expect(':');
         }
@@ -334,7 +334,7 @@ export function parseMarkup(source: string, options: MarkupOptions): MarkupResul
   if (typeof source !== 'string') return failed('invalid-input', 0);
   const limits = limitsFor(options.limits);
   if (source.length > limits.maxLength) return failed('source-length-limit', limits.maxLength, limits.maxLength);
-  if (encoder.encode(source).length > limits.maxBytes) return failed('source-byte-limit', 0, source.length);
+  if (utf8Bytes(source) > limits.maxBytes) return failed('source-byte-limit', 0, source.length);
   if (!options.catalog?.id || !options.catalog.version || !options.surfaceId || !Number.isSafeInteger(options.revision) || options.revision < 0) return failed('invalid-context', 0);
   const scanner = new Scanner(source, options, limits);
   try {

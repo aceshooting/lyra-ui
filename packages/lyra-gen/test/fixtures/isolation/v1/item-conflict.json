@@ -1,0 +1,41 @@
+{
+  "version": "1",
+  "catalog": {
+    "id": "iso",
+    "version": "1"
+  },
+  "surfaceId": "s",
+  "revision": 0,
+  "root": {
+    "id": "root",
+    "type": "row",
+    "children": [
+      {
+        "id": "keep",
+        "type": "text",
+        "text": "ok"
+      },
+      {
+        "id": "rep",
+        "type": "row",
+        "repeat": {
+          "items": "/items",
+          "key": "/id"
+        },
+        "children": [
+          {
+            "id": "ti",
+            "type": "text",
+            "text": "item",
+            "liveReads": {
+              "tone": "/t"
+            },
+            "itemReads": {
+              "tone": "/t"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

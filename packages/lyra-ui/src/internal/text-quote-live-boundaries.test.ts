@@ -80,27 +80,27 @@ describe('text quote boundaries across live DOM ownership', () => {
       builder.disconnect();
     }
   });
-});
 
-it('rejects a range across omitted item text while preserving the original corpus for search', () => {
-  const root = document.createElement('div');
-  const makeItem = (text: string) => {
-    const element = document.createElement('span');
-    const node = document.createTextNode(text);
-    element.append(node);
-    root.append(element);
-    return { element, node, text };
-  };
-  const first = makeItem('first');
-  const extra = makeItem('annotation');
-  const last = makeItem('last');
-  const scope = scopeFromItems([first, last]);
-  expect(scope.text).to.equal('first last');
-  const match = findTextQuoteMatches(scope, 'first last').at(0)!;
-  expect(rangeFromTextQuoteMatch(scope, match)).to.equal(null);
-  extra.element.remove();
-  const rebuilt = scopeFromItems([first, last]);
-  expect(rangeFromTextQuoteMatch(rebuilt, match)?.toString()).to.equal('firstlast');
+  it('rejects a range across omitted item text while preserving the original corpus for search', () => {
+    const root = document.createElement('div');
+    const makeItem = (text: string) => {
+      const element = document.createElement('span');
+      const node = document.createTextNode(text);
+      element.append(node);
+      root.append(element);
+      return { element, node, text };
+    };
+    const first = makeItem('first');
+    const extra = makeItem('annotation');
+    const last = makeItem('last');
+    const scope = scopeFromItems([first, last]);
+    expect(scope.text).to.equal('first last');
+    const match = findTextQuoteMatches(scope, 'first last').at(0)!;
+    expect(rangeFromTextQuoteMatch(scope, match)).to.equal(null);
+    extra.element.remove();
+    const rebuilt = scopeFromItems([first, last]);
+    expect(rangeFromTextQuoteMatch(rebuilt, match)?.toString()).to.equal('firstlast');
+  });
 
   it('does not recount trailing comment markers on every incremental update', () => {
     const root = document.createElement('div');
@@ -119,6 +119,8 @@ it('rejects a range across omitted item text while preserving the original corpu
       for (let update = 0; update < 60; update++) scope = builder.update(preview);
       expect(scope.truncated).to.equal(false);
       expect(scope.text).to.equal(scopeFromElement(root).text);
-    } finally { builder.disconnect(); }
+    } finally {
+      builder.disconnect();
+    }
   });
 });

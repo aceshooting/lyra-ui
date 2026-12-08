@@ -145,6 +145,34 @@ describe('loadShikiHighlighterCore', () => {
     }
   });
 
+  it('caches a pending recent-core hit synchronously and evicts it when the shared build fails', async function () {
+    this.timeout(60_000);
+    let attempts = 0;
+    setShikiCoreEngine(() => {
+      if (++attempts === 1) throw new Error('temporary engine failure');
+      return createJavaScriptRegexEngine() as never;
+    });
+    const grammar = deepFrozen(uniqueGrammar());
+    const firstMap = Object.freeze({ demo: grammar });
+    const equalMap = deepFrozen({ demo: structuredClone(grammar) });
+    let recovered: ShikiHighlighterCore | null = null;
+    await captureDevWarnings(async () => {
+      const pendingFirst = loadShikiHighlighterCore(firstMap);
+      const pendingHit = loadShikiHighlighterCore(equalMap);
+      const pendingRepeat = loadShikiHighlighterCore(equalMap);
+      expect(pendingHit === pendingFirst).to.equal(true);
+      expect(pendingRepeat === pendingFirst).to.equal(true);
+      expect(await pendingHit).to.equal(null);
+      recovered = await loadShikiHighlighterCore(equalMap);
+    });
+    try {
+      expect(attempts).to.equal(2);
+      expect(isShikiHighlighter(recovered)).to.equal(true);
+    } finally {
+      dispose(recovered);
+    }
+  });
+
   it('keeps identity-only reuse for frozen grammar data it cannot prove equal', async function () {
     this.timeout(120_000);
     class Opaque {}
@@ -235,6 +263,21 @@ describe('peer-neutral helpers', () => {
     const mixed = { json: jsonGrammar, lazy: () => Promise.resolve(grammar), missing: undefined } as never;
     const subset = resolvedShikiLanguages(mixed);
     expect(Object.keys(subset)).to.deep.equal(['json']);
+    expect(Object.isFrozen(subset)).to.equal(false);
     expect(resolvedShikiLanguages(mixed) === subset).to.equal(true);
+
+    const frozenMixed = Object.freeze({ json: jsonGrammar, lazy: () => Promise.resolve(grammar) });
+    const frozenSubset = resolvedShikiLanguages(frozenMixed);
+    expect(Object.keys(frozenSubset)).to.deep.equal(['json']);
+    expect(Object.isFrozen(frozenSubset)).to.equal(true);
+
+    const hostile = new Proxy({ json: jsonGrammar, lazy: () => Promise.resolve(grammar) }, {
+      isExtensible() {
+        throw new TypeError('blocked');
+      },
+    });
+    const fallbackSubset = resolvedShikiLanguages(hostile);
+    expect(Object.keys(fallbackSubset)).to.deep.equal(['json']);
+    expect(Object.isFrozen(fallbackSubset)).to.equal(false);
   });
 });

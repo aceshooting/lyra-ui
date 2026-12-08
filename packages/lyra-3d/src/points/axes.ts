@@ -40,20 +40,31 @@ export function createPointsLabels(viewport: Lyra3dViewport, data: AdmittedPoint
     fragmentShader: 'uniform sampler2D labels; varying vec2 textUv; void main() { gl_FragColor = texture2D(labels, textUv);\n#include <colorspace_fragment>\n}' });
   const mesh = new Mesh(new PlaneGeometry(2, 2), material); mesh.frustumCulled = false; mesh.renderOrder = 100; viewport.scene.add(mesh);
   resources.texture = texture; resources.material = material; resources.geometry = mesh.geometry; resources.mesh = mesh;
-  let key = ''; let previousStyle = viewport.style; let previousState: Lyra3dState | undefined;
+  let lastWidth = -1, lastHeight = -1, lastYaw = Number.NaN, lastPitch = Number.NaN, lastDistance = Number.NaN;
+  let lastTargetX = Number.NaN, lastTargetY = Number.NaN, lastTargetZ = Number.NaN;
+  let previousStyle = viewport.style; let previousState: Lyra3dState | undefined;
   return {
     resources,
     update(state: Lyra3dState) {
       if (resources.disposed) return;
       const camera = viewport.orbit; const style = viewport.style;
-      const nextKey = [viewport.width, viewport.height, camera.yaw, camera.pitch, camera.distance, camera.target.x, camera.target.y, camera.target.z].join('|');
-      if (key === nextKey && previousStyle === style && previousState === state) return;
-      key = nextKey; previousStyle = style; previousState = state;
+      if (
+        lastWidth === viewport.width && lastHeight === viewport.height &&
+        lastYaw === camera.yaw && lastPitch === camera.pitch && lastDistance === camera.distance &&
+        lastTargetX === camera.target.x && lastTargetY === camera.target.y && lastTargetZ === camera.target.z &&
+        previousStyle === style && previousState === state
+      ) return;
+      lastWidth = viewport.width; lastHeight = viewport.height;
+      lastYaw = camera.yaw; lastPitch = camera.pitch; lastDistance = camera.distance;
+      lastTargetX = camera.target.x; lastTargetY = camera.target.y; lastTargetZ = camera.target.z;
+      previousStyle = style; previousState = state;
       const ratio = Math.min(style.devicePixelRatio, 2048 / Math.max(1, viewport.width, viewport.height));
       const width = Math.max(1, Math.floor(viewport.width * ratio)); const height = Math.max(1, Math.floor(viewport.height * ratio));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, viewport.width, viewport.height);
-      context.font = `${style.fontSize}px ${style.fontFamily}`; context.textAlign = 'left'; context.textBaseline = 'middle';
+      const rtl = style.direction === 'rtl';
+      context.font = `${style.fontSize}px ${style.fontFamily}`; context.direction = style.direction;
+      context.textAlign = rtl ? 'right' : 'left'; context.textBaseline = 'middle';
       const foreground = style.foreground;
       context.fillStyle = `rgb(${foreground.r * 255} ${foreground.g * 255} ${foreground.b * 255}${foreground.a < 1 ? ` / ${foreground.a}` : ''})`;
       let count = 0;
@@ -61,11 +72,12 @@ export function createPointsLabels(viewport: Lyra3dViewport, data: AdmittedPoint
         if (count >= 256 || !label.text) return;
         const projected = viewport.project(label.position);
         if (!projected) return;
-        const x = projected.x + 4 + (row < 0 ? 0 : (data.sizes?.[row] ?? style.pointSize) / 2);
+        const offset = 4 + (row < 0 ? 0 : (data.sizes?.[row] ?? style.pointSize) / 2);
+        const x = rtl ? projected.x - offset : projected.x + offset;
         const y = projected.y;
         if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) return;
         context.globalAlpha = row >= 0 && !style.forcedColors && state.dimmed.has(row) ? 0.3 : 1;
-        context.fillText(label.text, x, y, Math.min(512, viewport.width - x)); count += 1;
+        context.fillText(label.text, x, y, Math.min(512, rtl ? x : viewport.width - x)); count += 1;
       };
       for (const label of axisLabels) draw(label);
       const rowLabel = (row: number) => {

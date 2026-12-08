@@ -107,3 +107,14 @@ it('does not cache peers from a load that started before the cache was cleared',
   await pending;
   expect(getDocxDepsIfLoaded()).to.equal(undefined);
 });
+
+it('clears painted search marks when a detached viewer releases its document state', async () => {
+  const el = await loaded('<p>alpha beta alpha</p>');
+  expect(await el.search('alpha')).to.equal(2);
+  const internals = el as unknown as { paintedSearchMarks: HTMLElement[] };
+  expect(internals.paintedSearchMarks.length).to.equal(2);
+  el.remove();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(internals.paintedSearchMarks.length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
+});

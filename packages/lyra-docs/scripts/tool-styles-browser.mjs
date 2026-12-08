@@ -6,7 +6,16 @@ export async function runToolStyles(page, check, { createEditor }) {
   const host = page.locator(`#${id}`);
   const colors = () => host.evaluate(element => {
     const root = element.shadowRoot;
-    const border = button => getComputedStyle(button.shadowRoot.querySelector('[part~="base"]')).borderTopColor;
+    const border = button => {
+      const base = button.shadowRoot.querySelector('[part~="base"]');
+      void getComputedStyle(base).borderTopColor;
+      for (const animation of base.getAnimations()) {
+        if (animation.transitionProperty?.startsWith('border') && (animation.pending || animation.playState === 'running')) {
+          animation.finish();
+        }
+      }
+      return getComputedStyle(base).borderTopColor;
+    };
     return {
       tools: [...root.querySelectorAll('lr-button[id^="tool-"]')].map(button => ({ id: button.id, appearance: button.appearance, border: border(button) })),
       panels: [...root.querySelectorAll('[part="line-spacing-option"], [part="color-auto"], [part="highlight-none"], [part="link-cancel"]')]
@@ -48,7 +57,16 @@ export async function runToolStyles(page, check, { createEditor }) {
             tool.variant = reference.variant = variant;
             tool.appearance = reference.appearance = appearance;
             await Promise.all([tool.updateComplete, reference.updateComplete]);
-            const border = button => getComputedStyle(button.shadowRoot.querySelector('[part~="base"]')).borderTopColor;
+            const border = button => {
+              const base = button.shadowRoot.querySelector('[part~="base"]');
+              void getComputedStyle(base).borderTopColor;
+              for (const animation of base.getAnimations()) {
+                if (animation.transitionProperty?.startsWith('border') && (animation.pending || animation.playState === 'running')) {
+                  animation.finish();
+                }
+              }
+              return getComputedStyle(base).borderTopColor;
+            };
             rows.push({ inheritedSemanticColor, variant, appearance, tool: border(tool), reference: border(reference) });
           }
         }
@@ -98,7 +116,8 @@ export async function runToolStyles(page, check, { createEditor }) {
         const button = document.getElementById(id).shadowRoot.querySelector('#tool-new');
         const base = button.shadowRoot.querySelector('[part~="base"]');
         return base.matches(':hover') === hovered && !base.getAnimations().some(animation =>
-          animation.transitionProperty === 'background-color' && (animation.pending || animation.playState === 'running'));
+          (animation.transitionProperty === 'background-color' || animation.transitionProperty?.startsWith('border')) &&
+          (animation.pending || animation.playState === 'running'));
       }, { id, hovered });
       return paint();
     };
@@ -121,7 +140,7 @@ export async function runToolStyles(page, check, { createEditor }) {
     assert.equal(pressed.border, 'rgba(0, 0, 0, 0)');
     await tool.evaluate(async button => { button.appearance = 'filled-outlined'; button.pressed = 'mixed'; await button.updateComplete; });
     assert.equal(await tool.getByRole('button').getAttribute('aria-pressed'), 'mixed');
-    assert.notEqual((await paint()).border, 'rgba(0, 0, 0, 0)', 'Mixed state retains its distinguishing outline');
+    assert.notEqual((await settledPaint(false)).border, 'rgba(0, 0, 0, 0)', 'Mixed state retains its distinguishing outline');
   });
   await host.evaluate(element => element.remove());
 }

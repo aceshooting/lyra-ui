@@ -22,7 +22,10 @@ export const styles = css`
   }
   lr-virtual-list::part(base) {
     block-size: auto;
-    max-block-size: calc(var(--lr-notebook-viewer-max-height, var(--lr-virtual-list-height, var(--lr-size-24rem))) - 2 * var(--lr-border-width-thin));
+    max-block-size: var(
+      --_lr-notebook-viewer-list-max-height,
+      calc(var(--lr-notebook-viewer-max-height, var(--lr-virtual-list-height, var(--lr-size-24rem))) - 2 * var(--lr-border-width-thin))
+    );
   }
   /* Every cell part below is emitted by renderCell()/renderOutput() but committed into
      <lr-virtual-list>'s OWN shadow root, so a bare [part='...'] selector here resolves against

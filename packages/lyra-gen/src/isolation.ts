@@ -29,8 +29,8 @@ export const ISOLATABLE_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
   'read.invalid', 'read.unknown', 'read.pointer', 'read.unowned', 'read.conflict',
   'live.invalid', 'live.unknown', 'live.pointer', 'live.conflict',
   'query.invalid', 'query.unknown', 'query.param', 'query.pointer', 'query.unowned',
-  'repeat.invalid', 'repeat.pointer', 'repeat.unowned', 'repeat.template', 'item.invalid', 'item.unknown', 'item.pointer', 'item.outside',
-  'condition.invalid', 'condition.unowned', 'compute.invalid', 'compute.unknown', 'compute.format', 'a11y.invalid', 'a11y.interactive'
+  'repeat.invalid', 'repeat.pointer', 'repeat.unowned', 'repeat.template', 'item.invalid', 'item.unknown', 'item.pointer', 'item.outside', 'item.conflict',
+  'condition.invalid', 'condition.unowned', 'compute.invalid', 'compute.unknown', 'compute.format', 'compute.conflict', 'a11y.invalid', 'a11y.interactive'
 ]);
 
 /**
@@ -238,6 +238,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   let overflowed = false;
   const bindings = new Set<string>();
   const bindingAncestors = new Set<string>();
+  const claimedBindings: { readonly pointer: string; readonly nodePath: string }[] = [];
   const reads: StateRead[] = [];
   const repeatTemplates = new Set<string>();
   const queryReads: StateRead[] = [];
@@ -266,6 +267,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   /** Returns whether the state path has exactly one owner so far. */
   const claimBinding = (pointer: string, path: string): boolean => {
     const unique = registerBinding(bindings, bindingAncestors, pointer);
+    const nodePath = ownerPattern.exec(path)?.[0] ?? path;
+    claimedBindings.push({ pointer, nodePath });
     log?.push({ kind: 'binding', pointer, path, unique });
     if (!unique) raise('identity.binding', path, 'State paths must have exactly one nonoverlapping owner.', overlapHint(pointer, path));
     return unique;
@@ -357,14 +360,14 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     return record.result;
   };
   /** Ancestors of the node being validated that a role may take its accessible name from. */
-  const lineage: { readonly type: string; readonly named: boolean }[] = [];
+  const lineage: { readonly type: string; readonly name: string | undefined }[] = [];
   const ancestorRoles = new Set(Object.values(catalog.components).flatMap(component => component.accessibleName?.fromAncestor ?? []));
-  /** Whether the nearest ancestor of each relevant role is named; part of the replay context. */
+  /** Nearest ancestor name of each relevant role; part of the replay context. */
   const nameContext = (): string => {
     if (ancestorRoles.size === 0) return '';
-    const seen = new Map<string, boolean>();
-    for (let index = lineage.length - 1; index >= 0; index--) { const entry = lineage[index]!; if (ancestorRoles.has(entry.type) && !seen.has(entry.type)) seen.set(entry.type, entry.named); }
-    return [...seen].map(([type, named]) => `${type}${named ? '+' : '-'}`).sort().join(',');
+    const seen = new Map<string, string | undefined>();
+    for (let index = lineage.length - 1; index >= 0; index--) { const entry = lineage[index]!; if (ancestorRoles.has(entry.type) && !seen.has(entry.type)) seen.set(entry.type, entry.name); }
+    return [...seen].map(([type, name]) => `${type}:${name === undefined ? '-' : `+${name.length}:${name}`}`).sort().join('\u0001');
   };
   /** Validate one node, replaying a recorded subtree validated in the same context. */
   const visit = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
@@ -385,7 +388,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   /** Validate one node, then drop an `a11y.hidden` that would hide focusable content from assistive technology. */
   const visitNode = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
     const result = visitMembers(value, path, depth, parent, inForm, expanded);
-    if (!unhidden.has(path) || !object(result) || !object(result['a11y'])) return result;
+    if (!unhidden.delete(path) || !object(result) || !object(result['a11y'])) return result;
     const { hidden: _hidden, ...a11y } = result['a11y'];
     const { a11y: _a11y, ...rest } = result;
     return Object.freeze(Object.keys(a11y).length ? { ...rest, a11y: Object.freeze(a11y) } : rest);
@@ -429,7 +432,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const checked = validateAdmittedValue(prop, schema, limits);
         if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/props/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, schema, diagnostic.path));
       }
-      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key)) && !(conditionallyRequiredName(component, key) && [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.named === true)) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
+      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key)) && !(conditionallyRequiredName(component, key) && [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.name !== undefined)) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
       if (component.validateProperties && errorCount === startErrors) for (const problem of propertyProblems(component, props)) issue('props.invalid', `${path}/props${problem.path}`, problem.message, problem.hint);
     }
     if (value['text'] !== undefined && (typeof value['text'] !== 'string' || !component.text)) issue('node.text', `${path}/text`, 'This component does not accept this text value.', component.text ? 'Text must be a string.' : `This component takes no text${Object.keys(component.properties).length ? `; use a declared property (${listNames(Object.keys(component.properties))})` : ''}.`);
@@ -506,6 +509,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const itemPath = `${path}/itemReads/${escapePointerSegment(property)}`;
         if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('item.unknown', itemPath, 'Item property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to show item data in.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', itemPath, 'URL sinks cannot show item data.', URL_SINK_HINT); continue; }
+        if ((object(value['bindings']) && Object.hasOwn(value['bindings'], property)) || (object(value['reads']) && Object.hasOwn(value['reads'], property)) || (object(value['liveReads']) && Object.hasOwn(value['liveReads'], property))) { issue('item.conflict', itemPath, 'A property has at most one state, live or item source.', 'Keep one of bindings, reads, liveReads or itemReads for this property.'); continue; }
         if (!parsePointer(pointer).ok) issue('item.pointer', itemPath, 'Item reads need safe relative JSON Pointers.', 'Use a pointer inside one item, for example "/name"; "" reads the whole item.');
       }
     }
@@ -542,6 +546,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const computePath = `${path}/computes/${escapePointerSegment(property)}`;
         if (!Object.hasOwn(component.properties, property)) { issue('compute.unknown', computePath, 'Computed property is not declared by the catalog.', unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to compute.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', computePath, 'URL sinks cannot be computed.', URL_SINK_HINT); continue; }
+        if ((object(value['bindings']) && Object.hasOwn(value['bindings'], property)) || (object(value['reads']) && Object.hasOwn(value['reads'], property)) || (object(value['liveReads']) && Object.hasOwn(value['liveReads'], property)) || (object(value['itemReads']) && Object.hasOwn(value['itemReads'], property))) { issue('compute.conflict', computePath, 'A computed property cannot also be bound or read from state, live or item data.', 'Keep either computes or the other source for this property.'); continue; }
         const arg = object(computation) ? computation['arg'] : undefined;
         // A literal entry is exactly {"value": ...}; every other entry must be a complete reference.
         const literal = (entry: JsonValue | undefined): boolean => object(entry) && Object.keys(entry).length === 1 && Object.hasOwn(entry, 'value');
@@ -573,12 +578,18 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (component.accessibleName?.required) {
       const named = (object(props) && component.accessibleName.properties?.some(key => typeof props[key] === 'string' && (props[key] as string).trim().length > 0)) || (object(a11y) && typeof a11y['label'] === 'string' && a11y['label'].trim().length > 0 && !!component.accessibleName.properties?.length);
       const from = component.accessibleName.fromAncestor;
-      const inherited = from !== undefined && [...lineage].reverse().find(entry => from.includes(entry.type))?.named === true;
-      if (!named && !inherited && !(component.accessibleName.text && typeof value['text'] === 'string' && value['text'].trim())) issue('a11y.name', path, 'This component requires an accessible name.', `Set ${[...(component.accessibleName.properties?.length ? [`a non-empty ${listNames(component.accessibleName.properties)} property`, 'a11y.label'] : []), ...(component.accessibleName.text ? ['non-empty text'] : []), ...(from?.length ? [`place it inside a named ${from.join(' or ')}`] : [])].join(' or ') || 'an accessible name'}.`);
+      const inheritedName = from !== undefined ? [...lineage].reverse().find(entry => from.includes(entry.type))?.name : undefined;
+      if (!named && !(component.accessibleName.text && typeof value['text'] === 'string' && value['text'].trim())) {
+        if (inheritedName === undefined) issue('a11y.name', path, 'This component requires an accessible name.', `Set ${[...(component.accessibleName.properties?.length ? [`a non-empty ${listNames(component.accessibleName.properties)} property`, 'a11y.label'] : []), ...(component.accessibleName.text ? ['non-empty text'] : []), ...(from?.length ? [`place it inside a named ${from.join(' or ')}`] : [])].join(' or ') || 'an accessible name'}.`);
+        else if (labelProblem(component, props, inheritedName, limits)) issue('a11y.invalid', path, 'The inherited label does not satisfy this role\'s accessible-name property.', 'Give this component its own shorter accessible name, or shorten the enclosing label.');
+      }
     }
     if (component.expand) {
       if (expanded) issue('block.expansion', path, 'Block expansion cannot produce another expandable block.', undefined, true);
       else {
+        for (const key of ['reads', 'liveReads', 'dataQuery', 'itemReads', 'computes'] as const) {
+          if (value[key] !== undefined) issue('block.invalid', `${path}/${key}`, `Expandable blocks do not support ${key}.`, `Remove ${key} from this block, or use the expanded primitive roles directly.`);
+        }
         if (Array.isArray(value['children']) && value['children'].length) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', 'Remove children; this block takes its content from its properties.');
         if (errorCount === startErrors) return expand(value, component.expand, path, depth, parent, inForm);
       }
@@ -601,7 +612,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!Array.isArray(value['children'])) issue('children.invalid', `${path}/children`, 'Children must be an array.', 'Use an array of node objects.');
       else {
         if (value['children'].length && !component.children) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', `Remove children; place them in a sibling container${component.text ? ', or use text' : ''}.`);
-        lineage.push({ type: value['type'] as string, named: ownAccessibleName(component, value as unknown as LyraGenNode) !== undefined });
+        lineage.push({ type: value['type'] as string, name: ownAccessibleName(component, value as unknown as LyraGenNode) });
         const next = value['children'].map((child, index) => {
           if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', unknownNameHint(child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
           return visit(child, `${path}/children/${index}`, depth + 1, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
@@ -638,7 +649,13 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     throw error;
   }
   // A read addresses state some binding in this view owns: the owned path itself or a path inside it.
-  for (const read of reads) if (!ownedBy(bindings, read.pointer)) issue(read.code ?? 'read.unowned', read.path, 'Reads must address a state path owned by a binding in this view.', ownershipHint(read.pointer, 'Reads'));
+  const seenReads = new Set<string>();
+  for (const read of reads) {
+    const key = `${read.code ?? 'read.unowned'}\u0000${read.path}\u0000${read.pointer}`;
+    if (seenReads.has(key)) continue;
+    seenReads.add(key);
+    if (!ownedBy(bindings, read.pointer)) issue(read.code ?? 'read.unowned', read.path, 'Reads must address a state path owned by a binding in this view.', ownershipHint(read.pointer, 'Reads'));
+  }
   for (const read of queryReads) if (!ownedBy(bindings, read.pointer)) issue('query.unowned', read.path, 'Query parameters must read a state path owned by a binding in this view.', ownershipHint(read.pointer, 'Query parameters'));
   const finish = (finalRoot: JsonValue | undefined, warnings: readonly LyraGenDiagnostic[], contained: ReadonlyMap<string, readonly LyraGenDiagnostic[]>): LyraGenValidationResult => {
     const rewritten = finalRoot !== view['root'];
@@ -665,6 +682,18 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const failing = new Set(owners.map(entry => entry.path));
   const contained = new Map<string, LyraGenDiagnostic[]>();
   for (const entry of owners) { const key = outermostPath(entry.path, failing)!; contained.set(key, [...(contained.get(key) ?? []), entry.diagnostic]); }
+  // Isolating a binding owner whose state is still read by a surviving node would leave dangling state references.
+  const withinContained = (target: string): boolean => {
+    for (const prefix of contained.keys()) if (target === prefix || target.startsWith(`${prefix}/`)) return true;
+    return false;
+  };
+  const droppedBindings = new Set<string>();
+  for (const entry of claimedBindings) if (withinContained(entry.nodePath)) droppedBindings.add(entry.pointer);
+  if (droppedBindings.size > 0) {
+    for (const read of [...reads, ...queryReads]) {
+      if (!withinContained(read.path) && ownedBy(droppedBindings, read.pointer)) return { ok: false, diagnostics };
+    }
+  }
   const budgetError = (code: string, message: string, hint: string): LyraGenValidationResult => ({ ok: false, diagnostics: [...diagnostics, { code, path: '', message, severity: 'error' as const, hint }].slice(0, limits.maxDiagnostics) });
   if (options.maxIsolated !== undefined && Number.isFinite(options.maxIsolated)) {
     const allowed = Math.max(0, Math.floor(options.maxIsolated));
@@ -695,8 +724,19 @@ function labelProblem(component: LyraGenComponent, props: JsonValue | undefined,
   if (own !== undefined && own !== '') return false;
   return validateAdmittedValue(label, component.properties[property]!, limits) !== undefined;
 }
-/** Tags whose elements render their own focusable controls (toggles, tabs, sort headers, expanders, canvases). */
-const FOCUSABLE_TAGS: ReadonlySet<string> = new Set(['lr-widget', 'lr-tab-group', 'lr-tab', 'lr-details', 'lr-accordion', 'lr-accordion-item', 'lr-data-grid', 'lr-table', 'lr-tree', 'lr-trace-tree', 'lr-map', 'lr-geojson-viewer', 'lr-graph', 'lr-mind-map', 'lr-json-viewer', 'lr-code-block', 'lr-calendar-viewer', 'lr-mcp-app']);
+/** Tags whose elements render their own focusable controls (toggles, tabs, sort headers, expanders, charts, media, viewers). */
+const FOCUSABLE_TAGS: ReadonlySet<string> = new Set([
+  'a', 'button', 'details', 'input', 'select', 'summary', 'textarea',
+  'lr-widget', 'lr-tab-group', 'lr-tab', 'lr-tab-panel', 'lr-details', 'lr-accordion', 'lr-accordion-item',
+  'lr-data-grid', 'lr-table', 'lr-tree', 'lr-trace-tree', 'lr-map', 'lr-geojson-viewer',
+  'lr-graph', 'lr-mind-map', 'lr-json-viewer', 'lr-code-block', 'lr-calendar-viewer', 'lr-mcp-app',
+  'lr-media-card', 'lr-test-results', 'lr-span-waterfall', 'lr-diff-view', 'lr-markdown', 'lr-context-meter',
+  'lr-stepper', 'lr-chat-viewport', 'lr-source-list', 'lr-entity-card', 'lr-poll-status', 'lr-timeline',
+  'lr-chart', 'lr-lite-chart', 'lr-bar-chart', 'lr-bar-list', 'lr-box-plot', 'lr-bubble-chart',
+  'lr-category-bar', 'lr-chord', 'lr-doughnut-chart', 'lr-funnel', 'lr-heatmap', 'lr-histogram',
+  'lr-histogram-core', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-radial-bar', 'lr-sankey',
+  'lr-scatter-chart', 'lr-sequence-strip', 'lr-tile-map', 'lr-treemap', 'lr-word-cloud',
+]);
 const PROPERTY_PROBLEM_LIMIT = 16;
 const GENERIC_PROBLEM = Object.freeze({ path: '', message: 'The component cannot accept these properties.', hint: 'Check that the properties agree with each other, then return the node again.' });
 /**

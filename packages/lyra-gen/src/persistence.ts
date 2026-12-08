@@ -1,3 +1,4 @@
+import { jsonEqual, pointerSegment } from './json-admission.js';
 import { validateView } from './runtime.js';
 import { snapshotJson } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenView } from './types.js';
@@ -95,7 +96,6 @@ export interface DashboardStoreOptions {
 }
 /** Default for `DashboardStoreOptions.maxHistory`. */
 export const DEFAULT_DASHBOARD_MAX_HISTORY = 100;
-const RECORD_LIMITS = { maxNodes: 20_000_000, maxDepth: 48, maxBytes: 256_000_000 } as const;
 export class DashboardError extends Error {
   readonly code: 'denied' | 'invalid' | 'missing' | 'conflict' | 'unpublished';
   constructor(code: DashboardError['code'], message: string) {
@@ -134,10 +134,60 @@ export function copyDashboardJson(input: unknown): JsonValue {
   return result.value;
 }
 
+function ownDataProperty(target: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) invalid('Only enumerable data properties are permitted.');
+  return descriptor.value;
+}
+
+function plainRecord(input: unknown, allowed: readonly string[]): Record<string, unknown> {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) invalid('Expected an object.');
+  const prototype: unknown = Object.getPrototypeOf(input);
+  if (prototype !== Object.prototype && prototype !== null) invalid('Objects must have a plain prototype.');
+  const out: Record<string, unknown> = {};
+  for (const key of Reflect.ownKeys(input)) {
+    if (typeof key !== 'string' || !allowed.includes(key)) invalid('Unexpected document field.');
+    out[key] = ownDataProperty(input, key);
+  }
+  return out;
+}
+
+/** Validate the record envelope shallowly and snapshot each definition individually so history scales beyond one 4 MB snapshot. */
 function copyDashboardRecord(input: unknown): DashboardRecord {
-  const result = snapshotJson(input, RECORD_LIMITS);
-  if (!result.ok) invalid(result.diagnostics.map(item => item.message).join('; '));
-  return result.value as unknown as DashboardRecord;
+  const envelope = plainRecord(input, ['metadata', 'definition', 'history', 'publications']);
+  for (const required of ['metadata', 'definition', 'history', 'publications']) {
+    if (!Object.hasOwn(envelope, required)) invalid('Incomplete dashboard record.');
+  }
+  const seen = new Map<object, JsonValue>();
+  const copyDefinition = (raw: unknown): DashboardDefinition => {
+    if (raw !== null && typeof raw === 'object') {
+      const cached = seen.get(raw);
+      if (cached !== undefined) return cached as unknown as DashboardDefinition;
+      const copied = copyDashboardJson(raw);
+      seen.set(raw, copied);
+      return copied as unknown as DashboardDefinition;
+    }
+    return copyDashboardJson(raw) as unknown as DashboardDefinition;
+  };
+  const copyRevisions = (raw: unknown): readonly DashboardRevision[] => {
+    if (!Array.isArray(raw) || Object.getPrototypeOf(raw) !== Array.prototype || raw.length > 10_000 || Reflect.ownKeys(raw).length !== raw.length + 1) {
+      invalid('Invalid revision list.');
+    }
+    const entries: DashboardRevision[] = [];
+    for (let index = 0; index < raw.length; index++) {
+      const entry = plainRecord(ownDataProperty(raw, String(index)), ['revision', 'definition']);
+      const revision = entry['revision'];
+      if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) invalid('Invalid revision entry.');
+      entries.push(Object.freeze({ revision, definition: copyDefinition(entry['definition']) }));
+    }
+    return Object.freeze(entries);
+  };
+  return Object.freeze({
+    metadata: object(copyDashboardJson(envelope['metadata'])) as unknown as DashboardMetadata,
+    definition: copyDefinition(envelope['definition']),
+    history: copyRevisions(envelope['history']),
+    publications: copyRevisions(envelope['publications']),
+  });
 }
 
 export function validateDashboardDefinition(input: unknown, catalog: LyraGenCatalog): DashboardDefinition {
@@ -177,27 +227,14 @@ export interface DashboardDifference {
 /** Stable JSON Pointer changes suitable for host rendering as text, never HTML. */
 export function diffDashboardDefinitions(before: DashboardDefinition, after: DashboardDefinition): readonly DashboardDifference[] {
   const changes: DashboardDifference[] = [];
-  const equal = (left: JsonValue | undefined, right: JsonValue | undefined): boolean => {
-    if (left === right) return true;
-    if (left === undefined || right === undefined || left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
-    if (Array.isArray(left) || Array.isArray(right)) {
-      if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
-      for (let index = 0; index < left.length; index++) if (!equal(left[index], right[index])) return false;
-      return true;
-    }
-    const names = Object.keys(left);
-    if (names.length !== Object.keys(right).length) return false;
-    for (const key of names) if (!Object.hasOwn(right, key) || !equal((left as JsonObject)[key], (right as JsonObject)[key])) return false;
-    return true;
-  };
   const visit = (left: JsonValue | undefined, right: JsonValue | undefined, path: string): void => {
     if (left !== undefined && right !== undefined && left !== null && right !== null && typeof left === 'object' && typeof right === 'object' && !Array.isArray(left) && !Array.isArray(right)) {
       for (const key of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
-        visit((left as JsonObject)[key], (right as JsonObject)[key], `${path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`);
+        visit((left as JsonObject)[key], (right as JsonObject)[key], `${path}/${pointerSegment(key)}`);
       }
       return;
     }
-    if (equal(left, right)) return;
+    if (jsonEqual(left, right)) return;
     changes.push({ path, kind: left === undefined ? 'added' : right === undefined ? 'removed' : 'changed', ...(left === undefined ? {} : { before: left }), ...(right === undefined ? {} : { after: right }) });
   };
   visit(copyDashboardJson(before), copyDashboardJson(after), '');

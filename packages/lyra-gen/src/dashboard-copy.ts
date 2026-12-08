@@ -56,15 +56,46 @@ export function copyDashboardPanel(source: LyraGenView, panelNodeId: string, tar
     const { bindings: _b, reads: _r, liveReads: _l, action: _a, children, ...rest } = node;
     return { ...rest, id: `${prefix}-${node.id}`, ...(Object.keys(bindings).length ? { bindings } : {}), ...(node.reads ? { reads: node.reads } : {}), ...(node.liveReads ? { liveReads: node.liveReads } : {}), ...(node.action ? { action: node.action } : {}), ...(children ? { children: children.map(adapt) } : {}) };
   };
-  // Reads and actions depend on what survived, so settle them after the bindings are known.
-  const settle = (node: LyraGenNode): LyraGenNode => {
+  // Reads, dynamic directives and actions depend on what survived, so settle them after the bindings are known.
+  const isOwnedState = (pointer: string): boolean => owned(pointer, kept) || owned(pointer, taken);
+  const settle = (node: LyraGenNode, inRepeat = false): LyraGenNode => {
     const component = Object.hasOwn(options.catalog.components, node.type) ? options.catalog.components[node.type] : undefined;
     const declared = (key: string): boolean => Object.hasOwn(component?.properties ?? {}, key);
-    const reads = Object.fromEntries(Object.entries(node.reads ?? {}).filter(([key, pointer]) => declared(key) && (owned(pointer, kept) || owned(pointer, taken))));
+    const validRef = (ref: { readonly source: string; readonly pointer: string }): boolean =>
+      ref.source === 'state' ? isOwnedState(ref.pointer) : ref.source !== 'item' || inRepeat;
+    const reads = Object.fromEntries(Object.entries(node.reads ?? {}).filter(([key, pointer]) => declared(key) && isOwnedState(pointer)));
     const liveReads = Object.fromEntries(Object.entries(node.liveReads ?? {}).filter(([key]) => declared(key)));
-    const { reads: _r, liveReads: _l, action, children, ...rest } = node;
+    const itemReads = inRepeat ? Object.fromEntries(Object.entries(node.itemReads ?? {}).filter(([key]) => declared(key))) : {};
+    const visible = node.visible && validRef(node.visible) ? node.visible : undefined;
+    const checks = node.checks?.filter(validRef);
+    const computes = Object.fromEntries(Object.entries(node.computes ?? {}).filter(([key, computation]) => {
+      if (!declared(key)) return false;
+      const entries = Array.isArray(computation.arg) ? computation.arg : [computation.arg];
+      return entries.every(entry => !('source' in entry) || validRef(entry));
+    }));
+    let dataQuery: LyraGenNode['dataQuery'];
+    if (node.dataQuery && options.catalog.queries && Object.hasOwn(options.catalog.queries, node.dataQuery.name)) {
+      const paramReads = Object.fromEntries(Object.entries(node.dataQuery.paramReads ?? {}).filter(([, pointer]) => isOwnedState(pointer)));
+      const { paramReads: _pr, ...queryRest } = node.dataQuery;
+      dataQuery = Object.keys(paramReads).length ? { ...queryRest, paramReads } : queryRest;
+    }
+    const repeat = node.repeat && (node.repeat.from !== 'state' || isOwnedState(node.repeat.items)) ? node.repeat : undefined;
+    const { reads: _r, liveReads: _l, itemReads: _i, visible: _v, checks: _c, computes: _m, dataQuery: _q, repeat: _rp, action, children, ...rest } = node;
     const allowed = action && !!component?.events?.length && options.catalog.actions !== undefined && Object.hasOwn(options.catalog.actions, action.name);
-    return { ...rest, ...(Object.keys(reads).length ? { reads } : {}), ...(Object.keys(liveReads).length ? { liveReads } : {}), ...(allowed ? { action } : {}), ...(children ? { children: children.map(settle) } : {}) };
+    const childInRepeat = inRepeat || repeat !== undefined;
+    return {
+      ...rest,
+      ...(Object.keys(reads).length ? { reads } : {}),
+      ...(Object.keys(liveReads).length ? { liveReads } : {}),
+      ...(Object.keys(itemReads).length ? { itemReads } : {}),
+      ...(visible ? { visible } : {}),
+      ...(checks?.length ? { checks } : {}),
+      ...(Object.keys(computes).length ? { computes } : {}),
+      ...(dataQuery ? { dataQuery } : {}),
+      ...(repeat ? { repeat } : {}),
+      ...(allowed ? { action } : {}),
+      ...(children ? { children: children.map(child => settle(child, childInRepeat)) } : {}),
+    };
   };
   const copy = settle(adapt(panel));
   return applyViewPatch(target, { surfaceId: target.surfaceId, expectedRevision: target.revision, operations: [{ op: 'insert', parentId: options.parentId, node: copy, ...(options.before !== undefined ? { before: options.before } : {}), ...(options.after !== undefined ? { after: options.after } : {}) }] }, options.catalog, options.validation);

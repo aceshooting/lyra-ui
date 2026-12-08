@@ -67,6 +67,8 @@ export interface Lyra3dStyle {
   readonly devicePixelRatio: number;
   readonly reducedMotion: boolean;
   readonly forcedColors: boolean;
+  /** Text direction for canvas-drawn labels (`'ltr'` by default). */
+  readonly direction?: 'ltr' | 'rtl';
 }
 
 /** Selection and focus state the component owns. `hover` and `focus` are `-1` for none. */

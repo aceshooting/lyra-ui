@@ -14,6 +14,7 @@ import { resolveListMove, shouldIgnoreActivationKey, shouldIgnoreNavigationKey }
 import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { highlightHitAreasOverlap } from '../../../internal/region-hit-targets.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -162,7 +163,13 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   /** The latest observed box; a resize re-measures the overlap of minimum hit areas. */
   private boxSize?: DOMRectReadOnly;
   private actionList = false;
-  private sizeObserver?: ResizeObserver;
+  private readonly sizeObserver = new OwnedResizeObserver(this, (entries) => {
+    const old = this.boxSize;
+    this.boxSize = entries.at(-1)?.contentRect ?? old;
+    // Only an interactive layer with two or more items can switch to the action list, so
+    // only then is a resize worth an update; the box is kept current either way.
+    if (!this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', old);
+  });
   private flashTimer?: number;
   private flashTimerWindow?: Window;
   private flashGeneration = 0;
@@ -170,17 +177,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const Observer = this.ownerDocument.defaultView?.ResizeObserver;
-    this.sizeObserver = Observer
-      ? new Observer((entries) => {
-          const old = this.boxSize;
-          this.boxSize = entries.at(-1)?.contentRect ?? old;
-          // Only an interactive layer with two or more items can switch to the action list, so
-          // only then is a resize worth an update; the box is kept current either way.
-          if (!this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', old);
-        })
-      : undefined;
-    this.sizeObserver?.observe(this);
+    this.sizeObserver.observe(this);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -227,7 +224,8 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.sizeObserver?.disconnect();
+    this.sizeObserver.disconnect();
+    this.boxSize = undefined;
     this.focusedId = null;
     this.pendingFocusId = null;
     this.clearFlash();
@@ -253,6 +251,8 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.sizeObserver.disconnect();
+    this.boxSize = undefined;
     this.clearFlash();
   }
 
@@ -347,6 +347,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private onRectKeyDown(e: KeyboardEvent, itemIndex: number): void {
+    if (this.inert || this.closest('[inert]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       if (shouldIgnoreActivationKey(e)) return;
       e.preventDefault();

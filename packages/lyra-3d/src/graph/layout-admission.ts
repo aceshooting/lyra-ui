@@ -1,3 +1,4 @@
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { drainGraphProgress, type GraphProgressBudget } from './octree.js';
 import type { GraphLayoutInput, GraphLayoutOptions, GraphLayoutPinUpdate } from './types.js';
 
@@ -29,7 +30,8 @@ function graphLayoutSettings(input: GraphLayoutOptions = {}): Required<GraphLayo
 }
 
 function* coordinates(value: Float32Array, count: number, budget?: GraphProgressBudget): Generator<void, void> {
-  if (!(value instanceof Float32Array) || !(value.buffer instanceof ArrayBuffer) || value.length !== count * 3) {
+  const checked = inspectTypedArray(value, ['Float32Array']);
+  if (!checked || checked.length !== count * 3) {
     throw new TypeError('Graph positions must contain finite xyz coordinates for every node');
   }
   for (const coordinate of value) {
@@ -39,7 +41,8 @@ function* coordinates(value: Float32Array, count: number, budget?: GraphProgress
 }
 
 function* pinMask(value: Uint8Array, count: number, budget?: GraphProgressBudget): Generator<void, void> {
-  if (!(value instanceof Uint8Array) || !(value.buffer instanceof ArrayBuffer) || value.length !== count) {
+  const checked = inspectTypedArray(value, ['Uint8Array']);
+  if (!checked || checked.length !== count) {
     throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
   }
   for (const pin of value) {
@@ -53,8 +56,9 @@ export function* validateGraphLayoutInputProgress(input: GraphLayoutInput, budge
   const count = input.nodeCount;
   if (!Number.isInteger(count) || count < 0 || count > 200_000) throw new RangeError('Invalid graph node count');
   const options = graphLayoutSettings(input.options);
-  if (!(input.source instanceof Uint32Array) || !(input.source.buffer instanceof ArrayBuffer) || !(input.target instanceof Uint32Array) || !(input.target.buffer instanceof ArrayBuffer) ||
-    input.source.length !== input.target.length || input.source.length > 1_000_000) {
+  const checkedSource = inspectTypedArray(input.source, ['Uint32Array']);
+  const checkedTarget = inspectTypedArray(input.target, ['Uint32Array']);
+  if (!checkedSource || !checkedTarget || checkedSource.length !== checkedTarget.length || checkedSource.length > 1_000_000) {
     throw new RangeError('Graph edge index or length is invalid');
   }
   for (const indices of [input.source, input.target]) for (const index of indices) {
@@ -66,19 +70,72 @@ export function* validateGraphLayoutInputProgress(input: GraphLayoutInput, budge
   return options;
 }
 
-/** Preserves synchronous rejection without constructing a numerical solver. */
-export function validateGraphLayoutInput(input: GraphLayoutInput): void {
-  drainGraphProgress(validateGraphLayoutInputProgress(input, { remaining: Infinity }));
+/** Copies untrusted layout columns once before validating them so caller mutation cannot bypass checks. */
+export function snapshotGraphLayoutInput(input: GraphLayoutInput): {
+  readonly nodeCount: number;
+  readonly source: Uint32Array;
+  readonly target: Uint32Array;
+  readonly positions?: Float32Array;
+  readonly pinned?: Uint8Array;
+  readonly options: Required<GraphLayoutOptions>;
+} {
+  const nodeCount = input.nodeCount;
+  if (!Number.isInteger(nodeCount) || nodeCount < 0 || nodeCount > 200_000) throw new RangeError('Invalid graph node count');
+  const options = graphLayoutSettings(input.options);
+  const checkedSource = inspectTypedArray(input.source, ['Uint32Array']);
+  const checkedTarget = inspectTypedArray(input.target, ['Uint32Array']);
+  if (!checkedSource || !checkedTarget || checkedSource.length !== checkedTarget.length || checkedSource.length > 1_000_000) {
+    throw new RangeError('Graph edge index or length is invalid');
+  }
+  const source = copyTypedArray(checkedSource);
+  const target = copyTypedArray(checkedTarget);
+  for (const indices of [source, target]) for (const index of indices) {
+    if (index >= nodeCount) throw new RangeError('Graph edge index or length is invalid');
+  }
+  let positions: Float32Array | undefined;
+  const rawPositions = input.positions;
+  if (rawPositions !== undefined) {
+    const checkedPositions = inspectTypedArray(rawPositions, ['Float32Array']);
+    if (!checkedPositions || checkedPositions.length !== nodeCount * 3) {
+      throw new TypeError('Graph positions must contain finite xyz coordinates for every node');
+    }
+    positions = copyTypedArray(checkedPositions);
+    for (const coordinate of positions) {
+      if (!Number.isFinite(coordinate)) throw new TypeError('Graph positions must contain finite xyz coordinates for every node');
+    }
+  }
+  let pinned: Uint8Array | undefined;
+  const rawPinned = input.pinned;
+  if (rawPinned !== undefined) {
+    const checkedPinned = inspectTypedArray(rawPinned, ['Uint8Array']);
+    if (!checkedPinned || checkedPinned.length !== nodeCount) {
+      throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
+    }
+    pinned = copyTypedArray(checkedPinned);
+    for (const pin of pinned) {
+      if (pin !== 0 && pin !== 1) throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
+    }
+  }
+  return { nodeCount, source, target, positions, pinned, options };
 }
 
 /** Validate and own the whole transaction before altering numerical state or epochs. */
 export function snapshotGraphLayoutPins(input: GraphLayoutPinUpdate, count: number): GraphLayoutPinUpdate {
-  if (!(input.indices instanceof Uint32Array) || !(input.indices.buffer instanceof ArrayBuffer) || input.indices.length > count) throw new RangeError('Invalid graph pin index');
-  const indices = input.indices.slice();
-  drainGraphProgress(coordinates(input.positions, indices.length, { remaining: Infinity }));
-  const positions = input.positions.slice();
-  drainGraphProgress(pinMask(input.pinned, indices.length, { remaining: Infinity }));
-  const pinned = input.pinned.slice();
+  const checkedIndices = inspectTypedArray(input.indices, ['Uint32Array']);
+  if (!checkedIndices || checkedIndices.length > count) throw new RangeError('Invalid graph pin index');
+  const indices = copyTypedArray(checkedIndices);
+  const checkedPositions = inspectTypedArray(input.positions, ['Float32Array']);
+  if (!checkedPositions || checkedPositions.length !== indices.length * 3) {
+    throw new TypeError('Graph positions must contain finite xyz coordinates for every node');
+  }
+  const positions = copyTypedArray(checkedPositions);
+  drainGraphProgress(coordinates(positions, indices.length, { remaining: Infinity }));
+  const checkedPinned = inspectTypedArray(input.pinned, ['Uint8Array']);
+  if (!checkedPinned || checkedPinned.length !== indices.length) {
+    throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
+  }
+  const pinned = copyTypedArray(checkedPinned);
+  drainGraphProgress(pinMask(pinned, indices.length, { remaining: Infinity }));
   const unique = new Set<number>();
   for (const index of indices) {
     if (index >= count || unique.has(index)) throw new RangeError('Invalid graph pin index');

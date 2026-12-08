@@ -1,3 +1,4 @@
+import { utf8Bytes } from './json-bytes.js';
 import { parseJson, snapshotJson } from './schema.js';
 import { parseMarkup } from './parser.js';
 import { validateView } from './runtime.js';
@@ -70,7 +71,7 @@ export function parseReplayRecording(input: unknown): LyraGenResult<ReplayRecord
     || typeof input['source']['id'] !== 'string' || !input['source']['id'] || input['source']['id'].length > 1024
     || !pair(input['package'], ['name', 'version']) || !pair(input['catalog'], ['id', 'version'])
     || typeof input['format'] !== 'string' || !['chat', 'json', 'markup'].includes(input['format'])
-    || typeof input['text'] !== 'string' || new TextEncoder().encode(input['text']).byteLength > MAX_SOURCE_BYTES
+    || typeof input['text'] !== 'string' || utf8Bytes(input['text']) > MAX_SOURCE_BYTES
     || !Array.isArray(input['chunks']) || input['chunks'].length < 1) return fail();
   let previous = 0;
   let length = 0;
@@ -129,7 +130,7 @@ export function parseReplayRecord(input: unknown): LyraGenResult<ReplayRecord> {
     || (input['model'] !== null && !pair(input['model'], ['provider', 'id']))
     || !pair(input['package'], ['name', 'version']) || !pair(input['catalog'], ['id', 'version'])
     || (input['format'] !== 'json' && input['format'] !== 'markup')
-    || typeof input['text'] !== 'string' || new TextEncoder().encode(input['text']).byteLength > MAX_SOURCE_BYTES
+    || typeof input['text'] !== 'string' || utf8Bytes(input['text']) > MAX_SOURCE_BYTES
     || typeof input['surfaceId'] !== 'string' || !input['surfaceId'] || input['surfaceId'].length > 256
     || typeof input['revision'] !== 'number' || !Number.isSafeInteger(input['revision']) || input['revision'] < 0
     || !object(input['timings']) || !exact(input['timings'], Object.keys(unknownTimings))
@@ -156,7 +157,7 @@ export function createReplayRecord(options: CreateReplayOptions): ReplayRecord {
 export function parseGeneratedSource(text: string, format: GeneratedFormat, catalog: LyraGenCatalog, options: {
   readonly surfaceId?: string; readonly revision?: number;
 } = {}): LyraGenResult<unknown> {
-  if (new TextEncoder().encode(text).byteLength > MAX_SOURCE_BYTES) {
+  if (utf8Bytes(text) > MAX_SOURCE_BYTES) {
     return { ok: false, diagnostics: [diagnostic('source.bytes', 'Generated source exceeds the byte limit.')] };
   }
   if (format === 'markup') {

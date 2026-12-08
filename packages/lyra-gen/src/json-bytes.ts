@@ -1,4 +1,23 @@
-import type { LyraGenResult } from './types.js';
+import type { LyraGenNode, LyraGenResult } from './types.js';
+
+const encoder = new TextEncoder();
+
+/** Exact UTF-8 byte length of a string, reusing one module-level encoder. */
+export function utf8Bytes(value: string): number {
+  return encoder.encode(value).byteLength;
+}
+
+/** Iterative lookup of one node by identity inside a view tree. */
+export function findViewNode(root: LyraGenNode, nodeId: string): LyraGenNode | undefined {
+  const pending = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (node.id === nodeId) return node;
+    if (node.children) pending.push(...node.children);
+  }
+  return undefined;
+}
+
 /** Exact UTF-8 byte length of `JSON.stringify(value)` for a string, computed without allocating. */
 export function jsonStringBytes(value: string): number {
   let bytes = 2;
@@ -15,6 +34,14 @@ export function jsonStringBytes(value: string): number {
     else bytes += 3;
   }
   return bytes;
+}
+
+export function safeKey(key: string): boolean {
+  return key !== '__proto__' && key !== 'prototype' && key !== 'constructor';
+}
+
+export function pointerSegment(value: string): string {
+  return value.includes('~') || value.includes('/') ? value.replace(/~/g, '~0').replace(/\//g, '~1') : value;
 }
 
 /** A single validation failure for a whole value. */

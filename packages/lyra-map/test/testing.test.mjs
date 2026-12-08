@@ -263,3 +263,39 @@ test('map removal tears down every control even when one control throws', () => 
   assert.deepEqual(removed, ['failing', 'healthy']); assert.equal(map.describe().controls.length, 0);
   assert.equal(map.loaded(), false);
 });
+
+test('FakeMap.addPreparedFeatures validates atomically and honors AbortSignal alongside prepareFeatures', async () => {
+  const map = createFakeMap({ style: { sources: {}, layers: [{ id: 'top', type: 'symbol' }] } });
+  const aborted = new AbortController();
+  aborted.abort(new Error('cancelled'));
+  await assert.rejects(map.prepareFeatures({ sources: ['geojson'] }, { signal: aborted.signal }), /cancelled/);
+  await assert.rejects(map.addPreparedFeatures({ sources: { s: { type: 'geojson' } } }, { signal: aborted.signal }), /cancelled/);
+  await assert.rejects(map.addPreparedFeatures(null), TypeError);
+  await assert.rejects(map.addPreparedFeatures({ layers: 'bad' }), TypeError);
+  await assert.rejects(map.addPreparedFeatures({ layers: [{ layer: null }] }), TypeError);
+  // Missing before anchor rejects without committing sources or earlier layers.
+  await assert.rejects(map.addPreparedFeatures({
+    sources: { points: { type: 'geojson', data: [] } },
+    layers: [{ layer: { id: 'a', type: 'circle', source: 'points' } }, { layer: { id: 'b', type: 'circle' }, before: 'missing' }]
+  }), /Unknown layer/);
+  assert.equal(map.getSource('points'), undefined);
+  assert.equal(map.getLayer('a'), undefined);
+  // Duplicate source or layer rejects without partial mutation.
+  await assert.rejects(map.addPreparedFeatures({
+    sources: { points: { type: 'geojson', data: [] } },
+    layers: [{ layer: { id: 'dup', type: 'circle' } }, { layer: { id: 'dup', type: 'circle' } }]
+  }), /Duplicate layer/);
+  assert.equal(map.getSource('points'), undefined);
+  // Valid call installs sources and ordered layers atomically and returns the map.
+  const returned = await map.addPreparedFeatures({
+    sources: { points: { type: 'geojson', data: [] } },
+    layers: [
+      { layer: { id: 'base', type: 'fill' }, before: 'top' },
+      { layer: { id: 'overlay', type: 'circle', source: 'points' }, before: 'base' }
+    ]
+  });
+  assert.equal(returned, map);
+  assert.ok(map.getSource('points'));
+  assert.deepEqual(map.getStyle().layers.map(l => l.id), ['overlay', 'base', 'top']);
+  await assert.rejects(map.addPreparedFeatures({ sources: { points: { type: 'geojson', data: [] } } }), /Duplicate source/);
+});

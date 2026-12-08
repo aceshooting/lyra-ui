@@ -13,10 +13,9 @@ import {
   Announcer,
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
-import { createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
+import { ansiSegmentStyle, createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import { observeTextSelection } from '../../../internal/text-selection-observer.js';
 import { downloadBlob } from '../../../internal/csv.js';
@@ -1074,17 +1073,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   };
 
   private segmentStyle(s: AnsiStyles): Record<string, string> {
-    const fg = sanitizeCssColor(s.fg) ?? 'var(--lr-color-text)';
-    const bg = sanitizeCssColor(s.bg);
-    const defaultSurface = 'var(--lr-terminal-surface-color, var(--lr-color-surface-raised))';
-    return {
-      'font-weight': s.bold ? 'bold' : 'normal',
-      opacity: s.dim ? '0.7' : '1',
-      'font-style': s.italic ? 'italic' : 'normal',
-      'text-decoration': s.underline ? 'underline' : 'none',
-      color: s.inverse ? (bg ?? defaultSurface) : fg,
-      'background-color': s.inverse ? fg : (bg ?? 'transparent'),
-    };
+    return ansiSegmentStyle(s, {
+      fg: 'var(--lr-color-text)',
+      inverseFg: 'var(--lr-terminal-surface-color, var(--lr-color-surface-raised))',
+    });
   }
 
   private matchSetMemo?: { source: SearchMatch[]; size: number; value: Set<number> };

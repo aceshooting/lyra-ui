@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
+import { viewerEmptyNoteStyles, viewerErrorStyles } from '../viewer-frame.js';
 
 export const styles = css`
   :host {
@@ -49,17 +50,6 @@ export const styles = css`
     line-height: var(--lr-line-height-normal);
     white-space: pre-wrap;
   }
-  .empty-note {
-    margin: 0;
-    padding: var(--lr-space-m);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-md-sm);
-  }
-  [part="error"] {
-    margin: 0;
-    padding: var(--lr-space-l);
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-md-sm);
-    text-align: center;
-  }
+  ${viewerEmptyNoteStyles}
+  ${viewerErrorStyles}
 `;

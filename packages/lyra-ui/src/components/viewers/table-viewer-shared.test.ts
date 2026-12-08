@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { render } from 'lit';
-import { collectTableSearchMatches, TableViewerController, TableViewerScrollController, tableHighlightsForColumn, tableHighlightsForRow } from './table-viewer-shared.js';
+import { collectTableSearchMatches, formatTabularSourceCell, TableViewerController, TableViewerScrollController, tableHighlightsForColumn, tableHighlightsForRow } from './table-viewer-shared.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_WORK_LIMIT } from './viewer-search-limits.js';
 
@@ -316,5 +316,13 @@ describe('TableViewerController', () => {
     render(table.renderCell('y', 3, table.highlightsForRow(1), 'columnheader', 'header-cell', '--_c', null, 4), target);
     expect(target.firstElementChild!.getAttribute('part')).to.equal('header-cell');
     expect((target.firstElementChild as HTMLElement).style.getPropertyValue('--_lr-table-column-divider')).to.equal('0');
+  });
+
+  it('formats scalar tabular source cells with locale-aware finite numbers', () => {
+    expect(formatTabularSourceCell(null, 'en-US')).to.equal('');
+    expect(formatTabularSourceCell(undefined, 'en-US')).to.equal('');
+    expect(formatTabularSourceCell(1234.5, 'en-US')).to.equal('1,234.5');
+    expect(formatTabularSourceCell(Number.NaN, 'en-US')).to.equal('NaN');
+    expect(formatTabularSourceCell(true, 'en-US')).to.equal('true');
   });
 });

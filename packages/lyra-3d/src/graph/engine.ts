@@ -4,8 +4,9 @@ import { LYRA_3D_CONTRACT, type Lyra3dEngine, type Lyra3dHost, type Lyra3dState,
 import { boundsOfPositions, DEFAULT_ORBIT_CAMERA, LYRA_3D_WORLD_LIMIT, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, panBy, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { DEFAULT_LYRA_3D_STYLE } from '../core/style.js';
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { startLyra3dTask, type Lyra3dTask, type Lyra3dTaskOptions } from '../core/worker.js';
-import { validateGraphLayoutInput } from './layout-admission.js';
+import { snapshotGraphLayoutInput } from './layout-admission.js';
 import { createGraphIncrementalTaskKernel, type GraphTaskInput, type GraphTaskOutput } from './layout-task.js';
 import type { GraphLayoutInput, GraphLayoutPinUpdate } from './types.js';
 import { admitGraphSpatialAppearance, graphSpatialNodeMeshData, validateGraphSpatialSizes, type GraphSpatialAppearance } from './spatial-appearance.js';
@@ -109,6 +110,10 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   let lastTransformStyle: Lyra3dViewport['style'] | undefined;
   let unframe: (() => void) | undefined;
   let detach: (() => void) | undefined;
+  let cancelDrag: (() => void) | undefined;
+  let observer: IntersectionObserver | undefined;
+  let visible = true;
+  let pendingSize: { width: number; height: number } | undefined;
   const abortPresentation = () => { const error = new Error('Graph presentation replacement was superseded'); error.name = 'AbortError'; return error; };
   const refuseNestedPresentation = () => {
     if (!presentationOwner) return;
@@ -366,18 +371,19 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   };
   const start = () => {
     stop(); epoch = 0;
-    if (!viewport || viewport.lost || !data || disposed) return;
+    if (!viewport || viewport.lost || !data || disposed || !pins.some((pin) => pin === 0)) return;
     const active = generation;
     const current = viewport;
     const next = (services.task ?? startLyra3dTask)({
       input: { type: 'start', data: { nodeCount: data.nodeCount, source: data.source, target: data.target, options: data.options, positions: positions.slice(), pinned: pins.slice() } },
       kernel: createGraphIncrementalTaskKernel,
       worker: () => new Worker(new URL('./layout.worker.js', import.meta.url), { type: 'module' }),
-      onOutput(output) {
+      onOutput(output, done) {
         if (disposed || generation !== active || viewport !== current || output.epoch !== epoch) return;
         if (!renderablePositions(output.positions)) {
           stop(); host?.lost('error', 'Graph layout exceeded the supported world range'); return;
         }
+        if (current.style.reducedMotion && !done) return;
         positions = output.positions; positionRevision += 1; transforms(); current.invalidate();
       },
       onError() { if (!disposed && generation === active) { stop(); host?.lost('error', 'Graph layout failed'); } },
@@ -387,14 +393,25 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   const setPins = (update: GraphLayoutPinUpdate) => {
     if (disposed || !data) return;
     // Validate only the transaction; a drag must not copy the entire graph to validate one node.
-    if (!(update.indices instanceof Uint32Array) || !(update.indices.buffer instanceof ArrayBuffer) || update.indices.length > data.nodeCount ||
-      !(update.positions instanceof Float32Array) || !(update.positions.buffer instanceof ArrayBuffer) || update.positions.length !== update.indices.length * 3 ||
-      !update.positions.every(Number.isFinite) || !(update.pinned instanceof Uint8Array) || !(update.pinned.buffer instanceof ArrayBuffer) ||
-      update.pinned.length !== update.indices.length || !update.pinned.every((value) => value === 0 || value === 1)) {
+    const checkedIndices = inspectTypedArray(update.indices, ['Uint32Array']);
+    const checkedPositions = inspectTypedArray(update.positions, ['Float32Array']);
+    const checkedPinned = inspectTypedArray(update.pinned, ['Uint8Array']);
+    if (
+      !checkedIndices || checkedIndices.length > data.nodeCount ||
+      !checkedPositions || checkedPositions.length !== checkedIndices.length * 3 ||
+      !checkedPinned || checkedPinned.length !== checkedIndices.length
+    ) {
       throw new RangeError('Invalid graph pin transaction');
     }
-    if (!renderablePositions(update.positions)) throw new RangeError('Graph pin coordinates exceed the supported world range');
-    const copy = { indices: update.indices.slice(), positions: update.positions.slice(), pinned: update.pinned.slice() };
+    const copy = {
+      indices: copyTypedArray(checkedIndices),
+      positions: copyTypedArray(checkedPositions),
+      pinned: copyTypedArray(checkedPinned),
+    };
+    if (!copy.positions.every(Number.isFinite) || !copy.pinned.every((value) => value === 0 || value === 1)) {
+      throw new RangeError('Invalid graph pin transaction');
+    }
+    if (!renderablePositions(copy.positions)) throw new RangeError('Graph pin coordinates exceed the supported world range');
     const seen = new Set<number>();
     for (const index of copy.indices) {
       if (index >= data.nodeCount || seen.has(index)) throw new RangeError('Invalid graph pin index');
@@ -405,14 +422,23 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       positions.set(copy.positions.subarray(i * 3, i * 3 + 3), index * 3); pins[index] = copy.pinned[i]!;
     }
     epoch += 1; positionRevision += 1;
-    task?.update({ type: 'pins', update: copy });
+    if (task) task.update({ type: 'pins', update: copy });
+    else if (pins.some((pin) => pin === 0)) start();
     transforms(); viewport?.invalidate();
   };
   const attachDrag = (current: Lyra3dViewport) => {
     let drag: { id: number; item: number; x: number; y: number; position: { x: number; y: number; z: number }; pinned: number; moved: boolean } | undefined;
+    const cancel = () => {
+      if (!drag) return;
+      const previous = drag; drag = undefined;
+      if (previous.moved && !disposed && data) {
+        setPins({ indices: new Uint32Array([previous.item]), positions: new Float32Array([previous.position.x, previous.position.y, previous.position.z]), pinned: new Uint8Array([previous.pinned]) });
+      }
+      if (current.canvas.hasPointerCapture(previous.id)) current.canvas.releasePointerCapture(previous.id);
+    };
     const down = (event: PointerEvent) => {
       if (drag) { event.stopImmediatePropagation(); return; }
-      if (event.button !== 0 || !event.isPrimary) return;
+      if (event.button !== 0 || !event.isPrimary || event.shiftKey || current.lost) return;
       const rect = current.canvas.getBoundingClientRect();
       const item = current.pickAt(event.clientX - rect.left, event.clientY - rect.top);
       const position = item === null ? null : positionOf(item);
@@ -439,9 +465,8 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       const target = current.orbit.target;
       try {
         setPins({ indices: new Uint32Array([drag.item]), positions: new Float32Array([drag.position.x + shifted.target.x - target.x, drag.position.y + shifted.target.y - target.y, drag.position.z + shifted.target.z - target.z]), pinned: new Uint8Array([1]) });
-      } catch (error) {
+      } catch {
         // A drag past the supported world range keeps the node at its last accepted position.
-        if (!(error instanceof RangeError)) throw error;
       }
     };
     const end = (event: PointerEvent) => {
@@ -454,21 +479,25 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     };
     current.canvas.addEventListener('pointerdown', down, true);
     current.canvas.addEventListener('pointermove', move, true);
+    current.canvas.addEventListener('webglcontextlost', cancel, true);
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) current.canvas.addEventListener(name, end as EventListener, true);
+    cancelDrag = cancel;
     return () => {
+      if (cancelDrag === cancel) cancelDrag = undefined;
       const previous = drag; drag = undefined;
       if (previous && current.canvas.hasPointerCapture(previous.id)) current.canvas.releasePointerCapture(previous.id);
       current.canvas.removeEventListener('pointerdown', down, true); current.canvas.removeEventListener('pointermove', move, true);
+      current.canvas.removeEventListener('webglcontextlost', cancel, true);
       for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) current.canvas.removeEventListener(name, end as EventListener, true);
     };
   };
   function disposeEngine(): void {
     if (disposed) return;
     disposed = true; presentationGeneration++; if (presentationOwner) presentationOwner.cancelled = true;
-    const current = viewport, previousDetach = detach, previousFrame = unframe;
-    viewport = undefined; detach = undefined; unframe = undefined; host = undefined; data = undefined;
+    const current = viewport, previousDetach = detach, previousFrame = unframe, previousObserver = observer;
+    viewport = undefined; detach = undefined; cancelDrag = undefined; unframe = undefined; observer = undefined; host = undefined; data = undefined;
     positions = new Float32Array(); pins = new Uint8Array();
-    disposeAll([stop, () => previousDetach?.(), () => previousFrame?.(), clear, () => current?.dispose()]);
+    disposeAll([stop, () => previousObserver?.disconnect(), () => previousDetach?.(), () => previousFrame?.(), clear, () => current?.dispose()]);
   }
   return {
     contract: LYRA_3D_CONTRACT,
@@ -481,18 +510,42 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         pick: (item, modifiers) => { if (!disposed) host?.pick(item, modifiers); },
         camera: (value) => { if (!disposed) host?.camera(value); },
         rendering: (info) => { if (!disposed) host?.rendering?.(info); },
-        lost: (reason, detail) => { stop(); if (!disposed) host?.lost(reason, detail); },
+        lost: (reason, detail) => { cancelDrag?.(); stop(); if (!disposed) host?.lost(reason, detail); },
         restored: () => { if (!disposed) { start(); host?.restored?.(); } },
       });
       if (disposed) { current.dispose(); return; }
-      viewport = current; current.setStyle(style); current.setOrbit(camera);
-      unframe = current.onFrame((time) => {
-        transforms();
-        if (decorations?.update({ positionOf, state, fittedDistance, revision: positionRevision, time })) current.invalidate();
-      }); detach = attachDrag(current); build();
-      if (glowRequested) await current.setGlow(true);
-      if (disposed || viewport !== current) return;
-      start();
+      viewport = current;
+      try {
+        current.setStyle(style); current.setOrbit(camera);
+        if (pendingSize) current.resize(pendingSize.width, pendingSize.height);
+        unframe = current.onFrame((time) => {
+          transforms();
+          if (decorations?.update({ positionOf, state, fittedDistance, revision: positionRevision, time }) && visible) current.invalidate();
+        });
+        detach = attachDrag(current); build();
+        const Observer = container.ownerDocument?.defaultView?.IntersectionObserver;
+        if (Observer) {
+          observer = new Observer((entries) => {
+            if (disposed) return;
+            const entry = entries.at(-1);
+            if (!entry) return;
+            const wasVisible = visible;
+            visible = entry.isIntersecting;
+            if (visible && !wasVisible) viewport?.invalidate();
+          });
+          observer.observe(container);
+        }
+        if (glowRequested) await current.setGlow(true);
+        if (disposed || viewport !== current) return;
+        start();
+      } catch (error) {
+        if (viewport === current) {
+          const prevDetach = detach, prevFrame = unframe, prevObserver = observer;
+          viewport = undefined; detach = undefined; cancelDrag = undefined; unframe = undefined; observer = undefined;
+          disposeAll([stop, () => prevObserver?.disconnect(), () => prevDetach?.(), () => prevFrame?.(), clear, () => current.dispose()]);
+        }
+        throw error;
+      }
     },
     setData(input, nextRevision) {
       if (disposed) return;
@@ -500,41 +553,58 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       const previousData = data, previousViewport = viewport, previousRevision = revision, previousGeneration = presentationGeneration;
       const currentTransaction = () => !disposed && data === previousData && viewport === previousViewport && revision === previousRevision && presentationGeneration === previousGeneration;
       if (!Number.isSafeInteger(nextRevision) || nextRevision <= revision) throw new RangeError('Graph revision must increase');
-      validateGraphLayoutInput(input);
+      const layout = snapshotGraphLayoutInput(input);
       if (!currentTransaction()) return;
-      if (input.positions && !renderablePositions(input.positions)) throw new RangeError('Graph positions exceed the supported world range');
-      const decorationData = admitGraphDecorations(input, input.nodeCount, input.source.length);
+      if (layout.positions && !renderablePositions(layout.positions)) throw new RangeError('Graph positions exceed the supported world range');
+      const decorationData = admitGraphDecorations(input, layout.nodeCount, layout.source.length);
       if (!currentTransaction()) return;
+      const rawSizes = input.sizes;
+      let sizes: Float32Array | undefined;
+      if (rawSizes !== undefined) {
+        const checkedSizes = inspectTypedArray(rawSizes, ['Float32Array']);
+        if (!checkedSizes || checkedSizes.length !== layout.nodeCount) throw new RangeError('Invalid graph node sizes');
+        sizes = copyTypedArray(checkedSizes);
+      }
+      const rawCategories = input.categories;
+      let categories: Uint16Array | undefined;
+      if (rawCategories !== undefined) {
+        const checkedCategories = inspectTypedArray(rawCategories, ['Uint16Array']);
+        if (!checkedCategories || checkedCategories.length !== layout.nodeCount) throw new RangeError('Invalid graph categories');
+        categories = copyTypedArray(checkedCategories);
+      }
+      const rawSpatialAppearance = input.spatialAppearance;
       let spatialAppearance: GraphSpatialAppearance | undefined;
-      try { spatialAppearance = input.spatialAppearance === undefined ? undefined : admitGraphSpatialAppearance(input.spatialAppearance, input.nodeCount, input.source.length, currentTransaction); }
+      try { spatialAppearance = rawSpatialAppearance === undefined ? undefined : admitGraphSpatialAppearance(rawSpatialAppearance, layout.nodeCount, layout.source.length, currentTransaction); }
       catch (error) { if (!currentTransaction()) return; throw error; }
       if (!currentTransaction()) return;
-      if (spatialAppearance) validateGraphSpatialSizes(input.sizes, input.nodeCount, spatialAppearance);
+      if (spatialAppearance) validateGraphSpatialSizes(sizes, layout.nodeCount, spatialAppearance);
       if (spatialAppearance) {
-        const edgePrimitives = spatialPrimitiveCount({ ...input, directed: decorationData.directed, spatialAppearance });
+        const edgePrimitives = spatialPrimitiveCount({ ...layout, directed: decorationData.directed, spatialAppearance });
         const custom = graphSpatialNodeMeshData(spatialAppearance);
-        if (custom) preflightGraphSpatialMeshes(input.nodeCount, edgePrimitives, custom);
+        if (custom) preflightGraphSpatialMeshes(layout.nodeCount, edgePrimitives, custom);
       }
-      if (spatialAppearance?.dangling) for (let edge = 0; edge < input.source.length; edge++) {
-        if (spatialAppearance.dangling[edge] && input.source[edge] !== input.target[edge]) throw new RangeError('Dangling layout endpoints must share the source row');
+      if (spatialAppearance?.dangling) for (let edge = 0; edge < layout.source.length; edge++) {
+        if (spatialAppearance.dangling[edge] && layout.source[edge] !== layout.target[edge]) throw new RangeError('Dangling layout endpoints must share the source row');
       }
-      if (input.sizes && (!(input.sizes instanceof Float32Array) || !(input.sizes.buffer instanceof ArrayBuffer) || input.sizes.length !== input.nodeCount || !input.sizes.every((value) => Number.isFinite(value) && value >= 0))) throw new RangeError('Invalid graph node sizes');
-      if (input.categories && (!(input.categories instanceof Uint16Array) || !(input.categories.buffer instanceof ArrayBuffer) || input.categories.length !== input.nodeCount)) throw new RangeError('Invalid graph categories');
-      const nextPositions = input.positions?.slice() ?? new Float32Array(input.nodeCount * 3);
-      if (!input.positions) {
-        let seed = input.options?.seed ?? 1;
-        const radius = Math.max(10, Math.cbrt(input.nodeCount) * 10);
+      if (sizes && !sizes.every((value) => Number.isFinite(value) && value >= 0)) throw new RangeError('Invalid graph node sizes');
+      const nextPositions = layout.positions ?? new Float32Array(layout.nodeCount * 3);
+      if (!layout.positions) {
+        let seed = layout.options.seed;
+        const radius = Math.max(10, Math.cbrt(layout.nodeCount) * 10);
         for (let i = 0; i < nextPositions.length; i += 1) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; nextPositions[i] = (seed / 4294967296 - 0.5) * radius; }
       }
-      const nextData: GraphEngineData = { ...input, ...decorationData, spatialAppearance, source: input.source.slice(), target: input.target.slice(), options: { ...input.options }, sizes: input.sizes?.slice(), categories: input.categories?.slice() };
-      const nextPins = input.pinned?.slice() ?? new Uint8Array(input.nodeCount).fill(input.positions ? 1 : 0);
+      const nextData: GraphEngineData = {
+        nodeCount: layout.nodeCount, source: layout.source, target: layout.target, options: { ...layout.options },
+        ...decorationData, spatialAppearance, sizes, categories,
+      };
+      const nextPins = layout.pinned ?? new Uint8Array(layout.nodeCount).fill(layout.positions ? 1 : 0);
       if (!currentTransaction()) return;
-      const needsStaging = viewport && (spatialAppearance?.nodeMeshes || previousData?.spatialAppearance?.nodeMeshes);
-      const prepared = needsStaging ? preparePresentation(viewport!, nextData, nextPositions, currentTransaction, nextPins) : undefined;
-      if (!currentTransaction() || (needsStaging && !prepared)) { prepared?.dispose(); return; }
-      if (prepared) {
-        const current = viewport!, previousDetach = detach, previousTask = task;
-        detach = undefined; task = undefined; generation++;
+      if (viewport) {
+        const current = viewport;
+        const prepared = preparePresentation(current, nextData, nextPositions, currentTransaction, nextPins);
+        if (!currentTransaction() || !prepared) { prepared?.dispose(); return; }
+        const previousDetach = detach, previousTask = task;
+        detach = undefined; cancelDrag = undefined; task = undefined; generation++;
         prepared.owner.published = true;
         revision = nextRevision; data = nextData; positions = nextPositions; pins = nextPins; positionRevision++;
         let failed = false;
@@ -550,16 +620,10 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         if (failed) failPublication(current);
         return;
       }
-      const previousDetach = detach; detach = undefined; previousDetach?.();
-      if (!currentTransaction()) return;
-      stop();
-      if (!currentTransaction()) return;
       revision = nextRevision;
       data = nextData;
       positionRevision += 1;
       positions = nextPositions; pins = nextPins;
-      build();
-      if (viewport) detach = attachDrag(viewport); start();
     },
     setStyle(next) { if (!disposed) { style = next; viewport?.setStyle(next); transforms(); paint(); } },
     setState(next) {
@@ -588,7 +652,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
           }
         }
       }
-      const size = viewport ?? { width: 1, height: 1 };
+      const size = viewport ?? pendingSize ?? { width: 1, height: 1 };
       camera = curved ? fitOrbitCamera(bounds, size, padding, undefined, { preserveDerivedBounds: true }) : fitOrbitCamera(bounds, size, padding);
       fittedDistance = camera.distance; viewport?.setOrbit(camera); return camera;
     },
@@ -609,7 +673,11 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       glowRequested = enabled;
       await viewport?.setGlow(enabled);
     },
-    resize(width, height) { viewport?.resize(width, height); },
+    resize(width, height) {
+      if (disposed) return;
+      if (Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0) pendingSize = { width, height };
+      viewport?.resize(width, height);
+    },
     dispose: disposeEngine,
   };
 }

@@ -124,4 +124,60 @@ describe('lr-spreadsheet-viewer remediation', () => {
     expect(list.height).to.be.greaterThan(400);
     expect(list.bottom).to.be.closeTo(base.bottom, 2);
   });
+
+  it('fills a definite parent for a tabbed workbook without mounting every row', async () => {
+    const rows = (prefix: string) => [['Name'], ...Array.from({ length: 200 }, (_, index) => [`${prefix} ${index}`])];
+    const stage = await fixture<HTMLElement>(html`<div style="block-size: 600px; display: flex; flex-direction: column">
+      <lr-spreadsheet-viewer fill max-height="60px" .workbook=${{
+        sheets: [{ name: 'Alpha', rows: rows('A') }, { name: 'Beta', rows: rows('B') }],
+      }}></lr-spreadsheet-viewer></div>`);
+    const el = stage.querySelector<LyraSpreadsheetViewer>('lr-spreadsheet-viewer')!;
+    const activeList = () => el.shadowRoot!.querySelector<HTMLElement & { renderedRows: Element[] }>('[part="rows"]');
+    await waitUntil(() => (activeList()?.renderedRows.length ?? 0) > 0);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
+    const list = activeList()!;
+    expect(list.getBoundingClientRect().height).to.be.greaterThan(400);
+    expect(list.getBoundingClientRect().bottom).to.be.closeTo(base.bottom, 2);
+    expect(list.renderedRows.length).to.be.below(60);
+
+    const tabs = el.shadowRoot!.querySelector<HTMLElement & { active: string }>('[part="tabs"]')!;
+    tabs.dispatchEvent(new CustomEvent('lr-tab-show', { detail: { name: 'sheet-1' }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    await waitUntil(() => (activeList()?.dataset['sheetIndex'] === '1') && (activeList()?.renderedRows.length ?? 0) > 0);
+    const secondList = activeList()!;
+    expect(secondList.getBoundingClientRect().height).to.be.greaterThan(400);
+    expect(secondList.renderedRows.length).to.be.below(60);
+  });
+
+  it('validates !fullref when sheetRows truncates a shifted sheet at the row ceiling', async () => {
+    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="2"></lr-spreadsheet-viewer>`);
+    useLibrary(el, {
+      read: () => ({ SheetNames: ['Clamped'], Sheets: { Clamped: { '!ref': 'A2:A3', '!fullref': 'A2:A5' } } }),
+      utils: { sheet_to_json: () => [['Head'], ['Row 1']] },
+    });
+    const restore = fetchLegacyXls();
+    try {
+      const failed = oneEvent(el, 'lr-render-error');
+      el.src = 'https://example.test/clamped.xls';
+      await failed;
+      expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent).to.include('too large');
+    } finally {
+      restore();
+    }
+
+    const malformed = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="2"></lr-spreadsheet-viewer>`);
+    useLibrary(malformed, {
+      read: () => ({ SheetNames: ['Bad'], Sheets: { Bad: { '!ref': 'A2:A3', '!fullref': 'not-a-range' } } }),
+      utils: { sheet_to_json: () => [['Head'], ['Row 1']] },
+    });
+    const restoreMalformed = fetchLegacyXls();
+    try {
+      const failed = oneEvent(malformed, 'lr-render-error');
+      malformed.src = 'https://example.test/malformed-fullref.xls';
+      await failed;
+      expect(malformed.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+    } finally {
+      restoreMalformed();
+    }
+  });
 });

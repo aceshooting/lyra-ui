@@ -55,11 +55,13 @@ export interface LyraDashboardPlanOptions {
 const LABEL_PROPERTIES = ['title', 'label', 'heading', 'name', 'caption', 'aria-label'] as const;
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const freeze = <T extends object>(value: T): T => Object.freeze(value);
+const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
 
 function labelOf(node: LyraGenNode, catalog: LyraGenCatalog): string | undefined {
-  const declared = catalog.components[node.type]?.accessibleName?.properties ?? [];
+  const declared = own(catalog.components, node.type)?.accessibleName?.properties ?? [];
   for (const property of [...declared, ...LABEL_PROPERTIES]) {
-    const value = node.props?.[property];
+    const value = own(node.props, property);
     if (nonEmpty(value)) return value;
   }
   return nonEmpty(node.text) ? node.text : undefined;
@@ -69,15 +71,15 @@ const hasText = (node: LyraGenNode): boolean => nonEmpty(node.text) || (node.chi
 const carriesData = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => {
   const props = node.props ?? {};
   if (exportableRoles.has(node.type) && Object.keys(props).length > 0) return true;
-  const declared = catalog.components[node.type]?.properties ?? {};
+  const declared = own(catalog.components, node.type)?.properties ?? {};
   return Object.entries(props).some(([name, value]) => {
-    const schema = declared[name];
+    const schema = own(declared, name);
     const type = schema && 'type' in schema ? schema.type : undefined;
     return (type === 'array' || type === 'object') && value !== null && typeof value === 'object' && Object.keys(value).length > 0;
   });
 };
 const hasData = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => carriesData(node, catalog) || (node.children?.some(child => hasData(child, catalog)) ?? false);
-const isControl = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => Object.keys(node.bindings ?? {}).length > 0 || node.action !== undefined || catalog.components[node.type]?.interactive === true;
+const isControl = (node: LyraGenNode, catalog: LyraGenCatalog): boolean => Object.keys(node.bindings ?? {}).length > 0 || node.action !== undefined || own(catalog.components, node.type)?.interactive === true;
 const isPanelNode = (node: LyraGenNode): boolean => node.dataQuery !== undefined || node.repeat !== undefined || Object.keys(node.liveReads ?? {}).length > 0;
 
 function walk(node: LyraGenNode, visit: (node: LyraGenNode) => void): void {
@@ -212,15 +214,15 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
       const names = new Set([...Object.keys(query.params ?? {}), ...Object.keys(query.paramReads ?? {})]);
       const params: LyraDashboardPlanParam[] = [];
       for (const name of [...names].sort()) {
-        const pointer = query.paramReads?.[name];
+        const pointer = own(query.paramReads, name);
         if (pointer !== undefined) {
           const isOwned = covers(owned, pointer);
           params.push(freeze({ name, source: 'state' as const, pointer, owned: isOwned }));
           if (!isOwned) warn('param.unowned', `Query parameter ${name} reads state that no control owns.`);
-        } else params.push(freeze({ name, source: 'literal' as const, value: query.params![name]! }));
+        } else params.push(freeze({ name, source: 'literal' as const, value: own(query.params, name)! }));
       }
       sources.query = { name: query.name, params };
-      if (!catalog.queries?.[query.name]) warn('query.unknown', `Query ${query.name} is not declared by the catalog.`);
+      if (!own(catalog.queries, query.name)) warn('query.unknown', `Query ${query.name} is not declared by the catalog.`);
     } else if (sources.live.length > 0 && options.liveData !== true) warn('live.undeclared', 'Live reads need a query or host live data, and none is declared.');
     if (node.repeat) {
       const from: 'live' | 'state' | 'query' = node.repeat.from === 'state' ? 'state' : query ? 'query' : 'live';
@@ -333,7 +335,7 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
   walk(accepted.root, node => { if (!nodes.has(node.id)) nodes.set(node.id, node); });
   const supplied = snapshotJson(options.bindingState ?? {}, options.limits);
   let values: JsonValue = {};
-  try { if (supplied.ok) values = createSurfaceState(accepted, supplied.value).values; } catch { values = {}; }
+  try { if (supplied.ok) values = createSurfaceState(accepted, supplied.value, options.limits).values; } catch { values = {}; }
   const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 10_000;
   const maxQueries = typeof options.maxQueries === 'number' && Number.isFinite(options.maxQueries) && options.maxQueries >= 0 ? Math.floor(options.maxQueries) : 50;
   const outcomes = new Map<string, Outcome>();
@@ -356,7 +358,7 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
   for (const node of queryNodes) {
     if (outcomes.has(node.id)) continue;
     const query = node.dataQuery!;
-    const definition = catalog.queries?.[query.name];
+    const definition = own(catalog.queries, query.name);
     if (!definition || aborted || options.signal?.aborted) { aborted = aborted || options.signal?.aborted === true; outcomes.set(node.id, { status: 'failed' }); continue; }
     if (started >= maxQueries) { outcomes.set(node.id, { status: 'failed' }); continue; }
     const params: Record<string, JsonValue> = { ...query.params };

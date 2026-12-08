@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 import { ModelAdmissionError } from './model-admission-error.js';
 import { createModelAdmissionWork } from './model-admission-kernel.js';
 import { createModelDescriptorValidation } from './model-descriptor-validation.js';
@@ -76,20 +77,9 @@ function own(value: unknown, key: string): unknown {
 function snapshot(input: OwnedModelInput, hooks: ModelAllocationHooks): OwnedModelInput {
   const format = own(input, 'format');
   if (!['gltf', 'glb', 'obj', 'stl', 'ply', 'xyz', 'pcd'].includes(format as string)) return invalid();
-  const bytes = own(input, 'bytes');
-  const prototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
-  const get = (target: object, key: PropertyKey) => Object.getOwnPropertyDescriptor(target, key)?.get;
-  if (get(prototype, Symbol.toStringTag)?.call(bytes) !== 'Uint8Array') return invalid();
-  let source: Uint8Array<ArrayBuffer>;
-  try {
-    const buffer = get(prototype, 'buffer')?.call(bytes) as ArrayBuffer;
-    get(ArrayBuffer.prototype, 'byteLength')?.call(buffer);
-    if (get(ArrayBuffer.prototype, 'resizable')?.call(buffer)) return invalid();
-    const length: unknown = get(prototype, 'byteLength')?.call(bytes);
-    const offset: unknown = get(prototype, 'byteOffset')?.call(bytes);
-    if (typeof length !== 'number' || typeof offset !== 'number' || length < 1 || length > MODEL_LIMITS.encodedBytes) return invalid();
-    source = new Uint8Array(buffer, offset, length);
-  } catch { return invalid(); }
+  const checked = inspectTypedArray(own(input, 'bytes'), ['Uint8Array']);
+  if (!checked || checked.byteLength < 1 || checked.byteLength > MODEL_LIMITS.encodedBytes) return invalid();
+  const source = viewTypedArray(checked);
   hooks.reserve('encoded', source.byteLength);
   return { format: format as OwnedModelInput['format'], bytes: new Uint8Array(source) };
 }

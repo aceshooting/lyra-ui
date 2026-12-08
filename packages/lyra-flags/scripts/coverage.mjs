@@ -19,7 +19,7 @@ export const SCOPE = Object.freeze({
   label: '@aceshooting/lyra-flags',
   floor: 100,
   include: [
-    'index.js', 'standard.js', 'compact.js', 'compact-bulk.js', 'detailed.js',
+    'bulk-loader.js', 'index.js', 'standard.js', 'standard-bulk.js', 'compact.js', 'compact-bulk.js', 'detailed.js',
     'scripts/build-compact.mjs', 'scripts/coverage.mjs', 'scripts/generate-index.mjs', 'scripts/optimize-flags.mjs',
     'scripts/test-support.mjs',
   ],

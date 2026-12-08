@@ -193,7 +193,7 @@ function renderGeneratedJs(codes) {
     ' * generate-index.mjs for why that defeats the whole point.\n' +
     ' * @type {Record<string, () => Promise<string>>}\n' +
     ' */\n' +
-    `export const FLAG_LOADERS = {\n  __proto__: null,\n${loaderLines}\n};\n`
+    `export const FLAG_LOADERS = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
 }
 
@@ -218,7 +218,7 @@ function renderEagerJs(codes) {
     ' * generate-index.mjs.\n' +
     ' * @type {Record<string, string>}\n' +
     ' */\n' +
-    `export const FLAG_URLS = {\n  __proto__: null,\n${urlLines}\n};\n`
+    `export const FLAG_URLS = Object.freeze({\n  __proto__: null,\n${urlLines}\n});\n`
   );
 }
 
@@ -249,7 +249,7 @@ function renderGeneratedDetailedJs(codes) {
     ' * scripts/optimize-flags.mjs for how flags/detailed/ is populated.\n' +
     ' * @type {Record<string, () => Promise<string>>}\n' +
     ' */\n' +
-    `export const FLAG_LOADERS_DETAILED = {\n  __proto__: null,\n${loaderLines}\n};\n`
+    `export const FLAG_LOADERS_DETAILED = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
 }
 
@@ -281,7 +281,7 @@ function renderGeneratedCompactJs(codes) {
     ' * .webp asset, not a .svg — the compact tier is a raster (see build-compact.mjs for why).\n' +
     ' * @type {Record<string, () => Promise<string>>}\n' +
     ' */\n' +
-    `export const FLAG_LOADERS_COMPACT = {\n  __proto__: null,\n${loaderLines}\n};\n`
+    `export const FLAG_LOADERS_COMPACT = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
 }
 
@@ -328,10 +328,10 @@ function assetUrl(url) {
   return url.href;
 }
 
-export const FLAG_URLS = {
+export const FLAG_URLS = Object.freeze({
   __proto__: null,
 ${compactUrls.join('\n')}
-};
+});
 `);
   writeFileSync(path.join(flagsDir, 'eager-compact.d.ts'),
     `${banner()}\nexport declare const FLAG_URLS: Record<string, string>;\n`);

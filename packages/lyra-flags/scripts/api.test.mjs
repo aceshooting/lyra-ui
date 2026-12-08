@@ -14,6 +14,7 @@ const EMBLEM = 'es';
 const PLAIN = 'fr';
 
 test('bulk resolvers evict a failed eager-table load and retry cleanly on the next request', async () => {
+  const bulkStandard = await import('@aceshooting/lyra-flags/standard/bulk');
   const bulkCompact = await import('@aceshooting/lyra-flags/compact/bulk');
   let failEager = true;
   const hooks = registerHooks({
@@ -28,6 +29,7 @@ test('bulk resolvers evict a failed eager-table load and retry cleanly on the ne
     const resolversToRetry = [
       root.createFlagUrlResolver(),
       standard.createFlagUrlResolver(),
+      bulkStandard.createFlagUrlResolver(),
       bulkCompact.createFlagUrlResolver(),
     ];
     for (const resolve of resolversToRetry) {
@@ -65,6 +67,9 @@ test('every entry point exposes exactly its documented names and shares the load
   assert.equal(standard.FLAG_LOADERS, root.FLAG_LOADERS);
   assert.equal(compact.FLAG_LOADERS_COMPACT, root.FLAG_LOADERS_COMPACT);
   assert.equal(detailed.FLAG_LOADERS_DETAILED, root.FLAG_LOADERS_DETAILED);
+  assert.equal(Object.isFrozen(root.FLAG_LOADERS), true);
+  assert.equal(Object.isFrozen(root.FLAG_LOADERS_COMPACT), true);
+  assert.equal(Object.isFrozen(root.FLAG_LOADERS_DETAILED), true);
 });
 
 test('codes that are not shipped lowercase codes never resolve, whatever the resolver or tier', async () => {
@@ -155,11 +160,26 @@ test('compact bulk shares one table containing exactly one chosen asset per ship
   const urls = await bulk.flagUrls();
   assert.equal(await compact.flagUrls(), urls);
   assert.equal(Object.getPrototypeOf(urls), null);
+  assert.equal(Object.isFrozen(urls), true);
   assert.deepEqual(Object.keys(urls).sort(), Object.keys(root.FLAG_LOADERS).sort());
   const resolve = bulk.createFlagUrlResolver();
   for (const code of Object.keys(urls)) {
     assert.equal(urls[code], await compact.flagUrl(code), code);
     assert.equal(await resolve(code, { variant: 'detailed' }), urls[code]);
   }
+  assert.equal(await resolve('__proto__'), undefined);
+});
+
+test('standard bulk shares one frozen table without pulling per-code loaders', async () => {
+  const bulk = await import('@aceshooting/lyra-flags/standard/bulk');
+  assert.deepEqual(exportsOf(bulk), ['createFlagUrlResolver', 'flagUrls']);
+  const urls = await bulk.flagUrls();
+  assert.equal(await standard.flagUrls(), urls);
+  assert.equal(Object.getPrototypeOf(urls), null);
+  assert.equal(Object.isFrozen(urls), true);
+  assert.deepEqual(Object.keys(urls).sort(), Object.keys(root.FLAG_LOADERS).sort());
+  const resolve = bulk.createFlagUrlResolver();
+  assert.equal(await resolve(EMBLEM, { variant: 'detailed' }), urls[EMBLEM]);
+  assert.equal(await resolve(PLAIN, { variant: 'compact' }), urls[PLAIN]);
   assert.equal(await resolve('__proto__'), undefined);
 });

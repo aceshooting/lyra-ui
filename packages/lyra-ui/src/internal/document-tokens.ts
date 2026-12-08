@@ -509,6 +509,7 @@ type DocumentCheck = 'connect' | 'load' | 'explicit';
  * adoption also look, in every rule, for a provider that appeared since the last look.
  */
 function verifyDocument(doc: Document, state: DocumentLayerState, check: DocumentCheck): void {
+  if (!doc.defaultView) return;
   // The key goes in with the layer copy, and once live on the load and explicit checks too: a
   // connect that finds the static provider reads the adopted list no further.
   const key = rootKeySheet(doc, state);
@@ -544,6 +545,7 @@ function verifyDocument(doc: Document, state: DocumentLayerState, check: Documen
 }
 
 function verifyRoot(root: ShadowRoot, doc: Document, state: DocumentLayerState, refresh = false): void {
+  if (!doc.defaultView) return;
   let local = rootStates.get(root);
   if (!local) rootStates.set(root, (local = {}));
   if (refresh || local.provider && !providerApplies(root, local.provider)) local.provider = undefined;
@@ -617,7 +619,7 @@ function followAssignedSlot(node: Element, doc: Document, state: DocumentLayerSt
     return;
   }
   queueMicrotask(() => {
-    const late = node.isConnected && node.ownerDocument === doc ? node.assignedSlot : null;
+    const late = node.isConnected && node.ownerDocument === doc && doc.defaultView ? node.assignedSlot : null;
     if (late) ensureAlongTrees(late, doc, state, hops + 1);
   });
 }

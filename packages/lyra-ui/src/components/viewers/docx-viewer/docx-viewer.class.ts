@@ -368,6 +368,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.resetResolvedHighlightActions();
     this.highlightHandle?.release();
     this.highlightHandle = undefined;
+    this.clearSearchPaint(false);
     // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
     this.textIndexCache = null;
   }

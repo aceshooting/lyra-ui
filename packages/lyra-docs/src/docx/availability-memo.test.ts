@@ -23,3 +23,17 @@ test('transient busy and composing answers are not remembered', () => {
   }
   assert.equal(calls, 4);
 });
+
+test('memoized answers evict the oldest entry once full', () => {
+  const memo = new AvailabilityMemo<{ enabled: boolean; reason?: string }>();
+  const owner = {};
+  let calls = 0;
+  for (let index = 0; index < 257; index++) {
+    memo.get(owner, `k-${index}`, () => ({ enabled: ++calls > 0 }));
+  }
+  assert.equal(calls, 257);
+  memo.get(owner, 'k-256', () => ({ enabled: ++calls > 0 }));
+  assert.equal(calls, 257, 'newest entry stays cached');
+  memo.get(owner, 'k-0', () => ({ enabled: ++calls > 0 }));
+  assert.equal(calls, 258, 'oldest entry was evicted and recomputed');
+});

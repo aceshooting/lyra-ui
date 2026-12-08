@@ -24,6 +24,7 @@ export interface ResolvedLyra3dStyle {
   readonly devicePixelRatio: number;
   readonly reducedMotion: boolean;
   readonly forcedColors: boolean;
+  readonly direction: 'ltr' | 'rtl';
 }
 
 /** Used for any field a component leaves out or supplies in an unusable form. */
@@ -41,6 +42,7 @@ export const DEFAULT_LYRA_3D_STYLE: Lyra3dStyle = Object.freeze({
   devicePixelRatio: 1,
   reducedMotion: false,
   forcedColors: false,
+  direction: 'ltr',
 });
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -140,5 +142,6 @@ export function resolveLyra3dStyle(style: unknown): ResolvedLyra3dStyle {
     devicePixelRatio: finite(own(style, 'devicePixelRatio'), defaults.devicePixelRatio, 0.25, 4),
     reducedMotion: own(style, 'reducedMotion') === true,
     forcedColors: own(style, 'forcedColors') === true,
+    direction: own(style, 'direction') === 'rtl' ? 'rtl' : 'ltr',
   });
 }

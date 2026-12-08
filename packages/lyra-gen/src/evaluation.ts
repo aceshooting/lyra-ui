@@ -1,4 +1,5 @@
 import { jsonEqual } from './json-admission.js';
+import { utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from './types.js';
 
 /** Exact provider identifiers are supplied by the host; this package maintains no model aliases. */
@@ -94,7 +95,7 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
     timings: { firstChunkMs, completedMs: performance.now() - started }, error
   });
   if (!model.id.trim() || !model.provider.trim() || !validBudget(budget) || budget.maxCalls < 1 || budget.maxCostUsdPerCall > budget.maxCostUsd
-    || new TextEncoder().encode(prompt).byteLength > budget.maxInputBytes) {
+    || utf8Bytes(prompt) > budget.maxInputBytes) {
     return finish('budget-exceeded', 'request-budget');
   }
   if (options.signal?.aborted) return finish('aborted', 'aborted');
@@ -106,6 +107,7 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
     rejectAbort = () => reject(new Error('aborted'));
     controller.signal.addEventListener('abort', rejectAbort, { once: true });
   });
+  void cancelled.catch(() => undefined);
   const timer = setTimeout(abort, budget.timeoutMs);
   let iterator: AsyncIterator<EvaluationChunk> | undefined;
   let chunks = 0;
@@ -122,7 +124,7 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
       const chunk = next.value;
       if (!chunk || typeof chunk.text !== 'string') return finish('provider-error', 'invalid-provider-chunk');
       if (firstChunkMs === null) firstChunkMs = performance.now() - started;
-      const bytes = new TextEncoder().encode(chunk.text).byteLength;
+      const bytes = utf8Bytes(chunk.text);
       if (outputBytes + bytes > budget.maxOutputBytes) return finish('budget-exceeded', 'output-bytes');
       if (chunk.usage) {
         if (typeof chunk.usage !== 'object' || Object.keys(chunk.usage).some(key => !['inputTokens', 'outputTokens', 'costUsd'].includes(key))) {

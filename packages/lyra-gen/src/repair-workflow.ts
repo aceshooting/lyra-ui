@@ -72,7 +72,7 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
     const baseline = admitted.value as unknown as LyraGenRepairBoundary;
     if (!baseline || !baseline.view || !['string', 'number'].includes(typeof baseline.generation) || (typeof baseline.generation === 'number' && !Number.isSafeInteger(baseline.generation))) return failure('repair.boundary', 'Repair needs an explicit host generation and current view.');
     if (baseline.state) {
-      const reconstructed = createSurfaceState(baseline.view, baseline.state.values);
+      const reconstructed = createSurfaceState(baseline.view, baseline.state.values, limits);
       if (baseline.state.surfaceId !== baseline.view.surfaceId || baseline.state.revision !== baseline.view.revision || !Array.isArray(baseline.state.dirty) || baseline.state.dirty.some(pointer => !Object.hasOwn(reconstructed.owners, pointer)) || !jsonEqual(reconstructed.owners, baseline.state.owners) || !jsonEqual(reconstructed.values, baseline.state.values)) return failure('state.unauthorized', 'Repair state must match the current binding ownership.');
     }
     const fingerprint = JSON.stringify(admitted.value);

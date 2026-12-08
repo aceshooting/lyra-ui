@@ -37,5 +37,17 @@ test('the size bound applies before parsing and a named member is unwrapped in p
   assert.deepEqual(wrapped.ok && wrapped.value, { board, note: 'x' });
   assert.equal(wrapped.diagnostics[0]!.path, '/board');
   assert.deepEqual(parseToolInput({ board }, { member: 'board' }), { ok: true, value: { board }, diagnostics: [] });
-  assert.equal(parseToolInput({ board: '{"__proto__":{"x":1}}' }, { member: 'board' }).ok, true);
+  const proto = parseToolInput({ board: '{"__proto__":{"x":1}}' }, { member: 'board' });
+  assert.equal(proto.ok, false);
+  assert.equal(proto.diagnostics[0]!.code, 'tool-input.invalid');
+  assert.equal(proto.diagnostics[0]!.path, '/board');
+  const duplicate = parseToolInput('{"a":1,"a":2}');
+  assert.equal(duplicate.ok, false);
+  assert.equal(duplicate.diagnostics[0]!.code, 'tool-input.invalid');
+  const duplicateTrailing = parseToolInput('{"a":1,"a":2}}');
+  assert.equal(duplicateTrailing.ok, false);
+  assert.equal(duplicateTrailing.diagnostics[0]!.code, 'tool-input.invalid');
+  const tooDeep = parseToolInput(`${'{"a":'.repeat(40)}1${'}'.repeat(40)}`);
+  assert.equal(tooDeep.ok, false);
+  assert.equal(tooDeep.diagnostics[0]!.code, 'tool-input.too-large');
 });

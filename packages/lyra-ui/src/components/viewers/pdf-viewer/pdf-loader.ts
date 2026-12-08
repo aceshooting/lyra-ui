@@ -1,22 +1,22 @@
 import { createOptionalPeerLoader, hasPeerMethods, isPeerObject } from '../../../internal/optional-peer-capabilities.js';
-import { isFetchableProtocolUrl } from '../../../internal/safe-url.js';
+import { isFetchableProtocolUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 
 const PDF_JS_WARNING_KEY = 'lyra-pdf-viewer-pdfjs-unavailable';
 const PDF_JS_WARNING = '<lr-pdf-viewer> could not load its optional pdfjs-dist peer.';
 const PDF_WORKER_SRC_MISSING = 'No "GlobalWorkerOptions.workerSrc" specified.';
 
 export class PdfWorkerConfigurationError extends Error {
-  constructor(cause: Error) {
+  constructor(cause: unknown) {
     super('PDF.js requires a configured worker.', { cause });
   }
 }
 
-/** PDF.js reports this as a plain Error and wraps it when fake worker setup fails. */
+/** PDF.js reports this as a plain Error (possibly from another realm) and wraps it when fake worker setup fails. */
 export function pdfWorkerConfigurationFailure(error: unknown): unknown {
-  return error instanceof Error && (
-    error.message === PDF_WORKER_SRC_MISSING
-    || error.message === `Setting up fake worker failed: "${PDF_WORKER_SRC_MISSING}".`
-  )
+  if (typeof error !== 'object' || error === null) return error;
+  const message = (error as { message?: unknown }).message;
+  return message === PDF_WORKER_SRC_MISSING
+    || message === `Setting up fake worker failed: "${PDF_WORKER_SRC_MISSING}".`
     ? new PdfWorkerConfigurationError(error)
     : error;
 }
@@ -90,10 +90,18 @@ type WorkerModuleResolver = (specifier: string) => string | null | undefined;
 const PDF_WORKER_MODULE_SPECIFIER = 'pdfjs-dist/build/pdf.worker.min.mjs';
 const ALLOWED_WORKER_PROTOCOLS = ['blob:', 'file:'];
 
+/** Owner-document URL context used to resolve and validate PDF.js worker URLs across realms. */
+export interface PdfWorkerUrlContext {
+  readonly baseURI?: string | null;
+  readonly documentLocation?: SafeUrlDocumentLocation | null;
+  readonly URL?: typeof URL;
+}
+
 /** `http:`/`https:`, the document's own custom-scheme origin (an app served from `app://host/`
  *  ships its worker chunk there), and the `blob:`/`file:` worker URLs bundlers and local builds emit. */
-function isAllowedWorkerUrl(url: URL): boolean {
-  return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol) || isFetchableProtocolUrl(url);
+function isAllowedWorkerUrl(url: URL, context?: PdfWorkerUrlContext): boolean {
+  return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol)
+    || isFetchableProtocolUrl(url, context?.documentLocation, context?.URL);
 }
 
 function defaultWorkerModuleResolver(specifier: string): string | null {
@@ -108,11 +116,15 @@ function defaultWorkerModuleResolver(specifier: string): string | null {
   }
 }
 
-function safeWorkerModuleUrl(value: string | null | undefined): string | null {
+function safeWorkerModuleUrl(
+  value: string | null | undefined,
+  context?: PdfWorkerUrlContext,
+): string | null {
   if (!value) return null;
   try {
-    const url = new URL(value);
-    return isAllowedWorkerUrl(url) ? url.href : null;
+    const UrlCtor = context?.URL ?? URL;
+    const url = new UrlCtor(value);
+    return isAllowedWorkerUrl(url, context) ? url.href : null;
   } catch {
     return null;
   }
@@ -124,11 +136,16 @@ function safeWorkerModuleUrl(value: string | null | undefined): string | null {
  *  through the same scheme allow-list. A bare package specifier still fails closed: it resolves
  *  against the document, which is a real (if wrong) URL rather than active content, and never
  *  reaches a `javascript:`/`data:` worker. */
-function safeAuthoredWorkerUrl(value: string | null | undefined): string | null {
+function safeAuthoredWorkerUrl(
+  value: string | null | undefined,
+  context?: PdfWorkerUrlContext,
+): string | null {
   if (!value) return null;
   try {
-    const url = new URL(value, typeof document === 'undefined' ? undefined : document.baseURI);
-    return isAllowedWorkerUrl(url) ? url.href : null;
+    const UrlCtor = context?.URL ?? URL;
+    const base = context?.baseURI ?? (typeof document === 'undefined' ? undefined : document.baseURI);
+    const url = new UrlCtor(value, base);
+    return isAllowedWorkerUrl(url, context) ? url.href : null;
   } catch {
     return null;
   }
@@ -149,10 +166,11 @@ function configurePdfJsWorker(
   pdfjsLib: PdfJsApi,
   authoredWorkerSrc: string | null | undefined,
   resolveWorkerModule: WorkerModuleResolver,
+  context?: PdfWorkerUrlContext,
 ): void {
   if (pdfjsLib.GlobalWorkerOptions.workerSrc) return;
-  const workerSrc = safeAuthoredWorkerUrl(authoredWorkerSrc)
-    ?? safeWorkerModuleUrl(resolveWorkerModule(PDF_WORKER_MODULE_SPECIFIER));
+  const workerSrc = safeAuthoredWorkerUrl(authoredWorkerSrc, context)
+    ?? safeWorkerModuleUrl(resolveWorkerModule(PDF_WORKER_MODULE_SPECIFIER), context);
   if (workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 }
 
@@ -160,9 +178,10 @@ export async function loadPdfJsDeps(
   importPdfjs?: () => Promise<unknown>,
   resolveWorkerModule: WorkerModuleResolver = defaultWorkerModuleResolver,
   workerSrc?: string | null,
+  context?: PdfWorkerUrlContext,
 ): Promise<PdfJsApi | null> {
   const pdfjsLib = await pdfjs.loadWith(importPdfjs);
-  if (pdfjsLib) configurePdfJsWorker(pdfjsLib, workerSrc, resolveWorkerModule);
+  if (pdfjsLib) configurePdfJsWorker(pdfjsLib, workerSrc, resolveWorkerModule, context);
   return pdfjsLib;
 }
 
@@ -177,9 +196,12 @@ export async function loadPdfJsDeps(
  * viewer loads first configures the worker for the whole page, and a later or newly-assigned
  * `workerSrc` only takes effect while the singleton is still unconfigured.
  */
-export async function loadPdfJs(workerSrc?: string | null): Promise<PdfJsApi | null> {
+export async function loadPdfJs(
+  workerSrc?: string | null,
+  context?: PdfWorkerUrlContext,
+): Promise<PdfJsApi | null> {
   const pdfjsLib = await pdfjs.get();
-  if (pdfjsLib) configurePdfJsWorker(pdfjsLib, workerSrc, defaultWorkerModuleResolver);
+  if (pdfjsLib) configurePdfJsWorker(pdfjsLib, workerSrc, defaultWorkerModuleResolver, context);
   return pdfjsLib;
 }
 

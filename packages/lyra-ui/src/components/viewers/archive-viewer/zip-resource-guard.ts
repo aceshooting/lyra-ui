@@ -30,6 +30,14 @@ export interface ZipEntryInfo {
   uncompressedBytes: number;
 }
 
+/** Pre-validated ZIP entry metadata used to avoid re-parsing central and local headers. */
+export interface VerifiedZipEntry extends ZipEntryInfo {
+  compression: number;
+  crc: number;
+  localOffset: number;
+  dataOffset: number;
+}
+
 export interface ZipEntryInspector {
   write(chunk: Uint8Array): void;
   close(): void;
@@ -45,6 +53,8 @@ export interface ZipArchiveGuardOptions {
   signal?: AbortSignal;
   /** Skip inflating entries without an inspector on follow-up passes after pass 1 verified the archive. */
   inspectOnlySelected?: boolean;
+  /** Pre-validated entry table that skips re-parsing central and local ZIP headers. */
+  verifiedEntries?: readonly VerifiedZipEntry[];
   createInspector?: (entry: ZipEntryInfo) => ZipEntryInspector | undefined;
 }
 
@@ -541,9 +551,27 @@ export async function assertZipArchiveWithinLimits(
   source: ArrayBuffer,
   options: ZipArchiveGuardOptions,
 ): Promise<void> {
-  const metadata = parseZipArchiveMetadata(source, options);
-  if (!metadata) return;
-  const { view, entries } = metadata;
+  let view: DataView;
+  let entries: readonly VerifiedZipEntry[];
+  if (options.verifiedEntries) {
+    throwIfAborted(options.signal);
+    if (options.verifiedEntries.length > options.maxEntries) {
+      throw new LyraResourceLimitError(`The ${options.description} archive contains too many entries.`);
+    }
+    let declaredBytes = 0;
+    for (const entry of options.verifiedEntries) {
+      declaredBytes += entry.uncompressedBytes;
+      if (declaredBytes > options.maxUncompressedBytes) {
+        throw new LyraResourceLimitError(`The expanded ${options.description} archive is too large.`);
+      }
+    }
+    view = new DataView(source);
+    entries = options.verifiedEntries;
+  } else {
+    const metadata = parseZipArchiveMetadata(source, options);
+    if (!metadata) return;
+    ({ view, entries } = metadata);
+  }
 
   let measuredBytes = 0;
   let storedSyncBytes = 0;

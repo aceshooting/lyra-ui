@@ -1,6 +1,7 @@
 import { expect, fixture, html, aTimeout } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { observeInheritedContext, recordInheritedLocaleRead } from './inherited-context-observer.js';
+import { THEME_ATTRIBUTES } from './theme-observation.js';
 import { invalidateLyraTheme, ThemeWatcher } from './theme-watcher.js';
 
 const activeDisconnects = new Set<() => void>();
@@ -1695,6 +1696,27 @@ describe('ThemeWatcher shared observation edges', () => {
     } finally {
       disconnect();
       shell.remove();
+    }
+  });
+
+  it('notifies watchers when an ancestor lang attribute changes without adding lang to THEME_ATTRIBUTES', async () => {
+    const { host, connect, disconnect } = await makeHost();
+    const wrapper = document.createElement('div');
+    host.replaceWith(wrapper);
+    wrapper.append(host);
+    let calls = 0;
+    new ThemeWatcher(host, () => calls++);
+    try {
+      expect(THEME_ATTRIBUTES).to.not.include('lang');
+      connect();
+      await aTimeout(0);
+      calls = 0;
+      wrapper.setAttribute('lang', 'ja');
+      await aTimeout(0);
+      expect(calls).to.equal(1);
+    } finally {
+      disconnect();
+      wrapper.remove();
     }
   });
 });

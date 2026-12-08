@@ -83,6 +83,7 @@ test('the generated maps resolve each code to its own asset and know no prototyp
   }
   for (const map of [FLAG_LOADERS, FLAG_URLS]) {
     assert.equal(Object.getPrototypeOf(map), null);
+    assert.equal(Object.isFrozen(map), true);
     for (const name of PROTOTYPE_NAMES) assert.equal(map[name], undefined, name);
   }
 });
@@ -105,6 +106,7 @@ test('pairs each detailed original and compact raster with its own loader', asyn
   for (const map of [FLAG_LOADERS_DETAILED, FLAG_LOADERS_COMPACT]) {
     assert.equal(map.fr, undefined, 'a code without a variant is absent, not aliased to the standard flag');
     assert.equal(Object.getPrototypeOf(map), null);
+    assert.equal(Object.isFrozen(map), true);
     for (const name of PROTOTYPE_NAMES) assert.equal(map[name], undefined, name);
   }
   assert.match(readFileSync(join(scratch.flags, 'generated-detailed.d.ts'), 'utf8'), /FLAG_LOADERS_DETAILED: Record<string, \(\) => Promise<string>>;\n$/u);

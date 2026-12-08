@@ -26,12 +26,18 @@ export const COMPANION_MANIFESTS = Object.freeze([
   Object.freeze({
     directory: 'lyra-gen',
     package: '@aceshooting/lyra-gen',
-    tags: Object.freeze(['lr-gen-view']),
+    tags: Object.freeze(['lr-gen-view', 'lr-gen-devtools']),
     family: 'agent-tools',
     status: 'experimental',
     since: '0.1.0',
     importPath: '@aceshooting/lyra-gen/gen-view.js',
     classImportPath: '@aceshooting/lyra-gen/gen-view.class.js',
+    tagImports: Object.freeze({
+      'lr-gen-devtools': Object.freeze({
+        importPath: '@aceshooting/lyra-gen/devtools.js',
+        classImportPath: '@aceshooting/lyra-gen/devtools.class.js',
+      }),
+    }),
   }),
 ]);
 

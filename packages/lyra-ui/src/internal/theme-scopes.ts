@@ -22,16 +22,18 @@ function setsLayerInput(element: Element): boolean {
  * Reads inline styles only and logs nothing, so it is safe in tests and strict-console runs.
  * Stylesheet-applied inputs are reported by the migration tool instead.
  */
-export function findUnscopedThemeInputs(root: Document | DocumentFragment | Element = document): Element[] {
+export function findUnscopedThemeInputs(root?: Document | DocumentFragment | Element): Element[] {
+  const scope = root ?? (typeof document === 'undefined' ? undefined : document);
+  if (!scope) return [];
   const found: Element[] = [];
-  const visit = (scope: Document | DocumentFragment | Element) => {
-    if (scope.nodeType === 1) check(scope as Element);
-    for (const element of scope.querySelectorAll('*')) check(element);
+  const visit = (current: Document | DocumentFragment | Element) => {
+    if (current.nodeType === 1) check(current as Element);
+    for (const element of current.querySelectorAll('*')) check(element);
   };
   const check = (element: Element) => {
     if (setsLayerInput(element) && !element.matches(THEME_SCOPE_LIST)) found.push(element);
     if (element.shadowRoot) visit(element.shadowRoot);
   };
-  visit(root);
+  visit(scope);
   return found;
 }

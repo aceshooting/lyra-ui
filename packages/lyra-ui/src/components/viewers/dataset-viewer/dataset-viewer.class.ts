@@ -373,15 +373,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     locale: () => this.effectiveLocale,
     localize: key => this.localize(TABLE_VIEWER_SOURCE_MESSAGE_KEYS[key]),
     repaint: () => super.requestUpdate(),
-    error: error => {
-      if (this.hasUpdated) this.tableController.announcements.announceAssertive(this.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad'));
-      this.emit('lr-render-error', { error });
-    },
+    error: error => this.emit('lr-render-error', { error }),
     emitSearch: detail => this.emit('lr-search-change', detail),
-    format: value => value == null ? ''
-      : typeof value === 'number' && Number.isFinite(value)
-        ? getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 20 }).format(value)
-        : String(value),
     label: (rows) => {
       const name = normalizeLabel(this.name);
       const count = getNumberFormat(this.effectiveLocale).format(rows);

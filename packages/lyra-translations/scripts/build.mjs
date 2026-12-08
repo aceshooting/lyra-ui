@@ -19,7 +19,8 @@ const defaultEnglishDefaults = join(packageDir, '..', 'lyra-ui', 'src', 'interna
 
 function catalogFiles(directory, prefix = '') {
   const files = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const entry of entries) {
     if (prefix === '' && entry.name === 'pseudo') continue;
     const relative = `${prefix}${entry.name}`;
     if (entry.isDirectory()) files.push(...catalogFiles(join(directory, entry.name), `${relative}/`));
@@ -28,11 +29,73 @@ function catalogFiles(directory, prefix = '') {
   return files;
 }
 
-// Only rewrite the compiler's flat catalog shape: string literals and plural records whose
-// categories are string literals. Any other expression retains its original module representation.
-const STRING_LITERAL = String.raw`"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'`;
+// Only rewrite the compiler's flat catalog shape: string literals (double-quoted, single-quoted,
+// or uninterpolated template literals) and plural records whose categories are string literals.
+// Any other expression retains its original module representation.
+const STRING_LITERAL = String.raw`"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|` + '`' + String.raw`(?:[^` + '`' + String.raw`\\$]|\\[\s\S]|\$(?!\{))*` + '`';
 const PLURAL_ENTRY = String.raw`(?:zero|one|two|few|many|other):(?:${STRING_LITERAL})`;
 const CATALOG_VALUE = String.raw`${STRING_LITERAL}|\{${PLURAL_ENTRY}(?:,${PLURAL_ENTRY})*\}`;
+const DELIMITERS = ['|', '~', '\u001f'];
+const SIMPLE_ESCAPES = Object.freeze({
+  __proto__: null,
+  b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v',
+  '\\': '\\', "'": "'", '"': '"', '`': '`', '$': '$',
+});
+
+/** Static ECMAScript string/uninterpolated-template literal parser returning undefined on invalid escapes. */
+export function parseStringLiteral(literal) {
+  const quote = literal[0];
+  let out = '';
+  for (let i = 1, end = literal.length - 1; i < end; i++) {
+    const ch = literal[i];
+    if (quote === '`' && ch === '\r') {
+      if (literal[i + 1] === '\n') i++;
+      out += '\n';
+      continue;
+    }
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    const next = literal[++i];
+    if (next === '\n' || next === '\u2028' || next === '\u2029') continue;
+    if (next === '\r') {
+      if (literal[i + 1] === '\n') i++;
+      continue;
+    }
+    if (next in SIMPLE_ESCAPES) {
+      out += SIMPLE_ESCAPES[next];
+    } else if (next === '0') {
+      if (literal[i + 1] >= '0' && literal[i + 1] <= '9') return undefined;
+      out += '\0';
+    } else if (next === 'x') {
+      const hex = literal.slice(i + 1, i + 3);
+      if (!/^[0-9a-fA-F]{2}$/u.test(hex)) return undefined;
+      out += String.fromCharCode(Number.parseInt(hex, 16));
+      i += 2;
+    } else if (next === 'u') {
+      if (literal[i + 1] === '{') {
+        const close = literal.indexOf('}', i + 2);
+        const hex = close > i + 2 ? literal.slice(i + 2, close) : '';
+        if (!/^[0-9a-fA-F]+$/u.test(hex)) return undefined;
+        const code = Number.parseInt(hex, 16);
+        if (code > 0x10ffff) return undefined;
+        out += String.fromCodePoint(code);
+        i = close;
+      } else {
+        const hex = literal.slice(i + 1, i + 5);
+        if (!/^[0-9a-fA-F]{4}$/u.test(hex)) return undefined;
+        out += String.fromCharCode(Number.parseInt(hex, 16));
+        i += 4;
+      }
+    } else if (next >= '1' && next <= '9') {
+      return undefined;
+    } else {
+      out += next;
+    }
+  }
+  return out;
+}
 
 function compactCatalog(source) {
   const header = /^(?:import"[^"]+";)?import\{(registerLyraLocale(?:Delta)?)\}from"@aceshooting\/lyra-ui\/localization\.js";const strings=\{/u.exec(source);
@@ -58,19 +121,36 @@ function compactCatalog(source) {
   }
   const suffixes = JSON.stringify(keys.map(key => key.slice(prefix.length)).join(' '));
   let values = '[' + literals.join(',') + ']';
-  try {
-    // Plural records keep their literal text and replace an empty placeholder by position.
-    const plurals = [];
-    const strings = literals.map((literal, index) => literal.startsWith('{') ? (plurals.push(index + ':' + literal), '') : JSON.parse(literal));
-    if (strings.every(text => typeof text === 'string' && !text.includes('|'))) {
-      values = JSON.stringify(strings.join('|')) + '.split("|")' +
-        (plurals.length ? '.map((p=>(v,i)=>p[i]??v)({' + plurals.join(',') + '}))' : '');
+  let pluralMap = '';
+  // Plural records keep their literal text and replace an empty placeholder by position.
+  const plurals = [];
+  const strings = [];
+  let allStrings = true;
+  for (let index = 0; index < literals.length; index++) {
+    const literal = literals[index];
+    if (literal.startsWith('{')) {
+      plurals.push(index + ':' + literal);
+      strings.push('');
+    } else {
+      const parsed = parseStringLiteral(literal);
+      if (parsed === undefined) {
+        allStrings = false;
+        break;
+      }
+      strings.push(parsed);
     }
-  } catch {
-    // JavaScript also permits single-quoted strings and escapes outside JSON's grammar.
   }
-  const expression = '((k,v)=>Object.fromEntries(k.map((x,i)=>[' +
-    (prefix ? JSON.stringify(prefix) + '+' : '') + 'x,v[i]])))(' + suffixes + '.split(" "),' + values + ')';
+  if (allStrings) {
+    const delimiter = DELIMITERS.find(candidate => strings.every(text => !text.includes(candidate)));
+    if (delimiter !== undefined) {
+      values = JSON.stringify(strings.join(delimiter)) + '.split(' + JSON.stringify(delimiter) + ')';
+      if (plurals.length) pluralMap = ',{' + plurals.join(',') + '}';
+    }
+  }
+  const keyExpr = (prefix ? JSON.stringify(prefix) + '+' : '') + 'k[i]';
+  const expression = pluralMap
+    ? '((k,v,p,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=p[i]??v[i];return o})(' + suffixes + '.split(" "),' + values + pluralMap + ')'
+    : '((k,v,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=v[i];return o})(' + suffixes + '.split(" "),' + values + ')';
   const start = header[0].length - 1;
   return Buffer.byteLength(expression) < Buffer.byteLength(source.slice(start, end))
     ? source.slice(0, start) + expression + source.slice(end) : source;

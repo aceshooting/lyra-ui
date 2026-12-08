@@ -1,31 +1,10 @@
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const positive = value => Number.isSafeInteger(value) && value > 0;
+import { exactArray, exactRecord, isFiniteNumber, isPositiveInteger } from './validation.mjs';
+
+const finite = isFiniteNumber;
+const positive = isPositiveInteger;
 const reject = () => { throw new TypeError('Scene completion data unavailable.'); };
-function record(value, names) {
-  if (!value || typeof value !== 'object') reject();
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) reject();
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== names.length || keys.some(key => !names.includes(key))) reject();
-  const result = {};
-  for (const name of names) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, name);
-    if (!descriptor || !Object.hasOwn(descriptor, 'value')) reject();
-    result[name] = descriptor.value;
-  }
-  return result;
-}
-function array(value, maximum, exact) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) reject();
-  const length = Object.getOwnPropertyDescriptor(value, 'length')?.value;
-  if (!Number.isSafeInteger(length) || length < 0 || length > maximum || exact !== undefined && length !== exact) reject();
-  if (Reflect.ownKeys(value).length !== length + 1) reject();
-  return Array.from({ length }, (_, index) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.hasOwn(descriptor, 'value')) reject();
-    return descriptor.value;
-  });
-}
+const record = (value, names) => exactRecord(value, names, reject);
+const array = (value, maximum, exact) => exactArray(value, reject, { limit: maximum, length: exact });
 function token(value) {
   record(value, []);
   if (!Object.isFrozen(value)) reject();

@@ -65,7 +65,9 @@
     "build": "node scripts/build.mjs",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
-    "test": "node scripts/smoke.mjs"
+    "lint": "node scripts/check-package.mjs",
+    "test": "node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs",
+    "test:coverage": "node scripts/coverage.mjs"
   },
   "devDependencies": {
     "@aceshooting/lyra-3d": "workspace:*",

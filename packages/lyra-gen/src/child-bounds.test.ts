@@ -45,10 +45,13 @@ test('bounds reach the prompt, the role reference and the JSON Schema', () => {
   assert.deepEqual([role['minChildren'], role['maxChildren']], [1, 3]);
   assert.deepEqual(role['childLimits'], { metrics: { max: 1 }, panel: { max: 2, min: 1 } });
   const definitions = exportCatalogJsonSchema(catalog, { inline: true })['$defs'] as Record<string, JsonObject>;
-  const children = (definitions['board']!['properties'] as JsonObject)['children'] as JsonObject;
+  const boardRules = (definitions['board']!['allOf'] as JsonObject[])[0]!;
+  assert.deepEqual(boardRules['if'], { not: { required: ['repeat'] } });
+  const children = ((boardRules['then'] as JsonObject)['properties'] as JsonObject)['children'] as JsonObject;
   assert.equal(children['minItems'], 1);
   assert.equal(children['maxItems'], 3);
   assert.deepEqual(children['allOf'], [{ contains: { $ref: '#/$defs/panel' }, minContains: 1, maxContains: 2 }, { contains: { $ref: '#/$defs/metrics' }, minContains: 0, maxContains: 1 }]);
+  assert.deepEqual(boardRules['else'], { required: ['children'], properties: { children: { minItems: 1, maxItems: 1 } } });
   assert.equal(((definitions['stat']!['properties'] as JsonObject)['children'] as JsonObject)['maxItems'], 0);
 });
 

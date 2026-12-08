@@ -1,5 +1,5 @@
 import { snapshotJson } from './schema.js';
-import { jsonEqual } from './json-admission.js';
+import { jsonEqual, pointerSegment } from './json-admission.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { hintedPurpose } from './field-hints.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy, LyraGenUrlSink } from './types.js';
@@ -9,7 +9,6 @@ const navigationProperty = /^(?:href|xlinkHref|action|formAction|ping)$/iu;
 const urlProperty = /(?:url|uri|src|href)$|^(?:poster|srcset|imageSrcset)$/iu;
 const unsafeUrlCharacters = /[\u0000-\u0020\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\\]/u;
 const diagnostic = (code: string, path: string, message: string): LyraGenDiagnostic => ({ code, path, message, severity: 'error' });
-const segment = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
 
 function canonicalHttps(value: unknown): URL | undefined {
   if (typeof value !== 'string' || !value.startsWith('https://') || unsafeUrlCharacters.test(value)) return undefined;
@@ -73,7 +72,7 @@ export function assertComponentContentPolicy(component: LyraGenComponent): void 
     if (hasNestedUrlSchema(schema)) throw new TypeError('Nested URL properties are outside the supported sink profile.');
   }
   for (const [key, sink] of Object.entries(component.urlSinks ?? {})) {
-    const schema = component.properties[key];
+    const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
     // A reviewed-URL sink may be supplied only by the trusted adapter, so it has no generated property.
     const hostOnly = !schema && sink.urls !== undefined && component.hostProperties?.includes(key) === true;
     if ((!hostOnly && (!schema || !('type' in schema) || schema.type !== 'string')) || sink.kind !== 'media' || !validSink(sink) || /srcset/iu.test(key)) throw new TypeError(`Invalid media sink policy: ${key}`);
@@ -87,7 +86,7 @@ export function validateContentProperties(props: Readonly<Record<string, unknown
   const hint = hintedPurpose(props);
   if (hint && component.fieldPurpose !== hint) issues.push(diagnostic('content.field', '/props', 'Sensitive control hints require the matching declared field purpose.'));
   for (const [key, value] of Object.entries(props)) {
-    const path = `/props/${segment(key)}`;
+    const path = `/props/${pointerSegment(key)}`;
     const sink = Object.hasOwn(component.urlSinks ?? {}, key) ? component.urlSinks![key] : undefined;
     const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
     if (schema && (hasNestedUrlSchema(schema) || mapCarriesUrlKey(schema, value))) issues.push(diagnostic('content.url-profile', path, 'Nested URL properties are outside the supported sink profile.'));
@@ -127,7 +126,7 @@ function concretePurpose(node: LyraGenNode, component: LyraGenComponent): LyraGe
 
 /** Model text cannot grant collection authority or change the reviewed presentation of a field. */
 export function validateFieldPurpose(node: LyraGenNode, surfaceId: string, catalog: LyraGenCatalog): readonly LyraGenDiagnostic[] {
-  const component = catalog.components[node.type];
+  const component = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
   if (!component) return [];
   const purpose = concretePurpose(node, component);
   if (!purpose) return [];

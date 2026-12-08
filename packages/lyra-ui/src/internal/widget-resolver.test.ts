@@ -1,5 +1,9 @@
 import { expect } from '@open-wc/testing';
-import { readWidgetPointer } from './widget-resolver.js';
+import {
+  readWidgetPointer,
+  WIDGET_MAX_POINTER_LENGTH,
+  WIDGET_MAX_POINTER_SEGMENTS,
+} from './widget-resolver.js';
 import { createWidgetDocument, resolveTree, WIDGET_MAX_STRING_LENGTH, type LyraWidgetNode, type ResolveContext } from './widget-document.js';
 import { createWidgetTypeRegistry } from './widget-type-registry.js';
 
@@ -69,8 +73,57 @@ describe('widget document prop boundaries', () => {
     expect(() => resolveTree({ type: 'text', props: { value: { $bind: '' } } }, context('state'))).to.throw(TypeError);
   });
 
-  it('never resolves a pointer longer than the string ceiling', () => {
+  it('never resolves a pointer longer than the string ceiling or deeper than the segment ceiling', () => {
     const key = 'k'.repeat(WIDGET_MAX_STRING_LENGTH);
     expect(readWidgetPointer({ [key]: 1 }, `/${key}`)).to.equal(undefined);
+
+    let deep: Record<string, unknown> = { leaf: 'ok' };
+    for (let index = 0; index < WIDGET_MAX_POINTER_SEGMENTS - 1; index++) deep = { a: deep };
+    const atLimit = `${'/a'.repeat(WIDGET_MAX_POINTER_SEGMENTS - 1)}/leaf`;
+    expect(readWidgetPointer(deep, atLimit)).to.equal('ok');
+
+    const tooDeep = { a: deep };
+    const overLimit = `${'/a'.repeat(WIDGET_MAX_POINTER_SEGMENTS)}/leaf`;
+    expect(readWidgetPointer(tooDeep, overLimit)).to.equal(undefined);
+  });
+
+  it('rejects over-length $bind pointers in both createWidgetDocument() and resolveTree()', () => {
+    const overPath = `/${'x'.repeat(WIDGET_MAX_POINTER_LENGTH)}`;
+    const node: LyraWidgetNode = { type: 'text', id: 't1', props: { value: { $bind: overPath, fallback: 'safe' } } };
+    expect(() => createWidgetDocument(node)).to.throw(TypeError);
+    expect(resolveTree(node, context())).to.equal(null);
+  });
+});
+
+describe('createWidgetTypeRegistry getter stability', () => {
+  it('reads each widget type definition property once so flipping getters cannot bypass validation', () => {
+    let tagReads = 0;
+    let actionReads = 0;
+    let slotsReads = 0;
+    let interactionReads = 0;
+    const definition = {
+      get tag() {
+        return ++tagReads === 1 ? 'lr-demo-control' : 'script';
+      },
+      get interaction() {
+        return (++interactionReads === 1 ? 'control' : 'none') as 'control' | 'none';
+      },
+      get action() {
+        return ++actionReads === 1 ? { event: 'lr-action' } : { event: 'click' };
+      },
+      get slots() {
+        return ++slotsReads === 1 ? ['header'] : [''];
+      },
+    };
+    const registry = createWidgetTypeRegistry([['demo', definition]]);
+    const stored = registry.get('demo')!;
+    expect(tagReads).to.equal(1);
+    expect(actionReads).to.equal(1);
+    expect(slotsReads).to.equal(1);
+    expect(interactionReads).to.equal(1);
+    expect(stored.tag).to.equal('lr-demo-control');
+    expect(stored.interaction).to.equal('control');
+    expect(stored.action?.event).to.equal('lr-action');
+    expect(stored.slots).to.deep.equal(['header']);
   });
 });

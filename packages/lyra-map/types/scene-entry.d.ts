@@ -82,6 +82,8 @@ export interface SceneBridge {
   invalidateStyle(): void;
   requestFrame(): void;
   setVisible(visible: boolean): void;
+  /** Forwards hovered/focused item identifiers to the current instance and replays across remounts. */
+  setInteraction(state: { readonly hoveredId?: string; readonly focusedId?: string }): void;
   /** Idempotent; call before removing the native map. */
   dispose(): void;
 }
@@ -196,7 +198,7 @@ export interface SceneLayerHost {
   /** Aborting disposes the layer. */
   readonly signal: AbortSignal;
   readonly onState?: (state: SceneLayerState, code?: SceneLayerCode) => void;
-  /** Read once per frame; defaults to false. */
+  /** Read once per frame; falls back to `(prefers-reduced-motion: reduce)` when omitted. */
   readonly reducedMotion?: () => boolean;
 }
 /** The native map operations borrowed by a custom scene layer. */
@@ -214,6 +216,8 @@ export interface SceneLayer {
   styleReady(): void;
   requestFrame(): void;
   setVisible(visible: boolean): void;
+  /** Forwards hovered/focused item identifiers to the current instance and replays across remounts. */
+  setInteraction(state: { readonly hoveredId?: string; readonly focusedId?: string }): void;
   /** Asks the current instance; a newer view, epoch or removal resolves null. */
   pick(point: readonly [x: number, y: number]): Promise<MapLayerPick | null>;
   items(): readonly MapLayerItem[];

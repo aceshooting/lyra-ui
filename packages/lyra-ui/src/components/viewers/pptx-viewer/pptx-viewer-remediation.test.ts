@@ -89,6 +89,42 @@ describe('lr-pptx-viewer loading remediation', () => {
     expect(el.shadowRoot!.querySelector('[part="spinner"]') === null).to.equal(true);
   });
 
+  it('does not let a stale open clear the busy opening state of a replacement deck', async () => {
+    let finishSecondOpen!: (value: unknown) => void;
+    let openCalls = 0;
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    el.loadRenderer = async () => moduleFor(() => {
+      openCalls++;
+      return new Promise(resolve => { finishSecondOpen = resolve; });
+    });
+    const original = el.updateComplete;
+    let releaseFirstUpdate!: () => void;
+    let intercept = true;
+    Object.defineProperty(el, 'updateComplete', {
+      configurable: true,
+      get() {
+        if (!intercept) return original;
+        intercept = false;
+        return new Promise<boolean>((resolve) => {
+          releaseFirstUpdate = () => resolve(true);
+        });
+      },
+    });
+    el.src = '/first.pptx';
+    await waitUntil(() => releaseFirstUpdate !== undefined);
+    el.src = '/second.pptx';
+    await waitUntil(() => openCalls === 1);
+    releaseFirstUpdate();
+    await Promise.resolve();
+    await original;
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-busy')).to.equal('true');
+    expect(el.shadowRoot!.querySelector('[part="spinner"]') !== null).to.equal(true);
+    const done = oneEvent(el, 'lr-load');
+    finishSecondOpen(fakeViewer());
+    await done;
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-busy')).to.equal('false');
+  });
+
   it('reports a malformed renderer instance without throwing on its missing destroy()', async () => {
     const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
     el.loadRenderer = async () => moduleFor(async () => ({ slideCount: 1 }));
@@ -141,6 +177,28 @@ describe('lr-pptx-viewer navigation remediation', () => {
     expect(await el.search('needle')).to.equal(1);
     await el.updateComplete;
     expect(el.page).to.equal(3);
+  });
+
+  it('resolves 0 when a search is superseded before or during active-match focus', async () => {
+    let finishFocus!: () => void;
+    const viewer = fakeViewer(3, [match(2)]);
+    viewer.goToSlide = () => new Promise<void>((resolve) => { finishFocus = resolve; });
+    const el = await loaded(viewer);
+    const pending = el.search('needle');
+    await waitUntil(() => finishFocus !== undefined);
+    // Replace with a multi-match search so a live-array read would return 2 instead of 0.
+    viewer.searchText = () => [match(0), match(1)];
+    viewer.goToSlide = async () => {};
+    expect(await el.search('newer')).to.equal(2);
+    finishFocus();
+    expect(await pending).to.equal(0);
+
+    // A re-entrant clear inside searchText() supersedes the search before publishing.
+    viewer.searchText = () => {
+      el.clearSearch();
+      return [match(0)];
+    };
+    expect(await el.search('reentrant')).to.equal(0);
   });
 
   it('reports a throwing highlight clear as a search error instead of rejecting', async () => {

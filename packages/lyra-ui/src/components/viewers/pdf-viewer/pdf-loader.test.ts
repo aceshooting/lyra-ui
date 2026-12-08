@@ -1,6 +1,12 @@
 import { assertOptionalPeerSilent } from '../../../../test/contracts/optional-peer-loader.js';
 import { expect } from '@open-wc/testing';
-import { clearPdfJsCache, loadPdfJs, loadPdfJsDeps } from './pdf-loader.js';
+import {
+  clearPdfJsCache,
+  loadPdfJs,
+  loadPdfJsDeps,
+  PdfWorkerConfigurationError,
+  pdfWorkerConfigurationFailure,
+} from './pdf-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
 // Tests below deliberately make the optional peer unavailable or malformed; the loader's one-time diagnostic is expected.
@@ -175,5 +181,29 @@ describe('loadPdfJsDeps()', () => {
     const first = await loadPdfJs();
     const second = await loadPdfJs();
     expect(second).to.equal(first);
+  });
+
+  it('recognizes cross-realm worker configuration errors and resolves worker URLs against owner context', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const childWin = frame.contentWindow as Window & typeof globalThis;
+      const missingWorker = new childWin.Error('No "GlobalWorkerOptions.workerSrc" specified.');
+      const wrapped = pdfWorkerConfigurationFailure(missingWorker);
+      expect(wrapped).to.be.instanceOf(PdfWorkerConfigurationError);
+      expect((wrapped as PdfWorkerConfigurationError).cause).to.equal(missingWorker);
+      expect(pdfWorkerConfigurationFailure('plain string')).to.equal('plain string');
+      expect(pdfWorkerConfigurationFailure(null)).to.equal(null);
+
+      const fake = fakePdfJsModule();
+      await loadPdfJsDeps(() => Promise.resolve(fake), () => null, 'pdf.worker.mjs', {
+        baseURI: 'app://host/sub/index.html',
+        documentLocation: { protocol: 'app:', host: 'host', origin: 'app://host' },
+        URL: childWin.URL,
+      });
+      expect(fake.GlobalWorkerOptions.workerSrc).to.equal('app://host/sub/pdf.worker.mjs');
+    } finally {
+      frame.remove();
+    }
   });
 });

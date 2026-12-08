@@ -99,3 +99,12 @@ test('particles advance source to target and motion preferences suppress both ge
   assert.deepEqual(graphItemColor(style, state, 0, style.palette[0]), graphItemColor(style, emptyState(), 0, style.foreground));
   decorations.dispose();
 });
+
+test('graph labels honor RTL style direction', () => {
+  const { decorations, viewport, frame, context, calls } = fixture({ labels: ['Alpha', 'Beta'], edgeLabels: ['Edge'], withEdgeLabels: true, nodeLabels: 'always' });
+  viewport.style = resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, direction: 'rtl' });
+  decorations.update(frame);
+  assert.equal(context.direction, 'rtl');
+  assert.equal(calls.length, 3);
+  decorations.dispose();
+});

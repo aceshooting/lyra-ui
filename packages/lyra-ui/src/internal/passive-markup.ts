@@ -1,4 +1,7 @@
 import type { HtmlSanitizer } from './optional-peer-capabilities.js';
+import { isSvgElement } from './dom-guards.js';
+import { CSS_IMAGE_FUNCTION } from './safe-css.js';
+import { LyraResourceLimitError } from './resource-loader.js';
 
 /** Embedded-markup contexts with different namespace and transclusion constraints. */
 export type PassiveMarkupProfile = 'passive-document' | 'transclusion' | 'passive-svg';
@@ -105,27 +108,124 @@ const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/=\
 const MAX_USE_CLONES = 100_000;
 /** Nested `<use>` reference depth before the SVG is refused, far below any engine's stack. */
 const MAX_USE_DEPTH = 256;
+/** Maximum total SVG elements admitted by the `passive-svg` profile before the SVG is refused. @internal */
+export const MAX_PASSIVE_SVG_ELEMENTS = 100_000;
+/** Maximum DOM nesting depth admitted by the `passive-svg` profile before the SVG is refused. @internal */
+export const MAX_PASSIVE_SVG_DEPTH = 256;
 
-/** Elements cloned by the `<use>` references within `scope` (itself included); Infinity for a
- *  reference cycle, a chain deeper than the depth ceiling, or past the clone ceiling. */
-function useClones(root: DocumentFragment, scope: Element | DocumentFragment, memo: Map<Element, number>, depth = 0): number {
-  if (depth > MAX_USE_DEPTH) return Infinity;
-  let uses: Element[] = [...scope.querySelectorAll('use')];
-  // Definitions render only when referenced, and a reference is counted through its target below,
-  // so a `<use>` merely sitting in the document's own `<defs>`/`<symbol>` adds nothing by itself.
-  if (scope === root) uses = uses.filter((use) => use.closest('defs, symbol') === null);
-  if ('localName' in scope && scope.localName === 'use') uses.push(scope);
-  let total = 0;
-  for (const use of uses) {
-    const target = root.getElementById((use.getAttribute('href') ?? use.getAttribute('xlink:href') ?? '').trim().slice(1));
-    if (!target) continue;
-    let clones = memo.get(target);
-    if (clones === undefined) {
-      memo.set(target, Infinity);
-      clones = 1 + target.querySelectorAll('*').length + useClones(root, target, memo, depth + 1);
-      memo.set(target, clones);
+/** Enforces bounded total SVG element count and DOM nesting depth iteratively before cleanup work. */
+function enforceSvgStructureLimits(root: DocumentFragment): void {
+  let count = 0;
+  const stack: Array<{ node: Element; depth: number }> = [];
+  for (let child = root.firstElementChild; child; child = child.nextElementSibling) {
+    stack.push({ node: child, depth: 1 });
+  }
+  while (stack.length > 0) {
+    const { node, depth } = stack.pop()!;
+    if (depth > MAX_PASSIVE_SVG_DEPTH) {
+      throw new LyraResourceLimitError('The SVG is nested too deeply.');
     }
-    total += clones;
+    if (++count > MAX_PASSIVE_SVG_ELEMENTS) {
+      throw new LyraResourceLimitError('The SVG contains too many elements.');
+    }
+    for (let child = node.firstElementChild; child; child = child.nextElementSibling) {
+      stack.push({ node: child, depth: depth + 1 });
+    }
+  }
+}
+
+/** Elements cloned by rendered `<use>` references within `root` (computed iteratively in O(N));
+ *  returns `Infinity` for a reference cycle, a chain deeper than `MAX_USE_DEPTH`, or past `MAX_USE_CLONES`. */
+function useClones(root: DocumentFragment): number {
+  const byId = new Map<string, Element>();
+  const renderedUses: Element[] = [];
+  const walkStack: Array<{ node: Element; inDefs: boolean }> = [];
+  for (let child = root.lastElementChild; child; child = child.previousElementSibling) {
+    walkStack.push({ node: child, inDefs: false });
+  }
+  while (walkStack.length > 0) {
+    const { node, inDefs } = walkStack.pop()!;
+    const id = node.getAttribute('id');
+    if (id && !byId.has(id)) byId.set(id, node);
+    const localName = node.localName.toLowerCase();
+    // Definitions render only when referenced, so a `<use>` inside `<defs>`/`<symbol>` counts only when reached.
+    if (!inDefs && localName === 'use') renderedUses.push(node);
+    const childInDefs = inDefs || localName === 'defs' || localName === 'symbol';
+    for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
+      walkStack.push({ node: child, inDefs: childInDefs });
+    }
+  }
+  if (renderedUses.length === 0) return 0;
+
+  const refTarget = (use: Element): Element | undefined => {
+    const raw = (use.getAttribute('href') ?? use.getAttribute('xlink:href') ?? '').trim();
+    return raw.startsWith('#') ? byId.get(raw.slice(1)) : undefined;
+  };
+
+  const metrics = new Map<Element, { readonly size: number; readonly useHeight: number }>();
+  const visiting = new Set<Element>();
+
+  const measureTarget = (target: Element): { readonly size: number; readonly useHeight: number } | null => {
+    const cached = metrics.get(target);
+    if (cached) return cached;
+    const frames: Array<{ node: Element; useDepth: number; entered: boolean }> = [
+      { node: target, useDepth: 1, entered: false },
+    ];
+    while (frames.length > 0) {
+      const frame = frames.pop()!;
+      const { node, useDepth } = frame;
+      if (!frame.entered) {
+        if (metrics.has(node)) continue;
+        visiting.add(node);
+        frames.push({ node, useDepth, entered: true });
+        for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
+          if (!metrics.has(child)) frames.push({ node: child, useDepth, entered: false });
+        }
+        if (node.localName.toLowerCase() === 'use') {
+          const ref = refTarget(node);
+          if (ref) {
+            if (visiting.has(ref) || useDepth + 1 > MAX_USE_DEPTH) return null;
+            const refMetrics = metrics.get(ref);
+            if (refMetrics) {
+              if (useDepth + 1 + refMetrics.useHeight > MAX_USE_DEPTH) return null;
+            } else {
+              frames.push({ node: ref, useDepth: useDepth + 1, entered: false });
+            }
+          }
+        }
+        continue;
+      }
+      visiting.delete(node);
+      let size = 1;
+      let useHeight = 0;
+      for (let child = node.firstElementChild; child; child = child.nextElementSibling) {
+        const childMetrics = metrics.get(child)!;
+        size += childMetrics.size;
+        if (size > MAX_USE_CLONES) return null;
+        if (childMetrics.useHeight > useHeight) useHeight = childMetrics.useHeight;
+      }
+      if (node.localName.toLowerCase() === 'use') {
+        const ref = refTarget(node);
+        if (ref) {
+          const refMetrics = metrics.get(ref)!;
+          size += refMetrics.size;
+          if (size > MAX_USE_CLONES) return null;
+          const refHeight = refMetrics.useHeight + 1;
+          if (refHeight > useHeight) useHeight = refHeight;
+        }
+      }
+      metrics.set(node, { size, useHeight });
+    }
+    return metrics.get(target)!;
+  };
+
+  let total = 0;
+  for (const use of renderedUses) {
+    const target = refTarget(use);
+    if (!target) continue;
+    const targetMetrics = measureTarget(target);
+    if (!targetMetrics) return Infinity;
+    total += targetMetrics.size;
     if (total > MAX_USE_CLONES) return Infinity;
   }
   return total;
@@ -178,6 +278,7 @@ export function sanitizePassiveMarkupFragment(
   ));
   const template = ownerDocument.createElement('template');
   template.innerHTML = purified;
+  if (profile === 'passive-svg') enforceSvgStructureLimits(template.content);
 
   for (const element of elementsIncludingTemplateContents(template.content)) {
     const localName = element.localName.toLowerCase();
@@ -259,7 +360,7 @@ export function sanitizePassiveMarkupFragment(
   }
 
   // Nested `<use>` fan-out multiplies rendering work exponentially in every engine.
-  if (profile === 'passive-svg' && useClones(template.content, template.content, new Map()) > MAX_USE_CLONES) {
+  if (profile === 'passive-svg' && useClones(template.content) > MAX_USE_CLONES) {
     throw new LyraResourceLimitError('The SVG expands too many <use> references.');
   }
   return template.content;
@@ -276,6 +377,3 @@ export function sanitizePassiveMarkup(
   template.content.append(sanitizePassiveMarkupFragment(sanitizer, raw, ownerDocument, profile));
   return template.innerHTML;
 }
-import { isSvgElement } from './dom-guards.js';
-import { CSS_IMAGE_FUNCTION } from './safe-css.js';
-import { LyraResourceLimitError } from './resource-loader.js';

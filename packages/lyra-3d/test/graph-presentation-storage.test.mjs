@@ -7,7 +7,7 @@ import { createGraphEngine } from '../dist/graph/engine.js';
 import { installFakeBrowser } from './fake-browser.mjs';
 import { triangleMesh } from './graph-node-mesh-fixtures.mjs';
 
-const scene = () => ({ nodeCount: 2, positions: new Float32Array([-40, 0, 0, 40, 0, 0]), source: new Uint32Array([0]), target: new Uint32Array([1]), spatialAppearance: {} });
+const scene = () => ({ nodeCount: 2, positions: new Float32Array([-40, 0, 0, 40, 0, 0]), pinned: new Uint8Array(2), source: new Uint32Array([0]), target: new Uint32Array([1]), spatialAppearance: {} });
 const host = () => ({ hover() {}, pick() {}, camera() {}, lost() {} });
 
 test('node and edge inventories include all retained private typed backing', () => {

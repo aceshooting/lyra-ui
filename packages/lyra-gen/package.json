@@ -186,6 +186,10 @@
       "types": "./dist/devtools.d.ts",
       "default": "./dist/devtools.js"
     },
+    "./devtools.class.js": {
+      "types": "./dist/devtools.class.d.ts",
+      "default": "./dist/devtools.class.js"
+    },
     "./adapters/json-patch.js": {
       "types": "./dist/adapters/json-patch.d.ts",
       "default": "./dist/adapters/json-patch.js"

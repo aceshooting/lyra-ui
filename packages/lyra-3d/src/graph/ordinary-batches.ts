@@ -106,10 +106,21 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   data = undefined as never;
   const color = new Color(), matrix = new Matrix4(), point = new Vector3(), scale = new Vector3();
   const rotation = new Quaternion(), direction = new Vector3(), up = new Vector3(0, 1, 0), bound = new Sphere();
-  let lastTransforms = '', lastStyle: ResolvedLyra3dStyle | undefined;
-  const key = (view: GraphOrdinaryView, revision: number) => {
+  let lastRevision = -1, lastWidth = -1, lastHeight = -1;
+  let lastYaw = Number.NaN, lastPitch = Number.NaN, lastDistance = Number.NaN;
+  let lastTargetX = Number.NaN, lastTargetY = Number.NaN, lastTargetZ = Number.NaN;
+  let lastStyle: ResolvedLyra3dStyle | undefined;
+  const viewMatches = (view: GraphOrdinaryView, revision: number) => {
     const orbit = view.orbit;
-    return [revision, view.width, view.height, orbit.yaw, orbit.pitch, orbit.distance, orbit.target.x, orbit.target.y, orbit.target.z].join('|');
+    return lastRevision === revision && lastWidth === view.width && lastHeight === view.height &&
+      lastYaw === orbit.yaw && lastPitch === orbit.pitch && lastDistance === orbit.distance &&
+      lastTargetX === orbit.target.x && lastTargetY === orbit.target.y && lastTargetZ === orbit.target.z;
+  };
+  const rememberView = (view: GraphOrdinaryView, revision: number) => {
+    const orbit = view.orbit;
+    lastRevision = revision; lastWidth = view.width; lastHeight = view.height;
+    lastYaw = orbit.yaw; lastPitch = orbit.pitch; lastDistance = orbit.distance;
+    lastTargetX = orbit.target.x; lastTargetY = orbit.target.y; lastTargetZ = orbit.target.z;
   };
   const writeRow = (kind: number, row: number, view: OrdinaryProjection, positions: Float32Array) => {
     const data = columns!, index = kind === 0 ? row : data.source[row]!;
@@ -148,13 +159,12 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   };
   return {
     writeRow, paintRow, pickRow, boundRow,
-    seed(view: GraphOrdinaryView, revision: number) { lastTransforms = key(view, revision); lastStyle = view.style; },
-    quiesce() { columns = undefined; lastTransforms = ''; lastStyle = undefined; },
+    seed(view: GraphOrdinaryView, revision: number) { rememberView(view, revision); lastStyle = view.style; },
+    quiesce() { columns = undefined; lastRevision = -1; lastStyle = undefined; },
     updateTransforms(view: OrdinaryProjection, positions: Float32Array, revision: number) {
       if (!columns || resources?.disposed) return;
-      const currentKey = key(view, revision);
-      if (lastTransforms === currentKey && lastStyle === view.style) return;
-      lastTransforms = currentKey; lastStyle = view.style;
+      if (viewMatches(view, revision) && lastStyle === view.style) return;
+      rememberView(view, revision); lastStyle = view.style;
       const flags: SubmittedFlag[] = ['nodeSubmitted', 'nodePickSubmitted', 'edgeSubmitted', 'edgePickSubmitted'];
       for (let kind = 0; kind < 2; kind++) {
         const mesh = meshes[kind * 2]!, pick = meshes[kind * 2 + 1]!;

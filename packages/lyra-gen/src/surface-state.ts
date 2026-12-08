@@ -1,4 +1,5 @@
 import { failure } from './json-bytes.js';
+import { checkJsonBounds, resolveLimitValues } from './json-admission.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult } from './types.js';
@@ -52,8 +53,8 @@ export function setSurfaceStateWithLimits(
   if (!admitted.ok) return admitted;
   try {
     const values = writePointers(state.values, [[pointer, admitted.value]]);
-    const checked = snapshotJson(values, limits);
-    if (!checked.ok) return checked;
+    const exceeded = checkJsonBounds(values, resolveLimitValues(limits));
+    if (exceeded) return { ok: false, diagnostics: [exceeded] };
     return { ok: true, value: Object.freeze({ ...state, values, dirty: freezeDirtyPaths([...state.dirty, pointer]) }), diagnostics: [] };
   } catch { return failure('state.pointer', 'State path cannot be materialized.'); }
 }

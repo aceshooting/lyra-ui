@@ -231,3 +231,40 @@ test('glTF point vertex alpha and transparency remain on standard point material
   assert.equal(points.length, 1); assert.equal(points[0].geometry.getAttribute('color').getW(0), 0);
   assert.equal(points[0].material.transparent, true); assert.equal(h.viewport.world.children.some((child) => child.geometry?.getAttribute('pointColor')), false); h.engine.dispose();
 });
+
+test('model mount applies pre-mount resize, clears failed pre-mounted installs and cleans up lights/viewport on mount throw', async () => {
+  const h = harness(true);
+  h.engine.resize(900, 500);
+  h.engine.setData(input(), 0);
+  const parsed = await model();
+  h.pending[0].resolve(parsed);
+  await wait();
+  // Make install() throw during mount by poisoning viewport.world.add once.
+  const originalAdd = h.viewport.world.add.bind(h.viewport.world);
+  let failAdd = true;
+  h.viewport.world.add = (...objects) => {
+    if (failAdd) { failAdd = false; throw new Error('world add failed'); }
+    return originalAdd(...objects);
+  };
+  await assert.rejects(() => h.engine.mount({}, h.host), /world add failed/);
+  assert.equal(h.viewport.width, 900);
+  assert.equal(h.viewport.height, 500);
+  assert.equal(h.viewport.disposed, true);
+  assert.equal(h.viewport.scene.children.some((child) => child.isLight), false, 'lights are detached when mount fails');
+  assert.equal(h.engine.positionOf(0), null, 'failed pre-mounted install clears current model');
+  h.engine.dispose();
+});
+
+test('model resize forwards to viewport once when rendering a point cloud', async () => {
+  const h = harness();
+  let resizeCalls = 0;
+  const originalResize = h.viewport.resize.bind(h.viewport);
+  h.viewport.resize = (w, hh) => { resizeCalls += 1; return originalResize(w, hh); };
+  await h.engine.mount({}, h.host);
+  h.engine.setData({ format: 'xyz', bytes: utf8('0 0 0\n1 1 1\n') }, 0);
+  await h.whenLoaded();
+  resizeCalls = 0;
+  h.engine.resize(500, 400);
+  assert.equal(resizeCalls, 1);
+  h.engine.dispose();
+});

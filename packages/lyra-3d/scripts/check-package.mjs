@@ -28,7 +28,20 @@ assert.equal(manifest.packageManager, JSON.parse(readFileSync(path.join(repoRoot
 assert.deepEqual(manifest.publishConfig, { access: 'public' });
 assert.equal(manifest.repository.directory, 'packages/lyra-3d');
 assert.deepEqual(manifest.sideEffects, ['./dist/**/*.worker.js']);
-assert.deepEqual(manifest.files, ['dist', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
+assert.deepEqual(manifest.files, [
+  'dist/core',
+  'dist/graph',
+  'dist/graph-layout',
+  'dist/model',
+  '!dist/model/model-asset.*',
+  'dist/panorama',
+  'dist/points',
+  'dist/xr',
+  'README.md',
+  'CHANGELOG.md',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+]);
 assert.deepEqual(manifest.exports, {
   './core': { types: './dist/core/index.d.ts', default: './dist/core/index.js' },
   './graph': { types: './dist/graph/index.d.ts', default: './dist/graph/index.js' },

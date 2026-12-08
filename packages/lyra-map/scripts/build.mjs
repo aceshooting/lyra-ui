@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { completePlugin, src, virtual, changed } from './complete-transform.mjs';
 import { createNativeFramePlugin, nativeFrameSourcesMatch } from './native-frame-transform.mjs';
+import { replaceExact } from './transform-utils.mjs';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const outputRoot = resolve(packageRoot, 'dist');
@@ -173,10 +174,9 @@ for (const source of expected.declarationSources) {
   );
   declarations = declarations.replaceAll(`from "${source.package}"`, `from "./types/${name}.js"`);
 }
-function replaceDeclaration(before, after) {
-  if (declarations.split(before).length !== 2) throw new Error(`Declaration anchor changed: ${before}`);
-  declarations = declarations.replace(before, after);
-}
+const replaceDeclaration = (before, after) => {
+  declarations = replaceExact(declarations, before, after, 1, `Declaration anchor changed: ${before}`);
+};
 replaceDeclaration(
   'setState(nextState: StyleSpecification, options?: StyleSwapOptions & StyleSetterOptions): boolean;',
   'setState(nextState: StyleSpecification, options?: StyleSwapOptions & StyleSetterOptions): Promise<boolean>;'

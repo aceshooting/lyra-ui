@@ -23,7 +23,7 @@ const overlayTags = (): readonly string[] => [
   tag('export-button'),
 ];
 
-const overlaySelector = (): string => overlayTags().join(', ');
+const MAX_RECONCILE_NODES = 4_096;
 
 function isAnchoredOverlay(node: EventTarget | undefined): node is Element {
   if (!node || (node as Partial<Node>).nodeType !== 1) return false;
@@ -119,14 +119,23 @@ export class SlottedOverlayController implements ReactiveController {
   #reconcile(): void {
     const slot = this.#slot();
     if (slot) {
-      const selector = overlaySelector();
-      for (const assigned of slot.assignedElements({ flatten: true })) {
-        const candidates = [
-          ...(assigned.matches(selector) ? [assigned] : []),
-          ...assigned.querySelectorAll(selector),
-        ];
-        for (const overlay of candidates) {
-          if (isOpenOverlay(overlay)) this.#tracked.add(overlay);
+      const tags = new Set(overlayTags());
+      const pending: Element[] = [...slot.assignedElements({ flatten: true })];
+      let visited = 0;
+      while (pending.length > 0 && visited < MAX_RECONCILE_NODES) {
+        const current = pending.pop()!;
+        visited++;
+        if (tags.has(current.localName) && isOpenOverlay(current)) {
+          this.#tracked.add(current);
+        }
+        for (let child = current.lastElementChild; child; child = child.previousElementSibling) {
+          pending.push(child);
+        }
+        const shadow = current.shadowRoot;
+        if (shadow) {
+          for (let child = shadow.lastElementChild; child; child = child.previousElementSibling) {
+            pending.push(child);
+          }
         }
       }
     }

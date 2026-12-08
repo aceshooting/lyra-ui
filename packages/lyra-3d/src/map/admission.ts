@@ -1,15 +1,8 @@
+import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 import { finiteTuple, invalidPlacement, normalizeOrientation, ownData } from './model-placement.js';
 import type { AdmittedSceneModel } from './types.js';
 
 const formats = new Set(['gltf', 'glb', 'stl', 'obj', 'ply', 'xyz', 'pcd']);
-const typedPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const getter = (prototype: object, key: string) => Object.getOwnPropertyDescriptor(prototype, key)?.get;
-const typedBuffer = getter(typedPrototype, 'buffer');
-const typedOffset = getter(typedPrototype, 'byteOffset');
-const typedLength = getter(typedPrototype, 'byteLength');
-const typedTag = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)?.get;
-const bufferLength = getter(ArrayBuffer.prototype, 'byteLength');
-const resizable = getter(ArrayBuffer.prototype, 'resizable');
 
 function record(value: unknown, allowed: readonly string[]): void {
   if (value === null || typeof value !== 'object') return invalidPlacement();
@@ -35,17 +28,9 @@ function number(value: unknown, fallback: number, min: number, max: number): num
   return actual;
 }
 function byteView(value: unknown): Uint8Array<ArrayBuffer> {
-  if (typedTag?.call(value) !== 'Uint8Array') return invalidPlacement();
-  const backing: unknown = typedBuffer?.call(value);
-  // The native ArrayBuffer getter rejects shared and non-native backing stores.
-  try {
-    const size: unknown = bufferLength?.call(backing);
-    if (typeof size !== 'number' || resizable?.call(backing)) return invalidPlacement();
-    const length: unknown = typedLength?.call(value), offset: unknown = typedOffset?.call(value);
-    if (typeof length !== 'number' || typeof offset !== 'number' || length < 1 || length > 64 * 1024 * 1024) return invalidPlacement();
-    // Construction checks detached backing even when its reported length is zero.
-    return new Uint8Array(backing as ArrayBuffer, offset, length);
-  } catch { return invalidPlacement(); }
+  const checked = inspectTypedArray(value, ['Uint8Array']);
+  if (!checked || checked.byteLength < 1 || checked.byteLength > 64 * 1024 * 1024) return invalidPlacement();
+  return viewTypedArray(checked);
 }
 
 /** Snapshots prepared, byte-only model descriptors without granting URL fetch authority. */

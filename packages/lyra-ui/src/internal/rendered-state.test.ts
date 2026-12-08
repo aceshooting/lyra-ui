@@ -312,3 +312,42 @@ it('still notifies a subscriber whose mutation was queued when another subscribe
     second.stop();
   }
 });
+
+it('refreshes cached composed ancestors when a slotted host moves to another slot', async () => {
+  const outer = document.createElement('section');
+  outer.dataset['renderedStateTest'] = '';
+  const shadow = outer.attachShadow({ mode: 'open' });
+  const visibleGroup = document.createElement('div');
+  const slotA = document.createElement('slot');
+  slotA.name = 'a';
+  visibleGroup.append(slotA);
+  const hiddenGroup = document.createElement('div');
+  hiddenGroup.hidden = true;
+  const slotB = document.createElement('slot');
+  slotB.name = 'b';
+  hiddenGroup.append(slotB);
+  shadow.append(visibleGroup, hiddenGroup);
+  const host = document.createElement('div');
+  host.slot = 'a';
+  host.style.inlineSize = '10px';
+  host.style.blockSize = '10px';
+  outer.append(host);
+  document.body.append(outer);
+
+  const states: boolean[] = [];
+  const controller = new RenderedStateController(host, (rendered) => states.push(rendered));
+  try {
+    controller.start();
+    expect(states).to.deep.equal([true]);
+    // Move host to hidden slot via `slot` attribute mutation (marking ancestors dirty).
+    host.slot = 'b';
+    await waitForState(states, 2);
+    expect(states).to.deep.equal([true, false]);
+    // Unhide the new slot's wrapper — observed only because ancestors were refreshed.
+    hiddenGroup.hidden = false;
+    await waitForState(states, 3);
+    expect(states).to.deep.equal([true, false, true]);
+  } finally {
+    controller.stop();
+  }
+});

@@ -216,7 +216,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     if (this.dialogEl) this.dialogEl.pendingAction = null;
   }
 
-  private normalizedRequestsFor(value: readonly ToolApprovalRequest[]): ToolApprovalRequest[] {
+  private normalizedRequestsFor(value: readonly ToolApprovalRequest[]): readonly ToolApprovalRequest[] {
     return firstByIdentityMemo(value, admittedId);
   }
 
@@ -233,7 +233,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     return args;
   }
 
-  private get normalizedRequests(): ToolApprovalRequest[] {
+  private get normalizedRequests(): readonly ToolApprovalRequest[] {
     return this.normalizedRequestsFor(this.requests);
   }
 

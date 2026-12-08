@@ -1,3 +1,35 @@
+import { sanitizeCssColor } from './safe-css.js';
+
+/** Default color tokens applied by {@link ansiSegmentStyle} when an ANSI segment omits foreground or background colors. */
+export interface AnsiSegmentStyleDefaults {
+  /** Default foreground color when no ANSI foreground is set (defaults to `'inherit'`). */
+  readonly fg?: string;
+  /** Foreground color used when inverted (`SGR 7`) without an ANSI background (defaults to `'var(--lr-color-surface)'`). */
+  readonly inverseFg?: string;
+  /** Background color used when inverted (`SGR 7`) without an ANSI foreground (defaults to `fg` if not `'inherit'`, else `'var(--lr-color-text)'`). */
+  readonly inverseBg?: string;
+}
+
+/** Converts parsed ANSI styles into CSSOM-safe inline declarations, sanitizing colors and handling SGR inverse. */
+export function ansiSegmentStyle(
+  styles: AnsiStyles,
+  defaults: AnsiSegmentStyleDefaults = {},
+): Record<string, string> {
+  const fg = sanitizeCssColor(styles.fg);
+  const bg = sanitizeCssColor(styles.bg);
+  const defaultFg = defaults.fg ?? 'inherit';
+  const inverseFg = defaults.inverseFg ?? 'var(--lr-color-surface)';
+  const inverseBg = defaults.inverseBg ?? (defaultFg === 'inherit' ? 'var(--lr-color-text)' : defaultFg);
+  return {
+    'font-weight': styles.bold ? 'bold' : 'normal',
+    opacity: styles.dim ? '0.7' : '1',
+    'font-style': styles.italic ? 'italic' : 'normal',
+    'text-decoration': styles.underline ? 'underline' : 'none',
+    color: styles.inverse ? (bg ?? inverseFg) : (fg ?? defaultFg),
+    'background-color': styles.inverse ? (fg ?? inverseBg) : (bg ?? 'transparent'),
+  };
+}
+
 /**
  * Dependency-free ANSI/SGR (`CSI … m`) parser for rendering streamed console/terminal output as
  * styled text segments — shared by any component that needs to turn raw ANSI-colored text into

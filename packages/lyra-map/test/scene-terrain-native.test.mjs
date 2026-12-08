@@ -453,3 +453,21 @@ test('normal native detachment allows repeated batches on the same scratch witho
   assert.equal(f.reservations.length, 1); assert.equal(f.completions.length, 2);
   f.service.dispose(); assert.equal(f.reservations[0].released, true);
 });
+
+test('reset cancels an in-flight batch and deletes its pending fence while retaining textures, FBO and PBO for reuse', () => {
+  const f = setup();
+  assert.equal(f.service.submit(f.batch(1)), true);
+  f.service.prerender(f.native);
+  const texturesBefore = f.calls.filter(name => name === 'createTexture').length;
+  f.service.reset();
+  assert.equal(f.calls.filter(name => name === 'deleteSync').length, 1);
+  assert.equal(f.calls.filter(name => name === 'deleteTexture').length, 0);
+  assert.equal(f.calls.filter(name => name === 'deleteFramebuffer').length, 0);
+  assert.equal(f.calls.filter(name => name === 'deleteBuffer').length, 0);
+  assert.equal(f.reservations.length, 1); assert.equal(f.reservations[0].released, false);
+  assert.equal(f.service.submit(f.batch(1)), true);
+  f.service.prerender(f.native); f.signal(); f.service.prerender(f.native);
+  assert.equal(f.calls.filter(name => name === 'createTexture').length, texturesBefore);
+  assert.equal(f.completions.length, 1);
+  f.service.dispose(); assert.equal(f.reservations[0].released, true);
+});

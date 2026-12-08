@@ -100,6 +100,8 @@ describe('DOCX resource guard', () => {
     ]);
     const valid = await makeArchive('<a>'.repeat(DOCX_ZIP_LIMITS.depth) + '</a>'.repeat(DOCX_ZIP_LIMITS.depth));
     await assertDocxArchiveWithinLimits(valid, undefined, undefined, { strictAdmission: true });
+    await expectResourceLimit(() => assertDocxArchiveWithinLimits(valid, 2, undefined, { strictAdmission: true }));
+    await expectResourceLimit(() => assertDocxArchiveWithinLimits(valid, undefined, 10, { strictAdmission: true }));
     const tooDeep = await makeArchive('<a>'.repeat(DOCX_ZIP_LIMITS.depth + 1) + '</a>'.repeat(DOCX_ZIP_LIMITS.depth + 1));
     await expectResourceLimit(() => assertDocxArchiveWithinLimits(tooDeep, undefined, undefined, { strictAdmission: true }));
     const corrupt = valid.slice(0);

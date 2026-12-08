@@ -232,8 +232,11 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.applyViewerSnapshot(viewer.pageViewerSnapshot ?? eventSnapshot);
   };
 
+  @state() private rovingPage: number | null = null;
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('page') && !changed.has('rovingPage')) this.rovingPage = null;
     // Checked here (pre-render), not in updated(): invalidateThumbnails() writes the reactive
     // `thumbnailStates`, and updated() is a post-render hook, so doing it there scheduled a whole
     // extra Lit update cycle after this one already committed. Invalidating before render also
@@ -309,6 +312,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.ownerFrames.cancel();
     this.resetDigitBuffer();
     this.pendingFocusPage = null;
+    this.rovingPage = null;
     this.focusRepairPending = false;
     this.focusRepairGeneration++;
     super.disconnectedCallback();
@@ -323,6 +327,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.ownerFrames.cancel();
     this.resetDigitBuffer();
     this.pendingFocusPage = null;
+    this.rovingPage = null;
     this.focusRepairPending = false;
     this.focusRepairGeneration++;
     this.unbindViewer();
@@ -421,6 +426,15 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private get safePage(): number {
     const count = this.effectivePageCount();
     return finiteInteger(this.page, 1, 1, Math.max(1, count));
+  }
+
+  /** Page button currently holding the rail's roving `tabindex="0"`. */
+  private get effectiveRovingPage(): number {
+    const count = this.effectivePageCount();
+    if (count <= 0) return 1;
+    return this.rovingPage === null
+      ? this.safePage
+      : finiteInteger(this.rovingPage, this.safePage, 1, count);
   }
 
   /** `thumbWidth` resolved to CSS pixels and normalized to a finite, non-negative width before it
@@ -670,6 +684,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     const target = e.key === 'Home' ? 0
       : e.key === 'End' ? count - 1
         : Math.min(count - 1, Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1)));
+    this.rovingPage = target + 1;
     this.revealPage(target + 1);
     return true;
   }
@@ -702,6 +717,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (this.ownerDocument.defaultView) this.digitBufferReset.push(undefined);
     else this.digitBuffer = '';
     if (target >= 1 && target <= count) {
+      this.rovingPage = target;
       if (this.boundViewer) this.onPageActivate(target);
       else {
         this.page = target;
@@ -730,12 +746,15 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     const shownTones = tones.slice(0, 3);
     const overflow = tones.length - shownTones.length;
     const isCurrent = this.safePage === number;
+    const isTabStop = this.effectiveRovingPage === number;
     return html`
       <button
         part=${isCurrent ? 'page page-current' : 'page'}
         type="button"
+        tabindex=${isTabStop ? '0' : '-1'}
         aria-label=${name}
         aria-current=${isCurrent ? 'true' : 'false'}
+        @focus=${() => { this.rovingPage = number; }}
         @click=${() => this.onPageActivate(number)}
       >
         <span part="thumbnail" ${ref(this.thumbnailRowRef(number))}>

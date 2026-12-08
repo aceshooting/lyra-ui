@@ -1,6 +1,8 @@
+import { checkJsonBounds } from './json-admission.js';
+import { utf8Bytes } from './json-bytes.js';
+import { ViewValidationCache, validateCanonicalView } from './isolation.js';
 import { escapePointerSegment, resolveLimits, snapshotJson } from './schema.js';
 import { parsePointer, readPointer } from './references.js';
-import { validateView } from './runtime.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenResult } from './types.js';
 
 export interface LyraGenTemplateValues {
@@ -76,7 +78,7 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
   const nodes: LyraGenNode[] = [];
   const nextCache = new Map<string, { fingerprint: string; node: LyraGenNode }>();
   const nodeIds = new Set<string>();
-  const encoder = new TextEncoder();
+  const validationCache = new ViewValidationCache();
   let usedBytes = 2;
   let mappingFailure: LyraGenResult<never> | undefined;
   const recordIds = (node: LyraGenNode): void => { nodeIds.add(node.id); node.children?.forEach(recordIds); };
@@ -107,15 +109,44 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
         if (!value.ok || typeof value.value !== 'string') mappingFailure = failure('template.value', 'A template text pointer must resolve to a string.');
         else text = value.value;
       }
+      const scopePointer = (pointer: unknown): string | undefined => {
+        if (typeof pointer !== 'string' || pointer === '' || !parsePointer(pointer).ok) {
+          mappingFailure = failure('template.binding', 'Template state references need safe non-root local pointers.');
+          return undefined;
+        }
+        return `${scope}${pointer}`;
+      };
+      const scopeRef = <T extends { readonly source: string; readonly pointer: string }>(ref: T): T => {
+        if (!object(ref) || ref.source !== 'state') return ref;
+        const scoped = scopePointer(ref.pointer);
+        return scoped === undefined ? ref : { ...ref, pointer: scoped };
+      };
+      const scopeArg = (entry: unknown): unknown =>
+        object(entry) && 'source' in entry && 'pointer' in entry
+          ? scopeRef(entry as { readonly source: string; readonly pointer: string })
+          : entry;
       const bindings: Record<string, string> = {};
       for (const [property, pointer] of Object.entries(node.bindings ?? {})) {
-        if (typeof pointer !== 'string' || pointer === '' || !parsePointer(pointer).ok) mappingFailure = failure('template.binding', 'Template bindings need safe non-root local pointers.');
-        else bindings[property] = `${scope}${pointer}`;
+        const scoped = scopePointer(pointer);
+        if (scoped !== undefined) bindings[property] = scoped;
       }
       const reads: Record<string, string> = {};
       for (const [property, pointer] of Object.entries(node.reads ?? {})) {
-        if (typeof pointer !== 'string' || pointer === '' || !parsePointer(pointer).ok) mappingFailure = failure('template.binding', 'Template reads need safe non-root local pointers.');
-        else reads[property] = `${scope}${pointer}`;
+        const scoped = scopePointer(pointer);
+        if (scoped !== undefined) reads[property] = scoped;
+      }
+      const visible = node.visible ? scopeRef(node.visible) : undefined;
+      const checks = Array.isArray(node.checks) ? node.checks.map(check => scopeRef(check)) : node.checks;
+      let computes = node.computes;
+      if (object(node.computes)) {
+        const nextComputes: Record<string, JsonValue> = {};
+        for (const [property, computation] of Object.entries(node.computes)) {
+          if (object(computation) && 'arg' in computation) {
+            const arg = computation['arg'];
+            nextComputes[property] = { ...computation, arg: Array.isArray(arg) ? arg.map(scopeArg) : scopeArg(arg) } as unknown as JsonValue;
+          } else nextComputes[property] = computation as JsonValue;
+        }
+        computes = nextComputes as unknown as LyraGenNode['computes'];
       }
       return {
         ...node, id,
@@ -123,15 +154,19 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
         ...(text !== undefined ? { text } : {}),
         ...(node.bindings ? { bindings } : {}),
         ...(node.reads ? { reads } : {}),
+        ...(visible !== undefined ? { visible } : {}),
+        ...(checks !== undefined ? { checks } : {}),
+        ...(computes !== undefined ? { computes } : {}),
         ...(node.children ? { children: node.children.map(materialize) } : {})
       };
     };
     const expanded = materialize(safe.root);
     if (mappingFailure) return mappingFailure;
-    const checked = validateView({ version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: safe.id, revision: 0, root: expanded }, catalog, { limits });
+    const candidate = { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: safe.id, revision: 0, root: expanded };
+    const checked = validateCanonicalView(candidate, catalog, { limits }, candidate, validationCache);
     if (!checked.ok) return checked;
     const fingerprint = JSON.stringify(checked.value.root);
-    usedBytes += encoder.encode(fingerprint).byteLength + (nodes.length ? 1 : 0);
+    usedBytes += utf8Bytes(fingerprint) + (nodes.length ? 1 : 0);
     if (usedBytes > limits.maxBytes) return failure('limit.bytes', 'Expanded templates exceed the accumulated byte ceiling.');
     const retained = previousCache?.get(encoded);
     const node = retained?.fingerprint === fingerprint ? retained.node : checked.value.root;
@@ -141,8 +176,8 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
     nextCache.set(encoded, { fingerprint, node });
   }
   // Bound the aggregate value count as well as each individual validated instance.
-  const aggregate = snapshotJson(nodes, limits);
-  if (!aggregate.ok) return aggregate;
+  const aggregateError = checkJsonBounds(nodes as unknown as JsonValue, limits);
+  if (aggregateError) return { ok: false, diagnostics: [aggregateError] };
   const removedNodeIds: string[] = [];
   const removed = (node: LyraGenNode): void => { if (!nodeIds.has(node.id)) removedNodeIds.push(node.id); node.children?.forEach(removed); };
   previous?.nodes.forEach(removed);

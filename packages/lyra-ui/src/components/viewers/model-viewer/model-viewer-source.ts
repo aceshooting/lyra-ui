@@ -23,13 +23,12 @@ export async function readModelSource(element: Element, source: string, signal: 
     response = await target.view.fetch(target.url, { signal });
   }
   const body = response.body;
-  const cancelBody = () => { void body?.cancel().catch(() => {}); };
-  if (!current() || signal.aborted) { cancelBody(); guard(); }
-  if (!response.ok) { cancelBody(); throw new Error('Model source request failed'); }
+  if (!current() || signal.aborted) { discardBody(response); guard(); }
+  if (!response.ok) { discardBody(response); throw new Error('Model source request failed'); }
   const declared = Number(response.headers.get('content-length'));
   // Any finite declared length over the cap fails before the body is piped, including one past the
   // safe-integer range that cannot size the progress total.
-  if (Number.isFinite(declared) && declared > MODEL_SOURCE_MAX_BYTES) { cancelBody(); throw new LyraResourceLimitError(); }
+  if (Number.isFinite(declared) && declared > MODEL_SOURCE_MAX_BYTES) { discardBody(response); throw new LyraResourceLimitError(); }
   const total = Number.isSafeInteger(declared) && declared > 0 ? declared : null;
   progress(0, total);
   let received = 0;

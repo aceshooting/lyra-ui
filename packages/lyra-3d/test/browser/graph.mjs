@@ -164,9 +164,12 @@ export const graphCases = {
       await pixels(record);
       await wait(100);
       const replacement = record.engine.positionOf(0);
+      const pinnedWorkers = workers.length;
+      record.engine.setPins({ indices: new Uint32Array([1]), positions: new Float32Array([25, 20, 0]), pinned: new Uint8Array([0]) });
+      await until(() => workers.length >= 2 && outputs.size >= 2, 'Unpinning a node did not lazily start a second worker');
       record.engine.dispose();
-      return { passed: workers.length >= 2 && outputs.size > 0 && terminated.size === workers.length && replacement.x === -25 && replacement.y === 20,
-        workers: workers.length, outputs: outputs.size, terminated: terminated.size, replacement };
+      return { passed: pinnedWorkers === 1 && workers.length >= 2 && outputs.size >= 2 && terminated.size === workers.length && replacement.x === -25 && replacement.y === 20,
+        pinnedWorkers, workers: workers.length, outputs: outputs.size, terminated: terminated.size, replacement };
     } finally { cleanupGraph(); globalThis.Worker = NativeWorker; }
   },
   async 'graph-main-thread-fallback-progress'() {

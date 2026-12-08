@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraInspectionNode } from '../../../data-sources.js';
+import { tag } from '../../../internal/prefix.js';
 import type { LyraJsonViewer } from './json-viewer.class.js';
 import '../../lr-json-viewer.js';
 
@@ -78,5 +79,47 @@ describe('lr-json-viewer copy affordance over a provider source', () => {
     expect(el.shadowRoot!.activeElement === rowButton).to.equal(true);
     rowButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true }));
     expect(el.shadowRoot!.activeElement === rowEl).to.equal(true);
+  });
+
+  it('keeps active copy feedback across a same-task DOM move and clears it on real disconnect', async () => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => undefined },
+    });
+    const hostA = document.createElement('div');
+    const hostB = document.createElement('div');
+    document.body.append(hostA, hostB);
+    const el = document.createElement(tag('json-viewer')) as LyraJsonViewer;
+    el.copyable = true;
+    el.data = { greeting: 'hello' };
+    hostA.append(el);
+    try {
+      await el.updateComplete;
+      const copyButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      copyButton.click();
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="copy-button"]')?.getAttribute('data-copied') === 'true'
+        || (el.shadowRoot!.querySelector('[part="copy-button"]')?.textContent?.includes('Copied') ?? false),
+      'copy feedback activates');
+
+      // Same-task DOM move must keep copy feedback intact.
+      hostB.append(el);
+      await el.updateComplete;
+      const movedButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      expect(movedButton.textContent).to.include('Copied');
+
+      // Real disconnect flushes deferred teardown and clears copy feedback.
+      el.remove();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      hostA.append(el);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!.textContent).to.not.include('Copied');
+    } finally {
+      el.remove();
+      hostA.remove();
+      hostB.remove();
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 });

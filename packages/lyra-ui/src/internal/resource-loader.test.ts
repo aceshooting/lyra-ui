@@ -226,6 +226,41 @@ describe('declared Content-Length sizing', () => {
       expect([buffer.byteLength, ...new Uint8Array(buffer)].join(',')).to.equal('4,1,2,3,4');
     }
   });
+
+  it('grows geometrically past 1 MiB without trusting an inflated Content-Length, snapping only when it fits', async () => {
+    const oneMiB = 1024 * 1024;
+    const chunkA = new Uint8Array(oneMiB);
+    const chunkB = Uint8Array.of(42);
+    const makeStreamed = (declared: number): Response =>
+      new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(chunkA);
+          controller.enqueue(chunkB);
+          controller.close();
+        },
+      }), { headers: { 'content-length': String(declared) } });
+
+    const OriginalUint8Array = globalThis.Uint8Array;
+    const allocations: number[] = [];
+    globalThis.Uint8Array = new Proxy(OriginalUint8Array, {
+      construct(target, args, newTarget) {
+        if (typeof args[0] === 'number') allocations.push(args[0]);
+        return Reflect.construct(target, args, newTarget);
+      },
+    });
+    try {
+      const inflated = await readResponseArrayBuffer(makeStreamed(250 * oneMiB), 250 * oneMiB);
+      expect(inflated.byteLength).to.equal(oneMiB + 1);
+      expect(Math.max(...allocations)).to.equal(2 * oneMiB);
+
+      allocations.length = 0;
+      const honest = await readResponseArrayBuffer(makeStreamed(oneMiB + 500_000), 250 * oneMiB);
+      expect(honest.byteLength).to.equal(oneMiB + 1);
+      expect(Math.max(...allocations)).to.equal(oneMiB + 500_000);
+    } finally {
+      globalThis.Uint8Array = OriginalUint8Array;
+    }
+  });
 });
 
 describe('isPdfRenderCancellation', () => {
@@ -269,10 +304,17 @@ describe('resolveOwnerFetchTarget owner location', () => {
     try {
       const location = { protocol: 'app:', host: 'shell', origin: 'app://shell' };
       Object.defineProperty(element, 'ownerDocument', {
+        configurable: true,
         value: { defaultView: { fetch: () => undefined, URL, location }, baseURI: 'app://shell/' },
       });
       expect(resolveOwnerFetchTarget(element, 'app://shell/data.json')?.url).to.equal('app://shell/data.json');
       expect(resolveOwnerFetchTarget(element, 'app://user:secret@shell/data.json')).to.equal(null);
+
+      Object.defineProperty(element, 'ownerDocument', {
+        configurable: true,
+        value: { defaultView: { fetch: () => undefined, URL, location: undefined }, baseURI: 'https://example.test/' },
+      });
+      expect(resolveOwnerFetchTarget(element, 'https://example.test/data.json')?.url).to.equal('https://example.test/data.json');
     } finally {
       element.remove();
     }

@@ -1,4 +1,12 @@
 export { LyraDocxEditor } from './docx-editor.class.js';
+export type {
+  DocxDocumentToolsPlacement,
+  DocxEditorZoom,
+  DocxFileRequestDetail,
+  DocxToolbarDensity,
+  DocxToolbarLayout,
+  DocxToolbarPlacement,
+} from './docx-editor.class.js';
 import { LyraDocxEditor } from './docx-editor.class.js';
 import { defineElement } from '@aceshooting/lyra-ui/utilities/prefix.js';
 import { provideDocumentControls } from './editor-controls.js';

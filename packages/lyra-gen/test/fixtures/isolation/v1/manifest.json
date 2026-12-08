@@ -667,6 +667,28 @@
       ],
       "code": "children.role-max",
       "note": ""
+    },
+    {
+      "name": "item-conflict",
+      "file": "item-conflict.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "ti"
+      ],
+      "code": "item.conflict",
+      "note": "The failing template node is contained, not its repeat container."
+    },
+    {
+      "name": "compute-conflict",
+      "file": "compute-conflict.json",
+      "strict": "reject",
+      "isolate": "isolated",
+      "isolatedIds": [
+        "bad"
+      ],
+      "code": "compute.conflict",
+      "note": ""
     }
   ]
 }

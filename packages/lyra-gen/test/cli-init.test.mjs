@@ -24,6 +24,7 @@ test('init scaffolds a static starter whose canned view validates against its ow
     const html = await readFile(join(target, 'index.html'), 'utf8');
     assert.ok(!html.includes('__LYRA_GEN_VERSION__') && !html.includes('__LYRA_UI_PIN__'));
     assert.match(html, /lyra-gen@\d+\.\d+\.\d+/);
+    assert.match(html, /<link rel="stylesheet" href="https:\/\/esm\.sh\/@aceshooting\/lyra-ui[^"]*\/theme\.css">/);
     const main = await readFile(join(target, 'main.js'), 'utf8');
     assert.match(main, /createMockQueryProvider/);
     // Roles load their own element modules on demand; the starter registers no full library up front.

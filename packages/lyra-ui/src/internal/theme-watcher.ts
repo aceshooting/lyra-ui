@@ -37,7 +37,9 @@ const BASE_MEDIA_QUERIES = [
   '(forced-colors: active)',
 ];
 const STYLE_CARRIER_ATTRIBUTES = ['media', 'href', 'rel', 'disabled'];
-const OBSERVED_ATTRIBUTES = [...THEME_ATTRIBUTES, ...STYLE_CARRIER_ATTRIBUTES];
+// `lang` drives `[data-lr-typography="automatic"]:is(:lang(...))` typography redraws on watched
+// canvases without adding `lang` to `THEME_ATTRIBUTES` (which would churn unrelated theme hosts).
+const OBSERVED_ATTRIBUTES = [...THEME_ATTRIBUTES, 'lang', ...STYLE_CARRIER_ATTRIBUTES];
 
 function realmFor(root?: LyraThemeRoot): BrowserRealm | undefined {
   const fallbackDocument = typeof document === 'undefined' ? undefined : document;

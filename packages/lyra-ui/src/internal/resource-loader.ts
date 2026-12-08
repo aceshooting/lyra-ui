@@ -55,7 +55,7 @@ export function resolveOwnerFetchTarget(
   const view = element.ownerDocument.defaultView;
   if (!view || typeof view.fetch !== 'function') return null;
   // The owning window's location decides which custom-scheme origin counts as same-origin.
-  const location = view.location;
+  const location = view.location ?? null;
   const safeSource = safeFetchUrl(source, view.URL, location);
   if (safeSource === null) return null;
 
@@ -136,8 +136,8 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
   }
 
   const reader = response.body.getReader();
-  // A declared length within the cap sizes the buffer (up to a bounded first reservation; the rest
-  // once the bytes actually arrive), so an honest body needs at most one growth and no trailing slice.
+  // A declared length within the cap sizes the first reservation up to MAX_DECLARED_PREALLOCATION;
+  // larger bodies grow geometrically and snap to `declared` only once it fits the next capacity.
   let output = new Uint8Array(Math.min(declared, MAX_DECLARED_PREALLOCATION));
   let total = 0;
   let chunkCount = 0;
@@ -168,10 +168,9 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
       if (nextTotal > limit) await rejectStream();
 
       if (nextTotal > output.byteLength) {
-        let capacity = declared >= nextTotal
-          ? declared
-          : output.byteLength || Math.min(limit, Math.max(1_024, value.byteLength));
+        let capacity = output.byteLength || Math.min(limit, Math.max(1_024, value.byteLength));
         while (capacity < nextTotal) capacity = Math.min(limit, Math.max(nextTotal, capacity * 2));
+        if (declared >= nextTotal && declared <= capacity) capacity = declared;
         const grown = new Uint8Array(capacity);
         grown.set(output.subarray(0, total));
         output = grown;

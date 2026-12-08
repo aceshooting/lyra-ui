@@ -61,7 +61,7 @@ for (const [name, extra, radiusDependsOnStyle] of [
 }
 
 test('worker and pin position revisions refresh geometry before a subsequent style-only repaint', async () => {
-  const data = input({ directed: new Uint8Array([1]) }), f = await fixture(data);
+  const data = input({ directed: new Uint8Array([1]), pinned: new Uint8Array(2) }), f = await fixture(data);
   const gpu = uploadRecorder(f.attributes, WebGLAttributes), observations = [];
   const moved = new Float32Array([-80, 30, 50, 90, -20, -40]);
   try {

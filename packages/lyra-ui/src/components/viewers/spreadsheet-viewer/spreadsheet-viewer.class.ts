@@ -354,7 +354,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     workbook: true,
     // The active sheet's table renders inside its own panel, as on the in-memory path, so the
     // selected tab controls the panel that holds it.
-    renderSheetTabs: (names, active, select, content) => html`<lr-tab-group part="tabs" .active=${`source-${active}`}
+    renderSheetTabs: (names, active, select, content) => html`<lr-tab-group ?fill-body=${this.fill && this.scrollMode !== 'page'} part="tabs" .active=${`source-${active}`}
       @lr-activate=${this.stopInternalEvent} @lr-tab-hide=${this.stopInternalEvent}
       @lr-tab-show=${(event: CustomEvent<{ name: string }>) => {
         event.stopPropagation(); select(Number(event.detail.name.slice(7)));
@@ -366,10 +366,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     pageScroll: () => this.scrollMode === 'page',
     localize: key => this.localize(TABLE_VIEWER_SOURCE_MESSAGE_KEYS[key]),
     repaint: () => super.requestUpdate(),
-    error: error => {
-      if (this.hasUpdated) this.table.announcements.announceAssertive(this.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad'));
-      this.emit('lr-render-error', { error });
-    },
+    error: error => this.emit('lr-render-error', { error }),
     emitSearch: detail => this.emit('lr-search-change', detail),
     format: value => cell(value, this.effectiveLocale),
     label: () => normalizeLabel(this.name) ?? this.localize('spreadsheetViewerLabel'),
@@ -482,12 +479,20 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       const own = typeof workbook.Sheets === 'object' && workbook.Sheets !== null && Object.hasOwn(workbook.Sheets, name)
         ? workbook.Sheets[name] : undefined;
       const sheet = (typeof own === 'object' && own !== null ? own : {}) as Record<string, unknown>;
-      // `sheet_to_json` visits every cell of the declared range, so bound that range first.
+      // `sheet_to_json` visits every cell of `!ref`; when `sheetRows` actually hits the row ceiling
+      // on a sheet starting past row 1, `!ref` can span <= `limits.rows` rows while `!fullref` holds
+      // the truncated range (unlike a bloated `<dimension>` with few populated cells, where `endRow`
+      // stays below the ceiling).
       const range = parseCellRange(String(sheet['!ref'] ?? 'A1'));
       if (!range) throw new Error('The xlsx peer returned a malformed workbook.');
       const rowCount = range.endRow - range.startRow + 1;
       const columnCount = range.endCol - range.startCol + 1;
       assertTableDimensions(rowCount, columnCount, this.limits.rows, this.limits.columns);
+      if (typeof sheet['!fullref'] === 'string' && range.endRow >= this.limits.rows) {
+        const full = parseCellRange(sheet['!fullref']);
+        if (!full) throw new Error('The xlsx peer returned a malformed workbook.');
+        assertTableDimensions(full.endRow - full.startRow + 1, full.endCol - full.startCol + 1, this.limits.rows, this.limits.columns);
+      }
       totalCells += rowCount * columnCount;
       if (totalCells > MAX_SPREADSHEET_CELLS) {
         throw new LyraResourceLimitError(
@@ -623,6 +628,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       return html`<p class="empty-note">${this.localize('noData')}</p>`;
     if (sheets.length === 1) return this.renderSheet(sheets[0]!, 0);
     return html`<lr-tab-group
+      ?fill-body=${this.fill && this.scrollMode !== 'page'}
       @lr-activate=${this.stopInternalEvent}
       part="tabs"
       .active=${`sheet-${this.activeSheetIndex}`}

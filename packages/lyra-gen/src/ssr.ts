@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { tableFormatProblem, tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
 import { initialCatalog } from './catalogs/examples.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
+import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
 import { parseJson, resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult } from './types.js';
@@ -157,7 +158,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
   };
   const serialized = JSON.stringify(envelope).replace(/[<>&\u2028\u2029]/gu, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
   const limits = resolveLimits(options.limits);
-  if (new TextEncoder().encode(serialized).byteLength > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');
+  if (utf8Bytes(serialized) > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');
   const template = html`<section data-lyra-gen-snapshot=${GEN_SSR_PROFILE} data-surface-id=${snapshot.view.surfaceId} data-revision=${snapshot.view.revision} lang=${envelope.locale ?? nothing} dir=${envelope.direction ?? nothing}>${renderNode(snapshot.view.root)}<template data-lyra-gen-state=${serialized}></template></section>`;
   return { ok: true, value: { profile: GEN_SSR_PROFILE, template, serialized }, diagnostics: [] };
 }
@@ -175,7 +176,7 @@ export async function restoreGenSnapshotElement(container: HTMLElement, catalog:
   const source = templates[0]!.getAttribute('data-lyra-gen-state') ?? '';
   const ownerDocument = container.ownerDocument;
   const limits = resolveLimits(options.limits);
-  if (source.length > limits.maxBytes || new TextEncoder().encode(source).byteLength > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');
+  if (source.length > limits.maxBytes || utf8Bytes(source) > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');
   // Bounded parsing also refuses duplicate member names, which JSON.parse would silently overwrite.
   const parsed = parseJson(source, limits);
   if (!parsed.ok) return failure('ssr.json', 'Invalid serialized snapshot.');

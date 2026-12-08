@@ -167,8 +167,12 @@ export class SlottedObserverController<O extends DisconnectableObserver> impleme
     deliver?.();
   }
 
+  private readonly onSlotChange = (): void => {
+    this.schedule();
+  };
+
   /** The non-layout wrapper around the observed default slot. */
   renderSlot(): TemplateResult {
-    return html`<span part="base"><slot @slotchange=${this.rebuild}></slot></span>`;
+    return html`<span part="base"><slot @slotchange=${this.onSlotChange}></slot></span>`;
   }
 }

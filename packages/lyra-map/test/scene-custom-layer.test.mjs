@@ -351,3 +351,56 @@ test('a native subscription failure during construction releases earlier listene
   assert.throws(() => createSceneLayer(map, { id: 'x', label: 'x', create() {} }, { signal: new AbortController().signal }));
   assert.equal(registered.size, 0); assert.equal(item.canvasEvents.size, 0);
 });
+
+test('setInteraction forwards hoveredId and focusedId, replays after remount, and isolates invalid or throwing calls', async () => {
+  const received = [];
+  let failOnce = false;
+  const item = fixture({
+    instance: {
+      setInteraction(state) {
+        if (failOnce) { failOnce = false; throw new Error('interaction failed'); }
+        received.push(state);
+      }
+    }
+  });
+  // Before mount, setInteraction stores the state and replays it on first instance creation.
+  item.handle.setInteraction({ hoveredId: 'a', focusedId: 'b' });
+  await flush(); item.render(); await flush();
+  assert.deepEqual(received, [{ hoveredId: 'a', focusedId: 'b' }]);
+  // Subsequent updates forward immediately with defined interaction fields.
+  item.handle.setInteraction({ hoveredId: 'c' });
+  assert.deepEqual(received.at(-1), { hoveredId: 'c' });
+  // Invalid inputs are ignored without clobbering stored state; throwing instance callbacks are isolated.
+  assert.doesNotThrow(() => item.handle.setInteraction(null));
+  assert.doesNotThrow(() => item.handle.setInteraction({ hoveredId: 42 }));
+  failOnce = true;
+  assert.doesNotThrow(() => item.handle.setInteraction({ focusedId: 'd' }));
+  // Remount after style reload replays the last valid interaction state.
+  item.handle.invalidateStyle(); item.fire('style.load'); await flush();
+  item.render(); await flush();
+  assert.equal(item.instances.length, 2);
+  assert.deepEqual(received.at(-1), { focusedId: 'd' });
+  item.handle.dispose();
+  assert.doesNotThrow(() => item.handle.setInteraction({ hoveredId: 'after-dispose' }));
+});
+
+test('omitted host.reducedMotion falls back to matchMedia prefers-reduced-motion', async () => {
+  const original = globalThis.matchMedia;
+  try {
+    let matches = true;
+    globalThis.matchMedia = query => ({ matches: query === '(prefers-reduced-motion: reduce)' && matches });
+    const reduced = fixture();
+    await flush(); reduced.render(); await flush();
+    assert.equal(reduced.instances[0].frames[0].reducedMotion, true);
+    matches = false;
+    reduced.render(); await flush();
+    assert.equal(reduced.instances[0].frames[1].reducedMotion, false);
+    globalThis.matchMedia = () => { throw new Error('unavailable'); };
+    reduced.render(); await flush();
+    assert.equal(reduced.instances[0].frames[2].reducedMotion, false);
+    reduced.handle.dispose();
+  } finally {
+    if (original === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = original;
+  }
+});

@@ -42,6 +42,7 @@ export function registerNativeModalContext(
 
 interface NativeModalProbe {
   readonly modal: HTMLDialogElement | null;
+  readonly cleanup: () => void;
 }
 
 /**
@@ -50,22 +51,12 @@ interface NativeModalProbe {
  * one microtask; answering each with a document walk and three hit tests forced a layout per call.
  */
 const probes = new WeakMap<Document, NativeModalProbe>();
-const focusWatchedDocuments = new WeakSet<Document>();
 
 function forgetNativeModalProbe(doc: Document | null | undefined): void {
-  if (doc) probes.delete(doc);
-}
-
-function forgetProbeOnFocusChange(doc: Document): void {
-  if (focusWatchedDocuments.has(doc)) return;
-  focusWatchedDocuments.add(doc);
-  const forget = (): void => {
-    probes.delete(doc);
-  };
-  // `showModal()` and `close()` move focus synchronously, so a focus change is the earliest signal
-  // that the active modal may have changed within the same task.
-  doc.addEventListener('focusin', forget, true);
-  doc.addEventListener('focusout', forget, true);
+  const existing = doc ? probes.get(doc) : undefined;
+  if (!existing) return;
+  probes.delete(doc!);
+  existing.cleanup();
 }
 
 function isNativeModal(dialog: HTMLDialogElement): boolean {
@@ -127,15 +118,28 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   if (!doc) return null;
   claimDocumentRuntime(doc);
   const remembered = probes.get(doc);
-  if (remembered && (remembered.modal === null || isNativeModal(remembered.modal))) return remembered.modal;
-  const probe: NativeModalProbe = { modal: probeActiveNativeModal(doc) };
+  if (remembered) {
+    if (remembered.modal === null || isNativeModal(remembered.modal)) return remembered.modal;
+    forgetNativeModalProbe(doc);
+  }
+  // `showModal()` and `close()` move focus synchronously, so capture focus listeners invalidate the
+  // cache within the same task and detach immediately once the cache clears at the microtask checkpoint.
+  const forget = (): void => {
+    if (probes.get(doc) === probe) forgetNativeModalProbe(doc);
+  };
+  doc.addEventListener('focusin', forget, true);
+  doc.addEventListener('focusout', forget, true);
+  const probe: NativeModalProbe = {
+    modal: probeActiveNativeModal(doc),
+    cleanup: () => {
+      doc.removeEventListener('focusin', forget, true);
+      doc.removeEventListener('focusout', forget, true);
+    },
+  };
   probes.set(doc, probe);
-  forgetProbeOnFocusChange(doc);
   // A promise job, not the owner window's `queueMicrotask`: it runs at the same checkpoint whatever
   // the document's realm, and code that instruments that window's microtask queue never holds it.
-  void Promise.resolve().then(() => {
-    if (probes.get(doc) === probe) probes.delete(doc);
-  });
+  void Promise.resolve().then(forget);
   return probe.modal;
 }
 

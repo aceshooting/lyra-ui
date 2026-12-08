@@ -1,4 +1,5 @@
 import type { Lyra3dState } from '../core/contract.js';
+import { disposeAll } from '../core/dispose.js';
 import type { ResolvedLyra3dStyle } from '../core/style.js';
 import { Lyra3dXrError } from '../xr/types.js';
 import type { Lyra3dXrErrorCode } from '../xr/types.js';
@@ -112,10 +113,7 @@ function reportSafely(report: (this: void, error: unknown) => void, error: unkno
 }
 
 function resetCanvas(canvas: HTMLCanvasElement): void {
-  let failed = false, failure: unknown;
-  try { canvas.width = 1; } catch (error) { failed = true; failure = error; }
-  try { canvas.height = 1; } catch (error) { if (!failed) { failed = true; failure = error; } }
-  if (failed) throw failure;
+  disposeAll([() => { canvas.width = 1; }, () => { canvas.height = 1; }]);
 }
 
 function direction(document: Document, container: HTMLElement): PointsXrLabelDirection {
@@ -220,16 +218,16 @@ function ownedBuffer(buffer: ArrayBufferLike): ArrayBuffer {
 function captureQuadBuffers(buffers: Buffers, resources: PointsXrLabelResources): void {
   const geometry = resources.geometries?.[0];
   if (!geometry) return;
-  let failed = false, failure: unknown;
-  try {
-    const position = geometry.attributes['position']?.array.buffer;
-    if (position !== undefined) buffers[2] = ownedBuffer(position);
-  } catch (error) { failed = true; failure = error; }
-  try {
-    const index = geometry.index?.array.buffer;
-    if (index !== undefined) buffers[3] = ownedBuffer(index);
-  } catch (error) { if (!failed) { failed = true; failure = error; } }
-  if (failed) throw failure;
+  disposeAll([
+    () => {
+      const position = geometry.attributes['position']?.array.buffer;
+      if (position !== undefined) buffers[2] = ownedBuffer(position);
+    },
+    () => {
+      const index = geometry.index?.array.buffer;
+      if (index !== undefined) buffers[3] = ownedBuffer(index);
+    },
+  ]);
 }
 
 function retainedBuffer(resources: PointsXrLabelResources, buffer: ArrayBuffer): boolean {
@@ -250,20 +248,17 @@ function retireReady(cell: JobCell, move: boolean): PointsXrLabelResources | und
   if (!ready) return undefined;
   cell.ready = undefined;
   const buffers = ready.buffers;
-  let failed = false, failure: unknown;
-  const attempt = (task: () => void): void => { try { task(); } catch (error) {
-    if (!failed) { failed = true; failure = error; }
-  } };
-  if (!move) attempt(() => { disposePointsXrLabelResources(ready.resources); });
+  const tasks: (() => void)[] = [];
+  if (!move) tasks.push(() => { disposePointsXrLabelResources(ready.resources); });
   for (let index = 0; index < buffers.length; index++) {
     const buffer = buffers[index];
     if (!buffer || buffers.indexOf(buffer) !== index) continue;
-    attempt(() => {
+    tasks.push(() => {
       if (move && ready.retained[index]) ready.account.transfer(buffer);
       else ready.account.release(buffer);
     });
   }
-  if (failed) throw failure;
+  disposeAll(tasks);
   return ready.resources;
 }
 

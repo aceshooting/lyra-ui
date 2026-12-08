@@ -129,6 +129,8 @@ describe('AdjacentRunScheduler', () => {
       scheduler.adopted();
       expect(canceled).to.deep.equal([9001]);
       await waitUntil(() => frameMeasures >= 1, 'adopted scheduler never measured on the destination window');
+      // Clear any ResizeObserver-scheduled frame before installing the spy rAF on the iframe window.
+      scheduler.dispose();
 
       // Schedule on the iframe window, move back to the main document, and dispose() cancels on the iframe window.
       const frameCanceled: number[] = [];

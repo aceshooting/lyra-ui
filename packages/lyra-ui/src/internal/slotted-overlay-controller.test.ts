@@ -59,3 +59,22 @@ it('drops a settled read queued by a previous mount', async () => {
     overlay.remove();
   }
 });
+
+it('reconciles an already-open anchored overlay inside an open shadow root of a slotted child', async () => {
+  const wrapper = document.createElement('div');
+  const shadow = wrapper.attachShadow({ mode: 'open' });
+  const inner = document.createElement('div');
+  const overlay = document.createElement('lr-export-button');
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  inner.append(overlay);
+  shadow.append(inner);
+
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const parent = host.parentNode!;
+  host.append(wrapper);
+  // Disconnect and reconnect host so #reconcile() runs against the slotted shadow subtree.
+  host.remove();
+  parent.append(host);
+  await host.updateComplete;
+  expect(host.overlay.open).to.equal(true);
+});

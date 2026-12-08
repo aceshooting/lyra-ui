@@ -1079,6 +1079,7 @@ describe('document token layer: inventory and observation', () => {
     (tree.querySelector('#app') as AppShell).markup = '<p data-lr-not-a-scope id="inside" style="--lr-theme-color-surface-default: red"></p>';
     const found = findUnscopedThemeInputs(tree).map((element) => element.id);
     expect(found).to.deep.equal(['unscoped', 'inside']);
+    expect(findUnscopedThemeInputs().some((element) => element.id === 'unscoped')).to.equal(true);
   });
 
   it('observes every attribute that can make an element a scope', () => {
@@ -1247,5 +1248,35 @@ describe('document token layer: a removed browsing context', () => {
       adoptLyraTokens(frameDocument);
       probe.setAttribute('data-lr-mode', 'dark');
     }).not.to.throw();
+  });
+
+  it('ignores load listeners and pending assigned-slot microtasks after an iframe detaches', async () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const frameDocument = frame.contentDocument!;
+    const frameView = frame.contentWindow!;
+    const listeners: Array<() => void> = [];
+    const originalAdd = frameView.addEventListener.bind(frameView);
+    frameView.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (type === 'load' && typeof listener === 'function') listeners.push(listener as () => void);
+      return originalAdd(type, listener, options);
+    }) as typeof frameView.addEventListener;
+    Object.defineProperty(frameDocument, 'readyState', { configurable: true, value: 'loading' });
+
+    const host = frameDocument.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    frameDocument.body.append(host);
+    const probe = document.createElement(tag('layer-probe')) as LayerProbe;
+    host.append(frameDocument.adoptNode(probe));
+    // Attach a slot synchronously so assignedSlot resolves if the microtask does not check defaultView.
+    shadow.innerHTML = '<section data-lr-theme="dark"><slot></slot></section>';
+    frame.remove();
+    expect(frameDocument.defaultView).to.equal(null);
+    expect(listeners.length).to.equal(1);
+
+    expect(() => {
+      for (const listener of listeners) listener();
+    }).not.to.throw();
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 });

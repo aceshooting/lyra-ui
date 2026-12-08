@@ -1,4 +1,5 @@
 import { Group, InstancedMesh, type BufferAttribute, type BufferGeometry, type Material, type Mesh, type Texture, type Vector2, type Vector4 } from 'three';
+import { disposeAll } from '../core/dispose.js';
 import { fitOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import type { GraphPreparedData } from './data-preparation.js';
 import { createGraphSceneFactsWork, type GraphSceneFacts } from './scene-facts-work.js';
@@ -39,7 +40,7 @@ export interface GraphPresentationSnapshotWork {
 }
 
 const STYLE_FIELDS = ['palette', 'fontFamily', 'background', 'foreground', 'muted', 'accent', 'focus',
-  'fontSize', 'pointSize', 'lineWidth', 'devicePixelRatio', 'reducedMotion', 'forcedColors'] as const;
+  'fontSize', 'pointSize', 'lineWidth', 'devicePixelRatio', 'reducedMotion', 'forcedColors', 'direction'] as const;
 const STATE_FIELDS = ['selected', 'dimmed', 'hover', 'focus'] as const;
 type SnapshotPhase = 'setup' | 'presentation' | 'style' | 'palette-header' | 'palette' | 'resolve'
   | 'style-finish' | 'state' | 'open' | 'advance' | 'finish';
@@ -644,9 +645,7 @@ function createGraphPresentationNativeLease(slots: PresentationNativeSlot[]): Gr
   };
 }
 function quiescePresentationOwners(owners: readonly GraphPresentationOwner[]): void {
-  let failed = false, failure: unknown;
-  for (const owner of owners) try { quiesceGraphPresentationOwner(owner); } catch (error) { if (!failed) { failed = true; failure = error; } }
-  if (failed) throw failure;
+  disposeAll(owners.map((owner) => () => quiesceGraphPresentationOwner(owner)));
 }
 function requireDetachedPresentationRoots(roots: GraphPresentationRootSet): void {
   if (roots.world.parent !== null || roots.pick.parent !== null || roots.overlay.parent !== null) closedGraphPresentation();
@@ -699,12 +698,12 @@ function retireGraphPresentationParts(owners: GraphPresentationOwner[], groups: 
   const ordered = [...native.filter(owner => owner.kind === 'composite'),
     ...native.filter(owner => owner.kind === 'ordinary' || owner.kind === 'decorations'),
     ...native.filter(owner => owner.kind === 'edges'), ...native.filter(owner => owner.kind === 'nodes')];
-  let failed = false, failure: unknown;
-  try { quiescePresentationOwners(semantic); } catch (error) { failed = true; failure = error; }
-  semantic.length = 0;
-  for (const owner of ordered) try { disposeGraphPresentationNativeOwner(owner); } catch (error) { if (!failed) { failed = true; failure = error; } }
-  for (const group of knownGroups) try { group.removeFromParent(); } catch (error) { if (!failed) { failed = true; failure = error; } }
-  if (failed) throw failure;
+  const semanticCopy = semantic.splice(0);
+  disposeAll([
+    () => quiescePresentationOwners(semanticCopy),
+    ...ordered.map((owner) => () => disposeGraphPresentationNativeOwner(owner)),
+    ...knownGroups.map((group) => () => { group.removeFromParent(); }),
+  ]);
 }
 
 
@@ -826,16 +825,16 @@ export function createGraphPresentationWork(input: GraphPresentationWorkInput, c
   const close = (): void => {
     state.active = false; state.guard = undefined;
     if (running) { state.child?.dispose(); return; }
-    let failed = false, failure: unknown;
-    try { state.child?.dispose(); } catch (error) { failed = true; failure = error; }
-    pendingOwner();
-    const candidate = state.candidate, owners = state.owners, groups = state.groups;
-    release();
-    try {
-      if (candidate) prepareGraphPresentationRetirement(candidate).dispose();
-      else retireGraphPresentationParts(owners, groups);
-    } catch (error) { if (!failed) { failed = true; failure = error; } }
-    if (failed) throw failure;
+    disposeAll([
+      () => { state.child?.dispose(); },
+      () => {
+        pendingOwner();
+        const candidate = state.candidate, owners = state.owners, groups = state.groups;
+        release();
+        if (candidate) prepareGraphPresentationRetirement(candidate).dispose();
+        else retireGraphPresentationParts(owners, groups);
+      },
+    ]);
   };
   function* child<T extends PresentationChildValue>(kind: PresentationChildKind, factory: () => PresentationChildWork): Generator<PresentationCost, T> {
     state.childKind = kind; state.child = factory(); state.awaitingChild = true;

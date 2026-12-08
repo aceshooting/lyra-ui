@@ -4,7 +4,9 @@ export const WIDGET_MAX_NODES = 5000;
 export const WIDGET_MAX_PROPS_PER_NODE = 100;
 export const WIDGET_MAX_WARNINGS = 100;
 /** Longest `$bind` pointer resolved; the same ceiling as an authored widget string. */
-const WIDGET_MAX_POINTER_LENGTH = 16_384;
+export const WIDGET_MAX_POINTER_LENGTH = 16_384;
+/** Maximum reference-token segment count walked in one JSON pointer. */
+export const WIDGET_MAX_POINTER_SEGMENTS = 64;
 
 function decodePointerSegment(raw: string): string | undefined {
   let decoded = '';
@@ -31,11 +33,15 @@ function canonicalArrayIndex(segment: string): number | undefined {
 /** Resolves an RFC 6901 pointer without accepting noncanonical array-index spellings. */
 export function readWidgetPointer(root: unknown, path: string): unknown {
   if (path === '') return root;
-  // Bounded like every authored string: an oversized pointer never reaches split().
-  if (path.length > WIDGET_MAX_POINTER_LENGTH) return undefined;
-  if (!path.startsWith('/')) return undefined;
+  // Bounded like every authored string: an oversized pointer never walks or allocates segments.
+  if (path.length > WIDGET_MAX_POINTER_LENGTH || !path.startsWith('/')) return undefined;
   let current = root;
-  for (const raw of path.slice(1).split('/')) {
+  let start = 1;
+  let segments = 0;
+  while (true) {
+    if (++segments > WIDGET_MAX_POINTER_SEGMENTS) return undefined;
+    const slash = path.indexOf('/', start);
+    const raw = slash === -1 ? path.slice(start) : path.slice(start, slash);
     const segment = decodePointerSegment(raw);
     if (segment === undefined) return undefined;
     if (
@@ -58,6 +64,8 @@ export function readWidgetPointer(root: unknown, path: string): unknown {
     } else {
       return undefined;
     }
+    if (slash === -1) break;
+    start = slash + 1;
   }
   return current;
 }

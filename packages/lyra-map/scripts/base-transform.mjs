@@ -1,8 +1,6 @@
-import { fileURLToPath } from 'node:url';
-import { resolve, dirname } from 'node:path';
 import { serializeJavaScript } from './code-serialization.mjs';
-const base = dirname(fileURLToPath(import.meta.resolve('maplibre-gl/package.json')));
-const src = resolve(base, 'src');
+import { relativeSourcePath, upstreamSrc } from './transform-utils.mjs';
+const src = upstreamSrc;
 const layerClass = {
   CircleStyleLayer: 'circle',
   HeatmapStyleLayer: 'heatmap',
@@ -40,8 +38,8 @@ function registry(code, classes, prepare) {
 export const basePlugin = {
   name: 'map-feature-registry',
   async transform(code, id) {
-    if (!id.startsWith(src)) return;
-    const relative = id.slice(src.length + 1);
+    const relative = relativeSourcePath(id, src);
+    if (!relative) return;
     const original = code;
     if (relative === 'style/create_style_layer.ts') code = registry(code, layerClass, 'prepareStyleLayers');
     if (relative === 'source/source.ts') code = registry(code, sourceClass, 'prepareSources');

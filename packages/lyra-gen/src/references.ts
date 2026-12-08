@@ -1,4 +1,4 @@
-import { failure } from './json-bytes.js';
+import { failure, utf8Bytes } from './json-bytes.js';
 import { isSafeKey, resolveLimits, snapshotJson } from './schema.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult } from './types.js';
 
@@ -51,7 +51,6 @@ export function resolveReferences(input: unknown, context: LyraGenReferenceConte
   let remaining = 256;
   let materializedBytes = 0;
   const maxBytes = resolveLimits(context.limits).maxBytes;
-  const encoder = new TextEncoder();
   // Each entry is admitted once per call, however many references select from it.
   const admittedEntries = new Map<LyraGenReferenceValue, LyraGenResult<JsonValue>>();
   const walk = (value: JsonValue): JsonValue => {
@@ -77,7 +76,7 @@ export function resolveReferences(input: unknown, context: LyraGenReferenceConte
       if (!admitted.ok) { failureResult = admitted; return null; }
       const selected = readPointer(admitted.value, match[3]?.slice(1) ?? '');
       if (!selected.ok) { failureResult = selected; return null; }
-      materializedBytes += encoder.encode(JSON.stringify(selected.value)).byteLength;
+      materializedBytes += utf8Bytes(JSON.stringify(selected.value));
       if (materializedBytes > maxBytes) { failureResult = failure('limit.references', 'Resolved references exceed the accumulated byte budget.'); return null; }
       // Resolved host data is literal data, never recursively interpreted as another reference.
       return selected.value;

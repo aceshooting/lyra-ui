@@ -177,7 +177,12 @@ function containingLabel(node: Node): HTMLLabelElement | null {
 /** The surface of `external-label-association.ts` this module drives after loading it. */
 interface IndexedLabelAssociation {
   observeIndexedLabelAssociations(host: HTMLElement, listener: () => void): AssociationRootSubscription;
-  replayIndexedLabelAssociations(root: Node, records: readonly MutationRecord[], overflow: boolean): void;
+  replayIndexedLabelAssociations(
+    root: Node,
+    records: readonly MutationRecord[],
+    overflow: boolean,
+    refreshHosts?: readonly HTMLElement[],
+  ): void;
 }
 
 /** The indexed observer once loaded; every later subscription uses it directly. */
@@ -273,11 +278,13 @@ function migrateLeanAssociationRoot(entry: LeanAssociationRoot, indexed: Indexed
   leanAssociationRoots.delete(entry.root);
   const records = [...(entry.pending ?? []), ...(entry.observer?.takeRecords() ?? [])];
   entry.observer?.disconnect();
+  const refreshHosts: HTMLElement[] = [];
   for (const subscription of entry.subscriptions) {
     subscription.indexed = indexed.observeIndexedLabelAssociations(subscription.host, subscription.listener);
     subscription.indexed.update(subscription.labels);
+    if (subscription.labels.length > 0) refreshHosts.push(subscription.host);
   }
-  indexed.replayIndexedLabelAssociations(entry.root, records, entry.overflow);
+  indexed.replayIndexedLabelAssociations(entry.root, records, entry.overflow, refreshHosts);
 }
 
 /**

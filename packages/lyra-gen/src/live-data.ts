@@ -1,4 +1,5 @@
 import type { JsonObject, JsonValue } from './types.js';
+import { utf8Bytes } from './json-bytes.js';
 import { snapshotJson } from './schema.js';
 import { readPointer } from './references.js';
 
@@ -215,7 +216,7 @@ export class DashboardDataQueue<T extends JsonValue> {
     let admitted: T;
     try { admitted = admitJson(value, this.options.maxBytes); } catch { this.droppedCount++; return false; }
     const encoded = JSON.stringify(admitted);
-    const bytes = new TextEncoder().encode(encoded).byteLength;
+    const bytes = utf8Bytes(encoded);
     if (bytes > this.options.maxBytes) { this.droppedCount++; return false; }
     const full = () => this.items.length >= this.options.maxItems || this.retainedBytes + bytes > this.options.maxBytes;
     if (full() && this.options.overflow !== 'drop-oldest') { this.droppedCount++; return false; }

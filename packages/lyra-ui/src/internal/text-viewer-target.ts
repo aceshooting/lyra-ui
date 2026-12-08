@@ -212,7 +212,6 @@ export function TextViewerTarget(
     }
 
     override disconnectedCallback(): void {
-      this.searchRequest++;
       for (const resolve of this.disconnectWaiters) resolve();
       this.disconnectWaiters.clear();
       this.searchHandle?.release();
@@ -371,14 +370,15 @@ export function TextViewerTarget(
       this.updateSearchRanges();
       this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
       this.paintRanges();
+      const matchCount = this.searchMatches.length;
       this.emit('lr-search-change', {
         query: this.searchQuery,
-        matchCount: this.searchMatches.length,
+        matchCount,
         matchCountExact: this.searchMatchCountExact,
         activeIndex: this.searchActiveIndex,
       });
       await this.scrollSearchMatch();
-      return this.searchMatches.length;
+      return request === this.searchRequest ? matchCount : 0;
     }
 
     /** Moves the active match to the next retained match, wrapping at the end, and scrolls it

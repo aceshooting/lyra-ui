@@ -90,11 +90,12 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
 
   const admitBindingState = (view: LyraGenView | undefined, supplied: JsonValue | undefined): LyraGenResult<JsonValue | undefined> => {
     if (supplied === undefined || !view) return { ok: true, value: undefined, diagnostics: [] };
-    const state = createSurfaceState(view, supplied);
+    const state = createSurfaceState(view, supplied, options.limits);
     for (const [pointer, owner] of Object.entries(state.owners)) {
       const value = readPointer(supplied, pointer);
       if (!value.ok) continue;
-      const schema = catalog.components[owner.type]?.properties[owner.property];
+      const component = Object.hasOwn(catalog.components, owner.type) ? catalog.components[owner.type] : undefined;
+      const schema = component && Object.hasOwn(component.properties, owner.property) ? component.properties[owner.property] : undefined;
       if (!schema) return failure('state.unauthorized', 'Binding state has no catalog property schema.');
       const checked = validateSchema(value.value, schema, options.limits);
       if (!checked.ok) return checked;

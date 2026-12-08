@@ -90,4 +90,19 @@ describe('KeyedCopyFeedback', () => {
     feedback.show('a', true);
     expect(feedback.state).to.equal(null);
   });
+
+  it('preserves active feedback across hostDisconnected() when deferDisconnect is enabled', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const deferred = new KeyedCopyFeedback(host, { durationMs: 1000, deferDisconnect: true });
+    deferred.show('row-1', true);
+    deferred.hostDisconnected();
+    expect(deferred.for('row-1')).to.deep.include({ ok: true });
+    deferred.clear();
+    expect(deferred.state).to.equal(null);
+
+    const immediate = new KeyedCopyFeedback(host, {});
+    immediate.show('row-2', true);
+    immediate.hostDisconnected();
+    expect(immediate.state).to.equal(null);
+  });
 });

@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { serializeJavaScript } from './code-serialization.mjs';
 import { basePlugin } from './base-transform.mjs';
@@ -8,9 +7,9 @@ import { transformSpriteKeys } from './sprite-key-transform.mjs';
 import { addPreparedFeatures } from './prepared-mutations.mjs';
 import { snapshotFeatureRequirements } from './feature-requirements.mjs';
 import { createPreparationRuntime } from './preparation-runtime.mjs';
+import { relativeSourcePath, replaceExact, upstreamSrc } from './transform-utils.mjs';
 
-const base = dirname(fileURLToPath(import.meta.resolve('maplibre-gl/package.json')));
-export const src = resolve(base, 'src');
+export const src = upstreamSrc;
 export const virtual = new Map();
 export const changed = new Map();
 const moduleId = (name) => resolve(src, 'modular', name + '.ts');
@@ -20,11 +19,7 @@ const prepareId = moduleId('prepare');
 const globeCameraId = moduleId('globe-camera');
 const tileTransferRegistrations = `register('CanonicalTileID', CanonicalTileID);
 register('OverscaledTileID', OverscaledTileID, {omit: ['terrainRttPosMatrix32f']});`;
-function replace(code, old, value, count = 1) {
-  const n = code.split(old).length - 1;
-  if (n !== count) throw Error(`Patch mismatch ${old.slice(0, 80)}: ${n} != ${count}`);
-  return code.replaceAll(old, value);
-}
+const replace = (code, old, value, count = 1) => replaceExact(code, old, value, count);
 function family(name) {
   if (name === 'prelude' || name === 'projectionMercator' || name === 'clippingMask' || name === 'depth') return 'core';
   if (name.startsWith('projectionGlobe')) return 'globe';
@@ -188,8 +183,9 @@ export const completePlugin = {
     return virtual.get(id);
   },
   async transform(original, id) {
-    if (!id.startsWith(src + '/') || virtual.has(id)) return;
-    const rel = id.slice(src.length + 1);
+    if (virtual.has(id)) return;
+    const rel = relativeSourcePath(id, src);
+    if (!rel) return;
     let code = (await basePlugin.transform(original, id))?.code ?? original;
     if (rel === 'util/config.ts')
       code = replace(code, '    REGISTERED_PROTOCOLS: {},', '    REGISTERED_PROTOCOLS: Object.create(null),');
@@ -279,7 +275,7 @@ export const completePlugin = {
       code = replace(
         code,
         'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {',
-        'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;'
+        'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};'
       );
       code = replace(
         code,
@@ -287,7 +283,10 @@ export const completePlugin = {
         `addPreparedFeatures(descriptors,options={}) {return addPreparedFeatures(this,descriptors,options);}
     prepareFeatures(requirements,options={}) {return prepareMapFeatures(this,requirements,options);}
     _updateStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {
+        const prevMeta=this._modularPendingMeta;this._modularPendingMeta=undefined;
         if(!style||!this.style?._loaded||options?.modularRestore)return this._commitStyle(style,options);
+        const nextUrl=this._styleUrl,nextFont=this._localIdeographFontFamily;
+        if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}
         this._diffStyleRequest?.abort();this._diffStyleRequest=null;
         const target=this.style;const controller=beginPreparation(target);this._modularReplacement=controller;
         void (async()=>{try{
@@ -295,6 +294,7 @@ export const completePlugin = {
             if(typeof style==='string'){const request=await this._requestManager.transformRequest(style,ResourceType.Style);controller.signal.throwIfAborted();json=(await getJSON(request,controller)).data;}
             const state=await prepareReplacement(target,json,options??{},controller);controller.signal.throwIfAborted();
             if(!state||this.style!==target||this._removed)return;
+            if(prevMeta){this._styleUrl=nextUrl;this._localIdeographFontFamily=nextFont;}
             this._commitStyle(state,{...options,transformStyle:undefined,modularPrepared:true});
         }catch(error){if(!isAbortError(error))this.fire(new ErrorEvent(ensureError(error)));}})();return this;
     }
@@ -326,18 +326,33 @@ export const completePlugin = {
       code = replace(code, 'this.style.placement.variableOffsets', 'this.style.placement?.variableOffsets ?? {}');
       code = replace(
         code,
+        'async _diffStyle(style: StyleSpecification | string, options?: StyleSwapOptions & StyleOptions): Promise<void> {',
+        'async _diffStyle(style: StyleSpecification | string, options?: StyleSwapOptions & StyleOptions): Promise<void> {\n        const prevMeta=this._modularPendingMeta;this._modularPendingMeta=undefined;\n        const nextUrl=this._styleUrl,nextFont=this._localIdeographFontFamily;\n        if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}'
+      );
+      code = replace(
+        code,
+        'this._updateDiff(response.data, options);',
+        'this._modularDiffMeta=prevMeta?{prevMeta,nextUrl,nextFont}:undefined;this._updateDiff(response.data, options);'
+      );
+      code = replace(
+        code,
+        'this._updateDiff(style, options);',
+        'this._modularDiffMeta=prevMeta?{prevMeta,nextUrl,nextFont}:undefined;this._updateDiff(style, options);'
+      );
+      code = replace(
+        code,
         '_updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): void {',
-        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
+        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style,diffMeta=this._modularDiffMeta;this._modularDiffMeta=undefined;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
       );
       code = replace(
         code,
         'if (this.style.setState(style, options)) {',
-        'if (await targetStyle.setState(style, options)) {'
+        'const changed=await targetStyle.setState(style, options);\n            if(diffMeta&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            if (changed) {'
       );
       code = replace(
         code,
         '        } catch (e) {\n            warnOnce(\n                `Unable to perform style diff:',
-        '        } catch (e) {\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            warnOnce(\n                `Unable to perform style diff:'
+        '        } catch (e) {\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
       );
     }
     if (rel === 'tile/tile.ts') {
@@ -388,7 +403,7 @@ export const completePlugin = {
       code = replace(
         code,
         'let nextState = options.transformStyle ? options.transformStyle(previousStyle, json) : json;',
-        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        let nextState = snapshotStyle(options.transformStyle ? options.transformStyle(previousStyle, json) : json);\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return;'
+        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        let nextState = options.modularPrepared ? json : snapshotStyle(options.transformStyle ? options.transformStyle(previousStyle, json) : json);\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return;'
       );
       code = replace(
         code,
@@ -431,7 +446,7 @@ export const completePlugin = {
         'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;',
         'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState))return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return false;'
       );
-      code = replace(code, 'nextState = clone(nextState);', 'nextState = snapshotStyle(nextState);');
+      code = replace(code, 'nextState = clone(nextState);', '');
       code = replace(
         code,
         'const changes = diffStyles(serializedStyle, nextState);',

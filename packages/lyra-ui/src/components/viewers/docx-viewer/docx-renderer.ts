@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from 'lit';
 import type { AnchorTargetCapabilities } from '../../../internal/document-anchors.js';
-import type { LyraDocumentFile } from '../document-viewer/registry.js';
+import type { LyraDocumentFile } from '../../../internal/document-renderer-registry.js';
 
 /** The renderer descriptor shared by the eager `lr-docx-viewer` entry and its lazy register-only entry. */
 export const DOCX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';

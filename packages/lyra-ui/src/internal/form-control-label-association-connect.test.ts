@@ -28,28 +28,37 @@ describe('external labels associated before the indexed observer loads', () => {
     const control = document.createElement(tag('checkbox')) as CheckboxControl;
     control.id = 'connect-label-control';
     label.htmlFor = control.id;
-    label.textContent = 'Initial name';
+    label.innerHTML = 'Initial name <span class="marker">extra</span>';
     container.append(label, control);
     document.body.append(container);
     try {
       await control.updateComplete;
       const semantic = control.shadowRoot!.querySelector<HTMLElement>('[role="checkbox"],input')!;
       // Applied by the control's own refresh, independent of the observer chunk.
-      expect(semantic.getAttribute('aria-label')).to.equal('Initial name');
+      expect(semantic.getAttribute('aria-label')).to.equal('Initial name extra');
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(failedLoads).to.be.greaterThan(0);
       expect(isExternalLabelAssociationIndexed()).to.equal(false);
+
+      // Mutate a label-content attribute while the indexed chunk is still unloaded:
+      // migrating the lean root must refresh active labelled subscriptions so it is never dropped.
+      const marker = label.querySelector<HTMLSpanElement>('.marker')!;
+      marker.hidden = true;
       __setExternalLabelAssociationLoaderForTesting();
 
-      // Changes before the indexed observer arrives are seen by the lean observer and replayed.
-      label.textContent = 'Retitled';
+      // Trigger migration via an unrelated label mutation, then verify both edits reached the control.
       const second = document.createElement('label');
       second.htmlFor = control.id;
       second.textContent = 'second';
       container.append(second);
-      await waitUntil(() => semantic.getAttribute('aria-label') === 'Retitled second',
-        'both label changes reach the semantic control');
+      await waitUntil(() => semantic.getAttribute('aria-label') === 'Initial name second',
+        'label-content edits made before migration and newly added labels both reach the semantic control');
       expect(isExternalLabelAssociationIndexed()).to.equal(true);
+
+      // After migration, further label-content attribute edits inside the associated label stay live.
+      marker.hidden = false;
+      await waitUntil(() => semantic.getAttribute('aria-label') === 'Initial name extra second',
+        'post-migration label-content attribute edits stay live');
 
       label.click();
       await waitUntil(() => control.checked, 'the label still activates the control');

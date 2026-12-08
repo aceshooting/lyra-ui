@@ -11,7 +11,7 @@
  * .webp asset, not a .svg — the compact tier is a raster (see build-compact.mjs for why).
  * @type {Record<string, () => Promise<string>>}
  */
-export const FLAG_LOADERS_COMPACT = {
+export const FLAG_LOADERS_COMPACT = Object.freeze({
   __proto__: null,
   ad: () => import('./compact/loaders/ad.js').then((m) => m.default),
   af: () => import('./compact/loaders/af.js').then((m) => m.default),
@@ -78,4 +78,4 @@ export const FLAG_LOADERS_COMPACT = {
   vi: () => import('./compact/loaders/vi.js').then((m) => m.default),
   yt: () => import('./compact/loaders/yt.js').then((m) => m.default),
   zm: () => import('./compact/loaders/zm.js').then((m) => m.default),
-};
+});

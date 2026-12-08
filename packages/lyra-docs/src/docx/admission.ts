@@ -8,7 +8,7 @@ import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, re
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 // The input cap matches the largest package the session exports, so a saved document always reopens.
-const LIMITS = { ...DOCX_ZIP_LIMITS, totalPixels: 64_000_000, images: 256 };
+const LIMITS = { ...DOCX_ZIP_LIMITS, totalPixels: 64_000_000, images: 256, svgStyle: 262_144 };
 /** External targets the engine records but never fetches: links, Word templates and linked pictures. */
 const INERT_EXTERNAL = new Set(['hyperlink', 'attachedTemplate', 'image']);
 /** Embedded content that can execute or import foreign markup stays refused; fonts and OLE/chart packages are opaque. */
@@ -17,6 +17,27 @@ const OFFICE_REL = `${OFFICE_REL_NS}/`;
 /** SVG content that can run script, load or embed foreign content, or animate a reference into a navigation. */
 const ACTIVE_SVG = new Set(['script', 'foreignobject', 'handler', 'listener', 'iframe', 'object', 'embed', 'animate', 'set',
   'animatemotion', 'animatetransform', 'animatecolor', 'discard']);
+const SVG_ATTR_EXTERNAL = /url\s*\(\s*['"]?\s*[^#'"\s)]|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(/i;
+const SVG_CSS_EXTERNAL = /@import|url\s*\(\s*['"]?\s*[^#'"\s)]|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(/i;
+/** Strip CSS block comments in a single linear scan so split tokens cannot hide external fetches. */
+function stripCssComments(css: string): string {
+  let out = '';
+  let index = 0;
+  while (index < css.length) {
+    const start = css.indexOf('/*', index);
+    if (start === -1) return out + css.slice(index);
+    out += css.slice(index, start);
+    const end = css.indexOf('*/', start + 2);
+    if (end === -1) return out;
+    index = end + 2;
+  }
+  return out;
+}
+/** Reject CSS external fetches, including escapes or comment splits inside SVG stylesheets and style attributes. */
+function inspectSvgCss(css: string): void {
+  const stripped = stripCssComments(css);
+  if (css.includes('\\') || SVG_CSS_EXTERNAL.test(css) || SVG_CSS_EXTERNAL.test(stripped)) reject('external-resource');
+}
 const isWordPart = (name: string) => name.slice(0, 5).toLowerCase() === 'word/';
 /** A content type without parameters such as `; charset=utf-8`, which never change the XML family. */
 const bareType = (type: string) => type.split(';', 1)[0]!.trim();
@@ -78,7 +99,8 @@ function internalTarget(part: string, target: string): string {
 async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, signal?: AbortSignal, svg = false): Promise<void> {
   if (bytes.length > LIMITS.xml) reject('resource-limit');
   const text = decoder.decode(bytes);
-  let depth = 0, root = false, styleDepth = 0;
+  let depth = 0, root = false, styleChars = 0;
+  const styleBuffers: string[][] = [];
   const ids = new Set<string>();
   const parser = new SaxesParser({ xmlns: true });
   parser.on('error', () => reject());
@@ -134,17 +156,24 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
       if (['src', 'href'].includes(attribute.local) && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && attribute.value && !attribute.value.startsWith('#')) reject('external-resource');
       // A picture opened on its own (for example in a new tab) is a document: event handlers would run.
       if (svg && /^on/i.test(attribute.local)) reject();
-      if (svg && /url\s*\(\s*['"]?\s*[^#'"\s)]/i.test(attribute.value)) reject('external-resource');
+      if (svg && attribute.local.toLowerCase() === 'style') inspectSvgCss(attribute.value);
+      else if (svg && SVG_ATTR_EXTERNAL.test(attribute.value)) reject('external-resource');
     }
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
-    if (svg && node.local.toLowerCase() === 'style') styleDepth = depth;
+    if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);
   });
-  parser.on('closetag', () => { if (depth-- === styleDepth) styleDepth = 0; });
+  parser.on('closetag', tag => {
+    depth--;
+    if (svg && tag.local.toLowerCase() === 'style') inspectSvgCss(styleBuffers.pop()!.join(''));
+  });
   const countNode = () => { if (++info.nodes > LIMITS.nodes) reject('resource-limit'); };
   // Style sheets inside a picture may import or reference foreign resources.
-  const styleText = (text: string) => {
+  const styleText = (chunk: string) => {
     countNode();
-    if (styleDepth && /@import|url\s*\(\s*['"]?\s*[^#'"\s)]/i.test(text)) reject('external-resource');
+    if (!styleBuffers.length) return;
+    styleChars += chunk.length;
+    if (styleChars > LIMITS.svgStyle) reject('resource-limit');
+    styleBuffers[styleBuffers.length - 1]!.push(chunk);
   };
   parser.on('text', styleText);
   parser.on('cdata', styleText);

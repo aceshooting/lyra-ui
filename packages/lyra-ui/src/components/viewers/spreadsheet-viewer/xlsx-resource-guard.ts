@@ -76,17 +76,19 @@ export function assertXlsxArchiveWithinLimits(
       if (FOREIGN_PACKAGE_PART.test(name)) {
         throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
       }
-      const xml = inspectXml(entry)!;
-      if (!name.endsWith('.bin')) return refusingUtf16(xml);
+      let inspector = inspectXml(entry)!;
+      // Match SheetJS's case-sensitive `.bin` check so uppercase `.BIN` parts cannot bypass UTF-16 refusal.
+      if (!entry.name.endsWith('.bin')) inspector = refusingUtf16(inspector);
+      if (!name.endsWith('.bin')) return inspector;
       return {
         write(chunk) {
           binaryBytes += chunk.byteLength;
           if (binaryBytes > maxCells * MIN_BINARY_CELL_BYTES) {
             throw new LyraResourceLimitError('The spreadsheet archive contains too many binary records.');
           }
-          xml.write(chunk);
+          inspector.write(chunk);
         },
-        close: () => xml.close(),
+        close: () => inspector.close(),
       };
     },
   });

@@ -106,3 +106,10 @@ test('probing reports an unavailable 2D context', (t) => {
   assert.throws(() => probePanoramaMedia({ kind: 'image', element: { ownerDocument: document }, width: 4, height: 2 }), /validation is unavailable/u);
   assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
 });
+
+test('null media payloads and missing documents are refused without uncaught TypeErrors', (t) => {
+  assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: null }), /Unsupported panorama image/u);
+  assert.throws(() => inspectPanoramaMedia({ kind: 'video', video: null }), /decoded frame/u);
+  withGlobals(t, { document: undefined });
+  assert.throws(() => probePanoramaMedia({ kind: 'image', element: {}, width: 4, height: 2 }), /validation is unavailable/u);
+});

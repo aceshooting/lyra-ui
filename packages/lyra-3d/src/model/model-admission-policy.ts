@@ -1,3 +1,7 @@
+import {
+  arrayBufferByteLength, copyTypedArray, inspectTypedArray, isArrayBuffer,
+  isDetachedArrayBuffer, isResizableArrayBuffer, typedArrayBuffer, typedArrayTag,
+} from '../core/typed-arrays.js';
 import { ModelAdmissionError } from './model-admission-error.js';
 import { MODEL_LIMITS as LIMIT } from './limits.js';
 import type { ModelAdmissionFailure, ModelFormat } from './types.js';
@@ -29,9 +33,19 @@ export function createModelResourceBudget(allocations?: ModelAllocationHooks): M
 
 export function snapshotModelInput(input: ArrayBuffer | Uint8Array, format: ModelFormat): OwnedModelInput {
   modelAdmissionCheck(['gltf', 'glb', 'stl', 'obj', 'ply', 'xyz', 'pcd'].includes(format), 'unsupported');
-  modelAdmissionCheck(input instanceof ArrayBuffer || input instanceof Uint8Array);
-  const source = input instanceof Uint8Array ? input : new Uint8Array(input);
-  modelAdmissionCheck(source.buffer instanceof ArrayBuffer && !('resizable' in source.buffer && source.buffer.resizable));
-  modelAdmissionCheck(source.byteLength <= LIMIT.encodedBytes, 'limit');
-  return { format, bytes: new Uint8Array(source) };
+  if (typedArrayTag(input) === 'Uint8Array') {
+    const buffer = typedArrayBuffer(input);
+    modelAdmissionCheck(isArrayBuffer(buffer) && !isResizableArrayBuffer(buffer));
+    if (isDetachedArrayBuffer(buffer)) throw new TypeError('Cannot perform operation on a detached ArrayBuffer');
+    const checked = inspectTypedArray(input, ['Uint8Array'])!;
+    modelAdmissionCheck(checked.byteLength <= LIMIT.encodedBytes, 'limit');
+    return { format, bytes: copyTypedArray(checked) };
+  }
+  modelAdmissionCheck(isArrayBuffer(input) && !isResizableArrayBuffer(input));
+  if (isDetachedArrayBuffer(input)) throw new TypeError('Cannot perform operation on a detached ArrayBuffer');
+  const byteLength = arrayBufferByteLength(input);
+  modelAdmissionCheck(byteLength <= LIMIT.encodedBytes, 'limit');
+  const bytes = new Uint8Array(byteLength);
+  bytes.set(new Uint8Array(input));
+  return { format, bytes };
 }

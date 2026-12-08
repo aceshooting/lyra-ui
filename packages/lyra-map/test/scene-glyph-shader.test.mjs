@@ -73,3 +73,21 @@ test('observation reuses a linked glyph program for object and anchor draws', ()
     assert.deepEqual(item.gpu.snapshot(), before);
   } finally { item.stop(); }
 });
+
+test('multiple markers sharing one shader object upload shader uniforms once per frame', () => {
+  const item = createObservationFixture();
+  try {
+    const sharedShader = item.frame.geographic.shader();
+    const cachedFrame = Object.freeze({
+      ...item.frame,
+      geographic: Object.freeze({ ...item.frame.geographic, shader: () => sharedShader })
+    });
+    const second = { ...item.marker, id: 'second', rgba: [0.9, 0.2, 0.1, 1] };
+    item.renderer.render(cachedFrame, [item.marker, second]);
+    assert.equal(item.gpu.draws.length, 2);
+    const shaderUniformUploads = item.gpu.calls.filter(call => call[0] === 'uniform1f').length;
+    const anchorUploads = item.gpu.calls.filter(call => call[0] === 'uniform3fv').length;
+    assert.equal(shaderUniformUploads, 1, 'shared shader uniforms upload once for both markers');
+    assert.equal(anchorUploads, 2, 'per-marker anchor uniforms upload once per marker');
+  } finally { item.stop(); }
+});

@@ -74,11 +74,16 @@ describe('xlsx resource guard', () => {
       return bytes;
     };
     const rows = '<worksheet><sheetData><row><c/></row></sheetData></worksheet>';
-    for (const bigEndian of [false, true]) {
-      const source = await new JSZip().file('xl/worksheets/sheet1.xml', utf16(rows, bigEndian))
-        .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
-      await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source));
+    for (const partName of ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet1.BIN']) {
+      for (const bigEndian of [false, true]) {
+        const source = await new JSZip().file(partName, utf16(rows, bigEndian))
+          .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+        await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source));
+      }
     }
+    const binaryWithBom = await new JSZip().file('xl/vbaProject.bin', new Uint8Array([0xff, 0xfe, 0x01, 0x02]))
+      .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    await assertXlsxArchiveWithinLimits(binaryWithBom, 10, 10_000, { maxCells: 4 });
     const utf8 = await new JSZip().file('xl/worksheets/sheet1.xml', rows)
       .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
     await assertXlsxArchiveWithinLimits(utf8);

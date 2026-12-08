@@ -1,6 +1,7 @@
 import type { MessagePart } from '@aceshooting/lyra-ui/ai';
 import { createIslandParser, type IslandParser, type IslandResult } from './islands.js';
 import { validateCanonicalView } from './isolation.js';
+import { findViewNode } from './json-bytes.js';
 import type { LyraGenPartialView, LyraGenProgressiveOptions } from './partial-view.js';
 import { validateView } from './runtime.js';
 import { snapshotJson } from './schema.js';
@@ -227,16 +228,8 @@ export class LyraGenChatController {
 
   resolveCitation(surfaceId: string, nodeId: string): LyraGenChatSource | undefined {
     const raw = [...this.rawViews.values()].find(view => view.surfaceId === surfaceId);
-    if (!raw) return undefined;
-    const pending = [raw.root];
-    while (pending.length) {
-      const node = pending.pop()!;
-      if (node.id === nodeId && (node.type === 'citation' || node.type === 'source-card')) {
-        return this.source(node.props?.['sourceId']);
-      }
-      if (node.children) pending.push(...node.children);
-    }
-    return undefined;
+    const node = raw ? findViewNode(raw.root, nodeId) : undefined;
+    return node && (node.type === 'citation' || node.type === 'source-card') ? this.source(node.props?.['sourceId']) : undefined;
   }
 
   /** One host callback per activation id, bounded over the controller's lifetime. The caller

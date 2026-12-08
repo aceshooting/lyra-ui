@@ -321,6 +321,14 @@ export function __setShikiHighlighterCoreLoaderForTesting(
  * Only Shiki subpaths are imported here; the package's main entry and full grammar table remain
  * unreachable from lean component graphs.
  */
+function isFrozenSafely(value: object): boolean {
+  try {
+    return Object.isFrozen(value);
+  } catch {
+    return false;
+  }
+}
+
 export function loadShikiHighlighterCore(
   languages: Record<string, ShikiLanguageInput>
 ): Promise<ShikiHighlighterCore | null> {
@@ -329,14 +337,7 @@ export function loadShikiHighlighterCore(
   const engine = shikiCoreState.engineFactory;
   let perEngine = highlighterCores.get(languages);
   let cached = perEngine?.get(engine);
-  let frozen = false;
-  if (!cached) {
-    try {
-      frozen = Object.isFrozen(languages);
-    } catch {
-      // Reflection failures retain the existing asynchronous plain-text fallback.
-    }
-  }
+  const frozen = !cached && isFrozenSafely(languages);
   if (frozen) {
     for (let i = recentHighlighterCores.length - 1; i >= 0; i -= 1) {
       const entry = recentHighlighterCores[i]!;
@@ -347,13 +348,13 @@ export function loadShikiHighlighterCore(
         cached = promise;
         recentHighlighterCores.splice(i, 1);
         recentHighlighterCores.push({ languages: new WeakRef(languages), engine, promise: entry.promise });
+        perEngine ??= new Map();
+        perEngine.set(engine, cached);
+        highlighterCores.set(languages, perEngine);
+        const engineCache = perEngine;
         const matching = cached;
         void matching.then(core => {
-          if (core) {
-            const aliases = highlighterCores.get(languages) ?? new Map();
-            aliases.set(engine, matching);
-            highlighterCores.set(languages, aliases);
-          }
+          if (!core && engineCache.get(engine) === matching) engineCache.delete(engine);
         });
         break;
       }
@@ -451,6 +452,7 @@ export function resolvedShikiLanguages(
       const value = languages[key];
       if (value !== undefined && typeof value !== 'function') cached[key] = value;
     }
+    if (isFrozenSafely(languages)) Object.freeze(cached);
     resolvedLanguagesCache.set(languages, cached);
   }
   return cached;

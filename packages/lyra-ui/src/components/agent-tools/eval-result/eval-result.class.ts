@@ -402,13 +402,13 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
    *  localized evaluation-runs label when unset or empty, since the grid needs a name. */
   @property() label = '';
 
-  private get normalizedRuns(): EvalRunResult[] {
+  private get normalizedRuns(): readonly EvalRunResult[] {
     return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);
   }
-  private get normalizedColumns(): TableColumn<EvalRunResult>[] {
+  private get normalizedColumns(): readonly TableColumn<EvalRunResult>[] {
     return firstByIdentityMemo(Array.isArray(this.columns) ? this.columns : [], columnKey);
   }
-  private get normalizedRubricKeys(): RubricKey[] {
+  private get normalizedRubricKeys(): readonly RubricKey[] {
     return firstByIdentityMemo(Array.isArray(this.rubricKeys) ? this.rubricKeys : [], rubricKey);
   }
 

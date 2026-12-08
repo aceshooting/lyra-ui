@@ -1,4 +1,5 @@
 import { disposeAll } from '../core/dispose.js';
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { CanvasTexture, Color, ConeGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import type { Lyra3dState, Lyra3dWorldPoint } from '../core/contract.js';
 import { encodePickId, createPickMaterial } from '../core/picking.js';
@@ -41,11 +42,18 @@ export function admitGraphDecorations(input: GraphDecorationData, nodes: number,
   };
   const mode = graphDecorationMode(input.nodeLabels);
   if (input.withEdgeLabels !== undefined) graphEdgeLabelsVisible(input.withEdgeLabels);
-  if (input.directed !== undefined && (!(input.directed instanceof Uint8Array) || !(input.directed.buffer instanceof ArrayBuffer) || input.directed.length !== edges || !input.directed.every(isGraphDirectedValue))) throw new RangeError('Invalid graph directed mask');
+  const rawDirected = input.directed;
+  let directed: Uint8Array | undefined;
+  if (rawDirected !== undefined) {
+    const checkedDirected = inspectTypedArray(rawDirected, ['Uint8Array']);
+    if (!checkedDirected || checkedDirected.length !== edges) throw new RangeError('Invalid graph directed mask');
+    directed = copyTypedArray(checkedDirected);
+    if (!directed.every(isGraphDirectedValue)) throw new RangeError('Invalid graph directed mask');
+  }
   return {
     labels: labels(input.labels, nodes), edgeLabels: labels(input.edgeLabels, edges), nodeLabels: mode,
     withEdgeLabels: input.withEdgeLabels ?? false, edgeLabelMinZoom: graphDecorationScalar('edgeLabelMinZoom', input.edgeLabelMinZoom),
-    directed: input.directed?.slice(), particlesPerEdge: graphDecorationScalar('particlesPerEdge', input.particlesPerEdge),
+    directed, particlesPerEdge: graphDecorationScalar('particlesPerEdge', input.particlesPerEdge),
     particleSpeed: graphDecorationScalar('particleSpeed', input.particleSpeed),
   };
 }
@@ -204,12 +212,26 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
   const color = new Color(), matrix = new Matrix4(), point = new Vector3(), scale = new Vector3();
   const direction = new Vector3(), rotation = new Quaternion(), up = new Vector3(0, 1, 0), bound = new Sphere();
   let phase = 0, previousTime: number | undefined, quiesced = false;
-  let lastLabels = '', lastPainted = -1, lastArrowTransforms = '';
+  let lastPainted = -1;
+  let lastLabelRevision = -1, lastLabelWidth = -1, lastLabelHeight = -1, lastLabelFitted = Number.NaN;
+  let lastLabelYaw = Number.NaN, lastLabelPitch = Number.NaN, lastLabelDistance = Number.NaN;
+  let lastLabelTargetX = Number.NaN, lastLabelTargetY = Number.NaN, lastLabelTargetZ = Number.NaN;
+  let lastArrowRevision = -1, lastArrowWidth = -1, lastArrowHeight = -1;
+  let lastArrowYaw = Number.NaN, lastArrowPitch = Number.NaN, lastArrowDistance = Number.NaN;
+  let lastArrowTargetX = Number.NaN, lastArrowTargetY = Number.NaN, lastArrowTargetZ = Number.NaN;
   let lastArrowStyle: ResolvedLyra3dStyle | undefined, lastState: Lyra3dState | undefined, lastStyle: ResolvedLyra3dStyle | undefined;
   let lastPaintState: Lyra3dState | undefined, lastPaintStyle: ResolvedLyra3dStyle | undefined;
-  const arrowKey = (view: DecorationProjection, frame: GraphDecorationFrame) => {
+  const arrowViewMatches = (view: DecorationProjection, frame: GraphDecorationFrame) => {
     const camera = view.orbit;
-    return [frame.revision, view.width, view.height, camera.yaw, camera.pitch, camera.distance, camera.target.x, camera.target.y, camera.target.z].join('|');
+    return lastArrowRevision === frame.revision && lastArrowWidth === view.width && lastArrowHeight === view.height &&
+      lastArrowYaw === camera.yaw && lastArrowPitch === camera.pitch && lastArrowDistance === camera.distance &&
+      lastArrowTargetX === camera.target.x && lastArrowTargetY === camera.target.y && lastArrowTargetZ === camera.target.z;
+  };
+  const rememberArrowView = (view: DecorationProjection, frame: GraphDecorationFrame) => {
+    const camera = view.orbit;
+    lastArrowRevision = frame.revision; lastArrowWidth = view.width; lastArrowHeight = view.height;
+    lastArrowYaw = camera.yaw; lastArrowPitch = camera.pitch; lastArrowDistance = camera.distance;
+    lastArrowTargetX = camera.target.x; lastArrowTargetY = camera.target.y; lastArrowTargetZ = camera.target.z;
   };
   const boundRow = (mesh: InstancedMesh, row: number) => {
     matrix.fromArray(mesh.instanceMatrix.array, row * 16);
@@ -248,9 +270,18 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
   const beginLabels = (view: DecorationProjection, frame: GraphDecorationFrame, checkpoint?: () => void): DecorationLabels | undefined => {
     if (!resources.canvas || !context || !resources.labelTexture) return undefined;
     const { style, orbit: camera } = view;
-    const key = [view.width, view.height, camera.yaw, camera.pitch, camera.distance, camera.target.x, camera.target.y, camera.target.z, frame.revision, frame.fittedDistance].join('|');
-    if (lastLabels === key && lastState === frame.state && lastStyle === style) return undefined;
-    lastLabels = key; lastState = frame.state; lastStyle = style;
+    if (
+      lastLabelWidth === view.width && lastLabelHeight === view.height &&
+      lastLabelYaw === camera.yaw && lastLabelPitch === camera.pitch && lastLabelDistance === camera.distance &&
+      lastLabelTargetX === camera.target.x && lastLabelTargetY === camera.target.y && lastLabelTargetZ === camera.target.z &&
+      lastLabelRevision === frame.revision && lastLabelFitted === frame.fittedDistance &&
+      lastState === frame.state && lastStyle === style
+    ) return undefined;
+    lastLabelWidth = view.width; lastLabelHeight = view.height;
+    lastLabelYaw = camera.yaw; lastLabelPitch = camera.pitch; lastLabelDistance = camera.distance;
+    lastLabelTargetX = camera.target.x; lastLabelTargetY = camera.target.y; lastLabelTargetZ = camera.target.z;
+    lastLabelRevision = frame.revision; lastLabelFitted = frame.fittedDistance;
+    lastState = frame.state; lastStyle = style;
     const ratio = Math.min(style.devicePixelRatio, MAX_LABEL_CANVAS / Math.max(1, view.width, view.height));
     const width = Math.max(1, Math.floor(view.width * ratio)), height = Math.max(1, Math.floor(view.height * ratio));
     checkpoint?.(); const previousWidth = resources.canvas.width; checkpoint?.();
@@ -273,10 +304,11 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
     const anchor = !node && spatialData ? spatialEdgePoint(spatialData, edge, 0.5, frame.positionOf, view as Lyra3dViewport)
       : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
     const projected = anchor ? view.project(anchor) : null; if (!projected) return undefined;
+    const rtl = style.direction === 'rtl';
     const radius = node && spatialData ? spatialNodeWorldRadius(spatialData, item, a, view as Lyra3dViewport) * projected.scale : (data.sizes?.[item] ?? style.pointSize) / 2;
-    const x = projected.x + (node ? radius + 4 : 0), y = projected.y - (node ? 0 : style.fontSize);
+    const x = projected.x + (node ? (rtl ? -(radius + 4) : radius + 4) : 0), y = projected.y - (node ? 0 : style.fontSize);
     if (x < 0 || y < 0 || x >= view.width || y >= view.height) return undefined;
-    return { text, x, y, width: Math.max(1, Math.min(512, view.width - x)),
+    return { text, x, y, width: Math.max(1, Math.min(512, rtl ? x : view.width - x)),
       alpha: !style.forcedColors && frame.state.dimmed.has(item) ? appearance?.dimmedOpacity ?? 0.3 : 1 };
   };
   const labelContextOperation = (operation: number, labels: DecorationLabels, view: DecorationProjection) => {
@@ -287,7 +319,7 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
       // Font-family admission is unchanged; string composition and the native setter are indivisible.
       case 2: context!.font = `${style.fontSize}px ${style.fontFamily}`; break;
       case 3: context!.textBaseline = 'middle'; break;
-      case 4: context!.textAlign = 'left'; break;
+      case 4: context!.direction = style.direction; context!.textAlign = style.direction === 'rtl' ? 'right' : 'left'; break;
       case 5: context!.fillStyle = `rgba(${foreground.r * 255}, ${foreground.g * 255}, ${foreground.b * 255}, ${foreground.a})`; break;
       case 6: {
         const { r, g, b } = foreground;
@@ -330,8 +362,8 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
       changedEdges = rows?.filter(item => item >= data.nodeCount).map(item => item - data.nodeCount);
     }
     lastPaintState = frame.state; lastPaintStyle = style;
-    const key = arrowKey(view, frame), transformArrows = key !== lastArrowTransforms || lastArrowStyle !== style;
-    lastArrowTransforms = key; lastArrowStyle = style;
+    const transformArrows = !arrowViewMatches(view, frame) || lastArrowStyle !== style;
+    rememberArrowView(view, frame); lastArrowStyle = style;
     if (transformArrows) {
       if (prepared && !resources.arrowSubmitted) arrows.boundingSphere!.makeEmpty();
       if (prepared && !resources.arrowPickSubmitted) arrowPick.boundingSphere!.makeEmpty();
@@ -383,7 +415,7 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
       arrowPick.setColorAt(index, color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255));
     },
     finishInitialization(view: DecorationProjection, frame: GraphDecorationFrame, enabled: boolean) {
-      lastPaintState = frame.state; lastPaintStyle = view.style; lastArrowTransforms = arrowKey(view, frame); lastArrowStyle = view.style;
+      lastPaintState = frame.state; lastPaintStyle = view.style; rememberArrowView(view, frame); lastArrowStyle = view.style;
       previousTime = enabled ? 0 : undefined;
       arrows.instanceMatrix.needsUpdate = true; arrowPick.instanceMatrix.needsUpdate = true;
       if (arrows.instanceColor) markAttributeFull(arrows.instanceColor);
@@ -406,9 +438,10 @@ export function createGraphDecorations(viewport: Lyra3dViewport, data: Decoratio
   for (const mesh of [arrows, arrowPick, particles]) mesh.frustumCulled = false;
   if (edgeIndices.length) { viewport.world.add(arrows); viewport.pickWorld.add(arrowPick); }
   if (particles.count) viewport.world.add(particles);
+  const pickColor = new Color();
   for (let index = 0; index < edgeIndices.length; index++) {
     const rgb = encodePickId(data.nodeCount + edgeIndices[index]!)!;
-    arrowPick.setColorAt(index, new Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255));
+    arrowPick.setColorAt(index, pickColor.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255));
   }
   let labelTexture: CanvasTexture | undefined, labelMesh: Mesh<PlaneGeometry, ShaderMaterial> | undefined;
   if (context) {

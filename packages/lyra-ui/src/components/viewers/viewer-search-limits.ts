@@ -126,6 +126,10 @@ export class ViewerSearchWorkBudget {
     return folded;
   }
 
+  get remainingWork(): number {
+    return this.remaining;
+  }
+
   get exhausted(): boolean {
     return this.remaining <= 0;
   }

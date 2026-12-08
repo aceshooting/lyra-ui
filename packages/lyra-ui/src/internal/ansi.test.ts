@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { createAnsiParser, type AnsiSegment } from './ansi.js';
+import { ansiSegmentStyle, createAnsiParser, type AnsiSegment } from './ansi.js';
 
 function flat(segments: AnsiSegment[]): { text: string; fg?: string; bg?: string; bold?: boolean }[] {
   return segments.map((s) => ({
@@ -555,6 +555,54 @@ describe('createAnsiParser', () => {
       parser.push(`\x1b]0;${'x'.repeat(5_000)}`);
       parser.reset();
       expect(visibleText(parser.push('plain'))).to.equal('plain');
+    });
+  });
+
+  describe('ansiSegmentStyle', () => {
+    const base = { bold: false, dim: false, italic: false, underline: false, inverse: false };
+
+    it('uses inherit foreground and surface/text inverse defaults when no colors are set', () => {
+      expect(ansiSegmentStyle(base)).to.deep.equal({
+        'font-weight': 'normal',
+        opacity: '1',
+        'font-style': 'normal',
+        'text-decoration': 'none',
+        color: 'inherit',
+        'background-color': 'transparent',
+      });
+      expect(ansiSegmentStyle({ ...base, inverse: true })).to.deep.equal({
+        'font-weight': 'normal',
+        opacity: '1',
+        'font-style': 'normal',
+        'text-decoration': 'none',
+        color: 'var(--lr-color-surface)',
+        'background-color': 'var(--lr-color-text)',
+      });
+    });
+
+    it('applies custom defaults, text decorations, sanitized colors, and SGR inverse swaps', () => {
+      expect(ansiSegmentStyle(
+        { bold: true, dim: true, italic: true, underline: true, inverse: true, fg: 'rgb(1, 2, 3)', bg: 'rgb(4, 5, 6)' },
+      )).to.deep.equal({
+        'font-weight': 'bold',
+        opacity: '0.7',
+        'font-style': 'italic',
+        'text-decoration': 'underline',
+        color: 'rgb(4, 5, 6)',
+        'background-color': 'rgb(1, 2, 3)',
+      });
+
+      expect(ansiSegmentStyle(
+        { ...base, inverse: true, fg: 'url(https://evil.test/x)', bg: 'expression(1)' },
+        { fg: 'var(--lr-color-text)', inverseFg: 'var(--lr-color-surface-raised)' },
+      )).to.deep.equal({
+        'font-weight': 'normal',
+        opacity: '1',
+        'font-style': 'normal',
+        'text-decoration': 'none',
+        color: 'var(--lr-color-surface-raised)',
+        'background-color': 'var(--lr-color-text)',
+      });
     });
   });
 });

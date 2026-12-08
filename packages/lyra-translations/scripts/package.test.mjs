@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
-import { buildTranslations } from './build.mjs';
+import { buildTranslations, parseStringLiteral } from './build.mjs';
 import {
   relativeSpecifiersOutsideCatalog,
   retargetCatalogImports,
@@ -173,15 +173,32 @@ test('packs repeated catalog keys while preserving registration arguments and th
     const { call } = await import('data:text/javascript;base64,' + Buffer.from(stub).toString('base64'));
     return { output, call, original: retargetCatalogImports(catalog) };
   }
-  for (const lastValue of ['"Open"', '"left|right"', "'single quoted'", '"\\x41"']) {
+  for (const lastValue of ['"Open"', '"left|right"', '"a|b~c"', '"a|b~c\\u001fd"', "'single quoted'", '`template $1\\nline`', '"\\x41"']) {
     const { call, output, original } = await assemble([...entries, 'documentEditorParagraphLast:' + lastValue]);
     assert.ok(Buffer.byteLength(output) < Buffer.byteLength(original));
+    assert.equal(output.includes('Object.fromEntries'), false);
     assert.equal(call[0], 'fr');
     assert.deepEqual(Object.entries(call[1]).slice(0, -1), Object.entries(strings));
-    assert.equal(call[1].documentEditorParagraphLast,
-      { '"Open"': 'Open', '"left|right"': 'left|right', "'single quoted'": 'single quoted', '"\\x41"': 'A' }[lastValue]);
+    assert.equal(call[1].documentEditorParagraphLast, {
+      '"Open"': 'Open',
+      '"left|right"': 'left|right',
+      '"a|b~c"': 'a|b~c',
+      '"a|b~c\\u001fd"': 'a|b~c\u001fd',
+      "'single quoted'": 'single quoted',
+      '`template $1\\nline`': 'template $1\nline',
+      '"\\x41"': 'A',
+    }[lastValue]);
     assert.deepEqual(call[2], { dir: 'ltr' });
   }
+  // Interpolated template literals stay untouched rather than being misparsed as plain strings.
+  const interpolated = await assemble([...entries, 'documentEditorParagraphLast:`hi ${"x"}`']);
+  assert.equal(interpolated.output, interpolated.original);
+  // Invalid escapes fall back cleanly to the array form without throwing or corrupting the value.
+  writeFileSync(join(source, 'fr.js'), runtime + 'const strings={' + [...entries, 'documentEditorParagraphLast:"\\01"'].join(',') + '};registerLyraLocale("fr",strings,{dir:"ltr"});');
+  buildTranslations({ source, target });
+  const octalOutput = readFileSync(join(target, 'fr.js'), 'utf8');
+  assert.equal(octalOutput.includes('["Open"'), true);
+  assert.equal(octalOutput.includes('"\\01"'), true);
   const mixed = Array.from({ length: 250 }, (_, i) => (i % 2 ? 'first' : 'second') + i + ':"Open"');
   const { call, output, original } = await assemble(mixed);
   assert.ok(Buffer.byteLength(output) < Buffer.byteLength(original));
@@ -264,4 +281,15 @@ test('assembled catalogs resolve every message exactly as the complete catalogs 
   const differing = Object.keys(complete).filter(locale => JSON.stringify(complete[locale]) !== JSON.stringify(assembled[locale]));
   assert.deepEqual(differing, []);
   assert.ok(Object.keys(complete).length > 80);
+});
+
+test('parseStringLiteral decodes ECMAScript string and template escapes and rejects invalid forms', () => {
+  assert.equal(parseStringLiteral('"\\b\\f\\n\\r\\t\\v\\\\\\\'\\"\\`\\$"'), '\b\f\n\r\t\v\\\'"`$');
+  assert.equal(parseStringLiteral("'a\\0b'"), 'a\0b');
+  assert.equal(parseStringLiteral('"\\x41\\u00e9\\u{1f600}\\/"'), 'Aé😀/');
+  assert.equal(parseStringLiteral('"line\\\nbreak\\\r\nnext\\\rend\\\u2028ok\\\u2029!"'), 'linebreaknextendok!');
+  assert.equal(parseStringLiteral('`a\r\nb\rc$1`'), 'a\nb\nc$1');
+  for (const invalid of ["'\\01'", "'\\1'", '"\\x4g"', '"\\u123"', '"\\u{}"', '"\\u{12"', '"\\u{110000}"']) {
+    assert.equal(parseStringLiteral(invalid), undefined, invalid);
+  }
 });

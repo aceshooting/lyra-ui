@@ -51,7 +51,7 @@ function compareTree(descriptor, id, object) {
     for (const [slot, property] of slots) {
       const reference = material.kind === 'mesh-standard' ? material.maps[slot] : material.map;
       assert.equal(reference !== null, Boolean(native[property]), property);
-      if (reference !== null) { const texture = descriptor.textures[reference]; assert.equal(texture.texCoord, native[property].channel); assert.equal(texture.colorSpace, native[property].colorSpace === 'srgb' ? 'srgb' : 'none'); assert.equal(texture.flipY, native[property].flipY); assert.equal(texture.generateMipmaps, native[property].generateMipmaps); assert.equal(texture.name, native[property].name);
+      if (reference !== null) { const texture = descriptor.textures[reference]; assert.equal(texture.texCoord, native[property].channel); assert.equal(texture.colorSpace, slot === 'baseColor' || slot === 'emissive' || slot === 'map' ? 'srgb' : 'none'); assert.equal(texture.flipY, native[property].flipY); assert.equal(texture.generateMipmaps, native[property].generateMipmaps); assert.equal(texture.name, native[property].name);
         const filters = { 9728: 1003, 9729: 1006, 9984: 1004, 9985: 1007, 9986: 1005, 9987: 1008 }; const wraps = { 10497: 1000, 33071: 1001, 33648: 1002 };
         assert.equal(filters[texture.magFilter], native[property].magFilter); assert.equal(filters[texture.minFilter], native[property].minFilter); assert.equal(wraps[texture.wrapS], native[property].wrapS); assert.equal(wraps[texture.wrapT], native[property].wrapT); }
     }
@@ -213,4 +213,15 @@ test('prepared glTF keeps smooth shading off point and line materials that carry
     assert.equal(material.kind, mode === 0 ? 'points' : 'line-basic');
     assert.equal(Object.hasOwn(material, 'flatShading'), false);
   }
+});
+
+test('prepared glTF isolates sRGB and linear color spaces when a texture index is shared across slots', () => {
+  const descriptor = drain(admittedFixture(richFixture(4, true, 0)).input, 4096).value;
+  const material = descriptor.materials[0];
+  assert.notEqual(material.maps.baseColor, material.maps.normal);
+  assert.equal(descriptor.textures[material.maps.baseColor].colorSpace, 'srgb');
+  assert.equal(descriptor.textures[material.maps.emissive].colorSpace, 'srgb');
+  assert.equal(descriptor.textures[material.maps.normal].colorSpace, 'none');
+  assert.equal(descriptor.textures[material.maps.metallicRoughness ?? material.maps.roughness].colorSpace, 'none');
+  assert.equal(descriptor.textures[material.maps.ao].colorSpace, 'none');
 });

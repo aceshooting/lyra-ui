@@ -20,10 +20,12 @@ const stepItem = object({ label, description: string(256) }, ['label']);
 
 const record = (value: JsonValue | undefined): JsonObject => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : {});
 const list = (value: JsonValue | undefined): readonly JsonValue[] => (Array.isArray(value) ? value : []);
-/** Members every expanded root keeps: its slot, and the visibility condition validated on the block. */
-const carry = (node: LyraGenNode): Pick<LyraGenNode, 'slot' | 'visible'> => ({
+/** Members every expanded root keeps: its slot, visibility, accessibility and checks. */
+const carry = (node: LyraGenNode): Pick<LyraGenNode, 'slot' | 'visible' | 'a11y' | 'checks'> => ({
   ...(node.slot === undefined ? {} : { slot: node.slot }),
   ...(node.visible === undefined ? {} : { visible: node.visible }),
+  ...(node.a11y === undefined ? {} : { a11y: node.a11y }),
+  ...(node.checks === undefined ? {} : { checks: node.checks }),
 });
 
 function kpiRowProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
@@ -149,6 +151,13 @@ const blocks: Readonly<Record<string, LyraGenComponent>> = {
     examples: [blockExamples('rollout', 'steps', { label: 'Rollout progress', items: [{ label: 'Plan' }, { label: 'Build', description: 'In progress' }, { label: 'Ship' }], current: 1 })],
   },
 };
+
+/** Primitive target roles each built-in expandable block expands into. */
+export const blockTargetRoles: ReadonlyMap<NonNullable<LyraGenComponent['expand']>, readonly string[]> = new Map([
+  [expandKpiRow, ['row', 'stat']],
+  [expandComparison, ['table']],
+  [expandSteps, ['stepper']],
+]);
 
 /** Overlay role definitions: the three blocks, the `stepper` primitive and a `stat` guaranteed to accept the delta props a custom base may omit. */
 export function answerBlockComponents(base: LyraGenCatalog): Readonly<Record<string, LyraGenComponent>> {

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { parseCssColor } from '../dist/core/style.js';
+import { parseCssColor, resolveLyra3dStyle } from '../dist/core/style.js';
+
+test('style resolution preserves ltr/rtl direction and defaults invalid values to ltr', () => {
+  assert.equal(resolveLyra3dStyle().direction, 'ltr');
+  assert.equal(resolveLyra3dStyle({ direction: 'rtl' }).direction, 'rtl');
+  assert.equal(resolveLyra3dStyle({ direction: 'ltr' }).direction, 'ltr');
+  assert.equal(resolveLyra3dStyle({ direction: 'auto' }).direction, 'ltr');
+});
 
 test('parses signed, fractional, exponential and percentage color channels', () => {
   for (const input of [

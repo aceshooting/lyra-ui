@@ -562,13 +562,16 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     }
   }
 
-  /** A same-task DOM move keeps the loaded message; a genuine disconnect drops load and fold state. */
+  private adopting = false;
+
+  /** A same-task DOM move keeps the loaded message; a genuine detach drops decoded and fold state. */
   private readonly detached = new DeferredTeardown(() => {
     this.transport.cancel();
     this.textQuoteExpanded = false;
     this.expandedHtmlQuoteIndices = [];
     this.foldedHtmlCache = null;
     this.headerCache = null;
+    if (!this.adopting) this.fetchState = { kind: 'idle' };
   });
 
   override disconnectedCallback(): void {
@@ -580,7 +583,12 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush();
+    this.adopting = true;
+    try {
+      this.detached.flush();
+    } finally {
+      this.adopting = false;
+    }
     this.announcements.adopted();
   }
 

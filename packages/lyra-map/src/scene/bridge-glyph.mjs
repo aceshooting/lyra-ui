@@ -1,9 +1,10 @@
 import { readNativeFrameAuthority } from './native-frame-authority.mjs';
+import { isFiniteNumber } from './validation.mjs';
 
 const renderers = new WeakMap(), observationPlans = new WeakMap();
 
 const fail = () => { throw new TypeError('Scene glyph rendering is unavailable.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
+const finite = isFiniteNumber;
 let allocationSequence = 0;
 
 const vertexBody = `
@@ -76,7 +77,7 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
   let anchor = staging?.subarray(0, 3), radius = staging?.subarray(3, 5), color = staging?.subarray(5, 9);
   let vao, current, closed = false, active = false, released = false, releaseFailed = false;
   const variants = new Set();
-  let completionLease, completionStorage, lastPaint;
+  let completionLease, lastPaint;
 
   const check = () => { if (gl.isContextLost() || !isCurrent() || gl.isContextLost()) fail(); };
   // Record a returned allocation/deletion before the post-call currency check can fail.
@@ -121,7 +122,7 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
   function releaseStaging() {
     if (released || releaseFailed) return;
     staging = undefined; anchor = undefined; radius = undefined; color = undefined;
-    completionStorage = undefined; lastPaint = undefined;
+    lastPaint = undefined;
     // Each reservation is released independently; one failure cannot strand the other.
     let failed = false;
     if (completionLease) {
@@ -237,15 +238,19 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
     call('blendFuncSeparate', [gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA]);
     for (const name of ['STENCIL_TEST', 'CULL_FACE', 'RASTERIZER_DISCARD', 'SAMPLE_COVERAGE',
       'SAMPLE_ALPHA_TO_COVERAGE', 'POLYGON_OFFSET_FILL']) call('disable', [gl[name]]);
+    let lastShader;
     for (const packet of draws) {
       check();
       if (closed) fail();
-      for (const uniform of packet.shader.uniforms) {
-        const target = location(variant, uniform.name);
-        if (uniform.type === 'mat4') call('uniformMatrix4fv', [target, false, uniform.value]);
-        else if (uniform.type === 'vec4') call('uniform4fv', [target, uniform.value]);
-        else if (uniform.type === 'float') call('uniform1f', [target, uniform.value]);
-        else fail();
+      if (packet.shader !== lastShader) {
+        for (const uniform of packet.shader.uniforms) {
+          const target = location(variant, uniform.name);
+          if (uniform.type === 'mat4') call('uniformMatrix4fv', [target, false, uniform.value]);
+          else if (uniform.type === 'vec4') call('uniform4fv', [target, uniform.value]);
+          else if (uniform.type === 'float') call('uniform1f', [target, uniform.value]);
+          else fail();
+        }
+        lastShader = packet.shader;
       }
       anchor.set(packet.position); radius.set(packet.radiusClip); color.set(packet.rgba);
       call('uniform3fv', [location(variant, 'u_lr_anchor'), anchor]);
@@ -351,7 +356,6 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
       if (!completionLease) {
         completionLease = reserve([{ kind: 'bytes', key: `scene-glyph-observation-${allocationSerial}`,
           pool: 'cpu-buffer', byteLength: 256 }]);
-        completionStorage = new Float32Array(64);
       }
       observationCurrent(record);
       withState('draw', () => {
@@ -370,7 +374,7 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
       };
       record.draw = mode => {
         observationCurrent(record);
-        if (mode !== 1 && mode !== 2 || !completionStorage || current !== record.variant) fail();
+        if (mode !== 1 && mode !== 2 || !completionLease || current !== record.variant) fail();
         const invoke = (name, args) => observationCall(record, name, args);
         invoke('bindVertexArray', [vao]); invoke('useProgram', [record.variant.program]);
         for (const uniform of packet.shader.uniforms) {

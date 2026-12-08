@@ -1,31 +1,10 @@
+import { exactArray, ownDataField, validateFixedTypedView } from './validation.mjs';
+
 const fail = () => { throw new TypeError('Invalid terrain point request.'); };
 let identity = 0;
-const typedPrototype = Object.getPrototypeOf(Float32Array.prototype);
-const typedGet = name => Object.getOwnPropertyDescriptor(typedPrototype, name).get;
-const getBuffer = typedGet('buffer'), getLength = typedGet('length'), getOffset = typedGet('byteOffset');
-const getBytes = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
-const getResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
-function data(value, key) {
-  if (!value || typeof value !== 'object') fail();
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor || !Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
-function array(value, limit) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) fail();
-  const length = data(value, 'length');
-  if (!Number.isSafeInteger(length) || length > limit || Reflect.ownKeys(value).length !== length + 1) fail();
-  const result = [];
-  for (let index = 0; index < length; index++) result.push(data(value, String(index)));
-  return result;
-}
-function fixedView(value, Type, length, owned = false) {
-  if (Object.getPrototypeOf(value) !== Type.prototype || getLength.call(value) !== length) fail();
-  const buffer = getBuffer.call(value);
-  if (Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype || getResizable?.call(buffer)) fail();
-  if (owned && (getOffset.call(value) !== 0 || getBytes.call(buffer) !== length * Type.BYTES_PER_ELEMENT || Reflect.ownKeys(value).length !== length)) fail();
-  return buffer;
-}
+const data = (value, key) => ownDataField(value, key, fail);
+const array = (value, limit) => exactArray(value, fail, { limit });
+const fixedView = (value, Type, length, owned = false) => validateFixedTypedView(value, Type, length, fail, owned);
 
 /** Shares exact selected-world terrain samples within one externally owned sampling generation. */
 export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Float64Array(n), allocateFloat32 = n => new Float32Array(n) } = {}) {

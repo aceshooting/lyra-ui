@@ -828,3 +828,38 @@ test('remembered command availability stays bounded however many distinct drafts
   for (let index = 0; index < 2000; index++) usable.call(i, JSON.stringify({ type: 'link', href: 'x'.repeat(index) }), { enabled: true });
   assert.ok((i['lastUsable'] as Map<string, boolean>).size <= 256);
 });
+
+test('activating another tool or pressing Escape resets idle or reading image replacement intents', context => {
+  withPageGlobals(context);
+  for (const [phase, resets] of [['idle', 1], ['reading', 1], ['replacing', 0]] as const) {
+    let handoffResets = 0;
+    const tool = new DoubleElement({ 'data-tool-key': 'bold' });
+    const handoff = editor({
+      imageReplacementPhase: phase,
+      imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
+    });
+    handoff.i.renderRoot = { contains: (node: unknown) => node === tool };
+    handoff.stub('resetImageReplacement', () => { handoffResets++; });
+    (handoff.i['handoffImageInsertion'] as (event: Event) => void)({ composedPath: () => [tool] } as unknown as Event);
+    assert.equal(handoffResets, resets, `handoff ${phase}`);
+
+    let escapeResets = 0;
+    const escaped = editor({
+      imageReplacementPhase: phase,
+      imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
+    });
+    escaped.i.renderRoot = { contains: () => false, querySelector: () => null };
+    escaped.stub('resetImageReplacement', () => { escapeResets++; });
+    escaped.i.onHostKeyDown(keyEvent({ key: 'Escape' }).event);
+    assert.equal(escapeResets, resets, `Escape ${phase}`);
+  }
+  const nonTool = editor({
+    imageReplacementPhase: 'reading',
+    imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
+  });
+  let nonToolResets = 0;
+  nonTool.i.renderRoot = { contains: () => true };
+  nonTool.stub('resetImageReplacement', () => { nonToolResets++; });
+  (nonTool.i['handoffImageInsertion'] as (event: Event) => void)({ composedPath: () => [new DoubleElement()] } as unknown as Event);
+  assert.equal(nonToolResets, 0, 'non-tool pointerdown preserves replacement intent');
+});

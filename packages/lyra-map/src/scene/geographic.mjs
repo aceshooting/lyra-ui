@@ -1,3 +1,5 @@
+import { isFiniteNumber, ownDataField } from './validation.mjs';
+
 /** Radius of the sphere used by the geographic renderer, in meters. */
 export const EARTH_RADIUS_METERS = 6371008.8;
 
@@ -5,23 +7,13 @@ const latitudeLimit = 85.0511287798066;
 const radians = Math.PI / 180;
 const degrees = 180 / Math.PI;
 const fail = () => { throw new TypeError('Invalid geographic geometry.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
+const finite = isFiniteNumber;
 const canonicalLongitude = value => {
   if (value >= -180 && value < 180) return value === 0 ? 0 : value;
   const result = ((value % 360) + 540) % 360 - 180;
   return result === 0 ? 0 : result;
 };
-
-function field(record, key, optional = false) {
-  if (record === null || typeof record !== 'object') fail();
-  const descriptor = Object.getOwnPropertyDescriptor(record, key);
-  if (!descriptor) {
-    if (optional) return undefined;
-    fail();
-  }
-  if (!Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
+const field = (record, key, optional = false) => ownDataField(record, key, fail, optional);
 
 function tuple(value, length) {
   if (!Array.isArray(value) || field(value, 'length') !== length) fail();

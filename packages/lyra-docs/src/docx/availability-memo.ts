@@ -1,3 +1,5 @@
+const MAX_ENTRIES = 256;
+
 /** Memoizes capability answers for one published snapshot; transient (busy/composing) answers are never kept. */
 export class AvailabilityMemo<Availability extends { reason?: string }> {
   private owner: unknown = null;
@@ -8,7 +10,10 @@ export class AvailabilityMemo<Availability extends { reason?: string }> {
     const known = this.answers.get(key);
     if (known) return known;
     const answer = compute();
-    if (answer.reason !== 'busy' && answer.reason !== 'composing') this.answers.set(key, answer);
+    if (answer.reason !== 'busy' && answer.reason !== 'composing') {
+      if (this.answers.size >= MAX_ENTRIES) this.answers.delete(this.answers.keys().next().value!);
+      this.answers.set(key, answer);
+    }
     return answer;
   }
 }

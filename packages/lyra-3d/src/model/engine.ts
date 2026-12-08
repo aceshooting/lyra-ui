@@ -22,7 +22,15 @@ interface ModelEngineServices {
 }
 interface MaterialPaint { material: Material; highlight: Material; opacity: number; transparent: boolean }
 interface Drawable { object: Object3D; center: Lyra3dWorldPoint; paints: MaterialPaint[]; array: boolean; original: Material | Material[] }
-interface InstalledModel { parsed: ParsedModel; drawables: Drawable[]; points?: PointsEngine; conversion?: AbortController; released?: boolean }
+interface InstalledModel {
+  parsed: ParsedModel;
+  drawables: Drawable[];
+  objects: Object3D[];
+  objectIndices: Map<Object3D, number>;
+  points?: PointsEngine;
+  conversion?: AbortController;
+  released?: boolean;
+}
 const emptyState = (): Lyra3dState => ({ selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 });
 function color(target: Color, value: Lyra3dRgba): void { target.setRGB(value.r, value.g, value.b, SRGBColorSpace); }
 function release(model: InstalledModel | undefined): void {
@@ -71,9 +79,9 @@ function pointData(parsed: ParsedModel): PointsEngineData | null {
   }
   return { positions, colors, mode: '3d' };
 }
-function drawableData(parsed: ParsedModel): { drawables: Drawable[]; convert: boolean } {
+function drawableData(parsed: ParsedModel): { drawables: Drawable[]; objects: Object3D[]; objectIndices: Map<Object3D, number>; convert: boolean } {
   let convert = false;
-  const result: Drawable[] = []; const center = new Vector3();
+  const result: Drawable[] = []; const objects: Object3D[] = []; const objectIndices = new Map<Object3D, number>(); const center = new Vector3();
   parsed.object.updateMatrixWorld(true);
   parsed.object.traverse((object) => {
     if (!('geometry' in object) || !('material' in object)) return;
@@ -88,9 +96,11 @@ function drawableData(parsed: ParsedModel): { drawables: Drawable[]; convert: bo
       return { material, highlight, opacity: material.opacity, transparent: material.transparent };
     });
     new Box3().setFromObject(object).getCenter(center);
+    objectIndices.set(object, result.length);
+    objects.push(object);
     result.push({ object, center: { x: center.x, y: center.y, z: center.z }, paints, array: Array.isArray(current.material), original });
   });
-  return { drawables: result, convert };
+  return { drawables: result, objects, objectIndices, convert };
 }
 
 /** A model renderer with atomic admitted revisions and owned asynchronous parser lifetimes. */
@@ -101,11 +111,11 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
   let style: Lyra3dStyle = DEFAULT_LYRA_3D_STYLE; let state = emptyState();
   let camera: Lyra3dOrbitCamera = DEFAULT_ORBIT_CAMERA; let authoredCamera = false;
   let fitOnLoad = true;
+  let pendingSize: { width: number; height: number } | undefined;
   let ambient: AmbientLight | undefined; let directional: DirectionalLight | undefined;
   const raycaster = new Raycaster(); const pointer = new Vector2(); const rayCamera = new PerspectiveCamera(LYRA_3D_FIELD_OF_VIEW * 180 / Math.PI);
   const paintDrawables = (): void => {
-    if (!viewport || disposed) return;
-    const resolved = viewport.style;
+    const resolved = viewport!.style;
     current?.drawables.forEach((drawable, index) => {
       const selected = state.selected.has(index) || state.hover === index;
       const override = state.focus === index || selected || resolved.forcedColors;
@@ -121,7 +131,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       });
       (drawable.object as Object3D & { material: Material | Material[] }).material = drawable.array ? painted : painted[0]!;
     });
-    viewport.invalidate();
+    viewport!.invalidate();
   };
   const paint = (): void => {
     if (!viewport || disposed) return;
@@ -143,16 +153,16 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     rayCamera.position.fromArray(pose.position); rayCamera.up.fromArray(pose.up); rayCamera.lookAt(...pose.target); rayCamera.updateProjectionMatrix(); rayCamera.updateMatrixWorld();
     raycaster.near = rayCamera.near; raycaster.far = rayCamera.far;
     viewport.scene.updateMatrixWorld(true); raycaster.setFromCamera(pointer, rayCamera);
-    const hits = raycaster.intersectObjects(current.drawables.map((entry) => entry.object), false);
+    const hits = raycaster.intersectObjects(current.objects, false);
     if (!hits.length) return null;
-    const index = current.drawables.findIndex((entry) => entry.object === hits[0]!.object); return index < 0 ? null : index;
+    return current.objectIndices.get(hits[0]!.object) ?? null;
   };
   const fit = (padding?: number): Lyra3dOrbitCamera => {
-    camera = current?.points?.fit?.(padding) ?? fitOrbitCamera(current?.parsed.bounds ?? null, viewport ?? { width: 1, height: 1 }, padding);
+    camera = current?.points?.fit?.(padding) ?? fitOrbitCamera(current?.parsed.bounds ?? null, viewport ?? pendingSize ?? { width: 1, height: 1 }, padding);
     viewport?.setOrbit(camera); return camera;
   };
   const install = async (parsed: ParsedModel, expected: number, refreshing?: InstalledModel, completed?: () => void, signal?: AbortSignal): Promise<void> => {
-    const candidate: InstalledModel = refreshing ?? { parsed, drawables: [] };
+    const candidate: InstalledModel = refreshing ?? { parsed, drawables: [], objects: [], objectIndices: new Map() };
     let conversion: AbortController | undefined;
     let previous: InstalledModel | undefined; let committed = false;
     try {
@@ -165,7 +175,8 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
           candidate.points.setData(data, 0); candidate.points.setStyle(style); candidate.points.setState?.(state); candidate.points.setCamera(viewport.orbit);
           await candidate.points.mount({} as HTMLElement, host!);
         } else {
-          const drawing = drawableData(parsed); candidate.drawables = drawing.drawables;
+          const drawing = drawableData(parsed);
+          candidate.drawables = drawing.drawables; candidate.objects = drawing.objects; candidate.objectIndices = drawing.objectIndices;
           if (drawing.convert) {
             if (refreshing) { conversion = new AbortController(); candidate.conversion = conversion; }
             await runModelWork(createModelGpuAttributeWork(candidate.drawables), conversion?.signal ?? signal);
@@ -178,9 +189,11 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (fitOnLoad && (!previous || refreshing) && !authoredCamera && viewport) fit();
       paint(); completed?.(); if (previous?.parsed !== parsed) release(previous);
     } catch (error) {
-      if (committed) current = previous;
+      const superseded = Boolean(refreshing && (disposed || current !== refreshing));
+      if (committed) current = previous === candidate ? undefined : previous;
+      else if (refreshing && current === refreshing) current = undefined;
       release(candidate);
-      if (refreshing && (disposed || current !== refreshing)) return;
+      if (superseded) return;
       throw error;
     } finally { if (conversion && candidate.conversion === conversion) candidate.conversion = undefined; }
   };
@@ -204,14 +217,26 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
         restored: () => { if (!disposed) host?.restored?.(); },
       }, { pick, onRestore: paint });
       if (disposed) { created.dispose(); return; }
-      viewport = created; viewport.setStyle(style); viewport.setOrbit(camera);
-      ambient = new AmbientLight(0xffffff, 0.8); directional = new DirectionalLight(0xffffff, 1.8); directional.position.set(1, -1, 2);
-      viewport.scene.add(ambient, directional);
-      if (current) {
-        const pending = current;
-        await install(pending.parsed, generation, pending, undefined, controller?.signal);
+      viewport = created;
+      try {
+        viewport.setStyle(style); viewport.setOrbit(camera);
+        if (pendingSize) viewport.resize(pendingSize.width, pendingSize.height);
+        ambient = new AmbientLight(0xffffff, 0.8); directional = new DirectionalLight(0xffffff, 1.8); directional.position.set(1, -1, 2);
+        viewport.scene.add(ambient, directional);
+        if (current) {
+          const pending = current;
+          await install(pending.parsed, generation, pending, undefined, controller?.signal);
+        }
+        paint();
+      } catch (error) {
+        if (viewport === created) {
+          ambient?.removeFromParent(); directional?.removeFromParent();
+          ambient = undefined; directional = undefined;
+          viewport = undefined;
+          created.dispose();
+        }
+        throw error;
       }
-      paint();
       if (pendingProgress && !disposed) { host?.progress?.(...pendingProgress); pendingProgress = undefined; }
       if (pendingFailure && !disposed) { pendingFailure = false; host?.lost('error', 'model-parse-failed'); }
     },
@@ -222,7 +247,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       revision = nextRevision; pendingFailure = false; pendingProgress = undefined; const expected = ++generation;
       controller?.abort(); controller = new AbortController(); const signal = controller.signal;
       void (services.parse ?? parseModel)(admitted, { signal }).then(async (parsed) => {
-        if (disposed || expected !== generation) { release({ parsed, drawables: [] }); return; }
+        if (disposed || expected !== generation) { release({ parsed, drawables: [], objects: [], objectIndices: new Map() }); return; }
         await install(parsed, expected, undefined, undefined, signal);
         if (!disposed && expected === generation) {
           if (host) host.progress?.(admitted.encodedBytes, admitted.encodedBytes); else pendingProgress = [admitted.encodedBytes, admitted.encodedBytes];
@@ -270,7 +295,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
             }, active.signal);
             if (!settled) throw new DOMException('Model preparation was aborted', 'AbortError');
           } catch (error) {
-            if (parsed) release({ parsed, drawables: [] });
+            if (parsed) release({ parsed, drawables: [], objects: [], objectIndices: new Map() });
             if (settled) return;
             if (disposed || expected !== generation || active.signal.aborted) { fail(new DOMException('Model preparation was aborted', 'AbortError')); return; }
             try { if (host) host.lost('error', 'model-parse-failed'); else pendingFailure = true; }
@@ -292,7 +317,13 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     pick,
     positionOf,
     project(item) { const point = positionOf(item); return point ? viewport?.project(point) ?? null : null; },
-    resize(width, height) { if (!disposed) { viewport?.resize(width, height); current?.points?.resize(width, height); viewport?.invalidate(); } },
+    resize(width, height) {
+      if (disposed) return;
+      if (Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0) pendingSize = { width, height };
+      if (current?.points) current.points.resize(width, height);
+      else viewport?.resize(width, height);
+      viewport?.invalidate();
+    },
     dispose() {
       if (disposed) return; disposed = true; generation++; controller?.abort();
       release(current); current = undefined;

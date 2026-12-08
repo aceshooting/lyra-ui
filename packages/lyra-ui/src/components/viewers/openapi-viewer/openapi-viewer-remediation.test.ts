@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-openapi-viewer.js';
 import type { LyraOpenapiViewer } from '../../lr-openapi-viewer.js';
 import { resolveReference } from './openapi-reference.js';
@@ -50,6 +50,83 @@ describe('lr-openapi-viewer remediation', () => {
     expect(host.shadowRoot!.querySelector('button')!.getAttribute('aria-expanded')).to.equal('true');
   });
 
+  it('completes an in-flight Try-It request when ignored src changes while spec owns the view', async () => {
+    let finish!: (response: Response) => void;
+    const host = await opened();
+    host.operationFetcher = () => new Promise<Response>((resolve) => { finish = resolve; });
+    await host.updateComplete;
+    const form = host.shadowRoot!.querySelector('form')!;
+    form.requestSubmit();
+    await host.updateComplete;
+    host.src = 'data:application/json,{}';
+    await host.updateComplete;
+    finish(new Response('ok', { status: 200 }));
+    await waitUntil(() => form.textContent!.includes('HTTP 200'));
+    expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).to.equal(false);
+  });
+
+  it('cancels execution and rebinds hash tracking when adopted into another document', async () => {
+    let signal: AbortSignal | undefined;
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer hash-prefix="api" .spec=${spec}></lr-openapi-viewer>`);
+    host.operationFetcher = (request) => {
+      signal = request.signal;
+      return new Promise<Response>(() => {});
+    };
+    host.shadowRoot!.querySelector('button')!.click();
+    await host.updateComplete;
+    host.shadowRoot!.querySelector('form')!.requestSubmit();
+    await host.updateComplete;
+
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const childDoc = frame.contentDocument!;
+      childDoc.body.append(host);
+      await host.updateComplete;
+      expect(signal?.aborted).to.equal(true);
+      const childWin = frame.contentWindow as Window & typeof globalThis;
+      childWin.location.hash = '#api/GET%20%2Fbooks';
+      childWin.dispatchEvent(new childWin.HashChangeEvent('hashchange'));
+      await host.updateComplete;
+      expect(host.shadowRoot!.querySelector('button')!.getAttribute('aria-expanded')).to.equal('true');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('memoizes resolved operation detail across unrelated re-renders and clears it on spec change', async () => {
+    const doc = {
+      openapi: '3.1.0',
+      info: { title: 'Books API' },
+      paths: {
+        '/books': {
+          get: {
+            tags: ['Library'],
+            summary: 'List books',
+            responses: {
+              '200': {
+                description: 'Titles',
+                content: { 'application/json': { schema: { type: 'string' }, example: 'x' } },
+              },
+            },
+          },
+        },
+      },
+    };
+    const host = await opened(doc);
+    const firstSchema = host.shadowRoot!.querySelector('lr-json-schema-viewer')!.schema;
+    host.clients = ['curl'];
+    await host.updateComplete;
+    const secondSchema = host.shadowRoot!.querySelector('lr-json-schema-viewer')!.schema;
+    expect(secondSchema === firstSchema).to.equal(true);
+    host.spec = structuredClone(doc);
+    await host.updateComplete;
+    host.shadowRoot!.querySelector('button')!.click();
+    await host.updateComplete;
+    const thirdSchema = host.shadowRoot!.querySelector('lr-json-schema-viewer')!.schema;
+    expect(thirdSchema !== firstSchema).to.equal(true);
+  });
+
   it('ignores a non-array clients value and keeps duplicate authored samples', async () => {
     const doc = { openapi: '3.1.0', paths: { '/a': { get: { 'x-codeSamples': [
       { lang: 'JS', source: 'one()' }, { lang: 'js', source: 'two()' },
@@ -93,11 +170,19 @@ describe('lr-openapi-viewer remediation', () => {
 });
 
 describe('lr-openapi-viewer host naming', () => {
-  it('exposes a labelled host as a region', async () => {
+  it('exposes a labelled host as a region and gives unlabelled references a default region name', async () => {
     const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer aria-label="Library API" .spec=${spec}></lr-openapi-viewer>`);
     expect(viewerHostRole(host)).to.equal('region');
+    expect(host.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('aria-label')).to.equal(false);
     const unlabelled = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${spec}></lr-openapi-viewer>`);
     expect(viewerHostRole(unlabelled)).to.equal(null);
+    expect(unlabelled.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Document viewer');
+    const titled = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${{ ...spec, info: { title: 'Catalog API' } }}></lr-openapi-viewer>`);
+    expect(titled.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Catalog API');
+    const suppressed = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer aria-label="" .spec=${spec}></lr-openapi-viewer>`);
+    expect(suppressed.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('aria-label')).to.equal(false);
     await expect(host).to.be.accessible();
+    await expect(unlabelled).to.be.accessible();
+    await expect(suppressed).to.be.accessible();
   });
 });

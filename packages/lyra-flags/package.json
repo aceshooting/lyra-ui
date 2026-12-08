@@ -29,7 +29,7 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "sideEffects": false,
   "scripts": {
@@ -44,10 +44,13 @@
   },
   "files": [
     "flags",
+    "bulk-loader.js",
     "index.js",
     "index.d.ts",
     "standard.js",
     "standard.d.ts",
+    "standard-bulk.js",
+    "standard-bulk.d.ts",
     "compact.js",
     "compact.d.ts",
     "detailed.js",
@@ -67,6 +70,10 @@
     "./standard": {
       "types": "./standard.d.ts",
       "default": "./standard.js"
+    },
+    "./standard/bulk": {
+      "types": "./standard-bulk.d.ts",
+      "default": "./standard-bulk.js"
     },
     "./compact": {
       "types": "./compact.d.ts",

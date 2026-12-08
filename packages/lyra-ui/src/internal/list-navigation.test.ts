@@ -199,8 +199,22 @@ describe('catalog option availability', () => {
     try {
       expect([inFieldset, pending, inHidden, mixedCase, available].map((element) => isRovingTargetAvailable(element)))
         .to.deep.equal([false, false, false, false, true]);
-      expect([inFieldset, mixedCase, available].map((option) => isCatalogOptionAvailable(option, root)))
-        .to.deep.equal([false, false, true]);
+      expect([inFieldset, inHidden, mixedCase, available].map((option) => isCatalogOptionAvailable(option, root)))
+        .to.deep.equal([false, false, false, true]);
+
+      root.setAttribute('aria-hidden', 'true');
+      expect(isCatalogOptionAvailable(available, root)).to.equal(false);
+      root.removeAttribute('aria-hidden');
+
+      const hiddenOuter = document.createElement('div');
+      hiddenOuter.setAttribute('aria-hidden', 'TRUE');
+      root.replaceWith(hiddenOuter);
+      hiddenOuter.append(root);
+      try {
+        expect(isCatalogOptionAvailable(available, root)).to.equal(false);
+      } finally {
+        hiddenOuter.remove();
+      }
     } finally {
       root.remove();
     }

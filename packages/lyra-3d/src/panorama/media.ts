@@ -3,15 +3,16 @@ export interface PanoramaMedia { kind: 'image' | 'video'; element: HTMLImageElem
 export function inspectPanoramaMedia(source: PanoramaSource): PanoramaMedia {
   if (!source || (source.kind !== 'image' && source.kind !== 'video')) throw new TypeError('Panorama requires loaded media');
   const element = source.kind === 'image' ? source.image : source.video;
-  const owner = 'ownerDocument' in element ? element.ownerDocument?.defaultView : undefined;
+  const owner = element && typeof element === 'object' && 'ownerDocument' in element ? element.ownerDocument?.defaultView : undefined;
   const is = (name: string) => {
     const constructor = (owner as unknown as Record<string, unknown> | undefined)?.[name] ?? (globalThis as unknown as Record<string, unknown>)[name];
     return typeof constructor === 'function' && element instanceof constructor;
   };
   let width: number, height: number;
   if (source.kind === 'video') {
-    if (!is('HTMLVideoElement') || source.video.readyState < 2) throw new TypeError('Panorama video must have a decoded frame');
-    width = source.video.videoWidth; height = source.video.videoHeight;
+    const video = element as HTMLVideoElement;
+    if (!is('HTMLVideoElement') || video.readyState < 2) throw new TypeError('Panorama video must have a decoded frame');
+    width = video.videoWidth; height = video.videoHeight;
   } else if (is('HTMLImageElement')) {
     const image = element as HTMLImageElement;
     if (!image.complete) throw new TypeError('Panorama image must already be loaded');
@@ -26,6 +27,7 @@ export function inspectPanoramaMedia(source: PanoramaSource): PanoramaMedia {
 /** Rejects tainted media before a renderer starts uploading it. */
 export function probePanoramaMedia(media: PanoramaMedia): void {
   const owner = 'ownerDocument' in media.element ? media.element.ownerDocument : globalThis.document;
+  if (!owner) throw new Error('Panorama media validation is unavailable');
   const canvas = owner.createElement('canvas'); canvas.width = 1; canvas.height = 1;
   try {
     const context = canvas.getContext('2d', { willReadFrequently: true }); if (!context) throw new Error('Panorama media validation is unavailable');

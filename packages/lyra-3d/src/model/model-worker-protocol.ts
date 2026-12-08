@@ -1,3 +1,4 @@
+import { isArrayBuffer } from '../core/typed-arrays.js';
 import type { ModelAdmissionFailure } from './types.js';
 import type { ModelDescriptor, OwnedModelInput } from './model-prepared-types.js';
 import { createModelGeneratorWork } from './model-work-generator.js';
@@ -11,7 +12,7 @@ export interface ModelWorkerScope { addEventListener(type: 'message', listener: 
 export function createModelTransferWork(descriptor: ModelDescriptor) {
   return createModelGeneratorWork(function* () {
     const buffers = new Set<ArrayBuffer>();
-    const add = (array: ArrayBufferView | null | undefined): void => { if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer); };
+    const add = (array: ArrayBufferView | null | undefined): void => { if (array && isArrayBuffer(array.buffer)) buffers.add(array.buffer); };
     for (const geometry of descriptor.geometries) {
       for (const attribute of Object.values(geometry.attributes)) { yield 'records'; add(attribute.array); add(attribute.colorConversion?.authoredRows); }
       yield 'records'; add(geometry.index); add(geometry.indexAttribute?.array);

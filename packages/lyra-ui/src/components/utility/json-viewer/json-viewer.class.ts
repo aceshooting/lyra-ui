@@ -767,7 +767,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private readonly searchAnnouncementSink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private searchAnnouncementsArmed = false;
   private searchAnnouncementGeneration = 0;
-  private readonly copyFeedback = new KeyedCopyFeedback(this);
+  private readonly copyFeedback = new KeyedCopyFeedback(this, { deferDisconnect: true });
 
 
   override connectedCallback(): void {
@@ -816,6 +816,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   override adoptedCallback(): void {
     this.detached.flush();
+    this.copyFeedback.clear();
     this.invalidateSourceSearch();
     this.sourceBinding = undefined;
     this.provider?.adopted();

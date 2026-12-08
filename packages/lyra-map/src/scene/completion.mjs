@@ -1,21 +1,12 @@
 import { createTargetProjection, nextPaintSerial, readCompletionInput } from './completion-data.mjs';
+import { exactArray, isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene completion unavailable.'); };
-const positive = value => Number.isSafeInteger(value) && value > 0;
-const finite = value => typeof value === 'number' && Number.isFinite(value);
+const positive = isPositiveInteger;
+const finite = isFiniteNumber;
 const object = value => value !== null && typeof value === 'object';
-function field(value, name) {
-  if (!object(value)) fail();
-  const descriptor = Object.getOwnPropertyDescriptor(value, name);
-  if (!descriptor || !Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
-function rows(value) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) fail();
-  const length = field(value, 'length');
-  if (!Number.isSafeInteger(length) || length < 0 || length > 2000 || Reflect.ownKeys(value).length !== length + 1) fail();
-  return Array.from({ length }, (_, index) => field(value, String(index)));
-}
+const field = (value, name) => ownDataField(value, name, fail);
+const rows = value => exactArray(value, fail, { limit: 2000 });
 function frozenGraph(value) {
   const pending = [value], seen = new Set();
   while (pending.length) {

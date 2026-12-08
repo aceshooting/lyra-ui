@@ -1,3 +1,4 @@
+import { pointerSegment, safeKey } from '../json-admission.js';
 import type { JsonObject, JsonValue, LyraGenCatalog } from '../types.js';
 import { A2UI_CANDIDATE_IDENTIFIER, a2uiCandidateComponentNames } from './a2ui-v1-names.js';
 
@@ -26,7 +27,7 @@ export function exportA2uiCandidateCatalog(catalog: LyraGenCatalog, id = `https:
     const properties: Record<string, JsonValue> = { id: { type: 'string' }, component: { const: wireName } };
     for (const [key, schema] of Object.entries(definition.properties)) {
       if (!identifier.test(key)) throw new TypeError('Invalid candidate property identifier.');
-      if (['__proto__', 'constructor', 'prototype'].includes(key.toLowerCase())) throw new TypeError('Unsafe catalog property.');
+      if (!safeKey(key.toLowerCase())) throw new TypeError('Unsafe catalog property.');
       if (['id', 'component', 'children', 'action', 'checks'].includes(key)) throw new TypeError('A catalog property collides with the protocol vocabulary.');
       properties[key] = schema as unknown as JsonValue;
     }
@@ -46,7 +47,7 @@ export function exportA2uiCandidateCatalog(catalog: LyraGenCatalog, id = `https:
     protocolVersion: '1.0', title: 'Lyra candidate literal catalog',
     description: 'Experimental schema artifact only. Dynamic expressions, actions and candidate message processing are not supported.',
     components, functions: {},
-    $defs: { anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${name.replaceAll('~', '~0').replaceAll('/', '~1')}` })) }, anyFunction: { not: {} } }
+    $defs: { anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${pointerSegment(name)}` })) }, anyFunction: { not: {} } }
   };
 }
 

@@ -211,4 +211,50 @@ describe('lr-geojson-viewer data admission and scroll bodies', () => {
     const style = getComputedStyle(metadata);
     expect([el.shadowRoot!.activeElement === metadata, style.outlineStyle, parseFloat(style.outlineOffset) < 0]).to.deep.equal([true, 'solid', true]);
   });
+
+  it('snapshots data synchronously on assignment and rejects own accessors without invoking them', async () => {
+    const el = await fixture<LyraGeoJsonViewer>(html`<lr-geojson-viewer></lr-geojson-viewer>`);
+    const live = structuredClone(FEATURES);
+    el.data = live;
+    // Mutate immediately before the next Lit update runs.
+    live.features[0]!.properties = { name: 'AfterAssign' };
+    await settled(el);
+    expect(part(el, 'metadata')!.textContent).to.include('Depot');
+    expect(part(el, 'metadata')!.textContent).to.not.include('AfterAssign');
+
+    let objectGetterCalls = 0;
+    const withObjectGetter: Record<string, unknown> = { type: 'Point' };
+    Object.defineProperty(withObjectGetter, 'coordinates', {
+      enumerable: true,
+      get() { objectGetterCalls++; return [0, 0]; },
+    });
+    expect(await rejection(withObjectGetter)).to.equal(INVALID);
+    expect(objectGetterCalls).to.equal(0);
+
+    let arrayGetterCalls = 0;
+    const coords: unknown[] = [0];
+    Object.defineProperty(coords, '1', {
+      enumerable: true,
+      get() { arrayGetterCalls++; return 0; },
+    });
+    expect(await rejection({ type: 'Point', coordinates: coords })).to.equal(INVALID);
+    expect(arrayGetterCalls).to.equal(0);
+  });
+
+  it('keeps pendingFitBounds null without MapLibre and clears fit state on disconnect', async () => {
+    const el = await fixture<LyraGeoJsonViewer>(html`<lr-geojson-viewer></lr-geojson-viewer>`);
+    el.forceMissingMaplibreForTesting = true;
+    el.data = FEATURES;
+    await settled(el);
+    const internals = el as unknown as { pendingFitBounds: unknown; fitGeneration: number };
+    expect(internals.pendingFitBounds).to.equal(null);
+
+    const mapped = await withData(FEATURES);
+    const mappedInternals = mapped as unknown as { pendingFitBounds: unknown; fitGeneration: number };
+    mappedInternals.pendingFitBounds = { minLng: 0, maxLng: 1, minShiftedLng: 0, maxShiftedLng: 1, minLat: 0, maxLat: 1 };
+    const beforeGen = mappedInternals.fitGeneration;
+    mapped.remove();
+    expect(mappedInternals.pendingFitBounds).to.equal(null);
+    expect(mappedInternals.fitGeneration).to.equal(beforeGen + 1);
+  });
 });

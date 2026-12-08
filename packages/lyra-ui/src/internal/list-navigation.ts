@@ -132,18 +132,20 @@ function isDisabledTarget(element: Element): boolean {
 
 /**
  * Availability of a catalog option a picker projects from its light DOM into its own rendered
- * rows. Authored `hidden`/`inert` between the option and `owner` count; the owner's internal
- * hidden data slot does not (it hides every projected option). Inert on the owner or any composed
- * ancestor still excludes it.
+ * rows. Authored `hidden`/`inert`/`aria-hidden` between the option and `owner` count; the owner's
+ * internal hidden data slot does not (it hides every projected option). `inert` or `aria-hidden`
+ * on the owner or any composed ancestor still excludes it.
  */
 export function isCatalogOptionAvailable(option: HTMLElement, owner: Element): boolean {
   if (isDisabledTarget(option)) return false;
   if (isAriaTrue(option.getAttribute('aria-disabled'))) return false;
   for (let node: Element | null = option; node && node !== owner; node = node.parentElement) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false;
+    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
+      return false;
+    }
   }
   for (let node: Element | null = owner; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('inert')) return false;
+    if (node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) return false;
   }
   return true;
 }

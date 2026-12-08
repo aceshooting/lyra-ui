@@ -232,4 +232,45 @@ describe('lr-highlight-layer remediation', () => {
     expect([getComputedStyle(list).pointerEvents, getComputedStyle(first!).outlineStyle, getComputedStyle(second!).outlineStyle])
       .to.deep.equal(['auto', 'none', 'solid']);
   });
+
+  it('clears cached box geometry across disconnect and adoption and ignores keyboard events while inert', async () => {
+    const tight = await fixture<HTMLElement>(html`
+      <div style="position:relative; width:100px; height:100px">
+        <lr-highlight-layer .items=${[
+          { id: 'first', label: 'First', rects: [{ x: 10, y: 10, width: 1, height: 1 }] },
+          { id: 'second', label: 'Second', rects: [{ x: 30, y: 10, width: 1, height: 1 }] },
+        ]}></lr-highlight-layer>
+      </div>
+    `);
+    const el = tight.querySelector<LyraHighlightLayer>('lr-highlight-layer')!;
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="highlight-actions"]') !== null);
+
+    let activations = 0;
+    el.addEventListener('lr-highlight-activate', () => { activations += 1; });
+    tight.setAttribute('inert', '');
+    targets(el)[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(activations).to.equal(0);
+    tight.removeAttribute('inert');
+    el.inert = true;
+    targets(el)[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(activations).to.equal(0);
+    el.inert = false;
+
+    const wide = await fixture<HTMLElement>(html`<div style="position:relative; width:1000px; height:200px"></div>`);
+    el.remove();
+    expect((el as unknown as { boxSize?: DOMRectReadOnly }).boxSize).to.equal(undefined);
+    wide.append(el);
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="highlight-actions"]') === null);
+
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      frame.contentDocument!.body.append(el);
+      expect((el as unknown as { boxSize?: DOMRectReadOnly }).boxSize).to.equal(undefined);
+    } finally {
+      frame.remove();
+    }
+  });
 });

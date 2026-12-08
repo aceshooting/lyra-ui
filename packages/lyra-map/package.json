@@ -32,9 +32,25 @@
   },
   "packageManager": "pnpm@12.26.0",
   "sideEffects": [
-    "./dist/modules/**/*.mjs",
     "./dist/worker.mjs",
-    "./dist/map.css"
+    "./dist/map.css",
+    "./dist/modules/worker-*.mjs",
+    "./dist/modules/web_worker_transfer-*.mjs",
+    "./dist/modules/subdivision_granularity_settings-*.mjs",
+    "./dist/modules/compound_expression-*.mjs",
+    "./dist/modules/*_bucket-*.mjs",
+    "./dist/modules/anchor-*.mjs",
+    "./dist/modules/array_types.g-*.mjs",
+    "./dist/modules/dem_data-*.mjs",
+    "./dist/modules/feature_index-*.mjs",
+    "./dist/modules/feature_position_map-*.mjs",
+    "./dist/modules/format_section_override-*.mjs",
+    "./dist/modules/glyph_atlas-*.mjs",
+    "./dist/modules/image-*.mjs",
+    "./dist/modules/image_atlas-*.mjs",
+    "./dist/modules/program_configuration-*.mjs",
+    "./dist/modules/properties-*.mjs",
+    "./dist/modules/segment-*.mjs"
   ],
   "types": "./dist/index.d.ts",
   "exports": {

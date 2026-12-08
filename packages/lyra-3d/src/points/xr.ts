@@ -1,4 +1,5 @@
 import type { Group } from 'three';
+import { disposeAll } from '../core/dispose.js';
 import type { Lyra3dViewport } from '../core/viewport.js';
 import { restoreViewportContextMethods, retireViewportExtras, type ViewportResourceRecord } from '../core/viewport-resources.js';
 import type { ViewportXrPreparation } from '../core/viewport-xr.js';
@@ -71,13 +72,15 @@ function entryCommit(entry: PointsXrEntryCell, scene: PointsNativeScene): () => 
   };
 }
 function nativeFrame(scene: PointsNativeScene): (frame: XRFrame, space: XRReferenceSpace) => boolean {
+  const eyes: Float32Array[] = [];
   return (frame, space) => {
     if (!scene.drawAllowed.allowed) return false;
     const pose = frame.getViewerPose(space);
     if (!pose || pose.views.length === 0) return false;
-    const eyes = pose.views.map(view => view.transform.matrix);
-    validatePointsXrPose(pose.transform.matrix, eyes);
+    eyes.length = pose.views.length;
+    for (let index = 0; index < pose.views.length; index++) eyes[index] = pose.views[index]!.transform.matrix;
     if (!scene.placement.matrix) {
+      validatePointsXrPose(pose.transform.matrix, eyes);
       scene.placement.matrix = createPointsXrPlacement(scene.profile, pose.transform.matrix, scene.placement.yaw);
       scene.world.matrixAutoUpdate = false;
       scene.world.matrix.fromArray(scene.placement.matrix);
@@ -95,15 +98,14 @@ function nativeRetirement(scene: PointsNativeScene): () => void {
     scene.drawAllowed.allowed = false;
     const points = scene.pointResources, lines = scene.lineResources, labels = scene.labels, ordinaryLabels = scene.ordinaryLabels;
     scene.pointResources = undefined; scene.lineResources = []; scene.labels = undefined; scene.ordinaryLabels = undefined;
-    let failed = false, failure: unknown;
-    const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-    cleanup(() => { if (labels) disposePointsXrLabelResources(labels); });
-    cleanup(() => { if (ordinaryLabels) disposePointsLabelResources(ordinaryLabels); });
-    cleanup(() => { if (points) disposePointBatchResources(points); });
-    for (const line of lines) cleanup(() => { disposeLineBatchResources(line); });
-    cleanup(() => { retireViewportExtras(scene.viewportResources); });
-    cleanup(() => { scene.world.removeFromParent(); });
-    if (failed) throw failure;
+    disposeAll([
+      () => { if (labels) disposePointsXrLabelResources(labels); },
+      () => { if (ordinaryLabels) disposePointsLabelResources(ordinaryLabels); },
+      () => { if (points) disposePointBatchResources(points); },
+      ...lines.map((line) => () => { disposeLineBatchResources(line); }),
+      () => { retireViewportExtras(scene.viewportResources); },
+      () => { scene.world.removeFromParent(); },
+    ]);
   };
 }
 function afterRenderer(resources: ViewportResourceRecord): () => void {

@@ -12,7 +12,7 @@
  * generate-index.mjs for why that defeats the whole point.
  * @type {Record<string, () => Promise<string>>}
  */
-export const FLAG_LOADERS = {
+export const FLAG_LOADERS = Object.freeze({
   __proto__: null,
   ad: () => import('./loaders/ad.js').then((m) => m.default),
   ae: () => import('./loaders/ae.js').then((m) => m.default),
@@ -263,4 +263,4 @@ export const FLAG_LOADERS = {
   za: () => import('./loaders/za.js').then((m) => m.default),
   zm: () => import('./loaders/zm.js').then((m) => m.default),
   zw: () => import('./loaders/zw.js').then((m) => m.default),
-};
+});

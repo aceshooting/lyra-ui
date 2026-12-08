@@ -13,6 +13,7 @@ import {
   readWidgetPointer,
   WIDGET_MAX_DEPTH,
   WIDGET_MAX_NODES,
+  WIDGET_MAX_POINTER_LENGTH,
   WIDGET_MAX_PROPS_PER_NODE,
   WIDGET_MAX_WARNINGS,
 } from './widget-resolver.js';
@@ -104,6 +105,7 @@ function snapshotDocumentPropValue(value: unknown): unknown {
   const path = readDocumentField(value, '$bind');
   if (path === DOCUMENT_INVALID) return DOCUMENT_INVALID;
   if (typeof path !== 'string') return value;
+  if (path.length > WIDGET_MAX_POINTER_LENGTH) return DOCUMENT_INVALID;
   const fallback = readDocumentField(value, 'fallback');
   if (fallback === DOCUMENT_INVALID) return DOCUMENT_INVALID;
   return Object.freeze({
@@ -434,6 +436,7 @@ function snapshotBindingValue(value: unknown): unknown {
   }
   const path: unknown = Reflect.get(value, '$bind');
   if (typeof path !== 'string') return value;
+  if (path.length > WIDGET_MAX_POINTER_LENGTH) return INVALID;
   if (!Object.hasOwn(value, 'fallback')) {
     return Object.freeze({ $bind: path });
   }
@@ -449,7 +452,7 @@ function snapshotProps(
   input: object,
   type: string,
   ctx: ResolveContext
-): Record<string, unknown> {
+): Record<string, unknown> | typeof INVALID {
   const out: Record<string, unknown> = {};
   let visited = 0;
   for (const key in input) {
@@ -463,7 +466,9 @@ function snapshotProps(
     }
     visited++;
     if (!Object.hasOwn(input, key)) continue;
-    defineProp(out, key, snapshotBindingValue((input as Record<string, unknown>)[key]));
+    const value = snapshotBindingValue((input as Record<string, unknown>)[key]);
+    if (value === INVALID) return INVALID;
+    defineProp(out, key, value);
   }
   return out;
 }
@@ -529,6 +534,10 @@ function snapshotNode(
   if (childrenInput !== undefined && !Array.isArray(childrenInput))
     return INVALID;
 
+  const props = propsInput !== undefined
+    ? snapshotProps(propsInput, type, snapshot.resolve)
+    : undefined;
+  if (props === INVALID) return INVALID;
   const node: SnapshotNode = {
     type,
     ...(id !== undefined ? { id } : {}),
@@ -536,9 +545,7 @@ function snapshotNode(
     ...(actionId !== undefined
       ? { actionId, payload: candidate['payload'] }
       : {}),
-    ...(propsInput !== undefined
-      ? { props: snapshotProps(propsInput, type, snapshot.resolve) }
-      : {}),
+    ...(props !== undefined ? { props } : {}),
   };
   if (childrenInput === undefined || depth === WIDGET_MAX_DEPTH) {
     if (childrenInput && childrenInput.length > 0) {

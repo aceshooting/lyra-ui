@@ -258,7 +258,7 @@ describe("lr-pdf-viewer", () => {
       expect(layer.style.position).to.equal("absolute");
       expect(layer.style.getPropertyValue("inset-block-start")).to.equal("var(--lr-space-m)");
       expect(layer.style.getPropertyValue("inset-inline-start")).to.equal("50%");
-      expect(layer.style.transform).to.equal("translateX(-50%)");
+      expect(layer.style.transform).to.equal("translateX(var(--_lr-pdf-viewer-highlight-shift, -50%))");
     } finally {
       restore();
     }
@@ -7269,13 +7269,14 @@ describe('fit and compact toolbar', () => {
       el.src = '/sample.pdf';
       await waitFor(el, '[part="toolbar"]');
       const buttons = [...el.shadowRoot!.querySelectorAll('button')];
-      expect(buttons.map(button => button.title)).to.include('Page suivante');
+      expect(buttons.map(button => button.getAttribute('aria-label'))).to.include('Page suivante');
       for (const button of buttons) {
-        expect(button.getAttribute('aria-label')).to.equal(button.title);
-        expect(button.querySelector('[aria-hidden="true"]')?.textContent?.length).to.equal(1);
+        expect(button.hasAttribute('title')).to.equal(false);
+        expect(button.getAttribute('aria-label')).to.be.a('string').and.not.equal('');
+        expect(button.querySelector('[aria-hidden="true"] svg') !== null).to.equal(true);
         expect(button.offsetTop).to.equal(buttons[0]!.offsetTop);
       }
-      expect(buttons.find(button => button.dataset['action'] === 'zoom-in')?.title).to.equal('Zoom in');
+      expect(buttons.find(button => button.dataset['action'] === 'zoom-in')?.getAttribute('aria-label')).to.equal('Zoom in');
     } finally {
       restore();
     }

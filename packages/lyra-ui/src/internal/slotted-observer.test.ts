@@ -112,6 +112,21 @@ describe('SlottedObserverController', () => {
     expect(el.latest!.session.ownerDocument === document).to.equal(true);
   });
 
+  it('coalesces initial slotchange with an updated() schedule into a single observer construction', async () => {
+    class ScheduledProbe extends SlottedObserverProbe {
+      protected override updated(): void {
+        this.slotted.schedule();
+      }
+    }
+    defineElement('slotted-observer-scheduled-probe', ScheduledProbe);
+    const el = await fixture<ScheduledProbe>(html`<lr-slotted-observer-scheduled-probe>
+      <span id="one">One</span>
+    </lr-slotted-observer-scheduled-probe>`);
+    await settle();
+    expect(el.observers.length).to.equal(1);
+    expect(el.latest!.observed).to.deep.equal(['one']);
+  });
+
   it('keeps observing accepted siblings of a rejected target and retires when none is accepted', async () => {
     const el = await mountProbe();
     el.rejects = (target) => target.id === 'one';

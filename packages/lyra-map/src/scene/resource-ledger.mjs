@@ -1,23 +1,12 @@
+import { exactRecord, ownDataField } from './validation.mjs';
+
 const pools = ['cpu-buffer', 'worker-buffer', 'gpu-buffer', 'gpu-texture'];
 const byteFields = ['kind', 'key', 'pool', 'byteLength'];
 const textureFields = ['kind', 'key', 'pool', 'width', 'height', 'layers', 'faces', 'bytesPerPixel', 'mipLevels'];
 const fail = () => { throw new TypeError('Invalid scene allocation.'); };
 
-function own(value, key) {
-  if (value === null || typeof value !== 'object') fail();
-  const field = Object.getOwnPropertyDescriptor(value, key);
-  if (!field || !Object.hasOwn(field, 'value')) fail();
-  return field.value;
-}
-
-function record(value, fields) {
-  if (value === null || typeof value !== 'object') fail();
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== null && prototype !== Object.prototype) fail();
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== fields.length || keys.some(key => !fields.includes(key))) fail();
-  return Object.fromEntries(fields.map(key => [key, own(value, key)]));
-}
+const own = (value, key) => ownDataField(value, key, fail);
+const record = (value, fields) => exactRecord(value, fields, fail);
 
 function integer(value, positive = false) {
   if (!Number.isSafeInteger(value) || value < (positive ? 1 : 0)) fail();

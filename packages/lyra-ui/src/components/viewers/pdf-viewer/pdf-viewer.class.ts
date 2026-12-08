@@ -65,14 +65,16 @@ import {
   type PdfOutlineEntryApi,
   type PdfPageApi,
   type PdfViewportApi,
+  type PdfWorkerUrlContext,
 } from './pdf-loader.js';
 import { styles } from './pdf-viewer.styles.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
+import { captureFocusedButtonPart, keepPagerFocus } from '../viewer-pager.js';
+import { chevronIcon, minusIcon, plusIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { ViewerSearchState } from '../../../internal/viewer-search.js';
 import { wrapTextRangeInMarks, unwrapTextMark, type TextMarkPaintBudget } from '../../../internal/text-highlights.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -589,7 +591,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  page boundary on every scroll-driven page crossing, fighting the user's own scroll. */
   @state() private scrollDrivenPage = false;
   private firstVisiblePage = 1;
-  private loadLibrary: (workerSrc?: string | null) => Promise<PdfJsApi | null> = loadPdfJs;
+  private loadLibrary: (workerSrc?: string | null, context?: PdfWorkerUrlContext) => Promise<PdfJsApi | null> = loadPdfJs;
   private loadSrc: Blob | ArrayBuffer | string = '';
   private loadWorkerSrc = '';
   private pendingTransport?: object;
@@ -665,29 +667,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** `part` of the enabled toolbar button that had focus when the current update started. */
   private focusedToolbarPart: string | null = null;
 
-  /** Moves focus to the opposite control when the focused toolbar button disabled itself. */
-  private keepToolbarFocus(): void {
-    const part = this.focusedToolbarPart;
-    this.focusedToolbarPart = null;
-    const twin = part === null ? undefined : TOOLBAR_FOCUS_TWINS.get(part);
-    const root = this.shadowRoot;
-    if (!twin || !root) return;
-    if (!root.querySelector<HTMLButtonElement>(`[part="${part}"]`)?.disabled) return;
-    root.querySelector<HTMLButtonElement>(`[part="${twin}"]:not(:disabled)`)?.focus();
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     // Replacing a document retires navigation aimed at it. This runs before the inherited hook
     // applies a declarative anchor assigned in the same update, which must survive.
     if (
-      (changed.has('data') && changed.get('data') != null)
+      (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
       || (this.data == null && changed.has('src') && changed.get('src'))
     ) this.cancelPendingAnchor();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
-    const active = shadowFocusTarget(this);
-    this.focusedToolbarPart = active?.localName === 'button' && !(active as HTMLButtonElement).disabled
-      ? active.getAttribute('part')
-      : null;
+    this.focusedToolbarPart = captureFocusedButtonPart(this);
     if (changed.has('page')) this.page = this.clampPage(this.page);
     if (changed.has('page') && !changed.has('scrollDrivenPage')) this.scrollDrivenPage = false;
     if (changed.has('zoom')) {
@@ -711,7 +699,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.keepToolbarFocus();
+    const focusedPart = this.focusedToolbarPart;
+    this.focusedToolbarPart = null;
+    keepPagerFocus(this, focusedPart, TOOLBAR_FOCUS_TWINS);
     if (changed.has('fit') || changed.has('page') || changed.has('loadState')) {
       this.scheduleAfterUpdate(this.updateFit, 'pdf-fit');
     }
@@ -972,11 +962,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return this.source.isStale(token) || this.loadSrc !== this.documentSource || this.loadWorkerSrc !== this.workerSrc;
   }
 
+  private workerUrlContext(): PdfWorkerUrlContext {
+    const view = this.ownerDocument.defaultView;
+    return {
+      baseURI: this.ownerDocument.baseURI,
+      documentLocation: view?.location,
+      URL: view?.URL ?? URL,
+    };
+  }
+
   private async parseDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     if (this.isLoadStale(token)) return;
     const data = await this.source.readArrayBuffer(response);
     if (this.isLoadStale(token)) return;
-    const pdfjsLib = await this.loadLibrary(this.workerSrc || null);
+    const pdfjsLib = await this.loadLibrary(this.workerSrc || null, this.workerUrlContext());
     if (this.isLoadStale(token)) return;
     if (!pdfjsLib) {
       throw new LyraUserFacingError(this.localize('pdfViewerMissingLibrary'), localize => localize('pdfViewerMissingLibrary'));
@@ -2307,15 +2306,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const compact = this.toolbar === 'compact';
     const formattedZoom = numberFormat.format(Math.round(this.zoom * 100));
     return html`<div part="toolbar">
-      <button type="button" part="previous-button" data-action="previous" ?disabled=${this.page <= 1} aria-label=${compact ? this.localize('pdfViewerPreviousPage') : nothing} title=${compact ? this.localize('pdfViewerPreviousPage') : nothing} @click=${this.previousPage}>${compact ? html`<span aria-hidden="true">‹</span>` : this.localize('pdfViewerPreviousPage')}</button>
+      <button type="button" part="previous-button" data-action="previous" ?disabled=${this.page <= 1} aria-label=${compact ? this.localize('pdfViewerPreviousPage') : nothing} @click=${this.previousPage}>${compact ? html`<span class="toolbar-icon previous-icon" aria-hidden="true">${chevronIcon()}</span>` : this.localize('pdfViewerPreviousPage')}</button>
       <span part="page-indicator">${this.localize('pdfViewerPageOf', undefined, {
         page: numberFormat.format(this.page),
         total: numberFormat.format(pageCount),
       })}</span>
-      <button type="button" part="next-button" data-action="next" ?disabled=${this.page >= pageCount} aria-label=${compact ? this.localize('pdfViewerNextPage') : nothing} title=${compact ? this.localize('pdfViewerNextPage') : nothing} @click=${this.nextPage}>${compact ? html`<span aria-hidden="true">›</span>` : this.localize('pdfViewerNextPage')}</button>
-      <button type="button" part="zoom-out-button" data-action="zoom-out" ?disabled=${this.zoom <= MIN_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomOut') : nothing} title=${compact ? this.localize('pdfViewerZoomOut') : nothing} @click=${this.zoomOut}>${compact ? html`<span aria-hidden="true">−</span>` : this.localize('pdfViewerZoomOut')}</button>
+      <button type="button" part="next-button" data-action="next" ?disabled=${this.page >= pageCount} aria-label=${compact ? this.localize('pdfViewerNextPage') : nothing} @click=${this.nextPage}>${compact ? html`<span class="toolbar-icon next-icon" aria-hidden="true">${chevronIcon()}</span>` : this.localize('pdfViewerNextPage')}</button>
+      <button type="button" part="zoom-out-button" data-action="zoom-out" ?disabled=${this.zoom <= MIN_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomOut') : nothing} @click=${this.zoomOut}>${compact ? html`<span class="toolbar-icon" aria-hidden="true">${minusIcon()}</span>` : this.localize('pdfViewerZoomOut')}</button>
       <span part="zoom-indicator">${this.localize('pdfViewerCurrentZoom', undefined, { percent: formattedZoom })}</span>
-      <button type="button" part="zoom-in-button" data-action="zoom-in" ?disabled=${this.zoom >= MAX_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomIn') : nothing} title=${compact ? this.localize('pdfViewerZoomIn') : nothing} @click=${this.zoomIn}>${compact ? html`<span aria-hidden="true">+</span>` : this.localize('pdfViewerZoomIn')}</button>
+      <button type="button" part="zoom-in-button" data-action="zoom-in" ?disabled=${this.zoom >= MAX_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomIn') : nothing} @click=${this.zoomIn}>${compact ? html`<span class="toolbar-icon" aria-hidden="true">${plusIcon()}</span>` : this.localize('pdfViewerZoomIn')}</button>
     </div>`;
   }
 
@@ -2535,14 +2534,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   private renderPageItem = (pageNumber: unknown): TemplateResult => {
     const number = pageNumber as number;
-    const highlightTransform = this.effectiveDirection === 'rtl' ? '50%' : '-50%';
     return html`<div part="page" @click=${(e: MouseEvent) => this.onPageClick(number, e)}>
       <canvas part="page-canvas" ${ref(this.pageCanvasRef(number))}></canvas>
       <div part="page-error" hidden></div>
       <lr-highlight-layer
         ${ref(this.highlightLayerRef(number))}
         aria-label=${this.localize('pdfViewerPageHighlights', undefined, { page: getNumberFormat(this.effectiveLocale).format(number) })}
-        style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: `translateX(${highlightTransform})` })}
+        style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: 'translateX(var(--_lr-pdf-viewer-highlight-shift, -50%))' })}
         @lr-highlight-activate=${this.onHighlightLayerActivate}
       ></lr-highlight-layer>
       <div part="text-layer" ${ref(this.textLayerContainerRef(number))}></div>

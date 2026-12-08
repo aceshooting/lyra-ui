@@ -1,11 +1,11 @@
-import type { LyraGenCatalog, LyraGenComponent, LyraGenResult } from './types.js';
+import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenResult } from './types.js';
 import { createCatalog as createCatalogDefinition } from './catalog-core.js';
 import { initialCatalog as builtInCatalog } from './catalogs/examples.js';
 import { catalogPresetRoles } from './catalogs/presets.js';
 import type { LyraGenCatalogPresetName } from './catalogs/presets.js';
 export { catalogPresetNames, catalogPresetRoles } from './catalogs/presets.js';
 export type { LyraGenCatalogPresetName } from './catalogs/presets.js';
-import { answerBlockComponents } from './catalogs/blocks.js';
+import { answerBlockComponents, blockTargetRoles } from './catalogs/blocks.js';
 import { dashboardComponents, type LyraGenDashboardPanelOptions } from './catalogs/dashboard.js';
 export { dashboardPanelRole, dashboardRoleNames } from './catalogs/dashboard.js';
 export type { LyraGenDashboardPanelOptions } from './catalogs/dashboard.js';
@@ -37,17 +37,33 @@ export function subsetCatalog(catalog: LyraGenCatalog, roles: readonly string[],
     if (!Object.hasOwn(catalog.components, role)) diagnostics.push({ code: 'catalog.role', path: '/components', message: `Unknown catalog role: ${role}`, severity: 'error' });
     else components[role] = catalog.components[role]!;
   }
-  for (const [role, definition] of Object.entries(components)) if (Array.isArray(definition.children)) {
-    const optional = new Set(definition.optionalChildren);
-    const selected = definition.children.filter(child => Object.hasOwn(components, child));
-    for (const child of definition.children) if (!Object.hasOwn(components, child) && !optional.has(child)) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} requires selected child role ${child}.`, severity: 'error' });
-    // A role that needs children cannot keep that promise once every child role is dropped.
-    if (definition.minChildren !== undefined && definition.minChildren > 0 && selected.length === 0 && definition.children.length > 0) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} needs at least one selected child role.`, severity: 'error' });
-    // An unselected optional child becomes unavailable, so generated content cannot place it here.
-    if (selected.length !== definition.children.length) {
-      const limits = definition.childLimits ? Object.fromEntries(Object.entries(definition.childLimits).filter(([child]) => selected.includes(child))) : undefined;
-      const { childLimits: _all, ...rest } = definition;
-      components[role] = { ...rest, children: selected, optionalChildren: selected.filter(child => optional.has(child)), ...(limits && Object.keys(limits).length ? { childLimits: limits } : {}) };
+  const collectTypes = (node: LyraGenNode | undefined, into: Set<string>): void => {
+    if (!node || typeof node !== 'object') return;
+    if (typeof node.type === 'string') into.add(node.type);
+    if (Array.isArray(node.children)) for (const child of node.children) collectTypes(child, into);
+  };
+  for (const [role, definition] of Object.entries(components)) {
+    if (definition.expand) {
+      const targets = new Set<string>(blockTargetRoles.get(definition.expand) ?? []);
+      for (const example of definition.examples ?? []) {
+        try { collectTypes(definition.expand(example), targets); } catch { /* Invalid example is validated separately. */ }
+      }
+      for (const target of targets) {
+        if (!Object.hasOwn(components, target)) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/expand`, message: `Expandable role ${role} requires selected target role ${target}.`, severity: 'error' });
+      }
+    }
+    if (Array.isArray(definition.children)) {
+      const optional = new Set(definition.optionalChildren);
+      const selected = definition.children.filter(child => Object.hasOwn(components, child));
+      for (const child of definition.children) if (!Object.hasOwn(components, child) && !optional.has(child)) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} requires selected child role ${child}.`, severity: 'error' });
+      // A role that needs children cannot keep that promise once every child role is dropped.
+      if (definition.minChildren !== undefined && definition.minChildren > 0 && selected.length === 0 && definition.children.length > 0) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} needs at least one selected child role.`, severity: 'error' });
+      // An unselected optional child becomes unavailable, so generated content cannot place it here.
+      if (selected.length !== definition.children.length) {
+        const limits = definition.childLimits ? Object.fromEntries(Object.entries(definition.childLimits).filter(([child]) => selected.includes(child))) : undefined;
+        const { childLimits: _all, ...rest } = definition;
+        components[role] = { ...rest, children: selected, optionalChildren: selected.filter(child => optional.has(child)), ...(limits && Object.keys(limits).length ? { childLimits: limits } : {}) };
+      }
     }
   }
   const actions = Object.fromEntries(actionNames.filter(name => {
@@ -132,7 +148,7 @@ export const liveDashboardRoles: readonly string[] = Object.freeze([
 
 /** The dashboard overlay narrowed to `liveDashboardRoles`; id `lyra-reviewed+dashboard/live`. */
 export const liveDashboardCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
-  const overlay = dashboardCatalog();
+  const overlay = dashboardCatalog(initialCatalog, { extras: false });
   const selected = subsetCatalog(overlay, liveDashboardRoles);
   if (!selected.ok) throw new TypeError('The live dashboard preset has an invalid role dependency.');
   return createCatalog({ ...selected.value, id: `${overlay.id}/live` });

@@ -4,6 +4,7 @@
  * across every transition, supersession of stale builds and coalesced control edits.
  * `connectScriptedConversation()` optionally binds it to an `lr-gen-view` element.
  */
+import { validatePatchedView } from './isolation.js';
 import { snapshotJson } from './schema.js';
 import { applyViewPatch, validateView, type LyraGenPatchOperation, type LyraGenValidationOptions } from './runtime.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
@@ -314,16 +315,20 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   private commit(generation: number, revision: number, previous: LyraGenView | undefined, result: LyraGenScriptedBuildResult): void {
     const { catalog, surfaceId } = this.options;
     const validation = this.options.validation ?? {};
-    let view: LyraGenView;
+    let admitted: LyraGenResult<LyraGenView>;
     if (record(result) && 'operations' in result) {
       if (!previous) { this.fail(generation, [issue('scripted.patch', '/operations', 'A patch needs a committed view.')]); return; }
       const patched = applyViewPatch(previous, { surfaceId, expectedRevision: previous.revision, operations: result.operations }, catalog, validation);
       if (!patched.ok) { this.fail(generation, patched.diagnostics); return; }
-      view = { ...patched.value, revision };
+      if (patched.value.revision === revision) admitted = patched;
+      else {
+        const stamped = validatePatchedView(Object.freeze({ ...patched.value, revision }), patched.value, catalog, validation);
+        admitted = stamped.ok && patched.diagnostics.length ? { ...stamped, diagnostics: patched.diagnostics } : stamped;
+      }
     } else if (record(result) && record(result['root'])) {
-      view = { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId, revision, root: result['root'] as unknown as LyraGenNode };
+      const view: LyraGenView = { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId, revision, root: result['root'] as unknown as LyraGenNode };
+      admitted = validateView(view, catalog, validation);
     } else { this.fail(generation, [issue('scripted.build', '', 'The step returned neither a view nor a patch.')]); return; }
-    const admitted = validateView(view, catalog, validation);
     if (!admitted.ok) { this.fail(generation, admitted.diagnostics); return; }
     this.document = admitted.value;
     this.rendered = false;

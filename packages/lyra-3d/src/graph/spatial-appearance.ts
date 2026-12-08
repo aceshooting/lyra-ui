@@ -1,3 +1,4 @@
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { admitGraphNodeMeshes, createGraphNodeMeshWork, type GraphNodeMesh, type GraphNodeMeshData } from './node-mesh.js';
 import { createGraphDashAdmission, graphCurvatureValue, graphSpatialDimmedOpacity, graphSpatialLabelLimit, graphSpatialSizeLimit, graphSpatialSizeUnits, GRAPH_DASH_LENGTH_LIMIT, isGraphCurvatureValue, isGraphDashValue, isGraphSpatialFloatValue, isGraphSpatialMaskValue, isGraphSpatialSizeValue, type GraphSpatialColumnName } from './spatial-appearance-admission.js';
 
@@ -33,13 +34,19 @@ export function admitGraphSpatialAppearance(value: GraphSpatialAppearance, nodes
   if (value === null || typeof value !== 'object') throw new TypeError('Invalid graph spatial appearance');
   const bytes = (array: Uint8Array | undefined, count: number, name: GraphSpatialColumnName) => {
     if (array === undefined) return undefined;
-    if (!(array instanceof Uint8Array) || !(array.buffer instanceof ArrayBuffer) || array.length !== count || !array.every((item) => isGraphSpatialMaskValue(name, item))) throw new RangeError('Invalid graph appearance mask');
-    return array.slice();
+    const checked = inspectTypedArray(array, ['Uint8Array']);
+    if (!checked || checked.length !== count) throw new RangeError('Invalid graph appearance mask');
+    const copy = copyTypedArray(checked);
+    if (!copy.every((item) => isGraphSpatialMaskValue(name, item))) throw new RangeError('Invalid graph appearance mask');
+    return copy;
   };
   const floats = (array: Float32Array | undefined, count: number, name: GraphSpatialColumnName) => {
     if (array === undefined) return undefined;
-    if (!(array instanceof Float32Array) || !(array.buffer instanceof ArrayBuffer) || array.length !== count || !array.every((item) => isGraphSpatialFloatValue(name, item))) throw new RangeError('Invalid graph appearance values');
-    return array.slice();
+    const checked = inspectTypedArray(array, ['Float32Array']);
+    if (!checked || checked.length !== count) throw new RangeError('Invalid graph appearance values');
+    const copy = copyTypedArray(checked);
+    if (!copy.every((item) => isGraphSpatialFloatValue(name, item))) throw new RangeError('Invalid graph appearance values');
+    return copy;
   };
   // Signed curvature has its own admission rule; paint widths and colors stay nonnegative.
   const curvatureDescriptor = Object.getOwnPropertyDescriptor(value, 'edgeCurvatures');
@@ -47,18 +54,22 @@ export function admitGraphSpatialAppearance(value: GraphSpatialAppearance, nodes
   const rawCurvatures: unknown = curvatureDescriptor?.value;
   let edgeCurvatures: Float32Array | undefined;
   if (rawCurvatures !== undefined) {
-    if (!(rawCurvatures instanceof Float32Array) || !(rawCurvatures.buffer instanceof ArrayBuffer) || rawCurvatures.length !== edges || !rawCurvatures.every(isGraphCurvatureValue)) throw new RangeError('Invalid graph curvature values');
-    edgeCurvatures = rawCurvatures.map(graphCurvatureValue);
+    const checkedCurvatures = inspectTypedArray(rawCurvatures, ['Float32Array']);
+    if (!checkedCurvatures || checkedCurvatures.length !== edges) throw new RangeError('Invalid graph curvature values');
+    const copiedCurvatures = copyTypedArray(checkedCurvatures);
+    if (!copiedCurvatures.every(isGraphCurvatureValue)) throw new RangeError('Invalid graph curvature values');
+    edgeCurvatures = copiedCurvatures.map(graphCurvatureValue);
   }
   const rawSizeUnits = value.sizeUnits, rawDimmedOpacity = value.dimmedOpacity;
   const sizeUnits = graphSpatialSizeUnits(rawSizeUnits);
   const labelLimit = graphSpatialLabelLimit(value.labelLimit);
   const dimmedOpacity = graphSpatialDimmedOpacity(rawDimmedOpacity);
+  const rawEdgeDashes = value.edgeDashes;
   let edgeDashes: readonly (readonly number[])[] | undefined;
-  if (value.edgeDashes !== undefined) {
-    if (!Array.isArray(value.edgeDashes) || value.edgeDashes.length !== edges) throw new RangeError('Invalid graph dash rows');
+  if (rawEdgeDashes !== undefined) {
+    if (!Array.isArray(rawEdgeDashes) || rawEdgeDashes.length !== edges) throw new RangeError('Invalid graph dash rows');
     const admitDash = createGraphDashAdmission();
-    edgeDashes = Array.from(value.edgeDashes, (dash) => {
+    edgeDashes = Array.from(rawEdgeDashes, (dash) => {
       if (!Array.isArray(dash) || dash.length > GRAPH_DASH_LENGTH_LIMIT || !Array.from(dash).every(isGraphDashValue)) throw new RangeError('Invalid graph dash pattern');
       admitDash(dash);
       return Object.freeze([...dash]);
@@ -76,7 +87,8 @@ export function admitGraphSpatialAppearance(value: GraphSpatialAppearance, nodes
 export function validateGraphSpatialSizes(sizes: Float32Array | undefined, count: number, appearance: GraphSpatialAppearance): void {
   if (sizes === undefined) return;
   const limit = graphSpatialSizeLimit(appearance.sizeUnits);
-  if (!(sizes instanceof Float32Array) || !(sizes.buffer instanceof ArrayBuffer) || sizes.length !== count || !sizes.every((size) => isGraphSpatialSizeValue(size, limit))) throw new RangeError('Graph spatial diameters exceed the supported range');
+  const checked = inspectTypedArray(sizes, ['Float32Array']);
+  if (!checked || checked.length !== count || !sizes.every((size) => isGraphSpatialSizeValue(size, limit))) throw new RangeError('Graph spatial diameters exceed the supported range');
 }
 
 export interface GraphSpatialAppearanceWorkStep {

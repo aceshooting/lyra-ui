@@ -1,3 +1,5 @@
+import { safeKey } from './json-admission.js';
+import { parsePointer } from './references.js';
 import type { JsonObject, JsonPrimitive, JsonValue, LyraGenCatalog, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
 
 /** Options for deterministic sample data. The same seed, catalog and inputs always give the same JSON. */
@@ -102,29 +104,22 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
   }
 }
 
-/** Decode a JSON Pointer into segments; `null` for a malformed pointer. */
-function segments(pointer: string): readonly string[] | null {
-  if (pointer === '') return [];
-  if (!pointer.startsWith('/')) return null;
-  return pointer.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'));
-}
-const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 /** Write `value` at `pointer` inside `root`, creating containers on the way; numeric segments make arrays. Returns the (possibly new) root. */
 function writeAt(root: JsonValue | undefined, pointer: string, value: JsonValue): JsonValue | undefined {
-  const parts = segments(pointer);
-  if (!parts || parts.some(part => UNSAFE.has(part))) return root;
+  const parsed = parsePointer(pointer);
+  if (!parsed.ok) return root;
+  const parts = parsed.value;
   if (!parts.length) return value;
   const fresh = (part: string): Record<string, JsonValue> | JsonValue[] => /^\d+$/.test(part) ? [] : {};
   let container = (root !== null && typeof root === 'object' ? root : fresh(parts[0]!)) as Record<string, JsonValue> | JsonValue[];
   const top = container;
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index]!;
-    // Checked again at the write site (not only through UNSAFE above) so the guard is local to it.
-    if (part === '__proto__' || part === 'constructor' || part === 'prototype') return root;
+    if (!safeKey(part)) return root;
     const last = index === parts.length - 1;
     const bag = container as Record<string, JsonValue>;
     if (last) { bag[part] = value; break; }
-    const existing = bag[part];
+    const existing = Object.hasOwn(bag, part) ? bag[part] : undefined;
     const child = existing !== null && typeof existing === 'object' ? existing : fresh(parts[index + 1]!);
     bag[part] = child;
     container = child as Record<string, JsonValue> | JsonValue[];

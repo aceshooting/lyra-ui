@@ -1,3 +1,5 @@
+import { pointerSegment } from './json-admission.js';
+import { findViewNode } from './json-bytes.js';
 import { parsePointer, readPointer } from './references.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { isSensitiveNode } from './field-hints.js';
@@ -49,13 +51,7 @@ export function branchIds(root: LyraGenNode): readonly string[] {
 }
 
 export function nodeById(root: LyraGenNode, id: string): LyraGenNode | undefined {
-  const stack = [root];
-  while (stack.length) {
-    const node = stack.pop()!;
-    if (node.id === id) return node;
-    if (node.children) stack.push(...node.children);
-  }
-  return undefined;
+  return findViewNode(root, id);
 }
 
 /** Event types the inspector records. */
@@ -129,22 +125,20 @@ export function sensitivePointers(root: LyraGenNode | undefined, catalog: LyraGe
   return pointers;
 }
 
-const escapeSegment = (segment: string): string => segment.replace(/~/gu, '~0').replace(/\//gu, '~1');
-
 /** A copy of `value` whose subtrees at `pointers` are replaced by `mask`. */
 export function redactJson(value: JsonValue, pointers: ReadonlySet<string>, mask: string): JsonValue {
   if (pointers.size === 0) return value;
   const masked = new Set<string>();
   for (const pointer of pointers) {
     const parsed = parsePointer(pointer);
-    masked.add(parsed.ok ? (parsed.value.length ? `/${parsed.value.map(escapeSegment).join('/')}` : '') : pointer);
+    masked.add(parsed.ok ? (parsed.value.length ? `/${parsed.value.map(pointerSegment).join('/')}` : '') : pointer);
   }
   const walk = (current: JsonValue, path: string): JsonValue => {
     if (masked.has(path)) return mask;
     if (current === null || typeof current !== 'object') return current;
     if (Array.isArray(current)) return current.map((item: JsonValue, index: number) => walk(item, `${path}/${index}`));
     const result: Record<string, JsonValue> = {};
-    for (const [key, item] of Object.entries(current)) result[key] = walk(item, `${path}/${escapeSegment(key)}`);
+    for (const [key, item] of Object.entries(current)) result[key] = walk(item, `${path}/${pointerSegment(key)}`);
     return result;
   };
   return walk(value, '');

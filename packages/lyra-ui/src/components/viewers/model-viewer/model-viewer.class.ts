@@ -13,6 +13,9 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { readDocumentObjectUrl } from '../../../internal/document-object-url.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isResourceLimitError, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { engine3dFailureReason, type Engine3dFallbackDetail, type Engine3dFallbackReason } from '../../../internal/engine-3d.js';
 import type { Engine3dHost, Engine3dInstance } from '../../../internal/engine-3d-loader.js';
@@ -227,9 +230,12 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private readonly detached = new DeferredTeardown(() => this.retire());
   private controller?: AbortController;
   private engine?: Engine3dInstance;
-  private observers: Array<{ disconnect(): void }> = [];
+  private readonly resizeObserver = new OwnedResizeObserver(this, () => {
+    if (this.isConnected && this.engine) this.scheduleRefresh(false);
+  });
   private mediaCleanup: Array<() => void> = [];
-  private refreshFrame?: { owner: Window; handle: number; restyle: boolean };
+  private readonly refreshFrame = new OwnedFrame(this);
+  private pendingRestyle = false;
   private lastStyle?: EngineStyle;
   private readonly announcements = new ViewerAnnouncementController(this);
   private readonly descriptions = new HostDescriptionController(this, () => this.viewport, () => {
@@ -302,6 +308,10 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     return resolveModelFormat(this.format, before, this.mimeType, this.src) !== resolveModelFormat(this.format, after, this.mimeType, this.src);
   }
 
+  private disposeEngine(engine: Engine3dInstance | null | undefined): void {
+    try { engine?.dispose(); } catch { /* The engine attempts all owned resource releases. */ }
+  }
+
   /** Invalidates the current generation synchronously and releases every resource it owned. A
    *  source change (`resetCamera`) also drops the fit and user movement of the retired model. */
   private retire(resetCamera = false): void {
@@ -311,7 +321,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     this.stopWatchingEnvironment();
     const engine = this.engine;
     this.engine = undefined;
-    try { engine?.dispose(); } catch { /* The engine attempts all owned resource releases. */ }
+    this.disposeEngine(engine);
     this.viewport?.replaceChildren();
     if (resetCamera) {
       if (this._camera !== this.assignedCamera) {
@@ -355,17 +365,33 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     if (this.src.length > MODEL_SOURCE_MAX_BYTES) { this.fail('tooLarge', 'error'); return; }
     const format = resolveModelFormat(this.format, this.name, this.mimeType, this.src);
     if (!format) { this.fail('unsupportedFormat', 'unsupported'); return; }
-    if (!resolveOwnerFetchTarget(this, this.src)) { this.fail('urlNotAllowed', 'error'); return; }
+    if (!readDocumentObjectUrl(view, this.src) && !resolveOwnerFetchTarget(this, this.src)) { this.fail('urlNotAllowed', 'error'); return; }
     if (!modelEngineEnvironment.available(owner)) { this.fail('engineUnsupported', 'unsupported'); return; }
     this.status = 'loading';
+    // Start importing/constructing the optional 3D engine alongside the source download while
+    // keeping source-load error precedence and retiring the engine if the load fails or cancels.
+    const enginePromise = modelEngineLoader.create().then(
+      (engine) => ({ ok: true as const, engine }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    const disposeCandidate = (): void => {
+      void enginePromise.then((result) => {
+        if (result.ok) this.disposeEngine(result.engine);
+      });
+    };
     let candidate: Engine3dInstance | null = null;
     try {
       const bytes = await readModelSource(this, this.src, controller.signal, current, (loaded, total) => {
         if (current() && (total !== this.total || loaded === total || loaded - this.loaded >= 1024 * 1024)) { this.loaded = loaded; this.total = total; }
       });
-      if (!current()) return;
-      candidate = await modelEngineLoader.create();
-      if (!current()) { candidate?.dispose(); return; }
+      if (!current()) { disposeCandidate(); return; }
+      const engineResult = await enginePromise;
+      if (!current()) {
+        if (engineResult.ok) this.disposeEngine(engineResult.engine);
+        return;
+      }
+      if (!engineResult.ok) throw engineResult.error;
+      candidate = engineResult.engine;
       if (!candidate) { this.fail('engineUnavailable', 'unavailable'); return; }
       const engine: ModelEngineInstance = candidate;
       this.engine = engine;
@@ -438,6 +464,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
         if (!current()) return;
       } else engine.setData({ bytes, format }, generation);
     } catch (error) {
+      if (!candidate) disposeCandidate();
       if (!current()) return;
       const reason = engine3dFailureReason(error);
       this.fail(isResourceLimitError(error) ? 'tooLarge' : reason === 'unsupported' ? 'engineUnsupported' : 'invalid', reason, error);
@@ -452,16 +479,13 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   private scheduleRefresh(restyle: boolean): void {
-    const pending = this.refreshFrame;
-    if (pending) { pending.restyle ||= restyle; return; }
-    const owner = this.ownerDocument.defaultView;
-    if (!owner) return;
-    const frame = { owner, restyle, handle: 0 };
-    frame.handle = owner.requestAnimationFrame(() => {
-      this.refreshFrame = undefined;
-      this.refreshEngine(frame.restyle);
+    this.pendingRestyle ||= restyle;
+    if (this.refreshFrame.pending) return;
+    this.refreshFrame.schedule(() => {
+      const shouldRestyle = this.pendingRestyle;
+      this.pendingRestyle = false;
+      this.refreshEngine(shouldRestyle);
     });
-    this.refreshFrame = frame;
   }
 
   private refreshEngine(restyle: boolean): void {
@@ -479,25 +503,18 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   private stopWatchingEnvironment(): void {
-    const frame = this.refreshFrame;
-    this.refreshFrame = undefined;
-    frame?.owner.cancelAnimationFrame(frame.handle);
-    for (const observer of this.observers) observer.disconnect();
-    this.observers = [];
+    this.refreshFrame.cancel();
+    this.pendingRestyle = false;
+    this.resizeObserver.clear();
     for (const cleanup of this.mediaCleanup) cleanup();
     this.mediaCleanup = [];
   }
 
   private watchEnvironment(current: () => boolean): void {
-    const view = this.ownerDocument.defaultView;
     const viewport = this.viewport;
-    if (!view || !viewport) return;
+    if (!viewport) return;
     const refresh = () => { if (current()) this.scheduleRefresh(true); };
-    if (typeof view.ResizeObserver === 'function') {
-      const resize = new view.ResizeObserver(() => { if (current()) this.scheduleRefresh(false); });
-      resize.observe(viewport);
-      this.observers.push(resize);
-    }
+    this.resizeObserver.observe(viewport);
     // Theme attributes and the style media queries only, never every ancestor attribute.
     this.mediaCleanup.push(watchEngineStyle(this, refresh));
   }

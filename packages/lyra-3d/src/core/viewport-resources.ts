@@ -1,4 +1,5 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { disposeAll } from './dispose.js';
 import type { Lyra3dGlow } from './glow.js';
 import type { Lyra3dIdPicker } from './picking.js';
 
@@ -53,10 +54,7 @@ export function retireViewportExtras(resources: ViewportResourceRecord): void {
   resources.extrasRetired = true;
   const glow = resources.glow, picker = resources.picker;
   resources.glow = undefined; resources.picker = undefined;
-  let failed = false, failure: unknown;
-  try { glow?.dispose(); } catch (error) { failed = true; failure = error; }
-  try { picker?.dispose(); } catch (error) { if (!failed) { failed = true; failure = error; } }
-  if (failed) throw failure;
+  disposeAll([() => glow?.dispose(), () => picker?.dispose()]);
 }
 
 /** Requires extras retirement and the caller's completed or attempted renderer disposal. */

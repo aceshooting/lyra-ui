@@ -11,6 +11,9 @@ it('finishes outstanding label refreshes in a detached document and skips releas
   });
   try {
     expect(doc.defaultView).to.equal(null);
+    const detachedLabel = doc.createElement('label');
+    doc.body.append(detachedLabel);
+    registrations[0]!.update([detachedLabel]);
     replayIndexedLabelAssociations(doc, [], true);
     expect(updates.size).to.be.greaterThan(0);
     expect(updates.size).to.be.lessThan(registrations.length);
@@ -42,4 +45,77 @@ it('refreshes labels for both the former and current id after a control is renam
     expect(changes.get(first)).to.equal(0);
     expect(changes.get(second)).to.equal(1);
   } finally { registrations.forEach(registration => registration.disconnect()); root.remove(); }
+});
+
+it('observes label-content attributes only on associated labels, not across the root', async () => {
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  const label = document.createElement('label');
+  label.htmlFor = 'field';
+  label.innerHTML = 'Name <span id="hint">required</span><img alt="icon">';
+  const control = document.createElement('input');
+  control.id = 'field';
+  const unrelated = document.createElement('div');
+  shadow.append(label, control, unrelated);
+  document.body.append(host);
+
+  const observedFilters: Array<{ target: Node; filter: readonly string[] | undefined }> = [];
+  const NativeObserver = window.MutationObserver;
+  class RecordingObserver extends NativeObserver {
+    override observe(target: Node, options?: MutationObserverInit): void {
+      observedFilters.push({ target, filter: options?.attributeFilter });
+      super.observe(target, options);
+    }
+  }
+  window.MutationObserver = RecordingObserver as typeof MutationObserver;
+  let notifications = 0;
+  let secondNotifications = 0;
+  let firstReg: ReturnType<typeof observeIndexedLabelAssociations> | undefined;
+  let secondReg: ReturnType<typeof observeIndexedLabelAssociations> | undefined;
+  try {
+    firstReg = observeIndexedLabelAssociations(control, () => { notifications++; });
+    secondReg = observeIndexedLabelAssociations(control, () => { secondNotifications++; });
+    const rootObs = observedFilters.find((entry) => entry.target === shadow);
+    expect(rootObs?.filter).to.deep.equal(['for', 'id', 'type']);
+
+    firstReg.update([label, label]);
+    secondReg.update([label]);
+    const labelObs = observedFilters.filter((entry) => entry.target === label);
+    expect(labelObs.length).to.equal(1);
+    expect(labelObs[0]?.filter).to.deep.equal(['hidden', 'inert', 'aria-hidden', 'aria-label', 'alt']);
+
+    // Unrelated document mutations outside the label must not trigger notifications.
+    unrelated.hidden = true;
+    unrelated.setAttribute('aria-hidden', 'true');
+    // Toggling attributes on the <label> itself (rather than descendants) is ignored.
+    label.hidden = true;
+    label.hidden = false;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(notifications).to.equal(0);
+
+    // Descendant label-content attribute mutations notify every control sharing that label.
+    const hint = label.querySelector('#hint') as HTMLSpanElement;
+    hint.hidden = true;
+    await waitUntil(() => notifications === 1 && secondNotifications === 1);
+
+    const img = label.querySelector('img')!;
+    img.alt = 'help';
+    await waitUntil(() => notifications === 2 && secondNotifications === 2);
+
+    // Dropping the label from one control keeps observing for the sibling; dropping both stops it.
+    firstReg.update([]);
+    hint.setAttribute('aria-hidden', 'true');
+    await waitUntil(() => secondNotifications === 3);
+    expect(notifications).to.equal(2);
+
+    secondReg.update([]);
+    hint.setAttribute('aria-label', 'override');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(secondNotifications).to.equal(3);
+  } finally {
+    firstReg?.disconnect();
+    secondReg?.disconnect();
+    window.MutationObserver = NativeObserver;
+    host.remove();
+  }
 });

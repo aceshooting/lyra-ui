@@ -1,6 +1,7 @@
 import { snapshotA2uiData } from './a2ui-state.js';
 import type { A2uiDataValue } from './a2ui-state.js';
 export type { A2uiDataValue, A2uiDataObject } from './a2ui-state.js';
+import { pointerSegment, safeKey } from '../json-admission.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from '../types.js';
 
@@ -109,22 +110,23 @@ function own(value: object, key: string): boolean { return Object.hasOwn(value, 
 function record(value: unknown, path = ''): JsonObject { if (!object(value)) fail('a2ui-shape', 'Expected an object.', path); return value; }
 function string(value: unknown, path = ''): string { if (typeof value !== 'string' || !value.length) fail('a2ui-shape', 'Expected a nonempty string.', path); return value; }
 function fields(value: JsonObject, allowed: readonly string[], path = ''): void {
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail('a2ui-unsupported-member', `Unsupported member ${key}.`, `${path}/${escapePointer(key)}`);
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail('a2ui-unsupported-member', `Unsupported member ${key}.`, `${path}/${pointerSegment(key)}`);
 }
-function escapePointer(value: string): string { return value.replaceAll('~', '~0').replaceAll('/', '~1'); }
-function segments(path: string, scope = ''): string[] {
+function segments(path: string, maxDepth: number, scope = ''): string[] {
   // An empty relative path names the current template item, as in the v1.0 processor.
-  if (path === '') return scope ? segments(scope) : [];
+  if (path === '') return scope ? segments(scope, maxDepth) : [];
   if (path === '/') return [];
   const absolute = path.startsWith('/') ? path : `${scope}/${path}`;
-  return absolute.slice(1).split('/').map(part => {
+  const parts = absolute.slice(1).split('/');
+  if (parts.length > maxDepth) fail('a2ui-limit', 'JSON Pointer nesting exceeds the limit.');
+  return parts.map(part => {
     if (/~(?:[^01]|$)/u.test(part)) fail('a2ui-pointer', 'Invalid JSON Pointer escape.');
     const decoded = part.replaceAll('~1', '/').replaceAll('~0', '~');
-    if (['__proto__', 'prototype', 'constructor'].includes(decoded)) fail('a2ui-pointer', 'Unsafe JSON Pointer segment.');
+    if (!safeKey(decoded)) fail('a2ui-pointer', 'Unsafe JSON Pointer segment.');
     return decoded;
   });
 }
-function pointer(parts: readonly string[]): string { return parts.length ? `/${parts.map(escapePointer).join('/')}` : ''; }
+function pointer(parts: readonly string[]): string { return parts.length ? `/${parts.map(pointerSegment).join('/')}` : ''; }
 function arrayIndex(key: string, limit: number): number {
   if (!/^(?:0|[1-9][0-9]*)$/u.test(key)) fail('a2ui-pointer', 'An array path requires a canonical numeric index.');
   const index = Number(key);
@@ -141,27 +143,36 @@ function read(data: A2uiDataValue, parts: readonly string[], limit: number): A2u
   return value;
 }
 function update(data: A2uiDataValue, parts: readonly string[], value: JsonValue | undefined, limit: number): A2uiDataValue {
-  if (!parts.length) return value === undefined ? {} : structuredClone(value);
-  if (value === undefined && read(data, parts, limit) === undefined) return structuredClone(data);
-  const root = data == null ? {} : structuredClone(data);
-  let current: A2uiDataValue = root;
-  for (let i = 0; i < parts.length; i++) {
-    const key = parts[i]!;
+  if (!parts.length) return value === undefined ? {} : value;
+  if (value === undefined && read(data, parts, limit) === undefined) return data;
+  const write = (current: A2uiDataValue, index: number): A2uiDataValue => {
+    const key = parts[index]!;
     if (!object(current) && !Array.isArray(current)) fail('a2ui-pointer', 'Cannot traverse a scalar data value.');
-    const target = current as Record<string, A2uiDataValue>;
+    const last = index === parts.length - 1;
     if (Array.isArray(current)) {
-      arrayIndex(key, limit);
+      const slot = arrayIndex(key, limit);
+      const next = current.slice();
+      if (last) {
+        next[slot] = value;
+        return next;
+      }
+      const existing = own(current, key) ? current[slot] : undefined;
+      const child = existing == null ? (/^(?:0|[1-9][0-9]*)$/u.test(parts[index + 1]!) ? [] : {}) : existing;
+      next[slot] = write(child, index + 1);
+      return next;
     }
-    if (i === parts.length - 1) {
-      if (value === undefined && !Array.isArray(current)) delete target[key];
-      else if (value === undefined) target[key] = undefined;
-      else target[key] = structuredClone(value);
-    } else {
-      if (!own(current, key) || target[key] == null) target[key] = /^(?:0|[1-9][0-9]*)$/u.test(parts[i + 1]!) ? [] : {};
-      current = target[key]!;
+    const next: Record<string, A2uiDataValue> = { ...current };
+    if (last) {
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return next;
     }
-  }
-  return root;
+    const existing = own(current, key) ? current[key] : undefined;
+    const child = existing == null ? (/^(?:0|[1-9][0-9]*)$/u.test(parts[index + 1]!) ? [] : {}) : existing;
+    next[key] = write(child, index + 1);
+    return next;
+  };
+  return write(data == null ? {} : data, 0);
 }
 function outcome<T>(work: () => T): LyraGenResult<T> {
   try { return { ok: true, value: work(), diagnostics: [] }; }
@@ -290,7 +301,7 @@ export class A2uiProcessor {
         for (const raw of body['components']) {
           const component = record(raw);
           const componentId = string(component['id']);
-          if (['__proto__', 'prototype', 'constructor'].includes(componentId)) fail('a2ui-component-id', 'Unsafe component identity.');
+          if (!safeKey(componentId)) fail('a2ui-component-id', 'Unsafe component identity.');
           if (seen.has(componentId)) fail('a2ui-duplicate-component', 'A component ID occurs twice in one update.');
           seen.add(componentId);
           this.validateComponent(component, catalog);
@@ -304,7 +315,7 @@ export class A2uiProcessor {
         if (own(body, 'path') && typeof body['path'] !== 'string') fail('a2ui-pointer', 'The update path must be a string.');
         const path = typeof body['path'] === 'string' ? body['path'] : '/';
         if (path !== '' && !path.startsWith('/')) fail('a2ui-pointer', 'Server data updates require an absolute path.');
-        const data = update(previous.data, segments(path), body['value'], this.limits.maxArrayLength);
+        const data = update(previous.data, segments(path, this.limits.maxDepth), body['value'], this.limits.maxArrayLength);
         next = { ...previous, revision: this.nextRevision(), dataRevision: previous.dataRevision + 1, data: this.protocolSnapshot(data) };
       }
       // Resolve before commit: a bad function, binding or expansion cannot replace valid state.
@@ -318,7 +329,7 @@ export class A2uiProcessor {
   private validateExpression(value: JsonValue, definition: A2uiPropertyDefinition, catalog: A2uiCatalog, depth = 0): void {
     if (depth > this.limits.maxDepth) fail('a2ui-limit', 'Expression nesting exceeds the limit.');
     if (definition.dynamic && object(value) && (own(value, 'path') || own(value, 'call')) && validateSchema(value, definition.schema, this.limits).ok) fail('a2ui-ambiguous-value', 'The value matches both a literal property and a dynamic expression.');
-    if (definition.dynamic && object(value) && own(value, 'path')) { fields(value, ['path']); if (typeof value['path'] !== 'string') fail('a2ui-pointer', 'Binding path must be a string.'); segments(value['path']); return; }
+    if (definition.dynamic && object(value) && own(value, 'path')) { fields(value, ['path']); if (typeof value['path'] !== 'string') fail('a2ui-pointer', 'Binding path must be a string.'); segments(value['path'], this.limits.maxDepth); return; }
     if (definition.dynamic && object(value) && own(value, 'call')) {
       const fn = this.validateFunction(value, catalog, depth + 1);
       if ('type' in definition.schema) {
@@ -369,7 +380,7 @@ export class A2uiProcessor {
         const template = record(children);
         fields(template, ['componentId', 'path']); string(template['componentId']);
         if (typeof template['path'] !== 'string') fail('a2ui-pointer', 'A template path is required.');
-        segments(template['path']);
+        segments(template['path'], this.limits.maxDepth);
       }
     }
     if (definition.action && own(component, definition.action)) {
@@ -396,7 +407,7 @@ export class A2uiProcessor {
   }
   private validateContext(value: JsonValue, catalog: A2uiCatalog): void {
     if (object(value)) {
-      if (own(value, 'path')) { fields(value, ['path']); if (typeof value['path'] !== 'string') fail('a2ui-pointer', 'Binding path must be a string.'); segments(value['path']); }
+      if (own(value, 'path')) { fields(value, ['path']); if (typeof value['path'] !== 'string') fail('a2ui-pointer', 'Binding path must be a string.'); segments(value['path'], this.limits.maxDepth); }
       else if (own(value, 'call')) this.validateFunction(value, catalog, 0);
       else fail('a2ui-action-context', 'Action context accepts primitives, arrays, bindings and functions.');
     } else if (value === null) fail('a2ui-action-context', 'Null is not a stable DynamicValue literal.');
@@ -411,14 +422,21 @@ export class A2uiProcessor {
     return refs;
   }
   private validateGraph(components: Readonly<Record<string, JsonObject>>, catalog: A2uiCatalog): void {
-    const done = new Set<string>(); const active = new Set<string>();
-    const visit = (id: string, depth: number): void => {
+    const height = new Map<string, number>(); const active = new Set<string>();
+    const visit = (id: string, depth: number): number => {
       if (depth > this.limits.maxDepth) fail('a2ui-limit', 'Component nesting exceeds the limit.');
       if (active.has(id)) fail('a2ui-cycle', 'Component references form a cycle.');
-      if (done.has(id) || !own(components, id)) return;
+      const cached = height.get(id);
+      if (cached !== undefined) {
+        if (depth + cached > this.limits.maxDepth) fail('a2ui-limit', 'Component nesting exceeds the limit.');
+        return cached;
+      }
+      if (!own(components, id)) return 0;
       active.add(id);
-      for (const child of this.references(components[id]!, catalog)) visit(child, depth + 1);
-      active.delete(id); done.add(id);
+      let deepest = 0;
+      for (const child of this.references(components[id]!, catalog)) deepest = Math.max(deepest, 1 + visit(child, depth + 1));
+      active.delete(id); height.set(id, deepest);
+      return deepest;
     };
     Object.keys(components).forEach(id => visit(id, 0));
   }
@@ -437,7 +455,7 @@ export class A2uiProcessor {
   private evaluate(value: JsonValue, surface: A2uiSurface, scope: string, depth = 0): A2uiDataValue {
     if (depth > this.limits.maxDepth) fail('a2ui-limit', 'Expression nesting exceeds the limit.');
     if (!object(value)) return value;
-    if (own(value, 'path')) return read(surface.data, segments(value['path'] as string, scope), this.limits.maxArrayLength);
+    if (own(value, 'path')) return read(surface.data, segments(value['path'] as string, this.limits.maxDepth, scope), this.limits.maxArrayLength);
     if (!own(value, 'call')) return value;
     const catalog = this.catalogs.get(surface['catalogId'])!;
     const fn = catalog.functions?.[String(value['call'])];
@@ -453,7 +471,7 @@ export class A2uiProcessor {
     for (const [key, arg] of Object.entries(record(value['args'] ?? {}))) {
       const rule = fn['args'][key]!;
       args[key] = this.evaluateProperty(arg, rule, surface, scope, depth + 1);
-      if (args[key] !== undefined) checked(this.project(args[key]), rule.schema, this.limits, `/args/${escapePointer(key)}`);
+      if (args[key] !== undefined) checked(this.project(args[key]), rule.schema, this.limits, `/args/${pointerSegment(key)}`);
     }
     return args;
   }
@@ -478,19 +496,19 @@ export class A2uiProcessor {
       if (++count > this.maxInstances || ancestry.length > this.limits.maxDepth) fail('a2ui-limit', 'Expanded component limit exceeded.');
       const raw = own(surface['components'], id) ? surface['components'][id] : undefined;
       if (!raw) {
-        if (diagnostics.length < this.limits.maxDiagnostics) diagnostics.push({ code: 'a2ui-pending-component', message: 'A referenced component has not arrived yet.', path: `/components/${escapePointer(id)}`, severity: 'warning' });
+        if (diagnostics.length < this.limits.maxDiagnostics) diagnostics.push({ code: 'a2ui-pending-component', message: 'A referenced component has not arrived yet.', path: `/components/${pointerSegment(id)}`, severity: 'warning' });
         return undefined;
       }
-      if (++rendered > this.limits.maxComponents) fail('limit.components', 'The view exceeds the component count limit.', `/components/${escapePointer(id)}`);
-      if (ancestry.length + 1 > this.limits.maxComponentDepth) fail('limit.component-depth', 'The view exceeds the component nesting limit.', `/components/${escapePointer(id)}`);
+      if (++rendered > this.limits.maxComponents) fail('limit.components', 'The view exceeds the component count limit.', `/components/${pointerSegment(id)}`);
+      if (ancestry.length + 1 > this.limits.maxComponentDepth) fail('limit.component-depth', 'The view exceeds the component nesting limit.', `/components/${pointerSegment(id)}`);
       const definition = catalog['components'][String(raw['component'])]!;
       const props: Record<string, JsonValue> = {}; const bindings: Record<string, string> = {};
       for (const [key, rule] of Object.entries(definition.properties)) {
         if (!own(raw, key)) continue;
         let value = this.evaluateProperty(raw[key]!, rule, surface, scope);
         if (rule.dynamic && 'type' in rule.schema && rule.schema.type === 'string') value = textValue(value);
-        if (value !== undefined) { const json = this.project(value)!; checked(json, rule.schema, this.limits, `/components/${escapePointer(id)}/${escapePointer(key)}`); props[key] = json; }
-        if (definition.writable?.includes(key) && object(raw[key]) && own(raw[key], 'path')) bindings[key] = pointer(segments(raw[key]['path'] as string, scope));
+        if (value !== undefined) { const json = this.project(value)!; checked(json, rule.schema, this.limits, `/components/${pointerSegment(id)}/${pointerSegment(key)}`); props[key] = json; }
+        if (definition.writable?.includes(key) && object(raw[key]) && own(raw[key], 'path')) bindings[key] = pointer(segments(raw[key]['path'] as string, this.limits.maxDepth, scope));
       }
       const checkErrors: string[] = [];
       for (const entry of (raw['checks'] ?? []) as readonly JsonValue[]) {
@@ -504,7 +522,7 @@ export class A2uiProcessor {
       const list = definition.children ? raw[definition.children] : undefined;
       if (Array.isArray(list)) for (const child of list) append(child as string, scope);
       else if (object(list)) {
-        const path = segments(list['path'] as string, scope); const values = read(surface.data, path, this.limits.maxArrayLength);
+        const path = segments(list['path'] as string, this.limits.maxDepth, scope); const values = read(surface.data, path, this.limits.maxArrayLength);
         if (values !== undefined && !Array.isArray(values)) fail('a2ui-template', 'A template binding must resolve to an array.');
         if (Array.isArray(values)) values.forEach((_, index) => append(list['componentId'] as string, pointer([...path, String(index)])));
       }
@@ -558,7 +576,7 @@ export class A2uiProcessor {
       if (!own(node.bindings, property)) fail('a2ui-binding', 'The property has no writable binding.');
       const rule = this.catalogs.get(previous['catalogId'])!['components'][node['component']]!.properties[property]!;
       const json = this.snapshot(value); checked(json, rule.schema, this.limits, '');
-      const data = this.protocolSnapshot(update(previous.data, segments(node.bindings[property]!), json, this.limits.maxArrayLength));
+      const data = this.protocolSnapshot(update(previous.data, segments(node.bindings[property]!, this.limits.maxDepth), json, this.limits.maxArrayLength));
       const next = { ...previous, data, revision: this.nextRevision(), dataRevision: previous.dataRevision + 1 };
       if (next.sendDataModel && !object(next.data)) fail('a2ui-data-model', 'State metadata requires an object at the data-model root.');
       this.resolve(next); this.commit(next); return structuredClone(next);
@@ -668,5 +686,5 @@ export function exportA2uiCatalog(catalog: A2uiCatalog): JsonObject {
     for (const [key, rule] of Object.entries(definition['args'])) args[key] = dynamic(rule);
     functions[name] = { type: 'object', properties: { call: { const: name }, args: { type: 'object', properties: args, required: [...(definition.required ?? [])], additionalProperties: false }, returnType: { const: definition['returnType'] } }, required: ['call'], additionalProperties: false };
   }
-  return { $schema: 'https://json-schema.org/draft/2020-12/schema', $id: catalog['id'], catalogId: catalog['id'], components, functions, $defs: { anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${escapePointer(name)}` })) }, anyFunction: Object.keys(functions).length ? { oneOf: Object.keys(functions).map(name => ({ $ref: `#/functions/${escapePointer(name)}` })) } : { not: {} }, theme: catalog['theme'] ? catalog['theme'] as unknown as JsonValue : { not: {} } } };
+  return { $schema: 'https://json-schema.org/draft/2020-12/schema', $id: catalog['id'], catalogId: catalog['id'], components, functions, $defs: { anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${pointerSegment(name)}` })) }, anyFunction: Object.keys(functions).length ? { oneOf: Object.keys(functions).map(name => ({ $ref: `#/functions/${pointerSegment(name)}` })) } : { not: {} }, theme: catalog['theme'] ? catalog['theme'] as unknown as JsonValue : { not: {} } } };
 }

@@ -3,7 +3,7 @@ import '../../lr-model-viewer.js';
 import { modelEngineEnvironment, modelEngineLoader } from './model-viewer-loader.js';
 import type { LyraModelViewer } from './model-viewer.class.js';
 import { AnnouncementSinkController, type AnnouncementPoliteness } from '../../../internal/announcer.js';
-import type { Engine3dHost } from '../../../internal/engine-3d-loader.js';
+import type { Engine3dHost, Engine3dInstance } from '../../../internal/engine-3d-loader.js';
 
 const source = 'data:text/plain,v%200%200%200%0Av%201%200%200%0Av%200%201%200%0Af%201%202%203';
 const camera = () => ({ yaw: 0, pitch: 0, distance: 10, target: { x: 0, y: 0, z: 0 } });
@@ -117,3 +117,79 @@ for (const retirement of ['replacement', 'disconnect'] as const) {
     }
   });
 }
+
+it('starts engine creation concurrently with source download, disposes on source failure, and loads document URLs without window.fetch', async () => {
+  const { DocumentObjectUrl } = await import('../../../internal/document-object-url.js');
+  const originalFetch = window.fetch;
+  let resolveFetch!: (response: Response) => void;
+  let engineCreated = 0;
+  modelEngineLoader.override(async () => ({
+    createEngine: () => {
+      engineCreated++;
+      let host: Engine3dHost;
+      return {
+        contract: 1,
+        async mount(_container: HTMLElement, value: Engine3dHost) { host = value; },
+        setData() { queueMicrotask(() => host.progress?.(1, 1)); },
+        setStyle() {},
+        setCamera() {},
+        fit: camera,
+        resize() {},
+        dispose() { disposals++; },
+      };
+    },
+  }));
+  window.fetch = (() => new Promise<Response>((resolve) => { resolveFetch = resolve; })) as typeof window.fetch;
+  try {
+    const el = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
+    let renderError = 0;
+    el.addEventListener('lr-render-error', () => { renderError++; });
+    el.src = 'https://example.test/concurrent.obj';
+    await waitUntil(() => resolveFetch !== undefined && engineCreated === 1);
+    resolveFetch(new Response('not found', { status: 404 }));
+    await waitUntil(() => renderError === 1 && disposals === 1);
+
+    const owner = new DocumentObjectUrl();
+    const localUrl = owner.get(window, new Blob(['v 0 0 0\n']));
+    (window as unknown as { fetch?: typeof window.fetch }).fetch = undefined;
+    try {
+      el.src = localUrl;
+      await ready(el);
+      expect(el.shadowRoot!.querySelector('[part="viewport"]')?.hasAttribute('data-ready')).to.equal(true);
+    } finally {
+      owner.clear();
+    }
+  } finally {
+    window.fetch = originalFetch;
+  }
+});
+
+it('disposes a late concurrent engine after disconnect and surfaces a rejected concurrent engine', async () => {
+  let resolveEngine!: (mod: { createEngine: () => Engine3dInstance }) => void;
+  modelEngineLoader.override(() => new Promise((resolve) => { resolveEngine = resolve; }));
+  const el = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
+  el.src = 'data:text/plain,v%200%200%200';
+  await waitUntil(() => resolveEngine !== undefined);
+  el.remove();
+  resolveEngine({
+    createEngine: () => ({
+      contract: 1,
+      async mount() {},
+      setData() {},
+      setStyle() {},
+      setCamera() {},
+      fit: camera,
+      resize() {},
+      dispose() { disposals++; },
+    }),
+  });
+  await waitUntil(() => disposals === 1);
+
+  modelEngineLoader.override(() => Promise.reject(new Error('engine init failed')));
+  const failing = await fixture<LyraModelViewer>(html`<lr-model-viewer format="obj"></lr-model-viewer>`);
+  let failed = 0;
+  failing.addEventListener('lr-render-error', () => { failed++; });
+  failing.src = 'data:text/plain,v%200%200%200';
+  await waitUntil(() => failed === 1);
+  expect(failing.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+});

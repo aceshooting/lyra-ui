@@ -1,9 +1,10 @@
+import { replaceExact } from './transform-utils.mjs';
+
 /** Keeps sprite and image registry names independent of Object.prototype members. */
 export function transformSpriteKeys(code, relativePath) {
   if (!['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts'].includes(relativePath)) return undefined;
   const replace = (before, after, count = 1) => {
-    if (code.split(before).length - 1 !== count) throw new Error('Sprite key transform anchor changed in ' + relativePath);
-    code = code.split(before).join(after);
+    code = replaceExact(code, before, after, count, `Sprite key transform anchor in ${relativePath}`);
   };
   if (relativePath === 'style/load_sprite.ts') {
     replace('const jsonsMap: {[id: string]: Promise<GetResourceResponse<SpriteJSON>>} = {};',

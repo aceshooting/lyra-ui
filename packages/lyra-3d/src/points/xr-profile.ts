@@ -28,6 +28,8 @@ export interface PointsXrLabelProfileInput {
 const normalMinimum = 2 ** -126;
 const unsupported = (): never => { throw new Lyra3dXrError('unsupported-scene'); };
 const failed = (): never => { throw new Lyra3dXrError('failed'); };
+const scratchModel = new Matrix4();
+const scratchModelView = new Matrix4();
 
 function coordinate(value: number): number {
   if (!Number.isFinite(value) || (value !== 0 && Math.abs(value) < normalMinimum)) return unsupported();
@@ -70,11 +72,10 @@ export function createPointsXrProfile(data: AdmittedPointsData, style: ResolvedL
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const include = (x: number, y: number, z: number): void => {
-    const values = [coordinate(x), coordinate(y), coordinate(z)];
-    for (let axis = 0; axis < 3; axis++) {
-      min[axis] = Math.min(min[axis]!, values[axis]!);
-      max[axis] = Math.max(max[axis]!, values[axis]!);
-    }
+    const cx = coordinate(x), cy = coordinate(y), cz = coordinate(z);
+    if (cx < min[0]) min[0] = cx; if (cx > max[0]) max[0] = cx;
+    if (cy < min[1]) min[1] = cy; if (cy > max[1]) max[1] = cy;
+    if (cz < min[2]) min[2] = cz; if (cz > max[2]) max[2] = cz;
   };
   for (let offset = 0; offset < data.positions.length; offset += 3) include(data.positions[offset]!, data.positions[offset + 1]!, data.positions[offset + 2]!);
 
@@ -140,11 +141,10 @@ export function validatePointsXrPose(viewer: ArrayLike<number>, eyes: readonly A
   if (!root) return;
   if (root.length !== 16) return failed();
   for (let index = 0; index < 16; index++) if (!Number.isFinite(root[index]) || !Number.isFinite(Math.fround(root[index]!))) return failed();
-  const model = new Matrix4().fromArray(root);
-  const modelView = new Matrix4();
+  scratchModel.fromArray(root);
   for (const eye of eyes) {
-    modelView.fromArray(eye).invert().multiply(model);
-    for (const value of modelView.elements) if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) return failed();
+    scratchModelView.fromArray(eye).invert().multiply(scratchModel);
+    for (const value of scratchModelView.elements) if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) return failed();
   }
 }
 

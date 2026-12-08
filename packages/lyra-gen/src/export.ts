@@ -1,6 +1,7 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
 import { safeKey } from './json-admission.js';
+import { utf8Bytes } from './json-bytes.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
 import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
@@ -81,18 +82,24 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     const component = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
     const approved = Object.hasOwn(policy.components, node.type) ? policy.components[node.type] : undefined;
     if (!component || !approved || approved.tag !== component.tag) return error(path, 'Component is not approved for public export.');
+    if (node.visible || node.checks?.length || Object.keys(node.computes ?? {}).length) return error(path, 'Conditional visibility, checks and computes require a live runtime and cannot be statically exported.');
+    const hostOwned: Record<string, JsonValue> = {};
+    for (const key of component.hostOwned ?? []) if (component.defaults && Object.hasOwn(component.defaults, key)) hostOwned[key] = component.defaults[key]!;
+    const effectiveProps: Record<string, JsonValue> = { ...component.defaults, ...node.props, ...hostOwned };
+    const nameProperty = node.a11y?.label !== undefined ? component.accessibleName?.properties?.[0] : undefined;
+    if (nameProperty && (effectiveProps[nameProperty] === undefined || effectiveProps[nameProperty] === '')) effectiveProps[nameProperty] = node.a11y!.label!;
     const preparesTable = component.tag === 'lr-table' && component.prepareProperties === tableProperties;
     // The grid adapter changes only formatted columns, so an unformatted grid exports as written.
     const preparesGrid = component.tag === 'lr-data-grid' && component.prepareProperties === dataGridProperties;
-    if ((preparesTable || preparesGrid) && Array.isArray(node.props?.['columns']) && node.props['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
+    if ((preparesTable || preparesGrid) && Array.isArray(effectiveProps['columns']) && effectiveProps['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
     // The date adapter is pure JSON in and out, so its output exports as literal properties.
     const preparesDate = component.prepareProperties === formatDateProperties;
     // A number-format adapter changes nothing until a node sets a format (or gives a stat a number).
     const preparesFormat = component.prepareProperties !== undefined && (formatAdapters.has(component.prepareProperties) || formattedSeriesAdapters.has(component.prepareProperties));
-    if (preparesFormat && (node.props?.['format'] !== undefined || (component.prepareProperties === statFormatProperties && typeof node.props?.['value'] === 'number'))) return error(path, 'Number formats and numeric stat values require a host locale and cannot be statically exported.');
+    if (preparesFormat && (effectiveProps['format'] !== undefined || (component.prepareProperties === statFormatProperties && typeof effectiveProps['value'] === 'number'))) return error(path, 'Number formats and numeric stat values require a host locale and cannot be statically exported.');
     // A series or tracker adapter only changes a node that uses its members, so any other node exports as written.
     const optionalUse = component.prepareProperties ? optionalSeriesAdapters.get(component.prepareProperties) ?? formattedSeriesAdapters.get(component.prepareProperties) : undefined;
-    if (optionalUse?.(node.props)) return error(path, 'This trusted property adapter has no qualified static export.');
+    if (optionalUse?.(effectiveProps)) return error(path, 'This trusted property adapter has no qualified static export.');
     if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat && !optionalUse) return error(path, 'This trusted property adapter has no qualified static export.');
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
@@ -103,7 +110,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     } else if (approved.import) return error(path, 'Structural elements cannot supply imports.');
     const properties: string[] = [];
     const exportedProperties = new Set<string>();
-    for (const [name, value] of Object.entries(node.props ?? {})) {
+    for (const [name, value] of Object.entries(effectiveProps)) {
       if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || forbiddenProperty.test(name) || !Object.hasOwn(component.properties, name) || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
       if (referenceOrSecret(value) || !policy.allowProperty(node, name, value)) {
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });
@@ -116,7 +123,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       exportedProperties.add(name);
     }
     if (preparesDate) {
-      const zone = formatDateProperties(node.props ?? {})['timeZone'];
+      const zone = formatDateProperties(effectiveProps)['timeZone'];
       const index = properties.findIndex(property => property.startsWith(' .timeZone='));
       if (index >= 0) properties.splice(index, 1);
       if (zone !== undefined) properties.push(` .timeZone=\${${expression(zone)}}`);
@@ -126,19 +133,26 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     }
     const slot = node.slot === undefined || node.slot === '' ? '' : /^[a-zA-Z][\w-]*$/.test(node.slot) ? ` slot="${node.slot}"` : error(`${path}/slot`, 'Unsafe slot name.');
     const text = node.text !== undefined && policy.allowText(node, node.text) ? `\${${expression(node.text)}}` : '';
-    if (component.accessibleName?.required && !((component.accessibleName.text && node.text?.trim() && text) || component.accessibleName.properties?.some(name => exportedProperties.has(name) && typeof node.props?.[name] === 'string' && (node.props[name] as string).trim()))) return error(path, 'Accessible name cannot be exported after redaction.');
+    if (component.accessibleName?.required && !((component.accessibleName.text && node.text?.trim() && text) || component.accessibleName.properties?.some(name => exportedProperties.has(name) && typeof effectiveProps[name] === 'string' && (effectiveProps[name] as string).trim()))) return error(path, 'Accessible name cannot be exported after redaction.');
     if (node.text && !text) diagnostics.push({ code: 'export.redacted', path: `${path}/text`, message: 'Text omitted by export policy.', severity: 'warning' });
+    let aria = '';
+    if (node.a11y?.description) {
+      if (policy.allowText(node, node.a11y.description)) aria += ` aria-description=\${${expression(node.a11y.description)}}`;
+      else diagnostics.push({ code: 'export.redacted', path: `${path}/a11y/description`, message: 'Accessible description omitted by export policy.', severity: 'warning' });
+    }
+    if (node.a11y?.live) aria += ` aria-live="${node.a11y.live}"`;
+    if (node.a11y?.hidden) aria += ' aria-hidden="true"';
     if (node.action || node.bindings || node.reads || node.liveReads || node.dataQuery || node.repeat) diagnostics.push({ code: 'export.effects-omitted', path, message: 'Host actions and runtime bindings require application wiring.', severity: 'warning' });
     const children = (node.children ?? []).map((child, index) => render(child, `${path}/children/${index}`, depth + 1)).join('');
     ancestors.delete(node);
     const layout = ` data-gen-type=\${${expression(node.type)}}`;
-    return `<${approved.tag}${layout}${slot}${properties.join('')}>${text}${children}</${approved.tag}>`;
+    return `<${approved.tag}${layout}${slot}${aria}${properties.join('')}>${text}${children}</${approved.tag}>`;
   };
   try {
     const template = render(view.root, '/root', 0);
     const sortedImports = [...imports].sort();
     const code = `import { css, html } from 'lit';\n${sortedImports.map(specifier => `import '${specifier}';`).join('\n')}\n\n${tableAdapter ? `${tableColumnsHelper}\n\n` : ''}export const dashboardStyles = css\`${layoutStyles}\`;\n\nexport const dashboardTemplate = html\`${template}\`;\n`;
-    if (new TextEncoder().encode(code).byteLength > maxBytes) return error('', 'Export byte budget exceeded.');
+    if (utf8Bytes(code) > maxBytes) return error('', 'Export byte budget exceeded.');
     return { ok: true, value: { code, imports: sortedImports }, diagnostics };
   } catch {
     if (!diagnostics.some(diagnostic => diagnostic.severity === 'error')) diagnostics.push({ code: 'export.rejected', path: '', message: 'Export input or host policy failed.', severity: 'error' });

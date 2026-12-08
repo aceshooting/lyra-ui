@@ -163,10 +163,10 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   /** Maximum history entries rendered into both the run list and trend chart. Clamped to 1–500. The
    *  first N runs in input order are kept, so pass newest-first history to chart the most recent runs. */
   @property({ converter: blankNumberConverter(100), attribute: 'max-rendered-runs' }) maxRenderedRuns = 100;
-  private get normalizedMetrics(): AgentEvaluationMetric[] {
+  private get normalizedMetrics(): readonly AgentEvaluationMetric[] {
     return firstByIdentityMemo(Array.isArray(this.metrics) ? this.metrics : [], metricId);
   }
-  private get normalizedRuns(): AgentEvaluationDashboardRun[] {
+  private get normalizedRuns(): readonly AgentEvaluationDashboardRun[] {
     return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);
   }
   private readonly localizeBound = this.localize.bind(this);
@@ -179,7 +179,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
       ensureLazyChildren(this, 'agent-eval-dashboard');
     }
   }
-  private slicedFor?: { source: AgentEvaluationDashboardRun[]; limit: number; runs: AgentEvaluationDashboardRun[] };
+  private slicedFor?: { source: readonly AgentEvaluationDashboardRun[]; limit: number; runs: AgentEvaluationDashboardRun[] };
   /** Chart labels/datasets, rebuilt only when the rendered runs or the active metric change. */
   private chartFor?: { runs: AgentEvaluationDashboardRun[]; active: AgentEvaluationMetric };
   private chartCache: { labels: string[]; datasets: { label: string; data: (number | null)[] }[] } = { labels: [], datasets: [] };
@@ -260,9 +260,9 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     const runs = this.slicedFor.runs;
     this.projectedRunsTruncated = allRuns.length > runs.length;
     const allMetrics = this.normalizedMetrics;
-    const metrics = allMetrics.length > MAX_RENDERED_METRICS ? allMetrics.slice(0, MAX_RENDERED_METRICS) : allMetrics;
+    const baseMetrics = allMetrics.length > MAX_RENDERED_METRICS ? allMetrics.slice(0, MAX_RENDERED_METRICS) : allMetrics;
     // The selected metric keeps its pressed card even when it sits past the rendered cap.
-    if (active && !metrics.includes(active)) metrics.push(active);
+    const metrics = active && !baseMetrics.includes(active) ? [...baseMetrics, active] : baseMetrics;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`<section part="base" aria-label=${semanticLabel ?? nothing}>
       ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}

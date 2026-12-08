@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three';
+import { inspectTypedArray, typedArrayTag, type NumericTypedArrayName } from '../core/typed-arrays.js';
 import { MODEL_LIMITS as LIMIT } from './limits.js';
 import { modelAdmissionCheck as check } from './model-admission-policy.js';
 import type { AdmittedModelInput, ModelAttributeDescriptor, ModelDescriptor, ModelNumericArray } from './model-prepared-types.js';
@@ -13,17 +14,22 @@ function list(value: unknown, max: number): unknown[] { check(Array.isArray(valu
 function tuple(value: unknown, length: number): void { const values = list(value, length); check(values.length === length); for (let index = 0; index < length; index++) finite(values[index]); }
 function name(value: unknown): void { check(typeof value === 'string' && value.length <= 16384); }
 function reference(value: unknown, length: number): number { return integer(value, length - 1); }
-const arrays = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
-function numericArray(value: unknown): ModelNumericArray { check(arrays.some(kind => value instanceof kind)); const result = value as ModelNumericArray; check(result.buffer instanceof ArrayBuffer && !('resizable' in result.buffer && result.buffer.resizable)); try { check(new Uint8Array(result.buffer, 0, 0).byteLength === 0); } catch { check(false); } return result; }
+const arrays: readonly NumericTypedArrayName[] = ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array'];
+function numericArray(value: unknown): ModelNumericArray {
+  const checked = inspectTypedArray(value, arrays);
+  check(checked !== null);
+  return checked.view as ModelNumericArray;
+}
 function component(attribute: ModelAttributeDescriptor, row: number, axis: number): number {
   const value = attribute.array[row * attribute.stride + attribute.offset + axis]!;
   if (!attribute.normalized || attribute.colorConversion) return value;
-  if (attribute.array instanceof Uint8Array || attribute.array instanceof Uint8ClampedArray) return value / 255;
-  if (attribute.array instanceof Uint16Array) return value / 65535;
-  if (attribute.array instanceof Uint32Array) return value / 4294967295;
-  if (attribute.array instanceof Int8Array) return Math.max(value / 127, -1);
-  if (attribute.array instanceof Int16Array) return Math.max(value / 32767, -1);
-  if (attribute.array instanceof Int32Array) return Math.max(value / 2147483647, -1);
+  const tag = typedArrayTag(attribute.array);
+  if (tag === 'Uint8Array' || tag === 'Uint8ClampedArray') return value / 255;
+  if (tag === 'Uint16Array') return value / 65535;
+  if (tag === 'Uint32Array') return value / 4294967295;
+  if (tag === 'Int8Array') return Math.max(value / 127, -1);
+  if (tag === 'Int16Array') return Math.max(value / 32767, -1);
+  if (tag === 'Int32Array') return Math.max(value / 2147483647, -1);
   return value;
 }
 
@@ -49,12 +55,14 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       check(conversion['space'] === 'srgb');
       if (conversion['authoredRows'] !== undefined) {
         check(admitted.input.format === 'xyz'); const mask = conversion['authoredRows'];
-        check(mask instanceof Uint8Array && mask.length === count); numericArray(mask); charge(mask);
-        for (let row = 0; row < mask.length; row++) { yield 'scalars'; check(mask[row] === 0 || mask[row] === 1); if (mask[row] === 0) check(array[row * 3] === 1 && array[row * 3 + 1] === 1 && array[row * 3 + 2] === 1); }
+        const checkedMask = inspectTypedArray(mask, ['Uint8Array']);
+        check(checkedMask !== null && checkedMask.length === count); charge(checkedMask.view);
+        for (let row = 0; row < checkedMask.view.length; row++) { yield 'scalars'; check(checkedMask.view[row] === 0 || checkedMask.view[row] === 1); if (checkedMask.view[row] === 0) check(array[row * 3] === 1 && array[row * 3 + 1] === 1 && array[row * 3 + 2] === 1); }
       }
-      if (admitted.input.format === 'ply') check(array instanceof Uint8Array && conversion['scale'] === 255 && conversion['output'] === 'u8-normalized' && entry['normalized'] === true);
-      else if (admitted.input.format === 'pcd') check(array instanceof Uint8Array && conversion['scale'] === 255 && conversion['output'] === 'f32' && entry['normalized'] === false);
-      else { check(['obj', 'stl', 'xyz'].includes(admitted.input.format)); check(array instanceof Float64Array && conversion['scale'] === 1 && conversion['output'] === 'f32' && entry['normalized'] === false); }
+      const tag = typedArrayTag(array);
+      if (admitted.input.format === 'ply') check(tag === 'Uint8Array' && conversion['scale'] === 255 && conversion['output'] === 'u8-normalized' && entry['normalized'] === true);
+      else if (admitted.input.format === 'pcd') check(tag === 'Uint8Array' && conversion['scale'] === 255 && conversion['output'] === 'f32' && entry['normalized'] === false);
+      else { check(['obj', 'stl', 'xyz'].includes(admitted.input.format)); check(tag === 'Float64Array' && conversion['scale'] === 1 && conversion['output'] === 'f32' && entry['normalized'] === false); }
     }
     const result = entry as unknown as ModelAttributeDescriptor;
     for (let row = 0; row < count; row++) for (let axis = 0; axis < size; axis++) { yield 'scalars'; finite(component(result, row, axis)); }
@@ -71,7 +79,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       if (!Object.hasOwn(attributes, key)) continue;
       const parsed = yield* attribute(attributes[key], count); if (key === 'position') found = parsed;
       check(key === 'color' || parsed.colorConversion === undefined);
-      if (parsed.array instanceof Float64Array && !parsed.colorConversion) {
+      if (typedArrayTag(parsed.array) === 'Float64Array' && !parsed.colorConversion) {
         check(admitted.plan.format === 'ply');
         const properties = admitted.plan.elements.find(element => element.name === 'vertex')!.properties;
         const component = key === 'position' ? 'x' : key === 'normal' ? 'nx' : key === 'uv' ? properties.some(property => property.name === 's') ? 's' : 'u' : '';
@@ -82,14 +90,16 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
     check(found); positions.push(found);
     let indexCount = 0;
     if (geometry['index'] !== null) {
-      const index = geometry['index']; check(index instanceof Uint8Array || index instanceof Uint16Array || index instanceof Uint32Array);
-      numericArray(index); charge(index); indexCount = index.length; check(indexCount <= LIMIT.indices);
+      const checkedIndex = inspectTypedArray(geometry['index'], ['Uint8Array', 'Uint16Array', 'Uint32Array']);
+      check(checkedIndex !== null);
+      const index = checkedIndex.view; charge(index); indexCount = index.length; check(indexCount <= LIMIT.indices);
       for (const item of index) { yield 'scalars'; reference(item, count); }
     }
     if (geometry['indexAttribute'] !== undefined) {
       const raw = record(geometry['indexAttribute']); indexCount = integer(raw['count'], LIMIT.indices);
       const parsed = yield* attribute(raw, indexCount);
-      check(parsed.itemSize === 1 && !parsed.normalized && parsed.colorConversion === undefined && (parsed.array instanceof Uint8Array || parsed.array instanceof Uint16Array || parsed.array instanceof Uint32Array));
+      const indexTag = typedArrayTag(parsed.array);
+      check(parsed.itemSize === 1 && !parsed.normalized && parsed.colorConversion === undefined && (indexTag === 'Uint8Array' || indexTag === 'Uint16Array' || indexTag === 'Uint32Array'));
       for (let row = 0; row < indexCount; row++) { yield 'scalars'; reference(component(parsed, row, 0), count); }
     }
     const drawLength = geometry['index'] !== null || geometry['indexAttribute'] !== undefined ? indexCount : count;

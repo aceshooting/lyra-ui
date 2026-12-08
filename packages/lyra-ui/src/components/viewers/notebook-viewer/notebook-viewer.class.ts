@@ -17,10 +17,10 @@ import { resolveViewerSourceError } from '../../../internal/viewer-failure-messa
 import { finiteCount } from '../../../internal/numbers.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
+import { ansiSegmentStyle, createAnsiParser } from '../../../internal/ansi.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './notebook-viewer.styles.js';
-import { sanitizeCssColor, sanitizeCssLength } from '../../../internal/safe-css.js';
+import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
@@ -264,6 +264,31 @@ function mimeText(data: Readonly<Record<string, unknown>>, mime: string): string
   return Object.prototype.hasOwnProperty.call(data, mime) ? joinText(data[mime]) : '';
 }
 
+/** Reads up to `maxLength` code units of a text-bearing MIME payload without joining past the budget. */
+function boundedMimeText(
+  data: Readonly<Record<string, unknown>>,
+  mime: string,
+  maxLength: number,
+): { text: string; truncated: boolean } {
+  const value = data[mime];
+  if (typeof value === 'string') {
+    return value.length > maxLength
+      ? { text: value.slice(0, maxLength), truncated: true }
+      : { text: value, truncated: false };
+  }
+  const chunks: string[] = [];
+  let length = 0;
+  for (const part of value as readonly string[]) {
+    if (length + part.length > maxLength) {
+      chunks.push(part.slice(0, maxLength - length));
+      return { text: chunks.join(''), truncated: true };
+    }
+    chunks.push(part);
+    length += part.length;
+  }
+  return { text: chunks.join(''), truncated: false };
+}
+
 /** Keys and primitive values of a validated JSON output, the text `lr-json-viewer` shows. */
 function* jsonSearchParts(value: unknown): Generator<string> {
   const pending: unknown[] = [value];
@@ -365,7 +390,10 @@ function visibleMarkupText(markup: string): string {
 }
 
 /** Searches only what `renderOutput()` shows for each output. */
-function* notebookOutputSearchParts(outputs: readonly NotebookOutput[]): Generator<string> {
+function* notebookOutputSearchParts(
+  outputs: readonly NotebookOutput[],
+  budget: ViewerSearchWorkBudget,
+): Generator<string> {
   for (const output of outputs) {
     if (output.output_type === 'stream' || output.output_type === 'error') {
       const parser = createAnsiParser();
@@ -388,11 +416,15 @@ function* notebookOutputSearchParts(outputs: readonly NotebookOutput[]): Generat
       yield* notebookSearchTextParts(data['text/plain']);
       yield ' ';
     }
-    if (data && !mimeText(data, 'image/png') && !mimeText(data, 'image/jpeg')) {
-      const svg = mimeText(data, 'image/svg+xml');
-      const markup = svg || mimeText(data, 'text/html');
-      if (markup) yield visibleMarkupText(markup);
-      else if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
+    if (data && !hasMimeText(data, 'image/png') && !hasMimeText(data, 'image/jpeg')) {
+      const mime = hasMimeText(data, 'image/svg+xml')
+        ? 'image/svg+xml'
+        : hasMimeText(data, 'text/html') ? 'text/html' : '';
+      if (mime) {
+        const { text, truncated } = boundedMimeText(data, mime, budget.remainingWork);
+        if (text) yield visibleMarkupText(text);
+        if (truncated) budget.complete = false;
+      } else if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
         const json = data['application/json'];
         if (typeof json === 'string') yield json;
         else yield* jsonSearchParts(json);
@@ -744,8 +776,9 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  disables collapsing. */
   @property({ converter: blankNumberConverter(40), attribute: 'output-collapse-lines' }) outputCollapseLines = 40;
 
-  /** A CSS length (e.g. `"30rem"`); once set, the notebook scrolls internally past this height
-   *  instead of growing the page. Invalid values are ignored. */
+  /** A CSS length (e.g. `"30rem"`) or `"none"`. Unset, the cell list scrolls internally past
+   *  `--lr-virtual-list-height` (`24rem` by default); setting a length caps the viewer there, and
+   *  `"none"` removes that cap. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
   /** Anchor kinds this component resolves via `scrollToAnchor()`. */
@@ -880,6 +913,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   private releaseDetachedNotebook(): void {
     this.transport.cancel();
+    this.searchGeneration++;
     this.sanitizerGeneration++;
     this.sanitizedOutputCache = new WeakMap();
     this.sanitizationTasks.clear();
@@ -1087,7 +1121,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         const sourceMatch = budget.includesJoined(sourceParts, q, this.effectiveLocale);
         const outputMatch = sourceMatch
           ? false
-          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? []), q, this.effectiveLocale);
+          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? [], budget), q, this.effectiveLocale);
         if (sourceMatch || outputMatch) matches.push(index);
         if (!budget.complete) {
           this.searchMatchCountExact = false;
@@ -1096,13 +1130,15 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       }
       this.searchMatches = matches;
     }
-    this.activeSearchIndex = this.searchMatches.length ? 0 : -1;
+    const wasConnected = this.isConnected;
+    const count = this.searchMatches.length;
+    this.activeSearchIndex = count ? 0 : -1;
     const generation = ++this.searchGeneration;
     await this.activateSearchMatch();
-    // A newer search, a cleared search or a replaced document owns the outcome now.
-    if (generation !== this.searchGeneration) return this.searchMatches.length;
+    // A newer search, a cleared search, a disconnect or a replaced document owns the outcome now.
+    if (generation !== this.searchGeneration || (wasConnected && !this.isConnected)) return 0;
     this.emitSearchChange();
-    return this.searchMatches.length;
+    return count;
   }
 
   /** Advances to the next match, wrapping to the first after the last. Resolves `true` once the
@@ -1142,9 +1178,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   /** Navigates to the active match; `false` once superseded or when the cell could not be shown. */
   private async settleSearchMove(): Promise<boolean> {
+    const wasConnected = this.isConnected;
     const generation = ++this.searchGeneration;
     const moved = await this.activateSearchMatch();
-    if (generation !== this.searchGeneration) return false;
+    if (generation !== this.searchGeneration || (wasConnected && !this.isConnected)) return false;
     this.emitSearchChange();
     return moved;
   }
@@ -1171,23 +1208,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  styled spans, same color/style token mapping `<lr-terminal>` uses. */
   private renderAnsiText(text: string): TemplateResult {
     const segments = createAnsiParser().push(text);
-    return html`${segments.map((seg) => html`<span style=${styleMap(this.segmentStyle(seg.styles))}>${seg.text}</span>`)}`;
-  }
-
-  private segmentStyle(s: AnsiStyles): Record<string, string> {
-    const fg = sanitizeCssColor(s.fg);
-    const bg = sanitizeCssColor(s.bg);
-    return {
-      'font-weight': s.bold ? 'bold' : 'normal',
-      opacity: s.dim ? '0.7' : '1',
-      'font-style': s.italic ? 'italic' : 'normal',
-      'text-decoration': s.underline ? 'underline' : 'none',
-      // Unstyled text inherits the output's tone (danger for stderr and tracebacks). Inverse
-      // without an explicit background paints on the text token in the surface colour, never
-      // transparent text.
-      color: s.inverse ? bg ?? 'var(--lr-color-surface)' : fg ?? 'inherit',
-      'background-color': s.inverse ? fg ?? 'var(--lr-color-text)' : bg ?? 'transparent',
-    };
+    return html`${segments.map((seg) => html`<span style=${styleMap(ansiSegmentStyle(seg.styles))}>${seg.text}</span>`)}`;
   }
 
   private renderTextOutput(index: string, text: string, tone?: 'danger'): TemplateResult {
@@ -1245,7 +1266,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     if (hasMimeText(data, 'image/svg+xml')) {
       // Name the sanitized image while keeping loading and fallback text readable.
       const svg = this.renderSanitized(output, data['image/svg+xml'], 'svg', key, joinText(data['text/plain']));
-      const named = this.sanitizedOutputCache.get(output)?.content.hasChildNodes();
+      const cachedSvg = this.sanitizedOutputCache.get(output);
+      const named = typeof cachedSvg === 'object' && cachedSvg.content.hasChildNodes();
       return named
         ? html`<div part="output" data-output-type=${output.output_type} role="img" aria-label=${mediaName}>${svg}</div>`
         : html`<div part="output" data-output-type=${output.output_type}>${svg}</div>`;
@@ -1269,7 +1291,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     return html`<div part="output" data-output-type=${output.output_type}>${this.localize('notebookViewerUnrenderedOutput')}</div>`;
   }
 
-  private sanitizedOutputCache = new WeakMap<NotebookOutput, HTMLTemplateElement | null>();
+  private sanitizedOutputCache = new WeakMap<
+    NotebookOutput,
+    HTMLTemplateElement | 'missing-sanitizer' | 'too-large'
+  >();
   private readonly jsonOutputs = new WeakMap<object, unknown>();
 
   private parsedJsonOutput(output: object, text: string): unknown {
@@ -1308,7 +1333,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       try {
         const sanitizer = await loadDompurify();
         if (!this.isConnected || generation !== this.sanitizerGeneration) return;
-        let clean: HTMLTemplateElement | null = null;
+        let clean: HTMLTemplateElement | 'missing-sanitizer' = 'missing-sanitizer';
         if (sanitizer) {
           clean = this.ownerDocument.createElement('template');
           clean.content.append(sanitizePassiveMarkupFragment(sanitizer, joinText(raw),
@@ -1320,9 +1345,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         if (!sanitizer) this.reportSanitizerFailure();
       } catch (error) {
         if (!this.isConnected || generation !== this.sanitizerGeneration) return;
-        this.sanitizedOutputCache.set(output, null);
+        const tooLarge = isResourceLimitError(error);
+        this.sanitizedOutputCache.set(output, tooLarge ? 'too-large' : 'missing-sanitizer');
         this.requestUpdate();
-        if (isResourceLimitError(error)) this.reportOversizedOutput(error);
+        if (tooLarge) this.reportOversizedOutput(error);
         else this.reportSanitizerFailure({ error });
       } finally {
         if (generation === this.sanitizerGeneration) this.sanitizationTasks.delete(output);
@@ -1344,14 +1370,15 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       void this.ensureSanitized(output, raw, profile);
       return html`<span part="output-loading">${this.localize('loadingDocument')}</span>`;
     }
-    if (cached === null) {
-      // A failed optional peer must fail closed visibly with localized ordinary text while the
-      // transition is announced through the document-level assertive sink. No `part` here on purpose -- these per-output notices
-      // render inside <lr-virtual-list>'s shadow root, so the document-level `error` part name
-      // would both collide and be unreachable from this component's own stylesheet.
+    if (typeof cached === 'string') {
+      // A failed optional peer or resource-limited output fails closed visibly with localized
+      // ordinary text. No `part` here on purpose -- these per-output notices render inside
+      // <lr-virtual-list>'s shadow root, so the document-level `error` part name would collide.
       return textFallback
         ? this.renderTextOutput(outputKey, textFallback)
-        : html`<p>${this.localize('documentViewerMissingSanitizer')}</p>`;
+        : html`<p>${cached === 'too-large'
+            ? this.localize('documentPreviewResourceTooLarge')
+            : this.localize('documentViewerMissingSanitizer')}</p>`;
     }
     return html`${templateContent(cached)}`;
   }
@@ -1427,10 +1454,17 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   override render(): TemplateResult {
     const maxHeight = sanitizeCssLength(this.maxHeight);
+    const uncapped = maxHeight !== undefined
+      && /^(?:none|min-content|max-content|fit-content(?:\(|$)|stretch)$/i.test(maxHeight.trim());
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('notebookViewerLabel'));
     return html`<div
       part="base"
-      style=${styleMap(maxHeight ? { '--lr-notebook-viewer-max-height': maxHeight } : {})}
+      style=${styleMap(maxHeight
+        ? {
+            '--lr-notebook-viewer-max-height': maxHeight,
+            ...(uncapped ? { '--_lr-notebook-viewer-list-max-height': maxHeight } : {}),
+          }
+        : {})}
       role=${viewerSemanticRole(this, 'region') ?? nothing}
       aria-label=${label ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
 import { serializeJavaScript } from './code-serialization.mjs';
+import { replaceExact } from './transform-utils.mjs';
 
 const pins = Object.freeze({
   painter: 'df60d7933bed2f26d51ac84ead1ab44911726d3a8ec2338b46fc6b4699b225c1',
@@ -17,10 +18,7 @@ export function nativeFrameSourcesMatch(value) {
   } catch { return false; }
 }
 
-function replaceOne(source, before, after) {
-  if (source.split(before).length !== 2) throw new Error('Native frame source anchor changed.');
-  return source.replace(before, after);
-}
+const replaceOne = (source, before, after) => replaceExact(source, before, after, 1, 'Native frame source anchor');
 
 function transportSource(registryId) {
   return `import { beginNativeFrame, abortNativeFrame, hasNativeFrameDemand } from ${serializeJavaScript(registryId)};

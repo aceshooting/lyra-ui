@@ -169,7 +169,7 @@ export class LyraPolicySummary extends LyraElement {
    *  is dropped rather than rendered. */
   @property({ attribute: false }) decisions: readonly PolicyDecision[] = [];
 
-  private get normalizedDecisions(): PolicyDecision[] {
+  private get normalizedDecisions(): readonly PolicyDecision[] {
     return firstByIdentityMemo(this.decisions, admittedId);
   }
 

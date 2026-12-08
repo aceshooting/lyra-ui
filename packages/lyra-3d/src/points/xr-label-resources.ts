@@ -1,5 +1,6 @@
 import { BufferAttribute, CanvasTexture, ClampToEdgeWrapping, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, Mesh, NormalBlending, ShaderMaterial, SRGBColorSpace } from 'three';
+import { disposeAll } from '../core/dispose.js';
 import type { PointBatchResources } from './resources.js';
 import type { PointsXrAllocationAccount, PointsXrLabelLayout } from './xr-label-layout.js';
 
@@ -23,15 +24,14 @@ export function disposePointsXrLabelResources(resources: PointsXrLabelResources)
   resources.canvas = undefined; resources.texture = undefined; resources.geometries = undefined;
   resources.materials = undefined; resources.meshes = undefined;
   for (const mesh of meshes ?? []) { mesh.onBeforeRender = inactiveDraw; mesh.onAfterRender = inactiveDraw; }
-  let failed = false, failure: unknown;
-  const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-  for (const mesh of meshes ?? []) cleanup(() => { mesh.removeFromParent(); });
-  for (const [index, geometry] of (geometries ?? []).entries()) if (geometries!.indexOf(geometry) === index) cleanup(() => { geometry.dispose(); });
-  for (const [index, material] of (materials ?? []).entries()) if (materials!.indexOf(material) === index) cleanup(() => { material.dispose(); });
-  cleanup(() => { texture?.dispose(); });
-  cleanup(() => { if (canvas) canvas.width = 1; });
-  cleanup(() => { if (canvas) canvas.height = 1; });
-  if (failed) throw failure;
+  disposeAll([
+    ...(meshes ?? []).map((mesh) => () => { mesh.removeFromParent(); }),
+    ...(geometries ?? []).filter((geometry, index, list) => list.indexOf(geometry) === index).map((geometry) => () => { geometry.dispose(); }),
+    ...(materials ?? []).filter((material, index, list) => list.indexOf(material) === index).map((material) => () => { material.dispose(); }),
+    () => { texture?.dispose(); },
+    () => { if (canvas) canvas.width = 1; },
+    () => { if (canvas) canvas.height = 1; },
+  ]);
 }
 
 function labelMaterial(texture: CanvasTexture, point: boolean): ShaderMaterial {

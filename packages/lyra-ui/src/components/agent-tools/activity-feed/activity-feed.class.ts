@@ -366,7 +366,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     return finiteCount(this.virtualizeAt, 199);
   }
 
-  private get normalizedEntries(): ActivityEntry[] {
+  private get normalizedEntries(): readonly ActivityEntry[] {
     return firstByIdentityMemo(Array.isArray(this.entries) ? this.entries : [], entryId);
   }
 

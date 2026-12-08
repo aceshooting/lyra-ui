@@ -1,46 +1,13 @@
 import { EARTH_RADIUS_METERS, geographicFromEnu, geographicToTile } from './geographic.mjs';
+import { isFiniteNumber, isPositiveInteger, ownDataField, readNumericVector } from './validation.mjs';
 
 const snapshots = new WeakMap();
 const compiledProjections = new WeakMap();
-const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const positiveInteger = isPositiveInteger;
 const fail = () => { throw new TypeError('Invalid geographic projection.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const typedPrototype = Object.getPrototypeOf(Float32Array.prototype);
-const nativeGetter = (prototype, key) => Object.getOwnPropertyDescriptor(prototype, key)?.get;
-const typedTag = nativeGetter(typedPrototype, Symbol.toStringTag);
-const typedBuffer = nativeGetter(typedPrototype, 'buffer');
-const typedLength = nativeGetter(typedPrototype, 'length');
-const arrayBufferLength = nativeGetter(ArrayBuffer.prototype, 'byteLength');
-const arrayBufferResizable = nativeGetter(ArrayBuffer.prototype, 'resizable');
-
-function field(value, key) {
-  if (value === null || typeof value !== 'object') fail();
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor || !Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
-
-function numbers(value, length) {
-  let values;
-  if (Array.isArray(value)) {
-    if (field(value, 'length') !== length) fail();
-    values = Array.from({ length }, (_, index) => field(value, String(index)));
-  } else {
-    try {
-      const tag = typedTag.call(value);
-      if (tag !== 'Float32Array' && tag !== 'Float64Array') fail();
-      const backing = typedBuffer.call(value);
-      arrayBufferLength.call(backing);
-      if (arrayBufferResizable?.call(backing) || typedLength.call(value) !== length) fail();
-      // A native view prevents caller-defined indexed access or iteration from running.
-      const byteOffset = nativeGetter(typedPrototype, 'byteOffset').call(value);
-      const view = tag === 'Float32Array' ? new Float32Array(backing, byteOffset, length) : new Float64Array(backing, byteOffset, length);
-      values = Array.from({ length }, (_, index) => view[index]);
-    } catch { fail(); }
-  }
-  if (!values.every(finite)) fail();
-  return Object.freeze(values);
-}
+const finite = isFiniteNumber;
+const field = (value, key) => ownDataField(value, key, fail);
+const numbers = (value, length) => readNumericVector(value, length, fail);
 
 function camera(value) {
   const result = numbers(value, 3);

@@ -72,7 +72,7 @@ describe('lr-pdf-viewer remediation', () => {
   });
 
   it('cancels pending anchors and page waits when the document is replaced', async () => {
-    const el = await loaded([doc(2), doc(6)]);
+    const el = await loaded([doc(2), doc(6), doc(6)]);
     const pending = el.scrollToAnchor({ kind: 'page', page: 5 });
     const navigating = el.goToPage(2);
     const next = oneEvent(el, 'lr-load');
@@ -80,14 +80,35 @@ describe('lr-pdf-viewer remediation', () => {
     await next;
     expect(await pending).to.equal(false);
     expect(await navigating).to.equal(false);
+
+    // Assigning local bytes over an active src document must also cancel pending anchors.
+    const pendingBeforeData = el.scrollToAnchor({ kind: 'page', page: 5 });
+    const loadedData = oneEvent(el, 'lr-load');
+    el.data = new Blob([new Uint8Array(8)], { type: 'application/pdf' });
+    await loadedData;
+    expect(await pendingBeforeData).to.equal(false);
   });
 
-  it('repositions highlight layers when the direction changes at runtime', async () => {
-    const el = await loaded([doc(1)]);
+  it('repositions highlight layers when the direction changes at runtime after sizing settles', async () => {
+    const host = await fixture<HTMLElement>(html`<div><lr-pdf-viewer></lr-pdf-viewer></div>`);
+    const el = host.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+    install(el, () => doc(1));
+    const done = oneEvent(el, 'lr-load');
+    el.src = 'https://example.test/a.pdf';
+    await done;
+    await waitUntil(() => {
+      const layer = listRoot(el).querySelector<HTMLElement>('lr-highlight-layer');
+      return layer !== null && layer.getBoundingClientRect().width > 0;
+    });
     const layer = () => listRoot(el).querySelector<HTMLElement>('lr-highlight-layer')!;
-    expect(layer().style.transform).to.equal('translateX(-50%)');
-    el.dir = 'rtl';
-    await waitUntil(() => layer().style.transform === 'translateX(50%)', 'the highlight layer kept its left-to-right offset');
+    const canvas = () => listRoot(el).querySelector<HTMLElement>('canvas')!;
+    await twoFrames();
+    expect(layer().getBoundingClientRect().left).to.be.closeTo(canvas().getBoundingClientRect().left, 1);
+    expect(getComputedStyle(layer()).transform).to.include('-100');
+    host.dir = 'rtl';
+    await waitUntil(() => getComputedStyle(layer()).transform.includes('100') && !getComputedStyle(layer()).transform.includes('-100'),
+      'the highlight layer kept its left-to-right offset');
+    expect(layer().getBoundingClientRect().left).to.be.closeTo(canvas().getBoundingClientRect().left, 1);
     el.strings = { pdfViewerPageHighlights: 'Marks {page}' };
     await waitUntil(() => layer().getAttribute('aria-label') === 'Marks 1', 'the highlight layer kept its old name');
   });

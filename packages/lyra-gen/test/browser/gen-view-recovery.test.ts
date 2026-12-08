@@ -149,4 +149,89 @@ describe('generated view recovery and preparation caching', () => {
       expect(chart.withoutLegend).to.equal(false);
     }
   });
+
+  it('recovers a data-induced node failure when liveData, bindingState or query data recover without spamming static failures', async () => {
+    const catalog = createCatalog({
+      id: 'data-recovery', version: '1',
+      components: {
+        group: { tag: 'div', properties: {}, children: true },
+        item: {
+          tag: 'p',
+          properties: { title: { type: 'string' } },
+          prepareProperties: props => { if (props['title'] === 'bad') throw new Error('Bad data'); return props; },
+        },
+        input: {
+          tag: 'input',
+          properties: { label: { type: 'string' }, value: { type: 'string' } },
+          accessibleName: { required: true, properties: ['label'] },
+          bindings: { value: { event: 'input', property: 'value' } },
+        },
+      },
+      queries: { status: { params: { type: 'object', properties: {}, additionalProperties: false } } },
+    });
+
+    // Live-data recovery on the same revision
+    const liveView = view(catalog, 0, [{ id: 'a', type: 'item', props: { title: 'fallback' }, liveReads: { title: '/title' } }]);
+    const liveEl = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${liveView} .liveData=${{ title: 'bad' }}></lr-gen-view>`);
+    await settled(liveEl, 'error');
+    expect(liveEl.shadowRoot!.querySelector('[data-gen-id="a"]')?.getAttribute('part')).to.equal('error');
+    liveEl.liveData = { title: 'recovered' };
+    await settled(liveEl, 'ready');
+    expect(liveEl.shadowRoot!.querySelector('[data-gen-id="a"]')?.getAttribute('part')).to.equal(null);
+
+    // Binding-state recovery on the same revision
+    const stateView = view(catalog, 0, [
+      { id: 'src', type: 'input', props: { label: 'Title', value: 'bad' }, bindings: { value: '/title' } },
+      { id: 'dst', type: 'item', props: { title: 'ok' }, reads: { title: '/title' } },
+    ]);
+    const stateEl = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${stateView} .bindingState=${{ title: 'bad' }}></lr-gen-view>`);
+    await settled(stateEl, 'error');
+    stateEl.bindingState = { title: 'good' };
+    await settled(stateEl, 'ready');
+    expect(stateEl.shadowRoot!.querySelector('[data-gen-id="dst"]')?.getAttribute('part')).to.equal(null);
+
+    // Query-data recovery on the same revision
+    let queryTitle = 'bad';
+    const queryView = view(catalog, 0, [{ id: 'q', type: 'item', props: { title: 'ok' }, dataQuery: { name: 'status' }, liveReads: { title: '/title' } }]);
+    const queryEl = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${queryView} .queryProvider=${async () => ({ title: queryTitle })}></lr-gen-view>`);
+    await settled(queryEl, 'error');
+    queryTitle = 'good';
+    queryEl.queryProvider = async () => ({ title: queryTitle });
+    await waitUntil(() => {
+      const el = queryEl.shadowRoot!.querySelector('[data-gen-id="q"]');
+      return queryEl.status === 'ready' && !!el && !el.part.contains('error') && !el.part.contains('query-pending');
+    }, 'Query node recovers after provider succeeds', { timeout: 5000 });
+    expect((queryEl.elementForNode('q') as unknown as { title?: string })?.title).to.equal('good');
+
+    // Static-failing node stays contained and does not emit duplicate errors on unrelated liveData ticks.
+    const mixed = view(catalog, 0, [
+      { id: 'staticBad', type: 'item', props: { title: 'bad' } },
+      { id: 'liveOk', type: 'item', props: { title: 'ok' }, liveReads: { title: '/title' } },
+    ]);
+    const mixedEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${catalog} .document=${mixed} .liveData=${{ title: 'ok' }}></lr-gen-view>`);
+    await settled(mixedEl, 'ready');
+    let extraErrors = 0;
+    mixedEl.addEventListener('lr-gen-error', () => { extraErrors++; });
+    mixedEl.liveData = { title: 'still-ok' };
+    await settled(mixedEl, 'ready');
+    expect(extraErrors).to.equal(0);
+    expect(mixedEl.shadowRoot!.querySelector('[data-gen-id="staticBad"]')?.getAttribute('part')).to.equal('isolated');
+  });
+
+  it('skips inheriting a dynamic ancestor label that violates the child label schema', async () => {
+    const catalog = createCatalog({
+      id: 'dyn-inherit', version: '1',
+      components: {
+        panel: { tag: 'section', properties: { label: { type: 'string', maxLength: 64 } }, children: true, accessibleName: { required: false, properties: ['label'] } },
+        chart: { tag: 'div', properties: { label: { type: 'string', maxLength: 8 } }, accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] } },
+      },
+    });
+    const doc: LyraGenView = {
+      version: '1', surfaceId: 'dyn-inherit', revision: 0, catalog: { id: catalog.id, version: catalog.version },
+      root: { id: 'p', type: 'panel', props: { label: 'Short' }, liveReads: { label: '/heading' }, children: [{ id: 'c', type: 'chart', props: {} }] },
+    };
+    const el = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${doc} .liveData=${{ heading: 'Oversized dynamic heading' }}></lr-gen-view>`);
+    await settled(el, 'ready');
+    expect(el.shadowRoot!.querySelector('[data-gen-id="c"]')?.getAttribute('part')).to.equal(null);
+  });
 });

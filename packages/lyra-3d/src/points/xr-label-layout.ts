@@ -1,3 +1,4 @@
+import { disposeAll } from '../core/dispose.js';
 import type { Lyra3dState } from '../core/contract.js';
 import type { ResolvedLyra3dStyle } from '../core/style.js';
 import { Lyra3dXrError } from '../xr/types.js';
@@ -148,12 +149,7 @@ class AllocationAccount implements PointsXrAllocationAccount {
 export function createPointsXrAllocationAccount(): PointsXrAllocationAccount { return new AllocationAccount(); }
 
 function releaseBuffers(account: PointsXrAllocationAccount, buffers: readonly (ArrayBuffer | undefined)[]): void {
-  let failed = false, failure: unknown;
-  for (const buffer of buffers) if (buffer) {
-    try { account.release(buffer); }
-    catch (error) { if (!failed) { failed = true; failure = error; } }
-  }
-  if (failed) throw failure;
+  disposeAll(buffers.filter((buffer): buffer is ArrayBuffer => buffer !== undefined).map((buffer) => () => { account.release(buffer); }));
 }
 
 function integer(value: number): number {

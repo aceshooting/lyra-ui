@@ -14,8 +14,8 @@ attach retained user state to the wrong control.
 The explicit `exports` map in the installed `package.json` is the import boundary. The package
 root and `index.js` expose the same registration-free APIs. Granular paths include the complete
 chat, saved/live dashboard, repair, replay and evaluation APIs. Browser registration stays in
-`gen-view.js`, `devtools.js` and `dashboard-binding.js`; the renderer class has its own
-`gen-view.class.js` entry.
+`gen-view.js`, `devtools.js` and `dashboard-binding.js`; the element classes have their own
+registration-free `gen-view.class.js` and `devtools.class.js` entries.
 Node must satisfy the package's declared engine, and the installed Lyra UI must satisfy its peer
 range. A type-only import of a browser API does not make its runtime server-compatible.
 

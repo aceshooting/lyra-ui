@@ -1,0 +1,37 @@
+{
+  "version": "1",
+  "catalog": {
+    "id": "iso",
+    "version": "1"
+  },
+  "surfaceId": "s",
+  "revision": 0,
+  "root": {
+    "id": "root",
+    "type": "row",
+    "children": [
+      {
+        "id": "keep",
+        "type": "text",
+        "text": "ok"
+      },
+      {
+        "id": "bad",
+        "type": "text",
+        "text": "item",
+        "liveReads": {
+          "tone": "/t"
+        },
+        "computes": {
+          "tone": {
+            "fn": "formatNumber",
+            "arg": {
+              "source": "live",
+              "pointer": "/n"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

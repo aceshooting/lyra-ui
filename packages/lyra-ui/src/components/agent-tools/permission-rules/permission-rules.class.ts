@@ -113,7 +113,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
    *  bubble, a card) does not double it. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  private get normalizedRules(): PermissionRule[] {
+  private get normalizedRules(): readonly PermissionRule[] {
     return firstByIdentityMemo(this.rules, admittedId);
   }
 

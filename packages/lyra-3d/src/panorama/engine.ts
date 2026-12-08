@@ -3,6 +3,7 @@ import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle }
 import { createPickColors, createPickMaterial } from '../core/picking.js';
 import type { Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE } from '../core/style.js';
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { normalizePanoramaCamera, panoramaOrbit, panoramaPoint, projectPanoramaPoint } from './camera.js';
 import { inspectPanoramaMedia, probePanoramaMedia, type PanoramaMedia } from './media.js';
@@ -21,15 +22,39 @@ class ObservedVideoTexture extends Texture {
   }
 }
 function admit(input: PanoramaData, inspect: typeof inspectPanoramaMedia, probe: typeof probePanoramaMedia): Admitted {
-  const angles = input.hotspotAngles ?? new Float32Array();
-  if (!(angles instanceof Float32Array) || !(angles.buffer instanceof ArrayBuffer) || angles.length % 2 || angles.length > 20000) throw new RangeError('Invalid panorama hotspot angles');
-  for (let i = 0; i < angles.length; i++) if (!Number.isFinite(angles[i]) || (i % 2 === 1 && Math.abs(angles[i]!) > Math.fround(Math.PI / 2))) throw new RangeError('Invalid panorama hotspot angle');
-  const sizes = input.hotspotSizes, categories = input.hotspotCategories;
-  if (sizes !== undefined && (!(sizes instanceof Float32Array) || !(sizes.buffer instanceof ArrayBuffer) || sizes.length !== angles.length / 2)) throw new RangeError('Invalid panorama hotspot sizes');
-  if (sizes) for (const size of sizes) if (!Number.isFinite(size) || size < 0 || size > 256) throw new RangeError('Invalid panorama hotspot size');
-  if (categories !== undefined && (!(categories instanceof Uint16Array) || !(categories.buffer instanceof ArrayBuffer) || categories.length !== angles.length / 2)) throw new RangeError('Invalid panorama hotspot categories');
-  const media = inspect(input.source); probe(media);
-  return { input: { source: input.source.kind === 'image' ? { kind: 'image', image: input.source.image } : { kind: 'video', video: input.source.video } }, media, angles: angles.slice(), sizes: sizes?.slice(), categories: categories?.slice() };
+  const rawAngles = input.hotspotAngles;
+  let angles: Float32Array;
+  if (rawAngles === undefined) {
+    angles = new Float32Array();
+  } else {
+    const checkedAngles = inspectTypedArray(rawAngles, ['Float32Array']);
+    if (!checkedAngles || checkedAngles.length % 2 || checkedAngles.length > 20000) throw new RangeError('Invalid panorama hotspot angles');
+    angles = copyTypedArray(checkedAngles);
+    for (let i = 0; i < angles.length; i++) if (!Number.isFinite(angles[i]) || (i % 2 === 1 && Math.abs(angles[i]!) > Math.fround(Math.PI / 2))) throw new RangeError('Invalid panorama hotspot angle');
+  }
+  const rawSizes = input.hotspotSizes, rawCategories = input.hotspotCategories;
+  let sizes: Float32Array | undefined;
+  if (rawSizes !== undefined) {
+    const checkedSizes = inspectTypedArray(rawSizes, ['Float32Array']);
+    if (!checkedSizes || checkedSizes.length !== angles.length / 2) throw new RangeError('Invalid panorama hotspot sizes');
+    sizes = copyTypedArray(checkedSizes);
+    for (const size of sizes) if (!Number.isFinite(size) || size < 0 || size > 256) throw new RangeError('Invalid panorama hotspot size');
+  }
+  let categories: Uint16Array | undefined;
+  if (rawCategories !== undefined) {
+    const checkedCategories = inspectTypedArray(rawCategories, ['Uint16Array']);
+    if (!checkedCategories || checkedCategories.length !== angles.length / 2) throw new RangeError('Invalid panorama hotspot categories');
+    categories = copyTypedArray(checkedCategories);
+  }
+  const rawSource = input.source;
+  const kind = rawSource && typeof rawSource === 'object' ? rawSource.kind : undefined;
+  const source: PanoramaData['source'] = kind === 'image'
+    ? { kind: 'image', image: (rawSource as Extract<PanoramaData['source'], { kind: 'image' }>).image }
+    : kind === 'video'
+      ? { kind: 'video', video: (rawSource as Extract<PanoramaData['source'], { kind: 'video' }>).video }
+      : rawSource;
+  const media = inspect(source); probe(media);
+  return { input: { source }, media, angles, sizes, categories };
 }
 /** Renders loaded equirectangular media without taking ownership of playback or the source. */
 export function createPanoramaEngine(services: PanoramaEngineServices = {}): PanoramaEngine {
@@ -148,18 +173,27 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
         lost: (reason, detail) => { if (!disposed) { stopVideo(); host?.lost(reason, detail); } },
         restored: () => { if (!disposed && !failed) { if (texture) texture.needsUpdate = true; matricesDirty = true; colorsDirty = true; startVideo(); frame(); host?.restored?.(); } },
       }, { constrain });
-      if (disposed) { current.dispose(); return; } viewport = current; current.setStyle(style); writeCamera(camera); unframe = current.onFrame(frame);
-      try { build(); } catch (error) { clear(); current.dispose(); viewport = undefined; throw error; }
-      const Observer = container.ownerDocument?.defaultView?.IntersectionObserver;
-      if (Observer) {
-        observer = new Observer((entries) => {
-          if (disposed) return;
-          const entry = entries.at(-1);
-          if (!entry) return;
-          visible = entry.isIntersecting;
-          watcher?.setVisible(visible);
-        });
-        observer.observe(container);
+      if (disposed) { current.dispose(); return; }
+      viewport = current;
+      try {
+        current.setStyle(style); writeCamera(camera); unframe = current.onFrame(frame);
+        build();
+        const Observer = container.ownerDocument?.defaultView?.IntersectionObserver;
+        if (Observer) {
+          observer = new Observer((entries) => {
+            if (disposed) return;
+            const entry = entries.at(-1);
+            if (!entry) return;
+            visible = entry.isIntersecting;
+            watcher?.setVisible(visible);
+          });
+          observer.observe(container);
+        }
+      } catch (error) {
+        observer?.disconnect(); observer = undefined;
+        unframe?.(); unframe = undefined;
+        clear(); current.dispose(); viewport = undefined;
+        throw error;
       }
     },
     setData(input, nextRevision) {

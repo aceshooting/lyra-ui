@@ -101,7 +101,34 @@ export class FakeMap extends FakeEvents {
   getContainer() { return this.#container; }
   getCanvasContainer() { return this.#surface; }
   getCanvas() { return this.#canvas; }
-  async prepareFeatures() {}
+  async prepareFeatures(_requirements, options = {}) {
+    options?.signal?.throwIfAborted();
+  }
+  async addPreparedFeatures(descriptors = {}, options = {}) {
+    options?.signal?.throwIfAborted();
+    if (!descriptors || typeof descriptors !== 'object') throw new TypeError('Expected prepared feature descriptors');
+    const sources = descriptors.sources ? Object.entries(descriptors.sources) : [];
+    const layers = descriptors.layers ?? [];
+    if (!Array.isArray(layers)) throw new TypeError('Expected prepared layers array');
+    const pendingSources = new Set();
+    for (const [id] of sources) {
+      if (this.#sources.has(id) || pendingSources.has(id)) throw new Error('Duplicate source: ' + id);
+      pendingSources.add(id);
+    }
+    const pendingLayers = new Set();
+    for (const entry of layers) {
+      const layer = entry?.layer;
+      if (!layer || typeof layer.id !== 'string') throw new TypeError('Expected prepared layer descriptor');
+      if (this.#layers.has(layer.id) || pendingLayers.has(layer.id)) throw new Error('Duplicate layer: ' + layer.id);
+      if (entry.before !== undefined && !this.#layers.has(entry.before) && !pendingLayers.has(entry.before)) {
+        throw new Error('Unknown layer: ' + entry.before);
+      }
+      pendingLayers.add(layer.id);
+    }
+    for (const [id, spec] of sources) this.addSource(id, spec);
+    for (const { layer, before } of layers) this.addLayer(layer, before);
+    return this;
+  }
   getCenter() { return { ...this.#center }; }
   getZoom() { return this.#zoom; }
   getBearing() { return this.#bearing; }

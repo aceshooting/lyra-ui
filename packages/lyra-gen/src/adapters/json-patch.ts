@@ -1,4 +1,4 @@
-import { failure } from '../json-bytes.js';
+import { failure, utf8Bytes } from '../json-bytes.js';
 import { jsonEqual } from '../json-admission.js';
 import { escapePointerSegment, resolveLimits, snapshotJson } from '../schema.js';
 import { isValidatedView, object } from '../isolation.js';
@@ -17,8 +17,7 @@ export type LyraGenJsonPatchOperationName = LyraGenJsonPatchOperation['op'];
 export const MAX_JSON_PATCH_OPERATIONS = 128;
 
 type Mutable = Record<string, unknown> | unknown[];
-const encoder = new TextEncoder();
-const jsonBytes = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
+const jsonBytes = (value: unknown): number => utf8Bytes(JSON.stringify(value));
 const INDEX = /^(0|[1-9][0-9]*)$/u;
 
 
@@ -81,16 +80,21 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
       if (value === undefined) fail('patch.path', 'The operation target does not exist.');
       return value;
     };
-    const grow = (value: unknown): void => {
-      bytes += jsonBytes(value);
+    const grow = (value: unknown, removed = 0): void => {
+      bytes = Math.max(0, bytes - removed) + jsonBytes(value);
       if (bytes > maxBytes) fail('limit.bytes', 'The patched document exceeds the byte limit.');
     };
     const add = (pointer: string, value: unknown): void => {
       const { container, key } = locate(pointer);
-      grow(value);
-      if (!Array.isArray(container)) { (container as Record<string, unknown>)[key] = value; return; }
-      if (key === '-') { container.push(value); return; }
+      if (!Array.isArray(container)) {
+        const existing = Object.hasOwn(container, key) ? container[key] : undefined;
+        grow(value, existing === undefined ? 0 : jsonBytes(existing));
+        container[key] = value;
+        return;
+      }
+      if (key === '-') { grow(value); container.push(value); return; }
       if (!INDEX.test(key) || Number(key) > container.length) fail('patch.path', 'Array insertion index is out of range.');
+      grow(value);
       container.splice(Number(key), 0, value);
     };
     const remove = (pointer: string): unknown => {
@@ -98,6 +102,7 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
       const { container, key } = locate(pointer);
       if (Array.isArray(container)) container.splice(Number(key), 1);
       else delete (container as Record<string, unknown>)[key];
+      bytes = Math.max(0, bytes - jsonBytes(value));
       return value;
     };
     switch (operation.op) {
@@ -106,9 +111,9 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
         if (operation.path === '') fail('patch.path', 'The document root cannot be removed.');
         remove(operation.path); break;
       case 'replace': {
-        get(operation.path);
+        const previous = get(operation.path);
         const { container, key } = locate(operation.path);
-        grow(operation.value);
+        grow(operation.value, jsonBytes(previous));
         if (Array.isArray(container)) container[Number(key)] = structuredClone(operation.value);
         else (container as Record<string, unknown>)[key] = structuredClone(operation.value);
         break;
@@ -116,7 +121,7 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
       case 'move':
         if (operation.from === operation.path) { get(operation.from); break; }
         if (operation.path.startsWith(operation.from + '/')) fail('patch.path', 'A value cannot move into its own descendant.');
-        { const value = remove(operation.from); bytes -= jsonBytes(value); add(operation.path, value); }
+        { const value = remove(operation.from); add(operation.path, value); }
         break;
       case 'copy': add(operation.path, structuredClone(get(operation.from))); break;
       case 'test': if (!jsonEqual(get(operation.path), operation.value)) fail('patch.test', 'A test operation did not match.'); break;

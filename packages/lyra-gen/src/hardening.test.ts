@@ -155,9 +155,11 @@ test('exported schemas: role limits allow zero matches, repeats name items, labe
     group: { tag: 'div', properties: {}, children: ['item'], childLimits: { item: { max: 2 } } },
     item: { tag: 'p', properties: {}, text: true },
   } });
-  const defs = (exportCatalogJsonSchema(catalog, { inline: true }) as { $defs: Record<string, { properties: Record<string, JsonObject> }> }).$defs;
-  const children = defs['group']!.properties['children'] as { allOf: JsonObject[] };
+  const defs = (exportCatalogJsonSchema(catalog, { inline: true }) as { $defs: Record<string, { properties: Record<string, JsonObject>; allOf?: JsonObject[] }> }).$defs;
+  const groupRule = defs['group']!.allOf![0]!;
+  const children = ((groupRule['then'] as JsonObject)['properties'] as JsonObject)['children'] as { allOf: JsonObject[] };
   assert.equal(children.allOf[0]!['minContains'], 0);
+  assert.deepEqual(groupRule['else'], { required: ['children'], properties: { children: { minItems: 1, maxItems: 1 } } });
   assert.equal(((defs['group']!.properties['repeat'] as { properties: Record<string, JsonObject> }).properties['items'])!['minLength'], 1);
   assert.equal(Object.hasOwn((defs['item']!.properties['a11y'] as { properties: JsonObject }).properties, 'label'), false);
   const owned = createCatalog({ id: 'closed', version: '1', components: { note: { tag: 'p', properties: { title: { type: 'string' }, lang: { type: 'string' } }, defaults: { lang: 'en' }, hostOwned: ['lang'], text: true } } });

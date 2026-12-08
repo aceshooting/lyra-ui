@@ -550,7 +550,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
    * apply only to legacy XML. The xml setter still parses synchronously. Reassign, including the same identity, or requestUpdate() to refresh.
    * Source search returns at most 10,000 global node hits, independent of maxNodes.
    * @default undefined */
-  @property({ attribute: false })
+  @property({ attribute: false, noAccessor: true, hasChanged: () => true })
   get treeSource(): XmlViewerTreeSource | undefined { return this._treeSource; }
   set treeSource(value: XmlViewerTreeSource | undefined) {
     const previous = this._treeSource;

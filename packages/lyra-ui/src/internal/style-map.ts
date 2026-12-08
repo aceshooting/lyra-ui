@@ -25,7 +25,12 @@ class CspStyleMapDirective extends Directive {
 
   constructor(partInfo: PartInfo) {
     super(partInfo);
-    if (partInfo.type !== PartType.ATTRIBUTE || partInfo.name !== 'style' || (partInfo.strings?.length ?? 0) > 2) {
+    if (
+      partInfo.type !== PartType.ATTRIBUTE ||
+      partInfo.name !== 'style' ||
+      (partInfo.strings?.length ?? 0) > 2 ||
+      partInfo.strings?.some((text) => text !== '')
+    ) {
       throw new Error('styleMap() must be the only part in a style attribute');
     }
   }

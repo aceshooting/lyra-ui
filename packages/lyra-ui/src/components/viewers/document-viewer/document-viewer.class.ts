@@ -70,6 +70,7 @@ export interface LyraDocumentViewerEventMap {
     | LyraPdfViewerEventMap['lr-load']['detail']
     | LyraPptxViewerEventMap['lr-load']['detail']
     | LyraNotebookViewerEventMap['lr-load']['detail']
+    | null
   >;
   'lr-text-select': LyraAnchorTargetEventMap['lr-text-select'];
   'lr-highlight-activate': LyraAnchorTargetEventMap['lr-highlight-activate'];
@@ -617,13 +618,14 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     return this.stepSearch('searchPrevious');
   }
 
-  /** A step resolved by a renderer that was since replaced, closed or detached reports no move. */
+  /** A step resolved by a renderer that was since replaced, closed, cleared, or detached reports no move. */
   private async stepSearch(step: 'searchNext' | 'searchPrevious'): Promise<boolean> {
+    const searchGeneration = this.searchGeneration;
     const target = await this.searchTarget();
     const documentGeneration = this.generation;
-    if (!target || !this.isCurrentDocument(documentGeneration)) return false;
+    if (!target || searchGeneration !== this.searchGeneration || !this.isCurrentDocument(documentGeneration)) return false;
     const moved = await target[step]();
-    return this.isCurrentDocument(documentGeneration) && moved;
+    return searchGeneration === this.searchGeneration && this.isCurrentDocument(documentGeneration) && moved;
   }
 
   private isCurrentDocument(generation: number): boolean {

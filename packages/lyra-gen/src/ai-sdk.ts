@@ -1,7 +1,10 @@
 import type { MessagePart } from '@aceshooting/lyra-ui/ai';
+import { isValidatedView } from './isolation.js';
+import { jsonEqual } from './json-admission.js';
+import { utf8Bytes } from './json-bytes.js';
 import { resolveLimits } from './schema.js';
 import { validateView } from './runtime.js';
-import type { LyraGenCatalog, LyraGenDiagnostic, LyraGenIsolation, LyraGenLimits, LyraGenRecoveryMode, LyraGenView } from './types.js';
+import type { LyraGenCatalog, LyraGenDiagnostic, LyraGenIsolation, LyraGenLimits, LyraGenRecoveryMode, LyraGenValidationResult, LyraGenView } from './types.js';
 
 export interface LyraGenAiSdkOptions {
   /** One bridge belongs to one SDK message; create a new bridge when that identity changes. */
@@ -43,8 +46,25 @@ export interface LyraGenAiSdkDataChunk {
   readonly transient?: boolean;
 }
 
-interface RetainedView { readonly partId: string; readonly document: LyraGenView; readonly isolated?: readonly LyraGenIsolation[]; readonly serialized: string; readonly bytes: number }
-const encoder = new TextEncoder();
+interface RetainedView { readonly partId: string; readonly document: LyraGenView; readonly isolated?: readonly LyraGenIsolation[]; readonly bytes: number }
+function isDeepFrozen(value: unknown, maxDepth: number, maxNodes: number): boolean {
+  let nodes = 0;
+  const seen = new WeakSet<object>();
+  const walk = (current: unknown, depth: number): boolean => {
+    if (current === null || typeof current !== 'object') return true;
+    if (depth > maxDepth || ++nodes > maxNodes || !Object.isFrozen(current)) return false;
+    if (seen.has(current)) return true;
+    seen.add(current);
+    const proto: unknown = Object.getPrototypeOf(current);
+    if (Array.isArray(current) ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) return false;
+    for (const key of Reflect.ownKeys(current)) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (!descriptor || !('value' in descriptor) || !walk(descriptor.value, depth + 1)) return false;
+    }
+    return true;
+  };
+  return walk(value, 0);
+}
 
 /** Selects host-authorized SDK data and complete tool input for the existing renderPart hook.
  * Partial JSON is owned by the SDK; no partial input is admitted as executable generated UI. */
@@ -58,6 +78,8 @@ export class LyraGenAiSdkBridge {
   private readonly owners = new Map<string, string>();
   /** Latest transient revision per reconciliation key; transient views never replace retained ones. */
   private readonly transientRevisions = new Map<string, number>();
+  /** Deep-frozen inputs already validated for this bridge's catalog, limits and recovery mode. */
+  private readonly validatedCache = new WeakMap<object, LyraGenValidationResult>();
   private retainedBytes = 0;
 
   constructor(options: LyraGenAiSdkOptions) {
@@ -101,26 +123,26 @@ export class LyraGenAiSdkBridge {
       if (part.state !== 'complete') return result('loading');
       input = part.data;
     }
-    const checked = validateView(input, this.options.catalog, { limits: this.limits, recovery: this.options.recovery });
+    const cached = input !== null && typeof input === 'object' ? this.validatedCache.get(input) : undefined;
+    const checked = cached ?? validateView(input, this.options.catalog, { limits: this.limits, recovery: this.options.recovery });
+    if (!cached && input !== null && typeof input === 'object' && (isValidatedView(input as LyraGenView) || isDeepFrozen(input, this.limits.maxDepth, this.limits.maxNodes))) {
+      this.validatedCache.set(input, checked);
+    }
     if (!checked.ok) return result('error', checked.diagnostics);
-    const serialized = JSON.stringify(checked.value, (_key, value: unknown) => value !== null
-      && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0))
-      : value);
     const owner = this.owners.get(checked.value.surfaceId);
     if (owner !== undefined && owner !== key) return failure('identity.conflict', 'A generated surface must belong to exactly one message part.');
     if (previous) {
-      if (serialized === previous.serialized) return result('ready', [], previous.document, previous.isolated);
+      if (jsonEqual(checked.value, previous.document)) return result('ready', [], previous.document, previous.isolated);
       if (checked.value.surfaceId !== previous.document.surfaceId || checked.value.revision <= previous.document.revision) {
         return failure('revision.conflict', 'A changed part must retain its surface identity and advance its revision.');
       }
     }
-    const bytes = encoder.encode(serialized).byteLength + encoder.encode(part.id).byteLength;
+    const bytes = utf8Bytes(JSON.stringify(checked.value)) + utf8Bytes(part.id);
     const total = this.retainedBytes - (previous?.bytes ?? 0) + bytes;
     if (total > this.limits.maxBytes || (!previous && this.retained.size >= this.limits.maxNodes)) {
       return failure('limit.bytes', 'Generated SDK parts exceed the retained-content limit.');
     }
-    this.retained.set(key, { partId: part.id, document: checked.value, serialized, bytes, ...(checked.isolated ? { isolated: checked.isolated } : {}) });
+    this.retained.set(key, { partId: part.id, document: checked.value, bytes, ...(checked.isolated ? { isolated: checked.isolated } : {}) });
     this.owners.set(checked.value.surfaceId, key);
     this.retainedBytes = total;
     return result('ready', [], checked.value, checked.isolated);

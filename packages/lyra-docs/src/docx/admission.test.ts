@@ -311,3 +311,29 @@ test('refuses a PNG whose image-data checksums are corrupt', async () => {
   const image = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==', 'base64'));
   assert.deepEqual(await admitDocx(docxFixture({ 'word/media/a.png': image })), invalid);
 });
+
+test('refuses SVG style bypasses across chunks, comments, nested styles, backslash escapes and image-set', async () => {
+  const withSvg = (body: string) => docxFixture({
+    'word/media/a.svg': new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`),
+    'word/_rels/document.xml.rels': relationship('media/a.svg', 'image', 'Internal'),
+  });
+  const external = { ok: false, code: 'external-resource' };
+  const padding = ' '.repeat(16_380);
+  for (const [label, body] of [
+    ['chunk split @import', `<style>${padding}@import "https://example.com/a.css";</style>`],
+    ['xml comment split', '<style>@im<!-- split -->port "https://example.com/a.css";</style>'],
+    ['css comment split url', '<style>.a{fill:u/*x*/rl(https://example.com/a.png)}</style>'],
+    ['string comment mask', '<style>.a{content:"/*";fill:url(https://example.com/a.png);/* */}</style>'],
+    ['nested style reset', '<style><style>.a{fill:red}</style>@import "https://example.com/a.css";</style>'],
+    ['nested style split', '<style>@im<style>.a{fill:red}</style>port "https://example.com/a.css";</style>'],
+    ['backslash in style element', '<style>.a{fill:\\75rl(https://example.com/a.png)}</style>'],
+    ['backslash in style attr', '<rect style="fill:\\75rl(https://example.com/a.png)"/>'],
+    ['image-set in style element', '<style>.a{background:image-set("https://example.com/a.png" 1x)}</style>'],
+    ['-webkit-image-set in style attr', '<rect style="background:-webkit-image-set(\'https://example.com/a.png\' 1x)"/>'],
+    ['image-set in presentation attr', '<rect fill="image-set(url(#a) 1x)"/>'],
+  ] as const) {
+    assert.deepEqual(await admitDocx(withSvg(body)), external, label);
+  }
+  assert.deepEqual(await admitDocx(withSvg(`<style>${' '.repeat(262_145)}</style>`)), limited);
+  assert.deepEqual(await admitDocx(withSvg('<style>/* ok */ .a{fill:url(#grad);stroke:#000}/* trailing */</style><rect style="fill:url(#grad)/* unclosed"/>')), { ok: true, value: undefined });
+});

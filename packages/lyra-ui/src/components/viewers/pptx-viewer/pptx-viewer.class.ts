@@ -10,7 +10,7 @@ import {
   type LyraTextViewerTargetEventMap,
 } from '../../../internal/text-viewer-target.js';
 import { LyraUserFacingError, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
   adaptPptxViewer,
@@ -26,7 +26,7 @@ import { styles } from './pptx-viewer.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { ViewerSourceController, ViewerSourceHttpError, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import type { AnchorResultDetail, LyraAnchor, LyraAnchorKind, TextSelectDetail } from '../../../internal/document-anchors.js';
 import { textQuoteContextScore } from '../../../internal/document-anchors.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -38,13 +38,17 @@ import type {
 } from '../page-rail/page-rail.class.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
-import { renderViewerPagerButton, viewerPagerStyles } from '../viewer-pager.js';
+import {
+  captureFocusedButtonPart,
+  keepPagerFocus,
+  renderViewerPagerButton,
+  viewerPagerStyles,
+} from '../viewer-pager.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -213,17 +217,18 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     try {
       const raw = viewer.searchText(query.trim(), { matchCase: false });
       if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) {
-        return this.pptxSearchMatches.length;
+        return 0;
       }
       const normalized = this.normalizeSearchResults(raw, viewer.slideCount);
+      const count = normalized.matches.length;
       this.pptxSearchMatches = normalized.matches;
       this.pptxSearchMatchCountExact = normalized.matchCountExact;
-      this.pptxSearchActiveIndex = this.pptxSearchMatches.length > 0 ? 0 : -1;
+      this.pptxSearchActiveIndex = count > 0 ? 0 : -1;
       this.emitPptxSearchChange();
       if (this.pptxSearchActiveIndex >= 0) {
         await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
       }
-      return this.pptxSearchMatches.length;
+      return generation === this.pptxSearchGeneration && viewer === this.viewer ? count : 0;
     } catch (cause) {
       if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return 0;
       this.pptxSearchMatches = [];
@@ -296,14 +301,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     load: (response, token) => this.openPresentation(response, token),
     onError: (error, token) => {
       if (this.isLoadStale(token)) return;
-      if (error instanceof ViewerSourceUrlNotAllowedError || error instanceof ViewerSourceHttpError) {
-        const key = error instanceof ViewerSourceUrlNotAllowedError
-          ? 'documentPreviewUrlNotAllowed' : 'documentPreviewFailedToLoad';
-        const message = () => this.localize(key);
-        this.reportLoadError(new LyraUserFacingError(message()), message, token);
-      } else {
-        this.reportLoadError(error, viewerFailureMessage(error, this.localize.bind(this)), token);
-      }
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.reportLoadError(failure, message, token);
     },
     // A pending renderer open owns the mounted container, so a same-task move keeps it too.
     retainAcrossMove: () => this.phase !== 'loading',
@@ -410,20 +409,11 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   /** `part` of the enabled pager button that had focus when the current update started. */
   private focusedPagerPart: string | null = null;
 
-  /** Moves focus to the opposite pager button when the focused one disabled itself. */
-  private keepPagerFocus(): void {
-    const part = this.focusedPagerPart;
-    this.focusedPagerPart = null;
-    const twin = part === 'previous-button' ? 'next-button' : part === 'next-button' ? 'previous-button' : undefined;
-    const root = this.shadowRoot;
-    if (!twin || !root) return;
-    if (!root.querySelector<HTMLButtonElement>(`[part="${part}"]`)?.disabled) return;
-    root.querySelector<HTMLButtonElement>(`[part="${twin}"]:not(:disabled)`)?.focus();
-  }
-
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.keepPagerFocus();
+    const focusedPart = this.focusedPagerPart;
+    this.focusedPagerPart = null;
+    keepPagerFocus(this, focusedPart);
     this.announcements.transition(
       'load',
       this.phase,
@@ -466,10 +456,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // a declarative anchor assigned in the same update, which must survive.
     if (changed.has('src') && changed.get('src')) this.cancelPendingAnchor();
     super.willUpdate(changed);
-    const active = shadowFocusTarget(this);
-    this.focusedPagerPart = active?.localName === 'button' && !(active as HTMLButtonElement).disabled
-      ? active.getAttribute('part')
-      : null;
+    this.focusedPagerPart = captureFocusedButtonPart(this);
     if (changed.has('src')) {
       this.pendingSearchResetEvent ||= this.hasPptxSearchState();
       this.resetPptxSearchState();
@@ -835,7 +822,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.phase = 'mounted';
     this.opening = true;
     await this.updateComplete;
-    if (this.isLoadStale(token) || !this.containerEl) { this.opening = false; return; }
+    if (this.isLoadStale(token)) return;
+    if (!this.containerEl) { this.opening = false; return; }
     try {
       const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {
         externalMedia: 'block',

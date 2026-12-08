@@ -142,19 +142,19 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     const definition = record(list(document['textures'])[number(info['index'])]);
     const source = number(definition['source']); const samplerIndex = definition['sampler'];
     const sampler: ModelJsonRecord = samplerIndex === undefined ? {} : record(list(document['samplers'])[number(samplerIndex)]);
-    const key = `${source}:${String(samplerIndex)}`; let base = textureCache.get(key);
+    const space: 'none' | 'srgb' = colorSpace ?? 'none';
+    const key = `${source}:${String(samplerIndex)}:${space}`; let base = textureCache.get(key);
     if (base === undefined) {
       const image = record(list(document['images'])[source]); const minFilter = number(sampler['minFilter'], 9987) as ModelTextureDescriptor['minFilter'];
       base = textures.length; textureCache.set(key, base);
       textures.push({ name: name(definition['name']) || name(image['name']), resource: imageResources.get(source)!,
         magFilter: number(sampler['magFilter'], 9729) as ModelTextureDescriptor['magFilter'], minFilter,
         wrapS: number(sampler['wrapS'], 10497) as ModelTextureDescriptor['wrapS'], wrapT: number(sampler['wrapT'], 10497) as ModelTextureDescriptor['wrapT'],
-        texCoord: 0, colorSpace: 'none', flipY: false, generateMipmaps: minFilter !== 9728 && minFilter !== 9729 });
+        texCoord: 0, colorSpace: space, flipY: false, generateMipmaps: minFilter !== 9728 && minFilter !== 9729 });
     }
     let selected = base;
     // Channel-one assignments create separate texture instances, including repeated slots.
     if (number(info['texCoord']) > 0) { selected = textures.length; textures.push({ ...textures[base]!, texCoord: 1 }); }
-    if (colorSpace) textures[selected]!.colorSpace = colorSpace;
     return selected;
   }
   function* baseMaterial(document: ModelJsonRecord, index: number): Task<StandardMaterial> {

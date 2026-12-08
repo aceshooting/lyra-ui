@@ -1,4 +1,6 @@
-import { resolveLimits, snapshotJson } from '../schema.js';
+import { checkJsonBounds, safeKey } from '../json-admission.js';
+import { utf8Bytes } from '../json-bytes.js';
+import { resolveLimits } from '../schema.js';
 import type { JsonObject, JsonPrimitive, JsonValue, LyraGenLimits, LyraGenResult } from '../types.js';
 
 /** Protocol state retains deleted array entries and gaps without inventing JSON null values. */
@@ -13,7 +15,6 @@ export interface A2uiDataSnapshot {
 /** Own, bound and freeze protocol state while retaining the distinction between holes and undefined. */
 export function snapshotA2uiData(input: unknown, overrides?: Partial<LyraGenLimits>): LyraGenResult<A2uiDataSnapshot> {
   const limits = resolveLimits(overrides); const active = new WeakSet<object>(); let nodes = 0; let bytes = 0;
-  const encoder = new TextEncoder();
   const countBytes = (amount: number): void => { bytes += amount; if (bytes > limits.maxBytes) throw new Error('Protocol state exceeds its byte budget.'); };
   const visit = (value: unknown, depth: number): A2uiDataSnapshot => {
     if (++nodes > limits.maxNodes || depth > limits.maxDepth) throw new Error('Protocol state exceeds its structural budget.');
@@ -21,7 +22,7 @@ export function snapshotA2uiData(input: unknown, overrides?: Partial<LyraGenLimi
     if (value === null || typeof value === 'boolean' || typeof value === 'string' || typeof value === 'number') {
       if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Protocol numbers must be finite.');
       if (typeof value === 'string' && value.length > limits.maxStringLength) throw new Error('Protocol string exceeds its character budget.');
-      countBytes(encoder.encode(JSON.stringify(value)).byteLength);
+      countBytes(utf8Bytes(JSON.stringify(value)));
       return { data: value, json: value };
     }
     if (typeof value !== 'object' || active.has(value)) throw new Error('Protocol state must be an acyclic data tree.');
@@ -50,8 +51,8 @@ export function snapshotA2uiData(input: unknown, overrides?: Partial<LyraGenLimi
     countBytes(2 + Math.max(0, keys.length - 1));
     const data: Record<string, A2uiDataValue> = {}; const json: Record<string, JsonValue> = {};
     for (const key of keys) {
-      if (typeof key !== 'string' || ['__proto__', 'constructor', 'prototype'].includes(key) || key.length > limits.maxStringLength) throw new Error('Unsafe protocol object key.');
-      countBytes(encoder.encode(JSON.stringify(key)).byteLength + 1);
+      if (typeof key !== 'string' || !safeKey(key) || key.length > limits.maxStringLength) throw new Error('Unsafe protocol object key.');
+      countBytes(utf8Bytes(JSON.stringify(key)) + 1);
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) throw new Error('Protocol accessors are not permitted.');
       const child = visit(descriptor.value, depth + 1); data[key] = child.data;
@@ -62,8 +63,8 @@ export function snapshotA2uiData(input: unknown, overrides?: Partial<LyraGenLimi
   try {
     const result = visit(input, 0);
     if (result.json !== undefined) {
-      const admitted = snapshotJson(result.json, limits);
-      if (!admitted.ok) return admitted;
+      const problem = checkJsonBounds(result.json, limits);
+      if (problem) return { ok: false, diagnostics: [problem] };
     }
     return { ok: true, value: result, diagnostics: [] };
   } catch {

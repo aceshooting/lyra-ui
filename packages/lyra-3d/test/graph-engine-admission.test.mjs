@@ -79,17 +79,24 @@ test('without supplied positions the layout starts from seeded, bounded coordina
   assert.deepEqual([...first.input.positions.slice(0, 3)], [first.positions[0].x, first.positions[0].y, first.positions[0].z]);
 });
 
-test('explicit positions start pinned unless the caller supplies a pin mask', async (t) => {
+test('explicit positions start pinned and defer layout until a node is unpinned', async (t) => {
   const browser = installFakeBrowser();
   t.after(() => browser.restore());
-  const startInput = async (extra) => {
+  {
     const { engine, tasks } = recordingEngine();
-    engine.setData({ nodeCount: 2, positions: new Float32Array([0, 0, 0, 5, 0, 0]), ...edges(), ...extra }, 1);
+    engine.setData({ nodeCount: 2, positions: new Float32Array([0, 0, 0, 5, 0, 0]), ...edges() }, 1);
     await engine.mount(browser.container, host());
-    const { data } = tasks[0].options.input;
+    assert.equal(tasks.length, 0, 'all-pinned graphs defer spawning a layout task');
+    engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([1, 2, 3]), pinned: new Uint8Array([0]) });
+    assert.equal(tasks.length, 1, 'unpinning a node lazily starts the layout task');
+    assert.deepEqual([...tasks[0].options.input.data.pinned], [0, 1]);
     engine.dispose();
-    return [...data.pinned];
-  };
-  assert.deepEqual(await startInput({}), [1, 1]);
-  assert.deepEqual(await startInput({ pinned: new Uint8Array([0, 1]) }), [0, 1]);
+  }
+  {
+    const { engine, tasks } = recordingEngine();
+    engine.setData({ nodeCount: 2, positions: new Float32Array([0, 0, 0, 5, 0, 0]), ...edges(), pinned: new Uint8Array([0, 1]) }, 1);
+    await engine.mount(browser.container, host());
+    assert.deepEqual([...tasks[0].options.input.data.pinned], [0, 1]);
+    engine.dispose();
+  }
 });

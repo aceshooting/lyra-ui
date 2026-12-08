@@ -8,6 +8,8 @@
  * kernel must return a fresh array for every output it emits.
  */
 
+import { isArrayBuffer } from './typed-arrays.js';
+
 /** One unit of kernel work. `output`, when present, replaces the previously delivered output. */
 export interface Lyra3dTaskStep<Output> {
   readonly done: boolean;
@@ -67,11 +69,11 @@ export interface Lyra3dWorkerScope {
 export function transferablesOf(output: unknown): Transferable[] {
   const buffers = new Set<ArrayBuffer>();
   const visit = (value: unknown) => {
-    if (ArrayBuffer.isView(value) && value.buffer instanceof ArrayBuffer) buffers.add(value.buffer);
-    else if (value instanceof ArrayBuffer) buffers.add(value);
+    if (ArrayBuffer.isView(value) && isArrayBuffer(value.buffer)) buffers.add(value.buffer);
+    else if (isArrayBuffer(value)) buffers.add(value);
   };
   visit(output);
-  if (typeof output === 'object' && output !== null && !ArrayBuffer.isView(output) && !(output instanceof ArrayBuffer)) {
+  if (typeof output === 'object' && output !== null && !ArrayBuffer.isView(output) && !isArrayBuffer(output)) {
     for (const value of Object.values(output)) visit(value);
   }
   return [...buffers];
@@ -242,7 +244,14 @@ export function startLyra3dTask<Input, Output>(options: Lyra3dTaskOptions<Input,
     mode = 'main-thread';
     worker?.terminate();
     worker = undefined;
-    fallback = startMainThreadTask(options, options.input, updates);
+    const queued = updates.splice(0);
+    fallback = startMainThreadTask(options, options.input, queued);
+  };
+  const failWorker = (active: Worker, error: unknown) => {
+    worker = undefined;
+    updates.length = 0;
+    active.terminate();
+    options.onError?.(error);
   };
   try {
     worker = typeof Worker === 'function' && options.worker ? options.worker() : undefined;
@@ -262,7 +271,7 @@ export function startLyra3dTask<Input, Output>(options: Lyra3dTaskOptions<Input,
         active.postMessage({ type: 'ack' } satisfies TaskMessage<Input>);
         options.onOutput(message.output, message.done);
       } else {
-        options.onError?.(new Error(message.message));
+        failWorker(active, new Error(message.message));
       }
     });
     active.addEventListener('error', (event) => {
@@ -271,11 +280,11 @@ export function startLyra3dTask<Input, Output>(options: Lyra3dTaskOptions<Input,
         event.preventDefault();
         useMainThread();
       } else {
-        options.onError?.(event.error ?? new Error(event.message || 'Worker error'));
+        failWorker(active, event.error ?? new Error(event.message || 'Worker error'));
       }
     });
     active.addEventListener('messageerror', () => {
-      if (!stopped && worker === active) options.onError?.(new Error('Worker message could not be deserialized'));
+      if (!stopped && worker === active) failWorker(active, new Error('Worker message could not be deserialized'));
     });
     try {
       active.postMessage({ type: 'start', input: options.input } satisfies TaskMessage<Input>);
@@ -291,14 +300,20 @@ export function startLyra3dTask<Input, Output>(options: Lyra3dTaskOptions<Input,
       if (stopped) return;
       if (fallback) fallback.update(input);
       else if (worker) {
+        const active = worker;
         // Replayed on the main thread if the worker turns out not to start.
         if (!heard) updates.push(input);
-        worker.postMessage({ type: 'update', input } satisfies TaskMessage<Input>);
+        try {
+          active.postMessage({ type: 'update', input } satisfies TaskMessage<Input>);
+        } catch (error) {
+          failWorker(active, error);
+        }
       }
     },
     stop() {
       if (stopped) return;
       stopped = true;
+      updates.length = 0;
       fallback?.stop();
       if (worker) {
         const active = worker;

@@ -1,24 +1,31 @@
 import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
 import { createLayerLifetime } from './lifetime.mjs';
+import { isFiniteNumber, isTrimmedText, ownDataField } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene layer is unavailable.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const text = value => typeof value === 'string' && value.trim().length > 0;
+const finite = isFiniteNumber;
+const text = isTrimmedText;
 const viewEvents = ['move', 'resize', 'terrain', 'projectiontransition'];
 const codes = new Set(['invalid', 'engine', 'render']);
 let sequence = 0;
 
-function field(value, key, optional = false) {
-  if (!value || typeof value !== 'object') fail();
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor) { if (optional) return undefined; fail(); }
-  if (!Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
+const field = (value, key, optional = false) => ownDataField(value, key, fail, optional);
 function optionalFunction(value, key) {
   const result = field(value, key, true);
   if (result !== undefined && typeof result !== 'function') fail();
   return result;
+}
+function readInteraction(value) {
+  if (value === null || typeof value !== 'object') return Object.freeze({});
+  try {
+    const hoveredId = field(value, 'hoveredId', true), focusedId = field(value, 'focusedId', true);
+    return Object.freeze({ ...(text(hoveredId) ? { hoveredId } : {}), ...(text(focusedId) ? { focusedId } : {}) });
+  } catch { return Object.freeze({}); }
+}
+function readReducedMotion(provider) {
+  if (provider) return Boolean(provider());
+  try { return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches); }
+  catch { return false; }
 }
 
 /** Copies one validated pick result; anything else establishes no hit. */
@@ -54,7 +61,7 @@ export function createSceneLayer(map, layer, host) {
   if (!canvas || typeof canvas.addEventListener !== 'function' || typeof canvas.removeEventListener !== 'function') fail();
   const nativeId = `scene-layer-${++sequence}`, owner = new AbortController(), roots = new Map(), listeners = [];
   let disposed = false, lost = false, awaitingStyle = false, waiting = false, visible = true;
-  let viewRevision = 1, requestRevision = 0, request, instance, layout;
+  let viewRevision = 1, requestRevision = 0, request, instance, layout, interaction = Object.freeze({});
 
   function notify(state, code) {
     if (disposed) return;
@@ -112,7 +119,7 @@ export function createSceneLayer(map, layer, host) {
       let open = true;
       const lease = createGeographicFrameLease({ services, epoch, revision: viewRevision,
         time: performance.now(), width, height, pixelRatio: ratio,
-        reducedMotion: Boolean(reducedMotion?.()), isCurrent: () => open && live() && !nativeSignal.aborted,
+        reducedMotion: readReducedMotion(reducedMotion), isCurrent: () => open && live() && !nativeSignal.aborted,
         projectionFor(origin) {
           const data = getProjectionData.call(args, { tileID: { canonical: { z: origin.tile.z, x: origin.tile.x, y: origin.tile.y },
             wrap: origin.tile.wrap }, applyGlobeMatrix: true, applyTerrainMatrix: false });
@@ -128,7 +135,16 @@ export function createSceneLayer(map, layer, host) {
     instance = undefined; waiting = false;
     try { readView(); } catch { notify('unavailable', 'engine'); return; }
     const value = request = Object.freeze({ descriptor: Object.freeze({ id: nativeId, label,
-      create(context) { const result = create(context); if (request === value) instance = result; return result; },
+      create(context) {
+        const result = create(context);
+        if (request === value) {
+          instance = result;
+          if (typeof result?.setInteraction === 'function' && (interaction.hoveredId !== undefined || interaction.focusedId !== undefined)) {
+            try { result.setInteraction(interaction); } catch { /* Isolate layer interaction callbacks. */ }
+          }
+        }
+        return result;
+      },
       ...(before === undefined ? {} : { before }) }), revision: ++requestRevision, styleRevision: 1 });
     void lifetime.mount(value).then(() => {
       // A style that was still loading leaves the request desired; the next render retries it.
@@ -192,6 +208,13 @@ export function createSceneLayer(map, layer, host) {
       try { map.triggerRepaint(); } catch { notify('unavailable', 'engine'); }
     },
     setVisible(value) { visible = Boolean(value); lifetime.setVisible(visible); },
+    setInteraction(next) {
+      if (disposed) return;
+      interaction = readInteraction(next);
+      const target = instance;
+      if (!live() || !target || !installed() || typeof target.setInteraction !== 'function') return;
+      try { target.setInteraction(interaction); } catch { /* Isolate layer interaction callbacks. */ }
+    },
     async pick(point) {
       const target = instance, revision = viewRevision;
       if (!live() || !visible || !target || !installed() || typeof target.pick !== 'function' || !Array.isArray(point) || point.length !== 2 ||

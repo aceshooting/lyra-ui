@@ -78,6 +78,30 @@ it('resolves an in-flight search as no matches once the document is replaced or 
   expect(await moving).to.equal(false);
 });
 
+it('resolves an in-flight searchNext/searchPrevious as false if clearSearch runs before or during the step', async () => {
+  const el = await fixture<LyraDocumentViewer>(html`<lr-document-viewer open name="a.txt"
+    mime-type="text/x-searchable" src="https://example.test/a.txt" .registry=${searchableRegistry()}></lr-document-viewer>`);
+  await el.updateComplete;
+  const target = el.shadowRoot!.querySelector<PendingSearchTarget>('x-dv-pending-search')!;
+  let stepCalls = 0;
+  let finishStep!: (moved: boolean) => void;
+  target.searchNext = () => {
+    stepCalls++;
+    return new Promise<boolean>((resolve) => { finishStep = resolve; });
+  };
+  el.name = 'a2.txt';
+  const beforeAwait = el.searchNext();
+  el.clearSearch();
+  expect(await beforeAwait).to.equal(false);
+  expect(stepCalls).to.equal(0);
+
+  const duringAwait = el.searchNext();
+  await waitUntil(() => stepCalls === 1);
+  el.clearSearch();
+  finishStep(true);
+  expect(await duringAwait).to.equal(false);
+});
+
 it('does not report an anchor result from a detached viewer', async () => {
   const el = await fixture<LyraDocumentViewer>(html`<lr-document-viewer open name="a.txt"
     mime-type="text/x-searchable" src="https://example.test/a.txt" .registry=${searchableRegistry()}></lr-document-viewer>`);

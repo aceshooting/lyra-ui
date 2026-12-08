@@ -19,7 +19,7 @@ export function firstByIdentity<T>(items: readonly T[], identity: (item: T) => u
   return projected;
 }
 
-const memoized = new WeakMap<readonly unknown[], WeakMap<object, unknown[]>>();
+const memoized = new WeakMap<readonly unknown[], WeakMap<object, readonly unknown[]>>();
 
 /** {@link firstByIdentity} memoized per source array identity and (hoisted) `identity` function,
  * so a projection is recomputed only when the assigned array or the reader changes. The cache

@@ -49,7 +49,7 @@ test('the graph engine relays viewport events, lets edges pick through the viewp
   t.after(() => browser.restore());
   const { engine, tasks } = recordingGraphEngine();
   const { calls, host } = hostRecorder();
-  engine.setData({ nodeCount: 2, positions: new Float32Array([-60, 0, 0, 60, 0, 0]), source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  engine.setData({ nodeCount: 2, positions: new Float32Array([-60, 0, 0, 60, 0, 0]), pinned: new Uint8Array(2), source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
   await engine.mount(browser.container, host);
   engine.resize(400, 300);
   const { canvas, gl } = browser;

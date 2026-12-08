@@ -63,3 +63,16 @@ test('chart series are painted in the Office colors, cycling after six, from dat
   assert.equal(secondAgain, second);
   assert.notEqual(first, second);
 });
+
+test('chart plot height reserves measured title and legend chrome rather than fixed pixel guesses', () => {
+  const titled = chart(2, 'Zoomed title');
+  const frame = { left: 0, top: 0, width: 240, height: 180 };
+  const { i } = editor({ chartLayer: { clip: frame, charts: [
+    { placement: { drawingId: 'one', model: titled }, frame, chrome: 74, measured: true },
+    { placement: { drawingId: 'two', model: chart(1, '') }, frame },
+  ] } });
+  const layer = i.renderCharts() as Template;
+  const charts = layer.values.find(Array.isArray) as Template[];
+  assert.equal(bound(charts[0]!, 'height='), '106px');
+  assert.equal(bound(charts[1]!, 'height='), '180px');
+});

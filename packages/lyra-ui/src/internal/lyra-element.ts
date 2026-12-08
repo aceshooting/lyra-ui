@@ -518,7 +518,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         // constructed sheets (cross-document adoption), the same fallback Lit takes.
         const element = owner.createElement('style');
         element.textContent =
-          style instanceof CSSStyleSheet
+          'cssRules' in style
             ? Array.from(style.cssRules, (rule) => rule.cssText).join('\n')
             : style.cssText;
         renderRoot.appendChild(element);

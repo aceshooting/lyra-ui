@@ -1,12 +1,10 @@
 import { css } from 'lit';
-import { activeFill, focusRingShorthand, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { viewerDownloadLinkStyles } from '../viewer-frame.js';
 
 export const styles = css`
   :host {
     display: contents;
     --_lr-document-viewer-max-height: 70vh;
-    --_lr-document-viewer-download-link-hover-bg: ${hoverFill('var(--lr-color-brand)')};
-    --_lr-document-viewer-download-link-active-bg: ${activeFill('var(--lr-color-brand)')};
   }
 
   :host([inline]) {
@@ -41,39 +39,7 @@ export const styles = css`
     block-size: auto;
   }
 
-  [part="download-link"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: var(--lr-size-2rem);
-    padding-inline: var(--lr-space-m);
-    border: var(--lr-border-width-thin) solid var(--lr-color-brand);
-    border-radius: var(--lr-radius);
-    background: var(--lr-color-brand);
-    color: var(--lr-color-on-brand);
-    font: inherit;
-    font-weight: var(--lr-font-weight-semibold);
-    text-decoration: none;
-    ${interactiveTransition}
-  }
-
-  [part="download-link"]:hover {
-    background: var(
-      --lr-document-viewer-download-link-hover-bg,
-      var(--_lr-document-viewer-download-link-hover-bg)
-    );
-  }
-
-  [part="download-link"]:active {
-    background: var(
-      --lr-document-viewer-download-link-active-bg,
-      var(--_lr-document-viewer-download-link-active-bg)
-    );
-  }
-
-  [part="download-link"]:focus-visible {
-    ${focusRingShorthand}
-  }
+  ${viewerDownloadLinkStyles('document-viewer')}
 
   /* Inline, the link sits below the padded body; align it with the body's content edge. */
   :host([inline]) [part="download-link"] {

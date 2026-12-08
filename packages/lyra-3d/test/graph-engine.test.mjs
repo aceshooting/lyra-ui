@@ -6,7 +6,7 @@ import { createGraphTaskKernel } from './graph-synchronous-fixture.mjs';
 import { DEFAULT_ORBIT_CAMERA, projectOrbitPoint } from '../dist/core/orbit.js';
 import { resolveLyra3dStyle } from '../dist/core/style.js';
 
-const data = () => ({ nodeCount: 2, positions: new Float32Array([-10, 0, 0, 10, 0, 0]), source: new Uint32Array([0]), target: new Uint32Array([1]) });
+const data = () => ({ nodeCount: 2, positions: new Float32Array([-10, 0, 0, 10, 0, 0]), pinned: new Uint8Array(2), source: new Uint32Array([0]), target: new Uint32Array([1]) });
 function harness(services = {}) {
   const jobs = [];
   const events = [];
@@ -386,4 +386,129 @@ test('appearance replacement without label objects does not add an undefined sce
     }
     assert.deepEqual(errors, []);
   } finally { engine.dispose(); }
+});
+
+test('graph admission copies once, supports cross-realm arrays, rejects resizable buffers and rolls back ordinary build failures', async () => {
+  const vm = await import('node:vm');
+  let failLabel = false;
+  const { engine, viewport, host, jobs } = harness({
+    labelCanvas() {
+      if (failLabel) throw new Error('ordinary label failure');
+      return { width: 0, height: 0, getContext: () => null };
+    },
+  });
+  const foreignSource = vm.runInNewContext('new Uint32Array([0])');
+  const foreignTarget = vm.runInNewContext('new Uint32Array([1])');
+  const foreignPos = vm.runInNewContext('new Float32Array([-10, 0, 0, 10, 0, 0])');
+  const foreignPins = vm.runInNewContext('new Uint8Array([0, 0])');
+  const foreignSizes = vm.runInNewContext('new Float32Array([6, 8])');
+  const foreignCats = vm.runInNewContext('new Uint16Array([0, 1])');
+  let sizeReads = 0, catReads = 0;
+  engine.setData({
+    nodeCount: 2, source: foreignSource, target: foreignTarget, positions: foreignPos, pinned: foreignPins,
+    get sizes() { sizeReads += 1; return sizeReads === 1 ? foreignSizes : new Float32Array([-1, -1]); },
+    get categories() { catReads += 1; return catReads === 1 ? foreignCats : new Uint16Array([0]); },
+  }, 0);
+  assert.equal(sizeReads, 1); assert.equal(catReads, 1);
+  await engine.mount({}, host);
+  const originalMesh = viewport.world.children[0];
+  const resizable = new ArrayBuffer(32, { maxByteLength: 64 });
+  assert.throws(() => engine.setData({ ...data(), source: new Uint32Array(resizable, 0, 1) }, 1), RangeError);
+  assert.throws(() => engine.setData({ ...data(), positions: new Float32Array(resizable, 0, 6) }, 1), TypeError);
+  assert.throws(() => engine.setData({ ...data(), sizes: new Float32Array(resizable, 0, 2) }, 1), RangeError);
+  assert.throws(() => engine.setData({ ...data(), categories: new Uint16Array(resizable, 0, 2) }, 1), RangeError);
+  assert.throws(() => engine.setPins({ indices: new Uint32Array(resizable, 0, 1), positions: new Float32Array([0, 0, 0]), pinned: new Uint8Array([1]) }), RangeError);
+  failLabel = true;
+  assert.throws(() => engine.setData({ ...data(), positions: new Float32Array([50, 0, 0, 60, 0, 0]), labels: ['A', 'B'] }, 1), /ordinary label failure/);
+  assert.equal(viewport.world.children[0], originalMesh);
+  assert.deepEqual(engine.positionOf(0), { x: -10, y: 0, z: 0 });
+  assert.equal(jobs[0].stopped, false);
+  failLabel = false;
+  engine.setData({ ...data(), positions: new Float32Array([50, 0, 0, 60, 0, 0]), labels: ['A', 'B'] }, 1);
+  assert.deepEqual(engine.positionOf(0), { x: 50, y: 0, z: 0 });
+  engine.dispose();
+});
+
+test('graph reducedMotion skips intermediate layout frames, Shift-pan bypasses drag, world bounds clamp drag, and context loss cancels drag', async () => {
+  const { engine, viewport, host, jobs } = harness();
+  engine.resize(800, 600);
+  engine.setStyle({ reducedMotion: true });
+  engine.setData({ ...data(), positions: new Float32Array([-10, 0, 0, 10, 0, 0]) }, 0);
+  let observerCallback;
+  let disconnected = 0;
+  class FakeObserver {
+    constructor(cb) { observerCallback = cb; }
+    observe() {}
+    disconnect() { disconnected += 1; }
+  }
+  const container = { ownerDocument: { defaultView: { IntersectionObserver: FakeObserver } } };
+  await engine.mount(container, host);
+  assert.equal(viewport.width, 800); assert.equal(viewport.height, 600);
+  // Intermediate frame skipped under reducedMotion; settled frame applied.
+  jobs[0].options.onOutput({ positions: new Float32Array([1, 2, 3, 4, 5, 6]), epoch: 0 }, false);
+  assert.deepEqual(engine.positionOf(0), { x: -10, y: 0, z: 0 });
+  jobs[0].options.onOutput({ positions: new Float32Array([1, 2, 3, 4, 5, 6]), epoch: 0 }, true);
+  assert.deepEqual(engine.positionOf(0), { x: 1, y: 2, z: 3 });
+
+  // Shift+pointerdown passes through to viewport pan without starting a node drag.
+  const pointer = (type, x, y, extra = {}) => {
+    const event = new Event(type, { cancelable: true });
+    Object.assign(event, { pointerId: 1, button: 0, isPrimary: true, clientX: x, clientY: y, shiftKey: false, ctrlKey: false, metaKey: false, ...extra });
+    viewport.canvas.dispatchEvent(event);
+  };
+  const projected = engine.project(0);
+  pointer('pointerdown', projected.x, projected.y, { shiftKey: true });
+  assert.equal(viewport.canvas.hasPointerCapture(1), false);
+
+  // Mid-drag context loss cancels drag, restores original position & pin, and releases capture.
+  pointer('pointerdown', projected.x, projected.y);
+  pointer('pointermove', projected.x + 25, projected.y + 15);
+  assert.notDeepEqual(engine.positionOf(0), { x: 1, y: 2, z: 3 });
+  assert.equal(viewport.canvas.hasPointerCapture(1), true);
+  viewport.canvas.dispatchEvent(new Event('webglcontextlost'));
+  assert.deepEqual(engine.positionOf(0), { x: 1, y: 2, z: 3 });
+  assert.equal(viewport.canvas.hasPointerCapture(1), false);
+  assert.equal(jobs[0].updates.at(-1).update.pinned[0], 0);
+
+  // Dragging past the world limit preserves the last accepted position without throwing.
+  engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([9_999_999, 0, 0]), pinned: new Uint8Array([0]) });
+  viewport.setOrbit({ ...DEFAULT_ORBIT_CAMERA, distance: 5000, target: { x: 9_999_000, y: 0, z: 0 } });
+  const nearEdge = engine.project(0);
+  pointer('pointerdown', nearEdge.x, nearEdge.y);
+  assert.doesNotThrow(() => pointer('pointermove', nearEdge.x + 200, nearEdge.y));
+  assert.equal(engine.positionOf(0).x, 9_999_999);
+  pointer('pointerup', nearEdge.x + 200, nearEdge.y);
+
+  // Off-screen visibility pauses particle invalidation and resumes on re-entry.
+  let invalidations = 0;
+  viewport.invalidate = () => { invalidations += 1; };
+  engine.setData({ ...data(), particlesPerEdge: 2 }, 1);
+  engine.setStyle({ reducedMotion: false });
+  invalidations = 0;
+  observerCallback([{ isIntersecting: false }]);
+  viewport.tick(100);
+  assert.equal(invalidations, 0);
+  observerCallback([]);
+  observerCallback([{ isIntersecting: true }]);
+  assert.ok(invalidations >= 1);
+  engine.dispose();
+  assert.equal(disconnected, 1);
+});
+
+test('graph mount cleans up viewport and observers if setup throws after viewport creation', async () => {
+  const { viewport, host } = harness();
+  let unframed = 0, disconnected = 0;
+  viewport.onFrame = () => () => { unframed += 1; };
+  class ThrowingObserver {
+    observe() { throw new Error('graph observer failed'); }
+    disconnect() { disconnected += 1; }
+  }
+  const container = { ownerDocument: { defaultView: { IntersectionObserver: ThrowingObserver } } };
+  const engine = createGraphEngine({ viewport: () => viewport });
+  engine.setData(data(), 0);
+  await assert.rejects(() => engine.mount(container, host), /graph observer failed/);
+  assert.equal(viewport.disposed, true);
+  assert.equal(unframed, 1);
+  assert.equal(disconnected, 1);
+  engine.dispose();
 });

@@ -10,7 +10,7 @@ import { createCatalogPropertyProof, createSchemaTypeProof } from './catalog-typ
 import { verifyTableAdapter } from './catalog-adapter-proof.mjs';
 import { validateSchema } from '../dist/schema.js';
 import { validateView } from '../dist/runtime.js';
-import { dashboardCatalog, initialCatalog, mapCatalog, mediaCatalog } from '../dist/catalog.js';
+import { dashboardCatalog, initialCatalog, mapCatalog, mcpAppCatalog, mediaCatalog } from '../dist/catalog.js';
 
 const uiRoot = fileURLToPath(new URL('../../lyra-ui/', import.meta.url));
 const manifest = JSON.parse(await readFile(new URL('../../lyra-ui/custom-elements.json', import.meta.url), 'utf8'));
@@ -96,6 +96,8 @@ let enumValues = 0;
 // Overlay roles are proven exactly like built-in roles, each against the catalog that adds it.
 const proofRegions = { geojson: { type: 'FeatureCollection', features: ['north', 'south'].map((code, x) => ({ type: 'Feature', properties: { code }, geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] } })) }, idProperty: 'code' };
 const dashboard = mediaCatalog(mapCatalog(dashboardCatalog(), { mapStyle: { version: 8, sources: {}, layers: [] }, regions: proofRegions }), { origins: ['https://media.example.com'] });
+const mediaAssets = mediaCatalog(initialCatalog, { assets: { hero: { src: '/media/hero.png', kind: 'image', alt: 'Hero diagram', filename: 'hero.png' } } });
+const mcpApps = mcpAppCatalog(initialCatalog, { resources: { calc: { uri: 'ui://calc', title: 'Calculator', html: '<p>Calc</p>' } }, tools: ['calculate'] });
 /** Generated shapes a reviewed adapter rebuilds into the component type; proven by their adapter output below. */
 const adapterProperties = new Set(['map.choropleth']);
 /** Properties typed `unknown` that accept any JSON; the schema checks above already bound depth, keys, items and strings. */
@@ -157,6 +159,26 @@ for (const key of ['valueAxisGutter', 'maxLabels']) adapterInputs.set(`series-ch
   assert.equal(Object.hasOwn(component.prepareProperties({ ...props, valueAxisGutter: 'auto', maxLabels: 'auto' }, { locale: 'en' }), 'config'), false, `${property}: auto keeps the chart's own sizing`);
   return { property, mode: 'adapter-input' };
 });
+// A reviewed media-card asset id resolves through the host adapter to src, kind and filename.
+adapterInputs.set('media-card.asset', component => {
+  assert.ok(['src', 'kind', 'filename'].every(name => component.hostProperties.includes(name)), 'media-card.asset: host properties must declare src, kind and filename');
+  const prepared = component.prepareProperties({ asset: 'hero' }, { locale: 'en' });
+  assert.equal(Object.hasOwn(prepared, 'asset'), false, 'media-card.asset: adapter must consume asset');
+  assert.equal(prepared.src, '/media/hero.png', 'media-card.asset: adapter resolves reviewed src');
+  assert.equal(prepared.kind, 'image', 'media-card.asset: adapter resolves reviewed kind');
+  assert.throws(() => component.prepareProperties({ asset: 'missing' }, { locale: 'en' }), 'media-card.asset: unknown asset fails closed');
+  return { property: 'media-card.asset', mode: 'adapter-input' };
+});
+// An MCP app picks one allowlisted resource id and optional bounded scalar input; the adapter constructs resource/protocol/hostCapabilities.
+for (const key of ['app', 'input']) adapterInputs.set(`mcp-app.${key}`, component => {
+  const property = `mcp-app.${key}`;
+  assert.ok(['resource', 'protocol', 'hostCapabilities'].every(name => component.hostProperties.includes(name)), `${property}: host properties must declare resource, protocol and hostCapabilities`);
+  const prepared = component.prepareProperties({ app: 'calc', label: 'Calc', input: { x: 1 } }, { locale: 'en' });
+  assert.equal(Object.hasOwn(prepared, 'app') || Object.hasOwn(prepared, 'input'), false, `${property}: adapter must consume generated app/input`);
+  assert.equal(prepared.resource.uri, 'ui://calc', `${property}: adapter resolves reviewed resource`);
+  assert.throws(() => component.prepareProperties({ app: 'unknown', label: 'Calc' }, { locale: 'en' }), `${property}: unknown app fails closed`);
+  return { property, mode: 'adapter-input' };
+});
 /** Members a reviewed adapter consumes from a collection and replaces before the component sees it, with the members it always supplies. */
 const adapterMembers = new Map([
   ...['series-chart', 'chart', 'radar-chart', 'bubble-chart', 'horizontal-bar'].map(role => [`${role}.datasets`, { remove: ['variant'], supplies: [] }]),
@@ -184,6 +206,8 @@ function verifyChoroplethAdapter(component) {
 const proven = [
   ...Object.entries(initialCatalog.components).map(([role, component]) => [role, component, initialCatalog]),
   ...Object.entries(dashboard.components).filter(([role]) => !Object.hasOwn(initialCatalog.components, role)).map(([role, component]) => [role, component, dashboard]),
+  ['media-card', mediaAssets.components['media-card'], mediaAssets],
+  ['mcp-app', mcpApps.components['mcp-app'], mcpApps],
 ];
 for (const [role, component, catalog] of proven) {
   for (const field of ['description', 'useWhen', 'documentation']) if (component[field] !== undefined) assert.ok(typeof component[field] === 'string' && component[field].trim().length > 0 && component[field].length <= 2048, `${role}: invalid ${field}`);
@@ -261,6 +285,24 @@ for (const [role, component, catalog] of proven) {
       if (allowed) for (const value of schema.enum) {
         assert.ok(allowed.includes(value), `${role}.${key}: unsupported enum value ${String(value)}`);
         enumValues++;
+      }
+    }
+  }
+  for (const hostKey of component.hostProperties ?? []) {
+    assert.ok(fields.has(hostKey), `${role}: hostProperty ${hostKey} is not a public component property`);
+  }
+  for (const ownedKey of component.hostOwned ?? []) {
+    assert.ok(fields.has(ownedKey) || (ownedKey === 'ariaLabel' && component.properties[ownedKey]?.type === 'string'), `${role}: hostOwned ${ownedKey} is not a public component property`);
+  }
+  for (const [key, binding] of Object.entries(component.bindings ?? {})) {
+    assert.ok(fields.has(binding.property), `${role}: binding ${key} target property ${binding.property} is not a public component property`);
+  }
+  if (component.prepareProperties) {
+    for (const example of component.examples ?? []) {
+      const prepared = component.prepareProperties(example.props ?? {}, { locale: 'en' });
+      for (const outKey of Object.keys(prepared)) {
+        assert.ok(Object.hasOwn(component.properties, outKey) || component.hostProperties?.includes(outKey), `${role}: prepareProperties returned undeclared property ${outKey}`);
+        assert.ok(fields.has(outKey) || (outKey === 'ariaLabel' && component.properties[outKey]?.type === 'string'), `${role}: prepareProperties returned non-public property ${outKey}`);
       }
     }
   }

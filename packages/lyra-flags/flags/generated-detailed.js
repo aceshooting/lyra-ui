@@ -10,7 +10,7 @@
  * scripts/optimize-flags.mjs for how flags/detailed/ is populated.
  * @type {Record<string, () => Promise<string>>}
  */
-export const FLAG_LOADERS_DETAILED = {
+export const FLAG_LOADERS_DETAILED = Object.freeze({
   __proto__: null,
   ad: () => import('./detailed/loaders/ad.js').then((m) => m.default),
   af: () => import('./detailed/loaders/af.js').then((m) => m.default),
@@ -77,4 +77,4 @@ export const FLAG_LOADERS_DETAILED = {
   vi: () => import('./detailed/loaders/vi.js').then((m) => m.default),
   yt: () => import('./detailed/loaders/yt.js').then((m) => m.default),
   zm: () => import('./detailed/loaders/zm.js').then((m) => m.default),
-};
+});

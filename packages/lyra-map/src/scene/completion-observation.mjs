@@ -1,9 +1,10 @@
 import { drawSceneGlyphObservation, readSceneGlyphObservation } from './bridge-glyph.mjs';
 import { createSceneGlEnvelope } from './gl-state.mjs';
 import { readNativeFrameAuthority } from './native-frame-authority.mjs';
+import { isCompletionScopeAdmitted, isFiniteNumber } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene completion observation is unavailable.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
+const finite = isFiniteNumber;
 const positive = value => finite(value) && value > 0;
 const tupleEqual = (left, right) => left?.length === right?.length && Array.from(left).every((value, index) => value === right[index]);
 
@@ -22,12 +23,7 @@ export function mapSceneAnchorPixel(point, allocation) {
 }
 
 function admitScope(facts, glyph) {
-  const { frame, phase } = facts, layers = frame.orderedLayers;
-  if (phase.pass !== 'translucent' || !Array.isArray(layers) || layers.length === 0 ||
-      phase.currentLayer !== layers.length - 1 || layers[phase.currentLayer]?.type !== 'custom' ||
-      layers.slice(0, -1).some(layer => !['background', 'fill-extrusion'].includes(layer.type)) ||
-      frame.terrainEnabled !== false || frame.projection !== 'mercator' || frame.projectionTransition !== 0 ||
-      frame.debug !== false || frame.tailDraws !== false || glyph.markerCount !== 1 || glyph.altitudeReference !== 'sea-level') fail();
+  if (!isCompletionScopeAdmitted(facts, { markerCount: glyph.markerCount, altitudeReference: glyph.altitudeReference })) fail();
 }
 
 /** Runs fixed glyph observations and bounded read-only polling on one owned native context. */

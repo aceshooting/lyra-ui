@@ -12,7 +12,7 @@ test('custom presentation replaces and resets without restarting layout or consu
   const engine = createGraphEngine({ task(options) { const task = { mode: 'main-thread', update() {}, stop() {} }; tasks.push(options); return task; } });
   t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
   assert.equal(typeof engine.setNodeMeshes, 'function');
-  engine.setData(data(), 1); await engine.mount(browser.container, host());
+  engine.setData({ ...data(), pinned: new Uint8Array(2) }, 1); await engine.mount(browser.container, host());
   const before = engine.positionOf(0), taskCount = tasks.length;
   engine.setNodeMeshes([triangleMesh(), null]);
   engine.setAppearance({ nodeLabels: 'none' });
@@ -27,7 +27,7 @@ test('bad custom mesh replacements preserve current data and layout ownership', 
   const engine = createGraphEngine();
   t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
   assert.equal(typeof engine.setNodeMeshes, 'function');
-  engine.setData(data(), 1); await engine.mount(browser.container, host());
+  engine.setData({ ...data(), pinned: new Uint8Array(2) }, 1); await engine.mount(browser.container, host());
   engine.setNodeMeshes([triangleMesh(), null]);
   const before = engine.positionOf(0), invalid = triangleMesh(); invalid.positions[0] = Infinity;
   assert.throws(() => engine.setNodeMeshes([invalid, null]));
@@ -73,7 +73,7 @@ test('a custom data construction failure preserves the old scene, task, camera a
     task(options) { const task = { options, stopped: false, mode: 'main-thread', update() {}, stop() { this.stopped = true; } }; tasks.push(task); return task; },
   });
   t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
-  engine.setData(data(), 1); await engine.mount(browser.container, host());
+  engine.setData({ ...data(), pinned: new Uint8Array(2) }, 1); await engine.mount(browser.container, host());
   const position = engine.positionOf(0), task = tasks[0];
   const replacement = { ...data(), labels: ['Alpha', 'Beta'], positions: new Float32Array([-100, 20, 10, 100, 20, 10]),
     spatialAppearance: { nodeMeshes: [triangleMesh(), null] } };

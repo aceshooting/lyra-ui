@@ -806,3 +806,32 @@ it('hands back an inert channel for a document with nowhere to mount a region', 
   expect(() => sink.announce('Nowhere')).to.not.throw();
   sink.release();
 });
+
+it('cancels pending bursts and resets to the ambient timer host when setTimerHost(undefined) is called', async () => {
+  const flushed: string[] = [];
+  let scheduled = 0;
+  let cleared = 0;
+  const customHost = {
+    setTimeout: () => ++scheduled,
+    clearTimeout: () => { cleared++; },
+  };
+  const announcer = new Announcer({
+    throttleMs: 10,
+    onFlush: (text) => flushed.push(text),
+    timerHost: customHost,
+  });
+  announcer.announce('dropped');
+  expect(announcer.isPending).to.equal(true);
+  expect(scheduled).to.equal(1);
+
+  announcer.setTimerHost(undefined);
+  expect(cleared).to.equal(1);
+  expect(announcer.isPending).to.equal(false);
+  expect(announcer.pendingText).to.equal(undefined);
+
+  // Subsequent announcements use the ambient timer host, not the released custom host.
+  announcer.announce('ambient');
+  expect(scheduled).to.equal(1);
+  await waitUntil(() => flushed.includes('ambient'));
+  expect(flushed).to.deep.equal(['ambient']);
+});

@@ -117,10 +117,17 @@ export class Announcer {
   }
 
   /**
-   * Rebind future timers to `timerHost`. A pending burst is canceled on the previous host and
-   * rescheduled on the new one without losing its latest text.
+   * Rebind future timers to `timerHost`, or pass `undefined` to reset to the ambient host and
+   * cancel any pending burst without rescheduling (releasing a former iframe window). When a
+   * concrete host is supplied, any pending burst is canceled on the previous host and rescheduled
+   * on the new one without losing its latest text.
    */
-  setTimerHost(timerHost: AnnouncerTimerHost): void {
+  setTimerHost(timerHost: AnnouncerTimerHost | undefined): void {
+    if (timerHost === undefined) {
+      this.cancel();
+      this.timerHost = ambientTimerHost;
+      return;
+    }
     if (timerHost === this.timerHost) return;
     if (this.timer !== undefined) {
       this.timerHost.clearTimeout(this.timer);

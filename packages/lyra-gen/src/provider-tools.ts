@@ -1,5 +1,7 @@
+import { pointerSegment } from './json-admission.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema, exportCatalogRootSchema } from './prompts.js';
 import type { LyraGenJsonSchemaOptions, LyraGenPromptOptions } from './prompts.js';
+import { parseJson } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
 
 export interface LyraGenProviderToolOptions {
@@ -121,25 +123,34 @@ const STRAY_CLOSERS = 4;
 /**
  * Opt-in tolerance for a provider tool call whose object-typed argument arrived as a JSON string,
  * sometimes with a stray trailing bracket. A string (or the named string member) is bounded,
- * trimmed, parsed with `JSON.parse` and returned with a `tool-input.stringified` warning, or with
- * `tool-input.trimmed` when up to four trailing `}`/`]` characters had to be dropped to parse it.
+ * trimmed, parsed with `parseJson` (rejecting duplicate or unsafe keys) and returned with a
+ * `tool-input.stringified` warning, or with `tool-input.trimmed` when up to four trailing `}`/`]`
+ * characters had to be dropped to parse it.
  * The parsed value must be an object. Nothing is evaluated, and any other input is returned
  * unchanged without a diagnostic; pass the result to `validateView()` as usual.
  */
 export function parseToolInput(input: unknown, options: LyraGenToolInputOptions = {}): LyraGenResult<JsonValue> {
-  const fail = (code: string, message: string, hint: string): LyraGenResult<JsonValue> => ({ ok: false, diagnostics: [{ code, path: options.member === undefined ? '' : `/${options.member.replaceAll('~', '~0').replaceAll('/', '~1')}`, message, hint, severity: 'error' }] });
+  const path = options.member === undefined ? '' : `/${pointerSegment(options.member)}`;
+  const fail = (code: string, message: string, hint: string): LyraGenResult<JsonValue> => ({ ok: false, diagnostics: [{ code, path, message, hint, severity: 'error' }] });
   const holder = options.member !== undefined && input !== null && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : undefined;
   const raw = holder ? (Object.hasOwn(holder, options.member!) ? holder[options.member!] : undefined) : input;
   if (typeof raw !== 'string') return { ok: true, value: input as JsonValue, diagnostics: [] };
   const maxLength = Number.isFinite(options.maxLength) ? Math.max(0, Math.floor(options.maxLength!)) : 262_144;
   if (raw.length > maxLength) return fail('tool-input.too-large', `The JSON string is longer than ${maxLength} characters.`, `Send a smaller object (limit ${maxLength} characters).`);
+  const parseLimits = maxLength > 262_144 ? { maxBytes: maxLength } : undefined;
   let text = raw.trim();
   for (let dropped = 0; dropped <= STRAY_CLOSERS; dropped++) {
-    let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch { parsed = undefined; }
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const warning = { code: dropped ? 'tool-input.trimmed' : 'tool-input.stringified', path: options.member === undefined ? '' : `/${options.member.replaceAll('~', '~0').replaceAll('/', '~1')}`, message: dropped ? `The argument was a JSON string with ${dropped} stray trailing bracket${dropped === 1 ? '' : 's'}; it was parsed after dropping them.` : 'The argument was a JSON string; it was parsed as an object.', hint: 'Send the object itself, not a JSON string.', severity: 'warning' as const };
-      return { ok: true, value: holder ? { ...holder, [options.member!]: parsed } as JsonValue : parsed as JsonValue, diagnostics: [warning] };
+    const parsed = parseJson(text, parseLimits);
+    if (parsed.ok) {
+      if (parsed.value !== null && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
+        const warning = { code: dropped ? 'tool-input.trimmed' : 'tool-input.stringified', path, message: dropped ? `The argument was a JSON string with ${dropped} stray trailing bracket${dropped === 1 ? '' : 's'}; it was parsed after dropping them.` : 'The argument was a JSON string; it was parsed as an object.', hint: 'Send the object itself, not a JSON string.', severity: 'warning' as const };
+        return { ok: true, value: holder ? { ...holder, [options.member!]: parsed.value } as JsonValue : parsed.value, diagnostics: [warning] };
+      }
+      break;
+    }
+    const code = parsed.diagnostics[0]?.code;
+    if (code !== 'json.syntax') {
+      return fail(code?.startsWith('limit.') ? 'tool-input.too-large' : 'tool-input.invalid', parsed.diagnostics[0]?.message ?? 'The argument is a string that is not a valid JSON object.', options.member === undefined ? 'Send a valid JSON object without duplicate or unsafe keys.' : `Send a valid JSON object for ${options.member}.`);
     }
     if (!/[}\]]$/u.test(text)) break;
     text = text.slice(0, -1).trimEnd();

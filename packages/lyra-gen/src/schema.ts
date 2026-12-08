@@ -1,4 +1,5 @@
 import { AdmissionFailure, DEFAULT_LIMIT_VALUES, HARD_LIMIT_VALUES, admitJson, errorDiagnostic, pointerSegment, resolveLimitValues, safeKey, validateSchemaValue } from './json-admission.js';
+import { utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult, LyraGenSchema } from './types.js';
 
 export const HARD_LIMITS: Readonly<Required<LyraGenLimits>> = HARD_LIMIT_VALUES;
@@ -25,7 +26,7 @@ export function snapshotJson(input: unknown, overrides?: Partial<LyraGenLimits>)
 /** Parse bounded JSON; duplicate property names are rejected instead of silently overwritten. */
 export function parseJson(source: string, overrides?: Partial<LyraGenLimits>): LyraGenResult<JsonValue> {
   const limits = resolveLimits(overrides);
-  if (typeof source !== 'string' || source.length > limits.maxBytes || new TextEncoder().encode(source).byteLength > limits.maxBytes) {
+  if (typeof source !== 'string' || source.length > limits.maxBytes || utf8Bytes(source) > limits.maxBytes) {
     return { ok: false, diagnostics: [errorDiagnostic('limit.bytes', '', 'JSON source exceeds the byte limit.')] };
   }
   // Preflight nesting before JSON.parse, and retain each object's decoded member names.

@@ -10,7 +10,7 @@
  * generate-index.mjs.
  * @type {Record<string, string>}
  */
-export const FLAG_URLS = {
+export const FLAG_URLS = Object.freeze({
   __proto__: null,
   ad: new URL('./ad.svg', import.meta.url).href,
   ae: new URL('./ae.svg', import.meta.url).href,
@@ -261,4 +261,4 @@ export const FLAG_URLS = {
   za: new URL('./za.svg', import.meta.url).href,
   zm: new URL('./zm.svg', import.meta.url).href,
   zw: new URL('./zw.svg', import.meta.url).href,
-};
+});

@@ -118,21 +118,37 @@ export function reportCopyOutcome(
   if (current()) host.emit('lr-copy-error', outcome);
 }
 
+export interface KeyedCopyFeedbackOptions {
+  /** Duration in milliseconds before feedback clears (defaults to `COPY_FEEDBACK_MS`). */
+  readonly durationMs?: number;
+  /** Skip clearing in `hostDisconnected()` so a host using deferred teardown can preserve feedback across same-task DOM moves. */
+  readonly deferDisconnect?: boolean;
+}
+
 /** Per-key copy feedback (one control per row/node); showing a key replaces any earlier one. */
 export class KeyedCopyFeedback implements ReactiveController {
   /** The key currently showing feedback, and whether its copy succeeded. */
   state: { readonly key: string; readonly ok: boolean } | null = null;
   private timer?: { owner: Window; handle: number };
+  private readonly durationMs: number;
+  private readonly deferDisconnect: boolean;
 
   constructor(
     private readonly host: HTMLElement & Partial<ReactiveControllerHost>,
-    private readonly durationMs: number = COPY_FEEDBACK_MS,
+    durationOrOptions: number | KeyedCopyFeedbackOptions = COPY_FEEDBACK_MS,
   ) {
+    if (typeof durationOrOptions === 'number') {
+      this.durationMs = durationOrOptions;
+      this.deferDisconnect = false;
+    } else {
+      this.durationMs = durationOrOptions.durationMs ?? COPY_FEEDBACK_MS;
+      this.deferDisconnect = durationOrOptions.deferDisconnect ?? false;
+    }
     host.addController?.(this);
   }
 
   hostDisconnected(): void {
-    this.clear();
+    if (!this.deferDisconnect) this.clear();
   }
 
   /** The feedback for `key`, or null when another key (or none) is showing. */

@@ -67,4 +67,25 @@ describe('native modal discovery fallbacks', () => {
       }
     });
   }
+
+  it('detaches temporary focus invalidation listeners once the microtask probe cache clears', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    let attached = 0;
+    const origAdd = doc.addEventListener.bind(doc);
+    const origRemove = doc.removeEventListener.bind(doc);
+    doc.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (type === 'focusin' || type === 'focusout') attached++;
+      return origAdd(type, listener, options);
+    }) as typeof doc.addEventListener;
+    doc.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
+      if (type === 'focusin' || type === 'focusout') attached--;
+      return origRemove(type, listener, options);
+    }) as typeof doc.removeEventListener;
+
+    expect(getActiveNativeModal(doc)).to.equal(null);
+    expect(attached).to.equal(2);
+    await Promise.resolve();
+    expect(attached).to.equal(0);
+  });
 });

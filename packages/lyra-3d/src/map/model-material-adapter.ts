@@ -1,4 +1,5 @@
 import { ShaderLib } from 'three';
+import { arrayBufferByteLength, inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 import type { ModelGeometryDescriptor, ModelMaterialDescriptor, ModelTextureDescriptor } from '../model/model-prepared-types.js';
 
 interface MaterialChannelProfile {
@@ -55,20 +56,13 @@ function list(value: unknown, maximum: number): unknown[] {
   const length = integer(own(value, 'length'), maximum);
   return Array.from({ length }, (_, index) => own(value, String(index)));
 }
-const constructors = { Float32Array, Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Uint32Array };
-function numeric(value: unknown): { readonly tag: keyof typeof constructors; readonly values: ArrayLike<number> } {
-  const prototype = Object.getPrototypeOf(Float32Array.prototype) as object;
-  const get = (key: PropertyKey) => Object.getOwnPropertyDescriptor(prototype, key)?.get?.call(value) as unknown;
-  try {
-    const tag = get(Symbol.toStringTag);
-    if (typeof tag !== 'string' || !Object.hasOwn(constructors, tag)) return fail();
-    const backing = get('buffer');
-    integer(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get?.call(backing), 268435456);
-    if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(backing)) return fail();
-    const length = integer(get('length'), 67108864), offset = integer(get('byteOffset'), 268435456);
-    const kind = tag as keyof typeof constructors;
-    return { tag: kind, values: new constructors[kind](backing as ArrayBuffer, offset, length) };
-  } catch { return fail(); }
+const allowedNumeric = ['Float32Array', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Uint32Array'] as const;
+function numeric(value: unknown): { readonly tag: typeof allowedNumeric[number]; readonly values: ArrayLike<number> } {
+  const checked = inspectTypedArray(value, allowedNumeric);
+  if (!checked) return fail();
+  integer(arrayBufferByteLength(checked.buffer), 268435456);
+  integer(checked.length, 67108864); integer(checked.byteOffset, 268435456);
+  return { tag: checked.tag, values: viewTypedArray(checked) };
 }
 function attribute(value: unknown, components: readonly number[]): Attribute {
   fields(value, ['array', 'itemSize', 'normalized', 'count', 'stride', 'offset', 'colorConversion']);

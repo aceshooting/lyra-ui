@@ -1,0 +1,49 @@
+// Publishable package contract for @aceshooting/lyra-cdn.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
+import { CDN_STYLESHEETS } from './build.mjs';
+
+const defaultRepoRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)), '../..');
+
+export function checkCdnPackage(repoRoot = defaultRepoRoot) {
+  const read = (file) => readFileSync(path.join(repoRoot, file), 'utf8');
+  const manifest = JSON.parse(read('packages/lyra-cdn/package.json'));
+  const ui = JSON.parse(read('packages/lyra-ui/package.json'));
+  const root = JSON.parse(read('package.json'));
+
+  assert.equal(manifest.name, '@aceshooting/lyra-cdn');
+  assert.equal(manifest.type, 'module');
+  assert.equal(manifest.license, 'MIT');
+  assert.equal(manifest.private, undefined, 'The CDN package must be publishable');
+  assert.equal(manifest.engines?.node, '>=22');
+  assert.equal(manifest.packageManager, root.packageManager);
+  assert.deepEqual(manifest.publishConfig, { access: 'public' });
+  assert.equal(manifest.repository?.directory, 'packages/lyra-cdn');
+  assert.equal(manifest.sideEffects, true);
+  assert.equal(manifest.jsdelivr, './dist/lyra-ui.loader.js');
+  assert.equal(manifest.unpkg, './dist/lyra-ui.loader.js');
+  assert.deepEqual(manifest.files, ['dist', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
+  assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');
+  assert.equal(manifest.dependencies, undefined, 'The CDN build bundles its runtime dependencies into dist');
+  assert.equal(manifest.devDependencies?.esbuild, undefined, 'Reuses workspace esbuild without declaring a separate copy');
+  const expectedExports = [
+    './lyra-ui.loader.js',
+    './lyra-gen.js',
+    './lyra-docs.js',
+    './phone-numbers.js',
+    ...CDN_STYLESHEETS.map(([, to]) => `./${to}`),
+    './docx-editor.css',
+    './package.json',
+  ];
+  assert.deepEqual(Object.keys(manifest.exports ?? {}).sort(), [...expectedExports].sort());
+  assert.equal(manifest.exports['./package.json'], './package.json');
+  assert.ok(read('packages/lyra-cdn/README.md').includes('lyra-ui.loader.js'), 'README documents the loader entry');
+}
+
+if (isMainModule(import.meta.url)) {
+  checkCdnPackage();
+  console.log('lyra-cdn package contract passed.');
+}

@@ -1,4 +1,5 @@
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
+import { disposeAll } from '../core/dispose.js';
 import { boundsOfPositions, DEFAULT_ORBIT_CAMERA, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
@@ -153,22 +154,16 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   const clear = () => {
     const previousLabels = labels, previousPoints = points, previousLines = lines;
     labels = undefined; points = undefined; lines = [];
-    let failed = false, failure: unknown;
-    const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-    cleanup(() => { previousLabels?.dispose(); });
-    cleanup(() => { previousPoints?.dispose(); });
-    for (const line of previousLines) cleanup(() => { line.dispose(); });
-    if (failed) throw failure;
+    disposeAll([
+      () => { previousLabels?.dispose(); },
+      () => { previousPoints?.dispose(); },
+      ...previousLines.map((line) => () => { line.dispose(); }),
+    ]);
   };
   const retireInline = (): void => {
     const stopFrame = unframe, previousViewport = viewport;
     unframe = undefined; viewport = undefined; awaitingRestoredDraw = false;
-    let failed = false, failure: unknown;
-    const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-    cleanup(() => { stopFrame?.(); });
-    cleanup(clear);
-    cleanup(() => { previousViewport?.dispose(); });
-    if (failed) throw failure;
+    disposeAll([() => { stopFrame?.(); }, clear, () => { previousViewport?.dispose(); }]);
   };
   const frame = () => {
     if (!viewport || disposed) return;
@@ -255,11 +250,11 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     unframe = undefined; viewport = undefined; points = undefined; lines = []; labels = undefined;
     record.viewport = undefined; record.snapshot = undefined; record.stamp = undefined; record.profile = undefined;
     clearPreparationCell(record.cell);
-    let failed = false, failure: unknown;
-    try { candidate?.move(); } catch (error) { failed = true; failure = error; }
-    try { stopFrame?.(); } catch (error) { if (!failed) { failed = true; failure = error; } }
-    try { handoffViewportXr(previous, snapshot, false); } catch (error) { if (!failed) { failed = true; failure = error; } }
-    if (failed) throw failure;
+    disposeAll([
+      () => { candidate?.move(); },
+      () => { stopFrame?.(); },
+      () => { handoffViewportXr(previous, snapshot, false); },
+    ]);
   };
   const completePreparation = (module: PointsXrModule, candidate?: PreparedPointsXrLabels): Lyra3dXrPresentation => {
     const invalid = validatePreparation(); if (invalid) throw new Lyra3dXrError(invalid);

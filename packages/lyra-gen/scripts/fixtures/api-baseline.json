@@ -763,6 +763,19 @@
         "data-export.d.ts#global"
       ]
     },
+    "./devtools.class.js": {
+      "types": "./dist/devtools.class.d.ts",
+      "default": "./dist/devtools.class.js",
+      "profile": "supported",
+      "exports": {
+        "LYRA_GEN_INSPECTED_ATTRIBUTE": "devtools.class.d.ts#LYRA_GEN_INSPECTED_ATTRIBUTE",
+        "LyraGenDevtoolsElement": "devtools.class.d.ts#LyraGenDevtoolsElement",
+        "LyraGenDevtoolsTab": "devtools.class.d.ts#LyraGenDevtoolsTab"
+      },
+      "globals": [
+        "devtools.class.d.ts#global"
+      ]
+    },
     "./devtools.js": {
       "types": "./dist/devtools.d.ts",
       "default": "./dist/devtools.js",
@@ -2660,7 +2673,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#exportableNodes": {
-      "hash": "d24ef89fa0af6d7090c0328cd7cf7e24d1ff92c6bcee004458c1794202032aac",
+      "hash": "95f1265c2e4a9df8d9e1321842defc4f4a2827e604f871d52e02d17b6c59a625",
       "profile": "supported"
     },
     "data-export.d.ts#exportableRoles": {
@@ -3052,7 +3065,19 @@
       "profile": "supported"
     },
     "json-admission.d.ts#global": {
-      "hash": "7c871b45e83260d8b2192d6def0fe7ef863b5f136c7ecb42731e52c2e62c7e64",
+      "hash": "5e3ff8dfb9c1f97ef67dcad41cf882d5a05066459645b3045f8ce8827c46be64",
+      "profile": "supported"
+    },
+    "json-bytes.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "json-bytes.d.ts#pointerSegment": {
+      "hash": "6d4bc490274f9ecea9dde2c499f64581d958d302d8eff48ce24c4a73bf06ae92",
+      "profile": "supported"
+    },
+    "json-bytes.d.ts#safeKey": {
+      "hash": "0b6302b2453b6b4834f946daeea8e9111538d640a3047f9d3cfe5c7a1a233f7c",
       "profile": "supported"
     },
     "json-stream.d.ts#createJsonViewStream": {
@@ -3796,15 +3821,15 @@
       "profile": "supported"
     },
     "runtime.d.ts#createAction": {
-      "hash": "9955dfd1acefddd6ae4a1df222fa3ae59ba16d94c7cb01c4c12c6a8ab7bcbfae",
+      "hash": "7ea7eb42c13ff1b44a214f6e110aba7a47cacc4eb0a6d1d94150bb01104d3c01",
       "profile": "supported"
     },
     "runtime.d.ts#createSnapshot": {
-      "hash": "d574c59bca79f2e9bbaba732bc7ac20760fe6a9805e6ed663c6316b8204a17ac",
+      "hash": "696ddf1741aecead5ee4da06c0e5b597eb241f17c54250866c102a18c82eab11",
       "profile": "supported"
     },
     "runtime.d.ts#createSurfaceState": {
-      "hash": "54d37cdcfc232af333d4e43bc60c306f70c204bb0496ac28dadb470dc22e3d8d",
+      "hash": "c4be59c81c60661ce7b83b056fa7d1721e818f2fb39e1016508b18fe8238e46d",
       "profile": "supported"
     },
     "runtime.d.ts#diffViews": {

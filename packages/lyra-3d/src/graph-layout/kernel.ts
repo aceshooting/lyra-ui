@@ -16,8 +16,23 @@ export function* createGraphDagKernel(admission: GraphDagAdmission): Generator<G
   const { nodeCount, edgeCount, source: borrowedSource, target: borrowedTarget, direction, nodeGap, layerGap } = admission;
   let operations = 0;
   let phase: GraphDagLayoutPhase = 'snapshot';
-  const charge = (): GraphDagKernelStep => ({ phase, operations: ++operations, nodeCount, edgeCount });
-  const allocation = (): GraphDagKernelStep => ({ phase, operations, nodeCount, edgeCount, allocation: true });
+  const step: { phase: GraphDagLayoutPhase; operations: number; readonly nodeCount: number; readonly edgeCount: number } = {
+    phase, operations, nodeCount, edgeCount,
+  };
+  const allocationStep: { phase: GraphDagLayoutPhase; operations: number; readonly nodeCount: number; readonly edgeCount: number; readonly allocation: true } = {
+    phase, operations, nodeCount, edgeCount, allocation: true,
+  };
+  const charge = (delta = 1): GraphDagKernelStep => {
+    operations += delta;
+    step.phase = phase;
+    step.operations = operations;
+    return step;
+  };
+  const allocation = (): GraphDagKernelStep => {
+    allocationStep.phase = phase;
+    allocationStep.operations = operations;
+    return allocationStep;
+  };
   yield { phase, operations, nodeCount, edgeCount, header: true };
   yield allocation();
   const source = new Uint32Array(edgeCount);
@@ -29,25 +44,16 @@ export function* createGraphDagKernel(admission: GraphDagAdmission): Generator<G
   const degree = new Uint32Array(nodeCount);
   for (let edge = 0; edge < edgeCount; edge++) {
     if (graphDagColumnLength(borrowedSource) !== edgeCount) throw new GraphDagLayoutError('invalid-input');
-    yield charge();
     const from = borrowedSource[edge];
-    yield charge();
     if (from === undefined || from >= nodeCount) throw new GraphDagLayoutError('invalid-input');
-    yield charge();
     source[edge] = from;
-    yield charge();
     if (graphDagColumnLength(borrowedTarget) !== edgeCount) throw new GraphDagLayoutError('invalid-input');
-    yield charge();
     const to = borrowedTarget[edge];
-    yield charge();
     if (to === undefined || to >= nodeCount) throw new GraphDagLayoutError('invalid-input');
-    yield charge();
     target[edge] = to;
-    yield charge();
     degree[from] = degree[from]! + 1;
-    yield charge();
     indegree[to] = indegree[to]! + 1;
-    yield charge();
+    yield charge(2);
   }
   phase = 'adjacency';
   yield allocation();

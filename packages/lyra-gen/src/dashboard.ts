@@ -1,4 +1,5 @@
 import type { JsonObject, JsonValue } from './types.js';
+import { utf8Bytes } from './json-bytes.js';
 import { snapshotJson } from './schema.js';
 import type { LyraDashboardCell } from '@aceshooting/lyra-ui/components/lr-dashboard-grid.js';
 
@@ -46,7 +47,7 @@ export class SharedDashboardState {
     const filters = safeUpdate.filters === undefined ? previous.filters : safeUpdate.filters;
     if (filters === null || typeof filters !== 'object' || Array.isArray(filters) || (safeUpdate.selection !== undefined && !Array.isArray(safeUpdate.selection))) throw new Error('Invalid shared state');
     const selection = [...new Set(safeUpdate.selection ?? previous.selection)];
-    if (!this.validateFilters(scope, filters) || selection.some(id => typeof id !== 'string') || new TextEncoder().encode(JSON.stringify({ filters, selection })).byteLength > this.maxBytes) throw new Error('Invalid shared state');
+    if (!this.validateFilters(scope, filters) || selection.some(id => typeof id !== 'string') || utf8Bytes(JSON.stringify({ filters, selection })) > this.maxBytes) throw new Error('Invalid shared state');
     if (signature(filters) === signature(previous.filters) && signature(selection) === signature(previous.selection)) return false;
     const snapshot: DashboardSharedSnapshot = Object.freeze({ filters, selection: Object.freeze(selection), revision: previous.revision + 1 });
     this.scopes.set(scope, snapshot);

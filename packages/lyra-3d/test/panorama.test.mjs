@@ -206,3 +206,45 @@ test('Float32 pole hotspot endpoints remain admissible', () => {
   engine.setData({ source: source(), hotspotAngles: new Float32Array([0, Math.PI / 2, 0, -Math.PI / 2]) }, 0);
   assert.equal(engine.positionOf(0).y, -10); assert.equal(engine.positionOf(1).y, 10); engine.dispose();
 });
+
+test('panorama admission copies typed arrays once, accepts cross-realm arrays and rejects resizable buffers', async () => {
+  const vm = await import('node:vm');
+  const { engine } = harness();
+  let sourceReads = 0, angleReads = 0, sizeReads = 0, catReads = 0;
+  const foreignAngles = vm.runInNewContext('new Float32Array([0.5, 0])');
+  const foreignSizes = vm.runInNewContext('new Float32Array([12])');
+  const foreignCats = vm.runInNewContext('new Uint16Array([2])');
+  const validSource = source();
+  const getterInput = {
+    get source() { sourceReads += 1; return sourceReads === 1 ? validSource : { kind: 'image', image: null }; },
+    get hotspotAngles() { angleReads += 1; return angleReads === 1 ? foreignAngles : new Float32Array([NaN, NaN]); },
+    get hotspotSizes() { sizeReads += 1; return sizeReads === 1 ? foreignSizes : new Float32Array([-1]); },
+    get hotspotCategories() { catReads += 1; return catReads === 1 ? foreignCats : new Uint16Array([0, 1]); },
+  };
+  engine.setData(getterInput, 0);
+  assert.equal(sourceReads, 1); assert.equal(angleReads, 1); assert.equal(sizeReads, 1); assert.equal(catReads, 1);
+  assert.ok(engine.positionOf(0).x > 4);
+  const resizable = new ArrayBuffer(16, { maxByteLength: 32 });
+  assert.throws(() => engine.setData({ source: source(), hotspotAngles: new Float32Array(resizable, 0, 2) }, 1), RangeError);
+  assert.throws(() => engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 0]), hotspotSizes: new Float32Array(resizable, 0, 1) }, 1), RangeError);
+  assert.throws(() => engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 0]), hotspotCategories: new Uint16Array(resizable, 0, 1) }, 1), RangeError);
+  engine.dispose();
+});
+
+test('panorama mount cleans up viewport and observers if setup throws after viewport creation', async () => {
+  const { viewport, host } = harness();
+  let unframed = 0, disconnected = 0;
+  viewport.onFrame = () => () => { unframed += 1; };
+  class ThrowingObserver {
+    observe() { throw new Error('observer failed'); }
+    disconnect() { disconnected += 1; }
+  }
+  const container = { ownerDocument: { defaultView: { IntersectionObserver: ThrowingObserver } } };
+  const engine = createPanoramaEngine({ viewport: () => viewport, inspectMedia: () => ({ kind: 'image', element: {}, width: 400, height: 200 }), probe() {} });
+  engine.setData({ source: source() }, 0);
+  await assert.rejects(() => engine.mount(container, host), /observer failed/);
+  assert.equal(viewport.disposed, true);
+  assert.equal(unframed, 1);
+  assert.equal(disconnected, 1);
+  engine.dispose();
+});

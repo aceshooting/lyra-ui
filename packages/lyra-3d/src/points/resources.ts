@@ -1,4 +1,5 @@
 import type { InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { disposeAll } from '../core/dispose.js';
 
 type BatchMesh = Mesh<InstancedBufferGeometry, ShaderMaterial>;
 
@@ -35,14 +36,13 @@ export function disposePointBatchResources(resources: PointBatchResources): void
   resources.geometry = undefined; resources.material = undefined; resources.pickMaterial = undefined;
   resources.mesh = undefined; resources.pick = undefined;
   clearDrawHooks(mesh); clearDrawHooks(pick);
-  let failed = false, failure: unknown;
-  const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-  cleanup(() => { mesh?.removeFromParent(); });
-  cleanup(() => { pick?.removeFromParent(); });
-  cleanup(() => { material?.dispose(); });
-  cleanup(() => { pickMaterial?.dispose(); });
-  cleanup(() => { geometry?.dispose(); });
-  if (failed) throw failure;
+  disposeAll([
+    () => { mesh?.removeFromParent(); },
+    () => { pick?.removeFromParent(); },
+    () => { material?.dispose(); },
+    () => { pickMaterial?.dispose(); },
+    () => { geometry?.dispose(); },
+  ]);
 }
 
 /** Shared by ordinary inline batches and later resource-only retirement owners. */
@@ -52,10 +52,9 @@ export function disposeLineBatchResources(resources: LineBatchResources): void {
   const { geometry, material, mesh } = resources;
   resources.geometry = undefined; resources.material = undefined; resources.mesh = undefined;
   clearDrawHooks(mesh);
-  let failed = false, failure: unknown;
-  const cleanup = (run: () => void): void => { try { run(); } catch (error) { if (!failed) { failed = true; failure = error; } } };
-  cleanup(() => { mesh?.removeFromParent(); });
-  cleanup(() => { geometry?.dispose(); });
-  cleanup(() => { material?.dispose(); });
-  if (failed) throw failure;
+  disposeAll([
+    () => { mesh?.removeFromParent(); },
+    () => { geometry?.dispose(); },
+    () => { material?.dispose(); },
+  ]);
 }

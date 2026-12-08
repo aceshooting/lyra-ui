@@ -116,10 +116,12 @@ importing `flag-peer.js` (which always registers the full three-tier resolver) w
 made this commitment.
 
 `./standard` also exports `flagUrls()` and `createFlagUrlResolver()`, so a tier-committed consumer
-can take either bulk path above without reaching back through the package root:
+can take either bulk path above without reaching back through the package root. The narrower
+`@aceshooting/lyra-flags/standard/bulk` entry exposes only those two bulk functions without
+importing the 249 per-code lazy loaders:
 
 ```js
-import { flagUrls, createFlagUrlResolver } from '@aceshooting/lyra-flags/standard';
+import { flagUrls, createFlagUrlResolver } from '@aceshooting/lyra-flags/standard/bulk';
 import { setFlagUrlResolver } from '@aceshooting/lyra-ui/components/lr-flag.js';
 
 const everyStandardUrl = await flagUrls();
@@ -147,7 +149,8 @@ rasters) → `pnpm run generate` (updates the generated loader index).
 
 ## Asset provenance / license
 
-The code in this package (`index.js`, `standard.js`, `compact.js`, `compact-bulk.js`, `detailed.js`,
+The code in this package (`bulk-loader.js`, `index.js`, `standard.js`, `standard-bulk.js`,
+`compact.js`, `compact-bulk.js`, `detailed.js`,
 their `.d.ts` declarations, and the generated `flags/*.js`, `flags/*.d.ts` and `flags/*/loaders/*.js`
 modules) is MIT, © Aceshooting.
 

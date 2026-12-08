@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { activeFill, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { viewerEmptyNoteStyles } from '../viewer-frame.js';
 
 export const styles = css`
   :host {
@@ -163,10 +164,5 @@ export const styles = css`
     margin-block-start: var(--lr-space-xs);
     color: var(--lr-color-text-quiet);
   }
-  .empty-note {
-    margin: 0;
-    padding: var(--lr-space-m);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-md-sm);
-  }
+  ${viewerEmptyNoteStyles}
 `;

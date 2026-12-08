@@ -181,7 +181,11 @@ interface QueryRequestCache {
   readonly reads: readonly (JsonValue | undefined)[];
   readonly request?: QueryRequest;
 }
-const hasEntries = (record: Readonly<Record<string, string>> | undefined): boolean => {
+const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
+const EMPTY_QUERIES: ReadonlySet<string> = new Set();
+const EMPTY_ITEMS: ReadonlyMap<string, JsonValue> = new Map();
+const hasEntries = (record: Readonly<Record<string, unknown>> | undefined): boolean => {
   for (const key in record) if (Object.hasOwn(record, key)) return true;
   return false;
 };
@@ -211,9 +215,20 @@ const readsChangedSource = (node: LyraGenNode, changes: SourceChanges): boolean 
   const reads = (ref: LyraGenValueRef): boolean => ref.source === 'state' ? state : ref.source !== 'item' && live;
   if (node.visible && reads(node.visible)) return true;
   if (node.checks?.some(reads)) return true;
-  for (const key in node.computes) {
-    const arg = node.computes[key]!.arg;
+  for (const computation of Object.values(node.computes ?? {})) {
+    const arg = computation.arg;
     if (Array.isArray(arg) ? (arg as readonly ComputationEntry[]).some(entry => !literalArgument(entry) && reads(entry)) : !literalArgument(arg as ComputationEntry) && reads(arg as LyraGenValueRef)) return true;
+  }
+  return false;
+};
+/** Whether preparing `node` reads repeat-item values directly. */
+const readsItem = (node: LyraGenNode): boolean => {
+  if (hasEntries(node.itemReads)) return true;
+  if (node.visible?.source === 'item') return true;
+  if (node.checks?.some(check => check.source === 'item')) return true;
+  for (const computation of Object.values(node.computes ?? {})) {
+    const arg = computation.arg;
+    if (Array.isArray(arg) ? (arg as readonly ComputationEntry[]).some(entry => !literalArgument(entry) && entry.source === 'item') : !literalArgument(arg as ComputationEntry) && (arg as LyraGenValueRef).source === 'item') return true;
   }
   return false;
 };
@@ -458,7 +473,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private committedSource?: LyraGenView;
   private readonly loads = new Map<LyraGenComponent, LoadState>();
   /** Nodes whose own values could not be prepared in this generation; each renders its own fallback. */
-  private readonly failedNodes = new Set<string>();
+  private readonly failedNodes = new Map<string, LyraGenNode>();
+  private clearFailedNodes(predicate: (node: LyraGenNode) => boolean): void {
+    for (const [id, node] of this.failedNodes) if (predicate(node)) this.failedNodes.delete(id);
+  }
   private readonly confirmations = new Map<string, AbortController>();
   private generation = 0;
   private announcement?: AnnouncementSink;
@@ -570,7 +588,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
           if (!reconciled.ok) { this.rejectView(reconciled.diagnostics); return; }
           this.localState = reconciled.value;
         } else if (!previous || previous.surfaceId !== result.value.surfaceId || changed.has('bindingState') || this.controlled || changed.has('catalog')) {
-          this.localState = createSurfaceState(result.value, stateInput.value);
+          this.localState = createSurfaceState(result.value, stateInput.value, this.resolvedLimits);
         }
         if (previous?.surfaceId !== result.value.surfaceId) this.nodes.clear();
         if (this.snapshotRestore?.snapshot.view === this.viewSource && this.snapshotRestore.catalog === this.catalog) this.localState = this.snapshotRestore.snapshot.state;
@@ -585,11 +603,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
     } else if ((changed.has('bindingState') || changed.has('controlled')) && this.accepted) {
       this.cancelConfirmations();
+      this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
       const supplied = snapshotJson(this.bindingState, this.resolvedLimits);
       if (!supplied.ok) { this.rejectView(supplied.diagnostics); return; }
-      try { this.localState = createSurfaceState(this.accepted, supplied.value); this.invalid = false; this.validateState(); }
+      try { this.localState = createSurfaceState(this.accepted, supplied.value, this.resolvedLimits); this.invalid = false; this.validateState(); }
       catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
     }
+    if (changed.has('liveData')) this.clearFailedNodes(node => readsChangedSource(node, { state: false, live: true, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+    if (changed.has('functions')) this.clearFailedNodes(node => hasEntries(node.computes));
+    if (changed.has('queryProvider')) this.clearFailedNodes(node => node.dataQuery !== undefined || readsItem(node));
     if (changed.has('enabledActions') || changed.has('confirmAction')) this.cancelConfirmations();
     this.syncQueries(changed.has('queryProvider') || changed.has('catalog'));
   }
@@ -603,7 +625,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const values = this.localState?.values ?? {};
       const visit = (node: LyraGenNode): void => {
         const query = node.dataQuery;
-        const definition = query && this.catalog.queries?.[query.name];
+        const definition = query ? own(this.catalog.queries, query.name) : undefined;
         if (query && definition) {
           const reads = Object.values(query.paramReads ?? {}).map(pointer => { const value = readPointer(values, pointer); return value.ok ? value.value : undefined; });
           const cached = this.queryRequests.get(query);
@@ -632,7 +654,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const run: QueryRun = { key: request.key, controller, status: 'pending', ...(previous?.value !== undefined ? { value: previous.value } : {}) };
       this.queryRuns.set(nodeId, run);
       const provider = this.queryProvider!;
-      const definition = this.catalog.queries![request.name]!;
+      const definition = own(this.catalog.queries, request.name)!;
       void Promise.resolve().then(() => provider({ surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params, signal: controller.signal })).then(result => {
         if (controller.signal.aborted || this.queryRuns.get(nodeId) !== run) return;
         const admitted = snapshotJson(result, this.resolvedLimits);
@@ -640,6 +662,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         if (!valid) throw new Error('Invalid query result.');
         run.status = 'ready';
         run.value = admitted.value;
+        this.failedNodes.delete(nodeId);
+        this.clearFailedNodes(readsItem);
         this.requestUpdate();
       }).catch(() => {
         if (controller.signal.aborted || this.queryRuns.get(nodeId) !== run) return;
@@ -790,7 +814,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const ancestorProperty = definition.accessibleName?.properties?.[0];
     if (ancestorRoles?.length && ancestorProperty && !ownAccessibleName(definition, node)) {
       const inherited = inheritedAccessibleName(parent, ancestorRoles);
-      if (inherited !== previous.preparedInputs?.values[ancestorProperty]) return undefined;
+      const ancestorSchema = own(definition.properties, ancestorProperty);
+      const expected = inherited !== undefined && ancestorSchema && validateSchema(inherited, ancestorSchema, this.resolvedLimits).ok ? inherited : undefined;
+      if (expected !== previous.preparedInputs?.values[ancestorProperty]) return undefined;
     }
     // Committing re-applies the kept values, so a control that changed its own property is restored.
     return { record: previous, next: previous, loading, fresh: false, children: [], canAssemble: false };
@@ -983,7 +1009,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (!admitted.ok) { this.rejectView(admitted.diagnostics); return; }
     for (const [pointer, owner] of Object.entries(this.localState.owners)) {
       const value = readPointer(this.localState.values, pointer);
-      const schema = this.catalog.components[owner.type]?.properties[owner.property];
+      const schema = own(own(this.catalog.components, owner.type)?.properties, owner.property);
       if (value.ok && (!schema || !validateSchema(value.value, schema, this.resolvedLimits).ok)) {
         this.rejectView([{ code: 'state.schema', path: pointer, message: 'A bound value violates its component schema.', severity: 'error' }]);
         return;
@@ -1047,7 +1073,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private definitionOf(node: LyraGenNode): LyraGenComponent {
-    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : this.catalog.components[node.type]!;
+    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : own(this.catalog.components, node.type)!;
   }
 
   private prepareNode(node: LyraGenNode, parent?: PreparedNode): PreparedNode {
@@ -1084,27 +1110,27 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const value = readPointer(this.localState?.values ?? {}, pointer);
       if (value.ok) values[propertyName] = value.value;
       else if (!Object.hasOwn(values, propertyName)) {
-        const fallback = snapshotJson(next.defaults.get(propertyName));
+        const fallback = snapshotJson(next.defaults.get(propertyName), this.resolvedLimits);
         if (fallback.ok) values[propertyName] = fallback.value;
       }
     }
     // A read value replaces the generated property only while it exists and satisfies the property schema.
     for (const [propertyName, pointer] of Object.entries(node.reads ?? {})) {
       const value = readPointer(this.localState?.values ?? {}, pointer);
-      const schema = definition.properties[propertyName];
+      const schema = own(definition.properties, propertyName);
       if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) values[propertyName] = value.value;
     }
     const item = this.itemValues.get(node.id);
     if (item !== undefined) for (const [propertyName, pointer] of Object.entries(node.itemReads ?? {})) {
       const value = readPointer(item, pointer);
-      const schema = definition.properties[propertyName];
+      const schema = own(definition.properties, propertyName);
       if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) values[propertyName] = value.value;
     }
     const queryRun = node.dataQuery ? this.queryRuns.get(node.id) : undefined;
     const liveSource: JsonValue = node.dataQuery ? queryRun?.value ?? {} : this.liveData ?? {};
     for (const [propertyName, pointer] of Object.entries(node.liveReads ?? {})) {
       const value = readPointer(liveSource, pointer);
-      const schema = definition.properties[propertyName];
+      const schema = own(definition.properties, propertyName);
       if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) values[propertyName] = value.value;
     }
     const resolve = (ref: LyraGenValueRef): JsonValue | undefined => {
@@ -1121,7 +1147,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const ancestorProperty = definition.accessibleName?.properties?.[0];
     if (ancestorRoles?.length && ancestorProperty && (values[ancestorProperty] === undefined || values[ancestorProperty] === '') && !ownAccessibleName(definition, node)) {
       const inherited = inheritedAccessibleName(parent, ancestorRoles);
-      if (inherited !== undefined) values[ancestorProperty] = inherited;
+      const ancestorSchema = own(definition.properties, ancestorProperty);
+      if (inherited !== undefined && ancestorSchema && validateSchema(inherited, ancestorSchema, this.resolvedLimits).ok) values[ancestorProperty] = inherited;
     }
     if (node.checks?.some(check => !compare(resolve(check), check)) && Object.hasOwn(definition.properties, 'disabled')) values['disabled'] = true;
     for (const [propertyName, computation] of Object.entries(node.computes ?? {})) {
@@ -1130,7 +1157,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const argument: JsonValue | undefined = Array.isArray(arg) ? (arg as readonly ComputationEntry[]).map(entry => literalArgument(entry) ? entry.value : resolve(entry) ?? null) : literalArgument(single) ? single.value : resolve(single);
       if (argument === undefined) continue;
       const result = (this.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: this.effectiveLocale }, this.resolvedLimits);
-      const schema = definition.properties[propertyName];
+      const schema = own(definition.properties, propertyName);
       const shown = result.ok && computation.format && typeof result.value === 'number' ? formatComputed(computation.format, result.value, this.effectiveLocale) : result.ok ? result.value : undefined;
       if (shown !== undefined && schema && validateSchema(shown, schema, this.resolvedLimits).ok) values[propertyName] = shown;
     }
@@ -1141,7 +1168,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const locale = this.effectiveLocale;
     if (next.preparedInputs?.locale !== locale || !jsonEqual(next.preparedInputs.values, values)) {
       for (const [propertyName, value] of Object.entries(values)) {
-        const schema = definition.properties[propertyName];
+        const schema = own(definition.properties, propertyName);
         if (!schema || !validateSchema(value, schema, this.resolvedLimits).ok) {
           return this.failNode(node, 'genViewInvalidState', at => [{ code: 'state.schema', path: `${at}/props/${escapePointerSegment(propertyName)}`, message: this.message('genViewInvalidState'), severity: 'error' }]);
         }
@@ -1172,7 +1199,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * diagnostics carry the node's path in the accepted view.
    */
   private failNode(node: LyraGenNode, key: keyof typeof LYRA_GEN_STRINGS, diagnose: (nodePath: string) => readonly LyraGenDiagnostic[]): PreparedNode {
-    this.failedNodes.add(node.id);
+    this.failedNodes.set(node.id, node);
     const isolate = this.recovery === 'isolate';
     if (!isolate) this.setReadiness('error');
     const diagnostics = diagnose(this.nodePath(node.id));
@@ -1299,8 +1326,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         if (!(record.element as HTMLFormElement).reportValidity()) return;
       }
       for (const [propertyName, binding] of Object.entries(record.definition.bindings ?? {})) {
-        const pointer = record.node.bindings?.[propertyName];
-        const owner = pointer === undefined ? undefined : this.localState?.owners[pointer];
+        const pointer = own(record.node.bindings, propertyName);
+        const owner = pointer === undefined ? undefined : own(this.localState?.owners, pointer);
         if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
         if (pointer === undefined || binding.event !== name || !this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
         let proposed: unknown = target[binding.property];
@@ -1309,12 +1336,16 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
           try { proposed = binding.fromEvent(event, current.ok ? current.value : undefined); } catch { this.report('genViewInvalidState', 'state.schema'); continue; }
           if (proposed === undefined) continue;
         }
-        const schema = record.definition.properties[propertyName];
+        const schema = own(record.definition.properties, propertyName);
         const value = schema ? validateSchema(proposed, schema, this.resolvedLimits) : undefined;
         if (!value?.ok) { this.report('genViewInvalidState', 'state.schema'); this.requestUpdate(); continue; }
         const next = setSurfaceStateWithLimits(this.localState, pointer, value.value, this.localState.revision, this.resolvedLimits);
         if (next.ok) {
-          if (!this.controlled) { this.localState = next.value; this.cancelConfirmations(); }
+          if (!this.controlled) {
+            this.localState = next.value;
+            this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+            this.cancelConfirmations();
+          }
           this.emitState(record.node.id, next.value);
           this.requestUpdate();
         } else {
@@ -1352,7 +1383,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       };
       const root = included(record.node);
       if (!complete) { this.report('genViewActionDenied', 'action.incomplete'); return; }
-      payload = createSurfaceState({ ...view, root }, this.localState?.values).values;
+      payload = createSurfaceState({ ...view, root }, this.localState?.values, this.resolvedLimits).values;
     }
     if (!submit && event && record.definition.eventPayload) {
       try {
@@ -1364,9 +1395,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         }
       } catch { this.report('genViewActionDenied', 'action.payload'); return; }
     }
-    const action = createAction(view, record.node.id, this.catalog, payload);
+    const action = createAction(view, record.node.id, this.catalog, payload, this.resolvedLimits);
     if (!action.ok) { this.emitError(action.diagnostics); return; }
-    if (this.catalog.actions?.[name]?.confirm) {
+    if (own(this.catalog.actions, name)?.confirm) {
       if (!this.confirmAction) { this.report('genViewConfirmationRequired', 'action.confirmation'); return; }
       this.confirmations.get(record.node.id)?.abort();
       const controller = new AbortController();
@@ -1393,13 +1424,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private resetOwned(nodeId: string, include: (pointer: string, ownerId: string) => boolean, always = false): void {
     if (!this.accepted || !this.isConnected || !this.localState) return;
     try {
-      const fresh = createSurfaceState(this.accepted, this.bindingState);
+      const fresh = createSurfaceState(this.accepted, this.bindingState, this.resolvedLimits);
       let next = this.localState;
       const paths = new Set<string>();
       for (const [pointer, owner] of Object.entries(fresh.owners)) {
         if (!include(pointer, owner.nodeId)) continue;
         const value = readPointer(fresh.values, pointer);
-        const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property));
+        const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property), this.resolvedLimits);
         // Without a default there is nothing to restore, so the edited value stays and stays dirty.
         if (!value.ok && !fallback.ok) continue;
         const changed = setSurfaceStateWithLimits(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null, next.revision, this.resolvedLimits);
@@ -1409,7 +1440,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       if (!paths.size && !always) return;
       next = Object.freeze({ ...next, dirty: Object.freeze(next.dirty.filter(pointer => !paths.has(pointer))) });
-      if (!this.controlled) { this.localState = next; this.cancelConfirmations(); }
+      if (!this.controlled) {
+        this.localState = next;
+        this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+        this.cancelConfirmations();
+      }
       this.emitState(nodeId, next);
       this.requestUpdate();
     } catch { this.report('genViewInvalidState', 'state.invalid'); }

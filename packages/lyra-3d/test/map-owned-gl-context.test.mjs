@@ -296,3 +296,26 @@ test('texture parameters require a live owned binding in this entry', () => {
   assert.equal(f.calls.filter(row => row.method === 'texParameteri' || row.method === 'texImage2D').length, 0);
   assert.equal(f.leases.size, 0); f.owner.retire();
 });
+
+test('owned GL context reflects live target resize across entries and accepts cross-realm texture views', async () => {
+  const vm = await import('node:vm');
+  const f = fixture();
+  const foreignPixels = vm.runInNewContext('new Uint8Array([255, 0, 0, 255])');
+  f.owner.run({ ...f.entry, target: { width: 320, height: 180 } }, gl => {
+    assert.equal(gl.drawingBufferWidth, 320);
+    assert.equal(gl.drawingBufferHeight, 180);
+    assert.equal(gl.canvas.width, 320);
+    assert.equal(gl.canvas.height, 180);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, foreignPixels);
+  });
+  f.owner.run({ ...f.entry, target: { width: 800, height: 600 } }, gl => {
+    assert.equal(gl.drawingBufferWidth, 800);
+    assert.equal(gl.drawingBufferHeight, 600);
+    assert.equal(gl.canvas.width, 800);
+    assert.equal(gl.canvas.height, 600);
+    f.owner.sweep();
+  });
+  assert.equal(f.leases.size, 0); f.owner.retire();
+});

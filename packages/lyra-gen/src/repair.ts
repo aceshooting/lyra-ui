@@ -69,21 +69,27 @@ export class LyraGenRepairSession {
     if (!scoped || !Array.isArray(scoped.operations) || scoped.operations.some(operation => !operation || !allowed.has(operation.nodeId) || operation.op !== 'replace')) return failed('repair.scope', 'Repair may replace only its declared failing nodes.');
     const checkedCurrent = validateView(current, catalog, options);
     if (!checkedCurrent.ok && checkedCurrent.diagnostics.some(forbidden)) return failed('repair.forbidden', 'The current boundary has a nonrepairable failure.');
-    let base = current;
-    if (!checkedCurrent.ok) {
-      // A rejected initial boundary has no live identities to preserve. Admit plain data first,
-      // substitute only requested nodes, then validate the complete candidate atomically.
+    let result: LyraGenResult<LyraGenView>;
+    if (checkedCurrent.ok) {
+      result = applyViewPatch(checkedCurrent.value, scoped, catalog, options);
+    } else {
+      // A rejected initial boundary has no live identities to preserve. Admit plain data once,
+      // check the scoped replace envelope, substitute only requested nodes, then validate once.
       const admitted = snapshotJson(current, options.limits);
       if (!admitted.ok) return admitted;
-      base = admitted.value as unknown as LyraGenView;
-      const replace = (node: LyraGenNode): LyraGenNode => {
-        const operation = scoped.operations.find(candidate => candidate.op !== 'insert' && candidate.nodeId === node.id);
-        if (operation?.op === 'replace') return operation.node;
-        return node.children ? { ...node, children: node.children.map(replace) } : node;
-      };
-      base = { ...base, root: replace(base.root) };
+      const base = admitted.value as unknown as LyraGenView;
+      if (scoped.surfaceId !== base.surfaceId || scoped.expectedRevision !== base.revision || base.revision >= Number.MAX_SAFE_INTEGER) return failed('revision.conflict', 'The patch does not address the current surface revision.');
+      if (Object.keys(scoped).some(key => !['surfaceId', 'expectedRevision', 'operations'].includes(key)) || scoped.operations.length === 0 || scoped.operations.length > 128) return failed('patch.invalid', 'Expected between one and 128 scoped operations.');
+      const replacements = new Map<string, LyraGenNode>();
+      for (const operation of scoped.operations) {
+        if (operation.op !== 'replace' || Object.keys(operation).some(key => !['op', 'nodeId', 'node'].includes(key))) return failed('patch.invalid', 'Invalid scoped operation.');
+        if (replacements.has(operation.nodeId) || !findNode(base, operation.nodeId)) return failed('identity.conflict', 'Patch targets must exist and be distinct.');
+        if (!operation.node || typeof operation.node !== 'object' || Array.isArray(operation.node) || operation.node.id !== operation.nodeId) return failed('identity.conflict', 'Replacement must retain its target identity.');
+        replacements.set(operation.nodeId, operation.node);
+      }
+      const replace = (node: LyraGenNode): LyraGenNode => replacements.get(node.id) ?? (node.children ? { ...node, children: node.children.map(replace) } : node);
+      result = validateView({ ...base, revision: base.revision + 1, root: replace(base.root) }, catalog, options);
     }
-    const result = applyViewPatch(base, scoped, catalog, options);
     if (result.ok) this.#complete = true;
     return result;
   }

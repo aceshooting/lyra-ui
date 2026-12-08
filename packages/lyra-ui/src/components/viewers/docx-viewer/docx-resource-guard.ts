@@ -1,6 +1,10 @@
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { DOCX_ZIP_LIMITS, DocxZipAdmissionError, inspectDocxZip } from '../../../internal/docx-zip-admission.js';
-import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../document-viewer/ooxml-part-guard.js';
+import {
+  assertOoxmlPartsWithinLimits,
+  OFFICE_RELATIONSHIP,
+  type VerifiedZipEntry,
+} from '../document-viewer/ooxml-part-guard.js';
 
 const DEFAULT_MAX_DOCX_ENTRIES = DOCX_ZIP_LIMITS.entries;
 const DEFAULT_MAX_DOCX_UNCOMPRESSED_BYTES = DOCX_ZIP_LIMITS.expanded;
@@ -118,9 +122,18 @@ export async function assertDocxArchiveWithinLimits(
   maxUncompressedBytes: number = DEFAULT_MAX_DOCX_UNCOMPRESSED_BYTES,
   options: DocxResourceGuardOptions = {},
 ): Promise<void> {
+  let verifiedEntries: VerifiedZipEntry[] | undefined;
   if (options.strictAdmission) {
     try {
-      inspectDocxZip(new Uint8Array(source), options.signal);
+      verifiedEntries = inspectDocxZip(new Uint8Array(source), options.signal).map((entry) => ({
+        name: entry.name,
+        compressedBytes: entry.packed,
+        uncompressedBytes: entry.size,
+        compression: entry.method,
+        crc: entry.crc,
+        localOffset: entry.offset,
+        dataOffset: entry.start,
+      }));
     } catch (error) {
       if (error instanceof DocxZipAdmissionError && error.code === 'aborted') {
         throw new DOMException('The operation was aborted.', 'AbortError');
@@ -135,6 +148,7 @@ export async function assertDocxArchiveWithinLimits(
       maxUncompressedBytes,
       maxEntryBytes: options.strictAdmission ? DOCX_ZIP_LIMITS.entry : undefined,
       verifyCrc: options.strictAdmission,
+      verifiedEntries,
       signal: options.signal,
     },
     partName: DOCX_XML_PART_NAME,

@@ -1,3 +1,5 @@
+import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
+
 export type GlHandleKind = 'buffer' | 'texture' | 'sampler' | 'shader' | 'program' | 'vao' | 'framebuffer' | 'renderbuffer' | 'query' | 'sync' | 'transform-feedback';
 export interface ThreePaintTarget {
   readonly draw: WebGLFramebuffer | null; readonly read: WebGLFramebuffer | null;
@@ -71,7 +73,7 @@ export function createOwnedGlEpoch(input: {
   let scissorTest = false, depthFunction: number | undefined;
   const uniformLocations = new Map<object, UniformLocation>();
   const callback = <T>(work: () => T): T => { callbackDepth++; try { return work(); } finally { callbackDepth--; } };
-  const width = input.canvas.width, height = input.canvas.height;
+  let width = input.canvas.width, height = input.canvas.height;
   const isLive = () => phase === 'live';
   const check = () => {
     const entry = active;
@@ -167,18 +169,10 @@ export function createOwnedGlEpoch(input: {
     if (entry.target.outputPolicy !== 'default-srgb' || entry.target.draw !== null) return refuse();
     return entry;
   };
-  const typed = (value: unknown, tags: readonly string[]) => {
-    const prototype = Object.getPrototypeOf(Float32Array.prototype) as object;
-    const get = (key: PropertyKey): unknown => Object.getOwnPropertyDescriptor(prototype, key)?.get?.call(value);
-    try {
-      const tag = get(Symbol.toStringTag);
-      if (typeof tag !== 'string' || !tags.includes(tag)) return refuse();
-      const buffer = get('buffer');
-      integer(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get?.call(buffer));
-      if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(buffer)) return refuse();
-      const bytes = integer(get('byteLength')), length = integer(get('length'));
-      return { bytes, length, values: value as Float32Array | Uint32Array | Int32Array };
-    } catch { return refuse(); }
+  const typed = (value: unknown, tags: readonly ('Float32Array' | 'Uint32Array' | 'Int32Array')[]) => {
+    const checked = inspectTypedArray(value, tags);
+    if (!checked) return refuse();
+    return { bytes: checked.byteLength, length: checked.length, values: viewTypedArray(checked) };
   };
   const attributeSlot = (value: unknown) => {
     maxAttributes ??= integer(call('getParameter', [raw['MAX_VERTEX_ATTRIBS']]), 65536);
@@ -524,7 +518,8 @@ export function createOwnedGlEpoch(input: {
       if (!(cube || enumIs(target, method === 'texImage2D' ? ['TEXTURE_2D'] : ['TEXTURE_2D_ARRAY', 'TEXTURE_3D']))) return refuse();
       const record = bindings.get(target); if (!record || record.status !== 'live') return refuse();
       const offset = method === 'texImage3D' ? 1 : 0;
-      if (args.length !== 9 + offset || args[1] !== 0 || !enumIs(args[2], ['RGBA']) || args[3] !== 1 || args[4] !== 1 || (offset && args[5] !== 1) || args[5 + offset] !== 0 || !enumIs(args[6 + offset], ['RGBA']) || !enumIs(args[7 + offset], ['UNSIGNED_BYTE']) || !(args[8 + offset] instanceof Uint8Array) || (args[8 + offset] as Uint8Array).byteLength !== 4) return refuse();
+      const pixels = inspectTypedArray(args[8 + offset], ['Uint8Array']);
+      if (args.length !== 9 + offset || args[1] !== 0 || !enumIs(args[2], ['RGBA']) || args[3] !== 1 || args[4] !== 1 || (offset && args[5] !== 1) || args[5 + offset] !== 0 || !enumIs(args[6 + offset], ['RGBA']) || !enumIs(args[7 + offset], ['UNSIGNED_BYTE']) || !pixels || pixels.byteLength !== 4) return refuse();
       const bit = cube ? 1 << face : 1; if (record.faces & bit) return refuse();
       if (!record.storage) {
         const reservation = reserve(() => input.budget.reservePayload({ kind: 'texture', key: `fallback-${input.epoch}-${serial++}`, pool: 'gpu-texture', width: 1, height: 1, layers: 1, faces: cube ? 6 : 1, bytesPerPixel: 4, mipLevels: 1 }));
@@ -609,7 +604,7 @@ export function createOwnedGlEpoch(input: {
         if (!hostCurrent || !isLive()) return refuse();
         const current = callback(() => entry.isCurrent());
         if (!current || !isLive()) return refuse();
-        active = entry; bindings.clear(); drawBinding = entry.target.draw; readBinding = entry.target.read;
+        active = entry; width = entry.target.width; height = entry.target.height; bindings.clear(); drawBinding = entry.target.draw; readBinding = entry.target.read;
         if (modelDraw) {
           arrayBuffer = null; vertexArray = null; currentProgram = null;
           viewport = [...entry.target.viewport]; scissor = [...entry.target.scissor]; depthRange = [...entry.target.depthRange];

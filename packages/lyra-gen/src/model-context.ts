@@ -1,5 +1,5 @@
 import { isSensitiveNode } from './field-hints.js';
-import { failure } from './json-bytes.js';
+import { failure, utf8Bytes } from './json-bytes.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
@@ -108,7 +108,7 @@ const sortKeys = (value: JsonValue): JsonValue => {
   }
   return value;
 };
-const byteLength = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+const byteLength = (value: unknown): number => utf8Bytes(JSON.stringify(value));
 
 function sensitiveNode(node: LyraGenNode, catalog: LyraGenCatalog | undefined): boolean {
   return isSensitiveNode(node, catalog && Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined);

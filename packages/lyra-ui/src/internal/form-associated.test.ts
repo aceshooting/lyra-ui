@@ -1698,4 +1698,16 @@ describe('CheckedFormAssociated', () => {
     fresh.defaultChecked = true;
     expect(fresh.checked, 'an untouched control follows its default').to.equal(true);
   });
+
+  it('does not mark a disabled or readonly control interacted when reportValidity() runs', async () => {
+    const ctl = (await fixture(html`<lr-demo-ctl required disabled></lr-demo-ctl>`)) as unknown as Ctl & {
+      disabled: boolean;
+    };
+    const host = ctl as unknown as HTMLElement;
+    expect(ctl.reportValidity()).to.equal(true);
+    ctl.disabled = false;
+    expect(host.matches(':state(user-invalid)')).to.equal(false);
+    expect(ctl.reportValidity()).to.equal(false);
+    expect(host.matches(':state(user-invalid)')).to.equal(true);
+  });
 });

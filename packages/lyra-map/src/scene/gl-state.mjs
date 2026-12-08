@@ -1,3 +1,5 @@
+import { isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
+
 const fail = () => { throw new TypeError('Scene GL operation unavailable.'); };
 // The typed-array brand survives realms (a context from another frame returns its own arrays).
 const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
@@ -17,6 +19,56 @@ const scalars = ['CURRENT_PROGRAM', 'VERTEX_ARRAY_BINDING', 'ARRAY_BUFFER_BINDIN
   'LINE_WIDTH', 'VIEWPORT', 'SCISSOR_BOX'];
 const tupleLengths = { COLOR_WRITEMASK: 4, COLOR_CLEAR_VALUE: 4, DEPTH_RANGE: 2,
   BLEND_COLOR: 4, VIEWPORT: 4, SCISSOR_BOX: 4 };
+const bindingValidators = [['CURRENT_PROGRAM', 'isProgram'], ['VERTEX_ARRAY_BINDING', 'isVertexArray'], ['ARRAY_BUFFER_BINDING', 'isBuffer']];
+const activeQueryTargets = ['ANY_SAMPLES_PASSED', 'ANY_SAMPLES_PASSED_CONSERVATIVE', 'TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN'];
+
+function createContextGuard(gl, checkAfter = false) {
+  let lost = false;
+  const liveContext = () => {
+    if (lost) return false;
+    if (gl.isContextLost()) { lost = true; return false; }
+    return true;
+  };
+  const invoke = (name, ...args) => {
+    if (!liveContext()) fail();
+    const result = gl[name](...args);
+    if (checkAfter && !liveContext()) fail();
+    return result;
+  };
+  return { get lost() { return lost; }, liveContext, invoke };
+}
+
+function assertPreflightClear(gl, invoke) {
+  for (const name of activeQueryTargets) {
+    if (invoke('getQuery', gl[name], gl.CURRENT_QUERY) !== null) fail();
+  }
+  const timer = invoke('getExtension', 'EXT_disjoint_timer_query_webgl2');
+  if (timer && invoke('getQuery', timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY) !== null) fail();
+  // ACTIVE remains true while feedback is paused; never end or resume another owner's operation.
+  if (invoke('getParameter', gl.TRANSFORM_FEEDBACK_ACTIVE)) fail();
+}
+
+function captureScalarState(gl, invoke, freezeTuples = false) {
+  const state = Object.create(null);
+  for (const name of scalars) {
+    const value = invoke('getParameter', gl[name]), length = tupleLengths[name];
+    state[name] = length ? (freezeTuples ? Object.freeze(Array.from({ length }, (_, index) => value[index])) : Array.from({ length }, (_, index) => value[index])) : value;
+  }
+  return state;
+}
+
+function assertBoundObjectsValid(state, invoke) {
+  for (const [name, validator] of bindingValidators) {
+    if (state[name] !== null && !invoke(validator, state[name])) fail();
+  }
+}
+
+function rejectThenable(result) {
+  if (result !== null && (typeof result === 'object' || typeof result === 'function') && typeof result.then === 'function') {
+    void Promise.resolve(result).catch(() => undefined);
+    fail();
+  }
+}
 
 function rasterOperations(gl, state) {
   const operations = capabilities.map((name, index) => [state.enabled[index] ? 'enable' : 'disable', gl[name]]);
@@ -49,18 +101,9 @@ export function createSceneGlEnvelope(gl, options) {
       typeof gl?.isContextLost !== 'function' || typeof gl.bindVertexArray !== 'function' ||
       typeof gl.getQuery !== 'function') fail();
   const isCurrent = options.isCurrent;
-  let disposed = false, running = false, lost = false;
-  function liveContext() {
-    if (lost) return false;
-    if (gl.isContextLost()) { lost = true; return false; }
-    return true;
-  }
-  function invoke(name, ...args) {
-    if (!liveContext()) fail();
-    const result = gl[name](...args);
-    if (!liveContext()) fail();
-    return result;
-  }
+  const guard = createContextGuard(gl, true);
+  const { liveContext, invoke } = guard;
+  let disposed = false, running = false;
   function current() {
     if (disposed || !liveContext()) return false;
     const result = isCurrent();
@@ -68,26 +111,13 @@ export function createSceneGlEnvelope(gl, options) {
   }
   function baseline() {
     if (!current()) fail();
-    for (const name of ['ANY_SAMPLES_PASSED', 'ANY_SAMPLES_PASSED_CONSERVATIVE', 'TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN']) {
-      if (invoke('getQuery', gl[name], gl.CURRENT_QUERY) !== null) fail();
-    }
-    const timer = invoke('getExtension', 'EXT_disjoint_timer_query_webgl2');
-    if (timer && invoke('getQuery', timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY) !== null) fail();
-    // ACTIVE remains true while feedback is paused; never end or resume another owner's operation.
-    if (invoke('getParameter', gl.TRANSFORM_FEEDBACK_ACTIVE)) fail();
+    assertPreflightClear(gl, invoke);
     if (!current()) fail();
   }
   function capture() {
-    const state = Object.create(null);
-    for (const name of scalars) {
-      const value = invoke('getParameter', gl[name]), length = tupleLengths[name];
-      state[name] = length ? Array.from({ length }, (_, index) => value[index]) : value;
-    }
+    const state = captureScalarState(gl, invoke);
     state.enabled = capabilities.map(name => invoke('isEnabled', gl[name]));
-    for (const [name, validator] of [['CURRENT_PROGRAM', 'isProgram'],
-      ['VERTEX_ARRAY_BINDING', 'isVertexArray'], ['ARRAY_BUFFER_BINDING', 'isBuffer']]) {
-      if (state[name] !== null && !invoke(validator, state[name])) fail();
-    }
+    assertBoundObjectsValid(state, invoke);
     return state;
   }
   function restore(state) {
@@ -107,17 +137,14 @@ export function createSceneGlEnvelope(gl, options) {
   }
   return Object.freeze({
     run(work) {
-      if (running || disposed || lost || typeof work !== 'function') fail();
+      if (running || disposed || guard.lost || typeof work !== 'function') fail();
       running = true;
       let state, result, failed = false;
       try {
         baseline(); state = capture();
         if (!current()) fail();
         result = work();
-        if (result !== null && (typeof result === 'object' || typeof result === 'function') && typeof result.then === 'function') {
-          void Promise.resolve(result).catch(() => undefined);
-          fail();
-        }
+        rejectThenable(result);
         if (!current()) fail();
       } catch { failed = true; }
       finally {
@@ -141,16 +168,11 @@ const textureParameters = ['TEXTURE_BINDING_2D', 'TEXTURE_BINDING_CUBE_MAP', 'TE
 const pixelParameters = ['PACK_ALIGNMENT', 'PACK_ROW_LENGTH', 'PACK_SKIP_PIXELS', 'PACK_SKIP_ROWS',
   'UNPACK_ALIGNMENT', 'UNPACK_ROW_LENGTH', 'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS',
   'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES', 'UNPACK_FLIP_Y_WEBGL', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL', 'UNPACK_COLORSPACE_CONVERSION_WEBGL'];
-const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
-function ownField(value, key) {
-  if (!value || typeof value !== 'object') fail();
-  const property = Object.getOwnPropertyDescriptor(value, key);
-  if (!property || !Object.hasOwn(property, 'value')) fail();
-  return property.value;
-}
+const positiveInteger = isPositiveInteger;
+const ownField = (value, key) => ownDataField(value, key, fail);
 function copyTuple(value, length) {
   const result = Array.from({ length }, (_, index) => value[index]);
-  if (!result.every(number => typeof number === 'number' && Number.isFinite(number))) fail();
+  if (!result.every(isFiniteNumber)) fail();
   return Object.freeze(result);
 }
 
@@ -162,17 +184,10 @@ function createCompleteEnvelope(gl, options) {
   if (!positiveInteger(epoch) || typeof isCurrent !== 'function' || !terrain && typeof targetMetadata !== 'function' ||
       typeof gl?.isContextLost !== 'function' || typeof gl.getIndexedParameter !== 'function' ||
       typeof gl.bindVertexArray !== 'function' || typeof gl.getQuery !== 'function') fail();
-  let disposed = false, lost = false, active, limits;
-  function liveContext() {
-    if (lost) return false;
-    if (gl.isContextLost()) { lost = true; return false; }
-    return true;
-  }
-  function invoke(name, ...args) {
-    if (!liveContext()) fail();
-    return gl[name](...args);
-  }
-  const local = token => !disposed && !lost && active === token;
+  const guard = createContextGuard(gl, false);
+  const { liveContext, invoke } = guard;
+  let disposed = false, active, limits;
+  const local = token => !disposed && !guard.lost && active === token;
   function current(token) {
     if (!local(token)) return false;
     const admitted = isCurrent();
@@ -182,12 +197,7 @@ function createCompleteEnvelope(gl, options) {
   function preflight(token) {
     if (!liveContext()) fail();
     check(token);
-    for (const name of ['ANY_SAMPLES_PASSED', 'ANY_SAMPLES_PASSED_CONSERVATIVE', 'TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN']) {
-      if (invoke('getQuery', gl[name], gl.CURRENT_QUERY) !== null) fail();
-    }
-    const timer = invoke('getExtension', 'EXT_disjoint_timer_query_webgl2');
-    if (timer && invoke('getQuery', timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY) !== null) fail();
-    if (invoke('getParameter', gl.TRANSFORM_FEEDBACK_ACTIVE)) fail();
+    assertPreflightClear(gl, invoke);
     check(token);
   }
   function readLimits() {
@@ -209,15 +219,8 @@ function createCompleteEnvelope(gl, options) {
     return Object.freeze({ present: true, value });
   }
   function capture() {
-    const counts = readLimits(), state = Object.create(null);
-    for (const name of scalars) {
-      const value = invoke('getParameter', gl[name]), length = tupleLengths[name];
-      // Color masks contain booleans; numeric vector state is copied separately below.
-      state[name] = length ? Object.freeze(Array.from({ length }, (_, index) => value[index])) : value;
-    }
-    for (const [name, validator] of [['CURRENT_PROGRAM', 'isProgram'], ['VERTEX_ARRAY_BINDING', 'isVertexArray'], ['ARRAY_BUFFER_BINDING', 'isBuffer']]) {
-      if (state[name] !== null && !invoke(validator, state[name])) fail();
-    }
+    const counts = readLimits(), state = captureScalarState(gl, invoke, true);
+    assertBoundObjectsValid(state, invoke);
     if (terrain) {
       const readElementBuffer = () => {
         const buffer = invoke('getParameter', gl.ELEMENT_ARRAY_BUFFER_BINDING);
@@ -366,7 +369,7 @@ function createCompleteEnvelope(gl, options) {
   return Object.freeze({
     run(operation, work) {
       if (terrain) { work = operation; operation = 'terrain'; }
-      if (disposed || lost || active || !(terrain ? operation === 'terrain' : ['construct', 'frame', 'dispose'].includes(operation)) || typeof work !== 'function') fail();
+      if (disposed || guard.lost || active || !(terrain ? operation === 'terrain' : ['construct', 'frame', 'dispose'].includes(operation)) || typeof work !== 'function') fail();
       const token = {}; active = token;
       let state, result, failed = false;
       try {
@@ -378,9 +381,7 @@ function createCompleteEnvelope(gl, options) {
           try { return current(token); } catch { return false; }
         } });
         result = terrain ? work() : work(entry);
-        if (result !== null && (typeof result === 'object' || typeof result === 'function') && typeof result.then === 'function') {
-          void Promise.resolve(result).catch(() => undefined); fail();
-        }
+        rejectThenable(result);
         check(token);
       } catch { failed = true; }
       finally {

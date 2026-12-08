@@ -115,10 +115,10 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   /** Visible heading and accessible name. Omission uses the localized default. */
   @property() label?: string;
 
-  private get normalizedFiles(): ChangeReviewFile[] {
+  private get normalizedFiles(): readonly ChangeReviewFile[] {
     return firstByIdentityMemo(this.files, fileIdentity);
   }
-  private hunks(file: ChangeReviewFile): ChangeReviewHunk[] {
+  private hunks(file: ChangeReviewFile): readonly ChangeReviewHunk[] {
     return firstByIdentityMemo(file.hunks, hunkIdentity);
   }
   private readonly limitAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });

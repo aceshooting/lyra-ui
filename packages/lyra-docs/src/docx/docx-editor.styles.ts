@@ -447,7 +447,7 @@ export const styles = css`
     overflow: hidden;
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-semibold, 600);
-    line-height: 20px;
+    line-height: var(--lr-line-height-normal);
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -1,4 +1,4 @@
-import { failure } from './json-bytes.js';
+import { failure, findViewNode } from './json-bytes.js';
 import { jsonEqual } from './json-admission.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
@@ -149,9 +149,7 @@ function keepDefective(result: LyraGenValidationResult, source: JsonValue, optio
 }
 
 export function findNode(view: LyraGenView, nodeId: string): LyraGenNode | undefined {
-  const pending = [view.root];
-  while (pending.length) { const node = pending.pop()!; if (node.id === nodeId) return node; if (node.children) pending.push(...node.children); }
-  return undefined;
+  return findViewNode(view.root, nodeId);
 }
 
 /**
@@ -366,8 +364,8 @@ const indexView = (view: LyraGenView): { readonly owners: Readonly<Record<string
   return { owners: Object.freeze(owners), nodes };
 };
 /** Create state from a validated view, retaining only explicitly bound initial values. */
-export function createSurfaceState(view: LyraGenView, initialValues: JsonValue = {}): LyraGenSurfaceState {
-  const initial = snapshotJson(initialValues);
+export function createSurfaceState(view: LyraGenView, initialValues: JsonValue = {}, limits?: Partial<LyraGenLimits>): LyraGenSurfaceState {
+  const initial = snapshotJson(initialValues, limits);
   if (!initial.ok) throw new TypeError('Initial state must be bounded JSON data.');
   const { owners, nodes } = indexView(view);
   const writes: (readonly [string, JsonValue])[] = [];
@@ -393,7 +391,7 @@ export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: Lyra
   const writes: (readonly [string, JsonValue])[] = [];
   const dirty: string[] = [];
   for (const [pointer, owner] of Object.entries(fresh.owners)) {
-    const old = state.owners[pointer];
+    const old = Object.hasOwn(state.owners, pointer) ? state.owners[pointer] : undefined;
     if (!old || old.nodeId !== owner.nodeId || old.property !== owner.property || old.type !== owner.type) continue;
     const retained = readPointer(state.values, pointer);
     const edited = dirtySet.has(pointer);
@@ -409,9 +407,9 @@ export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: Lyra
 }
 
 export interface LyraGenSnapshot { readonly version: '1'; readonly view: LyraGenView; readonly state: LyraGenSurfaceState }
-export function createSnapshot(view: LyraGenView, state = createSurfaceState(view)): LyraGenSnapshot {
+export function createSnapshot(view: LyraGenView, state = createSurfaceState(view), limits?: Partial<LyraGenLimits>): LyraGenSnapshot {
   if (state.surfaceId !== view.surfaceId || state.revision !== view.revision) throw new TypeError('Snapshot state must match its view.');
-  const admitted = snapshotJson({ version: '1', view, state });
+  const admitted = snapshotJson({ version: '1', view, state }, limits);
   if (!admitted.ok) throw new TypeError('Snapshot must contain bounded JSON data.');
   return admitted.value as unknown as LyraGenSnapshot;
 }
@@ -423,12 +421,13 @@ export function restoreSnapshot(input: unknown, catalog: LyraGenCatalog, options
   const view = validateCanonicalView(value['view'], catalog, options);
   if (!view.ok) return view;
   if (!object(value['state']) || Object.keys(value['state']).some(key => !['surfaceId', 'revision', 'values', 'dirty', 'owners'].includes(key)) || value['state']['surfaceId'] !== view.value.surfaceId || value['state']['revision'] !== view.value.revision || !Array.isArray(value['state']['dirty']) || !object(value['state']['owners'])) return failure('snapshot.state', 'Snapshot state does not match its view.');
-  const state = createSurfaceState(view.value, value['state']['values'] ?? {});
+  const state = createSurfaceState(view.value, value['state']['values'] ?? {}, options.limits);
   if (!jsonEqual(state.owners, value['state']['owners']) || !jsonEqual(state.values, value['state']['values']) || value['state']['dirty'].some(pointer => typeof pointer !== 'string' || !Object.hasOwn(state.owners, pointer))) return failure('state.unauthorized', 'Snapshot contains undeclared state or binding ownership.');
   for (const [pointer, owner] of Object.entries(state.owners)) {
     const supplied = readPointer(state.values, pointer);
     if (!supplied.ok) continue;
-    const schema = catalog.components[owner.type]?.properties[owner.property];
+    const ownerComponent = Object.hasOwn(catalog.components, owner.type) ? catalog.components[owner.type] : undefined;
+    const schema = ownerComponent && Object.hasOwn(ownerComponent.properties, owner.property) ? ownerComponent.properties[owner.property] : undefined;
     if (!schema) return failure('state.unauthorized', 'State binding has no catalog property schema.');
     const checked = validateSchema(supplied.value, schema, options.limits);
     if (!checked.ok) return checked;
@@ -438,11 +437,11 @@ export function restoreSnapshot(input: unknown, catalog: LyraGenCatalog, options
 }
 
 /** Produce context for host authorization; this helper never performs an action. */
-export function createAction(view: LyraGenView, nodeId: string, catalog: LyraGenCatalog, payload?: JsonValue): LyraGenResult<LyraGenAction> {
-  const checked = validateCanonicalView(view, catalog);
+export function createAction(view: LyraGenView, nodeId: string, catalog: LyraGenCatalog, payload?: JsonValue, limits?: Partial<LyraGenLimits>): LyraGenResult<LyraGenAction> {
+  const checked = validateCanonicalView(view, catalog, limits ? { limits } : {});
   if (!checked.ok) return checked;
   const node = findNode(checked.value, nodeId);
   if (!node?.action || !catalog.actions || !Object.hasOwn(catalog.actions, node.action.name)) return failure('action.unknown', 'No declared action exists for this node.');
-  const validated = validateSchema(payload !== undefined ? payload : node.action.payload ?? null, catalog.actions[node.action.name]!.payload);
+  const validated = validateSchema(payload !== undefined ? payload : node.action.payload ?? null, catalog.actions[node.action.name]!.payload, limits);
   return validated.ok ? { ok: true, value: Object.freeze({ surfaceId: view.surfaceId, nodeId, revision: view.revision, name: node.action.name, payload: validated.value }), diagnostics: [] } : validated;
 }

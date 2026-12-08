@@ -20,6 +20,7 @@ import type { LyraSearchChangeDetail } from '../../internal/text-viewer-target.j
 import { ViewerSearchState } from '../../internal/viewer-search.js';
 import { DeferredTeardown } from '../../internal/deferred-teardown.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
+import { getNumberFormat } from '../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from './viewer-announcements.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from './viewer-search-limits.js';
 
@@ -595,7 +596,7 @@ interface TabularSourceHooks {
   repaint(): void;
   error(error: unknown): void;
   emitSearch(detail: LyraSearchChangeDetail): void;
-  format(value: LyraSourceCell): string;
+  format?(value: LyraSourceCell): string;
   label(rows: number): string;
   colorVar: string;
   headerPart: 'cell' | 'header-cell';
@@ -603,7 +604,15 @@ interface TabularSourceHooks {
   pageScroll?(): boolean;
   scrollContainer?(): HTMLElement | null;
 }
-type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
+type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'announcements' | 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
+
+export function formatTabularSourceCell(value: LyraSourceCell, locale: string): string {
+  if (value == null) return '';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return getNumberFormat(locale, { maximumFractionDigits: 20 }).format(value);
+  }
+  return String(value);
+}
 
 /** Bounded rectangular access for the three scalar table viewers; logical rows remain indexed. */
 export class TableViewerSourceController implements ReactiveController {
@@ -736,6 +745,11 @@ export class TableViewerSourceController implements ReactiveController {
   private fail(error: unknown): void {
     if (this.failure === error) return;
     this.failure = error;
+    if (this.host.hasUpdated) {
+      this.chrome.announcements.announceAssertive(
+        this.hooks.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad'),
+      );
+    }
     this.hooks.error(error);
     this.notify();
   }
@@ -773,7 +787,7 @@ export class TableViewerSourceController implements ReactiveController {
 
   private scalar(value: unknown): string {
     if (value !== undefined && value !== null && typeof value !== 'string' && typeof value !== 'boolean' && (typeof value !== 'number' || !Number.isFinite(value))) throw new TypeError('Invalid source cell');
-    const text = this.hooks.format(value as LyraSourceCell);
+    const text = this.hooks.format ? this.hooks.format(value as LyraSourceCell) : formatTabularSourceCell(value as LyraSourceCell, this.hooks.locale());
     if (text.length > 65536) throw new LyraResourceLimitError();
     return text;
   }

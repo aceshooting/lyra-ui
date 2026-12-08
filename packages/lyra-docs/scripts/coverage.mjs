@@ -36,7 +36,7 @@ export const TOOLING = Object.freeze({
 const UNIT_SUITES = [
   'scripts/package.test.mjs', 'scripts/check-package.test.mjs', 'scripts/coverage.test.mjs', 'scripts/node-coverage.test.mjs',
   'scripts/performance.test.mjs', 'scripts/source-preparation.test.mjs', 'scripts/static-files.test.mjs', 'scripts/browser-output.test.mjs', 'scripts/build-engine.test.mjs',
-  'scripts/engine/source.test.mjs', 'scripts/engine/distribution.test.mjs', 'test/xml.test.mjs',
+  'scripts/engine/source.test.mjs', 'scripts/engine/distribution.test.mjs', 'scripts/editor-command-lifecycle.test.mjs', 'test/xml.test.mjs',
 ];
 
 export function runCommand(root, command, arguments_, environment = {}) {

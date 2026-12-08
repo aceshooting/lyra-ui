@@ -2,6 +2,7 @@ import { emitMarkup } from './authoring.js';
 import { isContentUrlProperty } from './content-policy.js';
 import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
+import { findViewNode } from './json-bytes.js';
 import { DEFAULT_LIMITS } from './schema.js';
 import { columnFormat } from './catalogs/column-format.js';
 import { numberFormat } from './catalogs/number-format.js';
@@ -284,10 +285,18 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
       slot: { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength },
     };
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
+    let childBounds: JsonObject | undefined;
     if (component.children) {
       const children = Array.isArray(component.children) ? component.children.map(child => ({ $ref: `#/$defs/${child}` })) : [{ $ref: '#/$defs/__lyra_gen_node' }];
       const counted = Object.entries(component.childLimits ?? {}).flatMap(([role, limit]): JsonObject[] => [{ contains: { $ref: `#/$defs/${role}` }, minContains: limit.min ?? 0, ...(limit.max === undefined ? {} : { maxContains: limit.max }) }]);
-      properties['children'] = { type: 'array', ...(component.minChildren ? { minItems: component.minChildren } : {}), maxItems: Math.min(DEFAULT_LIMITS.maxArrayLength, component.maxChildren ?? DEFAULT_LIMITS.maxArrayLength), ...(counted.length ? { allOf: counted } : {}), items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
+      properties['children'] = { type: 'array', maxItems: DEFAULT_LIMITS.maxArrayLength, items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
+      if (component.minChildren || component.maxChildren !== undefined || counted.length) {
+        childBounds = {
+          ...(component.minChildren ? { minItems: component.minChildren } : {}),
+          ...(component.maxChildren !== undefined ? { maxItems: Math.min(DEFAULT_LIMITS.maxArrayLength, component.maxChildren) } : {}),
+          ...(counted.length ? { allOf: counted } : {}),
+        };
+      }
     }
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
     const bindings = Object.keys(component.bindings ?? {});
@@ -308,11 +317,23 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     if (readable.length) properties['reads'] = properties['liveReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
     if (component.events?.length && action.length) properties['action'] = { anyOf: action };
     const definition: Record<string, JsonValue> = { type: 'object', additionalProperties: false, properties, required: ['id', 'type'] };
-    if (component.required?.some(key => !conditionallyRequiredName(component, key))) definition['allOf'] = component.required.filter(key => !conditionallyRequiredName(component, key)).map((key): JsonObject => {
-      const sources: JsonObject[] = [{ required: ['props'], properties: { props: { required: [key] } } }];
-      if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
-      return { anyOf: sources };
-    });
+    const allOf: JsonObject[] = [];
+    if (component.required?.some(key => !conditionallyRequiredName(component, key))) {
+      for (const key of component.required.filter(name => !conditionallyRequiredName(component, name))) {
+        const sources: JsonObject[] = [{ required: ['props'], properties: { props: { required: [key] } } }];
+        if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
+        allOf.push({ anyOf: sources });
+      }
+    }
+    if (childBounds) {
+      const entries: [string, JsonValue][] = [
+        ['if', { not: { required: ['repeat'] } }],
+        ['then', { properties: { children: childBounds } }],
+        ['else', { required: ['children'], properties: { children: { minItems: 1, maxItems: 1 } } }],
+      ];
+      allOf.push(Object.fromEntries(entries));
+    }
+    if (allOf.length) definition['allOf'] = allOf;
     // An ancestor-supplied name is a cross-node rule that runtime validation checks.
     if (component.accessibleName?.required && !component.accessibleName.fromAncestor?.length) {
       const paths: JsonValue[] = [];
@@ -708,11 +729,7 @@ export interface LyraGenRefinementPromptOptions extends LyraGenHostStateOptions 
   readonly maxCharacters?: number;
 }
 
-function findNode(root: LyraGenNode, nodeId: string): LyraGenNode | undefined {
-  const pending = [root];
-  while (pending.length) { const node = pending.pop()!; if (node.id === nodeId) return node; if (node.children) pending.push(...node.children); }
-  return undefined;
-}
+const findNode = (root: LyraGenNode, nodeId: string): LyraGenNode | undefined => findViewNode(root, nodeId);
 
 /** The roles a subtree uses plus their required child roles; parents lose unselected optional children. */
 function scopedCatalog(catalog: LyraGenCatalog, node: LyraGenNode, extra: readonly string[]): LyraGenCatalog {

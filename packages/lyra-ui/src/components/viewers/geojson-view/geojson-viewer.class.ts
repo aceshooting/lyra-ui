@@ -1,7 +1,7 @@
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError, viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { guard } from 'lit/directives/guard.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -255,19 +255,22 @@ function admitGeoJsonGraph(root: unknown, copy = false): unknown {
       const clone: unknown[] | null = copy ? new Array<unknown>(length) : null;
       place(task, clone);
       for (let index = length - 1; index >= 0; index--) {
-        tasks.push({ value: value[index], depth: task.depth + 1, parent: clone, key: index });
+        const descriptor = Object.getOwnPropertyDescriptor(value, index);
+        if (!descriptor || !('value' in descriptor)) throw new TypeError('invalid JSON value');
+        tasks.push({ value: descriptor.value, depth: task.depth + 1, parent: clone, key: index });
       }
       continue;
     }
 
     const clone: Record<string, unknown> | null = copy ? {} : null;
     place(task, clone);
-    for (const key in value) {
-      if (!Object.hasOwn(value, key)) continue;
+    for (const key of Object.keys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor)) throw new TypeError('invalid JSON value');
       accountGraphUnit(); // object keys consume the same structural work budget as values
       accountText(key);
       tasks.push({
-        value: (value as Record<string, unknown>)[key],
+        value: descriptor.value,
         depth: task.depth + 1,
         parent: clone,
         key,
@@ -487,14 +490,6 @@ function analyzeGeoJson(value: unknown, admitted = false): GeoJsonAnalysis {
   return { value: root, metadata, featureCount: count, bounds };
 }
 
-/** Admits host-supplied, already-parsed GeoJSON under the fetched-document contract: one walk
- *  under the same node/depth/text ceilings (rejecting cycles, shared objects, functions,
- *  `undefined` and non-finite numbers) reads each own member once into a plain private copy,
- *  which `analyzeGeoJson` then validates and size-checks exactly as it would a fetched body. */
-function snapshotGeoJson(value: unknown): unknown {
-  return admitGeoJsonGraph(value, true);
-}
-
 const FIT_PADDING = 24;
 const MAX_FIT_ZOOM = 18;
 
@@ -534,6 +529,10 @@ function fitBboxToView(bounds: GeoBounds): {
   const zoom = Math.max(0, Math.min(MAX_FIT_ZOOM, Math.floor(Math.log2(360 / span))));
   return { center, zoom };
 }
+
+type GeoJsonDataSnapshot =
+  | { kind: 'ok'; value: unknown }
+  | { kind: 'error'; error: unknown };
 
 type GeoJsonViewerState =
   | { kind: 'idle' }
@@ -639,18 +638,51 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   /** URL of the GeoJSON document to fetch and render; empty shows the idle state. Ignored while
    *  `data` is set. */
   @property() src = '';
+  private _data: unknown = null;
+  private dataSnapshot: GeoJsonDataSnapshot | null = null;
+  private dataSource?: WeakRef<object>;
+
   /**
    * Already-parsed GeoJSON (a `FeatureCollection`, `Feature` or bare geometry) to render instead of
    * fetching `src`. When set to anything but `null`/`undefined` it takes precedence over `src`,
    * which is not fetched; `null` restores `src`. The value must be JSON-compatible plain data (no
-   * `undefined`, functions, non-finite numbers, or object reused at two places in the graph) and
-   * is admitted under the same shape validation and feature, position, nesting, text and
+   * `undefined`, functions, accessors, non-finite numbers, or object reused at two places in the
+   * graph) and is admitted under the same shape validation and feature, position, nesting, text and
    * serialized-size ceilings as a fetched document, rendering the localized invalid or too-large
-   * message on failure. The viewer reads each own member once into a private copy when it
-   * applies the assignment (its next update) and never calls `toJSON()`: later mutation of the
-   * host object never reaches the view, so reassign a new object to change it.
+   * message on failure. Assignment synchronously snapshots each own data member into a private copy
+   * and never calls getters or `toJSON()`: later mutation of the host object never reaches the view,
+   * so reassign a new object to change it.
    */
-  @property({ attribute: false }) data: unknown = null;
+  @property({ attribute: false, noAccessor: true, hasChanged: () => true })
+  get data(): unknown {
+    return this._data;
+  }
+  set data(value: unknown) {
+    const normalized = value ?? null;
+    if (normalized === null) {
+      if (this._data === null && this.dataSnapshot === null) return;
+      const previous = this._data;
+      this._data = null;
+      this.dataSnapshot = null;
+      this.dataSource = undefined;
+      this.requestUpdate('data', previous);
+      return;
+    }
+    const referenceable = typeof normalized === 'object';
+    if (normalized === this._data || (referenceable && this.dataSource?.deref() === normalized)) return;
+    const previous = this._data;
+    this.transport?.cancel();
+    try {
+      const snapshot = admitGeoJsonGraph(normalized, true);
+      this._data = snapshot;
+      this.dataSnapshot = { kind: 'ok', value: snapshot };
+    } catch (error) {
+      this._data = null;
+      this.dataSnapshot = { kind: 'error', error };
+    }
+    this.dataSource = referenceable ? new WeakRef(normalized) : undefined;
+    this.requestUpdate('data', previous);
+  }
   /** Accessible-name fallback for the current region owner: the root in non-map states, or the
    * loaded map canvas when the optional peer is available. */
   @property() name = '';
@@ -664,10 +696,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.lastLoadSrc) return;
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.loadState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this), () => this.localize('geojsonViewInvalid')) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this), () => this.localize('geojsonViewInvalid'));
+      this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -748,7 +778,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       ];
     });
     this.announcements.connect();
-    if (this.hasUpdated && (this.data != null || (this.src.trim() && this.src === this.lastLoadSrc)) && this.loadState.kind !== 'loaded') {
+    if (this.hasUpdated && (this.dataSnapshot !== null || (this.src.trim() && this.src === this.lastLoadSrc)) && this.loadState.kind !== 'loaded') {
       this.scheduleAfterUpdate(() => {
         void this.load();
       });
@@ -757,6 +787,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   override disconnectedCallback(): void {
     this.transport.cancel();
+    this.pendingFitBounds = null;
+    this.fitGeneration++;
     if (this.registeredMap) setMapCanvasReadyCallback(this.registeredMap, null);
     this.registeredMap = null;
     if (this.loadState.kind !== 'loaded') this.loadState = { kind: 'idle' };
@@ -796,7 +828,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.syncMapCanvasReadyCallback();
     this.fitLoadedData();
     // While data is set, src is ignored: a src-only write keeps the rendered data and its map.
-    if (changed.has('data') || (changed.has('src') && this.data == null))
+    if (changed.has('data') || (changed.has('src') && this.dataSnapshot === null))
       this.scheduleAfterUpdate(() => {
         void this.load();
       });
@@ -833,8 +865,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.lastLoadSrc = this.src;
     this.mapReady = false;
     this.mapCanvas = null;
-    if (this.data != null) {
-      await this.loadData(this.data);
+    if (this.dataSnapshot !== null) {
+      await this.loadData();
       return;
     }
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
@@ -842,14 +874,17 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   }
 
   /** Host-supplied data supersedes any in-flight fetch and shares its generation guard. */
-  private async loadData(data: unknown): Promise<void> {
+  private async loadData(): Promise<void> {
+    const snapshot = this.dataSnapshot;
+    if (snapshot === null) return;
     this.transport.cancel();
     const view = this.ownerDocument.defaultView;
     if (!view) return;
     const token: ViewerSourceToken = { generation: this.transport.generation, signal: undefined, view: view as Window & typeof globalThis };
     this.loadState = { kind: 'loading' };
     try {
-      await this.admitParsed(snapshotGeoJson(data), token, true);
+      if (snapshot.kind === 'error') throw snapshot.error;
+      await this.admitParsed(snapshot.value, token, true);
     } catch (error) {
       if (this.transport.isStale(token)) return;
       this.loadState = { kind: 'error', message: viewerFailureMessage(error, this.localize.bind(this), () => this.localize('geojsonViewInvalid')) };
@@ -878,7 +913,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       await import('../../lr-json-viewer.js');
     }
     if (this.transport.isStale(token)) return;
-    this.pendingFitBounds = analysis.bounds ?? null;
+    this.pendingFitBounds = maplibre ? (analysis.bounds ?? null) : null;
     this.loadState = {
       kind: 'loaded',
       value: analysis.value,

@@ -851,13 +851,14 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     }
 
     reportValidity(): boolean {
-      this.syncConstraintsToNative();
-      this.updateValidity();
-      // Reporting is what a submit attempt does, and a failed submit is precisely when native
-      // `:user-invalid` starts matching — so it counts as interaction.
-      this.setInteracted(true);
-      this.syncValidityStates();
-      return this.internals.reportValidity();
+      return this.validityController.reportValidity(() => {
+        this.updateValidity();
+        // Reporting is what a submit attempt does, and a failed submit is precisely when native
+        // `:user-invalid` starts matching — so it counts as interaction only while the control
+        // participates in constraint validation.
+        if (!this.isBarredFromValidation()) this.setInteracted(true);
+        this.syncValidityStates();
+      });
     }
 
     formResetCallback(): void {

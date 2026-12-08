@@ -1,22 +1,17 @@
 import { geographicFromEnu, geographicToTile } from './geographic.mjs';
 import { compileProjectionSnapshot, createProjectionSnapshot, projectScenePosition, projectionOriginFor } from './projection.mjs';
+import { isFiniteNumber, isPositiveInteger, ownDataField, readNumericVector } from './validation.mjs';
 
 const roots = new WeakMap(), origins = new WeakMap();
 const fail = () => { throw new TypeError('Invalid or expired geographic frame.'); };
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const finite = isFiniteNumber;
+const positiveInteger = isPositiveInteger;
 const limits = Object.freeze({ objects: 2000, models: 32, modelConcurrency: 4,
   geographicVertices: 65536, effectVertices: 65536, modelEncodedBytes: 64 * 1024 * 1024,
   modelDecodedBytes: 256 * 1024 * 1024, modelVertices: 1000000, modelIndices: 6000000,
   modelImagePixels: 67108864, terrainSamples: 65536, terrainTexturePixels: 1048576 });
 
-function field(value, key, optional = false) {
-  if (value === null || typeof value !== 'object') fail();
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (!descriptor) { if (optional) return undefined; fail(); }
-  if (!Object.hasOwn(descriptor, 'value')) fail();
-  return descriptor.value;
-}
+const field = (value, key, optional = false) => ownDataField(value, key, fail, optional);
 
 function resolvePosition(value, root, layout, checkTerrain) {
   const reference = field(value, 'altitudeReference', true);
@@ -103,26 +98,7 @@ export function createEpochGeographicServices(input) {
   return services;
 }
 
-function vector4(value) {
-  let result;
-  if (Array.isArray(value)) {
-    if (field(value, 'length') !== 4) fail();
-    result = [0, 1, 2, 3].map(index => field(value, String(index)));
-  } else {
-    try {
-      const prototype = Object.getPrototypeOf(Float32Array.prototype);
-      const get = key => Object.getOwnPropertyDescriptor(prototype, key).get.call(value);
-      const tag = get(Symbol.toStringTag), backing = get('buffer');
-      if (tag !== 'Float32Array' && tag !== 'Float64Array') fail();
-      Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get.call(backing);
-      if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get.call(backing) || get('length') !== 4) fail();
-      const ownedView = tag === 'Float32Array' ? new Float32Array(backing, get('byteOffset'), 4) : new Float64Array(backing, get('byteOffset'), 4);
-      result = [ownedView[0], ownedView[1], ownedView[2], ownedView[3]];
-    } catch { fail(); }
-  }
-  if (!result.every(finite)) fail();
-  return Object.freeze(result);
-}
+const vector4 = value => readNumericVector(value, 4, fail);
 
 const vertexWrapper = `
 vec4 lrProjectPosition(vec3 position) {

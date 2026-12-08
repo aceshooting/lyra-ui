@@ -672,3 +672,78 @@ test('missing float color buffer support marks terrain unavailable and cancels t
   assert.equal(sampleCalls(item), 0); assert.equal(item.gpu.draws.length, 0);
   assert.equal(ownedLive(item, 'Framebuffer').length, 0); sanitized(item); item.stop();
 });
+
+test('context loss detected via gl.isContextLost emits context-lost once without duplicating on the later DOM event', async () => {
+  const item = fixture({ input: packet({ markers: [absolute()] }) });
+  item.start(); await item.ready(); await item.frames(1);
+  assert.equal(latest(item).state, 'installed');
+  const isContextLost = item.gl.isContextLost;
+  item.gl.isContextLost = () => true;
+  await item.callback('render');
+  await item.ready();
+  assert.deepEqual(item.errors, ['context-lost']);
+  assert.equal(latest(item).state, 'unavailable');
+  assert.equal(latest(item).code, 'context-lost');
+  const stateCount = item.states.length;
+  // Subsequent DOM webglcontextlost event must not double-emit error or state.
+  item.loss(); await item.ready();
+  assert.deepEqual(item.errors, ['context-lost']);
+  assert.equal(item.states.length, stateCount);
+  item.gl.isContextLost = isContextLost;
+  item.restore(); await item.ready(); await item.frames(1);
+  assert.equal(latest(item).state, 'installed');
+  sanitized(item); item.stop();
+});
+
+test('partial terrain marker registration failure releases newly created handles and restores prior committed input', async () => {
+  const item = fixture({ input: packet({ acceptedSceneRevision: 1, presentationRevision: 1, markers: [marker('first')] }) });
+  const baseIsCurrent = item.host.isCurrent;
+  let calls = 0;
+  let armed = false;
+  item.host.isCurrent = identity => {
+    const ok = baseIsCurrent(identity);
+    if (!ok || !armed) return ok;
+    // reconcile calls isCurrent 7 times (1 baseCurrent + 3 * 2 identityCurrent), then 2 per marker.
+    // Allow marker 1 ('first', #8-#9) and marker 2 ('second', #10-#11), then expire on marker 3 (#12).
+    calls++;
+    if (calls === 12) { armed = false; return false; }
+    return true;
+  };
+  item.start(); await item.ready(); await item.frames();
+  assert.equal(latest(item).state, 'installed');
+  armed = true;
+  item.replace(packet({
+    acceptedSceneRevision: 2,
+    presentationRevision: 2,
+    markers: [
+      marker('first', { position: { lngLat: [0.2, 0.2], altitude: 5, altitudeReference: 'terrain' } }),
+      marker('second', { position: { lngLat: [0.3, 0.3], altitude: 5, altitudeReference: 'terrain' } }),
+      marker('third', { position: { lngLat: [0.4, 0.4], altitude: 5, altitudeReference: 'terrain' } })
+    ]
+  }));
+  await item.ready();
+  assert.ok(item.errors.includes('engine'));
+  // Prior committed owner remains recoverable when a valid packet follows without leaked reservations.
+  item.replace(packet({ acceptedSceneRevision: 3, presentationRevision: 3, markers: [marker('recovered')] }));
+  await item.ready(); await item.frames();
+  assert.equal(latest(item).state, 'installed');
+  assert.equal(latest(item).acceptedSceneRevision, 3);
+  sanitized(item); item.stop();
+});
+
+test('view invalidations reuse the terrain sampler GPU resources instead of reallocating them', async () => {
+  const item = fixture(); item.start(); await item.ready(); await item.frames();
+  const texturesAfterFirst = callsNamed(item, 'createTexture').length;
+  const fbosAfterFirst = callsNamed(item, 'createFramebuffer').length;
+  const buffersAfterFirst = callsNamed(item, 'createBuffer').length;
+  assert.ok(texturesAfterFirst >= 2);
+  item.gpu.setCoverage(190, 1);
+  item.nativeEvents.emit('move'); await item.frames();
+  item.gpu.setCoverage(210, 1);
+  item.nativeEvents.emit('resize'); await item.frames();
+  assert.equal(callsNamed(item, 'createTexture').length, texturesAfterFirst);
+  assert.equal(callsNamed(item, 'createFramebuffer').length, fbosAfterFirst);
+  assert.equal(callsNamed(item, 'createBuffer').length, buffersAfterFirst);
+  assert.ok(item.gpu.draws.some(draw => hasUniform(draw, [4096, 4096, 217])));
+  sanitized(item); item.stop();
+});

@@ -1,3 +1,5 @@
+import { replaceExact } from './transform-utils.mjs';
+
 /**
  * Add lazy worker feature loading to the pinned MapLibre source distribution.
  * Exact source anchors reject incompatible upstream changes during the build.
@@ -15,11 +17,7 @@ export function transformWorker(code, relativePath) {
   ];
   if (!supportedPaths.includes(relativePath)) return undefined;
   const replace = (from, to, expected = 1) => {
-    const actual = code.split(from).length - 1;
-    if (actual !== expected) {
-      throw new Error(`Worker transform match count ${actual} != ${expected} in ${relativePath}: ${from.slice(0, 90)}`);
-    }
-    code = code.split(from).join(to);
+    code = replaceExact(code, from, to, expected, `Worker transform in ${relativePath}: ${from.slice(0, 90)}`);
   };
   if (relativePath === 'render/subdivision.ts') {
     replace("import {register} from '../util/web_worker_transfer.ts';\n", '');
@@ -84,6 +82,8 @@ async function prepareDEMWorkerSource(): Promise<void> {
         demWorkerConstructor = module.RasterDEMTileWorkerSource;
     }).catch(error => { demWorkerLoad = undefined; throw error; }));
 }
+
+import { replaceExact } from './transform-utils.mjs';
 
 /**
  * Loads an external script`

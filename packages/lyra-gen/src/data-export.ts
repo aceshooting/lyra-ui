@@ -1,3 +1,4 @@
+import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
 import type { JsonValue, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
@@ -331,8 +332,11 @@ export interface ExportableNode {
 const slug = (value: string): string => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 64).replace(/-+$/u, '');
 
 /** The nodes of a view that export at least one row, in document order, with a label and a unique file name. */
-export function exportableNodes(source: ExportSource | LyraGenViewStateSource, state?: LyraGenSurfaceState, options: DataExportOptions = {}): readonly ExportableNode[] {
-  const result = exportViewData(source, state, options);
+export function exportableNodes(view: LyraGenView, state?: LyraGenSurfaceState, options?: DataExportOptions): readonly ExportableNode[];
+export function exportableNodes(source: ExportableViewElement | LyraGenViewStateSource, options?: DataExportOptions): readonly ExportableNode[];
+export function exportableNodes(source: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third?: DataExportOptions): readonly ExportableNode[];
+export function exportableNodes(source: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): readonly ExportableNode[] {
+  const result = exportViewData(source, second, third);
   if (!result.ok) return [];
   const used = new Map<string, number>();
   const nodes: ExportableNode[] = [];
@@ -534,6 +538,6 @@ export async function exportPrintableHtml(input: string | GenRenderedSnapshot | 
   const direction = options.direction === 'rtl' ? 'rtl' : options.direction === 'ltr' ? 'ltr' : undefined;
   const body = reduceMarkup(markup);
   const document = `<!doctype html>\n<html${locale ? ` lang="${escapeAttribute(locale)}"` : ''}${direction ? ` dir="${direction}"` : ''}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeRawText(options.title ?? '')}</title><style>${PRINT_STYLES}</style></head><body>${body}</body></html>\n`;
-  if (new TextEncoder().encode(document).byteLength > (options.maxBytes ?? 10_000_000)) return failure('print.limit', 'The document exceeds the size limit.');
+  if (utf8Bytes(document) > (options.maxBytes ?? 10_000_000)) return failure('print.limit', 'The document exceeds the size limit.');
   return { ok: true, value: document, diagnostics: [] };
 }

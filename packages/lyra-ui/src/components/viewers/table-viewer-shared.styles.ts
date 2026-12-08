@@ -32,6 +32,17 @@ export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffse
     max-block-size: var(${maxHeightToken}, none);
   }
   ${viewerFillStyles('[part="body"]', '[fill]:not([scroll-mode="page"])')}
+  /* Under fill, the sheet and its row list flex into the filled body, and the list's own height
+     cap yields to the allocation instead of trapping populated rows at the default or max-height. */
+  :host([fill]:not([scroll-mode='page'])) [part='sheet'],
+  :host([fill]:not([scroll-mode='page'])) [part='rows'] {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+  :host([fill]:not([scroll-mode='page'])) [part='rows']::part(base) {
+    block-size: 100%;
+    max-block-size: none;
+  }
   /* The body caps the vertical axis and the sheet owns horizontal overflow; both axes stay pinned
      non-visible because pinning only overflow-x forces overflow-y to auto (phantom scrollbar). */
   [part='sheet'] {

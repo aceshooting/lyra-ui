@@ -1,6 +1,6 @@
 import { captureSceneGlyphObservation, createSceneGlyphRenderer } from './bridge-glyph.mjs';
 import { readCompletionInput } from './completion-data.mjs';
-import { createSceneCompletionDiagnostics, createSceneCompletionOwner } from './completion.mjs';
+import { createSceneCompletionOwner } from './completion.mjs';
 import { createSceneCompletionObservation } from './completion-observation.mjs';
 import { captureNativeFrameAuthority, loseNativeFrameContext, readNativeFrameAuthority, registerNativeFrameDemand } from './native-frame-authority.mjs';
 import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
@@ -12,27 +12,18 @@ import { projectionOriginFor } from './projection.mjs';
 import { createSceneResourceLedger } from './resource-ledger.mjs';
 import { createTerrainNativeBatch } from './terrain-native.mjs';
 import { createTerrainPointQueue } from './terrain-points.mjs';
+import { exactArray, isCompletionScopeAdmitted, isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene bridge is unavailable.'); };
 /** Input over a documented count bound reports `limit` rather than a generic engine failure. */
 class SceneLimitError extends RangeError {}
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const positive = value => Number.isSafeInteger(value) && value > 0;
+const finite = isFiniteNumber;
+const positive = isPositiveInteger;
 let bridgeSequence = 0;
-function field(value, name, optional = false) {
-  if (!value || typeof value !== 'object') fail();
-  const entry = Object.getOwnPropertyDescriptor(value, name);
-  if (!entry) { if (optional) return undefined; fail(); }
-  if (!Object.hasOwn(entry, 'value')) fail();
-  return entry.value;
-}
-function array(value, maximum, length) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) fail();
-  const count = field(value, 'length');
-  if (!Number.isSafeInteger(count) || count < 0 || length !== undefined && count !== length) fail();
-  if (count > maximum) throw new SceneLimitError('Scene bridge input exceeds its limit.');
-  return Array.from({ length: count }, (_, index) => field(value, String(index)));
-}
+const field = (value, name, optional = false) => ownDataField(value, name, fail, optional);
+const array = (value, maximum, length) => exactArray(value, fail, {
+  limit: maximum, length, exactKeys: false, onLimit: () => { throw new SceneLimitError('Scene bridge input exceeds its limit.'); }
+});
 function readInput(value) {
   const acceptedSceneRevision = field(value, 'acceptedSceneRevision'), presentationRevision = field(value, 'presentationRevision');
   const reducedMotion = field(value, 'reducedMotion'), suppliedAllocation = field(value, 'allocation');
@@ -97,7 +88,6 @@ export function createSceneBridge(map, host) {
   const observationRecords = completionHost ? new WeakMap() : undefined;
   const completionResults = completionHost ? new WeakMap() : undefined;
   const completionOwnerToken = completionHost ? Object.freeze({}) : undefined;
-  const completionDiagnostics = completionHost ? createSceneCompletionDiagnostics(() => {}) : undefined;
 
   function completionInput() {
     if (!completionHost || !baseCurrent()) return undefined;
@@ -118,12 +108,12 @@ export function createSceneBridge(map, host) {
       !owner.retired && gl && !owner.context?.lost && owner.layer);
     if (!wanted && owner.releaseCompletion) { const release = owner.releaseCompletion; owner.releaseCompletion = undefined; release(); }
     if (wanted && !owner.releaseCompletion) owner.releaseCompletion = registerNativeFrameDemand(gl, owner.layer, owner.layer.render);
-    if (!wanted) { owner.observation?.invalidate(); completionDiagnostics?.unavailable(undefined); }
+    if (!wanted) owner.observation?.invalidate();
   }
   function invalidateCompletion(reason) {
     if (!completion) return;
     if (!Number.isSafeInteger(completionGeneration + 1)) { completion.dispose(); return; }
-    completionGeneration++; completionDiagnostics.unavailable(undefined);
+    completionGeneration++;
     for (const owner of owners) owner.observation?.invalidate();
     completion.invalidate(reason);
   }
@@ -162,12 +152,10 @@ export function createSceneBridge(map, host) {
         tickets.delete(ticket);
         const result = Object.freeze({ targets: Object.freeze([Object.freeze({ id: issued.id, anchor: value.anchor, object: value.object })]) });
         completionResults.set(result, issued.issue);
-        if (completion.complete(issued.issue, result) && completionInput() === owner.observationInput &&
-            owner.observationGeneration === completionGeneration) completionDiagnostics.unavailable(undefined);
+        completion.complete(issued.issue, result);
       },
       onUnavailable(ticket) {
         const issued = tickets.get(ticket); if (issued) tickets.delete(ticket);
-        if (owner.observationInput) completionDiagnostics.unavailable(owner.observationInput, owner.observationGeneration);
         completion.invalidate('observation');
       }
     });
@@ -177,17 +165,13 @@ export function createSceneBridge(map, host) {
   function completeMarkerPaint(owner, frame, authority) {
     const input = completionInput(), callback = activeCallback, generation = completionGeneration;
     if (!input || !completionCurrent(owner, input)) return;
-    const refuse = () => completionDiagnostics.unavailable(input, generation);
     let facts;
     try { facts = readNativeFrameAuthority(authority, owner.context.gl, 'render'); }
-    catch { refuse(); return; }
-    const layers = facts.frame.orderedLayers, phase = facts.phase;
+    catch { return; }
     if (input.phase !== 'resolved' || input.members.length !== 1 || input.members[0].kind !== 'marker' ||
         owner.input.markers.length !== 1 || input.members[0].id !== owner.input.markers[0].id ||
-        input.members[0].target?.position.altitudeReference !== 'sea-level' || facts.frame.terrainEnabled ||
-        facts.frame.projection !== 'mercator' || facts.frame.projectionTransition !== 0 || facts.frame.debug || facts.frame.tailDraws ||
-        phase.pass !== 'translucent' || phase.currentLayer !== layers.length - 1 || layers.at(-1)?.id !== layerID ||
-        layers.at(-1)?.type !== 'custom' || layers.slice(0, -1).some(layer => !['background', 'fill-extrusion'].includes(layer.type))) { refuse(); return; }
+        !isCompletionScopeAdmitted(facts, { layerID, markerCount: owner.input.markers.length,
+          altitudeReference: input.members[0].target?.position.altitudeReference })) return;
     const member = input.members[0], marker = owner.input.markers[0];
     const plan = captureSceneGlyphObservation(owner.glyph, frame, marker, authority);
     const projected = frame.geographic.project(marker.position);
@@ -197,7 +181,7 @@ export function createSceneBridge(map, host) {
     installedRecords.set(installed, { owner, input, identity: owner.identity, generation });
     completion.acceptInstalled(installed);
     const allocation = owner.input.allocation, rawTransition = callback.rawTransition;
-    if (rawTransition !== 0) { refuse(); return; }
+    if (rawTransition !== 0) return;
     const data = Object.freeze({ stamp: Object.freeze({ ownerToken: completionOwnerToken, contextEpoch: owner.context.epoch,
       styleRevision, samplingViewRevision: viewRevision, layoutRevision: layout.revision, allocationRevision: allocation.revision,
       acceptedSceneRevision: input.acceptedSceneRevision, installedSceneRevision: input.acceptedSceneRevision,
@@ -213,11 +197,11 @@ export function createSceneBridge(map, host) {
     const issue = completion.issue(observation);
     if (!issue || !observationAuthorityCurrent(observationRecords.get(observation))) return;
     const manager = observationFor(owner);
-    if (!manager) { completion.invalidate('observation'); refuse(); return; }
+    if (!manager) { completion.invalidate('observation'); return; }
     owner.observationInput = input; owner.observationGeneration = generation;
     const ticket = manager.issue({ plan, authority });
     if (ticket) owner.observationTickets.set(ticket, { issue, id: member.id });
-    else { completion.invalidate('observation'); refuse(); }
+    else completion.invalidate('observation');
   }
 
   function baseCurrent() {
@@ -363,13 +347,20 @@ export function createSceneBridge(map, host) {
   function observeContextLoss(context) {
     if (context.lost) return;
     context.lost = true;
+    const isActive = active?.context === context;
+    const first = isActive && !contextLost;
+    const input = isActive ? active.input : undefined;
     if (completion) { loseNativeFrameContext(context.gl); invalidateCompletion('context'); }
-    if (active?.context === context) contextLost = true;
+    if (isActive) contextLost = true;
     queueMicrotask(() => {
       if (active?.context === context) retire(active, 'context-lost');
       for (const owner of [...owners]) if (owner.context === context) { owner.retired = true; cleanupOwner(owner); }
       for (const sampler of [...context.samplers]) retireSampler(sampler, true);
       cleanupListeners();
+      if (first && contextLost && !disposed && !signal.aborted) {
+        report('context-lost');
+        if (input) notifyState('unavailable', input, 'context-lost');
+      }
     });
   }
   function retireSampler(sampler, lostContext = false) {
@@ -419,19 +410,28 @@ export function createSceneBridge(map, host) {
     return [(origin.tile.x + encoded[0] / 8192) / size + origin.tile.wrap, (origin.tile.y + encoded[1] / 8192) / size];
   }
   function registerMarkers(owner, input) {
-    const next = new Map(), resolved = new Map();
-    for (const marker of input.markers) {
-      if (marker.position.altitudeReference !== 'terrain') continue;
-      if (!current(owner)) fail();
-      const coordinate = geographicCoordinate(marker.position), key = coordinate.join(',');
-      let record = owner.requests.get(marker.id);
-      if (!record || record.key !== key) {
-        const handle = owner.queue.request(marker.id, [{ coordinate, offsetMeters: 0 }]);
-        record = { key, handle };
+    const next = new Map(), resolved = new Map(), created = [];
+    try {
+      for (const marker of input.markers) {
+        if (marker.position.altitudeReference !== 'terrain') continue;
+        if (!current(owner)) fail();
+        const coordinate = geographicCoordinate(marker.position), key = coordinate.join(',');
+        let record = owner.requests.get(marker.id);
+        if (!record || record.key !== key) {
+          const handle = owner.queue.request(marker.id, [{ coordinate, offsetMeters: 0 }]);
+          created.push({ id: marker.id, handle });
+          record = { key, handle };
+        }
+        next.set(marker.id, record); resolved.set(marker.position.lngLat.join(','), record.handle);
       }
-      next.set(marker.id, record); resolved.set(marker.position.lngLat.join(','), record.handle);
+      if (!current(owner)) fail();
+    } catch (error) {
+      for (const entry of created) {
+        if (owner.requests.has(entry.id)) owner.requests.delete(entry.id);
+        try { entry.handle.release(); } catch { /* Retain the original registration failure. */ }
+      }
+      throw error;
     }
-    if (!current(owner)) fail();
     for (const [id, record] of owner.requests) if (!next.has(id)) record.handle.release();
     owner.requests = next; owner.terrainByCoordinate = resolved;
   }
@@ -444,7 +444,7 @@ export function createSceneBridge(map, host) {
       readView();
       if (active && !active.retired) {
         active.queue.setStamp(stamp); active.batch = undefined; active.terrainUnavailable = false;
-        retireSampler(active.sampler); active.sampler = undefined;
+        active.sampler?.service.reset();
         if (current(active)) { registerMarkers(active, active.input); registered = true; }
         else schedule();
       }
@@ -518,6 +518,7 @@ export function createSceneBridge(map, host) {
       },
       render(value, frame) {
         if (value !== owner || !current(owner) || !visible) return;
+        if (owner.context.gl.isContextLost()) { observeContextLoss(owner.context); return; }
         let authority;
         if (completionDemand && completion) {
           const captured = captureNativeFrameAuthority(owner.context.gl, owner.layer, owner.layer.render, activeCallback?.originalArgs);
@@ -530,9 +531,7 @@ export function createSceneBridge(map, host) {
         owner.glyph.render(frame, owner.input.markers, authority);
         if (authority) {
           try { completeMarkerPaint(owner, frame, authority); }
-          catch { if (completion) { completion.invalidate('observation'); const input = completionInput(); if (input) completionDiagnostics.unavailable(input, completionGeneration); } }
-        } else if (completionDemand && completion) {
-          const input = completionInput(); if (input) completionDiagnostics.unavailable(input, completionGeneration);
+          catch { completion?.invalidate('observation'); }
         }
       },
       dispose(value, options) {
@@ -559,7 +558,7 @@ export function createSceneBridge(map, host) {
       },
       onState() {},
       onError(_id, code) {
-        report(code === 'engine' ? 'engine' : 'render');
+        if (!contextLost && !owner.context?.lost) report(code === 'engine' ? 'engine' : 'render');
         if (current(owner)) publish('unavailable', owner.input, owner.identity, code === 'engine' ? 'engine' : 'render');
       }
     }, {
@@ -671,9 +670,15 @@ export function createSceneBridge(map, host) {
       if (map.getLayer(layerID) !== owner.handle) {
         retire(owner); publish('unavailable', input, identity, 'engine'); return;
       }
+      const previousIdentity = owner.identity;
       owner.identity = identity; owner.input = input;
-      // A new allocation re-registers through the terrain invalidation; avoid a second pass.
-      if (!(previous.allocation?.revision !== input.allocation.revision && invalidateTerrain())) registerMarkers(owner, input);
+      try {
+        // A new allocation re-registers through the terrain invalidation; avoid a second pass.
+        if (!(previous.allocation?.revision !== input.allocation.revision && invalidateTerrain())) registerMarkers(owner, input);
+      } catch (error) {
+        if (owner.identity === identity && owner.input === input) { owner.identity = previousIdentity; owner.input = previous; }
+        throw error;
+      }
       if (!current(owner) || attempt !== reconcileRevision) return;
       if (!commitInstallation(owner, attempt)) { retire(owner); return; }
       if (current(owner)) requestFrame();
@@ -727,7 +732,7 @@ export function createSceneBridge(map, host) {
   function dispose() {
     if (disposed) return;
     disposed = true; waitingStyleReady = false; reconcileRevision++; wakeup = false;
-    completion?.dispose(); completionDiagnostics?.unavailable(undefined);
+    completion?.dispose();
     if (releaseCompletionVisibility) {
       const release = releaseCompletionVisibility; releaseCompletionVisibility = undefined;
       try { release(); } catch { /* Visibility observation cannot retain the remaining resources. */ }

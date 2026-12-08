@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 
@@ -7,6 +8,10 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
     --_lr-pdf-viewer-height: var(--lr-size-24rem);
+    --_lr-pdf-viewer-highlight-shift: -50%;
+  }
+  :host(:dir(rtl)) {
+    --_lr-pdf-viewer-highlight-shift: 50%;
   }
   [part="toolbar"] {
     display: flex;
@@ -26,8 +31,24 @@ export const styles = css`
   :host([toolbar='compact']) button {
     flex: none;
   }
-  :host(:dir(rtl)) :where([data-action='previous'], [data-action='next']) span {
-    transform: scaleX(-1);
+  :host([toolbar='compact']) [part="previous-button"],
+  :host([toolbar='compact']) [part="next-button"],
+  :host([toolbar='compact']) [part="zoom-out-button"],
+  :host([toolbar='compact']) [part="zoom-in-button"] {
+    ${iconCentring}
+    padding: 0;
+  }
+  .toolbar-icon {
+    display: inline-flex;
+  }
+  .previous-icon {
+    transform: rotate(180deg);
+  }
+  :host(:dir(rtl)) .previous-icon {
+    transform: rotate(0deg);
+  }
+  :host(:dir(rtl)) .next-icon {
+    transform: rotate(180deg);
   }
   [part="toolbar"] button {
     --_lr-pdf-viewer-button-hover-bg: var(--lr-pdf-viewer-toolbar-button-hover-bg, var(--lr-color-surface));
