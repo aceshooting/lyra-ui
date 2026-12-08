@@ -229,6 +229,12 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     this.requestUpdate();
   }
 
+  /** Declared here (not only inherited) so the documented form-reset member stays on this element's
+   *  public surface; the shared reset also clears the interaction flag behind `:state(user-*)`. */
+  override formResetCallback(): void {
+    super.formResetCallback();
+  }
+
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     if (isLiveDisabled(this)) return;

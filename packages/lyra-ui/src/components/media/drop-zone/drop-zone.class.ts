@@ -179,7 +179,8 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
   private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME allowlist, identical to `lr-file-input`'s. Assignment takes a bounded immutable
-   *  snapshot, so a later in-place change to the assigned array has no effect. */
+   *  snapshot, so a later in-place change to the assigned array has no effect.
+   *  @default EMPTY_MIME_TYPES */
   @property({ attribute: false })
   get allowedMimeTypes(): readonly string[] {
     return this._allowedMimeTypes;
@@ -193,7 +194,8 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   }
   private _forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME denylist, evaluated before `allowedMimeTypes`. Assignment takes a bounded immutable
-   *  snapshot. */
+   *  snapshot.
+   *  @default EMPTY_MIME_TYPES */
   @property({ attribute: false })
   get forbiddenMimeTypes(): readonly string[] {
     return this._forbiddenMimeTypes;

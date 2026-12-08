@@ -12,6 +12,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChildOperation, type MapAnchorOwner } from './map-anchor-seam.js';
 import { styles } from './map-anchor.styles.js';
@@ -83,7 +84,8 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  * @csspart arrow - The decorative pointer toward the projected coordinate when `arrow` is set.
  * @csspart body - The scrolling content wrapper. The close button owns its
  *   own column at the block-start, inline-end corner, so a slotted header never runs under it and
- *   long details scroll here while the close button stays visible.
+ *   long details scroll here while the close button stays visible. While its content overflows it
+ *   takes a keyboard tab stop, so read-only details can be scrolled without a pointer.
  * @csspart close-button - The localized icon close button of a `closable` anchor, named
  *   `Close {label}` (`mapCloseWithLabel`) with the anchor's accessible name, else `Close`.
  * @csspart close-icon - The wrapper of the close glyph.
@@ -181,12 +183,19 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   });
   private requestingClose = false;
   private readonly unattachedWarning = new OwnedTimeout(this);
+  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   override connectedCallback(): void {
     this.disconnectNotice.cancel();
     this.formerOwner = undefined;
     this.attachmentRevision += 1;
     super.connectedCallback();
+    // Long content takes a keyboard tab stop only while the body actually scrolls. Registered on
+    // first connection; the controller follows later disconnects and reconnects itself.
+    this.scrollRegions ??= trackScrollRegions(this, () => {
+      const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
+      return [body && { el: body, role: false }];
+    });
     const parent = this.parentElement as Partial<MapAnchorOwner> | null;
     if (!this.hasAttribute('slot') && parent && parent.localName !== this.localName && (parent.localName === tag('map') || typeof parent[MAP_ANCHOR_SEAM] === 'function')) {
       this.slot = 'anchors';
@@ -214,8 +223,9 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
    * it closed: false when not open, vetoed, or abandoned by a listener. */
   close(): boolean { return this.requestClose('api'); }
 
-  /** Synchronously focuses the first eligible content control, else the close button. Returns false
-   * when the panel is not shown or placed yet, is inert, or has nothing focusable; never queues. */
+  /** Synchronously focuses the first eligible content control, else the close button, else the
+   * `body` while its content overflows. Returns false when the panel is not shown or placed yet, is
+   * inert, or has nothing focusable; never queues. */
   focusContent(): boolean { return this.owner?.[MAP_ANCHOR_SEAM](this, 'focus') === true; }
 
   /** @internal Owning-map runtime seam: re-checks attachment, publishes placement, or closes on Escape. */

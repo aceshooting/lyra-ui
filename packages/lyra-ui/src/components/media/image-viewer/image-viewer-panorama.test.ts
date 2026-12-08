@@ -1,6 +1,7 @@
 import { PanoramaController as SharedPanoramaController, panoramaLoader as sharedPanoramaLoader } from '../../../internal/media-panorama.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-image-viewer.js';
@@ -658,6 +659,36 @@ describe('lr-image-viewer panorama', () => {
     await waitUntil(() => styles > count);
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(styles).to.equal(count + 1);
+  });
+
+  it('keeps flat-image annotation and highlight-limit notices silent while the panorama hides them', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${PNG} engine="webgl" projection="equirectangular"></lr-image-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="panorama"]')?.hasAttribute('data-ready') === true, 'renderer ready');
+    const announced: string[] = [];
+    const collect = (records: MutationRecord[]): void => {
+      for (const record of records) {
+        if (!(record.target as Element).hasAttribute?.(ANNOUNCEMENT_SINK_ATTRIBUTE)) continue;
+        for (const node of record.addedNodes) announced.push(node.textContent ?? '');
+      }
+    };
+    const observer = new MutationObserver(collect);
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      el.annotatable = true;
+      el.highlights = Array.from({ length: 205 }, (_, index) => ({
+        id: `h${index}`, anchor: { kind: 'region' as const, rect: { x: 1, y: 1, width: 2, height: 2 } },
+      }));
+      await el.updateComplete;
+      // wait-reason: asserting an absence; outlast the polite announcer's throttle window so a queued notice would have flushed.
+      await new Promise(resolve => setTimeout(resolve, 700));
+      collect(observer.takeRecords());
+      expect(announced.filter(text => text.startsWith('Annotation mode on') || text.startsWith('Showing 200'))).to.deep.equal([]);
+      el.projection = 'flat';
+      await waitUntil(() => announced.some(text => text.includes('Showing 200 of 205')),
+        'the limit notice follows the highlights back into view', { timeout: 2000 });
+    } finally {
+      observer.disconnect();
+    }
   });
 
 });

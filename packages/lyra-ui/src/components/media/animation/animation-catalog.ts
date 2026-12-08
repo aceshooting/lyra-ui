@@ -334,18 +334,24 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
   }
 }
 
+function buildAnimationCatalog(): LyraAnimationCatalog {
+  return Object.freeze({
+    ...Object.fromEntries(
+      LYRA_ANIMATION_NAMES.map((name) => [
+        name,
+        Object.freeze(
+          (resolveCatalogAnimation(name) ?? []).map((keyframe) => Object.freeze({ ...keyframe })),
+        ),
+      ]),
+    ),
+    easings: LYRA_EASINGS,
+  }) as LyraAnimationCatalog;
+}
+
 /**
  * Complete mirrored runtime catalog. Each keyframe array and record is frozen so the exported
  * namespace-shaped value cannot become mutable registry state shared by unrelated consumers.
+ * `<lr-animation>` resolves names on demand and never reads it, so the annotated build lets a
+ * bundler drop the whole eager catalog from an application that does not import it.
  */
-export const animations = Object.freeze({
-  ...Object.fromEntries(
-    LYRA_ANIMATION_NAMES.map((name) => [
-      name,
-      Object.freeze(
-        (resolveCatalogAnimation(name) ?? []).map((keyframe) => Object.freeze({ ...keyframe })),
-      ),
-    ]),
-  ),
-  easings: LYRA_EASINGS,
-}) as LyraAnimationCatalog;
+export const animations: LyraAnimationCatalog = /* @__PURE__ */ buildAnimationCatalog();

@@ -665,13 +665,23 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
         this.optionUpgrades.observeElement(box);
         continue;
       }
+      // The group's render-driven naming (an associated external label) resolves against an
+      // option's rendered semantic owner, and a reconciliation that leaves the selection unchanged
+      // does not render the group, so the group renders once when a newly owned option is ready.
+      let rendered = box.hasUpdated;
       const controller: ReactiveController = {
         hostUpdated: () => {
-          if (this.isConnected && this.ownsCheckbox(box)) this.scheduleSync();
+          if (!this.isConnected || !this.ownsCheckbox(box)) return;
+          this.scheduleSync();
+          if (!rendered) {
+            rendered = true;
+            this.requestUpdate();
+          }
         },
       };
       box.addController(controller);
       this.childControllers.set(box, controller);
+      if (rendered) this.requestUpdate();
     }
   }
 

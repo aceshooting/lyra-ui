@@ -155,7 +155,7 @@ export const styles = css`
       --lr-sequence-playback-icon-size,
       var(--_lr-sequence-playback-icon-size)
     );
-    transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
+    ${interactiveTransition}
     ${iconCentring}
   }
   .icon {
@@ -179,6 +179,15 @@ export const styles = css`
   }
   [part="play-button"]:focus-visible, [part~="transport-button"]:focus-visible {
     ${focusRingShorthand}
+  }
+  /* Forced colors flatten the border tint and pressed fill above into the system palette, so an
+     enabled button's hover and press get a system-colour outline instead. */
+  @media (forced-colors: active) {
+    [part="play-button"]:where(:not(:disabled):not(:focus-visible)):is(:hover, :active),
+    [part~="transport-button"]:where([aria-disabled="false"]:not(:focus-visible)):is(:hover, :active) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: var(--lr-border-width-thin);
+    }
   }
   [part="slider"] {
     accent-color: var(--lr-color-brand);

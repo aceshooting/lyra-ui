@@ -1,7 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-alert.js';
 import type { LyraAlert } from '../../lr-alert.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import {
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_SET_ACTIVE,
@@ -118,4 +119,67 @@ it('settles a toast lifecycle when the alert is moved into a document with no br
 
   expect(el.ownerDocument === detached).to.equal(true);
   el.remove();
+});
+
+describe('lr-alert transition, role and teardown state', () => {
+  it('keeps a vetoed hide from settling a later show() before the running show completes', async () => {
+    const el = await fixture<LyraAlert>(html`<lr-alert>Notice</lr-alert>`);
+    let shown = false;
+    el.addEventListener('lr-after-show', () => { shown = true; });
+    const showing = el.show();
+    el.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+    void el.hide();
+    expect(await el.show().then(() => shown), 'show() waits for lr-after-show').to.equal(true);
+    await showing;
+    expect(el.open).to.equal(true);
+  });
+
+  it('restores the default role on both the property and the attribute when role is cleared', async () => {
+    const el = await fixture<LyraAlert>(html`<lr-alert>Notice</lr-alert>`);
+    el.role = null;
+    await el.updateComplete;
+    expect([el.role, el.getAttribute('role')]).to.deep.equal(['alert', 'alert']);
+  });
+
+  it('settles show() while a looping animation decorates a part', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <style>
+        .looping::part(message) { animation: lr-alert-test-loop 1s linear infinite; }
+        @keyframes lr-alert-test-loop { to { opacity: 0.9; } }
+      </style>
+      <lr-alert class="looping">Notice</lr-alert>
+    </div>`);
+    const el = wrapper.querySelector<LyraAlert>('lr-alert')!;
+    let shown = false;
+    void el.show().then(() => { shown = true; });
+    await waitUntil(() => shown, 'show() never settled behind an infinite part animation');
+  });
+
+  it('keeps the countdown visible in forced colors', async () => {
+    const el = await fixture<LyraAlert>(html`<lr-alert open countdown="rtl" duration="60000">Notice</lr-alert>`);
+    const countdown = el.shadowRoot!.querySelector<HTMLElement>('.countdown')!;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      expect(getComputedStyle(countdown).backgroundColor).to.not.equal(getComputedStyle(base).backgroundColor);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('forgets former focus targets after a lasting removal', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button>Before</button><lr-alert open closable>Notice</lr-alert></div>`);
+    const el = wrapper.querySelector<LyraAlert>('lr-alert')!;
+    await focusByKeyboard(wrapper.querySelector('button')!);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!);
+    el.remove();
+    await aTimeout(0);
+    const state = el as unknown as { pendingFocusRepair?: unknown; focusReturnTarget?: unknown };
+    expect([state.pendingFocusRepair === undefined, state.focusReturnTarget === undefined]).to.deep.equal([true, true]);
+  });
 });

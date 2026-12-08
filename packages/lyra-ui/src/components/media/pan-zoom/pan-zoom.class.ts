@@ -213,7 +213,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     releasePointer(pan.image, pan.id);
   }
 
-  /** Current zoom multiplier (default 1), clamped to `minZoom`-`maxZoom`; reflects to the `zoom` attribute. */
+  /** Current zoom multiplier (default 1); reflects to the `zoom` attribute. The rendered scale is
+   *  clamped to `minZoom`-`maxZoom`, while an assigned out-of-range value is kept as written, so it
+   *  takes effect once the bounds allow it. */
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
   private pendingZoomChange?: number;
   /** Smallest allowed zoom multiplier (default 0.5). */
@@ -270,7 +272,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     const stepped = quantize ? Math.round(Math.round(value / step) * step * 100) / 100 : value;
     const next = Math.min(max, Math.max(min, stepped));
     if (next === this.zoom) return;
-    this.pendingZoomChange = next;
+    // An out-of-range stored value already renders clamped: syncing it to the same rendered scale
+    // is not a zoom change, so it fires no event.
+    if (next !== this.safeZoom) this.pendingZoomChange = next;
     this.zoom = next;
   }
 
@@ -306,8 +310,12 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   }
 
   private onImageClick(event: MouseEvent): void {
+    // The click that ends a drag consumes the drag marker, so a later click without its own
+    // pointerdown (assistive technology, `click()`) is never suppressed by an old drag.
+    const dragged = this.dragged;
+    this.dragged = false;
     if (!this.clickToZoom || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
-      event.metaKey || event.altKey || event.shiftKey || this.dragged || !this.viewportEl) return;
+      event.metaKey || event.altKey || event.shiftKey || (dragged && event.detail !== 0) || !this.viewportEl) return;
     this.toggleImageFit(event.detail === 0 ? undefined : pointerInViewport(this.viewportEl, event));
   }
 
@@ -331,8 +339,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   /** Sets `zoom` back to 1 and scrolls the viewport to its origin. */
   resetView(): void {
     this.resetZoom();
-    this.pendingView = this.isUpdatePending ? 'origin' : undefined;
-    this.viewportEl?.scrollTo({ left: 0, top: 0 });
+    const viewport = this.viewportEl;
+    if (this.isUpdatePending || !viewport) this.pendingView = 'origin';
+    else viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' });
   }
 
   private get viewportEl(): HTMLElement | null {
@@ -407,6 +416,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
         @focus=${this.onViewportFocus}
         @blur=${this.onViewportBlur}
       >
+        ${safeSrc && this.failedSrc === safeSrc
+          ? html`<div part="error">${this.localize('imageViewerFailedToLoad')}</div>`
+          : nothing}
         <div
           part="content"
           data-zoom=${String(zoom)}
@@ -414,7 +426,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
         >
           ${safeSrc
             ? this.failedSrc === safeSrc
-              ? html`<div part="error">${this.localize('imageViewerFailedToLoad')}</div>`
+              ? nothing
               : keyed(safeSrc, html`<img
                   src=${safeSrc}
                   alt=${this.alt}

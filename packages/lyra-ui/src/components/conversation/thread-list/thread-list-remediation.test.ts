@@ -4,7 +4,6 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { registerLyraLocale } from '../../../localization.js';
 import type { LyraSourceRecord } from '../../../data-sources.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -124,24 +123,20 @@ it('navigates Home, End, edge arrows and search ArrowDown through an indexed ite
     .threads=${Array.from({ length: 10000 }, (_, i) => ({ id: `t${i}`, title: `Thread ${i}` }))}></lr-thread-list>`);
   await waitUntil(() => el.itemElement('t0') !== null, 'the first row renders');
   expect(virtualListOf(el)!.source !== undefined, 'precondition: the list is fed an indexed source').to.equal(true);
-  // Arrow travel right after a long End jump lets lr-virtual-list re-render once while it applies
-  // its own pending measured-scroll correction; that list diagnostic is not under test here.
-  await captureReentrantUpdateWarning('lr-virtual-list', async () => {
-    await focusByKeyboard(el.itemElement('t0')!.shadowRoot!.querySelector<HTMLElement>('[part="select-button"]')!);
-    await sendKeys({ press: 'End' });
-    await waitUntil(() => rowFocused(el, 't9999'), 'End reaches the last thread');
-    for (let step = 1; step <= 40; step++) {
-      await sendKeys({ press: 'ArrowUp' });
-      await waitUntil(() => rowFocused(el, `t${9999 - step}`), `ArrowUp step ${step} crosses the rendered window`);
-    }
-    await sendKeys({ press: 'Home' });
-    await waitUntil(() => rowFocused(el, 't0'), 'Home reaches the first thread');
-    await sendKeys({ press: 'End' });
-    await waitUntil(() => rowFocused(el, 't9999'), 'End reaches the last thread again');
-    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!);
-    await sendKeys({ press: 'ArrowDown' });
-    await waitUntil(() => rowFocused(el, 't0'), 'search ArrowDown reaches the first thread');
-  });
+  await focusByKeyboard(el.itemElement('t0')!.shadowRoot!.querySelector<HTMLElement>('[part="select-button"]')!);
+  await sendKeys({ press: 'End' });
+  await waitUntil(() => rowFocused(el, 't9999'), 'End reaches the last thread');
+  for (let step = 1; step <= 40; step++) {
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => rowFocused(el, `t${9999 - step}`), `ArrowUp step ${step} crosses the rendered window`);
+  }
+  await sendKeys({ press: 'Home' });
+  await waitUntil(() => rowFocused(el, 't0'), 'Home reaches the first thread');
+  await sendKeys({ press: 'End' });
+  await waitUntil(() => rowFocused(el, 't9999'), 'End reaches the last thread again');
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!);
+  await sendKeys({ press: 'ArrowDown' });
+  await waitUntil(() => rowFocused(el, 't0'), 'search ArrowDown reaches the first thread');
 });
 
 it('refreshes group headings and row-action names when its locale catalog is registered later', async () => {

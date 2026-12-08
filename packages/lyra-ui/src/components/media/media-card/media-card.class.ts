@@ -15,6 +15,7 @@ import {
 } from '../../../internal/safe-url.js';
 import { styles } from './media-card.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
+import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_mediaCardImageAttachment, LYRA_DEFAULT_mediaCardOpenFileAttachment, LYRA_DEFAULT_mediaCardOpenImageAttachment, LYRA_DEFAULT_mediaCardOpenVideoAttachment, LYRA_DEFAULT_mediaCardUntitledFile, LYRA_DEFAULT_mediaCardVideoAttachment } from '../../../internal/default-strings/media.generated.js';
@@ -22,6 +23,9 @@ import { LYRA_DEFAULT_mediaCardOpenName } from '../../../internal/default-string
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraMediaCardKind = 'image' | 'video' | 'file';
+
+const kindConverter = optionalLiteralSetConverter<LyraMediaCardKind>(['image', 'video', 'file']);
+const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 
 export interface LyraMediaCardOpenDetail {
   src: string;
@@ -191,8 +195,9 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  before use — see the class doc. */
   @property() src = '';
 
-  /** Explicit format dispatch. Leave unset to auto-detect from `mime-type`. */
-  @property({ reflect: true }) kind?: LyraMediaCardKind;
+  /** Explicit format dispatch. Leave unset to auto-detect from `mime-type`; an empty or
+   *  unrecognized `kind` attribute also auto-detects. */
+  @property({ converter: kindConverter, reflect: true }) kind?: LyraMediaCardKind;
 
   /** Drives auto-detection when `kind` is unset. Attribute removal is consumed as an absent hint. */
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
@@ -261,12 +266,12 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  bordered, filled box. `'plain'` removes the border, background, padding and corner radius, so
    *  a card inside a dense chat transcript (or any container already drawing its own separation
    *  between attachments) doesn't double the frame. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ converter: frameConverter, reflect: true }) frame: LyraFrame = 'card';
 
   /** Effective kind used for rendering — `kind` if explicitly set,
    *  otherwise detected from `mime-type`. */
   private get resolvedKind(): LyraMediaCardKind {
-    return this.kind ?? detectKind(this.mimeType ?? '');
+    return kindConverter.normalize(this.kind) ?? detectKind(this.mimeType ?? '');
   }
 
   private get displayFilename(): string {
@@ -318,7 +323,8 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
     // Matches whichever safe-URL sink actually rendered (see the class doc):
     // falls back to a trimmed raw src so a whitespace-padded, otherwise-unsafe
     // src still reports the same value the DOM would show if it were safe.
-    const src = safeMediaCardSrc(this.src) ?? safeMediaCardLinkHref(this.src) ?? this.src.trim();
+    const src = safeMediaCardSrc(this.src) ?? safeMediaCardLinkHref(this.src) ??
+      (typeof this.src === 'string' ? this.src.trim() : '');
     return { src, filename: this.filename };
   }
 
@@ -360,9 +366,10 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
 
   /**
    * Focus the primary action: the image button, video open button, or safe-file anchor.
-   * Unsafe/inert file previews have no action, so this is a no-op for them.
+   * Unsafe/inert file previews and `disabled` cards have no action, so this is a no-op for them.
    */
   override focus(options?: FocusOptions): void {
+    if (this.disabled) return;
     if (this.deferFocusUntilRendered(options)) return;
     this.primaryAction?.focus(options);
   }

@@ -1,6 +1,8 @@
 import { expect, fixture, fixtureCleanup, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from '../../lr-map.js';
@@ -304,4 +306,45 @@ it('releases a layers control the renderer rejects after attaching it, and insta
   expect(peer.controls.size, 'exactly the one accepted control is registered').to.equal(registered + 1);
   const terrain = root.querySelectorAll<HTMLInputElement>('[part="layers-panel"] input[name="basemap"]')[1]!;
   expect(terrain.checked, 'the later assignment, not the rejected one, is rendered').to.equal(true);
+});
+
+it('closes the open control when the map becomes inert', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const details = root.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const opened = oneEvent(details, 'toggle');
+  root.querySelector<HTMLElement>('[part="layers-trigger"]')!.click();
+  await opened;
+  map.inert = true;
+  await waitUntil(() => !details.open, 'a blocked map closes its layers control');
+  map.inert = false;
+  await map.updateComplete;
+  expect(details.open).to.equal(false);
+  expect(details.inert).to.equal(false);
+});
+
+it('gives disabled layer choices a disabled affordance and outlines hovered controls under forced colors', async () => {
+  const map = await mount(layers);
+  map.style.setProperty('--lr-transition-fast', '0s');
+  const root = map.shadowRoot!;
+  const trigger = root.querySelector<HTMLElement>('[part="layers-trigger"]')!;
+  const details = root.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const opened = oneEvent(details, 'toggle');
+  trigger.click();
+  await opened;
+  const disabled = [...root.querySelectorAll<HTMLElement>('.map-layers-option')].find(option => option.querySelector('input:disabled'))!;
+  expect(getComputedStyle(disabled).cursor).to.equal('not-allowed');
+  expect(Number(getComputedStyle(disabled).opacity)).to.be.below(1);
+  const rest = getComputedStyle(disabled).backgroundColor;
+  await resetMouse();
+  try {
+    await hoverUntilMatched(disabled, 'disabled choice receives hover');
+    expect(getComputedStyle(disabled).backgroundColor).to.equal(rest);
+    await setForcedColors('active');
+    await hoverUntilMatched(trigger, 'trigger receives hover');
+    await waitUntil(() => getComputedStyle(trigger).outlineStyle === 'solid', 'forced-colors hover outline');
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
 });

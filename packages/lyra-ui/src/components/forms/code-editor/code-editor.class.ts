@@ -384,6 +384,12 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private logicalLineCount?: { value: string; count: number };
   private wrappedLineStarts?: { value: string; offsets: number[] };
 
+  /** Declared so the element keeps its public zero-argument constructor; a native submit's
+   *  `invalid` marks the field interacted through the shared form-associated base. */
+  constructor() {
+    super();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.observeTextGeometry();
@@ -409,6 +415,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     super.interactionChanged();
     this.requestUpdate();
   }
+
+  /** Declared here (not only inherited) so the documented form-reset member stays on this element's
+   *  public surface; the shared reset also clears the interaction flag behind `:state(user-*)`. */
+  override formResetCallback(): void {
+    super.formResetCallback();
+  }
+
   /** The normalized live value. Native textarea line endings are always LF; the host, form state,
    * gutter and selection APIs use that same representation. */
   override get value(): string {

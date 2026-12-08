@@ -2508,7 +2508,7 @@ bubble anchors to the date editor. The editors' own popup, clear and validity ev
 (`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field.
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
-hint and error (see [External descriptions](#external-descriptions)). While the field matches
+hint and error (see External descriptions in the forms guide). While the field matches
 `:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
@@ -6368,8 +6368,14 @@ an empty-label control; the visible density can still grow with the shared size 
 `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`) and `--lr-radio-label-color`
 (default `var(--lr-color-text)`) set `[part='label']`'s text size and colour. In
 `appearance="button"` an unset label size follows the `size` tier's `--lr-form-control-font-size`,
-matching `lr-radio-button`, and the `--lr-radio-button-*` paint hooks listed under `lr-radio-button`
-apply.
+matching `lr-radio-button`, and the `lr-radio-button` paint hooks apply (defaults under that
+section): `--lr-radio-button-bg`, `--lr-radio-button-border-color`, `--lr-radio-button-hover-bg`,
+`--lr-radio-button-hover-border-color`, `--lr-radio-button-active-bg` and
+`--lr-radio-button-active-border-color` paint the unchecked button at rest, hovered and pressed;
+`--lr-radio-button-checked-bg`, `--lr-radio-button-checked-border-color` and
+`--lr-radio-button-checked-color` paint it checked, and `--lr-radio-button-checked-hover-bg`,
+`--lr-radio-button-checked-hover-border-color`, `--lr-radio-button-checked-active-bg` and
+`--lr-radio-button-checked-active-border-color` paint its checked hover and press.
 
 `--lr-radio-bg` (default `var(--lr-color-surface)`) and `--lr-radio-border-color` (default
 `var(--lr-color-border)`) paint the unchecked `[part='circle']` at rest.
@@ -9180,8 +9186,10 @@ toggles join, and `var(--lr-space-2xs)` when vertical) and `--lr-toggle-group-wr
 
 The `start` and `end` slots forward adornments to both compact and searchable triggers.
 
-Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
-`--lr-form-control-label-color`.
+Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height` (default `inherit`),
+`--lr-form-control-label-text-align` (default `inherit`), and `--lr-form-control-label-text-transform`
+(default `inherit`).
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
@@ -9380,8 +9388,10 @@ const displayedAmount = convertCurrency(100, 'EUR', 'USD', snapshot);
 
 The `start` and `end` slots forward adornments to both compact and searchable triggers. Country flags can appear alongside the leading adornment.
 
-Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
-`--lr-form-control-label-color`.
+Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height` (default `inherit`),
+`--lr-form-control-label-text-align` (default `inherit`), and `--lr-form-control-label-text-transform`
+(default `inherit`).
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 

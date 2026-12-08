@@ -171,6 +171,14 @@ const comparisonFrames = new WeakMap<HTMLCanvasElement, {
   markup: EditorMarkup | undefined;
 }>();
 
+/** Concrete dark and light divider colours; the caller resolves them from its overlay tokens. */
+export interface EditorDividerPaint {
+  readonly dark: string;
+  readonly light: string;
+}
+
+const defaultDivider: EditorDividerPaint = { dark: '#000', light: '#fff' };
+
 /** Compose the neutral and adjusted portions of the same crop on one preview surface. */
 export function renderEditorComparison(
   canvas: HTMLCanvasElement,
@@ -181,6 +189,7 @@ export function renderEditorComparison(
   position: number,
   rtl: boolean,
   markup?: EditorMarkup,
+  divider: EditorDividerPaint = defaultDivider,
 ): void {
   const frame = comparisonFrames.get(scratch);
   if (frame?.image !== image || frame.settings !== settings || frame.edge !== maxEdge || frame.markup !== markup) {
@@ -209,9 +218,9 @@ export function renderEditorComparison(
   }
   if (split > 0 && split < width) {
     // Adjacent dark and light pixels keep the divider visible over bright and dark photo regions.
-    context.fillStyle = '#000';
+    context.fillStyle = divider.dark;
     context.fillRect(split - 1, 0, 1, height);
-    context.fillStyle = '#fff';
+    context.fillStyle = divider.light;
     context.fillRect(split, 0, 1, height);
   }
 }

@@ -100,18 +100,26 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
 
   private observe(container: HTMLElement): () => void {
     const doc = container.ownerDocument;
-    const view = doc.defaultView!;
+    const view = doc.defaultView;
+    // A windowless document cannot paint the readout; its next visibility check clears it.
+    if (!view) return () => {};
     const recheck = (): void => { if (!visible(container)) this.clear(); };
-    const observer = new view.MutationObserver(recheck);
-    for (let node: Element | null = container; node; node = flattenedParentElement(node)) {
-      observer.observe(node, { attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
-    }
-    const resize = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(recheck) : undefined;
-    resize?.observe(container);
+    let observer: MutationObserver | undefined, resize: ResizeObserver | undefined;
+    // A restricted realm that refuses an observer leaves the remaining visibility checks in place.
+    try {
+      observer = new view.MutationObserver(recheck);
+      for (let node: Element | null = container; node; node = flattenedParentElement(node)) {
+        observer.observe(node, { attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+      }
+    } catch { observer?.disconnect(); observer = undefined; }
+    try {
+      resize = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(recheck) : undefined;
+      resize?.observe(container);
+    } catch { resize?.disconnect(); resize = undefined; }
     view.addEventListener('blur', this.clear);
     doc.addEventListener('visibilitychange', recheck);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       resize?.disconnect();
       view.removeEventListener('blur', this.clear);
       doc.removeEventListener('visibilitychange', recheck);

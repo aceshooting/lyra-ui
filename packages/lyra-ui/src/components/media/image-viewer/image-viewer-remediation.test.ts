@@ -5,6 +5,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-image-viewer.js';
 import { LyraImageViewer } from '../../lr-image-viewer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const imageSrc = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -398,4 +399,114 @@ it('paints hovered toolbar controls from the component hover token', async () =>
   } finally {
     await resetMouse();
   }
+});
+
+describe('state synchronization', () => {
+  it('keeps the fit control on the current fit after a user choice and later programmatic changes', async () => {
+    const el = await loadedViewer();
+    const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="fit-control"]')!;
+    select.value = 'actual';
+    select.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    expect(el.fit).to.equal('actual');
+    for (const fit of ['contain', 'actual', 'width'] as const) {
+      el.fit = fit;
+      await el.updateComplete;
+      expect(select.value, `after fit=${fit}`).to.equal(fit);
+    }
+  });
+
+  it('repairs a foreign fit or rotation attribute that normalizes to the value already held', async () => {
+    const el = await loadedViewer();
+    el.fit = 'contain';
+    await el.updateComplete;
+    el.setAttribute('fit', 'bogus');
+    el.setAttribute('rotation', '360');
+    await el.updateComplete;
+    expect([el.fit, el.getAttribute('fit'), el.rotation, el.getAttribute('rotation')]).to.deep.equal(['contain', 'contain', 0, '0']);
+    const viewport = el.shadowRoot!.querySelector('[part="frame"]')!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+    expect(getComputedStyle(viewport).containerType).to.equal('size');
+  });
+
+  it('settles an image that completed before its load listener could observe it', async () => {
+    const src = pngOfSize(7, 5);
+    const preload = new Image();
+    preload.src = src;
+    await preload.decode();
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const loads: { naturalWidth: number; naturalHeight: number }[] = [];
+    const mount = (swallow: boolean): LyraImageViewer => {
+      const el = document.createElement('lr-image-viewer') as LyraImageViewer;
+      el.src = src;
+      el.addEventListener('lr-load', (event) => { loads.push((event as CustomEvent<{ naturalWidth: number; naturalHeight: number }>).detail); });
+      container.append(el);
+      // Stands in for a server-rendered image whose terminal event fired before hydration.
+      if (swallow) for (const type of ['load', 'error']) el.shadowRoot!.addEventListener(type, (event) => event.stopPropagation(), true);
+      return el;
+    };
+    const operable = (el: LyraImageViewer): boolean => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="rotate-button"]')?.disabled === false;
+
+    const missed = mount(true);
+    await waitUntil(() => missed.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')?.complete === true, 'image completes');
+    missed.name = 'Photo';
+    await waitUntil(() => operable(missed), 'a completed image settles without its load event');
+    expect(loads).to.deep.equal([{ naturalWidth: 7, naturalHeight: 5 }]);
+
+    // A complete cached image whose native load is still queued reports one load, not two.
+    const cached = mount(false);
+    await waitUntil(() => operable(cached), 'cached image settles');
+    await paint();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loads.length).to.equal(2);
+  });
+
+  it('ignores annotation pointer input on a collapsed image wrapper', async () => {
+    const el = await loadedViewer();
+    const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part="image-wrapper"]')!;
+    wrapper.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+    wrapper.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 7, isPrimary: true, button: 0, clientX: 4, clientY: 4, bubbles: true, composed: true, cancelable: true,
+    }));
+    wrapper.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, isPrimary: true, clientX: 9, clientY: 9, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="annotation-box"]').length).to.equal(0);
+  });
+
+  it('resolves false instead of throwing for a target whose fields cannot be read', async () => {
+    const el = await loadedViewer();
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const result = oneEvent(el, 'lr-anchor-result');
+    let thrown = false;
+    let found: Promise<boolean> | undefined;
+    try { found = el.scrollToAnchor(proxy as never); } catch { thrown = true; }
+    expect(thrown).to.equal(false);
+    expect(await found).to.equal(false);
+    expect((await result).detail.found).to.equal(false);
+  });
+
+  it('keeps focus on a remaining highlight when the focused highlight is removed', async () => {
+    const el = await loadedViewer();
+    const region = (id: string, x: number) => ({ id, label: id, anchor: { kind: 'region' as const, rect: { x, y: 10, width: 20, height: 20 } } });
+    el.highlights = [region('a', 10), region('b', 50)];
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="highlight"]').length === 2);
+    await focusByKeyboard(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="highlight"]')[1]!);
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-highlight-id')).to.equal('b');
+    el.highlights = [region('a', 10)];
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-highlight-id')).to.equal('a');
+  });
+
+  it('announces keyboard annotation progress in the shared polite region', async () => {
+    const el = await loadedViewer();
+    const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part="image-wrapper"]')!;
+    await focusByKeyboard(wrapper);
+    await sendKeys({ press: 'Enter' });
+    await sendKeys({ press: 'Escape' });
+    const polite = () => [...document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"] > *`)].map((node) => node.textContent);
+    await waitUntil(() => polite().includes('Region cancelled.'), 'forced cancellation notice');
+    await sendKeys({ press: 'Enter' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => polite().includes('Region added.'), 'forced commit notice');
+  });
 });

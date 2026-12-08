@@ -183,3 +183,44 @@ it('does not impose a twenty-rem floor on a shrink-to-fit iframe wrapper', async
   expect(getComputedStyle(frame).containerType).to.equal('normal');
   expect(outer.getBoundingClientRect().width).to.be.lessThan(200);
 });
+
+it('closes the host focus pair when a navigation change replaces a frame the engine kept focused', async () => {
+  const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame sandbox="allow-same-origin" srcdoc="<p>One</p>"></lr-zoomable-frame>`);
+  await waitUntil(() => Boolean(el.contentDocument?.body), 'the inline document loads');
+  const relays: string[] = [];
+  el.addEventListener('focus', (event) => { if (event.bubbles) relays.push('focus'); });
+  el.addEventListener('blur', (event) => { if (event.bubbles) relays.push('blur'); });
+  el.focus();
+  await waitUntil(() => relays.includes('focus'), 'the frame takes focus');
+  const frame = el.shadowRoot!.querySelector('iframe')!;
+  // An engine can leave the outgoing iframe focused after its own blur() and its window's.
+  Object.defineProperty(frame, 'blur', { configurable: true, value: () => undefined });
+  Object.defineProperty(frame.contentWindow!, 'blur', { configurable: true, value: () => undefined });
+  el.srcdoc = '<p>Two</p>';
+  await el.updateComplete;
+  expect(relays).to.deep.equal(['focus', 'blur']);
+  el.focus();
+  await waitUntil(() => relays.length === 3, 'the replacement frame relays its own focus');
+  expect(relays).to.deep.equal(['focus', 'blur', 'focus']);
+});
+
+it('syncs every observed Lyra theme attribute into a same-origin frame and restores it on opt-out', async () => {
+  const root = document.documentElement;
+  const previous = root.getAttribute('data-lr-mode');
+  root.setAttribute('data-lr-mode', 'dark');
+  try {
+    const el = await fixture<LyraZoomableFrame>(html`
+      <lr-zoomable-frame with-theme-sync sandbox="allow-same-origin" srcdoc="<p>Preview</p>"></lr-zoomable-frame>
+    `);
+    await waitUntil(
+      () => el.contentDocument?.documentElement?.getAttribute('data-lr-mode') === 'dark',
+      'the mode attribute reaches the framed document',
+    );
+    el.withThemeSync = false;
+    await el.updateComplete;
+    expect(el.contentDocument?.documentElement.getAttribute('data-lr-mode')).to.equal(null);
+  } finally {
+    if (previous === null) root.removeAttribute('data-lr-mode');
+    else root.setAttribute('data-lr-mode', previous);
+  }
+});

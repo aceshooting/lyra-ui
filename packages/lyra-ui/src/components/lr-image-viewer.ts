@@ -6,7 +6,6 @@ import { LyraImageViewer } from './media/image-viewer/image-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from './viewers/document-viewer/registry.js';
 import './lr-pan-zoom.js';
-import './lr-live-region.js';
 
 defineElement('image-viewer', LyraImageViewer);
 

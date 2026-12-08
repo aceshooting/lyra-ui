@@ -142,13 +142,22 @@ export function createMapConstructionScheduler(host: Element, construct: () => v
         admit();
         return () => {};
       }
-      const observer = new Observer(entries => {
-        const visible = readIntersecting(entries, host);
-        if (visible === true) admit();
-        else if (visible === false) defer?.();
-      });
-      observer.observe(host);
-      return () => observer.disconnect();
+      let observer: IntersectionObserver | undefined;
+      // A restricted observer degrades to immediate admission, like a realm without one.
+      try {
+        observer = new Observer(entries => {
+          const visible = readIntersecting(entries, host);
+          if (visible === true) admit();
+          else if (visible === false) defer?.();
+        });
+        observer.observe(host);
+      } catch {
+        try { observer?.disconnect(); } catch { /* Nothing was observed. */ }
+        admit();
+        return () => {};
+      }
+      const active = observer;
+      return () => active.disconnect();
     },
     interaction(admit, delay) {
       // Passive capture listeners only observe the input; the event itself continues unchanged.

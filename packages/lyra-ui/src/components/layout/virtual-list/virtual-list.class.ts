@@ -32,7 +32,7 @@ import {
   finiteInteger,
   finiteNumber,
 } from '../../../internal/numbers.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import {
   getOwnDataDescriptor,
@@ -50,13 +50,14 @@ const MAX_SCROLL_EXTENT_PX = 8_000_000;
 /** Initial block-size estimate for a visible group marker, replaced by its live measurement. */
 const DEFAULT_GROUP_ESTIMATE_PX = 32;
 const DEFAULT_OVERSCAN_ROWS = 6;
-/** Largest accepted overscan on either side of the visible range. This keeps
- *  an accidental huge value from defeating virtualization. */
+/** Largest number of `groups` entries read from one assignment. This keeps an accidental huge
+ *  collection from defeating virtualization. */
 const MAX_VIRTUAL_LIST_GROUPS = 10_000;
 const EMPTY_VIRTUAL_LIST_GROUPS: readonly LyraVirtualListGroup[] = Object.freeze([]);
 
 function normalizeOverscan(value: string | number | null): number {
-  if (value === null) return DEFAULT_OVERSCAN_ROWS;
+  // A blank attribute (a framework serializing an unset value as "") keeps the default, never 0.
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return DEFAULT_OVERSCAN_ROWS;
   const numeric = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_OVERSCAN_ROWS;
   return Math.min(MAX_OVERSCAN_ROWS, Math.max(0, Math.floor(numeric)));
@@ -126,20 +127,9 @@ const ROW_PROJECTION = literalSetConverter<LyraVirtualListRowProjection>(
   'shadow'
 );
 
-/**
- * Reserved attribute marking a light-DOM row wrapper this component created in
- * `row-projection="light"` mode, so consumer CSS, DOM diffing and snapshot tests can recognise a
- * library-owned light-DOM node. `::part()` cannot address one -- a projected row is in the
- * document's tree, not a shadow tree -- so this replaces `closest('[part="row"]')` for a delegated
- * listener in that mode. Built through `tag()`, exactly like `ANNOUNCEMENT_SINK_ATTRIBUTE`.
- */
-
-/** Reserved attribute marking the projected sticky-band wrapper. Same rationale as
- *  {@linkcode VIRTUAL_LIST_ROW_ATTRIBUTE}. */
-
-/** lit-html binds attribute VALUES, never attribute NAMES, and the two reserved names above are
- *  derived from `tag()` rather than typed out — so the light template splices them in as static
- *  values. Both are module-level constants on purpose: `lit/static-html.js` caches a call site's
+/** lit-html binds attribute VALUES, never attribute NAMES, and the reserved row attribute is
+ *  derived from `tag()` rather than typed out — so the light template splices it in as a static
+ *  value. It is a module-level constant on purpose: `lit/static-html.js` caches a call site's
  *  expanded template by static-value identity, and a fresh `unsafeStatic()` per render would miss
  *  that cache on every frame. */
 const ROW_ATTRIBUTE_STATIC = unsafeStatic(VIRTUAL_LIST_ROW_ATTRIBUTE);
@@ -459,6 +449,8 @@ export interface LyraVirtualListEventMap {
  *   where there is no group to pin). Always `aria-hidden`, `inert`, and pointer-transparent; put
  *   interactive actions in the real group row.
  * @csspart row - One rendered row's absolutely-positioned wrapper
+ *   (`role="listitem"`); `renderItem`'s return value renders inside it. Normal content wraps
+ *   within the row; consumer content can opt out with `white-space: nowrap`.
  * @cssprop [--lr-virtual-list-row-mark-bg=revert] - Background for `<mark>` inside callback
  *   content marked with `data-lr-virtual-list-mark`.
  * @cssprop [--lr-virtual-list-row-mark-color=revert] - Foreground for opted-in row marks.
@@ -466,8 +458,6 @@ export interface LyraVirtualListEventMap {
  * @cssprop [--lr-virtual-list-row-mark-padding=0] - Padding for opted-in row marks.
  * @cssprop [--lr-virtual-list-row-link-color=revert] - Anchor color inside callback content
  *   marked with `data-lr-virtual-list-link`.
- *   (`role="listitem"`); `renderItem`'s return value renders inside it. Normal content wraps
- *   within the row; consumer content can opt out with `white-space: nowrap`.
  * @cssprop [--lr-virtual-list-sticky-group-bg=var(--lr-color-surface)] - Background of the pinned
  *   `sticky-group` overlay, so rows scrolling beneath it do not show through.
  * @cssprop [--lr-virtual-list-sticky-header-offset=0] - Distance the `sticky-group` band pins below
@@ -830,12 +820,17 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return logical < 0 ? logical : logical / this.scrollScale(viewport);
   }
 
-  /** Keep row sizes in layout pixels; only the distance travelled by the scrollbar is scaled. */
-  private physicalRowOffset(logical: number): number {
-    if (this.scrollScale() === 1) return logical;
-    const physical = this.scrollRoundingAnchor?.logical === this.containerScrollTop
+  /** The physical scroll position rows are laid out against, or `null` while travel is unscaled.
+   *  Read once per render and handed to {@link physicalRowOffset} for every row and marker. */
+  private physicalRowAnchor(scale: number): number | null {
+    if (scale === 1) return null;
+    return this.scrollRoundingAnchor?.logical === this.containerScrollTop
       ? this.scrollRoundingAnchor.physical : this.physicalScroll(this.containerScrollTop);
-    return physical + logical - this.containerScrollTop;
+  }
+
+  /** Keep row sizes in layout pixels; only the distance travelled by the scrollbar is scaled. */
+  private physicalRowOffset(logical: number, anchor: number | null): number {
+    return anchor === null ? logical : anchor + logical - this.containerScrollTop;
   }
 
   /** Retain the subpixel remainder lost by native scrollTop rounding at a programmatic target. */
@@ -972,10 +967,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           matrix.m22 <= 0) return null;
         scale *= matrix.m22;
       }
-      const parent: Node | null = current.assignedSlot ?? current.parentNode;
-      current = parent?.nodeType === Node.ELEMENT_NODE ? parent as Element :
-        parent?.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in parent
-          ? (parent as ShadowRoot).host : null;
+      current = composedParentElement(current);
     }
     return current === ancestor && Number.isFinite(scale) && scale > 0 ? scale : null;
   }
@@ -1218,7 +1210,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     lastMeasurementGeneration: number;
   };
   private measurementGeneration = 0;
-  private smoothScrollWait?: { owner: Window; handle: number };
+  /** Quiet interval after native smooth motion, before a pending correction applies fresh geometry. */
+  private readonly smoothScrollWait = new OwnedTimeout(this);
   private isFirstUpdate = true;
 
   /** The sticky overlay's measured block size, used both for the push-off overlap math and for the
@@ -1502,7 +1495,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       changed.has('scrollElement')
     ) {
       this.pendingScrollCorrection = undefined;
-      this.cancelSmoothScrollWait();
+      this.smoothScrollWait.cancel();
     } else if (this.pendingScrollCorrection) this.pendingScrollCorrection.source = this.effectiveSource;
     this.appendIdentityStart = -1;
     const previous = changed.has('source') ? changed.get('source') : changed.get('items');
@@ -1607,10 +1600,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // scroll/viewport state, so this runs on a pure scroll-driven update too.
     this.computeRange();
     this.limitCompositionWindow();
+    // The shadow render commits next. A first update has no rows yet (and under SSR no focus).
+    if (this.hasUpdated) this.beginRowCommit();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.endRowCommit();
     // Ordering is load-bearing twice over. The row wrappers must be populated before the first
     // ResizeObserver.observe() below, or the first measurement is a spurious zero; and before
     // maybeCorrectPendingScroll() -> performScrollTo() -> readScrollMetrics() forces layout, which
@@ -1806,7 +1802,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       // offset. Shift the scroll coordinate by the same delta so the first visible row remains
       // anchored; without this, a far scrollToIndex() jump can immediately reinterpret its target
       // as a different window when the old measurements are discarded.
-      if (removedDeltaBeforeWindow !== 0 && !this.smoothScrollWait) {
+      if (removedDeltaBeforeWindow !== 0 && !this.smoothScrollWait.pending) {
         // Anchoring is a *shift*, so it reads and writes the unclamped position: starting from the
         // clamped zero while an external scroller still sits above the list would turn the shift
         // into a jump down to the list's top. Only the windowing state keeps the clamped value.
@@ -2187,7 +2183,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   private detachContainerListeners(): void {
-    this.cancelSmoothScrollWait();
+    this.smoothScrollWait.cancel();
     this.scrollRoundingAnchor = undefined;
     this.externalStyleObserver?.disconnect();
     this.externalStyleObserver = undefined;
@@ -2223,7 +2219,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   };
 
   private onScroll = (e: Event): void => {
-    if (this.smoothScrollWait) this.waitForSmoothScroll();
+    if (this.smoothScrollWait.pending) this.waitForSmoothScroll();
     if (this.externalScroller) {
       // Deferred to the coalescing frame below: an external position is a rect delta, and taking
       // one per native `scroll` event would force a layout per event instead of per frame.
@@ -2387,7 +2383,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #commitHeightMeasurements(base: HTMLElement | undefined, oldScrollTop: number, scrollAdjustment: number): void {
-    if (base && scrollAdjustment !== 0 && !this.smoothScrollWait) {
+    if (base && scrollAdjustment !== 0 && !this.smoothScrollWait.pending) {
       const nextScrollTop = oldScrollTop + scrollAdjustment;
       this.applyScrollPosition(nextScrollTop);
       this.containerScrollTop = Math.max(0, nextScrollTop);
@@ -2596,35 +2592,21 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // the list" -- which is exactly where `align: 'end'` on one of the first rows belongs. Both
     // branches of applyScrollPosition() already clamp to the scrolling element's own legal domain.
     if (behavior === 'smooth') this.waitForSmoothScroll();
-    else this.cancelSmoothScrollWait();
+    else this.smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);
     return true;
-  }
-
-  private cancelSmoothScrollWait(): void {
-    const waiting = this.smoothScrollWait;
-    this.smoothScrollWait = undefined;
-    if (waiting) waiting.owner.clearTimeout(waiting.handle);
   }
 
   /** Let native motion finish before applying fresh geometry: restarting on each observed row
    * keeps a distant target perpetually at the start of its easing curve. A quiet scroll interval
    * also works in owners without scrollend and when the requested position is already reached. */
   private waitForSmoothScroll(): void {
-    this.cancelSmoothScrollWait();
-    const owner = this.ownerDocument.defaultView;
-    if (!owner || !this.isConnected) return;
-    const waiting = { owner, handle: owner.setTimeout(() => {
-      if (this.smoothScrollWait !== waiting) return;
-      this.smoothScrollWait = undefined;
-      this.maybeCorrectPendingScroll();
-    }, 150) };
-    this.smoothScrollWait = waiting;
+    this.smoothScrollWait.schedule(150, () => this.maybeCorrectPendingScroll());
   }
 
   private maybeCorrectPendingScroll(): void {
     const pending = this.pendingScrollCorrection;
-    if (!pending || this.smoothScrollWait || pending.lastMeasurementGeneration >= this.measurementGeneration) return;
+    if (!pending || this.smoothScrollWait.pending || pending.lastMeasurementGeneration >= this.measurementGeneration) return;
     if (
       pending.source !== this.effectiveSource ||
       pending.keyFunction !== this.keyFunction ||
@@ -2649,7 +2631,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
     // Native motion has settled. Apply the newly measured destination without starting another
     // animation through still-unmeasured rows; those would require more and more animations.
-    this.performScrollTo(index, pending.align, 'auto');
+    // 'instant', never 'auto': 'auto' defers to a consumer's scroll-behavior: smooth.
+    this.performScrollTo(index, pending.align, 'instant');
     pending.index = index;
     pending.lastMeasurementGeneration = this.measurementGeneration;
     if (
@@ -2725,9 +2708,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       return;
     }
     const anchor = this.ensureProjectionAnchor();
-    this.projectionPart = render(this.renderProjectedRows(), this, {
-      renderBefore: anchor,
-      host: this,
+    this.commitRows(() => {
+      this.projectionPart = render(this.renderProjectedRows(), this, {
+        renderBefore: anchor,
+        host: this,
+      });
     });
   }
 
@@ -2801,23 +2786,74 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     );
   }
 
+  /** This list's own `[part="row"]` wrapper holding `node` in the composed tree, or `null`. A
+   *  projected light-DOM row reaches its wrapper through the slot it is assigned to. */
+  private rowContaining(node: EventTarget | null): Element | null {
+    if (!node || typeof (node as Element).getAttribute !== 'function') return null;
+    for (let current: Element | null = node as Element; current && current !== this; current = composedParentElement(current)) {
+      if (current.getAttribute('part') === 'row' && current.getRootNode() === this.renderRoot) return current;
+    }
+    return null;
+  }
+
   /** The focused row's index when it sits outside the window: it stays mounted until focus leaves. */
   private focusedRowOutsideWindow(includeInside = false): number {
-    for (let node = deepActiveElementIn(this.ownerDocument); node && node !== this; node = composedParentElement(node)) {
-      if (node.getAttribute('part') !== 'row' || node.getRootNode() !== this.renderRoot) continue;
-      const index = Number(node.getAttribute('data-row-index'));
-      return Number.isInteger(index) && index >= 0 && index < this.itemCount &&
-        (includeInside || index < this.renderStart || index > this.renderEnd) &&
-        node.getAttribute('data-row-key') === domKeyToken(this.keyOf(this.itemAt(index), index))
-        ? index
-        : -1;
+    const node = this.rowContaining(deepActiveElementIn(this.ownerDocument));
+    if (!node) return -1;
+    const index = Number(node.getAttribute('data-row-index'));
+    return Number.isInteger(index) && index >= 0 && index < this.itemCount &&
+      (includeInside || index < this.renderStart || index > this.renderEnd) &&
+      node.getAttribute('data-row-key') === domKeyToken(this.keyOf(this.itemAt(index), index))
+      ? index
+      : -1;
+  }
+
+  /** True while a window commit runs: the blur of a row it moves is not focus leaving that row. */
+  private committingRows = false;
+  /** The control focused inside a row when the running window commit began. */
+  private rowCommitFocus: Element | null = null;
+
+  /**
+   * Brackets one commit of the row window (the shadow render, from `willUpdate()` to `updated()`,
+   * or the light-DOM projection). Reordering keyed rows can move the focused row's node, and moving
+   * a focused node drops its focus synchronously. A focused row stays mounted until focus leaves
+   * it, so focus the commit itself dropped returns to the same control, without scrolling the
+   * retained row into view.
+   */
+  private beginRowCommit(): void {
+    const active = deepActiveElementIn(this.ownerDocument);
+    this.rowCommitFocus = active && this.rowContaining(active) ? active : null;
+    this.committingRows = true;
+  }
+
+  private endRowCommit(): void {
+    const focused = this.rowCommitFocus;
+    this.rowCommitFocus = null;
+    this.committingRows = false;
+    if (!focused?.isConnected) return;
+    const ownerDocument = this.ownerDocument;
+    const now = deepActiveElementIn(ownerDocument);
+    const dropped = now === null || now === ownerDocument.body || now === ownerDocument.documentElement;
+    if (!dropped || !this.rowContaining(focused)) return;
+    (focused as HTMLElement).focus({ preventScroll: true });
+  }
+
+  private commitRows(commit: () => void): void {
+    this.beginRowCommit();
+    try {
+      commit();
+    } finally {
+      this.endRowCommit();
     }
-    return -1;
   }
 
   private onFocusOut = (event: FocusEvent): void => {
-    const next = event.relatedTarget as Node | null;
-    if (this.pinnedRow >= 0 && !(next && (this.contains(next) || this.renderRoot.contains(next)))) super.requestUpdate();
+    if (this.pinnedRow < 0 || this.committingRows) return;
+    // Focus moving within the retained row keeps it; moving anywhere else -- another row, the
+    // scroller itself, or out of the list -- releases it on the next render.
+    const row = this.rowContaining(event.relatedTarget);
+    if (row?.getAttribute('data-row-index') === String(this.pinnedRow)) return;
+    super.requestUpdate();
   };
 
   private renderRow(
@@ -2826,10 +2862,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     total: number,
     activeIndex: number,
     identity: string,
-    key: VirtualListKey
+    key: VirtualListKey,
+    anchor: number | null
   ): TemplateResult {
-    let top = this.physicalRowOffset(this.offsetAt(index));
-    if (this.scrollScale() > 1 && (index < this.renderStart || index > this.renderEnd)) {
+    let top = this.physicalRowOffset(this.offsetAt(index), anchor);
+    if (anchor !== null && (index < this.renderStart || index > this.renderEnd)) {
       // A retained focused row must not extend the browser's capped scrollable overflow.
       const height = this.rowHeightAt(index);
       top = Math.max(-height, Math.min(MAX_SCROLL_EXTENT_PX - height, top));
@@ -2936,7 +2973,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return group.label ?? (typeof group.key === 'number' ? this.formatLocaleNumber(group.key) : group.key);
   }
 
-  private renderGroups(): TemplateResult[] {
+  private renderGroups(anchor: number | null): TemplateResult[] {
     return (
       this.normalizedGroups
         // A positioned marker outside the overscanned row window cannot be seen. Windowing it keeps
@@ -2954,7 +2991,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
               ${ref(element => { if (element) this.groupElements.set(group.startIndex, element as HTMLElement); else this.groupElements.delete(group.startIndex); })}
               data-group-index=${group.startIndex}
               style=${styleMap({
-                transform: `translateY(${this.physicalRowOffset(this.groupTopAt(group.startIndex))}px)`,
+                transform: `translateY(${this.physicalRowOffset(this.groupTopAt(group.startIndex), anchor)}px)`,
               })}
             >
               ${this.groupLabel(group)}
@@ -3050,8 +3087,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   override render(): TemplateResult {
     const n = this.itemCount;
-    const totalHeight = Math.min(MAX_SCROLL_EXTENT_PX, this.offsetAt(n));
-    if (this.offsetAt(n) > MAX_SCROLL_EXTENT_PX) devWarnOnce('virtual-list-scroll-scaling',
+    const logicalHeight = this.offsetAt(n);
+    const totalHeight = Math.min(MAX_SCROLL_EXTENT_PX, logicalHeight);
+    const anchor = this.physicalRowAnchor(this.scrollScale());
+    if (logicalHeight > MAX_SCROLL_EXTENT_PX) devWarnOnce('virtual-list-scroll-scaling',
       'Virtual list scroll travel is scaled to fit browser layout limits; row sizes and public offsets remain in logical pixels.');
     // The identity is computed once here and reused by both the `repeat()` key and the row
     // template (and, in projection mode, by the light-DOM template through `renderedWindow`), so
@@ -3101,11 +3140,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           role=${transparent || isRowMode ? 'presentation' : nothing}
           style=${styleMap({ height: `${totalHeight}px` })}
         >
-          ${this.renderGroups()}
+          ${this.renderGroups(anchor)}
           ${repeat(
             windowed,
             (w) => w.identity,
-            (w) => this.renderRow(w.item, w.index, n, activeIndex, w.identity, w.key)
+            (w) => this.renderRow(w.item, w.index, n, activeIndex, w.identity, w.key, anchor)
           )}
           ${this.renderStickyLayer()}
         </div>

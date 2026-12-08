@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -99,10 +100,14 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.focusAwaitsOwner = false;
+    this.focusRequest += 1;
   }
 
   /** A `focus()` queued before this descriptor rendered also waits for the group's projection. */
   private focusAwaitsOwner = false;
+  /** Advanced by every `focus()`, `blur()` and disconnect, so a focus still waiting for the
+   *  group's projection is dropped once a newer request supersedes it. */
+  private focusRequest = 0;
 
   private onClosePointerDown = (event: PointerEvent): void => {
     // The descriptor is projected into the group's real tab button. Keep pressing its nested close
@@ -133,21 +138,28 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
       this.focusAwaitsOwner = true;
       return;
     }
+    const request = ++this.focusRequest;
     const owner = this.owner;
     if (owner && this.focusAwaitsOwner) {
-      // The group projects its real tab buttons only once its own update settles.
+      // The group projects its real tab buttons only once its own update settles. A blur, a newer
+      // focus request, a disconnect or a deliberate move elsewhere meanwhile all win.
       this.focusAwaitsOwner = false;
+      const stillCurrent = captureFocusContinuity(this);
       void owner.updateComplete.then(() => {
-        if (this.owner === owner) owner.focusTabElement(this, options);
-      });
+        if (request === this.focusRequest && this.owner === owner && stillCurrent()) owner.focusTabElement(this, options);
+      }, () => undefined);
       return;
     }
+    this.focusAwaitsOwner = false;
     if (owner) owner.focusTabElement(this, options);
     else super.focus(options);
   }
 
-  /** Removes focus from the owning group's real tab button when it is focused. */
+  /** Removes focus from the owning group's real tab button when it is focused, and cancels a
+   *  `focus()` still waiting for the group to render. */
   override blur(): void {
+    this.focusAwaitsOwner = false;
+    this.focusRequest += 1;
     const owner = this.owner;
     if (owner) owner.blurTabElement(this);
     else super.blur();

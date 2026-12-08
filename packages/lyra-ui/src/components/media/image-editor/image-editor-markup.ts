@@ -42,8 +42,11 @@ function isEditorMarkupTool(value: unknown): value is LyraImageEditorTool {
 
 /** Distinct known tools in the caller's order. Strings are whitespace-separated token lists. */
 export function normalizeEditorTools(value: unknown): readonly LyraImageEditorTool[] {
-  const tokens: unknown[] = typeof value === 'string' ? value.trim().split(/\s+/)
-    : Array.isArray(value) ? value.slice(0, 16) : [];
+  const tokens: unknown[] = typeof value === 'string' ? value.trim().split(/\s+/) : [];
+  if (isRuntimeArray(value)) {
+    const length = Math.min(readOwnArrayLength(value) ?? 0, 16);
+    for (let index = 0; index < length; index++) tokens.push(readOwnDataValue(value, index));
+  }
   const tools: LyraImageEditorTool[] = [];
   for (const token of tokens) if (isEditorMarkupTool(token) && !tools.includes(token)) tools.push(token);
   return Object.freeze(tools);

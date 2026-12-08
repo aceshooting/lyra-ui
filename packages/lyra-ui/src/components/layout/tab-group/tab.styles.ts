@@ -1,4 +1,5 @@
-import { activeFill, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -23,8 +24,7 @@ export const styles = css`
   [part~='close-button'] {
     display: inline-flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
+    ${iconCentring}
     ${iconHitTarget}
     padding: 0;
     border: 0;
@@ -32,20 +32,28 @@ export const styles = css`
     background: transparent;
     color: inherit;
     cursor: pointer;
-    transition: color var(--lr-transition-fast), background var(--lr-transition-fast);
+    ${interactiveTransition}
   }
 
-  [part~='close-button']:where(:hover) {
+  /* A disabled tab never emits lr-close, so its affordance shows no pointer feedback. */
+  :host([disabled]) [part~='close-button'] {
+    cursor: not-allowed;
+  }
+
+  :host(:not([disabled])) [part~='close-button']:where(:hover) {
     background: var(--lr-tab-close-hover-bg, ${hoverFill('transparent')});
   }
 
-  [part~='close-button']:where(:active) {
+  :host(:not([disabled])) [part~='close-button']:where(:active) {
     background: var(--lr-tab-close-active-bg, ${activeFill('transparent')});
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~='close-button'] {
-      transition: none;
+  /* Forced colors flatten both fills to the page background; a system highlight keeps the press
+     target visible under the pointer. */
+  @media (forced-colors: active) {
+    :host(:not([disabled])) [part~='close-button']:where(:hover, :active) {
+      background: Highlight;
+      color: HighlightText;
     }
   }
 `;

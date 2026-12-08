@@ -95,6 +95,11 @@ export const styles = css`
     padding: var(--lr-map-anchor-padding, var(--lr-space-m));
     padding-inline-end: calc(var(--lr-map-anchor-padding, var(--lr-space-m)) + var(--lr-map-anchor-close-reservation, 0px));
   }
+  /* The body takes a tab stop only while it overflows, so keyboard users can scroll long details. */
+  [part~='body']:focus-visible {
+    ${focusRing}
+    ${focusRingOffsetInset}
+  }
   /* Its own column at the block-start, inline-end corner, so content never renders under it. */
   [part~='close-button'] {
     ${iconHitTarget}
@@ -120,5 +125,16 @@ export const styles = css`
   [part~='close-icon'] {
     display: inline-flex;
     font-size: var(--lr-font-size-lg);
+  }
+  @media (forced-colors: active) {
+    /* Forced colors flatten the hover and pressed fills, so the close button gets a system edge. */
+    [part~='close-button']:where(:hover) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part~='close-button']:where(:active) {
+      outline-style: double;
+      outline-width: var(--lr-border-width-medium);
+    }
   }
 `;

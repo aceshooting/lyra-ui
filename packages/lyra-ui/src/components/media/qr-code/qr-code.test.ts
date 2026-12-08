@@ -1964,3 +1964,67 @@ it('uses the value as the name when label is whitespace-only', () => {
   el.label = '   ';
   expect((el as unknown as { accessibleName(): string }).accessibleName()).to.equal('https://example.com/x');
 });
+
+it('ignores a whitespace-only host aria-label in the canvas fallback name', () => {
+  const el = document.createElement('lr-qr-code') as LyraQrCode;
+  el.value = 'https://example.com/y';
+  el.setAttribute('aria-label', '   ');
+  expect((el as unknown as { accessibleName(): string }).accessibleName()).to.equal('https://example.com/y');
+});
+
+it('falls back to the default error correction for a non-string assignment', () => {
+  const el = document.createElement('lr-qr-code') as LyraQrCode;
+  const fallback = el.errorCorrection;
+  el.errorCorrection = 'q' as LyraQrCodeErrorCorrection;
+  expect(el.errorCorrection).to.equal('Q');
+  expect(() => { el.errorCorrection = null as unknown as LyraQrCodeErrorCorrection; }).to.not.throw();
+  expect(el.errorCorrection).to.equal(fallback);
+});
+
+it('does not announce loading once the work it described has ended before the next render', async () => {
+  const el = (await fixture(html`<lr-qr-code .strings=${{ loading: 'QR loading probe' }}></lr-qr-code>`)) as LyraQrCode;
+  (el as unknown as { loadLibrary: () => Promise<FakeQrCodeApi | null> }).loadLibrary = () =>
+    Promise.resolve(fakeApi(() => ({ modules: fakeModules(true) })));
+  el.value = 'first';
+  await waitForPart(el, 'canvas');
+  const announced = () => politeAnnouncements().filter((text) => text === 'QR loading probe').length;
+  const before = announced();
+  el.generate();
+  el.value = '';
+  await el.updateComplete;
+  await waitForPart(el, 'empty');
+  await aTimeout(0);
+  expect(announced()).to.equal(before);
+});
+
+it('keeps long state text inside the code box', async () => {
+  const el = (await fixture(html`<lr-qr-code size="128" .strings=${{ noData: 'Nothing-to-encode-'.repeat(6) }}></lr-qr-code>`)) as LyraQrCode;
+  const box = el.shadowRoot!.querySelector<HTMLElement>('[part="qr-code"]')!.getBoundingClientRect();
+  const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
+  expect(empty.getBoundingClientRect().width <= box.width + 0.5).to.equal(true);
+  expect(empty.scrollWidth <= empty.clientWidth).to.equal(true);
+});
+
+it('does not re-encode on reconnect when the embedded image is blank or unsafe', async () => {
+  for (const image of ['   ', 'javascript:alert(1)']) {
+    const el = (await fixture(html`<lr-qr-code></lr-qr-code>`)) as LyraQrCode;
+    let loads = 0;
+    (el as unknown as { loadLibrary: () => Promise<FakeQrCodeApi | null> }).loadLibrary = () => {
+      loads++;
+      return Promise.resolve(fakeApi(() => ({ modules: fakeModules(true) })));
+    };
+    el.image = image;
+    el.value = 'reconnect';
+    await waitForPart(el, 'canvas');
+    const settled = loads;
+    const parent = el.parentElement!;
+    el.remove();
+    // wait-reason: let the deferred disconnect teardown run before reconnecting
+    await aTimeout(0);
+    parent.append(el);
+    await el.updateComplete;
+    await aTimeout(0);
+    expect(loads, image).to.equal(settled);
+    expect(el.shadowRoot!.querySelector('canvas:not([hidden])') !== null, image).to.equal(true);
+  }
+});

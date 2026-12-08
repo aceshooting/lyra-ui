@@ -1,11 +1,11 @@
 import { css } from 'lit';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-32rem);
   }
@@ -45,7 +45,7 @@ export const styles = css`
   }
   .actions { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); }
   .markup { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); min-inline-size: 0; }
-  .markup > button:disabled { opacity: var(--lr-opacity-disabled); cursor: not-allowed; }
+  .markup > button:disabled { ${disabledControl} }
   /* Token probes for canvas markup colours keep authored values under forced colours; the
      preview substitutes system colours itself. */
   .markup-scope { forced-color-adjust: none; }
@@ -65,19 +65,30 @@ export const styles = css`
     border-radius: var(--lr-radius);
     padding-inline: var(--lr-space-s);
   }
-  button:where([aria-pressed='true']) { background: var(--lr-color-brand-quiet); }
+  button {
+    --_lr-image-editor-button-fill: var(--lr-color-surface-raised);
+    background: var(--_lr-image-editor-button-fill);
+    ${interactiveTransition}
+  }
+  button:where([aria-pressed='true']) { --_lr-image-editor-button-fill: var(--lr-color-brand-quiet); }
+  button:where(:not(:disabled)) { cursor: pointer; }
+  button:where(:not(:disabled)):active { background: ${activeFill('var(--_lr-image-editor-button-fill)')}; }
   /* Forced colours flatten the pressed fill into the resting button; the system selection pair
-     keeps the pressed toggle distinguishable. */
+     keeps the pressed toggle distinguishable. A disabled pressed tool keeps the disabled colours,
+     and system colours switch at once rather than trailing a forced-colours change. */
   @media (forced-colors: active) {
-    button:where([aria-pressed='true']) {
+    button { transition: none; }
+    button:where([aria-pressed='true']:not(:disabled)) {
       forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
   }
-  button:hover, select:hover, input:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
-  button:focus-visible, select:focus-visible, input:focus-visible { ${focusRing} }
+  button:where(:not(:disabled)):hover, select:where(:not(:disabled)):hover, input:where(:not(:disabled)):hover {
+    outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong);
+  }
+  button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible { ${focusRing} }
   .ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :host([density='compact']) [part='controls'],
   :host([density='compact']) .ranges { gap: var(--lr-space-xs); }

@@ -232,6 +232,12 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   private readonly surfaceObserver = new OwnedResizeObserver(this, () => this.refreshMeasuredExport());
   private readonly sink = new AnnouncementSinkController(this);
 
+  /** Declared so the element keeps its public zero-argument constructor; the form wiring runs in
+   *  the field initializers above. */
+  constructor() {
+    super();
+  }
+
   /** Submitted as the name of the form entry. */
   get name(): string {
     return this._name;

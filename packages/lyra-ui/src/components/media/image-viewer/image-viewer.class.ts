@@ -11,6 +11,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget } from '../../../internal/anchor-target-base.js';
@@ -28,16 +29,16 @@ import { capturePointer, releasePointer } from '../../../internal/pointer-captur
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { normalizeImageZoom } from '../../../internal/image-zoom.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
-import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './image-viewer.styles.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { normalizeImageFit, type LyraImageFit } from '../../../internal/image-fit.js';
+import { Announcer, AnnouncementSinkController } from '../../../internal/announcer.js';
+import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageViewerAnnotate, LYRA_DEFAULT_imageViewerAnnotationAdded, LYRA_DEFAULT_imageViewerAnnotationBoxPosition, LYRA_DEFAULT_imageViewerAnnotationCancelled, LYRA_DEFAULT_imageViewerAnnotationHint, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerFitActual, LYRA_DEFAULT_imageViewerFitContain, LYRA_DEFAULT_imageViewerFitLabel, LYRA_DEFAULT_imageViewerFitWidth, LYRA_DEFAULT_imageViewerHighlightsLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_imageViewerLabel, LYRA_DEFAULT_imageViewerRotate, LYRA_DEFAULT_imageViewerUnlabeledHighlight, LYRA_DEFAULT_panoramaHotspotsLabel, LYRA_DEFAULT_panoramaInstructions } from '../../../internal/default-strings/media.generated.js';
@@ -64,6 +65,8 @@ const ARROW_STEP_PERCENT = 2;
 /** Maximum region buttons projected at once. An active region beyond the leading window replaces
  * the final entry so anchor identity remains reachable without making an unbounded tab/DOM list. */
 export { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
+const IMAGE_FIT = literalSetConverter<LyraImageFit>(['contain', 'width', 'actual'], 'contain');
+
 function normalizeImageRotation(value: unknown): LyraImageRotation {
   const degrees = typeof value === 'number' ? finiteNumber(value, 0) : 0;
   const steps = Math.round(degrees / 90);
@@ -365,7 +368,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
   set fit(value: LyraImageFit) {
     const old = this._fit;
-    this._fit = normalizeImageFit(value);
+    // Also repairs a foreign attribute whose value normalizes to the one already held, which Lit
+    // would otherwise never reflect over.
+    this._fit = IMAGE_FIT.normalizeReflected(this, 'fit', value);
     this.requestUpdate('fit', old);
   }
   /** Multiplier over the fit-derived base scale, delegated to the embedded pan-zoom surface. */
@@ -397,6 +402,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   set rotation(value: LyraImageRotation) {
     const old = this._rotation;
     this._rotation = normalizeImageRotation(value);
+    const reflected = String(this._rotation);
+    if (this.hasAttribute('rotation') && this.getAttribute('rotation') !== reflected) this.setAttribute('rotation', reflected);
     this.requestUpdate('rotation', old);
   }
   /** Enables region drawing via pointer or keyboard. The focused image wrapper owns drawing
@@ -409,15 +416,21 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   @state() private loadState: ImageLoadState = { kind: 'idle' };
   @state() private draft: AnnotationDraft | null = null;
   @state() private revealTarget: SafePercentRect | null = null;
-  @state() private highlightFocusId: string | null = null;
+  /** The highlight that last held focus. Not reactive: focus landing on the button that already
+   * owns the roving tab stop (focus repair during an update included) changes nothing rendered. */
+  private highlightFocusId: string | null = null;
   @state() private mediaLayoutSize: { width: number; height: number } | null = null;
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
+  /** Coalesces rapid draft-position updates; terminal notices pass `force`. */
+  private readonly politeAnnouncer = new Announcer({ onFlush: (text) => this.announcements.announcePolite(text) });
+  /** An image whose completion was observed before its own load listener ran; the native terminal
+   * event still queued for it is a duplicate. */
+  private settledImage?: HTMLImageElement;
   private geometryObserver?: ResizeObserver;
   private observedWrapper?: HTMLElement;
   private readonly geometryFrame = new OwnedFrame(this);
 
   @query(tag('pan-zoom')) private frameEl?: LyraPanZoom;
-  @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   @query('[part="image-wrapper"]') private wrapperEl?: HTMLElement;
 
   private get hasOperableContent(): boolean {
@@ -433,6 +446,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       this.cancelPointerDraft();
       this.revealTarget = null;
       this.mediaLayoutSize = null;
+      this.settledImage = undefined;
       const safeSrc = this.src ? safeMediaSrc(this.src) : null;
       this.loadState = safeSrc ? { kind: 'loading' } : this.src ? { kind: 'error' } : { kind: 'idle' };
       if (this.hasUpdated && this.src && !safeSrc) this.announceLoadError();
@@ -450,13 +464,15 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       (changed.has('annotatable') || changed.has('loadState')) &&
       this.annotatable &&
       this.hasOperableContent &&
+      !this.panorama.ready &&
       (changed.has('loadState') || changed.get('annotatable') !== undefined)
     ) {
-      this.liveRegion?.announce(this.localize('imageViewerAnnotationHint'), { force: true });
+      this.politeAnnouncer.announce(this.localize('imageViewerAnnotationHint'), { force: true });
     }
     this.syncGeometryObserver();
     this.announceHighlightLimit();
     const image = this.renderRoot.querySelector<HTMLImageElement>('[part="image"]');
+    this.settleCompletedImage(image);
     this.panorama.update(this.panoramaEnabled, this.hasOperableContent ? image : null, this.panoramaRevision, this.hotspots, this.panoramaCamera,
       this.renderRoot.querySelector<HTMLElement>('[part="panorama-engine"]'));
   }
@@ -497,9 +513,18 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   /** Explicit region navigation reveals the flat image before resolving its rectangle.
    * Declarative anchor assignments do not change the chosen projection. */
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    const anchor = typeof target === 'string' ? this.highlights.find(highlight => highlight.id === target)?.anchor : target;
-    if (!this.declarativeAnchorUpdate && anchor?.kind === 'region') this.projection = 'flat';
+    if (!this.declarativeAnchorUpdate && this.targetsRegion(target)) this.projection = 'flat';
     return super.scrollToAnchor(target);
+  }
+
+  /** Caller data: an unreadable target is not a region, and the inherited method reports it. */
+  private targetsRegion(target: LyraAnchor | string): boolean {
+    try {
+      const anchor = typeof target === 'string' ? this.highlights.find(highlight => highlight.id === target)?.anchor : target;
+      return anchor?.kind === 'region';
+    } catch {
+      return false;
+    }
   }
 
   private revealGeneration = 0;
@@ -526,16 +551,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     const viewport = this.frameEl?.shadowRoot?.querySelector<HTMLElement>('[part="viewport"]');
     if (!target || !viewport || target.getClientRects().length === 0) return false;
     target.scrollIntoView({ block: 'center', inline: 'center' });
-    await new Promise<void>((resolve) => {
-      const view = this.ownerDocument.defaultView;
-      if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
-        view.requestAnimationFrame(() => resolve());
-      } else if (view) {
-        view.setTimeout(() => resolve(), 0);
-      } else {
-        resolve();
-      }
-    });
+    await afterFrameOrHidden(this.ownerDocument);
     if (
       generation !== this.revealGeneration ||
       !this.isConnected ||
@@ -555,23 +571,56 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   private onImgLoad = (event: Event): void => {
     const img = event.target as HTMLImageElement;
-    if (img !== this.shadowRoot?.querySelector('[part="image"]')) return;
-    this.loadState = { kind: 'loaded' };
-    this.emit('lr-load', { naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+    if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
+    this.imageLoaded(img);
   };
 
   private onImgError = (event: Event): void => {
-    if (event.target !== this.shadowRoot?.querySelector('[part="image"]')) return;
+    const img = event.target as HTMLImageElement;
+    if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
+    this.imageFailed();
+  };
+
+  private imageLoaded(img: HTMLImageElement): void {
+    this.loadState = { kind: 'loaded' };
+    this.emit('lr-load', { naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+  }
+
+  private imageFailed(): void {
     this.panorama.invalidate();
     this.cancelPointerDraft();
     this.revealTarget = null;
     this.loadState = { kind: 'error' };
     this.announceLoadError();
     this.emit('lr-render-error', { error: new Error('The image failed to load.') });
-  };
+  }
+
+  /** The browser's own terminal event for an image already settled by `settleCompletedImage()`. */
+  private isSettledDuplicate(event: Event, img: HTMLImageElement): boolean {
+    if (!event.isTrusted || this.settledImage !== img) return false;
+    this.settledImage = undefined;
+    return true;
+  }
+
+  /** A server-rendered image can finish (or fail) before hydration attaches its listeners, and a
+   * cached one is complete before its queued load event runs. Settle either from its state. */
+  private settleCompletedImage(image: HTMLImageElement | null): void {
+    if (this.loadState.kind !== 'loading' || !image?.complete) return;
+    const settle = (loaded: boolean): void => {
+      if (this.loadState.kind !== 'loading' || image !== this.shadowRoot?.querySelector('[part="image"]')) return;
+      this.settledImage = image;
+      if (loaded) this.imageLoaded(image);
+      else this.imageFailed();
+    };
+    // A complete image without intrinsic width is either broken or a dimensionless vector;
+    // decode() tells them apart.
+    if (image.naturalWidth > 0) queueMicrotask(() => settle(true));
+    else image.decode().then(() => settle(true), () => settle(false));
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.bindAnnouncerTimers();
     super.requestUpdate('panoramaReconnect', undefined, { hasChanged: () => true });
     // A plain DOM move schedules no update, and disconnect released the observer.
     if (this.hasUpdated) this.syncGeometryObserver();
@@ -584,7 +633,13 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.hostDescription.adopted();
     this.disconnectGeometryObserver();
     this.announcements.adopted();
+    this.bindAnnouncerTimers();
     this.scheduleAfterUpdate(() => this.syncGeometryObserver());
+  }
+
+  private bindAnnouncerTimers(): void {
+    const view = this.ownerDocument.defaultView;
+    if (view) this.politeAnnouncer.setTimerHost(view);
   }
 
   private disconnectGeometryObserver(): void {
@@ -661,7 +716,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       maximumFractionDigits: 0,
       useGrouping: false,
     });
-    this.liveRegion?.announce(
+    this.politeAnnouncer.announce(
       this.localize('imageViewerAnnotationBoxPosition', undefined, {
         x: formatter.format(Math.round(this.draft.x)),
         y: formatter.format(Math.round(this.draft.y)),
@@ -714,7 +769,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       case 'Escape':
         event.preventDefault();
         this.draft = null;
-        this.liveRegion?.announce(this.localize('imageViewerAnnotationCancelled'), { force: true });
+        this.politeAnnouncer.announce(this.localize('imageViewerAnnotationCancelled'), { force: true });
         return;
       default:
         return;
@@ -727,7 +782,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     const rect: LyraImageRegionRect = { x: this.draft.x, y: this.draft.y, width: this.draft.width, height: this.draft.height };
     this.draft = null;
     this.emit('lr-annotation-create', { anchor: { kind: 'region', rect } });
-    this.liveRegion?.announce(this.localize('imageViewerAnnotationAdded'), { force: true });
+    this.politeAnnouncer.announce(this.localize('imageViewerAnnotationAdded'), { force: true });
   }
 
   private pointerDraftId: number | null = null;
@@ -753,6 +808,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // otherwise do with no matching pointerup path to clear it.
     if (!event.isPrimary || event.button !== 0 || this.pointerDraftId !== null) return;
     const rect = this.wrapperEl.getBoundingClientRect();
+    // A collapsed wrapper has no image coordinate space to map the pointer into.
+    if (!(rect.width > 0 && rect.height > 0)) return;
     const px = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
     const py = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100);
     const origin = screenPercentToImagePercent(px, py, this.rotation);
@@ -766,6 +823,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private onWrapperPointerMove = (event: PointerEvent): void => {
     if (this.pointerDraftId !== event.pointerId || !this.pointerOrigin || !this.wrapperEl) return;
     const rect = this.wrapperEl.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return;
     const px = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
     const py = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100);
     const point = screenPercentToImagePercent(px, py, this.rotation);
@@ -826,20 +884,23 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private reportedHighlightTotal = 0;
 
   private announceHighlightLimit(): void {
-    const count = this.hasOperableContent ? this.canonicalRegionHighlights().length : 0;
+    // A ready panorama hides the flat highlights, so their limit is not news until they return.
+    const count = this.hasOperableContent && !this.panorama.ready ? this.canonicalRegionHighlights().length : 0;
     const total = count > IMAGE_VIEWER_HIGHLIGHT_LIMIT ? count : 0;
     if (total === this.reportedHighlightTotal) return;
     this.reportedHighlightTotal = total;
     if (!total) return;
     const formatter = getNumberFormat(this.effectiveLocale);
-    this.liveRegion?.announce(this.localize('imageViewerHighlightsLimited', undefined, {
+    this.politeAnnouncer.announce(this.localize('imageViewerHighlightsLimited', undefined, {
       shown: formatter.format(IMAGE_VIEWER_HIGHLIGHT_LIMIT),
       total: formatter.format(total),
     }));
   }
 
-  private onHighlightFocus(id: string): void {
+  private onHighlightFocus(event: FocusEvent, id: string): void {
+    if (this.highlightFocusId === id) return;
     this.highlightFocusId = id;
+    if ((event.currentTarget as HTMLElement).tabIndex !== 0) this.requestUpdate();
   }
 
   private onHighlightKeyDown(event: KeyboardEvent, id: string): void {
@@ -859,6 +920,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     event.preventDefault();
     const target = buttons[next]!;
     this.highlightFocusId = target.dataset['highlightId'] ?? null;
+    this.requestUpdate();
     target.focus();
   }
 
@@ -917,7 +979,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
             index: formatter.format(index + 1),
           })}
           @click=${() => this.onHighlightActivate(h.id)}
-          @focus=${() => this.onHighlightFocus(h.id)}
+          @focus=${(event: FocusEvent) => this.onHighlightFocus(event, h.id)}
           @keydown=${(event: KeyboardEvent) => this.onHighlightKeyDown(event, h.id)}
         >${h.label?.trim() ? html`<span part="highlight-label">${h.label}</span>` : nothing}</button>
       `,
@@ -1015,7 +1077,11 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   constructor() {
     super();
     // A panorama page button disables itself on the first or last page; focus moves to the other, then the current hotspot.
-    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part="panorama-hotspot"][tabindex="0"]')]);
+    // A removed highlight hands focus to the highlight that now owns the roving tab stop.
+    repairControlFocusOnUpdate(this, () => [
+      this.renderRoot.querySelector<HTMLElement>('[part="panorama-hotspot"][tabindex="0"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="highlight"][tabindex="0"]'),
+    ]);
   }
 
   override render(): TemplateResult {
@@ -1025,7 +1091,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       ${this.panorama.renderNotice()}
       <div part="toolbar" ?hidden=${this.panorama.ready}>
         <span class="fit-control-wrapper">
-          <select part="fit-control" aria-label=${this.localize('imageViewerFitLabel')} ?disabled=${!operable} @change=${this.onFitChange}>
+          <select part="fit-control" aria-label=${this.localize('imageViewerFitLabel')} ?disabled=${!operable} .value=${live(this.fit)} @change=${this.onFitChange}>
             <option value="contain" ?selected=${this.fit === 'contain'}>${this.localize('imageViewerFitContain')}</option>
             <option value="width" ?selected=${this.fit === 'width'}>${this.localize('imageViewerFitWidth')}</option>
             <option value="actual" ?selected=${this.fit === 'actual'}>${this.localize('imageViewerFitActual')}</option>
@@ -1037,13 +1103,13 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       </div>
       <div class="panorama-stack" ?data-panorama=${this.panoramaEnabled}>${this.panorama.renderViewport(label, this.panoramaEnabled)}${this.renderBody()}</div>
       ${this.panorama.renderHotspots(this.projection === 'equirectangular')}
-      <lr-live-region></lr-live-region>
       ${this.renderAnchorLiveRegion()}
     </div>`;
   }
 
   override disconnectedCallback(): void {
     this.panorama.disconnect();
+    this.politeAnnouncer.cancel();
     this.cancelPointerDraft();
     this.disconnectGeometryObserver();
     super.disconnectedCallback();

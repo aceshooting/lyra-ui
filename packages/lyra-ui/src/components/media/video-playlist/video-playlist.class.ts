@@ -11,7 +11,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { NativeMediaPreferences } from '../../../internal/media-controller.js';
 import { finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -317,12 +317,14 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const previousVideos = this.playlistVideos;
     const previousActive = this.activeVideo;
     const previousIndex = this.activeIndex;
-    const previousNavigation = previousVideos[this.navigationIndex];
     // Read before the render that disables the outgoing row: once that row carries `disabled` the
     // platform has already blurred it, and there is no way left to tell "the user was on this row"
-    // apart from "focus was never in the playlist at all".
-    const navigationHadFocus =
-      shadowFocusTarget(this)?.getAttribute('part') === 'playlist-item';
+    // apart from "focus was never in the playlist at all". A focused row is the navigation cursor
+    // even when Tab, not an arrow shortcut, put focus there.
+    const focusedRow = this.focusedRow();
+    const navigationHadFocus = focusedRow !== undefined;
+    const focusedIndex = Number(focusedRow?.dataset['index']);
+    const previousNavigation = previousVideos[Number.isInteger(focusedIndex) ? focusedIndex : this.navigationIndex];
     const videos = this.directVideos();
     const videoSet = new Set(videos);
     // Once any live child has been observed, it remains the source of truth even if all children
@@ -640,6 +642,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     }
 
     const hadFocus = Boolean(outgoing?.matches(':focus-within'));
+    const generation = this.activationGeneration + 1;
     const wasPlaying = forcePlay || Boolean(outgoing?.getState().playing);
     if (outgoing) {
       this.preferences = this.capturePreferences(outgoing);
@@ -657,11 +660,12 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.activateVideo(incoming, wasPlaying, this.activationGeneration);
     this.requestUpdate();
     if (hadFocus) {
-      void this.updateComplete.then(() => restoreComposedFocus(
-        this,
-        true,
-        this.shadowRoot?.querySelector<HTMLElement>(`[data-index="${index}"]`),
-      ));
+      void this.updateComplete.then(() => {
+        if (!this.isConnected) return;
+        // A later switch in the same task supersedes this one; land on the row it activated.
+        const target = generation === this.activationGeneration ? index : this.activeIndex;
+        restoreComposedFocus(this, true, this.shadowRoot?.querySelector<HTMLElement>(`[data-index="${target}"]`));
+      });
     }
     this.emitChange(previousIndex, index, incoming);
   }
@@ -711,35 +715,47 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.goTo(index);
   }
 
-  /** The current row, falling back to the first enabled row, for host method forwarding. */
+  /** The playlist row holding focus, or `undefined` when focus is elsewhere. */
+  private focusedRow(): HTMLElement | undefined {
+    const focused = shadowFocusTarget(this);
+    return focused?.getAttribute('part') === 'playlist-item' ? focused as HTMLElement : undefined;
+  }
+
+  /** The navigation-cursor row, then the current row, then the first enabled row, for host method
+   *  forwarding. */
   private get navigationItem(): HTMLButtonElement | null {
     const rows = [
       ...this.renderRoot?.querySelectorAll<HTMLButtonElement>('[part~="playlist-item"]') ?? [],
     ];
-    return rows.find((row) => !row.disabled && row.getAttribute('aria-current') === 'true')
+    const cursor = rows.find((row) => row.dataset['index'] === String(this.navigationIndex));
+    return (cursor && !cursor.disabled ? cursor : undefined)
+      ?? rows.find((row) => !row.disabled && row.getAttribute('aria-current') === 'true')
       ?? rows.find((row) => !row.disabled)
       ?? null;
   }
 
-  /** Focus the current playlist row. An empty playlist renders no row, so this
-   *  is a no-op there. */
+  /** Focus the playlist row that owns the navigation cursor (the current row until focus moves).
+   *  An empty playlist renders no row, so this is a no-op there. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     this.navigationItem?.focus(options);
   }
 
-  /** Blur the current playlist row. */
+  /** Blur the focused playlist row. */
   override blur(): void {
-    this.navigationItem?.blur();
+    (this.focusedRow() ?? this.navigationItem)?.blur();
   }
 
-  /** Activate the current playlist row, so a host-level `.click()` is not a
+  /** Activate the navigation-cursor playlist row, so a host-level `.click()` is not a
    *  silent no-op. */
   override click(): void {
     this.navigationItem?.click();
   }
 
   private onItemFocus = (event: FocusEvent): void => {
+    // Tab reaches every enabled row directly; the focused row becomes the navigation cursor.
+    const index = Number((event.currentTarget as HTMLButtonElement).dataset['index']);
+    if (Number.isInteger(index)) this.navigationIndex = index;
     relayNativeEvent(this, event);
   };
 
@@ -765,6 +781,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     if (!Number.isInteger(index) || button.disabled || shouldIgnoreNavigationKey(event)) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      // A held key activates once, not on every auto-repeat.
+      if (isRepeatedActivationKey(event)) return;
       this.navigationIndex = index;
       this.goTo(index);
       return;
@@ -821,18 +839,15 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           @focus=${this.onItemFocus}
           @blur=${this.onItemBlur}
         >
-          <span part="playlist-thumbnail" aria-hidden="true" inert>
-            ${poster ? html`<img src=${poster} alt="">` : html`
-              <lr-icon library=${this.iconLibrary} name="video" aria-hidden="true">
-                <path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path>
-              </lr-icon>
-            `}
-          </span>
+          <span part="playlist-thumbnail" aria-hidden="true" inert>${poster
+            ? html`<img src=${poster} alt="">`
+            : html`<lr-icon library=${this.iconLibrary} name="video" aria-hidden="true"><path
+                d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></lr-icon>`}</span>
           <span data-item-copy>
             <span part="playlist-title" dir="auto">${title}</span>
-            <span part="playlist-duration" id=${durationId}>
-              ${duration > 0 ? formatMediaTime(duration, this.effectiveLocale) : nothing}
-            </span>
+            <span part="playlist-duration" id=${durationId}>${
+              duration > 0 ? formatMediaTime(duration, this.effectiveLocale) : nothing
+            }</span>
           </span>
         </button>
       </li>

@@ -1,5 +1,5 @@
 import { dialogChrome, dialogOpenHost } from '../../../internal/modal-surface.styles.js';
-import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingOffset, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -307,10 +307,17 @@ export const styles = css`
     display: flex;
     flex: 0 0 auto;
     gap: var(--lr-space-xs);
-    justify-content: center;
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: var(--lr-space-xs);
+  }
+  /* Auto margins centre a short strip but collapse to zero once it overflows, so the first
+     thumbnail stays at the scroll origin instead of in unreachable negative overflow. */
+  [part~="thumbnail"]:first-child {
+    margin-inline-start: auto;
+  }
+  [part~="thumbnail"]:last-child {
+    margin-inline-end: auto;
   }
   [part~="thumbnail"] {
     flex: 0 0 auto;
@@ -402,6 +409,26 @@ export const styles = css`
   @container ${compactContainerQuery} {
     [part="counter"] {
       max-inline-size: 45%;
+    }
+  }
+  /* Forced colors replace the pill fills with the page colours, so each control gets a system
+     edge and hover feedback, and the current thumbnail a Highlight ring instead of full opacity. */
+  @media (forced-colors: active) {
+    [part="source-retry"],
+    [part="zoom-button"],
+    [part="close-button"],
+    [part~="previous-button"],
+    [part~="next-button"] {
+      border: var(--lr-border-width-thin) solid ButtonText;
+    }
+    :where([part="source-retry"], [part="zoom-button"], [part="close-button"], [part~="previous-button"], [part~="next-button"], [part~="thumbnail"]):hover:where(:not(:disabled)) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      ${focusRingOffset}
+    }
+    [part~="thumbnail-active"] {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

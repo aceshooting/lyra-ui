@@ -1,7 +1,7 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRingOffsetFrom, focusRingOutline, focusRingShorthand, focusRingShorthandInsetPastFrame, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
@@ -12,8 +12,7 @@ export const styles = css`
   [part='frame'][hidden], [part='toolbar'][hidden] { display: none; }
 
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part="base"] {
     display: flex;

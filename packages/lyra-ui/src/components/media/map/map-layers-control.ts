@@ -358,7 +358,9 @@ export class MapLayersControl {
   private render(): void {
     const config = this.configuration;
     if (!this.root || !config) return;
-    render(html`<details ?inert=${config.disabled} @keydown=${closeDisclosure}
+    // A control disabled while open closes, like a disabled picker, instead of leaving an inert
+    // panel over the map.
+    render(html`<details ?inert=${config.disabled} .open=${config.disabled ? live(false) : noChange} @keydown=${closeDisclosure}
       @toggle=${(event: Event) => { if (event.target === event.currentTarget) this.watchOutside((event.currentTarget as HTMLDetailsElement).open); }}>
       <summary part="layers-trigger">${config.label}</summary>
       <div part="layers-panel">

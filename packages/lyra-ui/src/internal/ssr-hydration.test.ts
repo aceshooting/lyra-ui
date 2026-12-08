@@ -206,17 +206,20 @@ it('keeps the lr-color-picker label exposed until its slot is resolved at hydrat
   expect(label(authored)?.hasAttribute('hidden')).to.be.false;
 });
 
-it('renders lr-chat-composer without adornment slots first and adopts them after hydration', async () => {
-  const el = await mountServerRendered(
+it('keeps lr-chat-composer adornment slots visible through hydration and resolves them afterwards', async () => {
+  const start = (el: LyraElement) => el.shadowRoot?.querySelector('[part="start"]');
+  const authored = await mountServerRendered(
     `<lr-chat-composer>${SERVER_SHADOW}<span slot="start">Add</span></lr-chat-composer>`,
   );
-  await el.updateComplete;
-  expect(el.shadowRoot?.querySelector('[part="start"]')?.hasAttribute('hidden')).to.be.true;
+  await authored.updateComplete;
+  expect(start(authored)?.hasAttribute('hidden')).to.be.false;
 
-  await waitUntil(
-    () => !el.shadowRoot?.querySelector('[part="start"]')?.hasAttribute('hidden'),
-  );
-  expect(el.shadowRoot?.querySelector('[part="start"]')?.hasAttribute('hidden')).to.be.false;
+  const empty = await mountServerRendered(`<lr-chat-composer>${SERVER_SHADOW}</lr-chat-composer>`);
+  await empty.updateComplete;
+  expect(start(empty)?.hasAttribute('hidden'), 'unresolved during hydration').to.be.false;
+
+  await waitUntil(() => start(empty)?.hasAttribute('hidden'), 'the empty slot never resolved');
+  expect(start(authored)?.hasAttribute('hidden')).to.be.false;
 });
 
 it('renders lr-button start adornment collapsed first and reveals it after hydration', async () => {

@@ -189,3 +189,49 @@ it('reports the rendered zoom and discards a superseded zoom action', async () =
   await el.updateComplete;
   expect(changes).to.deep.equal(['1.5/1.5']);
 });
+
+it('returns the viewport to its origin immediately even under smooth scrolling', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <style>.smooth::part(viewport) { scroll-behavior: smooth; }</style>
+    <lr-pan-zoom class="smooth" style="inline-size: 200px; block-size: 160px">
+      <div style="inline-size: 800px; block-size: 800px"></div>
+    </lr-pan-zoom></div>`);
+  const el = wrapper.querySelector<LyraPanZoom>('lr-pan-zoom')!;
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  viewport.scrollTo({ left: 120, top: 120, behavior: 'instant' });
+  expect(viewport.scrollTop).to.equal(120);
+  el.resetView();
+  expect([viewport.scrollLeft, viewport.scrollTop]).to.deep.equal([0, 0]);
+});
+
+it('fires no zoom change when an out-of-range zoom is synced to the same rendered scale', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+  const changes: number[] = [];
+  el.addEventListener('lr-zoom-change', event => { changes.push(event.detail.zoom); });
+  el.zoom = 99;
+  await el.updateComplete;
+  el.zoomTo(4);
+  await el.updateComplete;
+  expect(el.getAttribute('zoom')).to.equal('4');
+  el.minZoom = 2;
+  el.zoom = 1;
+  await el.updateComplete;
+  el.resetZoom();
+  await el.updateComplete;
+  expect(changes).to.deep.equal([]);
+  el.zoomIn();
+  await el.updateComplete;
+  expect(changes).to.deep.equal([2.25]);
+});
+
+it('keeps the load-failure message at text size and wrapped inside a narrow zoomed viewport', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom zoom="4" src=${broken} style="inline-size: 320px"></lr-pan-zoom>`);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'failure text');
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+  expect(viewport.scrollWidth <= viewport.clientWidth, 'no horizontal overflow').to.equal(true);
+  expect(viewport.scrollHeight <= viewport.clientHeight, 'no vertical overflow').to.equal(true);
+  expect(parseFloat(getComputedStyle(error).paddingTop)).to.be.greaterThan(0);
+  const line = parseFloat(getComputedStyle(el).fontSize) * 3;
+  expect(error.getBoundingClientRect().height < line + 2 * parseFloat(getComputedStyle(error).paddingTop)).to.equal(true);
+});

@@ -18,7 +18,6 @@ import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../in
 import {
   activateOverlay,
   collectFocusableElements,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import {
@@ -34,7 +33,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
@@ -245,7 +245,7 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @csspart base - The panel root (dialog role + backdrop when fullscreen).
  * @csspart header - The header row containing the title, actions, and toggle buttons.
  * @csspart title - The wrapper around the label/sublabel.
- * @csspart icon - Wrapper around the `icon` slot. Hidden entirely when empty.
+ * @csspart icon - Wrapper around the `start` slot. Hidden entirely when empty.
  * @csspart label-group - Wrapper around the label and sublabel.
  * @csspart label-row - Row holding the label and the `label-end` slot.
  * @csspart label - The panel title text.
@@ -491,7 +491,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private ownerRealmGeneration = 0;
   private readonly bodyId = nextId('widget-body');
   private focusedViewIdBeforeUpdate?: string;
+  /** Focus was inside the widget when `views` or `activeViewId` changed; a hidden or removed
+   *  target is repaired after the render. */
+  private viewChangeHadFocus = false;
   private collapseHadFocus = false;
+  /** The second, post-layout pass of a fullscreen exit's scroll restoration. */
+  private readonly scrollRestoreFrame = new OwnedFrame(this);
   /** Space-separated ids that describe the widget; forwarded to the fullscreen dialog only while it is fullscreen. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
 
@@ -552,6 +557,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     }
     if (changed.has('fullscreen')) {
       if (this.fullscreen) {
+        // A restore still queued from an exit in the same frame belongs to the docked state.
+        this.scrollRestoreFrame.cancel();
         if (this.hasUpdated) this.savedScroll = this.captureScrollPositions();
         this.activateFullscreenOverlay();
       } else {
@@ -563,6 +570,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         '[part="view-toggle"]:focus'
       );
       this.focusedViewIdBeforeUpdate = focused?.dataset['viewId'];
+      if (this.hasUpdated) {
+        const active = deepActiveElementIn(this.ownerDocument);
+        this.viewChangeHadFocus = active !== null && composedContains(this, active);
+      }
       const views = this.views;
       if (!views.some((view) => view.viewId === this.activeViewId)) {
         // A `views` reassignment dropping the currently-active id is a self-mutation of public
@@ -637,7 +648,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     } else if (changed.has('collapsed') && this.fullscreen) {
       const panel =
         this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-      const active = deepActiveElement(this.ownerDocument);
+      const active = deepActiveElementIn(this.ownerDocument);
       if (
         panel &&
         !collectFocusableElements(panel).includes(active as HTMLElement)
@@ -651,20 +662,28 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       const saved = this.savedScroll;
       this.savedScroll = undefined;
       this.restoreScrollPositions(saved);
-      this.ownerDocument.defaultView?.requestAnimationFrame(() => this.restoreScrollPositions(saved));
+      this.scrollRestoreFrame.schedule(() => {
+        if (!this.fullscreen) this.restoreScrollPositions(saved);
+      });
     }
     if (changed.has('views') || changed.has('activeViewId')) {
       const focusedId = this.focusedViewIdBeforeUpdate;
       this.focusedViewIdBeforeUpdate = undefined;
+      const activeToggle = Array.from(
+        this.renderRoot.querySelectorAll<HTMLElement>('[part="view-toggle"]')
+      ).find((toggle) => toggle.dataset['viewId'] === this.activeViewId);
       if (
         focusedId &&
         !this.views.some((view) => view.viewId === focusedId)
       ) {
-        Array.from(
-          this.renderRoot.querySelectorAll<HTMLElement>('[part="view-toggle"]')
-        )
-          .find((toggle) => toggle.dataset['viewId'] === this.activeViewId)
-          ?.focus();
+        activeToggle?.focus();
+      }
+      // Focus inside a view pane that is now hidden, or on a toggle that no longer exists, would
+      // otherwise fall to the document -- outside the modal while fullscreen. The new active
+      // view's toggle takes it, else the first control left in the widget.
+      if (this.viewChangeHadFocus) {
+        this.viewChangeHadFocus = false;
+        restoreComposedFocus(this, true, activeToggle);
       }
     }
   }
@@ -716,6 +735,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private resetOwnerRealmWork(): void {
     this.ownerRealmGeneration += 1;
+    this.scrollRestoreFrame.cancel();
     this.labelTextObserver.setEnabled(false);
   }
 
@@ -742,16 +762,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private captureScrollPositions(): ScrollSnapshot {
     const view = this.ownerDocument.defaultView;
     const elements: Array<[Element, number, number]> = [];
-    let node: Node | null = this.parentNode;
-    while (node) {
-      if (node instanceof ShadowRoot) {
-        node = node.host;
-        continue;
-      }
-      if (node instanceof Element && (node.scrollTop !== 0 || node.scrollLeft !== 0)) {
+    // The flattened ancestry: a scroller inside the shadow root that slots this widget counts, and
+    // no realm-bound instanceof check misses the nodes of a widget adopted into another window.
+    for (let node = composedParentElement(this); node; node = composedParentElement(node)) {
+      if (node.scrollTop !== 0 || node.scrollLeft !== 0) {
         elements.push([node, node.scrollTop, node.scrollLeft]);
       }
-      node = node.parentNode;
     }
     return { doc: [view?.scrollX ?? 0, view?.scrollY ?? 0], elements };
   }
@@ -890,9 +906,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private toggleFullscreen = (e: MouseEvent): void => {
     const next = !this.fullscreen;
-    const trigger = e.currentTarget as HTMLElement;
-    if (!this.requestFullscreenChange(next)) return;
-    if (next) this.explicitTrigger = trigger;
+    // Recorded before the request: a listener may commit `fullscreen` itself during it, and the
+    // overlay that opens must still return focus to this button (which a click does not focus in
+    // every engine).
+    if (next) this.explicitTrigger = e.currentTarget as HTMLElement;
+    this.requestFullscreenChange(next);
+    if (!this.fullscreen) this.explicitTrigger = undefined;
   };
 
   private dismissFullscreen = (): void => {
@@ -910,7 +929,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // a stat inside it has nothing tabbable, so it takes its own tab stop while it overflows.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      return [el && { el, name: normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label || this.labelSlotText) }];
+      return [el && { el, name: this.controlContext() }];
     });
   }
 
@@ -918,6 +937,13 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    *  exposes distinguishable buttons. */
   private controlContext(): string | undefined {
     return normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(this.labelSlotText);
+  }
+
+  /** The fullscreen dialog's name. An explicitly empty `aria-label` is kept; otherwise the first
+   *  label source with real text wins, then the localized fallback. */
+  private fullscreenDialogLabel(): string {
+    if (this.accessibleLabel === '') return '';
+    return this.controlContext() ?? this.localize('widgetFullscreenPanel');
   }
 
   /** One constant name for both states; `aria-expanded` carries the state. */
@@ -967,10 +993,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         role=${this.fullscreen && !this.nativeModal.requested ? 'dialog' : nothing}
         aria-modal=${this.fullscreen && !this.nativeModal.requested ? 'true' : nothing}
         aria-label=${this.fullscreen && !this.nativeModal.requested
-          ? this.accessibleLabel ??
-            (this.label ||
-              this.labelSlotText ||
-              this.localize('widgetFullscreenPanel'))
+          ? this.fullscreenDialogLabel()
           : nothing}
         tabindex=${this.fullscreen ? '-1' : nothing}
         style=${styleMap(fullscreenInset ? { '--lr-widget-fullscreen-inset': fullscreenInset } : {})}
@@ -991,7 +1014,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                   part="label"
                   role=${headingLevel ? 'heading' : nothing}
                   aria-level=${headingLevel ?? nothing}
-                  title=${hasLabel ? this.label : nothing}
+                  title=${this.slotPresence.has('label') ? nothing : normalizeLabel(this.label) ?? nothing}
                   ?hidden=${!showLabel}
                   ><slot name="label" @slotchange=${this.onLabelSlotChange}
                     >${this.label}</slot
@@ -1088,7 +1111,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         </div>
         ${this.nativeModal.renderHelperSlot()}
       </div>
-    `, { label: this.accessibleLabel ?? (this.label || this.labelSlotText || this.localize('widgetFullscreenPanel')) });
+    `, { label: this.fullscreenDialogLabel() });
   }
 }
 

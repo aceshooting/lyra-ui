@@ -15,6 +15,7 @@ import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../i
 import { MAX_NATIVE_PLAYBACK_RATE, MIN_NATIVE_PLAYBACK_RATE } from '../../../internal/media-controller.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { styles } from './sequence-playback.styles.js';
 import { registerSequencePlayback, type SequencePlaybackCommands, type SequencePlaybackOwner, type SequencePlaybackProjection } from '../../../internal/sequence-playback-binding.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -122,7 +123,8 @@ export interface LyraSequencePlaybackEventMap {
  * @csspart time - The non-live elapsed/total readout shown in time mode.
  * @csspart rate - The playback-rate `<select>` shown by `with-rate`.
  * @cssprop [--lr-sequence-playback-icon-size=calc(var(--lr-icon-button-size) * 0.35)] - Font size of the
- *   play/pause glyph, derived from the shared icon-button hit-target size.
+ *   play/pause glyph and the transport-button glyphs, derived from the shared icon-button hit-target
+ *   size.
  * @cssprop [--lr-sequence-playback-value-font-family=inherit] - Font family of the `value` readout.
  * @cssprop [--lr-sequence-playback-value-font-size=var(--lr-font-size-sm)] - Font size of the `value` readout.
  * @cssprop [--lr-sequence-playback-value-font-weight=inherit] - Font weight of the `value` readout.
@@ -133,11 +135,14 @@ export interface LyraSequencePlaybackEventMap {
  * @cssprop [--lr-sequence-playback-rate-active-bg=color-mix(in oklab, var(--lr-sequence-playback-rate-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of the pressed `rate` select.
  * @cssprop [--lr-sequence-playback-play-button-hover-border-color=var(--lr-color-brand)] - Hovered
- *   play/pause button border color; read as an inline fallback so an ancestor value inherits.
- * @cssprop --lr-sequence-playback-play-button-active-bg - Pressed play/pause button background. Defaults
- *   to the existing surface active mix; read as an inline fallback so an ancestor value inherits.
+ *   play/pause and transport button border color; read as an inline fallback so an ancestor value
+ *   inherits.
+ * @cssprop --lr-sequence-playback-play-button-active-bg - Pressed play/pause and transport button
+ *   background. Defaults to the existing surface active mix; read as an inline fallback so an
+ *   ancestor value inherits.
  * @cssprop [--lr-sequence-playback-play-button-active-border-color=var(--lr-color-brand)] - Pressed
- *   play/pause button border color; read as an inline fallback so an ancestor value inherits.
+ *   play/pause and transport button border color; read as an inline fallback so an ancestor value
+ *   inherits.
  * @status stable
  * @since 9.0.0
  */
@@ -284,7 +289,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     super();
     registerSequencePlayback(this, {
       available: () => !this.boundCommands,
-      timeMode: () => this.durationMs > 0,
+      timeMode: () => finiteRange(this.durationMs, 0, 0, MAX_TIME_MS) > 0,
       attach: (commands, released) => this.attachBinding(commands, released),
     });
   }
@@ -335,6 +340,10 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     this.detached.flush();
     this.playbackGeneration++;
     this.releaseBinding?.();
+    // Playback started while detached has no pending teardown to flush, but its timer and any
+    // visibility listener still belong to the previous document.
+    this.pause();
+    this.clearTimer();
     super.adoptedCallback();
   }
 
@@ -355,6 +364,18 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const restart = next && this.withoutLoop && duration <= 0 &&
       finiteCount(this.currentIndex, 0, this.maxIndex) === this.maxIndex;
     if (restart) this.currentIndex = 0;
+    // Like the index restart, the time restart is installed before `lr-play`, so its listeners see
+    // the position playback will start from; its step and seek follow unless a listener moved it.
+    let restartTimeStep = false;
+    if (restartTime) {
+      this.timeRevision++;
+      this.currentTimeMs = 0;
+      if (count > 0 && this.currentIndex !== 0) {
+        this.indexRevision++;
+        this.currentIndex = 0;
+        restartTimeStep = true;
+      }
+    }
     this.lastAdvanceAt = undefined;
     if (next) this.beforeFirst = false;
     this._playing = next;
@@ -365,12 +386,19 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
         !this.boundCommands && this.ownerDocument === document && this.isConnected === connected &&
         this.canPlay;
       const resetRevision = this.indexRevision;
+      const resetTimeRevision = this.timeRevision;
       this.emit('lr-play');
       if (!current()) return;
       if (restart && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) === count) {
         this.emit('lr-sequence-step', { currentIndex: 0 });
       }
-      if (restartTime && current()) this.setTime(0, true);
+      const timeKept = (): boolean => this.timeRevision === resetTimeRevision && this.currentTimeMs === 0;
+      if (restartTime && timeKept()) {
+        if (restartTimeStep && this.indexRevision === resetRevision && this.currentIndex === 0) {
+          this.emit('lr-sequence-step', { currentIndex: 0 });
+        }
+        if (current() && timeKept()) this.emit('lr-sequence-seek', { timeMs: 0 });
+      }
       if (current()) this.scheduleTick();
     } else {
       this.clearTimer();
@@ -494,9 +522,11 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     }
   }
 
-  /** Start playback; no-op while playing or with fewer than two items. Standalone non-looping
-   *  playback at its final item resets to zero before `lr-play`, followed by one reset step unless
-   *  a listener supersedes the start. A bound source clock owns its own restart semantics. */
+  /** Start playback; no-op while playing, or in index mode with fewer than two items (time mode,
+   *  a positive `durationMs`, plays with any item count). Standalone non-looping playback at its
+   *  final item, or at the end of its time range, resets to zero before `lr-play`, followed by one
+   *  reset step (and, in time mode, a seek) unless a listener supersedes the start. A bound source
+   *  clock owns its own restart semantics. */
   play(): void {
     if (this.boundCommands) { this.boundCommands.play(); return; }
     this.setPlaying(true);
@@ -540,7 +570,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     if (!timerWindow) return;
     if (timeMode) this.lastAdvanceAt ??= timerWindow.performance.now();
     const id = timerWindow.setTimeout(() => {
-      if (this.timer !== id || this.timerWindow !== timerWindow) return;
+      if (this.timer !== id || this.timerWindow !== timerWindow || this.ownerDocument.defaultView !== timerWindow) return;
       // A hidden document advances nothing; playback stays on its frame until the page is visible.
       if (this.ownerDocument.visibilityState === 'hidden') { this.resumeWhenVisible(id); return; }
       this.tick(timerWindow);
@@ -697,6 +727,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   private onSliderKeyDown = (event: KeyboardEvent): void => {
+    if (isHandledOrComposingKey(event)) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       if (isSliderKey(event.key)) preserveRangeKeyboardShortcut(event);
       return;

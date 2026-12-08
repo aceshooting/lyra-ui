@@ -933,10 +933,12 @@ export const styles = css`
     overflow-wrap: anywhere;
     ${interactiveTransition}
   }
-  [part='layers-trigger']:hover, .map-layers-picker > summary:hover, .map-layers-option:hover {
+  [part='layers-trigger']:hover, .map-layers-picker:where(:not([data-disabled])) > summary:hover,
+  .map-layers-option:where(:not(:has(input:disabled))):hover {
     background: var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet));
   }
-  [part='layers-trigger']:active, .map-layers-picker > summary:active, .map-layers-option:active {
+  [part='layers-trigger']:active, .map-layers-picker:where(:not([data-disabled])) > summary:active,
+  .map-layers-option:where(:not(:has(input:disabled))):active {
     background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part='layers-trigger']:focus-visible, .map-layers-picker > summary:focus-visible {
@@ -977,7 +979,10 @@ export const styles = css`
     margin-inline-start: var(--lr-space-xs);
     color: var(--lr-color-text-quiet);
   }
-  .map-layers-picker[data-disabled] > summary { color: var(--lr-color-text-quiet); }
+  .map-layers-picker[data-disabled] > summary { color: var(--lr-color-text-quiet); cursor: not-allowed; }
+  .map-layers-option:where(:has(input:disabled)) {
+    ${disabledControl}
+  }
   .map-layers-swatch, .map-layers-icon { flex: 0 0 auto; }
   .map-layers-swatch {
     inline-size: var(--lr-size-0-75rem);
@@ -1291,7 +1296,10 @@ export const styles = css`
     }
     /* Author fills are replaced here, so hover on a native control gets a system-colour edge. */
     .maplibregl-ctrl-group button:hover:not(:disabled),
-    .maplibregl-ctrl-attrib-button:hover {
+    .maplibregl-ctrl-attrib-button:hover,
+    [part='layers-trigger']:hover,
+    .map-layers-picker:where(:not([data-disabled])) > summary:hover,
+    .map-layers-option:where(:not(:has(input:disabled))):hover {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

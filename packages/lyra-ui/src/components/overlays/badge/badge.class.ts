@@ -6,6 +6,7 @@ import {
 } from '../../../internal/lyra-element.js';
 import {
   normalizeSize,
+  optionalSizeConverter,
   type LyraAppearance,
   type LyraSize,
   type LyraSizeStep,
@@ -16,6 +17,7 @@ import { variants } from '../../../internal/variants.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { styles } from './badge.styles.js';
 
 /** The library's semantic-tone vocabulary plus Shoelace's spelling for the brand tone. */
@@ -114,8 +116,10 @@ export type BadgeAttention = 'none' | 'pulse' | 'bounce';
  * @cssprop [--lr-badge-attention-easing=var(--lr-easing-emphasized)] - Timing function of the
  * `attention` animation.
  * @cssprop [--lr-badge-pulse-color=color-mix(in srgb, currentColor 40%, transparent)] - Color of
- * the expanding ring drawn by `attention="pulse"`.
- * @cssprop [--pulse-color=var(--lr-badge-pulse-color)] - Upstream-compatible pulse-ring color.
+ * the expanding ring drawn by `attention="pulse"`. Takes precedence over `--pulse-color`; unset, the
+ * ring reads `--pulse-color` before the default.
+ * @cssprop [--pulse-color=var(--lr-badge-pulse-color)] - Upstream-compatible pulse-ring color, read
+ * only while `--lr-badge-pulse-color` is unset.
  * @cssprop [--lr-badge-pulse-spread=var(--lr-size-0-25rem)] - How far the `attention="pulse"` ring
  * expands.
  * @cssprop [--lr-badge-bounce-distance=var(--lr-size-0-1875rem)] - Peak travel of the
@@ -179,28 +183,38 @@ export class LyraBadge<
   }
 
   protected get effectiveSize(): LyraSizeStep {
-    const value = this.size as string;
-    if (
-      !['2xs', 'xs', 's', 'm', 'l', 'xl', 'small', 'medium', 'large'].includes(
-        value
-      )
-    )
-      return 'm';
-    return normalizeSize(value as LyraSize);
+    const valid = optionalSizeConverter.normalize(this.size);
+    return valid === undefined ? 'm' : normalizeSize(valid);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.setAttribute('data-effective-variant', this.effectiveVariant);
-    this.setAttribute('data-effective-size', this.effectiveSize);
+    // Unconditional writes would queue a mutation record for every attribute observer per update.
+    const variant = this.effectiveVariant;
+    if (this.getAttribute('data-effective-variant') !== variant) this.setAttribute('data-effective-variant', variant);
+    const size = this.effectiveSize;
+    if (this.getAttribute('data-effective-size') !== size) this.setAttribute('data-effective-size', size);
+    // Controllers refresh slot presence only after willUpdate(); content appended before this update
+    // must already count, or a text badge would keep a dot-only role nothing re-renders away.
+    this.slotPresence.hostUpdate();
     this.syncDotSemantics();
+  }
+
+  /** Whether a named dot-only host may take `role="img"`. A subclass rendering its own interactive
+   *  control inside the surface returns `false`: an image role would make that control
+   *  presentational. */
+  protected get allowsDotImageRole(): boolean {
+    return true;
   }
 
   /** A dot with no text names itself through the host, which needs a role to carry that name. */
   private syncDotSemantics(): void {
-    const dotOnly = this.dot && !this.slotPresence.has();
-    const named = this.hostAriaLabel !== null || this.hostAriaLabelledBy !== null;
-    if (dotOnly && named) {
+    // Meaningful `end` content (a count, say) is accessible text, so it keeps the badge out of the
+    // dot-only image role; a blank name is no name.
+    const dotOnly = this.dot && !this.slotPresence.has() && !this.slotPresence.has('end');
+    const named = normalizeLabel(this.hostAriaLabel) !== undefined ||
+      normalizeLabel(this.hostAriaLabelledBy) !== undefined;
+    if (dotOnly && named && this.allowsDotImageRole) {
       if (!this.hasAttribute('role')) {
         this.setAttribute('role', 'img');
         this.ownsImageRole = true;

@@ -2,6 +2,8 @@ import { toRgba } from '../../../../test/color-contrast.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-media-card.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraMediaCard } from '../../lr-media-card.js';
 
 it('treats removed mime-type as absent without changing null readback and recovers auto detection', async () => {
@@ -149,4 +151,85 @@ it('paints the hovered border from its public token', async () => {
   } finally {
     await resetMouse();
   }
+});
+
+it('keeps the focus ring on a hovered keyboard-focused plain card', async () => {
+  const src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64"%3E%3C/svg%3E';
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card data-lr-theme-scope kind="image" frame="plain" style="--lr-media-card-hover-border-color: rgb(1, 2, 3); --lr-transition-fast: 0s" src=${src}></lr-media-card>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await resetMouse();
+  try {
+    await focusByKeyboard(base);
+    expect(base.matches(':focus-visible')).to.equal(true);
+    const ring = [getComputedStyle(base).outlineColor, getComputedStyle(base).outlineWidth];
+    await hoverUntilMatched(base, 'focused card receives hover');
+    expect([getComputedStyle(base).outlineColor, getComputedStyle(base).outlineWidth]).to.deep.equal(ring);
+    expect(ring[0]).to.not.equal('rgb(1, 2, 3)');
+  } finally {
+    await resetMouse();
+    base.blur();
+  }
+});
+
+it('keeps a failed video message clear of the open button', async () => {
+  const src = new URL('./fixtures/sample.mp4', import.meta.url).href;
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card kind="video" src=${src}></lr-media-card>`);
+  el.shadowRoot!.querySelector('video')!.dispatchEvent(new Event('error'));
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector<HTMLElement>('[part="media-error"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLElement>('[part="open-button"]')!.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(message);
+  const overlaps = [...range.getClientRects()].some(text => text.right > button.left && text.left < button.right &&
+    text.bottom > button.top && text.top < button.bottom);
+  expect(overlaps).to.equal(false);
+  expect(message.getBoundingClientRect().bottom >= button.bottom).to.equal(true);
+});
+
+it('does not move focus onto a disabled file link', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" filename="report.pdf" disabled></lr-media-card>`);
+  el.focus();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  el.disabled = false;
+  await el.updateComplete;
+  el.focus();
+  expect(el.shadowRoot!.activeElement?.localName).to.equal('a');
+});
+
+it('gives the video open button a forced-colors edge and hover paint', async () => {
+  const src = new URL('./fixtures/sample.mp4', import.meta.url).href;
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card kind="video" style="--lr-transition-fast: 0s" src=${src}></lr-media-card>`);
+  const button = el.shadowRoot!.querySelector<HTMLElement>('[part="open-button"]')!;
+  await resetMouse();
+  await setForcedColors('active');
+  try {
+    expect(getComputedStyle(button).borderTopStyle).to.equal('solid');
+    const rest = getComputedStyle(button).borderTopColor;
+    await hoverUntilMatched(button, 'open button receives hover');
+    await waitUntil(() => getComputedStyle(button).borderTopColor !== rest, 'forced-colors hover edge');
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
+});
+
+it('reports an empty src instead of throwing when src is cleared before activation', async () => {
+  const src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="8" height="8"%3E%3C/svg%3E';
+  const opened: string[] = [];
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card kind="image" src=${src} @lr-media-open=${(event: CustomEvent<{ src: string }>) => { opened.push(event.detail.src); }}></lr-media-card>`);
+  const base = el.shadowRoot!.querySelector<HTMLButtonElement>('button[part="base"]')!;
+  el.src = null as unknown as string;
+  base.click();
+  expect(opened).to.deep.equal(['']);
+});
+
+it('auto-detects an empty kind from mime-type and normalizes an unknown frame', async () => {
+  const src = new URL('./fixtures/sample.mp4', import.meta.url).href;
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card kind="" frame="bogus" mime-type="video/mp4" src=${src}></lr-media-card>`);
+  expect(el.shadowRoot!.querySelector('[part="media"]')?.localName).to.equal('video');
+  expect(el.frame).to.equal('card');
+  el.setAttribute('kind', 'image');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="media"]')?.localName).to.equal('img');
 });

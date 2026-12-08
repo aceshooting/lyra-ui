@@ -23,7 +23,7 @@ import type { LyraLightboxItem } from './lightbox-item.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { normalizeImageFit, type LyraImageFit } from '../../../internal/image-fit.js';
+import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './lightbox.styles.js';
 import { LightboxSourceController, SOURCE_THUMBNAIL_WINDOW } from './lightbox-source.js';
@@ -36,7 +36,8 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -143,6 +144,7 @@ const CUSTOM_SLIDE_ATTRIBUTE = 'data-lightbox-slide';
 /** Pointer targets that own their own drag or tap, so a swipe never starts on them. */
 const SWIPE_EXEMPT = 'slot[name="stage-overlay"], video, button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"])';
 const MAX_THUMBNAILS = 200;
+const LIGHTBOX_FIT = literalSetConverter<LyraImageFit>(['contain', 'width', 'actual'], 'actual');
 /** The documented opening and closing duration properties the surface animations read. */
 const SHOW_DURATION_PROPERTY = '--show-duration';
 const HIDE_DURATION_PROPERTY = '--hide-duration';
@@ -532,7 +534,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   }
   set fit(value: LyraImageFit) {
     const old = this._fit;
-    this._fit = normalizeImageFit(value, 'actual');
+    // Also repairs a foreign attribute that normalizes to the value already held.
+    this._fit = LIGHTBOX_FIT.normalizeReflected(this, 'fit', value);
     this.requestUpdate('fit', old);
   }
 
@@ -596,10 +599,41 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     );
   }
 
-  /** @internal Called by a child item whenever its media-describing state changes. */
+  /** @internal Called by a child item whenever its media-describing state changes, and when it
+   *  connects: a current item reparented in place clears its own mark, so it is marked again. */
   itemChanged(): void {
     this.syncItems();
+    if (this.hasUpdated) this.syncActiveItem();
   }
+
+  private activeItem?: LyraLightboxItem;
+
+  /** Marks the shown item active, and unmarks one that stopped being shown or left the gallery. */
+  private syncActiveItem(): void {
+    const element = this.open && this.itemMode ? this.itemRecords[this.currentIndex()]?.element : undefined;
+    const previous = this.activeItem;
+    if (previous && previous !== element) {
+      previous.removeAttribute('data-active');
+      setItemViewerState(previous, 'active', false);
+    }
+    if (element) {
+      element.toggleAttribute('data-active', true);
+      setItemViewerState(element, 'active', true);
+    }
+    this.activeItem = element;
+  }
+
+  /** Skips mutations made only by the shown custom slide: its copy is never an item source, and
+   *  content in it may change constantly (a player, a live chart). */
+  private onItemMutations = (records: MutationRecord[]): void => {
+    const slide = `[${CUSTOM_SLIDE_ATTRIBUTE}]`;
+    const ownsSlide = (record: MutationRecord): boolean => {
+      if (isElement(record.target) && record.target.closest(slide)) return true;
+      const nodes = [...record.addedNodes, ...record.removedNodes];
+      return nodes.length > 0 && nodes.every((node) => isElement(node) && node.hasAttribute(CUSTOM_SLIDE_ATTRIBUTE));
+    };
+    if (!records.every(ownsSlide)) this.syncItems();
+  };
 
   private syncItems(): void {
     const records: LightboxItemRecord[] = [];
@@ -702,6 +736,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (!swipe.dragging) {
       if (Math.abs(dx) < SWIPE_SLOP || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       swipe.dragging = true;
+      // Only once the drag is clearly a swipe, so a tap on nested content keeps its own target. A
+      // pen without implicit capture still delivers its release when it leaves the stage.
+      capturePointer(event.currentTarget as Element, event.pointerId);
     }
     if (prefersReducedMotion(this)) return;
     const slide = this.slideElement();
@@ -736,10 +773,18 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (this.swipe?.id === event.pointerId) this.releaseDrag(true);
   };
 
+  /** The stage losing its own capture ends the drag; a descendant handing its implicit touch
+   *  capture over to the stage does not. */
+  private onSwipeLostCapture = (event: PointerEvent): void => {
+    if (event.target === event.currentTarget) this.onSwipeCancel(event);
+  };
+
   /** Ends the current gesture; `settle` animates a dragged slide back into place. */
   private releaseDrag(settle: boolean): void {
     const swipe = this.swipe;
     this.swipe = undefined;
+    const stage = swipe && this.hasUpdated ? this.renderRoot.querySelector('[part~="stage"]') : null;
+    if (stage && swipe) releasePointer(stage, swipe.id);
     const slide = this.slideElement();
     if (!slide || !slide.hasAttribute('data-dragging')) return;
     const from = slide.style.transform;
@@ -813,7 +858,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (this.index !== current) this.index = current;
   }
 
-  private changeTo(index: number): void {
+  /** The logical direction `next()`/`previous()` (and swipes through them) gave the pending
+   *  navigation, so a loop wrap still slides as next or previous. */
+  private slideDirection?: { readonly intent: number; readonly forward: boolean };
+
+  private changeTo(index: number, forward?: boolean): void {
     const count = this.imageCount();
     if (count === 0 || !Number.isFinite(index)) return;
     const requested = finiteInteger(index, 0);
@@ -823,15 +872,16 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (next === this.currentIndex()) return;
     this.pendingIndexChange = this.navigationIntent + 1;
     this.index = next;
+    this.slideDirection = forward === undefined ? undefined : { intent: this.navigationIntent, forward };
   }
 
   /** Advances to the next image, respecting `loop`. */
   next(): void {
-    this.changeTo(this.currentIndex() + 1);
+    this.changeTo(this.currentIndex() + 1, true);
   }
   /** Moves to the previous image, respecting `loop`. */
   previous(): void {
-    this.changeTo(this.currentIndex() - 1);
+    this.changeTo(this.currentIndex() - 1, false);
   }
 
   /** Jumps to a finite image index. Fractional values are truncated toward zero before
@@ -1089,7 +1139,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (changed.has('index') || changed.has('open')) this.pauseVideos();
     // A programmatic change or a close mid-drag drops the gesture; the slide snaps into place.
     if ((changed.has('index') || changed.has('open') || changed.has('zoomLevel')) && this.swipe) this.releaseDrag(false);
-    if ((changed.has('index') || changed.has('imageSource') || changed.has('itemsVersion')) && this.zoomLevel !== 1) this.zoomLevel = 1;
+    // Clamping the frame to one zoom level emits no zoom change, so turning zoom off resets it here.
+    const zoomTurnedOff = changed.has('withoutZoom') && this.withoutZoom;
+    if ((changed.has('index') || changed.has('imageSource') || changed.has('itemsVersion') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
     if (this.sourceBindingCurrent && (changed.has('itemsVersion') || changed.has('images') || changed.has('index') || changed.has('imageSource') || changed.has('sourceState'))) {
       const index = changed.has('index') ? undefined : this.index;
       const intent = this.navigationIntent + 1;
@@ -1102,6 +1154,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.sourceController.select(this.currentIndex());
       const count = this.sourceController.count;
       if (this.withThumbnails && count > 1) this.sourceController.requestThumbnails(...this.thumbnailRange(count, this.currentIndex()));
+      else this.sourceController.releaseThumbnails();
     }
     if (!this.sourceBindingCurrent) {
       // A provider callback can replace the binding inside this update. Lit folds writes made
@@ -1182,22 +1235,23 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.lastShownSrc = shownSrc;
     if (this.open && (changed.has('index') || currentSourceChanged)) {
       this.frameEl?.resetView();
+    } else if (changed.has('withoutZoom') && this.withoutZoom) {
+      this.frameEl?.resetZoom();
     }
     const current = this.currentIndex();
     const record = this.itemMode ? this.itemRecords[current] : undefined;
     if (this.open && this.firstUpdateDone && changed.has('index') && this.renderedIndex !== current) {
-      this.animateSlide(this.effectiveDirection === 'rtl' ? current < this.renderedIndex : current > this.renderedIndex);
+      // Logical direction: animateSlide mirrors it under RTL itself.
+      const direction = this.slideDirection?.intent === this.navigationIntent ? this.slideDirection.forward : undefined;
+      this.animateSlide(direction ?? current > this.renderedIndex);
     }
+    this.slideDirection = undefined;
     if (changed.has('open') && this.open && this.firstUpdateDone) {
       this.cancelTransitionAnimations();
       this.transitionAnimations = this.startSurfaceAnimations(true);
       this.markMorphing(record?.element, this.transitionAnimations);
     }
-    for (const item of this.itemRecords) {
-      const active = this.open && item === record;
-      item.element.toggleAttribute('data-active', active);
-      setItemViewerState(item.element, 'active', active);
-    }
+    this.syncActiveItem();
     setCustomState(this.lightboxInternals, 'open', this.open);
     setCustomState(this.lightboxInternals, 'zoomed', this.zoomLevel > 1);
     const intent = this.pendingIndexChange;
@@ -1224,9 +1278,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const connectionDocument = this.ownerDocument;
     this.addEventListener('click', this.onHostClick);
     this.syncItems();
-    if (typeof MutationObserver === 'function') {
+    // The owner document's realm, so an adopted host observes with the realm it now lives in.
+    const Observer = this.ownerDocument.defaultView?.MutationObserver ??
+      (typeof MutationObserver === 'function' ? MutationObserver : undefined);
+    if (Observer) {
       this.itemObserver?.disconnect();
-      this.itemObserver = new MutationObserver(() => this.syncItems());
+      this.itemObserver = new Observer(this.onItemMutations);
       this.itemObserver.observe(this, { childList: true, subtree: true });
     }
     this.captureAnnouncementBaseline();
@@ -1481,6 +1538,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
             @pointermove=${this.onSwipeMove}
             @pointerup=${this.onSwipeEnd}
             @pointercancel=${this.onSwipeCancel}
+            @lostpointercapture=${this.onSwipeLostCapture}
           >
             ${sourceState === 'loading' ? html`<p part="source-loading">${this.localize('loading')}</p>` : nothing}
             ${sourceState === 'error' ? html`<div part="source-error">${this.localize('imageViewerFailedToLoad')}<button part="source-retry" type="button" @click=${() => this.sourceController.retry(this.currentIndex())}>${this.localize('retry')}</button></div>` : nothing}

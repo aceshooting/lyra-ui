@@ -99,4 +99,43 @@ describe('lr-widget fullscreen scroll restoration', () => {
     await waitUntil(() => container.scrollTop === containerTop, 'the light-DOM ancestor position is restored');
     expect(container.scrollTop).to.equal(containerTop);
   });
+
+  it('restores a scrolling container inside the shadow root that slots the widget', async () => {
+    const host = await fixture<HTMLElement>(html`<div><lr-widget label="Revenue" expandable>Body</lr-widget></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<div style="block-size: 200px; overflow: auto"><div style="block-size: 600px"></div><slot></slot><div style="block-size: 600px"></div></div>';
+    const scroller = shadow.firstElementChild as HTMLElement;
+    const widget = host.querySelector<LyraWidget>('lr-widget')!;
+    await widget.updateComplete;
+    scroller.scrollTop = 450;
+    await settle();
+    const top = scroller.scrollTop;
+    expect(top > 0).to.equal(true);
+
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    scroller.scrollTop = 0;
+    await settle();
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await waitUntil(() => scroller.scrollTop === top, 'the slotting shadow scroller is restored');
+  });
+
+  it('drops the second restore pass when fullscreen is re-entered within the same frame', async () => {
+    const { container, widget } = await mountScrolledPage();
+    container.scrollTop = 500;
+    await settle();
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    container.scrollTop = 100;
+    const moved = container.scrollTop;
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    await settle();
+    expect(container.scrollTop).to.equal(moved);
+    widget.fullscreen = false;
+    await widget.updateComplete;
+  });
 });

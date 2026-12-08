@@ -605,6 +605,11 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     }
   }
 
+  /** Declared (public, as published) so the element's type surface keeps this lifecycle member. */
+  override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+  }
+
   // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
   // `[part="svg"]`'s own `role="application"` (which owns the accessible description) unless it is
   // explicitly reflected there. Mirrors `flow-minimap.class.ts`'s identical

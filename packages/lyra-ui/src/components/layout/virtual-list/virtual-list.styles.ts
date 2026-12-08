@@ -105,6 +105,14 @@ export const styles = css`
   [part="row"][aria-current="true"] {
     background: var(--lr-virtual-list-active-row-bg, color-mix(in srgb, currentColor 8%, transparent));
   }
+  /* Forced colors replace that tint with the page background. The row holds caller content with
+     its own colours, so the current row gets a system-colour edge rather than a repainted fill. */
+  @media (forced-colors: active) {
+    [part="row"][aria-current="true"] {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+  }
   /* will-change: transform makes each row its own stacking context and rows carry no z-index, so
      they paint in DOM order: anything overflowing a row (an lr-menu popup, a tooltip, an outward
      focus ring) paints under the following rows however high its own z-index, which only orders

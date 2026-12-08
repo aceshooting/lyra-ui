@@ -1,17 +1,13 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
     ${containerHost}
     color: var(--lr-color-text);
-  }
-
-  :host([hidden]) {
-    display: none;
   }
 
   [part~='video-playlist'] {
@@ -53,10 +49,12 @@ export const styles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
 
-  [part='playlist-item']:hover {
+  /* A disabled row (an inert child, or a server-seeded row before hydration) takes no pointer
+     feedback, so a seeded current row keeps its current paint under the pointer. */
+  [part='playlist-item']:where(:not(:disabled)):hover {
     border-color: var(--lr-video-playlist-item-hover-border-color, var(--lr-color-border-strong));
     background: var(
       --lr-video-playlist-item-hover-bg,
@@ -64,7 +62,7 @@ export const styles = css`
     );
   }
 
-  [part='playlist-item']:active {
+  [part='playlist-item']:where(:not(:disabled)):active {
     background: var(
       --lr-video-playlist-item-active-bg,
       ${activeFill('var(--lr-color-surface)')}
@@ -84,12 +82,13 @@ export const styles = css`
       --lr-video-playlist-item-current-bg,
       var(--lr-color-brand-fill-quiet)
     );
+    ${tintedQuietText}
   }
-  [part='playlist-item']:where([aria-current='true']):hover {
+  [part='playlist-item']:where([aria-current='true']:not(:disabled)):hover {
     border-color: var(--lr-video-playlist-item-current-border-color, var(--lr-color-brand));
     background: ${hoverFill('var(--lr-video-playlist-item-current-bg, var(--lr-color-brand-fill-quiet))')};
   }
-  [part='playlist-item']:where([aria-current='true']):active {
+  [part='playlist-item']:where([aria-current='true']:not(:disabled)):active {
     border-color: var(--lr-video-playlist-item-current-border-color, var(--lr-color-brand));
     background: ${activeFill('var(--lr-video-playlist-item-current-bg, var(--lr-color-brand-fill-quiet))')};
   }
@@ -97,11 +96,6 @@ export const styles = css`
   [part='playlist-item']:where(:disabled) {
     color: var(--lr-color-text-quiet);
     ${disabledControl}
-  }
-
-  [part='playlist-item']:where(:disabled):hover {
-    border-color: transparent;
-    background: transparent;
   }
 
   [part='playlist-thumbnail'] {
@@ -138,7 +132,7 @@ export const styles = css`
   [part='playlist-title'] {
     min-inline-size: 0;
     overflow: hidden;
-    color: var(--lr-color-text);
+    color: inherit;
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-semibold);
     line-height: var(--lr-line-height-snug);
@@ -163,4 +157,10 @@ export const styles = css`
   }
 
   ${forcedColorsPart("[part='playlist-item'][aria-current='true']")}
+
+  @media (forced-colors: active) {
+    [part='playlist-item'][aria-current='true'] [part='playlist-duration'] {
+      color: HighlightText;
+    }
+  }
 `;

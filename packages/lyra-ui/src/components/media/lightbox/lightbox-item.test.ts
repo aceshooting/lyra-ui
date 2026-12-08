@@ -4,7 +4,7 @@ import '../../lr-lightbox-item.js';
 import type { LyraLightbox } from '../../lr-lightbox.js';
 import type { LyraLightboxItem } from '../../lr-lightbox-item.js';
 import { chooseSrcsetCandidate } from '../../../internal/srcset.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 
 const svg = (color: string): string =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${color}"/></svg>`)}`;
@@ -888,5 +888,143 @@ describe('lr-lightbox slotted items', () => {
       expect(el.getAttribute('label')).to.equal('Holiday');
       expect(el.hasAttribute('without-counter')).to.equal(false);
     });
+  });
+});
+
+describe('lr-lightbox-item content and trigger contracts', () => {
+  const state = (element: Element, name: string): boolean => element.matches(`:state(${name})`);
+  const triggerOf = (item: LyraLightboxItem): HTMLAnchorElement =>
+    item.shadowRoot!.querySelector<HTMLAnchorElement>('[part="trigger"]')!;
+  const rendered = (element: Element | null): boolean => element !== null && element.getClientRects().length > 0;
+
+  it('shows the thumbnail beside a template or whitespace and keeps the empty state current', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-lightbox-item id="custom" thumbnail=${svg('red')} alt="Map">
+        <template><p>Slide</p></template>
+      </lr-lightbox-item>
+      <lr-lightbox-item id="bare" src=${svg('blue')}></lr-lightbox-item>
+      <lr-lightbox-item id="unsafe" src=${svg('blue')} thumbnail="javascript:alert(1)"> </lr-lightbox-item>
+      <lr-lightbox-item id="slotted" thumbnail=${svg('red')}><img src=${svg('green')} alt="Green" /></lr-lightbox-item>
+    </div>`);
+    const item = (id: string): LyraLightboxItem => wrapper.querySelector<LyraLightboxItem>(`#${id}`)!;
+    const image = (id: string): HTMLImageElement | null =>
+      item(id).shadowRoot!.querySelector<HTMLImageElement>('[part="thumbnail-image"]');
+    await Promise.all(['custom', 'bare', 'unsafe', 'slotted'].map((id) => item(id).updateComplete));
+
+    expect(rendered(image('custom')), 'the thumbnail renders beside a template').to.equal(true);
+    expect(state(item('custom'), 'empty')).to.equal(false);
+    expect(triggerOf(item('custom')).hasAttribute('aria-label'), 'the rendered alt names the link').to.equal(false);
+    expect(state(item('bare'), 'empty'), 'a childless item without a thumbnail is empty').to.equal(true);
+    expect(getComputedStyle(item('bare')).display).to.equal('none');
+    expect(state(item('unsafe'), 'empty'), 'a rejected thumbnail renders nothing').to.equal(true);
+    expect(rendered(image('slotted')), 'slotted content replaces the thumbnail').to.equal(false);
+
+    item('bare').thumbnail = svg('red');
+    await item('bare').updateComplete;
+    expect(state(item('bare'), 'empty')).to.equal(false);
+    expect(item('bare').hasAttribute('data-empty')).to.equal(false);
+    item('custom').thumbnail = '';
+    await item('custom').updateComplete;
+    expect(state(item('custom'), 'empty')).to.equal(true);
+  });
+
+  it('reads the thumbnail from the default slot only and the caption from every caption node', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-lightbox label="x" with-thumbnails>
+        <lr-lightbox-item src=${svg('red')} thumbnail=${svg('blue')}>
+          <span slot="caption"><img src=${svg('green')} alt="Caption art" />Harbour</span>
+          <span slot="caption">at dawn</span>
+          <span id="late">extra</span>
+        </lr-lightbox-item>
+        <lr-lightbox-item src=${svg('green')} alt="Green"><img src=${svg('green')} alt="Green" /></lr-lightbox-item>
+      </lr-lightbox>
+    </div>`);
+    const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
+    await el.show();
+    try {
+      const root = el.shadowRoot!;
+      expect(root.querySelector('[part~="thumbnail"] img')!.getAttribute('src')).to.equal(svg('blue'));
+      expect(root.querySelector('lr-pan-zoom')!.getAttribute('alt')).to.equal('');
+      expect(root.querySelector('[part="caption"]')!.textContent).to.equal('Harbour at dawn');
+      wrapper.querySelector('#late')!.setAttribute('slot', 'caption');
+      await waitUntil(() => root.querySelector('[part="caption"]')?.textContent === 'Harbour at dawn extra',
+        'a node moved into the caption slot updates the caption');
+    } finally {
+      await el.close();
+    }
+  });
+
+  it('activates a source-less trigger only for its own plain, unrepeated Enter or Space', async () => {
+    const item = await fixture<LyraLightboxItem>(html`<lr-lightbox-item thumbnail=${svg('red')}
+      ><span>Open <button type="button">inner</button></span></lr-lightbox-item>`);
+    let clicks = 0;
+    item.addEventListener('click', () => { clicks++; });
+    const press = (target: Element, init: KeyboardEventInit): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, composed: true, cancelable: true, ...init }));
+    };
+    const trigger = triggerOf(item);
+    press(trigger, { key: 'Enter', ctrlKey: true });
+    press(trigger, { key: ' ', altKey: true });
+    press(trigger, { key: 'Enter', repeat: true });
+    press(trigger, { key: 'Enter', isComposing: true });
+    press(item.querySelector('button')!, { key: 'Enter' });
+    expect(clicks).to.equal(0);
+    press(trigger, { key: ' ' });
+    expect(clicks).to.equal(1);
+  });
+
+  it('forwards click() to the trigger, normalizes a scripted type, and clears viewer state when removed', async () => {
+    const item = await fixture<LyraLightboxItem>(html`<lr-lightbox-item src="#lightbox-item-target"
+      thumbnail=${svg('red')}></lr-lightbox-item>`);
+    const trigger = triggerOf(item);
+    let triggerClicks = 0;
+    trigger.addEventListener('click', (event) => {
+      triggerClicks++;
+      event.preventDefault();
+    });
+    let hostClicks = 0;
+    item.addEventListener('click', () => { hostClicks++; });
+    item.click();
+    expect([triggerClicks, hostClicks]).to.deep.equal([1, 1]);
+    Reflect.set(item, 'type', 'bogus');
+    await item.updateComplete;
+    expect([item.type, item.getAttribute('type')]).to.deep.equal(['image', 'image']);
+
+    item.toggleAttribute('data-active', true);
+    item.setViewerState('active', true);
+    item.setViewerState('morphing', true);
+    const parent = item.parentElement!;
+    item.remove();
+    expect(item.hasAttribute('data-active')).to.equal(false);
+    expect(state(item, 'active') || state(item, 'morphing')).to.equal(false);
+    parent.append(item);
+  });
+
+  it('keeps the play glyph and the active item distinct under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const item = await fixture<LyraLightboxItem>(html`<lr-lightbox-item type="video" src=${svg('red')}
+        thumbnail=${svg('red')}></lr-lightbox-item>`);
+      const glyph = item.shadowRoot!.querySelector('[part="play-glyph"]')!;
+      expect(getComputedStyle(glyph).borderTopStyle).to.not.equal('none');
+      const probe = document.createElement('span');
+      probe.style.color = 'Highlight';
+      document.body.append(probe);
+      try {
+        item.toggleAttribute('data-active', true);
+        expect(getComputedStyle(triggerOf(item)).outlineColor).to.equal(getComputedStyle(probe).color);
+      } finally {
+        probe.remove();
+      }
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

@@ -1,4 +1,6 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-widget.js';
 import type { LyraWidget } from './widget.class.js';
 
@@ -28,4 +30,66 @@ it('keeps the views snapshot and schedules no update when the same array is rebo
   expect(element.views === snapshot).to.equal(true);
   element.views = snapshot;
   expect(element.isUpdatePending).to.equal(false);
+});
+
+describe('lr-widget focus and naming repairs', () => {
+  const views = [{ viewId: 'chart', label: 'Chart' }, { viewId: 'table', label: 'Table' }];
+  const activeToggleId = (element: LyraWidget): string | null | undefined =>
+    (element.shadowRoot!.activeElement as HTMLElement | null)?.getAttribute('data-view-id');
+
+  it('hands focus to the new active view toggle when the fullscreen pane holding it is hidden', async () => {
+    const element = await fixture<LyraWidget>(html`<lr-widget label="Sales" expandable .views=${views}>
+      <div slot="view-chart"><button type="button">Chart detail</button></div>
+      <p slot="view-table">Rows</p>
+    </lr-widget>`);
+    element.fullscreen = true;
+    await element.updateComplete;
+    // Inside the modal panel, so the keyboard sentinels stay reachable.
+    const pane = element.querySelector<HTMLElement>('[slot="view-chart"]')!;
+    await focusByKeyboard(pane.querySelector('button')!, pane);
+    element.activeViewId = 'table';
+    await element.updateComplete;
+    expect(activeToggleId(element)).to.equal('table');
+  });
+
+  it('keeps focus in the widget when the views holding the focused toggle are cleared', async () => {
+    const element = await fixture<LyraWidget>(html`<lr-widget label="Sales" expandable .views=${views}>
+      <p slot="view-chart">Chart</p>
+    </lr-widget>`);
+    await focusByKeyboard(element.shadowRoot!.querySelector<HTMLElement>('[part="view-toggle"]')!);
+    element.views = [];
+    await element.updateComplete;
+    expect(element.matches(':focus-within')).to.equal(true);
+  });
+
+  it('returns focus to the fullscreen button after a request listener committed the change itself', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <button id="outside" type="button">Outside</button>
+      <lr-widget label="Sales" expandable>Body</lr-widget>
+    </div>`);
+    const element = wrapper.querySelector<LyraWidget>('lr-widget')!;
+    element.addEventListener('lr-fullscreen-request', (event) => { element.fullscreen = event.detail.fullscreen; });
+    await focusByKeyboard(wrapper.querySelector<HTMLButtonElement>('#outside')!);
+    // A programmatic click leaves focus where it was, as a pointer click does in some engines.
+    element.shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]')!.click();
+    await element.updateComplete;
+    expect(element.fullscreen).to.equal(true);
+    await sendKeys({ press: 'Escape' });
+    await element.updateComplete;
+    expect(element.fullscreen).to.equal(false);
+    await waitUntil(() => element.shadowRoot!.activeElement?.getAttribute('part') === 'fullscreen-button',
+      'focus returns to the button that opened fullscreen');
+  });
+
+  it('names the dialog from slotted label text past a blank label, and drops the stale title', async () => {
+    const element = await fixture<LyraWidget>(html`<lr-widget label="   " expandable><span slot="label">Energy</span></lr-widget>`);
+    const title = element.shadowRoot!.querySelector('[part="label"]')!;
+    await waitUntil(() => element.shadowRoot!.querySelector<HTMLElement>('[part="fullscreen-button"]')?.getAttribute('aria-label')?.includes('Energy'));
+    element.fullscreen = true;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[role="dialog"]')?.getAttribute('aria-label')).to.equal('Energy');
+    element.label = 'Power';
+    await element.updateComplete;
+    expect(title.getAttribute('title')).to.equal(null);
+  });
 });

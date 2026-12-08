@@ -172,6 +172,13 @@ describe('lr-map controls and named URL ownership', () => {
     await element.updateComplete; expect(peer.fits).to.equal(0); expect(peer.center).to.deep.equal({ lng: 20, lat: 40 });
     expect(peer.zoom).to.equal(9); expect(peer.bearing).to.equal(45); expect(peer.pitch).to.equal(30); expect(element.center).to.deep.equal([20, 40]);
   });
+  it('gives a valid initial hash precedence over a queued camera command at the authored camera', async () => {
+    history.replaceState({}, '', '#map=9/40/20/45/30');
+    const { element, peer } = await mount(el => { el.hash = true; el.center = [20, 40]; el.zoom = 9; el.jumpTo({ bearing: 10 }); });
+    await element.updateComplete;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect([peer.bearing, peer.pitch]).to.deep.equal([45, 30]);
+  });
   it('preserves a newer authored camera when an initial native hash read reenters', async () => {
     history.replaceState({}, '', '#map=9/40/20');
     let reads = 0;

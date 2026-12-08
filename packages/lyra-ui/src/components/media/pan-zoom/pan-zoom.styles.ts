@@ -1,12 +1,12 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
-import { disabledControl, focusRingShorthand, focusRingShorthandInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { disabledControl, focusRingShorthand, focusRingShorthandInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { blockHost, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
   }
   [part='base'] {
     display: grid;
@@ -44,9 +44,7 @@ export const styles = css`
     border-color: var(--lr-color-brand);
   }
   :host([frame='plain']) [part='viewport'] {
-    border-width: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   :host([frame='plain']) [part='viewport']:focus-visible {
     ${focusRingShorthandInset}
@@ -61,6 +59,19 @@ export const styles = css`
     /* CSS zoom participates in layout, so scaled content expands the scrollable footprint instead
        of painting into an unreachable area outside transform-based scroll geometry. */
     zoom: var(--lr-pan-zoom-zoom, 1);
+  }
+  /* A load failure is rendered beside the zoomed content, not inside it, so the message keeps the
+     page's text size at every zoom and wraps within the viewport. */
+  [part='error'] {
+    box-sizing: border-box;
+    padding: var(--lr-space-m);
+    color: var(--lr-color-text);
+    overflow-wrap: anywhere;
+  }
+  /* The failed image leaves the zoomed wrapper empty; dropping it keeps the viewport from
+     scrolling past the message. */
+  [part='error'] + [part='content'] {
+    display: none;
   }
   [part='content'] ::slotted(*) {
     max-inline-size: none;
@@ -123,8 +134,7 @@ export const styles = css`
     ${iconHitTarget}
     ${outlinedIconActionDefaults('var(--lr-pan-zoom-control-hover-bg, var(--lr-color-brand-quiet))')}
     ${iconAction}
-    ${interactiveTransition}
-    padding: revert;
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
   }
   /* The zoom steps are glyph-only, so they drop the line box and centre the glyph; the reset
      button carries text and keeps its line box, so a wrapped label never overlaps itself. */

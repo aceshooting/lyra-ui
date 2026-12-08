@@ -94,7 +94,7 @@ const CARD_NAME_SLOTS = [
  * originated in a slotted control (a button, link, input, or anything else focusable), so a card
  * can keep its own action buttons.
  * @cssprop [--spacing=var(--lr-space-m)] - Space around and between card sections.
- * @cssprop [--padding=var(--lr-space-m)] - Shoelace-compatible section padding, used where
+ * @cssprop [--padding=var(--spacing,var(--lr-space-m))] - Shoelace-compatible section padding, used where
  *   `--spacing` is unset.
  * @cssprop [--border-color=var(--lr-color-border-subtle)] - Shoelace-compatible border color. Also
  *   recolours the header and footer dividers, and inherits into slotted content such as a nested

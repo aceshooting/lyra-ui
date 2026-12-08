@@ -609,15 +609,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `type` (submit/reset) has no effect while the anchor renders — an anchor has no submit/reset
    *  concept, and native navigation is its own activation. While the button is disabled the anchor
    *  renders with no `href` (see the class doc comment), so a disabled link button cannot navigate. */
-  @property({ reflect: true })
-  get href(): string | undefined {
-    return this._href;
-  }
-  set href(next: string | undefined) {
-    this._href = next;
-    this.syncLinkMode();
-  }
-  private _href?: string;
+  @property({ reflect: true }) href?: string;
   /** Native anchor `target`, used only while `href` resolves to a link. Setting this to `'_blank'`
    *  (or any other target) always contributes `noopener noreferrer` to the rendered anchor's `rel`
    *  — matching `lr-card`'s/`lr-stat`'s identical pattern. Author `rel` tokens are merged rather
@@ -666,18 +658,16 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
   /** Native anchor `download` attribute, used only while `href` resolves to a link. Ignored in
    *  `<button>` mode. */
-  @property()
-  get download(): string | undefined {
-    return this._download;
-  }
-  set download(next: string | undefined) {
-    this._download = next;
-    this.syncLinkMode();
-  }
-  private _download?: string;
+  @property() download?: string;
 
   /** Link mode follows `href`/`download` (see `resolvedHref`), so validation and `:state(link)`
-   *  change in the same task as either property, not one render later. */
+   *  change in the same task as either property, not one render later. Lit's property setters
+   *  route every write through `requestUpdate()`, which keeps both properties plain fields. */
+  override requestUpdate(...args: Parameters<LyraFormControlElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    if (args[0] === 'href' || args[0] === 'download') this.syncLinkMode();
+  }
+
   private syncLinkMode(): void {
     this.updateValidity();
     this.syncButtonStates();

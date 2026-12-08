@@ -651,7 +651,7 @@ panel's width and height, then return to their previous size on restore.
   `fullscreenInset`
 - `views: readonly LyraWidgetView[] = []` (attribute: false) — named alternate views for the panel body, e.g. a
   chart/table toggle inside the same card chrome; `LyraWidgetView { viewId: string; label?: string; icon?:
-TemplateResult; ariaLabel?: string }`. Each entry gets a header toggle button
+unknown; ariaLabel?: string }` (`icon` takes any decorative Lit content). Each entry gets a header toggle button
   (`[part='view-toggle']`) and a `<slot name="view-${viewId}">`. An icon-only view should set
   `ariaLabel`; if both labels are omitted, the button uses `viewId` as a last-resort accessible name.
   Empty (the default) renders the single unnamed default slot as the sole view.
@@ -664,7 +664,8 @@ TemplateResult; ariaLabel?: string }`. Each entry gets a header toggle button
   eligible for removal from 13.0.0) — use `activeViewId`.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the label-derived
   fullscreen dialog name. An explicitly empty value is retained; property, slotted-label, and
-  localized fallbacks apply only when it is absent.
+  localized fallbacks apply only when it is absent or whitespace-only, and a whitespace-only `label`
+  falls through to the slotted label the same way.
 - `storageKey?: string` (attribute `storage-key`) — when set, persists `collapsed` to `localStorage`
   under `lr-widget:${storageKey}` and restores it on the next mount, without overwriting a
   `collapsed`/`.collapsed=${…}` binding already assigned on that same mount — including one that
@@ -1087,11 +1088,11 @@ use `lr-toggle-group`.
   value resolves to `'horizontal'`)
 - `label: string = ''` — accessible group-name fallback; a host `aria-label`, when present, wins
   including an explicitly empty value
-
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible group name ahead of
   `label`; an empty property leaves the group unnamed only while no non-empty host attribute is set
 
 A host `aria-describedby` is projected onto the same `role="group"` wrapper.
+
 **Slots:** default action controls.
 
 **CSS parts:** `base` (the `role="group"` flex wrapper; wraps within its allocation).
@@ -1128,10 +1129,10 @@ well as full-width layouts.
   logical edge cues without changing native scrolling or the optional controls
 - `scrollStep: number = 0` (attribute `scroll-step`) — custom step; zero uses 80% of the viewport
 - `label: string = ''` — accessible region name; a host `aria-label` is used when set
-
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name of the
   viewport region; wins over `label` and the localized default, and an explicit empty value leaves
   the region unnamed
+
 **Events:** `lr-scroll` has detail `{ scrollStart, scrollEnd, scrollLeft, scrollTop }`.
 Scroll-driven emissions are coalesced through one `requestAnimationFrame` tick, so a fling that
 fires dozens of native `scroll` events produces at most one `lr-scroll` per frame. This is the
@@ -1288,10 +1289,10 @@ selection.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
   `role="tablist"` strip; attribute-reflects from a host-level `aria-label`. `null` omits the
   attribute; an explicitly empty value is preserved (there is no localized default name).
-- `placement: 'top' | 'bottom' | 'start' | 'end' = 'top'` (attribute `placement`, reflected) — which
 - `label?: string` — fallback accessible name for the strip when no `aria-label` is supplied. The
   drawer trigger and drawer use the same resolved name, or the localized navigation label when
   neither is set.
+- `placement: 'top' | 'bottom' | 'start' | 'end' = 'top'` (attribute `placement`, reflected) — which
   edge the strip sits on. `start`/`end` are _logical_, so they mirror under RTL with no `:dir()`
   rule of your own; either turns the tablist vertical, which sets `aria-orientation="vertical"` and
   switches the navigation keys to Up/Down per the APG.
@@ -1899,7 +1900,8 @@ and `tab` are aliases on the same projected-content slot; `close-button` and
 `close-button__base` are aliases on the same non-focusable visual close affordance. Style the
 group's `tab` part for the real interactive tab button.
 
-**Themeable custom properties:** none of its own, and the group's are not settable here. The button
+**Themeable custom properties:** `--lr-tab-close-hover-bg` and `--lr-tab-close-active-bg` for the
+close affordance; the group's tab tokens are not settable here. The button
 this tab is projected into lives in `<lr-tab-group>`'s shadow root, so it inherits
 `--lr-tab-group-selected-color`, `--lr-tab-group-indicator-color` and `--lr-tab-group-hover-color`
 from the group host or an ancestor of it. Declaring one on the `<lr-tab>` itself does nothing: this
@@ -1994,16 +1996,16 @@ unset, it follows the completed step's variant. `--lr-stepper-connector-color` (
 `--lr-stepper-connector-gap` (default `var(--lr-size-0-35em)`): Gap between the marker edge and the
 line on both sides. `--lr-stepper-connector-width` (default `var(--lr-border-width-medium)`):
 Thickness of the line. `--lr-stepper-hover-bg`: Background of a hovered, enabled clickable step.
-`--lr-stepper-marker-size` (default `var(--lr-size-2rem)`): Diameter of the marker. Set on the
-stepper or an ancestor. `--lr-stepper-step-gap` (default `var(--lr-space-m)`): Block spacing between
 `--lr-stepper-hover-color` (default `var(--lr-color-text)`): Text color of a hovered, enabled
 clickable step. `--lr-stepper-active-color` (default `var(--lr-color-text)`): Text color of a
 pressed, enabled clickable step.
+`--lr-stepper-marker-size` (default `var(--lr-size-2rem)`): Diameter of the marker. Set on the
+stepper or an ancestor. `--lr-stepper-step-gap` (default `var(--lr-space-m)`): Block spacing between
 steps while the stepper is laid out vertically.
 
-## `lr-tab-panel`
-
 ---
+
+## `lr-tab-panel`
 
 The content revealed by the `<lr-tab>` whose `panel` matches this element's `name`. Mirrors
 `wa-tab-panel` / `sl-tab-panel`.
@@ -2032,10 +2034,10 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 
 - `label: string = ''` — accessible-name fallback for the internal `role="group"`; a host
   `aria-label`, when present, wins including an explicitly empty value.
-- `responsive: boolean = false` (reflected) — makes the host a CSS size-query container
-  (`container-type: inline-size`) so a future `@container` rule can react to this group's own
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — the group's accessible name,
   taking precedence over `label`; an explicitly empty value leaves the group unnamed.
+- `responsive: boolean = false` (reflected) — makes the host a CSS size-query container
+  (`container-type: inline-size`) so a future `@container` rule can react to this group's own
   allocated width. Left unset, the host is `container-type: normal` and hugs its children. Size
   containment computes the host's content-based width as if it were empty, so a responsive group
   that sits as an ordinary (`flex-basis: auto`) child of a shrink-to-fit flex row takes a `12rem`
@@ -2425,11 +2427,11 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 
 **Methods:**
 
-- `scrollToValue(value: string): void` — scroll the segment with the given `value` into view within
-  the (possibly overflowing) track, without changing the selection. Scrolls only the track, never
 - `focus(options?: FocusOptions): void` — focuses the enabled segment that owns the roving tab stop.
 - `blur(): void` — removes focus from the focused segment.
 - `click(): void` — activates the enabled segment that owns the roving tab stop.
+- `scrollToValue(value: string): void` — scroll the segment with the given `value` into view within
+  the (possibly overflowing) track, without changing the selection. Scrolls only the track, never
   the page or another scroll ancestor. Honors `prefers-reduced-motion` (falls back to
   `behavior: 'instant'`, which a consumer `scroll-behavior: smooth` cannot animate). This runs automatically when `value`
   is changed programmatically (keyboard navigation already reveals the focused segment on its own),
@@ -2708,9 +2710,10 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   zero, fractions are truncated, and the final positive ARIA integer saturates safely. No effect in
   `'listitem'` mode.
 - `overscan: number = 6` — extra rows rendered beyond the visible viewport on each side; finite
-  values are floored and clamped to 0–100, while non-finite values use the default 6, so an invalid
-  runtime value cannot disable windowing and render the entire collection. The row holding focus stays
-  mounted outside this window until focus leaves it, so keyboard scrolling never drops focus to `<body>`.
+  values are floored and clamped to 0–100, while non-finite values and a blank attribute use the
+  default 6, so an invalid runtime value cannot disable windowing and render the entire collection.
+  The row holding focus stays mounted, and focused, outside this window until focus leaves it, so
+  keyboard scrolling or a long programmatic jump never drops focus to `<body>`.
 - `activeItemId: string | number | '' = ''` (attribute `active-item-id`) — when set and it matches a row's `keyFunction`
   result (compared with `Object.is` against the typed value — attribute values arrive as strings, so
   assign the property directly for a numeric key), that row is smoothly scrolled into view whenever
@@ -2962,9 +2965,10 @@ default estimate with sparse `ResizeObserver` measurements for rows that have ac
   keyboard-interaction contract a real `listbox` requires. `active-item-id` only scrolls a row into view and
   marks it `aria-current`; it is not a selection widget. Compose your own selection behavior on top if
   needed.
-- `[part="base"]` carries `tabindex="0"` unconditionally, since `renderItem`'s caller-supplied content
-  isn't guaranteed to contain a focusable element and an otherwise-unreachable-by-keyboard scroll
-  region would result.
+- `[part="base"]` carries `tabindex="0"` whenever it owns the scrollport, since `renderItem`'s
+  caller-supplied content isn't guaranteed to contain a focusable element and an
+  otherwise-unreachable-by-keyboard scroll region would result. Under an external `scrollElement` it
+  drops the tab stop, because that element does the scrolling.
 - Ordinary row content wraps by default, including long unbroken values. Set `white-space: nowrap`
   only for content that intentionally needs an unbroken horizontal scrollport; it overrides that
   default without clipping the row.
@@ -3288,10 +3292,6 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
 
 - `maxRailWidth: number | string = 440` (attribute `max-rail-width`) — maximum `railWidth` a
   drag/keyboard resize can reach, resolved the same way.
-- `dragging: boolean = false` (reflected, read-only as of 9.0.0) — `true` for the duration of an
-  active pointer-driven resize drag (not a keyboard step); reflected so a consumer (or this
-  component's own styles) can suppress `[part='base']`'s `transition: inline-size` during the drag,
-  which otherwise visibly "chases" the pointer instead of tracking it 1:1. This component always
 - `placement: 'start' | 'end' = 'start'` (reflected) — the inline edge the rail belongs to,
   mirrored under RTL; `end` docks it after the content (see the `placement="end"` notes below). An
   unrecognized value behaves as `start`.
@@ -3300,6 +3300,10 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
 - `publishFootprint: boolean = false` (attribute `publish-footprint`) — publishes the docked host's
   border-box inline size to its layout parent as `--lr-app-rail-inline-footprint` (zero in mobile
   mode).
+- `dragging: boolean = false` (reflected, read-only as of 9.0.0) — `true` for the duration of an
+  active pointer-driven resize drag (not a keyboard step); reflected so a consumer (or this
+  component's own styles) can suppress `[part='base']`'s `transition: inline-size` during the drag,
+  which otherwise visibly "chases" the pointer instead of tracking it 1:1. This component always
   owned every drag transition itself; assigning it now throws (`el.dragging = true` -> TypeError).
 
 Also settable as a plain `aria-label` attribute (`accessibleLabel`): overrides the computed
@@ -4086,13 +4090,13 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
 - `overlayBreakpoint: string = '768px'` (attribute `overlay-breakpoint`) — CSS length compared with
   the component's allocated inline size in `mode="auto"`; at or below it, the effective presentation
   is `'overlay'`.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — host-level name for the overlay
+  dialog; wins over `label` and the header fallback, and an explicit empty value leaves the dialog
+  unnamed.
 
 **Methods:** `show(): void` opens the panel; `hide(): void` is an alias for `close()`.
 `close(reason: LyraResponsivePanelCloseReason = 'api'): void` requests a close by
 emitting `lr-close-request` with `{ reason }` before changing `open`. A listener can call `preventDefault()` to
-- `accessibleLabel: string | null = null` (attribute `aria-label`) — host-level name for the overlay
-  dialog; wins over `label` and the header fallback, and an explicit empty value leaves the dialog
-  unnamed.
 keep the panel open; otherwise it sets `open = false` and — only in the overlay presentation —
 returns focus to whichever element triggered the open. No-op if already closed. Built-in overlay
 triggers call this with `'escape'`/`'backdrop'`; a consumer's own close affordance (a footer button,
@@ -4674,13 +4678,13 @@ The chip's decorative `details` subtree is hidden from assistive technology.
 
 - `label?: string` — accessible name of the menubar. The host `aria-label` wins, including `""`;
   a blank or whitespace-only `label` is treated as unset. When both are absent, the localized `menuLabel` ("Menu") names it.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name taking
+  precedence over `label`. A host `aria-label` attribute outranks the property, so an empty
+  property value empties the name only while no host attribute is set.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — shows every menu the bar opens,
   nested submenus included, in the browser top layer wherever the Popover API exists, so it paints
   above a sibling surface stacked higher than a `z-index`ed fixed or sticky header it sits in. Placed
   `fixed` while set; no DOM node moves; applies the next time a menu opens. Same contract as
-- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name taking
-  precedence over `label`. A host `aria-label` attribute outranks the property, so an empty
-  property value empties the name only while no host attribute is set.
   `<lr-navigation-menu>`'s `top-layer`.
 - `size: LyraSize = 'm'` — shared control ladder, inherited by the titles.
 - `frame: LyraFrame = 'card'` — surface, subtle border and shadow; `'plain'` makes the same
@@ -4729,13 +4733,13 @@ leaves the menu's localized `menuLabel` fallback intact.
 - `--lr-menubar-item-active-bg` (default
   `color-mix(in oklab, var(--lr-menubar-item-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
   paints the pressed title, including when already open.
+- `--lr-menubar-item-hover-color` and `--lr-menubar-item-active-color` (both default
+  `var(--lr-color-text)`) are the matching text colors.
 
 All four hooks inherit from the item, menubar or any ancestor. A disabled title is dimmed with the
 shared `not-allowed` cursor and takes no hover, focus or pressed fill. Open titles receive an outline in
 forced colors. Reduced motion removes menu transitions and minimizes title transitions.
 
-- `--lr-menubar-item-hover-color` and `--lr-menubar-item-active-color` (both default
-  `var(--lr-color-text)`) are the matching text colors.
 ### Keyboard and pointer behavior
 
 | Focus | Key | Result |
@@ -5254,14 +5258,14 @@ href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?,
   Omitting it reads back `null` and uses the localized `commandPaletteLabel` default; an
   explicitly empty value is used as-is. Whitespace alone uses the localized default. The search
   combobox also has its own name and announces its active listbox option.
-
-**Methods:** `openPalette()` (after an accepted open, keeps any prefilled `query` and resets the
-active row; no-op if already open),
-`close()`, `show()`/`hide()` (aliases of `openPalette()`/`close('api')`, the surface every Lyra
 - `loading: boolean = false` — with `manual-filter`, replaces the results with a localized busy
   status (`aria-busy` on the list) while the host fetches them. Takes priority over `error`.
 - `error: boolean = false` — with `manual-filter`, replaces the results with a localized failure
   status and a `retry-button` that emits `lr-retry-request`.
+
+**Methods:** `openPalette()` (after an accepted open, keeps any prefilled `query` and resets the
+active row; no-op if already open),
+`close()`, `show()`/`hide()` (aliases of `openPalette()`/`close('api')`, the surface every Lyra
 overlay exposes), `registerCommand(command)` — queues an addition to `commands` and returns an
 unregister function. Calls in the same turn are admitted together in a microtask; await
 `updateComplete` after that turn before inspecting rendered commands. The disposer also cancels a
@@ -6593,11 +6597,11 @@ whose main grows.
 **Properties:**
 
 - `view: 'mobile' | 'desktop' = 'desktop'` (reflected) — current allocation-derived presentation.
+  Unsupported values normalize to `desktop`.
 - `navOpen: boolean = false` (attribute `nav-open`, reflected) — mobile drawer state. Navigation is
   visible on desktop independently. The state is retained through a desktop crossing, so returning
   to mobile restores the same open drawer rather than replacing its content.
 - `mobileBreakpoint: string = '768px'` (attribute `mobile-breakpoint`, not reflected) — accepts a
-  Unsupported values normalize to `desktop`.
   bare number/px length, `rem` resolved against the live root font size, or `em` resolved against
   the Page's live font size. Inline allocation changes reclassify the Page using its resolved
   threshold. Changes to height alone skip this work. Changing the breakpoint or its font size,
@@ -7226,14 +7230,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly item: LyraMenuItem;
   }`
 
-- **`components-layout-multi-split-multi-split-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/layout/multi-split/multi-split.class.js`.
-  `LyraMultiSplitCollapseChangeDetail {
-    readonly state: LyraMultiSplitCollapseState;
 - **`components-layout-menubar-contracts`** — Typed pass-through menu selection.
   Import: `@aceshooting/lyra-ui/components/layout/menubar/menubar.class.js`.
   `LyraMenubarEventMap { 'lr-select': CustomEvent<MenuItemSelectDetail>; }`
 
+- **`components-layout-multi-split-multi-split-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/layout/multi-split/multi-split.class.js`.
+  `LyraMultiSplitCollapseChangeDetail {
+    readonly state: LyraMultiSplitCollapseState;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/multi-split/multi-split.class.js`.
   `LyraMultiSplitToggleDetail {

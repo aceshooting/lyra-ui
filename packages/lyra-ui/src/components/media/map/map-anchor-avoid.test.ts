@@ -250,8 +250,40 @@ describe('MapAnchorAvoidance', () => {
       expect([avoidance.area, changes]).to.deep.equal([undefined, 0]);
       avoidance.disconnect();
       (avoidance as unknown as { schedule(): void }).schedule();
-      expect((avoidance as unknown as { frame?: unknown }).frame === undefined).to.equal(true);
+      expect((avoidance as unknown as { frame: { pending: boolean } }).frame.pending).to.equal(false);
       expect(mergeSafeAreas(null as never, { blockStart: 2 })).to.equal(null);
     } finally { away.remove(); }
+  });
+
+  it('admits obstacles of the map document from any realm, never another document, and reads entries without caller code', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Obstacle realm" style="width:300px;height:200px;border:0"></iframe>`);
+    const doc = frame.contentDocument!;
+    doc.body.style.margin = '0';
+    const element = doc.createElement('div'), header = doc.createElement('div');
+    element.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:100px';
+    header.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:30px';
+    doc.body.append(element, header);
+    const outside = document.createElement('div');
+    outside.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:60px';
+    document.body.append(outside);
+    const avoidance = new MapAnchorAvoidance({ element, direction: () => 'ltr', changed: () => undefined });
+    try {
+      avoidance.observe([header]);
+      expect(avoidance.area, 'an element of the map document from its own realm').to.deep.equal({ blockStart: 30, blockEnd: 0, inlineStart: 0, inlineEnd: 0 });
+      avoidance.observe([outside], [{ element: outside, side: 'block-end' }]);
+      expect(avoidance.area, 'geometry of another document is never mixed in').to.equal(undefined);
+      const { proxy: revoked, revoke } = Proxy.revocable<Element[]>([], {}); revoke();
+      const hostile = Object.defineProperty({ side: 'block-end' }, 'element', { enumerable: true, get() { throw new Error('caller getter ran'); } });
+      const noIterator = new Proxy([header], { get(target, key, receiver) {
+        if (key === Symbol.iterator) throw new Error('caller iterator ran');
+        return Reflect.get(target, key, receiver) as unknown;
+      } });
+      const survives = (run: () => void): boolean => { try { run(); return true; } catch { return false; } };
+      expect(survives(() => { avoidance.observe(revoked, [hostile as never, { element: header, side: 'block-start' }]); }), 'a revoked list and a throwing entry').to.equal(true);
+      expect(avoidance.area?.blockEnd, 'the readable sided entry is still observed').to.equal(100);
+      expect(survives(() => { avoidance.observe(noIterator, revoked as never); }), 'an array whose iterator throws').to.equal(true);
+      expect(avoidance.area?.blockStart, 'its entries are read by index').to.equal(30);
+      expect(survives(() => { expect(mergeSafeAreas(revoked as never, { blockStart: 2 }) === revoked).to.equal(true); }), 'an unreadable authored area fails closed unchanged').to.equal(true);
+    } finally { avoidance.disconnect(); outside.remove(); }
   });
 });

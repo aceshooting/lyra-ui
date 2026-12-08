@@ -1,7 +1,8 @@
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 
@@ -84,6 +85,89 @@ describe('virtual-list focused row', () => {
       }
     });
   }
+});
+
+describe('virtual-list focused row across a long jump', () => {
+  for (const projection of ['shadow', 'light'] as const) {
+    it(`keeps focus on a ${projection} row a long jump moves to the window edge, then releases it for another row`, async () => {
+      const items = Array.from({ length: 10000 }, (_, index) => index);
+      const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height: 200px"
+        row-height="40" row-projection=${projection} .items=${items} .keyFunction=${numberKey}
+        .renderItem=${(item: unknown) => html`<button type="button" data-item=${item as number}>row ${item}</button>`}></lr-virtual-list>`);
+      const root: ParentNode = projection === 'light' ? el : el.shadowRoot!;
+      const button = (index: number): HTMLButtonElement | null => root.querySelector(`button[data-item="${index}"]`);
+      const focusedItem = (): string | null | undefined =>
+        (projection === 'light' ? document.activeElement : el.shadowRoot!.activeElement)?.getAttribute('data-item');
+      el.scrollToIndex(9999, { align: 'end', behavior: 'instant' });
+      await waitUntil(() => button(9999) !== null, 'the last row renders');
+      await focusByKeyboard(button(9990)!);
+      // Every row before the focused one leaves the window, so the keyed reorder moves its node.
+      el.scrollToIndex(0, { align: 'start', behavior: 'instant' });
+      await waitUntil(() => button(0) !== null, 'the first row renders');
+      await el.updateComplete;
+      expect(focusedItem(), 'focus stays on the retained row').to.equal('9990');
+      await focusByKeyboard(button(0)!);
+      await el.updateComplete;
+      expect(button(9990) === null, 'the retained row unmounts once focus moves to another row').to.equal(true);
+      expect(focusedItem()).to.equal('0');
+    });
+  }
+});
+
+describe('virtual-list attributes and paint', () => {
+  it('keeps the default overscan for a blank attribute', async () => {
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list overscan="" .items=${[1, 2]}></lr-virtual-list>`);
+    expect(el.overscan).to.equal(6);
+    el.setAttribute('overscan', '  ');
+    expect(el.overscan).to.equal(6);
+    el.setAttribute('overscan', '0');
+    expect(el.overscan).to.equal(0);
+  });
+
+  it('applies a measured smooth-scroll correction instantly, never through the scroller scroll-behavior', async () => {
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height: 200px"
+      .items=${Array.from({ length: 10000 }, (_, index) => index)} .keyFunction=${numberKey}
+      .renderItem=${(item: unknown) => html`<div style="height: 72px">Record ${item}</div>`}></lr-virtual-list>`);
+    await waitUntil(() => el.renderedRows.length > 0 && el.offsetForIndex(1) - el.offsetForIndex(0) === 72);
+    const base = el.scrollContainer!;
+    const behaviors: (ScrollBehavior | undefined)[] = [];
+    const scrollTo = base.scrollTo;
+    base.scrollTo = function (this: HTMLElement, ...args: unknown[]) {
+      if (typeof args[0] === 'object') behaviors.push((args[0] as ScrollToOptions | null)?.behavior);
+      return (scrollTo as (...values: unknown[]) => void).apply(this, args);
+    } as typeof base.scrollTo;
+    try {
+      el.scrollToIndex(9999, { align: 'end', behavior: 'smooth' });
+      await waitUntil(() => el.renderedRows.some((row) => row.dataset['rowIndex'] === '9999'), 'the target renders', { timeout: 5000 });
+      await waitUntil(() => Math.abs(base.scrollHeight - base.scrollTop - base.clientHeight) <= 1, 'the target settles', { timeout: 3000 });
+    } finally {
+      delete (base as { scrollTo?: unknown }).scrollTo;
+    }
+    expect(behaviors.length > 1, `a measured correction followed the request: ${behaviors.join()}`).to.equal(true);
+    expect(behaviors.slice(1)).to.not.include('auto');
+  });
+
+  it('keeps the current row distinguishable under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height: 200px"
+        row-height="40" .activeItemId=${1} .items=${[0, 1, 2]} .keyFunction=${numberKey}
+        .renderItem=${(item: unknown) => html`<span>${item}</span>`}></lr-virtual-list>`);
+      await waitUntil(() => el.renderedRows.length === 3);
+      expect(el.renderedRows[1]!.getAttribute('aria-current')).to.equal('true');
+      const style = (index: number): CSSStyleDeclaration => getComputedStyle(el.renderedRows[index]!);
+      expect([style(1).outlineStyle, style(0).outlineStyle]).to.deep.equal(['solid', 'none']);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });
 
 describe('virtual-list part lookups', () => {

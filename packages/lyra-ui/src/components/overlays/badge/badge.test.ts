@@ -779,3 +779,34 @@ it('applies inherited block padding to wrapped badges and tags with zero padding
     expect(base.getBoundingClientRect().height).to.be.closeTo(heights[index]! + 8, 1);
   }
 });
+
+it('derives dot-only semantics from current content, a nonblank name and end content', async () => {
+  const late = document.createElement('lr-badge') as LyraBadge;
+  late.dot = true;
+  late.setAttribute('aria-label', 'Status');
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  host.append(late);
+  late.textContent = 'Healthy';
+  await late.updateComplete;
+  await late.updateComplete;
+  expect(late.hasAttribute('role'), 'text appended before the first render leaves no image role').to.equal(false);
+
+  rearmDevWarnings('lr-badge:unnamed-dot');
+  let blank!: LyraBadge;
+  const blankWarnings = await captureDevWarnings(async () => {
+    blank = await fixture<LyraBadge>(html`<lr-badge dot aria-label="   "></lr-badge>`);
+  });
+  expect(blank.hasAttribute('role'), 'a blank name stamps no nameless image').to.equal(false);
+  expect(blankWarnings.filter((message) => message.includes('<lr-badge dot>')).length).to.equal(1);
+
+  rearmDevWarnings('lr-badge:unnamed-dot');
+  let counted!: LyraBadge;
+  const countedWarnings = await captureDevWarnings(async () => {
+    counted = await fixture<LyraBadge>(html`<lr-badge dot><span slot="end">3</span></lr-badge>`);
+  });
+  expect(countedWarnings.filter((message) => message.includes('<lr-badge dot>')).length, 'end text is a non-colour cue')
+    .to.equal(0);
+  counted.setAttribute('aria-label', 'Unread');
+  await counted.updateComplete;
+  expect(counted.hasAttribute('role'), 'end content stays exposed').to.equal(false);
+});

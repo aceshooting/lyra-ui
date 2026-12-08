@@ -317,21 +317,20 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.requestUpdate('name', old);
   }
   override get value(): string { return this._radioValue; }
-  /** `null` restores the native absent-attribute default `'on'` and removes the `value` attribute. */
+  /** `null` restores the native default `'on'`, which the reflected `value` attribute then carries. */
   override set value(value: string | null) {
     const old = this._radioValue;
     const next = value ?? 'on';
-    if (value == null) {
-      if (this.hasAttribute('value')) this.removeAttribute('value');
-    } else if (old !== next && this.getAttribute('value') !== next) {
-      this.setAttribute('value', next);
-    }
     if (old === next) return;
     this._radioValue = next;
+    if (value == null) {
+      if (this.hasAttribute('value')) this.removeAttribute('value');
+    } else if (this.getAttribute('value') !== next) {
+      this.setAttribute('value', next);
+    }
     this.syncFormState();
     if (this.checked) this.currentGroup()?.reconcileRadio?.(this);
-    // Reflection is synchronous above; a queued reflection would turn a null reset back into `on`.
-    this.requestUpdate('value', old, { reflect: false });
+    this.requestUpdate('value', old);
   }
   /** The consumer error: the owning group's while grouped, otherwise this radio's own. */
   private radioCustomMessage(): string {

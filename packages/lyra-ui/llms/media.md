@@ -323,10 +323,13 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
 
 **Methods:**
 
-- `play()` starts playback; repeated calls while playing and starts with fewer than two items do
-  nothing. For paused standalone `withoutLoop` playback at the last item, index zero is installed
+- `play()` starts playback; repeated calls while playing do nothing, and so do index-mode starts
+  with fewer than two items (time mode, a positive `durationMs`, plays with any item count). For
+  paused standalone `withoutLoop` playback at the last item, index zero is installed
   **before** `lr-play`; one `lr-sequence-step { currentIndex: 0 }` follows unless a listener supersedes
-  the start. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
+  the start. In time mode at the end of the range, position zero (and its item) is installed before
+  `lr-play` the same way, followed by the reset step when the item changed and
+  `lr-sequence-seek { timeMs: 0 }`, unless a listener moved the position first. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
   the stale reset event. The next timer tick advances from the current index.
 - `pause()` stops playback and is idempotent; `toggle()` pauses or starts with the same replay rules.
 - `next()` and `previous()` preserve playing/paused state, moving one item or doing nothing at the
@@ -394,13 +397,14 @@ hover background) paint the `rate` select's hover and press. The `with-value` re
 (default `inherit`), `--lr-sequence-playback-value-font-size` (default `var(--lr-font-size-sm)`), `--lr-sequence-playback-value-font-weight` (default `inherit`),
 `--lr-sequence-playback-value-min-width` (default `0`; reserve room so a changing number does not shift the slider) and `--lr-sequence-playback-value-text-align`
 (default `inherit`). `--lr-sequence-playback-icon-size` (default
-`calc(var(--lr-icon-button-size) * 0.35)` — the play/pause glyph's size; applied as the button's
-`font-size`, and the inline SVG renders at `1em`).
+`calc(var(--lr-icon-button-size) * 0.35)` — the play/pause and transport glyph size; applied as the
+buttons' `font-size`, and the inline SVG renders at `1em`).
 `--lr-sequence-playback-play-button-active-bg` (default
 `color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) —
 the pressed play/pause background; and `--lr-sequence-playback-play-button-active-border-color` (default
 `var(--lr-color-brand)`) — its pressed border; `--lr-sequence-playback-play-button-hover-border-color`
-(default `var(--lr-color-brand)`) — its hovered border. All are inline `var()` fallbacks, so a value set on
+(default `var(--lr-color-brand)`) — its hovered border. These three also paint the enabled
+`transport-button`s. All are inline `var()` fallbacks, so a value set on
 the element or an ancestor inherits without being shadowed by a host default. Plus shared tokens `--lr-space-s`,
 `--lr-color-border`, `--lr-color-surface`, `--lr-color-text`, `--lr-color-brand`,
 `--lr-icon-button-size` (the play button's box), `--lr-opacity-disabled` (play button/slider
@@ -1252,7 +1256,7 @@ leading token without `=`, named fields after it are kept, and a fragment of nam
 the camera prepended. A string `hash` under `'unnamed'` is invalid and shows the localized hash
 message. An enabled `hash` delays map construction until URL ownership has loaded, so a valid
 initial hash still sets the first camera, and it takes precedence over a queued initial
-`fitBounds()`/`fitToData()`. Only a valid camera in the owned field or token suppresses that fit: an
+`fitBounds()`/`fitToData()` or a camera command (`jumpTo()`/`easeTo()`/`flyTo()`) queued before construction. Only a valid camera in the owned field or token suppresses that fit: an
 absent, unrelated (`#section`) or malformed fragment leaves the fit to run, and a malformed owned
 value is left untouched (no camera is written over it) until navigation replaces it.
 `controls` also supports `geolocate` and `attribution` options; geolocation errors are sanitized in
@@ -3552,8 +3556,8 @@ with a development warning while it is open, and `focusContent()` returns `false
   changed `open`, `lngLat` or the anchor's map. The map's `closeAnchor()`, by contrast, acts only on a
   placed slot anchor.
 - `focusContent(): boolean` — synchronously focuses the first eligible content control, else the
-  close button. Returns `false` while the panel is hidden or not yet placed, when it is inert, or when
-  nothing in it can take focus. It never queues focus.
+  close button, else `body` while its content overflows. Returns `false` while the panel is hidden or
+  not yet placed, when it is inert, or when nothing in it can take focus. It never queues focus.
 
 **Events:**
 
@@ -3572,7 +3576,8 @@ The dismissal events bubble across shadow boundaries with frozen `LyraMapAnchorC
 close glyph.
 
 **CSS parts:** `base` (the positioned panel surface; a `z-index` set here replaces the automatic
-ordering), `body` (the scrolling content wrapper), `arrow` (the decorative pointer),
+ordering), `body` (the scrolling content wrapper; it takes a keyboard tab stop only while its
+content overflows, so read-only details scroll without a pointer), `arrow` (the decorative pointer),
 `close-button` (the localized icon close button), `close-icon` (the wrapper of the close glyph).
 
 **CSS custom states:** `placed`, while the panel is placed and shown.
@@ -4217,12 +4222,12 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-form-control-height`: Field height the `label-placement="start"` label aligns its first line with.
 - `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`): Resting dropzone border while the control matches `:state(user-invalid)` and no drag is in progress; shared by every field. A drag's accept/reject border, and the resting hover and press borders, take precedence.
 
 ---
 
 ## `lr-image-comparer`
 
-- `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`): Resting dropzone border while the control matches `:state(user-invalid)` and no drag is in progress; shared by every field. A drag's accept/reject border, and the resting hover and press borders, take precedence.
 Before/after comparison surface with two named slots and a keyboard-accessible native range handle.
 
 **Properties:**
@@ -4796,7 +4801,7 @@ and later MIME values restore detection.
 - `src: string = ''` — the media URL. Always re-validated against a safe-scheme allowlist before
   use (see below) — never trust it unsanitized even though it's typed as a plain string.
 - `kind?: LyraMediaCardKind` (`'image' | 'video' | 'file'`, reflected) — explicit format dispatch. Leave unset to
-  auto-detect from `mimeType`.
+  auto-detect from `mimeType`; an empty or unrecognized `kind` attribute also auto-detects.
 - `mimeType: string | null = ''` (attribute `mime-type`) — drives auto-detection when `kind` is unset.
 - `filename: string = ''` — shown in the file-chip fallback, used as the download link's suggested
   filename, and folded into the accessible name.
@@ -5095,14 +5100,14 @@ as noted under `size` above.
 **Additional API surface:**
 
 - `click()` — Activates the internal attachment trigger.
+- `focus(options?)` — Focuses the rendered trigger (single-capability or menu); a call made by a
+  connected element before its first render is replayed once it renders.
+- `blur()` — Removes focus from the rendered trigger.
 
 ---
 
 ## `lr-avatar`
 
-- `focus(options?)` — Focuses the rendered trigger (single-capability or menu); a call made by a
-  connected element before its first render is replayed once it renders.
-- `blur()` — Removes focus from the rendered trigger.
 A small, fixed-size identity marker: an image, an `icon`-slotted fallback glyph, or initials — in
 that priority order. Mirrors `wa-avatar` / `sl-avatar` (`image`, `initials`, `loading`, `shape`, the
 named `icon` slot, label and image-load error event) and adds this library's shared `size` and
@@ -5227,8 +5232,9 @@ automatically under `prefers-reduced-motion: reduce`.
 
 - `src: string = ''` — re-validated through `safeMediaSrc()` (same allowlist as `lr-media-card`)
   before reaching the real `<img src>`.
-- `alt?: string` — forwarded to the live image and frozen canvas. An absent or explicitly empty
-  value keeps both visual owners decorative; a nonempty value names whichever one is exposed. The
+- `alt?: string` — forwarded to the live image and frozen canvas. An absent, explicitly empty or
+  whitespace-only value keeps the frozen canvas decorative; a nonempty value names whichever one is
+  exposed. The
   independent play/pause action still uses localized context when no nonempty `alt` is available.
 - `play: boolean = false` — the caller's _intent_ (reflected).
 - `playing: boolean` (readonly getter, reflected as a `playing` host attribute) — the _effective_
@@ -5241,7 +5247,7 @@ automatically under `prefers-reduced-motion: reduce`.
   `prefers-reduced-motion: reduce`. Unset, that preference keeps playback frozen regardless of
   `play`, until the user presses `[part="play-button"]` (an explicit press always plays).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — when the host attribute is present
-  and nonempty, it overrides `[part="play-button"]`'s computed Play/Pause label
+  and not blank, it overrides `[part="play-button"]`'s computed Play/Pause label
   verbatim in _both_ states (it does not itself vary by state). Never
   touches the image's `alt`/the canvas's `aria-label`. For state-sensitive custom wording, override
   the `playWithContext`/`pauseWithContext`/`animatedImageDefaultAlt` strings instead.
@@ -5281,7 +5287,8 @@ button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-p
 
 - the freeze frame is captured once per successful `src` load, in the `<img>`'s own `load` handler
   (at the image's natural size, not scaled by the device pixel ratio), not re-captured on each pause — pausing always reverts to that first
-  frame, never to the frame that was on screen.
+  frame, never to the frame that was on screen. An image with no natural size (an SVG without one)
+  has no frame to capture, so the live image stays exposed while paused.
 - both `image` and `canvas` stay mounted at all times (never `display: none`/removed) so the
   browser's native decode loop keeps running while visually covered; only opacity and `aria-hidden`
   swap.
@@ -5305,10 +5312,13 @@ start/finish lifecycle, including reduced motion.
 - `name: string = 'none'` — accepts any animation registry name. The built-in names are `'none' |
 'fade-in' | 'fade-out' | 'zoom-in' | 'zoom-out' | 'slide-in-start' | 'slide-in-end' |
 'slide-out-start' | 'slide-out-end' | 'slide-in-up' | 'slide-in-down' | 'bounce' | 'pulse' |
-'spin' | 'shake'`; `LyraAnimationPreset` remains the exported convenience type for that built-in
-  subset. Other strings resolve through the registry key `animation.<name>`. The four built-in
-  `-start`/`-end` slide presets are logical: "start" is physically left under `ltr`, right under
-  `rtl`.
+'spin' | 'shake'`, plus every Web Awesome/Shoelace animation name in the exported
+  `LYRA_ANIMATION_NAMES` (`'fadeIn'`, `'bounceInDown'`, `'shakeX'`, …; `getAnimationNames()` returns
+  a fresh copy). `LyraAnimationPreset` is the exported type for all of them, and a name in both
+  lists uses the curated preset above. The frozen `animations` export holds each mirrored name's
+  keyframes and `animations.easings`. Other strings resolve through the registry key
+  `animation.<name>`. The four built-in `-start`/`-end` slide presets are logical: "start" is
+  physically left under `ltr`, right under `rtl`.
 - `keyframes?: Keyframe[]` (attribute: false) — raw WAAPI keyframes; always wins over `name`.
 - `play: boolean = false` (reflected) — playback intent.
 - `delay: number = 0`, `duration: number = 1000`, `endDelay: number = 0` (attribute `end-delay`),
@@ -5316,6 +5326,8 @@ start/finish lifecycle, including reduced motion.
   `iterations: number = Infinity`, `iterationStart: number = 0` (attribute `iteration-start`),
   `playbackRate: number = 1` (attribute `playback-rate`) — straight WAAPI timing. `direction` is
   the WAAPI `PlaybackDirection`, unrelated to text direction; `iterations` is always numeric.
+  `easing` also accepts a named easing from the exported `LYRA_EASINGS` (`'easeInOutCubic'`, …;
+  `getEasingNames()` lists them), resolved to its CSS timing function.
 - `timingPreset: LyraAnimationTimingPreset = 'custom'` (attribute `timing-preset`, reflected) —
   `'custom' | 'fast' | 'base' | 'ambient'`. Anything other than `'custom'` derives `duration` and
   `easing` from the matching `--lr-transition-*` token (read off computed style and decomposed into
@@ -5323,14 +5335,16 @@ start/finish lifecycle, including reduced motion.
 - `ignoreReducedMotion: boolean = false` (attribute `ignore-reduced-motion`, reflected) — plays
   normally even under `prefers-reduced-motion: reduce`. Unset, that preference caps playback at one
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
-  resolved end state; `lr-start`/`lr-finish` still fire in order. Reserve it for genuine
-  user-triggered feedback.
+  resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
+  for a `playbackRate` of `0`. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;
   when unset the observer disconnects after the first trigger. `root: Element | null = null` and
   `threshold: number | readonly number[] = 0` (both attribute: false) plus
-  `rootMargin: string = '0px'` (attribute `root-margin`) configure that observer. Threshold arrays
+  `rootMargin: string = '0px'` (attribute `root-margin`) configure that observer. Removing
+  `root-margin` restores `'0px'`, and a margin the browser rejects falls back to `'0px'` while
+  keeping the thresholds. Threshold arrays
   are frozen snapshots, retain only finite values from 0 through 1, and inspect at most 1,000
   candidates per assignment; invalid scalar thresholds normalize to `0`. Assigning the same array
   again is a no-op, and `keyframes` is compared by reference: bind stable arrays (hoist them or use
@@ -5734,12 +5748,14 @@ when set. With items the host stays inline and the viewer opens over the page.
 **`lr-lightbox-item`** — `type: 'image' | 'video' = 'image'` (reflected; video shows a play button),
 `src` (the link target, which the browser follows on a modified click), `srcset`/`sizes` (the lightbox loads the smallest candidate covering
 the viewport or a single `px`/`vw` `sizes` length, else the largest), `alt` (defaults to the slotted
-`img` alt), `caption`, `thumbnail` (strip image and the item's own image when nothing is slotted),
+`img` alt), `caption`, `thumbnail` (strip image and the item's own image when nothing visible is
+slotted; a custom-slide `<template>` or whitespace does not count),
 `width`/`height` (reserve space). Slots: default thumbnail, `caption` (text shown in the viewer),
-`play-icon`. Parts: `trigger`, `thumbnail-image`, `play-button`. The `data-active` attribute marks the
+`play-icon`. Parts: `trigger`, `thumbnail-image`, `play-button`, `play-glyph`. The `data-active` attribute marks the
 current item while open. URLs are validated: `src` for the link with `safeLinkHref()` and all media
 with `safeMediaSrc()`; a rejected `src` leaves a button-style trigger and the item out of the viewer.
-An item with no `src` is activated with Enter/Space. A nonblank host `aria-label` names the trigger.
+An item with no `src` is activated with Enter/Space. Calling `click()` on the item activates its
+trigger, as a click on it would. A nonblank host `aria-label` names the trigger.
 Otherwise it uses the visible thumbnail content or the item's alternative text, with the localized
 `open` label as a fallback. Use a descriptive `aria-label` on URL-only thumbnails to distinguish them.
 
@@ -6475,7 +6491,9 @@ immediate host `timeupdate`, before a browser's eventual native seek notificatio
 or `<source>` set with no allowlisted URL never reaches the native element; the host still fires one
 `error` `Event` of the same shape. That rejection and a native media error both show the localized
 `[part="error"]` notice (key `avPlayerFailedToLoad`) and announce it assertively; new sources clear
-it. The internal
+it. Such a load failure also removes the poster overlay, whose play action could not recover the
+media, so the notice and the control bar stay visible (focus on the poster play action moves to
+the control-bar play toggle). The internal
 play/pause control's `focus`/`blur` are relayed exactly once as owner-realm native `FocusEvent`s
 (bubbling and composed, preserving `relatedTarget`).
 When the play/pause button, the poster play action or `togglePlay()` has its playback request
@@ -6517,9 +6535,9 @@ with one `panorama-hotspot` button per hotspot, and `panorama-page` (a hotspot p
 The `progress` range carries `aria-label` and a localized `{current} of {duration}`
 `aria-valuetext` (key `avPlayerPosition`, shared with `lr-av-player`) built from the same
 locale-formatted clock times as the visible labels, so assistive technology announces a time rather
-than a raw number of seconds; `aria-describedby` points to the same text. The volume range's
-`aria-valuetext` is its locale-formatted percentage. Before duration is available, the same range
-remains in the DOM as a disabled `0..0` control with its value text and description intact,
+than a raw number of seconds; the value text is the only description, so it is spoken once. The
+volume range's `aria-valuetext` is its locale-formatted percentage. Before duration is available,
+the same range remains in the DOM as a disabled `0..0` control with its value text intact,
 avoiding a disappearing/reappearing semantic target.
 
 **Themeable custom properties:** `--aspect-ratio` (default `16 / 9`, the fixed player surface
@@ -6603,9 +6621,11 @@ keeps live-child ownership; it does not reactivate the original seed rows.
 (a video appended in the same task is reachable); invalid, fractional, and
 inert-child indexes are no-ops. Calling it for the current index still emits `lr-video-change`, matching
 the mirrored contract. `next()` and `previous()` select the next or previous enabled child when one
-exists. `focus(options?)`, `blur()`, and `click()` forward to the playlist row that currently owns
-the optional-arrow navigation cursor (falling back to the first enabled row). This forwarding is a
-convenience; every enabled row is independently reachable through ordinary sequential Tab order.
+exists. `focus(options?)` and `click()` forward to the playlist row that owns the navigation cursor
+(the row last focused by Tab, pointer or an arrow shortcut, else the current row, else the first
+enabled row); `blur()` blurs the focused row. This forwarding is a convenience; every enabled row is
+independently reachable through ordinary sequential Tab order. A held Enter or Space activates a row
+once.
 
 **Events:** internal `focus`/`blur` from a playlist row are relayed exactly once as owner-realm
 native `FocusEvent`s (bubbling and composed, preserving `relatedTarget`).
@@ -8050,7 +8070,7 @@ Use `src` for the photo and `alt` for its accessible description. Remote image s
 
 The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
 
-Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation.
+Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation. At most 32 entries are offered; an entry without a nonempty `name` or an `adjustments` object, or with a name already used, is ignored, as is any adjustment that is not a finite number.
 
 - `LyraImageEditorPreset { name: string; adjustments: Partial<Record<'exposure' | 'contrast' | 'highlights' | 'shadows' | 'saturation' | 'vibrance' | 'warmth' | 'tint' | 'vignette', number>> }`
 
@@ -8086,7 +8106,7 @@ Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.too
 
 **Events:**
 
-- `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
+- `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. A failure is also announced assertively, except for a source that is already blocked or failed when the editor first renders, which shows the error without interrupting. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
 - `lr-load` has null detail and fires once per source and preview canvas after the first successful draw. Edits, stage resizes and repeated paints of the same target do not re-emit it.
 - `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.

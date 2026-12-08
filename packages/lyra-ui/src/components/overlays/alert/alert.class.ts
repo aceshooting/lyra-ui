@@ -12,6 +12,7 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -68,11 +69,13 @@ export interface LyraAlertEventMap {
   'lr-after-hide': CustomEvent<null>;
 }
 
+/** The light-DOM host role the alert restores whenever an author clears it. */
+const DEFAULT_ALERT_ROLE = 'alert';
+
 interface AlertTransitionRequest {
   cancelled: boolean;
   readonly completion: Promise<void>;
   readonly target: boolean;
-  reject: (reason?: unknown) => void;
   resolve: () => void;
   settled: boolean;
 }
@@ -190,12 +193,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     let request: AlertTransitionRequest | undefined;
     if (this.hasUpdated) {
       let resolve!: () => void;
-      let reject!: (reason?: unknown) => void;
-      const completion = new Promise<void>((resolveCompletion, rejectCompletion) => {
+      const completion = new Promise<void>((resolveCompletion) => {
         resolve = resolveCompletion;
-        reject = rejectCompletion;
       });
-      request = { target: normalized, completion, resolve, reject, settled: false, cancelled: false };
+      request = { target: normalized, completion, resolve, settled: false, cancelled: false };
       // Publish the request before dispatch. A listener that calls show()/hide() again therefore
       // observes and awaits this exact request instead of starting a second veto point.
       this.openRequest = request;
@@ -207,6 +208,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
         this.toggleAttribute('open', this._open);
         if (this.openRequest === request) this.openRequest = undefined;
         this.cancelTransition(request);
+        // The vetoed request never became the transition; a show() or hide() awaiting afterwards
+        // must still wait for the one that is running.
+        this.transitionPromise = this.transitionRequest?.completion ?? Promise.resolve();
         return false;
       }
     }
@@ -292,6 +296,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private readonly slotPresence = new SlotPresenceController(this);
 
   private transitionToken = 0;
+  private readonly frameWaiter = new OwnerAnimationFrameWaiter(this);
   private transitionPromise: Promise<void> = Promise.resolve();
   private openRequest?: AlertTransitionRequest;
   private transitionRequest?: AlertTransitionRequest;
@@ -324,7 +329,12 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (name === 'role' && value === null) this.setAttribute('role', 'alert');
+    if (name === 'role' && value === null) {
+      // Restore the default on both sides. While Lit reflects `role = null` it ignores attribute
+      // writes, so the attribute alone would leave the property null.
+      this.role = DEFAULT_ALERT_ROLE;
+      this.setAttribute('role', DEFAULT_ALERT_ROLE);
+    }
   }
 
   override connectedCallback(): void {
@@ -387,6 +397,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     const toastConnectionGeneration = ++this.toastConnectionGeneration;
     const transitionBelongedToToast = Boolean(this.toastPromise);
     this.transitionToken++;
+    this.frameWaiter.cancel();
     this.clearAutoHide();
     this.removeAttribute('data-alert-showing');
     this.removeAttribute('data-alert-hiding');
@@ -407,6 +418,11 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       ) {
         if (transitionBelongedToToast) this.cancelTransition(this.transitionRequest);
         else this.settleTransitionCompletion(this.transitionRequest);
+      }
+      if (toastConnectionGeneration === this.toastConnectionGeneration && !this.isConnected) {
+        // A lasting removal ends every focus relationship with the former position.
+        this.pendingFocusRepair = undefined;
+        this.focusReturnTarget = undefined;
       }
     };
     const view = this.ownerDocument.defaultView;
@@ -688,20 +704,21 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     return this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
   }
 
-  private nextFrame(): Promise<void> {
-    const view = this.ownerDocument.defaultView;
-    if (!view || prefersReducedMotion(this)) return Promise.resolve();
-    if (this.ownerDocument.hidden || typeof view.requestAnimationFrame !== 'function') {
-      return new Promise((resolve) => view.setTimeout(() => resolve(), 0));
-    }
-    return new Promise((resolve) => view.requestAnimationFrame(() => resolve()));
+  private async nextFrame(): Promise<void> {
+    if (prefersReducedMotion(this)) return;
+    await this.frameWaiter.wait();
   }
 
   private async waitForMotion(base: HTMLElement | null): Promise<void> {
     const view = this.ownerDocument.defaultView;
     if (!base || !view || prefersReducedMotion(this)) return;
     void view.getComputedStyle(base).opacity;
-    const animations = base.getAnimations({ subtree: true });
+    // A looping decoration (for example a spinning icon styled through a part) never finishes, so
+    // only finite animations can hold the show or hide transition open.
+    const animations = base.getAnimations({ subtree: true }).filter((animation) => {
+      const end = animation.effect?.getComputedTiming().endTime;
+      return typeof end === 'number' && Number.isFinite(end);
+    });
     await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
   }
 

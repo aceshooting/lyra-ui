@@ -1,6 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-sequence-playback.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { createSimulationClock } from '../../../simulation-clock.js';
+import { createTimeIndex } from '../../../time-index.js';
+import { bindSequencePlayback } from '../../../sequence-time-binding.js';
+import type { LyraSequencePlayback } from './sequence-playback.class.js';
 
 it('keeps an unavailable play button at rest under hover and press, retaining enabled feedback', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-sequence-playback']>(html`<lr-sequence-playback data-lr-theme-scope style="--lr-transition-fast: 0s;"></lr-sequence-playback>`);
@@ -32,4 +37,80 @@ it('keeps an unavailable play button at rest under hover and press, retaining en
     );
     expect(read()).to.not.deep.equal(enabledRest);
   } finally { await resetMouse(); }
+});
+
+it('installs a time-mode restart before lr-play and keeps a seek made by an lr-play listener', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback duration-ms="4000" item-count="4" current-time-ms="4000" without-loop></lr-sequence-playback>`);
+  const events: string[] = [];
+  el.addEventListener('lr-play', () => events.push(`play:${el.currentTimeMs}/${el.currentIndex}`), { once: true });
+  el.addEventListener('lr-sequence-step', event => events.push(`step:${event.detail.currentIndex}`));
+  el.addEventListener('lr-sequence-seek', event => events.push(`seek:${event.detail.timeMs}`));
+  el.play();
+  el.pause();
+  expect(events).to.deep.equal(['play:0/0', 'step:0', 'seek:0']);
+
+  events.length = 0;
+  el.currentTimeMs = 4000;
+  await el.updateComplete;
+  el.addEventListener('lr-play', () => { el.currentTimeMs = 2500; }, { once: true });
+  el.play();
+  expect(el.currentTimeMs).to.equal(2500);
+  expect(events).to.deep.equal([]);
+  el.pause();
+});
+
+it('stops playback started while detached when adopted into another document', async () => {
+  const el = document.createElement('lr-sequence-playback') as LyraSequencePlayback;
+  el.itemCount = 4;
+  el.intervalMs = 20;
+  el.play();
+  expect(el.playing).to.equal(true);
+  document.implementation.createHTMLDocument('').adoptNode(el);
+  expect(el.playing).to.equal(false);
+  // wait-reason: several 20 ms intervals pass, so a surviving old-document timer would have stepped
+  await new Promise(resolve => setTimeout(resolve, 80));
+  expect(el.currentIndex).to.equal(0);
+});
+
+it('agrees with the element on index mode for an infinite duration when bound to a clock', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback></lr-sequence-playback>`);
+  el.durationMs = Infinity;
+  await el.updateComplete;
+  const clock = createSimulationClock({ range: [0, 1000], instant: 0 });
+  const release = bindSequencePlayback(el, clock, createTimeIndex([0]));
+  try {
+    el.play();
+    expect(clock.snapshot.playing).to.equal(false);
+  } finally {
+    release();
+    clock.dispose();
+  }
+});
+
+it('leaves a slider key an earlier listener already handled', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="4" current-index="1"></lr-sequence-playback>`);
+  const slider = el.shadowRoot!.querySelector<HTMLInputElement>('[part="slider"]')!;
+  el.addEventListener('keydown', event => { event.preventDefault(); }, { capture: true, once: true });
+  slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+  expect(el.currentIndex).to.equal(1);
+  slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+  expect(el.currentIndex).to.equal(2);
+});
+
+it('outlines hovered transport and play buttons under forced colors', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="4" with-transport style="--lr-transition-fast: 0s"></lr-sequence-playback>`);
+  const play = el.shadowRoot!.querySelector<HTMLElement>('[part="play-button"]')!;
+  const next = el.shadowRoot!.querySelector<HTMLElement>('[part~="next-button"]')!;
+  await resetMouse();
+  await setForcedColors('active');
+  try {
+    for (const button of [play, next]) {
+      expect(getComputedStyle(button).outlineStyle).to.equal('none');
+      await hoverUntilMatched(button, 'button receives hover');
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'solid', 'forced-colors hover outline');
+    }
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
 });

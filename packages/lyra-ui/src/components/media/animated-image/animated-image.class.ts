@@ -1,4 +1,5 @@
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -39,7 +40,9 @@ export interface LyraAnimatedImageEventMap {
  * (never scaled up by the device pixel ratio, which a raster image cannot use) before any
  * animation frames have had a chance to advance.
  * That captured frame is what pausing always reverts to -- it is not
- * re-captured on every pause, only once per successful `src` load. Both
+ * re-captured on every pause, only once per successful `src` load. An image
+ * with no natural size has no frame to capture, so the live image stays
+ * exposed while paused. Both
  * `[part="image"]` and `[part="canvas"]` stay mounted at all times (never
  * `display: none`/removed) so the browser's native decode loop keeps running
  * even while visually covered by the frozen canvas; only opacity and
@@ -62,7 +65,8 @@ export interface LyraAnimatedImageEventMap {
  * attempted.
  *
  * **Alternative text follows native image presence semantics.** An absent or explicitly empty
- * `alt` keeps the image and frozen canvas decorative, matching the mirrored components. A
+ * `alt` keeps the image and frozen canvas decorative, matching the mirrored components, and a
+ * whitespace-only one leaves the canvas decorative too. A
  * nonempty value names whichever of those two mutually-exclusive visual owners is exposed. The
  * play/pause button remains independently named with localized action text.
  *
@@ -155,8 +159,12 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   /** An explicit press of the play button overrides a reduced-motion freeze until it is paused. */
   private userPlay = false;
   private stopMotionWatch?: () => void;
-  /** The play button held focus when a new `src` removed it; it takes focus back once it returns. */
-  private controlFocusPending = false;
+  /** Set when the play button held focus as a new `src` removed it: it takes focus back once it
+   *  returns, unless focus has since moved on to another control. */
+  private controlFocusPending?: () => boolean;
+  /** A frame was drawn for the current `src`. Without one (no natural size), pausing keeps showing
+   *  the live image instead of a blank canvas. */
+  @state() private hasFrame = false;
   /**
    * Each connection starts from state, not from an observable transition. Keep this armed until
    * the first connected update commits so a property write made while detached cannot emit merely
@@ -179,6 +187,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.connectionEventBaselinePending = true;
+    this.stopMotionWatch?.();
     this.stopMotionWatch = observeReducedMotion(this, this.onMotionPreferenceChange);
     // A preference change while detached cannot deliver an event to this instance. Re-run the
     // same arbitration on every connection so `playing` never reflects the stale pre-detach
@@ -190,6 +199,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
     this.connectionEventBaselinePending = true;
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
+    this.controlFocusPending = undefined;
     super.disconnectedCallback();
   }
 
@@ -203,16 +213,20 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
     super.willUpdate(changed);
     const mayEmitConnectionTransition = this.isConnected && !this.connectionEventBaselinePending;
     if (changed.has('src')) {
-      if (this.hasLoaded && shadowFocusTarget(this) === this.playButtonEl) this.controlFocusPending = true;
+      if (this.hasLoaded && shadowFocusTarget(this) === this.playButtonEl) this.controlFocusPending = captureFocusContinuity(this);
       this.hasLoaded = false;
+      this.hasFrame = false;
       this.hasError = false;
       const trimmed = this.src?.trim() ?? '';
+      // An empty src never loads, so no control returns to take focus back.
+      if (trimmed === '') this.controlFocusPending = undefined;
       // An empty src never asked for anything to load -- not an error. A
       // non-empty src that fails the safe-URL check never reaches the real
       // <img src> sink, so its failure has to be reported here instead of
       // waiting on a native `error` event that will never fire.
       if (trimmed !== '' && safeMediaSrc(this.src) === null) {
         this.hasError = true;
+        this.controlFocusPending = undefined;
         if (mayEmitConnectionTransition) this.emit('lr-error', null);
       }
     }
@@ -229,15 +243,16 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
     // Private CSS-only hook (see the stylesheet) -- keeps the live <img>
     // visible while still loading or after a decode failure, independent of
     // the `playing` attribute above.
-    this.toggleAttribute('data-loaded', this.hasLoaded);
+    this.toggleAttribute('data-loaded', this.hasLoaded && this.hasFrame);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.isConnected) this.connectionEventBaselinePending = false;
-    if (this.controlFocusPending && this.playButtonEl) {
-      this.controlFocusPending = false;
-      this.playButtonEl.focus();
+    const pending = this.controlFocusPending;
+    if (pending && this.playButtonEl) {
+      this.controlFocusPending = undefined;
+      if (pending()) this.playButtonEl.focus();
     }
   }
 
@@ -246,10 +261,10 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   }
 
   private get toggleLabel(): string {
+    // A non-blank host aria-label (attribute or accessibleLabel) wins verbatim; a blank one is absent.
     const authoredLabel = hostAriaLabel(this);
     if (authoredLabel) return authoredLabel;
-    if (this.accessibleLabel) return this.accessibleLabel;
-    const name = this.effectiveAlt || this.localize('animatedImageDefaultAlt');
+    const name = normalizeLabel(this.effectiveAlt) ?? this.localize('animatedImageDefaultAlt');
     return this.playing
       ? this.localize('pauseWithContext', undefined, { name })
       : this.localize('playWithContext', undefined, { name });
@@ -277,9 +292,16 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
       canvas.width = allocation.pixelWidth;
       canvas.height = allocation.pixelHeight;
       const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.scale(allocation.scaleX, allocation.scaleY);
-        ctx.drawImage(img, 0, 0, width, height);
+      // An image without a natural size (an SVG with none) has no frame to capture, and some
+      // engines throw drawing one; the live image then stays visible while paused.
+      if (ctx && width > 0 && height > 0) {
+        try {
+          ctx.scale(allocation.scaleX, allocation.scaleY);
+          ctx.drawImage(img, 0, 0, width, height);
+          this.hasFrame = true;
+        } catch {
+          this.hasFrame = false;
+        }
       }
     }
     if (this.isConnected) this.emit('lr-load', null);
@@ -288,8 +310,9 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   private onImageError = (event: Event): void => {
     if (event.currentTarget !== this.imageEl) return;
     this.hasLoaded = false;
+    this.hasFrame = false;
     this.hasError = true;
-    this.controlFocusPending = false;
+    this.controlFocusPending = undefined;
     if (this.isConnected) this.emit('lr-error', null);
   };
 
@@ -331,10 +354,11 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   override render(): TemplateResult {
     const src = safeMediaSrc(this.src);
     const alt = this.effectiveAlt;
+    const canvasName = normalizeLabel(alt);
     // The single condition both the stylesheet's [data-loaded]:not([playing])
     // rule and the aria-hidden bindings below key off of -- kept as one
     // local so the two never drift out of sync with each other.
-    const frozen = this.hasLoaded && !this.playing;
+    const frozen = this.hasLoaded && this.hasFrame && !this.playing;
     const showControls = this.hasLoaded && !this.hasError;
 
     return html`
@@ -349,8 +373,8 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
         />
         <canvas
           part="canvas"
-          role=${alt ? 'img' : 'presentation'}
-          aria-label=${alt || nothing}
+          role=${canvasName ? 'img' : 'presentation'}
+          aria-label=${canvasName ?? nothing}
           tabindex="-1"
           aria-hidden=${frozen ? nothing : 'true'}
         ></canvas>

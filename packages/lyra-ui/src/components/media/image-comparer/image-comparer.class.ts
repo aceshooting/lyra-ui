@@ -1,5 +1,5 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { html, type TemplateResult } from 'lit';
+import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -250,6 +250,12 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
+  }
+
+  /** Declared so the published protected lifecycle override keeps its signature; host descriptions
+   *  are kept in step by the description controller. */
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
   }
 
   /** Focus the internal native range handle; a call before the first render is applied once it renders. */

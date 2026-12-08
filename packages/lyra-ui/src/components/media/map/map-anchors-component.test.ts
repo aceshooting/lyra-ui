@@ -1,6 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { activateOverlay } from '../../../internal/overlay-manager.js';
 import '../../lr-select.js';
@@ -549,6 +550,53 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     await focusByKeyboard(button);
     expect(getComputedStyle(button).outlineStyle).to.equal('solid');
   });
+  it('keeps the arrow joined to the panel and gives the close button a system hover and pressed edge under forced colors', async function () {
+    const { map } = await mountMap();
+    const anchor = addAnchor(map, { closable: true });
+    anchor.arrow = true;
+    await placed(anchor);
+    const arrow = () => base(anchor).querySelector<HTMLElement>('[part~="arrow"]');
+    await waitUntil(() => arrow() !== null && getComputedStyle(arrow()!).visibility === 'visible', 'arrow shown');
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const panel = getComputedStyle(base(anchor)), pointer = arrow()!;
+      const edge = getComputedStyle(pointer, '::before').backgroundColor, fill = getComputedStyle(pointer, '::after').backgroundColor;
+      expect([edge, fill], 'the pointer keeps the panel edge and fill').to.deep.equal([panel.borderTopColor, panel.backgroundColor]);
+      expect(edge === fill, 'the pointer edge stays distinct from its fill').to.equal(false);
+      const button = closeButton(anchor);
+      button.style.transition = 'none';
+      await hoverUntilMatched(button, 'pointer over the close button');
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'dashed', 'a system hover edge on the close button');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'double', 'a pressed edge on the close button');
+    } finally { await resetMouse(); await setForcedColors('none'); }
+  });
+
+  it('lets keyboard users scroll overflowing read-only content and keeps content controls first for focusContent()', async () => {
+    const { map } = await mountMap();
+    const details = document.createElement('div');
+    details.style.inlineSize = '200px';
+    details.textContent = 'Opening hours, access notes and other read-only details. '.repeat(80);
+    const anchor = addAnchor(map, { content: details });
+    await placed(anchor);
+    const body = anchor.shadowRoot!.querySelector<HTMLElement>('[part~="body"]')!;
+    await waitUntil(() => body.getAttribute('tabindex') === '0', 'the overflowing body takes a tab stop');
+    expect([body.scrollHeight > body.clientHeight, body.hasAttribute('role')]).to.deep.equal([true, false]);
+    expect(anchor.focusContent(), 'the scrolling body is the last focus target').to.equal(true);
+    expect(anchor.shadowRoot!.activeElement === body).to.equal(true);
+    await focusByKeyboard(body);
+    expect(getComputedStyle(body).outlineStyle, 'keyboard focus ring').to.equal('solid');
+    await expect(anchor).to.be.accessible();
+    const action = document.createElement('button');
+    action.type = 'button'; action.textContent = 'Directions';
+    details.append(action);
+    expect(anchor.focusContent(), 'a content control comes before the body').to.equal(true);
+    expect(document.activeElement === action).to.equal(true);
+    details.textContent = 'Short';
+    await waitUntil(() => !body.hasAttribute('tabindex'), 'content that fits drops the tab stop');
+  });
+
   it('lets ancestors handle child anchor dismissals by their specific event names', async () => {
     const { map } = await mountMap();
     const anchor = addAnchor(map);

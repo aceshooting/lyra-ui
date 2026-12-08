@@ -53,8 +53,9 @@ export function slotContentKind(host: Element, name = ''): SlotContentKind {
   return slotContentKindOf(slotConsumerNodes(host, name));
 }
 
-/** The consumer nodes assigned to `name`, resolved through forwarding slots. */
-function slotConsumerNodes(host: Element, name: string): Node[] {
+/** The consumer nodes assigned to `name` (omit for the default slot), resolved through
+ *  forwarding slots. Light-DOM only, so it also answers before the host's first render. */
+export function slotConsumerNodes(host: Element, name = ''): Node[] {
   if (typeof Node === 'undefined' || !('childNodes' in host)) return [];
   const resolved: Node[] = [];
   for (const node of Array.from(host.childNodes)) {

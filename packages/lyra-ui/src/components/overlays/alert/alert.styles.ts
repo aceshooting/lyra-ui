@@ -1,5 +1,6 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -177,13 +178,6 @@ export const styles = css`
   [part='actions'][hidden] {
     display: none;
   }
-  [part='message'] {
-    flex: 1 1 var(--lr-alert-actions-message-min-size, var(--lr-size-14rem));
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    unicode-bidi: plaintext;
-  }
-
   /* Beside a close control (its hit area less the pull-out on both block edges) or actions the row
      is at least that control tall. The message stretches to its line and centres its single block,
      so a one-line message sits on the centre line of the close control and of actions beside it,
@@ -192,6 +186,10 @@ export const styles = css`
      row start (actions are taken at the default control height), so it stays on the first line
      either way. */
   [part='message'] {
+    flex: 1 1 var(--lr-alert-actions-message-min-size, var(--lr-size-14rem));
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
     display: flex;
     align-items: center;
     align-self: stretch;
@@ -225,8 +223,6 @@ export const styles = css`
     ${iconAction}
     grid-column: 3;
     margin-inline-start: var(--lr-space-s);
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     /* The pull-out is optical alignment: it absorbs this button's own padding so the glyph reads
        level with the panel edge instead of inset twice. It is clamped to the panel gutter because
@@ -240,7 +236,6 @@ export const styles = css`
     margin-block: calc(-1 * var(--_lr-alert-close-pull));
     margin-inline-end: calc(-1 * var(--_lr-alert-close-pull));
     padding: var(--lr-space-xs);
-    ${interactiveTransition}
     --_lr-icon-button-radius-default: var(--lr-radius-pill);
     --_lr-icon-button-background-hover-default: var(--lr-alert-close-hover-bg,
       ${hoverFill('transparent')});
@@ -269,6 +264,9 @@ export const styles = css`
     background: var(--_lr-alert-text, var(--_lr-alert-ink));
     transform: scaleX(1);
   }
+
+  /* The countdown is painted only by its background, which forced colors replace. */
+  ${forcedColorsDivider('.countdown')}
 
   @media (prefers-reduced-motion: reduce) {
     [part='base'],

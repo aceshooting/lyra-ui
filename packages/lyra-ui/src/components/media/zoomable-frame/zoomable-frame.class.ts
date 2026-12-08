@@ -11,6 +11,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
+import { THEME_ATTRIBUTES as OBSERVED_THEME_ATTRIBUTES } from '../../../internal/theme-observation.js';
 import { styles } from './zoomable-frame.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -100,7 +101,12 @@ const REFERRER_POLICIES = new Set<ReferrerPolicy>([
   'unsafe-url',
 ]);
 
-const THEME_ATTRIBUTES = ['data-lr-theme', 'data-theme', 'data-color-scheme'] as const;
+type SyncedThemeAttribute = Exclude<(typeof OBSERVED_THEME_ATTRIBUTES)[number], 'class' | 'style'>;
+
+/** Every theme attribute the watcher reacts to, except `class` and `style`, which sync per token. */
+const THEME_ATTRIBUTES = OBSERVED_THEME_ATTRIBUTES.filter(
+  (attribute): attribute is SyncedThemeAttribute => attribute !== 'class' && attribute !== 'style',
+);
 
 interface ThemeClassMutation {
   original: boolean;
@@ -122,7 +128,7 @@ interface ThemeStyleMutation {
 interface ThemeSyncState {
   target: HTMLElement;
   classes: Map<string, ThemeClassMutation>;
-  attributes: Map<(typeof THEME_ATTRIBUTES)[number], ThemeAttributeMutation>;
+  attributes: Map<SyncedThemeAttribute, ThemeAttributeMutation>;
   properties: Map<string, ThemeStyleMutation>;
 }
 
@@ -588,11 +594,10 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       changed.has('allow')
     ) {
       const frame = this.iframe;
-      const wasFocused = this.frameIsActive(frame);
       this.releaseFrameFocus(frame);
-      if (wasFocused && !this.frameIsActive(frame)) {
-        this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
-      }
+      // The keyed frame is replaced in this update, so a focus pair it opened closes now even when
+      // the engine kept the outgoing element focused; a no-op when no host focus was emitted.
+      this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
       this.setFrameFocused(false);
       this.resetFocusBoundaryDocument();
       this.navigationGeneration++;
@@ -700,12 +705,15 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     this.zoom = zoom;
   }
 
+  // The parsed stops are sorted ascending, so only the endpoints decide the limits.
   private isZoomInDisabled(): boolean {
-    return !this.availableZoomLevels.some(level => level > this.safeZoom);
+    const levels = this.availableZoomLevels;
+    return !(levels.length > 0 && levels[levels.length - 1]! > this.safeZoom);
   }
 
   private isZoomOutDisabled(): boolean {
-    return !this.availableZoomLevels.some(level => level < this.safeZoom);
+    const levels = this.availableZoomLevels;
+    return !(levels.length > 0 && levels[0]! < this.safeZoom);
   }
 
   private onControlsKeyDown = (event: KeyboardEvent): void => {
@@ -817,7 +825,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   private setSyncedThemeAttribute(
     state: ThemeSyncState,
-    attribute: (typeof THEME_ATTRIBUTES)[number],
+    attribute: SyncedThemeAttribute,
     value: string | null,
   ): void {
     let mutation = state.attributes.get(attribute);
@@ -935,7 +943,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       part="iframe"
       title=${label}
       src=${src ?? nothing}
-      .srcdoc=${inline ? this.srcdoc : nothing}
+      srcdoc=${inline ? this.srcdoc : nothing}
       ?allowfullscreen=${this.allowfullscreen && !allowsFullscreen(allow)}
       allow=${allow ?? nothing}
       name=${safeFrameName(this.name) ?? nothing}
@@ -943,7 +951,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       referrerpolicy=${referrerPolicy ?? nothing}
       sandbox=${safeZoomableFrameSandbox(this.sandbox)}
       tabindex=${this.withoutInteraction ? '-1' : '0'}
-      .inert=${this.withoutInteraction}
+      ?inert=${this.withoutInteraction}
       style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
       @load=${(event: Event) => this.onFrameEvent('load', event, generation, navigationSignature)}
       @error=${(event: Event) => this.onFrameEvent('error', event, generation, navigationSignature)}

@@ -43,8 +43,7 @@ export const styles = css`
     cursor: pointer;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
-    transition: border-color var(--lr-transition-fast),
-      background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   button[part="base"]:not(:disabled):hover,
   a[part="base"]:not([aria-disabled="true"]):hover {
@@ -64,13 +63,15 @@ export const styles = css`
     );
   }
   /* frame="plain" has no border to tint, so its hover and pressed cues are an outline in the same
-     hooks (declared before :focus-visible, which still wins for a focused card). */
-  :host([frame="plain"]) button[part="base"]:not(:disabled):hover,
-  :host([frame="plain"]) a[part="base"]:not([aria-disabled="true"]):hover {
+     hooks. Both skip a keyboard-focused card: these rules outrank the :focus-visible rule below on
+     specificity, so without the exclusion a hovered or pressed focused card would trade its focus
+     ring for the thin hover outline. */
+  :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):hover,
+  :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):hover {
     outline: var(--lr-border-width-thin) solid var(--lr-media-card-hover-border-color, var(--lr-color-brand));
   }
-  :host([frame="plain"]) button[part="base"]:not(:disabled):active,
-  :host([frame="plain"]) a[part="base"]:not([aria-disabled="true"]):active {
+  :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):active,
+  :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):active {
     outline: var(--lr-border-width-medium, var(--lr-border-width-thin)) solid var(
       --lr-media-card-active-border-color,
       ${activeFill('var(--lr-color-brand)')}
@@ -125,6 +126,13 @@ export const styles = css`
     color: var(--lr-color-text);
     overflow-wrap: anywhere;
   }
+  /* A failed video keeps its floating open-button, so the message reserves the button's corner:
+     the inline end clears the button and its inset, and the block size fits the button whole. */
+  div[part="base"] [part="media-error"] {
+    box-sizing: border-box;
+    min-block-size: calc(var(--lr-icon-button-size) + 2 * var(--lr-space-s));
+    padding-inline-end: calc(var(--lr-icon-button-size) + var(--lr-space-s) + var(--lr-space-m));
+  }
   video[part="media"] {
     display: block;
     max-inline-size: 100%;
@@ -173,6 +181,19 @@ export const styles = css`
   }
   [part="open-button"] svg {
     display: block;
+  }
+  /* Forced colors drop the translucent scrim, which is the button's only edge and its only hover
+     and pressed paint, so the system palette supplies both. */
+  @media (forced-colors: active) {
+    [part="open-button"] {
+      border: var(--lr-border-width-thin) solid ButtonText;
+    }
+    [part="open-button"]:not(:disabled):hover,
+    [part="open-button"]:not(:disabled):active {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
   }
 
   /* -- file-chip fallback (kind="file", or an image/video src that failed

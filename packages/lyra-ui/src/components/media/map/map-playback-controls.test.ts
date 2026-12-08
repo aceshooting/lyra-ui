@@ -1,6 +1,8 @@
 import { expect, fixtureCleanup, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { mountMap, restoreMapEnvironment, stubMapEnvironment } from '../../../../test/map-anchors.js';
 import type { LyraMap } from '../../lr-map.js';
 
@@ -240,5 +242,78 @@ describe('lr-map route transport', () => {
     map.playbackTrack = [];
     await map.updateComplete;
     expect(play.disabled).to.equal(true);
+  });
+
+  it('renders clock ticks without re-deriving the map semantics', async () => {
+    const { map } = await mountMap(el => {
+      el.playbackControls = true;
+      el.playbackTrack = track;
+    });
+    const { position } = controls(map);
+    const instance = map as unknown as { syncMapSemantics(...args: unknown[]): void };
+    const original = instance.syncMapSemantics;
+    let syncs = 0;
+    instance.syncMapSemantics = function (this: unknown, ...args: unknown[]) { syncs++; return original.apply(this, args); };
+    try {
+      map.playTrack();
+      let ticks = 0;
+      map.addEventListener('lr-map-playback-progress', () => { ticks++; });
+      await waitUntil(() => ticks >= 3 && position.valueAsNumber > 0, 'several clock ticks render');
+      await map.updateComplete;
+      expect(syncs).to.equal(0);
+    } finally {
+      map.pauseTrack();
+      delete (instance as { syncMapSemantics?: unknown }).syncMapSemantics;
+    }
+  });
+
+  it('steps the scrubber by deterministic, direction-aware keys and keeps the clock readout left to right', async () => {
+    const { map } = await mountMap(el => {
+      el.playbackControls = true;
+      el.playbackTrack = track;
+      el.dir = 'rtl';
+    });
+    const { position, time } = controls(map);
+    expect([getComputedStyle(time).direction, getComputedStyle(time).unicodeBidi]).to.deep.equal(['ltr', 'isolate']);
+    map.seekTrack(start + duration / 2);
+    await map.updateComplete;
+    await focusByKeyboard(position);
+    const steps: number[] = [];
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowRight', 'PageUp', 'ArrowUp']) {
+      await sendKeys({ press: key });
+      await map.updateComplete;
+      steps.push(position.valueAsNumber);
+    }
+    expect(steps).to.deep.equal([30_600, 30_000, 29_400, 35_400, 36_000]);
+    map.dir = 'ltr';
+    await map.updateComplete;
+    await sendKeys({ press: 'ArrowRight' });
+    await map.updateComplete;
+    expect(position.valueAsNumber).to.equal(36_600);
+  });
+
+  it('gives the scrubber pointer feedback and the pressed follow button a forced-colors state', async () => {
+    const { map } = await mountMap(el => {
+      el.playbackControls = true;
+      el.playbackTrack = track;
+    });
+    const { position, follow, rate } = controls(map);
+    expect(getComputedStyle(position).cursor).to.equal('pointer');
+    const rest = getComputedStyle(position).accentColor;
+    await resetMouse();
+    try {
+      await hoverUntilMatched(position, 'scrubber receives hover');
+      await waitUntil(() => getComputedStyle(position).accentColor !== rest, 'hover moves the accent');
+    } finally {
+      await resetMouse();
+    }
+    follow.click();
+    await map.updateComplete;
+    await setForcedColors('active');
+    try {
+      expect([getComputedStyle(follow).outlineStyle, getComputedStyle(rate).outlineStyle]).to.deep.equal(['solid', 'none']);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

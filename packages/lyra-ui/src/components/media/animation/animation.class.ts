@@ -18,7 +18,8 @@ import {
   resolveNamedEasing,
   type LyraMirrorAnimationName,
 } from './animation-catalog.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 
 export {
   animations,
@@ -64,6 +65,32 @@ export interface LyraAnimationEventMap {
 }
 
 const MAX_VISIBILITY_THRESHOLDS = 1_000;
+
+/** Properties whose change rebuilds the animation. */
+const REBUILD_KEYS = [
+  'name',
+  'keyframes',
+  'delay',
+  'direction',
+  'duration',
+  'easing',
+  'endDelay',
+  'fill',
+  'iterations',
+  'iterationStart',
+  'timingPreset',
+  'ignoreReducedMotion',
+] as const;
+
+/** Properties whose change re-creates the `playOnVisible` observer. */
+const VISIBILITY_KEYS = ['playOnVisible', 'playOnVisibleRepeat', 'rootMargin', 'threshold', 'root'] as const;
+
+/** Snaps a reduced-motion animation to its end. `finish()` rejects a zero playback rate, which has
+ *  no meaning for an instant snap, so the rate is normalized first. */
+function finishInstantly(animation: Animation): void {
+  if (animation.playbackRate === 0) animation.playbackRate = 1;
+  animation.finish();
+}
 
 function snapshotVisibilityThreshold(
   value: unknown
@@ -278,10 +305,9 @@ function resolveTimingToken(
  * (`'normal' | 'reverse' | 'alternate' | 'alternate-reverse'`) and is entirely
  * unrelated to text direction. Only the `slide-in-start`/`slide-in-end`/
  * `slide-out-start`/`slide-out-end` presets read the inherited text direction
- * (`effectiveDirection`) to resolve which physical edge "start"/"end" means,
- * and they do so fresh every time the animation is (re)built -- an animation
- * already mid-flight is not retroactively re-mirrored if an ancestor `dir`
- * flips while it plays; the next rebuild picks up the change.
+ * (`effectiveDirection`) to resolve which physical edge "start"/"end" means.
+ * An inherited text-direction change rebuilds such a preset for the new edge,
+ * restarting it when it is playing.
  *
  * By default, whenever the OS/browser reports `prefers-reduced-motion: reduce`, playback is
  * capped to one iteration and `finish()` is called immediately instead of playing -- the target
@@ -357,21 +383,18 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     reflect: true,
   })
   playOnVisibleRepeat = false;
-  /** CSS margin around `root` used by the `playOnVisible` intersection check (default `0px`). */
-  @property({ attribute: 'root-margin' }) rootMargin = '0px';
-  private _threshold: number | readonly number[] = 0;
-  private thresholdInput?: unknown;
-  /** Intersection thresholds for `playOnVisible`; arrays are bounded, filtered, and frozen. */
+  /** CSS margin around `root` used by the `playOnVisible` intersection check (default `0px`).
+   *  Removing the attribute restores the default. */
+  @property({ attribute: 'root-margin', converter: declaredDefaultConverter('0px') }) rootMargin = '0px';
+  private readonly thresholdSnapshot = new SnapshotProperty<number | readonly number[]>(0, snapshotVisibilityThreshold);
+  /** Intersection thresholds for `playOnVisible`; arrays are bounded, filtered, and frozen.
+   *  Assigning the same source or the published snapshot again is a no-op. */
   @property({ attribute: false })
   get threshold(): number | readonly number[] {
-    return this._threshold;
+    return this.thresholdSnapshot.read();
   }
   set threshold(next: number | readonly number[]) {
-    if (next === this.thresholdInput) return;
-    this.thresholdInput = next;
-    const old = this._threshold;
-    this._threshold = snapshotVisibilityThreshold(next);
-    this.requestUpdate('threshold', old);
+    this.thresholdSnapshot.assign(this, 'threshold', next);
   }
   /** Element whose bounds the `playOnVisible` intersection check uses; `null` (default) uses the viewport. Property-only. */
   @property({ attribute: false }) root: Element | null = null;
@@ -382,6 +405,8 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   private visibilityObserver?: IntersectionObserver;
   private stopMotionWatch?: () => void;
   private lastTextDirection?: 'ltr' | 'rtl';
+  /** The current animation was built for reduced motion, so playing it snaps to the end. */
+  private instantFinish = false;
 
   // WAAPI timing values are not timer durations. Signed finite delay/endDelay values are valid,
   // and finite non-negative durations may exceed setTimeout's ceiling. Keep the two domains
@@ -488,20 +513,6 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const rebuildKeys = [
-      'name',
-      'keyframes',
-      'delay',
-      'direction',
-      'duration',
-      'easing',
-      'endDelay',
-      'fill',
-      'iterations',
-      'iterationStart',
-      'timingPreset',
-      'ignoreReducedMotion',
-    ] as const;
     let textDirectionChanged = false;
     if (!this.keyframes && this.name && this.name !== 'none' && this.currentTarget()) {
       const textDirection = this.effectiveDirection;
@@ -510,20 +521,12 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
         this.lastTextDirection !== textDirection;
       this.lastTextDirection = textDirection;
     }
-    if (rebuildKeys.some((key) => changed.has(key)) || textDirectionChanged)
+    if (REBUILD_KEYS.some((key) => changed.has(key)) || textDirectionChanged)
       this.createAnimation();
     else if (changed.has('play')) this.applyPlayState();
     if (changed.has('playbackRate') && this.animation)
       this.animation.playbackRate = this.safePlaybackRate;
-    if (
-      [
-        'playOnVisible',
-        'playOnVisibleRepeat',
-        'rootMargin',
-        'threshold',
-        'root',
-      ].some((key) => changed.has(key))
-    ) {
+    if (VISIBILITY_KEYS.some((key) => changed.has(key))) {
       this.scheduleAfterUpdate(this.syncVisibilityObserver);
     }
   }
@@ -607,28 +610,28 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     const root = isElementOwnedBy(this.root, this.ownerDocument)
       ? this.root
       : null;
-    try {
-      observer = new Observer(callback, {
-        root,
-        rootMargin: this.rootMargin,
-        // The DOM lib still spells this Web IDL sequence as mutable `number[]`; retain our
-        // readonly public snapshot and hand the browser a fresh mutable boundary copy.
-        threshold:
-          typeof this.threshold === 'number'
-            ? this.threshold
-            : [...this.threshold],
-      });
-    } catch {
+    // The DOM lib still spells this Web IDL sequence as mutable `number[]`; retain our readonly
+    // public snapshot and hand the browser a fresh mutable boundary copy.
+    const threshold = typeof this.threshold === 'number' ? this.threshold : [...this.threshold];
+    const rootMargin = typeof this.rootMargin === 'string' && this.rootMargin.trim() !== '' ? this.rootMargin : '0px';
+    // An unparsable margin falls back to the default margin while keeping the thresholds, which the
+    // setter has already bounded to valid values.
+    const attempts: IntersectionObserverInit[] = [
+      { root, rootMargin, threshold },
+      { root, rootMargin: '0px', threshold },
+      { root, rootMargin: '0px', threshold: 0 },
+    ];
+    for (const init of attempts) {
       try {
-        observer = new Observer(callback, {
-          root,
-          rootMargin: '0px',
-          threshold: 0,
-        });
+        observer = new Observer(callback, init);
+        break;
       } catch {
-        this.play = true;
-        return;
+        // Try the next, more conservative configuration.
       }
+    }
+    if (!observer) {
+      this.play = true;
+      return;
     }
     this.visibilityObserver = observer;
     try {
@@ -686,6 +689,14 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     const reduced =
       !this.ignoreReducedMotion &&
       prefersReducedMotion(this);
+    // The component owns reduced-motion arbitration because it must also call finish() below to
+    // preserve the resolved end state and lr-start/lr-finish ordering. The zero-time policy applies
+    // to the base timing and again after a registry override's timing, so neither a customization
+    // nor the sanitized fallback below can reintroduce motion. An explicit null registration uses
+    // the same zero-time lifecycle even when the OS preference is unchanged.
+    const zeroTiming: KeyframeAnimationOptions = reduced || disabled
+      ? { delay: 0, duration: 0, endDelay: 0, iterations: 1 }
+      : {};
     const timingPreset = this.safeTimingPreset;
     const { duration, easing } =
       timingPreset === 'custom'
@@ -699,24 +710,14 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       endDelay: this.safeEndDelay,
       fill: this.safeFill,
       iterationStart: this.safeIterationStart,
-      iterations: reduced
-        ? Math.min(this.safeIterations, 1)
-        : this.safeIterations,
+      iterations: this.safeIterations,
+      ...zeroTiming,
     };
     const options: KeyframeAnimationOptions = {
       ...baseOptions,
       ...registered.options,
+      ...zeroTiming,
     };
-    // The component owns reduced-motion arbitration because it must also call finish() below to
-    // preserve the resolved end state and lr-start/lr-finish ordering. Apply that policy after a
-    // registry override's timing so customization can never reintroduce motion. An explicit null
-    // registration uses the same zero-time lifecycle even when the OS preference is unchanged.
-    if (reduced || disabled) {
-      options.delay = 0;
-      options.duration = 0;
-      options.endDelay = 0;
-      options.iterations = 1;
-    }
     try {
       this.animation = target.animate(keyframes, options);
     } catch {
@@ -731,13 +732,17 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       }
     }
     this.animationTarget = target;
+    this.instantFinish = reduced;
+    // A named preset is built for the current text direction (a slide edge, a registered
+    // rtlKeyframes override); recording it lets the first later flip rebuild it.
+    if (!this.keyframes && this.name && this.name !== 'none') this.lastTextDirection = this.effectiveDirection;
     this.animation.playbackRate = this.safePlaybackRate;
     this.animation.addEventListener('cancel', this.onAnimationCancel);
     this.animation.addEventListener('finish', this.onAnimationFinish);
     if (this.play) {
       this.hasStarted = true;
       this.emit('lr-start', null);
-      if (reduced) this.animation.finish();
+      if (reduced) finishInstantly(this.animation);
     } else {
       this.animation.pause();
     }
@@ -756,7 +761,9 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
         this.hasStarted = true;
         this.emit('lr-start', null);
       }
-      this.animation.play();
+      // Built for reduced motion: a later start snaps to the end exactly like a playing mount.
+      if (this.instantFinish) finishInstantly(this.animation);
+      else this.animation.play();
     } else if (this.animation.playState !== 'idle') {
       // An idle (canceled) animation is already "not playing", and pause() is not a no-op for it:
       // per the Web Animations API, pausing an idle animation with a non-negative playback rate

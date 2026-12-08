@@ -330,7 +330,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
   private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME types allowed in addition to satisfying `accept`. An empty allowlist admits any
-   *  type. Assignment takes a bounded immutable snapshot; assign a new array to change it. */
+   *  type. Assignment takes a bounded immutable snapshot; assign a new array to change it.
+   *  @default EMPTY_MIME_TYPES */
   @property({ attribute: false })
   get allowedMimeTypes(): readonly string[] {
     return this._allowedMimeTypes;
@@ -345,7 +346,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
 
   private _forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME types rejected even when present in the allowlist. Assignment takes a bounded
-   *  immutable snapshot; assign a new array to change it. */
+   *  immutable snapshot; assign a new array to change it.
+   *  @default EMPTY_MIME_TYPES */
   @property({ attribute: false })
   get forbiddenMimeTypes(): readonly string[] {
     return this._forbiddenMimeTypes;

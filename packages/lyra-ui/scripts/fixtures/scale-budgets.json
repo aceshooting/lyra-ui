@@ -543,7 +543,7 @@
         "valueReads": 0
       },
       "aggregate-observations@1000000": {
-        "domNodes": 46,
+        "domNodes": 54,
         "maxHostChunkRecords": 11000,
         "mountedStages": 5,
         "retainedComparisonStages": 5,

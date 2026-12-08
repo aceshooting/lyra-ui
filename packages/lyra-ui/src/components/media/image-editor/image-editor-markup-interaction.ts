@@ -1,5 +1,6 @@
 import { clamp } from '../../../internal/numbers.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
+import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
 import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
@@ -61,10 +62,7 @@ export class EditorMarkupInteraction {
       canvas.style.setProperty('touch-action', 'none');
       canvas.style.setProperty('cursor', 'crosshair');
       canvas.addEventListener('pointerdown', this.down);
-      canvas.addEventListener('pointermove', this.move);
-      canvas.addEventListener('pointerup', this.up);
-      canvas.addEventListener('pointercancel', this.cancel);
-      canvas.addEventListener('lostpointercapture', this.cancel);
+      togglePointerGesture(canvas, true, this.move, this.up, this.cancel);
       canvas.addEventListener('keydown', this.key);
       canvas.addEventListener('focus', this.repaint);
       canvas.addEventListener('blur', this.repaint);
@@ -83,12 +81,9 @@ export class EditorMarkupInteraction {
     this.pointer = undefined;
     this.keyboardStart = undefined;
     this.options = undefined;
-    if (pointer && canvas.hasPointerCapture(pointer.id)) canvas.releasePointerCapture(pointer.id);
+    if (pointer) releasePointer(canvas, pointer.id);
     canvas.removeEventListener('pointerdown', this.down);
-    canvas.removeEventListener('pointermove', this.move);
-    canvas.removeEventListener('pointerup', this.up);
-    canvas.removeEventListener('pointercancel', this.cancel);
-    canvas.removeEventListener('lostpointercapture', this.cancel);
+    togglePointerGesture(canvas, false, this.move, this.up, this.cancel);
     canvas.removeEventListener('keydown', this.key);
     canvas.removeEventListener('focus', this.repaint);
     canvas.removeEventListener('blur', this.repaint);
@@ -136,7 +131,7 @@ export class EditorMarkupInteraction {
     const pointer = this.pointer;
     this.pointer = undefined;
     this.keyboardStart = undefined;
-    if (pointer && this.canvas?.hasPointerCapture(pointer.id)) this.canvas.releasePointerCapture(pointer.id);
+    if (pointer && this.canvas) releasePointer(this.canvas, pointer.id);
     options?.onDraft(undefined);
   }
 
@@ -177,7 +172,7 @@ export class EditorMarkupInteraction {
     this.canvas!.focus({ preventScroll: true });
     const draft = this.options.tool === 'pen' ? Object.freeze({ tool: 'pen' as const, points: Object.freeze([start]) }) : this.shape(start, start);
     this.pointer = { id: event.pointerId, draft };
-    try { this.canvas!.setPointerCapture(event.pointerId); } catch { /* Native pointer capture may already have ended. */ }
+    capturePointer(this.canvas!, event.pointerId);
     this.options.onDraft(draft);
   };
 
@@ -204,7 +199,7 @@ export class EditorMarkupInteraction {
     this.move(event);
     const draft = this.pointer?.draft ?? pointer.draft;
     this.pointer = undefined;
-    if (this.canvas?.hasPointerCapture(pointer.id)) this.canvas.releasePointerCapture(pointer.id);
+    if (this.canvas) releasePointer(this.canvas, pointer.id);
     const options = this.options;
     if (!options) return;
     options.onDraft(undefined);

@@ -3,6 +3,7 @@ import { editorImageGeometry, getEditorContext, renderEditorImage, type EditorCr
 import { clamp } from '../../../internal/numbers.js';
 import type { EditorMarkup } from './image-editor-markup.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
+import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 
 /** Fractions of the full oriented image, measured from its physical top-left corner. */
 export type { EditorCropRect } from './image-editor-pixels.js';
@@ -57,7 +58,11 @@ export function changeCrop(rect: EditorCropRect, handle: Handle, dx: number, dy:
   return { x: position(rect.x, rect.width, width, handle.x), y: position(rect.y, rect.height, height, handle.y), width, height };
 }
 
-interface Drag { id: number; x: number; y: number; handle: Handle; rect: EditorCropRect; surface?: HTMLCanvasElement }
+interface Drag {
+  id: number; x: number; y: number; handle: Handle; rect: EditorCropRect; surface?: HTMLCanvasElement;
+  /** Overlay colours resolved once per drag instead of on every frame. */
+  colors?: { light: string; dark: string };
+}
 const dragPreviewEdge = 768;
 
 /** Paints the crop over a freshly rendered full-frame preview and owns interactions only while enabled. */
@@ -73,6 +78,9 @@ export class EditorCropInteraction {
   private previousTouch = '';
   private previousPriority = '';
 
+  /** Whether a pointer drag of the crop is in progress. */
+  get dragging(): boolean { return !!this.drag; }
+
   connect(canvas: HTMLCanvasElement, options: CropOptions): void {
     if (this.canvas !== canvas) {
       this.disconnect();
@@ -84,10 +92,7 @@ export class EditorCropInteraction {
       if (canvas.tabIndex < 0) canvas.tabIndex = 0;
       canvas.style.setProperty('touch-action', 'none');
       canvas.addEventListener('pointerdown', this.down);
-      canvas.addEventListener('pointermove', this.pointerMove);
-      canvas.addEventListener('pointerup', this.up);
-      canvas.addEventListener('pointercancel', this.cancel);
-      canvas.addEventListener('lostpointercapture', this.cancel);
+      togglePointerGesture(canvas, true, this.pointerMove, this.up, this.cancel);
       canvas.addEventListener('keydown', this.key);
     }
     this.options = options;
@@ -127,10 +132,7 @@ export class EditorCropInteraction {
     this.resizeObserver = undefined;
     this.previewSize = undefined;
     canvas.removeEventListener('pointerdown', this.down);
-    canvas.removeEventListener('pointermove', this.pointerMove);
-    canvas.removeEventListener('pointerup', this.up);
-    canvas.removeEventListener('pointercancel', this.cancel);
-    canvas.removeEventListener('lostpointercapture', this.cancel);
+    togglePointerGesture(canvas, false, this.pointerMove, this.up, this.cancel);
     canvas.removeEventListener('keydown', this.key);
     const restore = (key: string, value: string | null) => {
       if (value === null) canvas.removeAttribute(key);
@@ -177,8 +179,9 @@ export class EditorCropInteraction {
     const rect = this.options.rect;
     const x = rect.x * box.width, y = rect.y * box.height;
     const w = rect.width * box.width, h = rect.height * box.height;
-    const light = resolveCanvasColor(canvas, 'var(--lr-color-on-strong-overlay)', 'white');
-    const dark = resolveCanvasColor(canvas, 'var(--lr-color-overlay-strong)', 'black');
+    const resolve = () => ({ light: resolveCanvasColor(canvas, 'var(--lr-color-on-strong-overlay)', 'white'),
+      dark: resolveCanvasColor(canvas, 'var(--lr-color-overlay-strong)', 'black') });
+    const { light, dark } = this.drag ? (this.drag.colors ??= resolve()) : resolve();
     ctx.save();
     ctx.setTransform(canvas.width / box.width, 0, 0, canvas.height / box.height, 0, 0);
     ctx.fillStyle = dark;
@@ -228,7 +231,7 @@ export class EditorCropInteraction {
     event.preventDefault();
     this.canvas!.focus({ preventScroll: true });
     this.drag = { id: event.pointerId, x: point.x, y: point.y, rect, handle };
-    try { this.canvas!.setPointerCapture(event.pointerId); } catch { /* Native pointer capture may already have ended. */ }
+    capturePointer(this.canvas!, event.pointerId);
   };
   private readonly pointerMove = (event: PointerEvent) => {
     const drag = this.drag;
@@ -245,7 +248,7 @@ export class EditorCropInteraction {
   private endDrag(): void {
     const drag = this.drag;
     this.drag = undefined;
-    if (drag && this.canvas?.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
+    if (drag && this.canvas) releasePointer(this.canvas, drag.id);
     if (drag?.surface) this.options?.onDragEnd?.();
   }
   private change(rect: EditorCropRect, handle: Handle, dx: number, dy: number): void {

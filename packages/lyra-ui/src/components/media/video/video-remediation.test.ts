@@ -1,6 +1,14 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-video.js';
+import type { LyraVideo } from '../../lr-video.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+
+const POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function control<T extends HTMLElement>(el: LyraVideo, name: string): T {
+  return el.shadowRoot!.querySelector<T>(`[data-control="${name}"]`)!;
+}
 
 it('keeps the unavailable progress owner and its rendered track at rest under a native pointer', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-video']>(html`<lr-video data-lr-theme-scope style="inline-size: 400px; --lr-transition-fast: 0s;"></lr-video>`);
@@ -34,4 +42,133 @@ it('keeps the unavailable progress owner and its rendered track at rest under a 
     );
     expect(read()).to.not.deep.equal(enabledRest);
   } finally { await resetMouse(); }
+});
+
+describe('lr-video failure, mute, select and timeline state', () => {
+  it('replaces the poster with a legible load-failure notice and hands poster focus to the play toggle', async () => {
+    const themed = await fixture<HTMLElement>(html`<div class="lr-light">
+      <lr-video .poster=${POSTER} style="inline-size: 640px"></lr-video>
+      <lr-video .poster=${POSTER} style="inline-size: 300px"></lr-video>
+    </div>`);
+    const [wide, narrow] = [...themed.querySelectorAll<LyraVideo>('lr-video')] as [LyraVideo, LyraVideo];
+    const poster = wide.shadowRoot!.querySelector<HTMLButtonElement>('[part="poster-play-button"]')!;
+    await focusByKeyboard(poster);
+    for (const el of [wide, narrow]) {
+      el.getVideoElement()!.dispatchEvent(new Event('error'));
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('[part="poster-overlay"]').length, 'a failed load drops the poster').to.equal(0);
+    }
+    expect(wide.shadowRoot!.activeElement?.getAttribute('data-control')).to.equal('play');
+    const error = wide.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    const controls = wide.shadowRoot!.querySelector<HTMLElement>('[part="controls"]')!;
+    expect(getComputedStyle(error).color, 'the notice uses the strong-overlay foreground').to.equal(getComputedStyle(controls).color);
+    // Below the medium allocation the controls sit under the media row; the notice stays above them.
+    const narrowError = narrow.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!.getBoundingClientRect();
+    const narrowControls = narrow.shadowRoot!.querySelector<HTMLElement>('[part="controls-overlay"]')!.getBoundingClientRect();
+    expect(narrowError.bottom).to.be.at.most(narrowControls.top + 1);
+  });
+
+  it('keeps the poster as the retry action after a refused play', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video .poster=${POSTER}></lr-video>`);
+    Object.defineProperty(el.getVideoElement()!, 'play', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('Playback denied', 'NotAllowedError')),
+    });
+    const reported = oneEvent(el, 'lr-render-error');
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="poster-play-button"]')!.click();
+    await reported;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="poster-overlay"]').length).to.equal(1);
+  });
+
+  it('re-renders the mute control for native mute changes and lets a genuine unmute end the autoplay-muted hold', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video autoplay-muted></lr-video>`);
+    const mute = control<HTMLButtonElement>(el, 'mute');
+    expect(mute.getAttribute('aria-label')).to.equal('Unmute');
+    let changes = 0;
+    el.addEventListener('volumechange', () => { changes += 1; });
+    mute.click();
+    await waitUntil(() => changes > 0 && !el.getVideoElement()!.muted, 'the toggle unmutes the media');
+    await el.updateComplete;
+    expect(mute.getAttribute('aria-label'), 'the control follows the unmuted media').to.equal('Mute');
+
+    const muted = document.createElement('lr-video') as LyraVideo;
+    muted.muted = true;
+    let mutedChanges = 0;
+    muted.addEventListener('volumechange', () => { mutedChanges += 1; });
+    el.after(muted);
+    try {
+      await waitUntil(() => muted.getVideoElement()?.muted === true, 'the authored mute reaches the media');
+      muted.autoplayMuted = true;
+      await muted.updateComplete;
+      const before = mutedChanges;
+      muted.getVideoElement()!.muted = false;
+      await waitUntil(() => mutedChanges > before, 'the native unmute is relayed');
+      await muted.updateComplete;
+      expect(muted.muted, 'a genuine native unmute reaches the authored property').to.equal(false);
+    } finally {
+      muted.remove();
+    }
+  });
+
+  it('relays the first native timeupdate of a new source after an unanswered seek', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
+    let relayed = 0;
+    el.addEventListener('timeupdate', () => { relayed += 1; });
+    el.seek(3);
+    el.load();
+    el.getVideoElement()!.dispatchEvent(new Event('timeupdate'));
+    expect(relayed).to.equal(2);
+  });
+
+  it('stays silent for a rejected source reported after the player was removed', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video src="javascript:void(0)"></lr-video>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'the rejection is reported');
+    let errors = 0;
+    el.addEventListener('error', () => { errors += 1; });
+    el.load();
+    el.remove();
+    await aTimeout(0);
+    expect(errors).to.equal(0);
+  });
+
+  it('keeps the rate and caption selects on the live state after a user choice', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video controls="full"></lr-video>`);
+    const rate = control<HTMLSelectElement>(el, 'rate');
+    rate.value = '1.5';
+    rate.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    el.setPlaybackRate(1);
+    await el.updateComplete;
+    el.setPlaybackRate(1.5);
+    await el.updateComplete;
+    expect(rate.value).to.equal('1.5');
+
+    const media = el.getVideoElement()!;
+    for (const language of ['fr', 'es', '']) media.addTextTrack('captions', '', language).mode = 'disabled';
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.updateComplete;
+    const captions = control<HTMLSelectElement>(el, 'captions');
+    captions.value = '0';
+    captions.dispatchEvent(new Event('change'));
+    el.applyMediaPreferences({ textTrack: null });
+    await el.updateComplete;
+    expect(captions.value, 'turning captions off programmatically selects Off').to.equal('-1');
+
+    el.strings = { videoCaptions: 'Subtitles' };
+    await el.updateComplete;
+    expect(captions.options[3]?.textContent?.trim(), 'caption names follow later caller strings').to.equal('Subtitles');
+  });
+
+  it('does not re-render for pointer movement over a timeline without thumbnails', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
+    const media = el.getVideoElement()!;
+    Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.updateComplete;
+    const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+    const track = timeline.getBoundingClientRect();
+    timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: track.left + track.width / 4, bubbles: true }));
+    expect(el.isUpdatePending).to.equal(false);
+  });
 });

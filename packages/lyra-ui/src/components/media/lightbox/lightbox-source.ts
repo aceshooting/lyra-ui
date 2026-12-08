@@ -90,6 +90,11 @@ export class LightboxSourceController implements ReactiveController {
     this.strip.bind(undefined);
   }
 
+  /** Drops the strip window and aborts its reads once no strip is shown. */
+  releaseThumbnails(): void {
+    this.unbindStrip();
+  }
+
   /** Requests the strip descriptors for `[start, end)`; binds the strip window on first use so a
    *  lightbox without thumbnails never reads more than the current image's descriptors. */
   requestThumbnails(start: number, end: number): void {
@@ -187,7 +192,7 @@ export class LightboxSourceController implements ReactiveController {
     if (this.count === 0) { this.refresh(); return; }
     this.requestedIndex = -1; this.select(index); this.repaint();
   }
-  adopted(): void { this.requests.adopted(); this.window.adopted(); this.refresh(); }
+  adopted(): void { this.requests.adopted(); this.window.adopted(); this.strip.adopted(); this.refresh(); }
   hostConnected(): void { this.dirty = true; this.repaint(); }
   hostDisconnected(): void { this.dirty = true; this.clearImage(); }
 }

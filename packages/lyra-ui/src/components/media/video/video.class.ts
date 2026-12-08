@@ -1,6 +1,6 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedIntersectionObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
 import { panoramaStyles } from '../../../internal/media-panorama.styles.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -12,7 +12,7 @@ import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
@@ -79,7 +79,8 @@ export interface LyraVideoEventMap {
 
 interface CaptionTrack {
   track: TextTrack;
-  label: string;
+  /** The track's own nonblank label; the localized fallback is derived at render time. */
+  label: string | undefined;
   language: string;
 }
 
@@ -240,7 +241,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, panoramaStyles, styles, srOnly];
+  static override styles = [LyraElement.styles, panoramaStyles, styles];
 
   /** `playing` is reflected output, not input. */
   protected static readonly knownUnobservedAttributes: readonly string[] = ['playing'];
@@ -359,6 +360,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** The current source failed: rejected before load (unsafe or no allowlisted source), a native
    *  error, or an internal play control's rejected request. */
   @state() private sourceFailed = false;
+  /** The media itself failed (a rejected source or a native error), as opposed to a refused play
+   *  request. The poster then stops covering the notice, since its play action cannot recover. */
+  @state() private loadFailed = false;
   private readonly failureAnnouncements = new AnnouncementSinkController(this);
   @state() private captionText = '';
   @state() private captionTracks: CaptionTrack[] = [];
@@ -380,11 +384,28 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const video = this.videoEl;
     this.panorama.update(this.panoramaEnabled, this.panoramaVideoReady && video && (video.readyState >= 2 || this.panorama.ready || this.panorama.notice?.reason === 'context-lost') ? video : null,
       this.panoramaRevision, this.hotspots, this.panoramaCamera, this.renderRoot.querySelector<HTMLElement>('[part="panorama-engine"]'));
-    if (changed.has('posterVisible') && !this.posterVisible && this.posterHadFocus) {
+    if ((changed.has('posterVisible') || changed.has('loadFailed')) && !this.posterShown && this.posterHadFocus) {
       this.posterHadFocus = false;
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[data-control="play"]'));
     }
+    this.syncSelectValues();
     this.positionThumbnail();
+  }
+
+  /** Whether the poster overlay, and with it the poster play action, is rendered. */
+  private get posterShown(): boolean {
+    return Boolean(this.posterVisible && !this.loadFailed && safeNativeMediaSource(this.poster));
+  }
+
+  /** A user-chosen option is dirty, so later `selected` attribute changes no longer move the native
+   *  selection; write each select's value directly once its options have rendered. */
+  private syncSelectValues(): void {
+    const rate = this.renderRoot.querySelector<HTMLSelectElement>('[data-control="rate"]');
+    const rateValue = String(this.playbackRate);
+    if (rate && rate.value !== rateValue) rate.value = rateValue;
+    const captions = this.renderRoot.querySelector<HTMLSelectElement>('[data-control="captions"]');
+    const captionValue = String(this.captionTracks.findIndex(({ track }) => track.mode !== 'disabled'));
+    if (captions && captions.value !== captionValue) captions.value = captionValue;
   }
 
   /** Keeps the scrub preview inside the player: the timeline sits inset from the player edge,
@@ -440,16 +461,17 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     relayEvents: NATIVE_MEDIA_RELAY_EVENTS.filter((type) => type !== 'timeupdate'),
     onEvent: (event) => this.onNativeMediaEvent(event),
   });
-  /** One-shot guards against this component's own imperative native mutation echoing back through
-   *  `onNativeMediaEvent()` as if it were an externally-caused change. Each flag is armed
-   *  immediately before the imperative native write that will trigger the corresponding queued
-   *  native event, and consumed (cleared) by the first arrival of that event afterward -- shared
-   *  shape for both the seek() timeupdate dedup and the autoplay-muted volumechange suppression
-   *  below, rather than two independently-invented flags. */
-  private readonly pendingNativeEcho = { timeupdate: false, muted: false };
+  /** One-shot guard against seek()'s own native 'timeupdate' echoing back through
+   *  `onNativeMediaEvent()` as if it were an externally-caused change. Armed immediately before the
+   *  seek and consumed by the first arrival of that event (or cleared by 'seeked' or a new source). */
+  private readonly pendingNativeEcho = { timeupdate: false };
+  /** Whether autoplay-muted alone holds the media muted. A state rather than a one-shot echo guard:
+   *  `load()` discards a queued 'volumechange', so a counted echo could stay armed and swallow the
+   *  next genuine change. The first observed unmute, or a mute toggle, ends the hold. */
+  private autoplayMuteHeld = false;
   private thumbnailGeneration = 0;
   private thumbnailAbort?: AbortController;
-  private intersectionObserver?: IntersectionObserver;
+  private readonly visibilityObserver = new OwnedIntersectionObserver(this, (entries) => this.onVisibilityEntries(entries));
   private visibilityPaused = false;
   private captionListeners: Array<{ track: TextTrack; listener: EventListener }> = [];
   private lastSourceSignature?: string;
@@ -543,8 +565,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.thumbnailGeneration += 1;
     this.thumbnailAbort?.abort();
     this.thumbnailAbort = undefined;
-    this.intersectionObserver?.disconnect();
-    this.intersectionObserver = undefined;
+    this.visibilityObserver.clear();
+    this.pendingNativeEcho.timeupdate = false;
     this.unbindCaptionTracks();
     if (this.captionTracks.length) this.captionTracks = [];
     if (this.captionText) this.captionText = '';
@@ -583,8 +605,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     }
 
     if (changed.has('isPlaying')) this.toggleAttribute('playing', this.isPlaying);
-    if (changed.has('posterVisible') && !this.posterVisible) {
-      this.posterHadFocus = this.renderRoot.querySelector('[part="poster-play-button"]') === shadowFocusTarget(this);
+    if ((changed.has('posterVisible') || changed.has('loadFailed')) && !this.posterShown) {
+      const poster = this.renderRoot.querySelector('[part="poster-play-button"]');
+      this.posterHadFocus = poster !== null && poster === shadowFocusTarget(this);
     }
     if (changed.has('muted')) this.mediaController.muted = this.muted;
     if (changed.has('autoplayMuted') && this.autoplayMuted) this.forceAutoplayMuted();
@@ -638,9 +661,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Forces the native element muted while `autoplayMuted` is the sole reason (the authored
    *  `muted` property stays whatever it already was) -- without letting the native
    *  'volumechange' this triggers overwrite that authored property. See
-   *  `onNativeMediaEvent()`'s 'volumechange' case, guarded by `pendingNativeEcho.muted`. */
+   *  `onNativeMediaEvent()`'s 'volumechange' case, guarded by `autoplayMuteHeld`. */
   private forceAutoplayMuted(): void {
-    this.pendingNativeEcho.muted = true;
+    this.autoplayMuteHeld = true;
     this.mediaController.muted = true;
   }
 
@@ -668,6 +691,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.lastMediaSignature = this.sourceSignature(['source']);
     this.onPanoramaMediaReset();
     this.visibilityPaused = false;
+    // A seek echo guard belongs to the source it was armed for.
+    this.pendingNativeEcho.timeupdate = false;
     this.unbindCaptionTracks();
     if (this.captionTracks.length) this.captionTracks = [];
     if (this.captionText) this.captionText = '';
@@ -680,6 +705,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     queueMicrotask(() => {
       if (this.lastSourceSignature !== signature) return;
       this.sourceFailed = false;
+      this.loadFailed = false;
       if (rejected) this.reportSourceFailure(true);
     });
     // `setSources()` intentionally starts a fresh generation; restore an authored pre-mount seek
@@ -757,6 +783,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.visibilityPaused = false;
     this.onPanoramaMediaReset();
     this.mediaController.unload();
+    this.pendingNativeEcho.timeupdate = false;
     this.currentTime = 0;
     this.lastSourceSignature = undefined;
     this.lastMediaSignature = undefined;
@@ -777,6 +804,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.volume = state.volume;
     this.muted = state.muted;
     this.playbackRate = state.playbackRate;
+    // Track modes are not reactive: refresh the overlay text and the caption selector.
+    this.syncActiveCaption();
+    this.requestUpdate();
   }
 
   /** Seeks to a finite time, clamped to the known duration. */
@@ -846,6 +876,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Toggles the live native muted state. */
   toggleMute(): void {
     const next = !this.mediaController.muted;
+    // An explicit toggle ends the autoplay-muted hold.
+    this.autoplayMuteHeld = false;
     this.muted = next;
     this.mediaController.muted = next;
   }
@@ -881,8 +913,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Shows and announces a failed source; a pre-load rejection also emits the host `error` event
    *  a native failure would have relayed. */
   private reportSourceFailure(rejected: boolean): void {
+    this.loadFailed = true;
     if (this.sourceFailed) return;
     this.sourceFailed = true;
+    // A player removed before its rejected source was reported keeps the notice but stays silent.
+    if (!this.isConnected) return;
     this.failureAnnouncements.announceAssertive(this.localize('avPlayerFailedToLoad'));
     if (rejected) this.dispatchEvent(new (this.ownerDocument.defaultView?.Event ?? Event)('error'));
   }
@@ -902,6 +937,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         this.isPlaying = true;
         this.posterVisible = false;
         this.sourceFailed = false;
+        this.loadFailed = false;
         break;
       case 'pause':
       case 'ended':
@@ -931,11 +967,16 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         break;
       case 'volumechange':
         this.volume = this.mediaController.volume;
-        // Consume a pending forceAutoplayMuted() echo instead of overwriting the authored `muted`
-        // property with it -- see forceAutoplayMuted()/the `autoplayMuted` JSDoc above. A
-        // 'volumechange' arriving with nothing pending is a genuine, externally-driven mute change.
-        if (this.pendingNativeEcho.muted) this.pendingNativeEcho.muted = false;
-        else this.muted = this.mediaController.muted;
+        // While autoplay-muted alone holds the media muted, a muted report (its own echo or a
+        // volume-only change) leaves the authored `muted` property alone -- see
+        // forceAutoplayMuted(). Any unmute is a genuine change and ends the hold.
+        if (!(this.autoplayMuteHeld && this.mediaController.muted)) {
+          this.autoplayMuteHeld = false;
+          this.muted = this.mediaController.muted;
+        }
+        // The mute control renders the effective native state, which can change while the authored
+        // `muted` property stays the same (autoplay-muted), so no property change re-renders it.
+        this.requestUpdate();
         break;
       case 'ratechange':
         this.playbackRate = this.mediaController.playbackRate;
@@ -1028,44 +1069,28 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   private configureVisibilityObserver(): void {
     const visibilityOwnedPause = this.visibilityPaused;
-    this.intersectionObserver?.disconnect();
-    this.intersectionObserver = undefined;
-    const ownerWindow = this.ownerDocument.defaultView;
-    const IntersectionObserverCtor = ownerWindow?.IntersectionObserver;
-    if (!this.autoplayOnVisible || !IntersectionObserverCtor) {
-      if (visibilityOwnedPause) {
-        this.visibilityPaused = false;
-        void this.mediaController.play().catch(() => undefined);
-      }
+    this.visibilityObserver.clear();
+    if (this.autoplayOnVisible) this.visibilityObserver.observe(this);
+    if (this.visibilityObserver.active) return;
+    if (visibilityOwnedPause) {
+      this.visibilityPaused = false;
+      void this.mediaController.play().catch(() => undefined);
+    }
+  }
+
+  private onVisibilityEntries(entries: readonly IntersectionObserverEntry[]): void {
+    // Only the host is observed, so the newest entry is its current state.
+    const visible = entries.at(-1)?.isIntersecting ?? true;
+    const video = this.videoEl;
+    if (!video) return;
+    if (!visible) {
+      if (!video.paused) this.pauseForVisibility();
       return;
     }
-    this.visibilityPaused = visibilityOwnedPause;
-    let observer: IntersectionObserver | undefined;
-    observer = new IntersectionObserverCtor((entries) => {
-      if (
-        !observer ||
-        !this.isConnected ||
-        this.intersectionObserver !== observer ||
-        this.ownerDocument.defaultView !== ownerWindow
-      ) {
-        return;
-      }
-      const visible = entries.at(-1)?.isIntersecting ?? true;
-      const video = this.videoEl;
-      if (!video) return;
-      if (!visible) {
-        if (!video.paused) {
-          this.pauseForVisibility();
-        }
-        return;
-      }
-      if (this.visibilityPaused) {
-        this.visibilityPaused = false;
-        void this.mediaController.play().catch(() => undefined);
-      }
-    });
-    this.intersectionObserver = observer;
-    observer.observe(this);
+    if (this.visibilityPaused) {
+      this.visibilityPaused = false;
+      void this.mediaController.play().catch(() => undefined);
+    }
   }
 
   private unbindCaptionTracks(): void {
@@ -1095,7 +1120,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     }
     this.captionTracks = selectable.map((track) => ({
       track,
-      label: normalizeLabel(track.label) ?? this.captionLanguageName(track.language) ?? this.localize('videoCaptions'),
+      label: normalizeLabel(track.label),
       language: track.language,
     }));
     for (const track of selectable) {
@@ -1164,6 +1189,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private onTimelinePointerMove = (event: PointerEvent): void => {
+    // Without thumbnails nothing follows the pointer: skip the layout read and the render.
+    if (this.thumbnailCues.length === 0) {
+      if (this.activeThumbnail) this.activeThumbnail = undefined;
+      return;
+    }
     const timeline = event.currentTarget as HTMLElement;
     const rect = timeline.getBoundingClientRect();
     if (rect.width <= 0 || this.duration <= 0) {
@@ -1173,7 +1203,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const ratio = finiteRange((event.clientX - rect.left) / rect.width, 0, 0, 1);
     const time = ratio * this.duration;
     this.activeThumbnail = this.thumbnailCues.find((cue) => time >= cue.start && time < cue.end);
-    this.thumbnailPosition = ratio * 100;
+    if (this.activeThumbnail) this.thumbnailPosition = ratio * 100;
   };
 
   private onTimelinePointerLeave = (): void => {
@@ -1339,7 +1369,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
                       value=${String(index)}
                       lang=${language || nothing}
                       ?selected=${track.mode !== 'disabled'}
-                    >${label}</option>
+                    >${label ?? this.captionLanguageName(language) ?? this.localize('videoCaptions')}</option>
                   `)}
                 </select>
                 <lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true">
@@ -1406,7 +1436,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       : normalizeLabel(explicitHostLabel) === undefined
         ? normalizeLabel(this.title) ?? this.localize('videoPlayerLabel')
         : this.localize('videoPlayerLabel');
-    const posterActive = Boolean(safePoster && this.posterVisible);
+    const posterActive = Boolean(safePoster && this.posterVisible && !this.loadFailed);
     return html`
       ${this.panorama.renderNotice()}
       <div class="sizing-stage" style=${styleMap({ '--_lr-video-source-ratio': this.intrinsicRatio?.toString() })}>

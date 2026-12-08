@@ -505,6 +505,32 @@ describe('map construction scheduling', () => {
         scheduler.disconnect();
       } finally { host.remove(); }
     });
+
+    it('admits construction when the owner IntersectionObserver cannot be created or observe', () => {
+      const original = window.IntersectionObserver;
+      for (const failure of ['construct', 'observe'] as const) {
+        class Refusing extends original {
+          constructor(callback: IntersectionObserverCallback) {
+            if (failure === 'construct') throw new Error('observer refused');
+            super(callback);
+          }
+          override observe(): void { throw new Error('observe refused'); }
+        }
+        window.IntersectionObserver = Refusing;
+        const host = document.createElement('div');
+        document.body.append(host);
+        let constructions = 0;
+        const scheduler = createMapConstructionScheduler(host, () => { constructions += 1; });
+        try {
+          expect(() => { scheduler.connect('visible'); scheduler.setReady(true); }, failure).to.not.throw();
+          expect(constructions, failure).to.equal(1);
+        } finally {
+          scheduler.disconnect();
+          host.remove();
+          window.IntersectionObserver = original;
+        }
+      }
+    });
   });
 
 });

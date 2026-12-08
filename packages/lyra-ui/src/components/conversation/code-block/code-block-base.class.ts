@@ -249,6 +249,16 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   }
 
   private readonly headerActionSlots = new SlotPresenceController(this, { observeLightDom: true });
+  private headerActionsPinned?: boolean;
+  /** Whether the header-actions row renders: whether the `header-actions` slot holds content,
+   *  unless a subclass assigned a value. */
+  protected get hasHeaderActions(): boolean {
+    return this.headerActionsPinned ?? this.headerActionSlots.has('header-actions');
+  }
+  protected set hasHeaderActions(value: boolean) {
+    this.headerActionsPinned = value;
+    this.requestUpdate();
+  }
   protected focusedLine = 1;
   @state() protected highlightedHtml: string | null = null;
   @state() protected shikiReady = false;
@@ -558,7 +568,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       language: this.language,
       copyable: !this.withoutCopyButton,
       copyAppearance: this.copyAppearance,
-      hasHeaderActions: this.headerActionSlots.has('header-actions'),
+      hasHeaderActions: this.hasHeaderActions,
       collapsible: this.collapsible,
       collapsed: this.collapsed,
       justCopied: this.justCopied,

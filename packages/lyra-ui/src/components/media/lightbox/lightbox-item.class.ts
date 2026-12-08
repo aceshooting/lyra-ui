@@ -4,7 +4,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { slotContentKind } from '../../../internal/slot-content.js';
+import { slotConsumerNodes, slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
+import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { playIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref, safeMediaSrc } from '../../../internal/safe-url.js';
@@ -22,6 +23,12 @@ import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.gene
 export type LyraLightboxItemType = 'image' | 'video';
 
 const ITEM_TYPES = ['image', 'video'] as const;
+const itemType = literalSetConverter(ITEM_TYPES, 'image');
+
+/** A direct `<template>` child holds custom slide content and shows nothing on the page. */
+function isTemplate(node: Node): boolean {
+  return node.nodeType === 1 && (node as Element).localName === 'template';
+}
 
 /** Whole-number pixel dimension from an attribute or property, or `undefined` when blank/invalid. */
 function dimension(value: unknown): number | undefined {
@@ -65,11 +72,11 @@ function dimension(value: unknown): number | undefined {
  *   page; the lightbox reads its text content.
  * @slot play-icon - Optional play icon shown over a video item's thumbnail.
  * @csspart trigger - The link (or button-like anchor) that wraps the thumbnail and opens the lightbox.
- * @csspart thumbnail-image - The image rendered from `thumbnail` when nothing is slotted.
+ * @csspart thumbnail-image - The image rendered from `thumbnail` when nothing visible is slotted.
  * @csspart play-button - The play button shown over a video's thumbnail.
  * @cssstate active - Present while this is the current item of an open lightbox.
- * @cssstate empty - Present when nothing is slotted and no `thumbnail` is set; such an item is not
- *   displayed on the page.
+ * @cssstate empty - Present when nothing visible is slotted (a `<template>` or whitespace does not
+ *   count) and no usable `thumbnail` is set; such an item is not displayed on the page.
  * @cssstate morphing - Present while the lightbox runs its open or close motion for this item.
  * @csspart play-glyph - The default play glyph inside the `play-icon` slot.
  * @status stable
@@ -90,7 +97,7 @@ export class LyraLightboxItem extends LyraElement {
   private readonly itemInternals = attachInternalsSafely(this);
 
   /** The kind of media shown in the lightbox. A `video` item shows a play button over its thumbnail. */
-  @property({ reflect: true, converter: literalSetConverter(ITEM_TYPES, 'image') })
+  @property({ reflect: true, converter: itemType })
   type: LyraLightboxItemType = 'image';
 
   /** URL of the full-size image or video. The trigger links to it, including in server-rendered HTML without client JavaScript. */
@@ -119,9 +126,16 @@ export class LyraLightboxItem extends LyraElement {
   @property({ converter: { fromAttribute: (value: string | null) => dimension(value) } })
   height?: number;
 
-  /** @internal The slotted thumbnail image, if any. */
+  /** @internal The slotted thumbnail image, if any. Only the default slot holds the thumbnail, so an
+   *  image inside the caption or play icon never stands in for it. */
   get thumbnailElement(): HTMLImageElement | null {
-    return this.querySelector(':scope > img, :scope img');
+    for (const node of slotConsumerNodes(this)) {
+      if (node.nodeType !== 1) continue;
+      const element = node as Element;
+      const image = element.localName === 'img' ? element : element.querySelector('img');
+      if (image) return image as HTMLImageElement;
+    }
+    return null;
   }
 
   /** @internal The direct `<template>` child holding custom slide content, if any. */
@@ -140,11 +154,14 @@ export class LyraLightboxItem extends LyraElement {
     return this.alt || this.thumbnailElement?.alt || '';
   }
 
-  /** @internal Caption text for the lightbox: the `caption` property, else the `caption` slot's text. */
+  /** @internal Caption text for the lightbox: the `caption` property, else the text of every node
+   *  in the `caption` slot, including nodes a forwarding slot passes on. */
   get captionText(): string {
     if (this.caption) return this.caption;
-    const slotted = Array.from(this.children).find((child) => child.getAttribute('slot') === 'caption');
-    return slotted?.textContent?.trim() ?? '';
+    return slotConsumerNodes(this, 'caption')
+      .map((node) => node.textContent?.trim() ?? '')
+      .filter(Boolean)
+      .join(' ');
   }
 
   /** @internal The validated full-size URL the lightbox loads, chosen from `srcset` when needed. */
@@ -164,19 +181,58 @@ export class LyraLightboxItem extends LyraElement {
     this.triggerEl?.focus(options);
   }
 
+  /** A click dispatched at the host itself (`item.click()`) activates the trigger instead, as a
+   *  click on it would: the parent lightbox opens at this item and a standalone item follows its
+   *  link. Listeners see only that one forwarded click. */
+  private onHostClick = (event: MouseEvent): void => {
+    const trigger = this.triggerEl;
+    if (!trigger || event.composedPath()[0] !== this) return;
+    event.stopImmediatePropagation();
+    trigger.click();
+  };
+
+  /** Default-slot content that shows on the page; the custom-slide `<template>` and whitespace do not. */
+  private pageContent(): SlotContentKind {
+    return slotContentKindOf(slotConsumerNodes(this).filter((node) => !isTemplate(node)));
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // A JavaScript write bypasses the attribute converter; reflect only a known type.
+    if (changed.has('type')) this.type = itemType.normalize(this.type);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.syncContentState();
     this.notifyLightbox();
+  }
+
+  /** The `thumbnail` image shows only while the default slot has nothing visible, and an item with
+   *  neither is empty. Kept outside the template so a server-rendered image hydrates unchanged. */
+  private syncContentState(): void {
+    const content = this.pageContent();
+    const empty = content === 0 && !safeMediaSrc(this.thumbnail);
+    this.toggleAttribute('data-empty', empty);
+    setCustomState(this.itemInternals, 'empty', empty);
+    const image = this.renderRoot.querySelector<HTMLImageElement>('[part="thumbnail-image"]');
+    if (image) image.hidden = content !== 0;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener('click', this.onHostClick);
     this.notifyLightbox();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.notifyLightbox();
+    this.removeEventListener('click', this.onHostClick);
+    // The parent lightbox owns these while the item is its current one; a removed item is not.
+    // Its item observer notices the removal, and a reconnected current item is marked again.
+    this.removeAttribute('data-active');
+    setCustomState(this.itemInternals, 'active', false);
+    setCustomState(this.itemInternals, 'morphing', false);
   }
 
   private notifyLightbox(): void {
@@ -185,25 +241,21 @@ export class LyraLightboxItem extends LyraElement {
   }
 
   private onSlotChange = (): void => {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])');
-    const assigned = slot?.assignedNodes({ flatten: true }) ?? [];
-    // A <template> holds custom slide content; it renders nothing on the page.
-    const hasContent = assigned.some((node) =>
-      node.nodeType === Node.ELEMENT_NODE
-        ? (node as Element).localName !== 'template'
-        : Boolean(node.textContent?.trim()),
-    );
-    this.toggleAttribute('data-empty', !hasContent && !this.thumbnail);
-    setCustomState(this.itemInternals, 'empty', !hasContent && !this.thumbnail);
     this.requestUpdate();
   };
 
-  /** Without a usable URL the trigger is not a real link, so it takes a button's keyboard behavior. */
+  private onCaptionChange = (): void => {
+    this.notifyLightbox();
+  };
+
+  /** Without a usable URL the trigger is not a real link, so it takes a button's keyboard behavior:
+   *  its own plain Enter or Space activates it once, never a chord, a held key or a key pressed in
+   *  slotted content. */
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (!safeLinkHref(this.src) && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      this.triggerEl?.click();
-    }
+    if (safeLinkHref(this.src) || (event.key !== 'Enter' && event.key !== ' ')) return;
+    if (event.target !== event.currentTarget || shouldIgnoreActivationKey(event)) return;
+    event.preventDefault();
+    this.triggerEl?.click();
   };
 
   protected override render(): TemplateResult {
@@ -212,7 +264,7 @@ export class LyraLightboxItem extends LyraElement {
     const height = dimension(this.height);
     const thumbnail = safeMediaSrc(this.thumbnail);
     const thumbnailImage = this.thumbnailElement;
-    const content = slotContentKind(this);
+    const content = this.pageContent();
     const nativeName = content === 1 || normalizeLabel(thumbnailImage?.alt)
       || (thumbnail && normalizeLabel(this.alt) && content === 0);
     const name = normalizeLabel(hostAriaLabel(this))
@@ -227,7 +279,8 @@ export class LyraLightboxItem extends LyraElement {
         aria-label=${ifDefined(name)}
         @keydown=${this.onKeyDown}
       >
-        <slot @slotchange=${this.onSlotChange}>${thumbnail
+        <slot @slotchange=${this.onSlotChange}></slot>
+        ${thumbnail
           ? html`<img
               part="thumbnail-image"
               src=${thumbnail}
@@ -236,8 +289,8 @@ export class LyraLightboxItem extends LyraElement {
               height=${ifDefined(height)}
               loading="lazy"
             />`
-          : nothing}</slot>
-        <slot name="caption"></slot>
+          : nothing}
+        <slot name="caption" @slotchange=${this.onCaptionChange}></slot>
         <span part="play-button" ?hidden=${this.type !== 'video'} aria-hidden="true">
           <slot name="play-icon"><span part="play-glyph">${playIcon()}</span></slot>
         </span>

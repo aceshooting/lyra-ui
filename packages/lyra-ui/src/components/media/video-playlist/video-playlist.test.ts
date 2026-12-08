@@ -11,6 +11,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 function childVideos(el: LyraVideoPlaylist): LyraVideo[] {
   return [...el.children].filter((child): child is LyraVideo => child.localName === 'lr-video');
@@ -1787,4 +1788,78 @@ it('keeps the current item distinguishable under forced colors', async () => {
   } finally {
     await setForcedColors('none');
   }
+});
+
+describe('lr-video-playlist row cursor, activation and row paint', () => {
+  const POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const frames = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+  it('treats a Tab-focused row as the cursor for host focus methods and inert rehoming', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist>
+        <lr-video title="One"></lr-video><lr-video title="Two"></lr-video><lr-video title="Three"></lr-video>
+      </lr-video-playlist>
+    `);
+    await settle(el);
+    await focusByKeyboard(items(el)[2]!);
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null, 'blur() releases the focused row').to.equal(true);
+    el.focus();
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-index'), 'focus() returns to the cursor row').to.equal('2');
+
+    await focusByKeyboard(items(el)[1]!);
+    childVideos(el)[1]!.inert = true;
+    await settle(el);
+    await settle(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-index'), 'focus stays on an enabled row').to.equal('0');
+  });
+
+  it('activates once for a held Enter or Space key', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist><lr-video title="One"></lr-video><lr-video title="Two"></lr-video></lr-video-playlist>
+    `);
+    await settle(el);
+    let changes = 0;
+    el.addEventListener('lr-video-change', () => { changes += 1; });
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, composed: true, cancelable: true });
+      items(el)[1]!.dispatchEvent(event);
+      expect(event.defaultPrevented, `${key} repeat is still consumed`).to.equal(true);
+    }
+    expect(changes).to.equal(0);
+  });
+
+  it('binds the duration flush, keeps a disabled current row painted under the pointer, and inks current-row text in forced colors', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap">
+      <lr-video-playlist data-lr-theme-scope style="--lr-transition-fast: 0s"
+        .items=${[{ title: 'One', poster: POSTER, duration: 65 }, { title: 'Two', poster: POSTER }]}></lr-video-playlist>
+    </div>`);
+    const el = wrapper.querySelector<LyraVideoPlaylist>('lr-video-playlist')!;
+    await waitUntil(() => items(el).length === 2, 'both seeded rows render');
+    const current = items(el)[0]!;
+    expect(current.disabled).to.equal(true);
+    expect(renderedTemplateWhitespace(current)).to.deep.equal([]);
+    const resting = getComputedStyle(current).backgroundColor;
+    try {
+      await hoverUntilMatched(current, 'the disabled current row never took the pointer hover state');
+      await frames();
+      expect(getComputedStyle(current).backgroundColor).to.equal(resting);
+    } finally {
+      await resetMouse();
+    }
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const ink = getComputedStyle(current).color;
+      for (const part of ['playlist-title', 'playlist-duration']) {
+        expect(getComputedStyle(current.querySelector(`[part="${part}"]`)!).color, part).to.equal(ink);
+      }
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

@@ -122,9 +122,6 @@ export const styles = css`
   [part="play-button"]:focus-visible {
     ${focusRingShorthand}
   }
-  [part="play-button"] svg {
-    display: block;
-  }
 
   .icon {
     z-index: var(--lr-layer-content);
@@ -143,5 +140,23 @@ export const styles = css`
      [hidden] rule, so the override is pinned here. */
   .icon[hidden] {
     display: none;
+  }
+
+  /* Forced colors flatten the scrim and both pointer fills to the page background: the control keeps
+     a system edge over the image, and hover/press paint the system highlight. The glyph is a sibling
+     layer above the button, so it follows the button's state through the sibling combinator. */
+  @media (forced-colors: active) {
+    [part="control-box"] {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :where([part="play-button"]):hover:where(:not(:disabled)),
+    :where([part="play-button"]):active:where(:not(:disabled)) {
+      background: Highlight;
+    }
+    :where([part="play-button"]):hover:where(:not(:disabled)) ~ .icon,
+    :where([part="play-button"]):active:where(:not(:disabled)) ~ .icon {
+      color: HighlightText;
+    }
   }
 `;

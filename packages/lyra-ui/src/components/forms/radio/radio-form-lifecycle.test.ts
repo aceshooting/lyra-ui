@@ -1318,12 +1318,8 @@ describe("lr-radio-group branch-coverage edge cases", () => {
     expect(radio.value).to.equal("on");
     expect(radio.hasAttribute("value")).to.equal(false);
     await radio.updateComplete;
-    expect(radio.hasAttribute("value"), "no queued reflection re-adds the default").to.equal(false);
-
-    radio.setAttribute("value", "on");
-    expect(radio.value).to.equal("on");
-    radio.value = null;
-    expect(radio.hasAttribute("value"), "null clears an explicit on").to.equal(false);
+    // Radio options retain their reflected default, unlike standalone check controls.
+    expect(radio.getAttribute("value")).to.equal("on");
   });
 
   it("does not move focus when a fieldset disables the radio group in the same task", async () => {

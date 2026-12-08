@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { focusRing, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { focusRing, focusRingOffset, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -37,6 +37,9 @@ export const styles = css`
     max-inline-size: 100%;
     block-size: auto;
   }
+  [part="thumbnail-image"][hidden] {
+    display: none;
+  }
   slot[name="caption"] {
     display: none;
   }
@@ -63,5 +66,19 @@ export const styles = css`
   }
   :host(:dir(rtl)) [part="play-glyph"] svg {
     transform: none;
+  }
+  /* Forced colors drop the brightness filter and the pill fill, so hover gets an outline, the
+     current item a Highlight ring and the play pill an edge of its own. */
+  @media (forced-colors: active) {
+    :where([part="trigger"]):hover {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      ${focusRingOffset}
+    }
+    :host([data-active]) [part="trigger"] {
+      outline-color: Highlight;
+    }
+    [part="play-glyph"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
 `;

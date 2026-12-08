@@ -106,7 +106,8 @@ function normalizeQrModules(result: unknown): QrModules {
   });
 }
 
-function normalizeErrorCorrection(value: string): LyraQrCodeErrorCorrection {
+function normalizeErrorCorrection(value: unknown): LyraQrCodeErrorCorrection {
+  if (typeof value !== 'string') return DEFAULT_ERROR_CORRECTION;
   const upper = value.toUpperCase();
   return (ERROR_CORRECTION_LEVELS.has(upper) ? upper : DEFAULT_ERROR_CORRECTION) as LyraQrCodeErrorCorrection;
 }
@@ -329,7 +330,7 @@ export class LyraQrCode extends LyraElement {
       this.hasUpdated &&
       this.value &&
       (this.loadState.kind === 'loading' ||
-        (this.image && this.loadState.kind === 'ready' && !this.loadState.image))
+        (safeMediaSrc(this.image) && this.loadState.kind === 'ready' && !this.loadState.image))
     ) this.generate();
   }
 
@@ -362,7 +363,10 @@ export class LyraQrCode extends LyraElement {
     this.loadState = next;
     this.setAttribute('aria-busy', next.kind === 'loading' ? 'true' : 'false');
     this.syncSemanticOwner();
+    // A load that settles (or a value cleared) before the next render must not announce a
+    // loading state that is already over.
     if (announcesLoading) this.pendingLoadingAnnouncement = true;
+    else if (next.kind !== 'loading') this.pendingLoadingAnnouncement = false;
   }
 
   private syncSemanticOwner(): void {
@@ -530,13 +534,16 @@ export class LyraQrCode extends LyraElement {
     return resolved;
   }
 
-  private fillColor(): string {
-    const computed = this.ownerDocument.defaultView?.getComputedStyle(this);
+  /** The host's computed style, read only when an explicit `fill` or `background` is missing. */
+  private hostPaintStyle(): CSSStyleDeclaration | undefined {
+    return this.fill.trim() && this.background.trim() ? undefined : this.ownerDocument.defaultView?.getComputedStyle(this);
+  }
+
+  private fillColor(computed = this.hostPaintStyle()): string {
     return this.resolveColor(this.fill.trim() || computed?.color?.trim() || FALLBACK_FILL, FALLBACK_FILL);
   }
 
-  private backgroundColor(): string {
-    const computed = this.ownerDocument.defaultView?.getComputedStyle(this);
+  private backgroundColor(computed = this.hostPaintStyle()): string {
     return this.resolveColor(
       this.background.trim() || computed?.backgroundColor?.trim() || FALLBACK_BACKGROUND,
       FALLBACK_BACKGROUND,
@@ -561,8 +568,10 @@ export class LyraQrCode extends LyraElement {
     if (!ctx) return;
     ctx.scale(allocation.scaleX, allocation.scaleY);
 
-    const background = this.backgroundColor();
-    const fill = this.fillColor();
+    // One computed-style read serves both paints.
+    const computed = this.hostPaintStyle();
+    const background = this.backgroundColor(computed);
+    const fill = this.fillColor(computed);
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, size, size);
 
@@ -635,7 +644,7 @@ export class LyraQrCode extends LyraElement {
   }
 
   private accessibleName(): string {
-    return this.getAttribute('aria-label') ?? (normalizeLabel(this.label) ?? this.value);
+    return normalizeLabel(this.getAttribute('aria-label')) ?? normalizeLabel(this.label) ?? this.value;
   }
 
   private renderBody(): TemplateResult | typeof nothing {

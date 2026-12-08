@@ -7,6 +7,7 @@ import { applyComposedFocusRepair, captureComposedFocusRepair, focusFirstAvailab
   type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { reserveOverlayOrder } from '../../../internal/overlay-order.js';
 import { collectAutofocusElements, collectFocusableElements, composedContains, deepActiveElement, observeOverlayStack,
   type OverlayStackEntrySnapshot } from '../../../internal/overlay-stack.js';
@@ -26,6 +27,12 @@ const RANK = '--_lr-map-anchor-rank';
 const LIMIT = 16;
 /** Panel distance from its coordinate without an arrow, and the gap an arrow tip keeps from it. */
 const ANCHOR_OFFSET = 12, ANCHOR_ARROW_GAP = 6;
+type FenceInset = 'insetInlineStart' | 'insetInlineEnd' | 'insetBlockStart' | 'insetBlockEnd' | 'direction';
+/** Writes a fence declaration only when it differs, so a camera frame that keeps the same insets
+ * leaves style untouched between the geometry reads of every anchor it places. */
+function writeFence(style: CSSStyleDeclaration, property: FenceInset, value: string): void {
+  if (style[property] !== value) style[property] = value;
+}
 let raises = 0;
 /** Entries registered while focus is in another anchor go just below its entry, newest highest. */
 let insertions = 0;
@@ -183,7 +190,10 @@ export class MapAnchorController {
     if (epoch !== this.epoch || !this.isOpen() || targets.length === 0) return false;
     this.captureReturnTarget(wrapper);
     if (epoch !== this.epoch || !this.isOpen()) return false;
-    const focused = focusFirstAvailable(targets);
+    // The scroll body's own tab stop, kept only while it overflows, yields to the controls inside
+    // it and to the close button.
+    const body = wrapper.querySelector(':scope > [part~="body"]');
+    const focused = focusFirstAvailable(body ? [...targets.filter(target => target !== body), ...targets.filter(target => target === body)] : targets);
     return focused && epoch === this.epoch && this.isOpen();
   }
 
@@ -426,7 +436,7 @@ export class MapAnchorController {
   /** The anchor's container-relative pixel position while its safe own coordinates are on screen. */
   private point(): readonly [number, number] | undefined {
     const host = this.host, position = host.request();
-    if (!Array.isArray(position)) return undefined;
+    if (!isRuntimeArray(position)) return undefined;
     const lng = mapOwnValue(position, '0'), lat = mapOwnValue(position, '1');
     if (typeof lng !== 'number' || !Number.isFinite(lng) || typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90) return undefined;
     return host.element.project([lng, lat]);
@@ -451,8 +461,10 @@ export class MapAnchorController {
       ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const arrowPadding = Math.max(0, finiteNumber(host.arrowPadding?.() ?? 8, 8));
     // The arrow hangs its own resolved height past the panel, so the panel stands off by that
-    // height plus a fixed gap; the default arrow keeps the original 12 px distance.
-    const offset = arrow ? ANCHOR_ARROW_GAP + Math.max(0, finiteNumber(Number.parseFloat((arrow.ownerDocument.defaultView ?? window).getComputedStyle(arrow).height), 6)) : ANCHOR_OFFSET;
+    // height plus a fixed gap; the default arrow keeps the original 12 px distance. A document
+    // without a window resolves no style, so it keeps that default too.
+    const view = this.view();
+    const offset = arrow ? ANCHOR_ARROW_GAP + Math.max(0, finiteNumber(view ? Number.parseFloat(view.getComputedStyle(arrow).height) : Number.NaN, 6)) : ANCHOR_OFFSET;
     const epoch = this.epoch, map = host.map(), coordinates = host.request();
     const document = element.ownerDocument, [style, connection] = host.generations();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();
@@ -474,10 +486,10 @@ export class MapAnchorController {
       const top = Math.min(height, edges.blockStart), bottom = Math.min(height, edges.blockEnd);
       if (!point || !(point[0] >= 0 && point[1] >= 0 && point[0] <= width && point[1] <= height) ||
         start + end >= width || top + bottom >= height) { this.hide(); return; }
-      fence.style.insetInlineStart = `${start}px`; fence.style.insetInlineEnd = `${end}px`;
-      fence.style.insetBlockStart = `${top}px`; fence.style.insetBlockEnd = `${bottom}px`;
+      writeFence(fence.style, 'insetInlineStart', `${start}px`); writeFence(fence.style, 'insetInlineEnd', `${end}px`);
+      writeFence(fence.style, 'insetBlockStart', `${top}px`); writeFence(fence.style, 'insetBlockEnd', `${bottom}px`);
       // A child's own `dir` styles its panel; its logical safe area still follows the map.
-      if (host.child) fence.style.direction = direction;
+      if (host.child) writeFence(fence.style, 'direction', direction);
       const clip = fence.getBoundingClientRect();
       let left = clip.left, right = clip.right, upper = clip.top, lower = clip.bottom;
       for (const clipping of admitted.boundaries) {
@@ -487,9 +499,10 @@ export class MapAnchorController {
         upper = Math.max(upper, bounds.top); lower = Math.min(lower, bounds.bottom);
       }
       if (!(right - left > 16 && lower - upper > 16)) { this.hide(); return; }
-      wrapper.hidden = false;
+      // Measured before the panel is shown, so showing it cannot invalidate the read.
       const rect = container.getBoundingClientRect();
       if (!current()) return;
+      wrapper.hidden = false;
       const pointRect = virtualAnchorFromRect({ x: rect.left + point[0] * rect.width / width,
         y: rect.top + point[1] * rect.height / height }).getBoundingClientRect();
       const publish = (): void => {

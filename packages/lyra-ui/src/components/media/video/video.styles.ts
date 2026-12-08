@@ -15,10 +15,6 @@ export const styles = css`
     container-name: lr-video;
   }
 
-  :host([hidden]) {
-    display: none;
-  }
-
   .sizing-stage, .media-allocation { display: contents; }
 
   .sizing-stage, [part~='video-wrapper'], [part~='video'] {
@@ -90,7 +86,7 @@ export const styles = css`
     place-items: center;
     padding: var(--lr-space-m);
     background: var(--lr-color-overlay-strong);
-    color: var(--controls-color, var(--lr-color-text));
+    color: var(--controls-color, var(--lr-color-on-strong-overlay));
     text-align: center;
   }
 
@@ -423,7 +419,7 @@ export const styles = css`
       aspect-ratio: var(--_lr-video-ratio);
     }
 
-    :host(:not([controls='none'])) :is([part='poster-overlay'], [part='panorama']) {
+    :host(:not([controls='none'])) :is([part='poster-overlay'], [part='panorama'], [part='error']) {
       position: relative;
       inset: auto;
       grid-area: media;
@@ -498,8 +494,7 @@ export const styles = css`
     [part='poster-play-button'],
     [part='controls'] button,
     [part='controls'] select,
-    [data-control='volume'],
-    [part='timeline-thumb'] {
+    [data-control='volume'] {
       transition: none;
     }
   }

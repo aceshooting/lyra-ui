@@ -5,6 +5,8 @@ import type { LyraAnimatedImage } from '../../lr-animated-image.js';
 import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resolvedColorIn } from '../../../../test/shadow-style.js';
 
 // A real, valid 1x1 pixel PNG -- loaded through a genuine <img> decode in the
 // Chromium `wtr` launches (not mocked), so `load`/`naturalWidth`/etc. are all
@@ -894,6 +896,88 @@ describe('lr-animated-image remediation', () => {
     await loaded(el, OTHER_DATA_URI);
     const next = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="play-button"]')!;
     expect(el.shadowRoot!.activeElement === next).to.equal(true);
+  });
+
+  it('leaves focus where the user moved it while the new src was loading', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <button type="button">Elsewhere</button><lr-animated-image alt="Pixel"></lr-animated-image>
+    </div>`);
+    const el = wrapper.querySelector<LyraAnimatedImage>('lr-animated-image')!;
+    const elsewhere = wrapper.querySelector('button')!;
+    await loaded(el);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="play-button"]')!);
+    const image = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    // Hold the native load back so the focus move deterministically lands first.
+    image.addEventListener('load', (event) => event.stopImmediatePropagation(), { capture: true, once: true });
+    el.src = OTHER_DATA_URI;
+    await el.updateComplete;
+    await waitUntil(() => image.complete && image.naturalWidth > 0, 'the new source never decoded');
+    await focusByKeyboard(elsewhere);
+    image.dispatchEvent(new Event('load'));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="play-button"]') !== null).to.equal(true);
+    expect(document.activeElement === elsewhere).to.equal(true);
+  });
+
+  it('forgets the focus return when src is cleared before a later source loads', async () => {
+    const el = (await fixture(html`<lr-animated-image alt="Pixel"></lr-animated-image>`)) as LyraAnimatedImage;
+    await loaded(el);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="play-button"]')!);
+    el.src = '';
+    await el.updateComplete;
+    await loaded(el, OTHER_DATA_URI);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('keeps the live image exposed when a loaded image has no natural size to freeze', async () => {
+    const el = (await fixture(html`<lr-animated-image alt="Diagram"></lr-animated-image>`)) as LyraAnimatedImage;
+    const image = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    Object.defineProperty(image, 'naturalWidth', { value: 0, configurable: true });
+    Object.defineProperty(image, 'naturalHeight', { value: 0, configurable: true });
+    const load = oneEvent(el, 'lr-load');
+    image.dispatchEvent(new Event('load'));
+    await load;
+    await el.updateComplete;
+    expect([image.getAttribute('aria-hidden'), canvas.getAttribute('aria-hidden'), el.hasAttribute('data-loaded')])
+      .to.deep.equal([null, 'true', false]);
+    expect(el.shadowRoot!.querySelector('[part="play-button"]') !== null).to.equal(true);
+  });
+
+  it('treats a whitespace-only alt and aria-label as absent', async () => {
+    const el = (await fixture(html`<lr-animated-image alt="   " aria-label="   "></lr-animated-image>`)) as LyraAnimatedImage;
+    await loaded(el);
+    const canvas = el.shadowRoot!.querySelector('[part="canvas"]')!;
+    const button = el.shadowRoot!.querySelector('[part="play-button"]')!;
+    expect([canvas.getAttribute('role'), canvas.getAttribute('aria-label'), button.getAttribute('aria-label')])
+      .to.deep.equal(['presentation', null, 'Play Animated image']);
+  });
+
+  it('marks the control edge and its pointer state with system colours under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const el = (await fixture(html`<lr-animated-image alt="Pixel" style="inline-size: 160px; block-size: 100px; --lr-transition-fast: 0s"></lr-animated-image>`)) as LyraAnimatedImage;
+      await loaded(el);
+      const box = el.shadowRoot!.querySelector<HTMLElement>('[part="control-box"]')!;
+      const button = el.shadowRoot!.querySelector<HTMLElement>('[part="play-button"]')!;
+      const icon = el.shadowRoot!.querySelector<HTMLElement>('.icon:not([hidden])')!;
+      expect(getComputedStyle(box).outlineStyle).to.equal('solid');
+      const highlight = resolvedColorIn(el.shadowRoot!, 'Highlight');
+      const highlightText = resolvedColorIn(el.shadowRoot!, 'HighlightText');
+      await hoverUntilMatched(button, 'the play button never reported :hover');
+      await waitUntil(() => getComputedStyle(button).backgroundColor === highlight, 'hover paints the system highlight');
+      expect(getComputedStyle(icon).color).to.equal(highlightText);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });
 

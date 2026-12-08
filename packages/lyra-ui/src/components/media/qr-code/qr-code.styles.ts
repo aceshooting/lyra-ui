@@ -27,9 +27,11 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     inline-size: 100%;
     block-size: 100%;
     padding-inline: var(--lr-space-s);
+    overflow-wrap: anywhere;
     font-size: var(--lr-font-size-sm);
     text-align: start;
   }

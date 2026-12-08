@@ -45,7 +45,9 @@ import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import { pickReadableForeground } from '../../../internal/readable-foreground.js';
-import { finiteDuration, finiteInterpolate, finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
+import { finiteDuration, finiteInterpolate, finiteNumber, finiteRange, finiteRatio, isSliderKey } from '../../../internal/numbers.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { admitMapViewpoint, type MapViewpoint } from '../../../internal/map-camera-session-data.js';
@@ -2080,6 +2082,14 @@ interface AppliedMapInteraction extends MapHitRule {
   readonly sourceLayer?: string;
   readonly cluster?: boolean;
 }
+interface MapInteractionLookup {
+  readonly rules: readonly AppliedMapInteraction[];
+  readonly dataLayers: readonly CanonicalMapDataLayer[];
+  readonly externalLayers: readonly CanonicalMapExternalLayer[];
+  readonly byLayer: ReadonlyMap<string, AppliedMapInteraction>;
+  readonly hitRules: readonly MapHitRule[];
+  readonly zoomBySource: ReadonlyMap<string, { readonly minZoom: number; readonly maxZoom: number }>;
+}
 /**
  * Feature-state identity of a native source: its GeoJSON `data` object by reference when the
  * descriptor holds one (large data is never serialized), otherwise the serialized descriptor.
@@ -3406,7 +3416,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * does not read or write the URL. Other `&`-separated fragment tokens are preserved.
    *
    * A valid camera in the URL when the map is constructed takes precedence over a queued initial
-   * fit. An absent, unrelated or malformed fragment does not suppress the fit: only a valid camera
+   * fit or camera command. An absent, unrelated or malformed fragment does not suppress the fit: only a valid camera
    * in the owned field or token counts. A malformed owned value is left untouched, and the camera
    * is not written over it until navigation replaces it. Disabling leaves the URL intact. Two
    * connected maps cannot own the same window/key; the first owner keeps it.
@@ -4288,6 +4298,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private trackPlayer?: ReturnType<typeof createTrackPlayback>;
   private trackRate = 1;
   private trackTime = 0;
+  /** Re-renders the transport for a clock tick without the full invalidation of a bare update. */
+  @state() private trackUiRevision = 0;
   private trackHead?: [number, number];
   private trackIndex = 0;
   private trackPaint = projectTrackPlaybackPaint(undefined);
@@ -4402,7 +4414,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       }
       if (!this.isConnected || this.trackPoints !== points) return;
       this.trackTime = detail.time;
-      if (this.playbackControls) this.requestUpdate();
+      if (this.playbackControls) this.trackUiRevision++;
       this.emit('lr-map-playback-progress', detail);
       if (ended && this.isConnected && this.trackPoints === points) this.emit('lr-map-playback-ended', detail);
     });
@@ -4860,6 +4872,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private stateRoutes: readonly MapFeatureStateRoute[] = [];
   private readonly sourceIdentities = new Map<string, { readonly data: unknown; readonly shape: string; readonly token: object }>();
   private interactions: readonly AppliedMapInteraction[] = [];
+  /** Per-layer lookups derived from the current `interactions` and committed data layers, rebuilt
+   *  only when one of those arrays is replaced, so a pointer move does no linear scans. */
+  private interactionLookupCache?: MapInteractionLookup;
   private interactionGeneration = 0;
   private interactionQuery = 0;
   private queryingMap = false;
@@ -6845,6 +6860,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (!this.isConnected || this._map !== candidate) return;
     if (hashCamera) {
       this.pendingFit = undefined;
+      this.pendingCommand = undefined;
       // Retain the constrained initial camera immediately, then publish after the current update.
       // A newer authored camera wins; construction does not synthesize a view-change event.
       const connection = this._connectGeneration;
@@ -7826,7 +7842,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.hoverReadout.clear();
     void this.updateComplete.then(() => {
       if (this._map !== map || this.hoverFormatter !== formatter || this.keyboardReadoutCanvas !== canvas ||
-        this.renderRoot instanceof ShadowRoot && shadowFocusTarget(this) !== canvas) return;
+        this.shadowRoot !== null && this.renderRoot === this.shadowRoot && shadowFocusTarget(this) !== canvas) return;
       try {
         const lngLat = mapCoordinates(map.getCenter());
         const point = lngLat && this.project(lngLat);
@@ -8127,6 +8143,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
   }
 
+  private interactionLookup(): MapInteractionLookup {
+    const rules = this.interactions, dataLayers = this.committedDataLayers, externalLayers = this.committedExternalLayers;
+    const cached = this.interactionLookupCache;
+    if (cached && cached.rules === rules && cached.dataLayers === dataLayers && cached.externalLayers === externalLayers) return cached;
+    const byLayer = new Map<string, AppliedMapInteraction>();
+    for (const rule of rules) if (!byLayer.has(rule.layerId)) byLayer.set(rule.layerId, rule);
+    // Data layers win over external layers for one source, matching their lookup order.
+    const zoomBySource = new Map<string, { readonly minZoom: number; readonly maxZoom: number }>();
+    for (const row of [...dataLayers, ...externalLayers]) if (!zoomBySource.has(row.sourceId)) zoomBySource.set(row.sourceId, row);
+    const hitRules = Object.freeze(rules.map(({ layerId, owner, interactive, priority }) => ({ layerId, owner, interactive, priority })));
+    return this.interactionLookupCache = Object.freeze({ rules, dataLayers, externalLayers, byLayer, hitRules, zoomBySource });
+  }
+
   private dispatchMapInteraction(kind: 'click' | 'contextmenu' | 'mousemove' | 'inspect',
     event: { readonly point: unknown; readonly lngLat: unknown; readonly originalEvent?: unknown }, trigger: 'pointer' | 'keyboard'): void {
     const drawing = this.drawingController;
@@ -8146,27 +8175,27 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (kind === 'click' && drawing?.active && !this.pickMode) { if (!drawing.editing) drawing.add(lngLat); return; }
       let features: unknown;
       const rules = this.interactions;
+      const lookup = this.interactionLookup();
       // A layer outside its zoom range, hidden or fully transparent cannot shadow a visible one.
       let zoom = Number.NaN;
       try { zoom = map.getZoom(); } catch { /* An unknown zoom keeps every layer eligible. */ }
       const result = queryMapHit({ getLayer: id => {
         const layer = map.getLayer(id);
         // Generated data-layer hit footprints are transparent by design; author layers are not.
-        const rule = rules.find(rule => rule.layerId === id);
+        const rule = lookup.byLayer.get(id);
         const origin = rule?.origin;
-        if (origin === 'data-layer' && Number.isFinite(zoom)) {
-          const row = this.committedDataLayers.find(row => row.sourceId === rule?.source) ??
-            this.committedExternalLayers.find(row => row.sourceId === rule?.source);
+        if (origin === 'data-layer' && Number.isFinite(zoom) && rule) {
+          const row = lookup.zoomBySource.get(rule.source);
           if (row && (zoom < row.minZoom || zoom >= row.maxZoom)) return undefined;
         }
         return layer && mapLayerHittable(map, id, layer, zoom, origin === 'overlay' || origin === 'basemap') ? layer : undefined;
       }, queryRenderedFeatures: (point, options) => {
         features = map.queryRenderedFeatures([point.x, point.y], { layers: [...options.layers] }); return features;
-      } }, mapOwnValue(event, 'point') as { readonly x: number; readonly y: number }, rules.map(({ layerId, owner, interactive, priority }) => ({ layerId, owner, interactive, priority })), { current });
+      } }, mapOwnValue(event, 'point') as { readonly x: number; readonly y: number }, lookup.hitRules, { current });
       if (!current()) return;
       if (result.status !== 'hit' && result.status !== 'none') { if (kind === 'mousemove') this.hoverReadout.clear(); return; }
       if (result.status === 'hit') {
-        rule = rules.find(row => row.layerId === result.hit.layerId); if (!rule) return;
+        rule = rules === lookup.rules ? lookup.byLayer.get(result.hit.layerId) : rules.find(row => row.layerId === result.hit.layerId); if (!rule) return;
         const native = result.hit;
         const target = native.id === undefined ? undefined : this.stateRouter.resolve({ origin: rule.origin, source: rule.source, id: native.id, ...(rule.sourceLayer ? { sourceLayer: rule.sourceLayer } : {}) });
         hit = Object.freeze({ layerId: native.layerId, origin: rule.origin, source: rule.source, properties: native.properties,
@@ -10586,6 +10615,35 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
   }
 
+  /** Scrubber keys are pinned in script: `step="any"` leaves native arrow steps engine-defined, and
+   *  Left/Right follow the mirrored slider under RTL. Arrows move 1% of the track, Page keys 10%. */
+  private onPlaybackPositionKeyDown = (event: KeyboardEvent): void => {
+    if (isHandledOrComposingKey(event)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      if (isSliderKey(event.key)) preserveRangeKeyboardShortcut(event);
+      return;
+    }
+    const first = this.trackPoints[0]?.time ?? 0;
+    const span = (this.trackPoints.at(-1)?.time ?? first) - first;
+    if (!(span > 0) || this.interactionBlocked) return;
+    const current = Math.min(span, Math.max(0, this.trackTime - first));
+    const step = span / 100, page = span / 10, forward = this.effectiveDirection === 'rtl' ? -1 : 1;
+    let target: number;
+    switch (event.key) {
+      case 'ArrowRight': target = current + forward * step; break;
+      case 'ArrowLeft': target = current - forward * step; break;
+      case 'ArrowUp': target = current + step; break;
+      case 'ArrowDown': target = current - step; break;
+      case 'PageUp': target = current + page; break;
+      case 'PageDown': target = current - page; break;
+      case 'Home': target = 0; break;
+      case 'End': target = span; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.seekTrack(first + Math.min(span, Math.max(0, target)));
+  };
+
   private renderPlaybackControls(): TemplateResult {
     const start = this.trackPoints[0]?.time ?? 0;
     const duration = (this.trackPoints.at(-1)?.time ?? start) - start;
@@ -10603,7 +10661,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       </button>
       <input part="playback-position" type="range" min="0" max=${duration} step="any"
         .value=${String(elapsed)} aria-label=${this.localize('playbackPosition')} aria-valuetext=${timeLabel}
-        ?disabled=${disabled} @input=${(event: Event) => { this.seekTrack((this.trackPoints[0]?.time ?? 0) + (event.currentTarget as HTMLInputElement).valueAsNumber); }}>
+        ?disabled=${disabled} @keydown=${this.onPlaybackPositionKeyDown}
+        @input=${(event: Event) => { this.seekTrack((this.trackPoints[0]?.time ?? 0) + (event.currentTarget as HTMLInputElement).valueAsNumber); }}>
       <span part="playback-time" aria-hidden="true">${timeLabel}</span>
       <select part="playback-rate" aria-label=${this.localize('avPlayerPlaybackRate')} ?disabled=${disabled}
         @change=${(event: Event) => { this.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>
@@ -10620,6 +10679,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   override render(): TemplateResult {
     const drawing = this.drawingController;
+    const drawingSummary = this.drawingMeasurements ? this.drawingSummary(drawing?.snapshot) : undefined;
     const placeholder = !this.failure && !this.loading && !this._map;
     // Before construction every requested control is outlined; afterwards only pending installations.
     const initializationControls = placeholder
@@ -10687,7 +10747,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           <button type="button" part="drawing-complete" ?disabled=${this.interactionBlocked || !drawing?.active} @click=${() => this.completeDrawing()}>${this.localize('mapCompleteDrawing')}</button>
           <button type="button" part="drawing-cancel" ?disabled=${this.interactionBlocked} @click=${() => this.cancelDrawing()}>${this.localize('mapCancelDrawing')}</button>
           <span part="drawing-status">${this.localize('mapDrawingVertices', undefined, { count: this.formatLocaleNumber(drawing?.snapshot?.vertices.length ?? 0) })}</span>
-          ${this.drawingMeasurements && this.drawingSummary(drawing?.snapshot) ? html`<span part="drawing-summary">${this.drawingSummary(drawing?.snapshot)}</span>` : nothing}
+          ${drawingSummary ? html`<span part="drawing-summary">${drawingSummary}</span>` : nothing}
         </div>` : nothing}
         ${this.drawingMeasurements && drawing?.labels.length ? html`<div part="drawing-measurements" aria-hidden="true">${drawing.labels.map(label => html`<span
           part="drawing-measurement" data-kind=${label.kind} style=${styleMap({ left: `${label.x}px`, top: `${label.y}px` })}

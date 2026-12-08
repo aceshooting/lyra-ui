@@ -212,9 +212,10 @@ export class LyraAccordionItem extends LyraElement {
     this.hostDescription ??= new HostDescriptionController(this, () => this.button);
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('hostDescribedBy')) this.syncHostDescription();
+    // `hostDescribedBy` is private, so it is not a key of the public `PropertyValues<this>`.
+    if ((changed as PropertyValues).has('hostDescribedBy')) this.syncHostDescription();
     // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
     this.seedFirstRenderState(() => {
       this.hasLabel = Array.from(this.children).some(

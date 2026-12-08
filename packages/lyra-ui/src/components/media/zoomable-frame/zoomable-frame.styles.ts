@@ -1,5 +1,5 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
-import { disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
@@ -64,7 +64,6 @@ export const styles = css`
     ${outlinedIconActionDefaults('var(--lr-zoomable-frame-control-hover-bg, var(--lr-color-brand-quiet))')}
     ${iconAction}
     ${iconHitTarget}
-    ${interactiveTransition}
     ${iconCentring}
   }
 

@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { AnchorMapEngine, mountMap, restoreMapEnvironment, stubMapEnvironment } from '../../../../test/map-anchors.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraMap, LyraMapHoverReadoutDetail } from '../../lr-map.js';
+import { MapHoverReadout } from './map-hover-readout.js';
 
 function sample(engine: AnchorMapEngine, x: number, y: number, lng = 20, lat = 45): void {
   engine.fire('mousemove', { point: { x, y }, lngLat: { lng, lat } });
@@ -169,5 +170,50 @@ describe('map hover readout', () => {
     wrapper.append(map);
     await map.updateComplete;
     expect(readout(map) === null).to.equal(true);
+  });
+});
+
+describe('map hover readout observation', () => {
+  it('queues a sample for a windowless container without throwing and clears it', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    try {
+      let updates = 0;
+      const readout = new MapHoverReadout<{ readonly point: readonly [number, number] }>(host, () => { updates++; });
+      const container = document.implementation.createHTMLDocument('').createElement('div');
+      expect(() => readout.queue(container, () => 'value', { point: [1, 1] }, () => true)).to.not.throw();
+      await nextFrame();
+      await nextFrame();
+      expect(updates).to.equal(0);
+      readout.clear();
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('keeps sampling when the owner window refuses to construct observers', async () => {
+    const host = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.cssText = 'width:40px;height:40px';
+    document.body.append(host, container);
+    const original = { mutation: window.MutationObserver, resize: window.ResizeObserver };
+    const refuse = function () { throw new Error('observer refused'); } as unknown as typeof MutationObserver;
+    try {
+      let updates = 0;
+      const readout = new MapHoverReadout<{ readonly point: readonly [number, number] }>(host, () => { updates++; });
+      window.MutationObserver = refuse;
+      window.ResizeObserver = refuse as unknown as typeof ResizeObserver;
+      expect(() => readout.sample(container, () => 'value', { point: [1, 1] }, () => true)).to.not.throw();
+      expect(updates).to.equal(1);
+      window.MutationObserver = original.mutation;
+      window.ResizeObserver = original.resize;
+      readout.clear();
+      expect(updates).to.equal(2);
+    } finally {
+      window.MutationObserver = original.mutation;
+      window.ResizeObserver = original.resize;
+      host.remove();
+      container.remove();
+    }
   });
 });

@@ -1,4 +1,9 @@
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValue,
+  UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 
 /** What the avoidance needs from its map: the allocation, the reading direction and a change hook. */
@@ -45,24 +50,34 @@ export function obstacleEdges(map: DOMRectReadOnly, obstacle: DOMRectReadOnly, s
   return { top: 0, right: 0, bottom: 0, left: 0, [best[0]]: best[1] };
 }
 
-/** Normalizes one `anchorAvoidSides` entry, reading the caller's object once; anything else is dropped. */
-function toObstacle(entry: unknown): Obstacle | undefined {
+/** The own data entries of a caller's array, read by index: its iterator and accessors never run,
+ * and anything that is not a readable array (a revoked proxy included) has none. */
+function* ownEntries(value: unknown): Generator<unknown> {
+  if (!isRuntimeArray(value)) return;
+  const count = readOwnArrayLength(value) ?? 0;
+  for (let index = 0; index < count; index++) yield readOwnDataValue(value, index);
+}
+
+/** Normalizes one `anchorAvoidSides` entry from its own data fields, without running a getter;
+ * anything else is dropped. */
+function toObstacle(entry: unknown, admit: (value: unknown) => value is Element): Obstacle | undefined {
   if (entry === null || typeof entry !== 'object') return undefined;
-  const { element, side } = entry as { element?: unknown; side?: unknown };
-  if (!(element instanceof Element)) return undefined;
+  const element = readOwnDataValue(entry, 'element'), side = readOwnDataValue(entry, 'side');
+  if (!admit(element)) return undefined;
   return { element, side: typeof side === 'string' && SIDES.has(side) ? side as LyraMapAnchorAvoidSide : 'auto' };
 }
 
 /** Plain elements reserve their cheapest edge; a sided entry adds its element or overrides the
- * side of the same element in the plain list (the last sided entry for an element wins). */
-function toObstacles(elements: readonly Element[] | undefined, sides: readonly LyraMapAnchorAvoidObstacle[] | undefined): Obstacle[] {
+ * side of the same element in the plain list (the last sided entry for an element wins). Only
+ * elements of the map's own document are kept, in any realm: another document's geometry is in
+ * another viewport. */
+function toObstacles(document: Document, elements: unknown, sides: unknown): Obstacle[] {
+  const admit = (value: unknown): value is Element => isElementNode(value) && value.ownerDocument === document;
   const list = new Map<Element, LyraMapAnchorAvoidSide>();
-  if (Array.isArray(elements)) for (const element of elements as readonly unknown[]) if (element instanceof Element) list.set(element, 'auto');
-  if (Array.isArray(sides)) {
-    for (const entry of sides as readonly unknown[]) {
-      const obstacle = toObstacle(entry);
-      if (obstacle) list.set(obstacle.element, obstacle.side);
-    }
+  for (const element of ownEntries(elements)) if (admit(element)) list.set(element, 'auto');
+  for (const entry of ownEntries(sides)) {
+    const obstacle = toObstacle(entry, admit);
+    if (obstacle) list.set(obstacle.element, obstacle.side);
   }
   return [...list].map(([element, side]) => ({ element, side }));
 }
@@ -83,9 +98,10 @@ export function mergeSafeAreas(authored: LyraMapAnchorSafeArea | undefined, avoi
   if (authored === null || typeof authored !== 'object') return authored;
   const merged: Record<string, number> = {};
   for (const key of ['blockStart', 'inlineEnd', 'blockEnd', 'inlineStart'] as const) {
-    const descriptor = Object.getOwnPropertyDescriptor(authored, key);
-    const value = (descriptor?.value as unknown) ?? 0;
-    if (descriptor && !Object.hasOwn(descriptor, 'value') || typeof value !== 'number' || !Number.isFinite(value) || value < 0) return authored;
+    const descriptor = getOwnDataDescriptor(authored, key);
+    if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return authored;
+    const value = (descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value as unknown) ?? 0;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return authored;
     merged[key] = Math.max(value, avoid[key] ?? 0);
   }
   return Object.freeze(merged);
@@ -100,15 +116,12 @@ export class MapAnchorAvoidance {
   private elements: readonly Obstacle[] = [];
   private observer?: ResizeObserver;
   private mutations?: MutationObserver;
-  private frame?: { view: Window; handle: number };
+  private readonly frame = new OwnedFrame(this.host.element);
   private view?: Window;
   private current?: LyraMapAnchorSafeArea;
   private readonly schedule = (): void => {
-    const view = this.view;
-    if (!view || this.frame) return;
-    const frame = { view, handle: 0 };
-    this.frame = frame;
-    frame.handle = view.requestAnimationFrame(() => { if (this.frame === frame) { this.frame = undefined; this.measure(); } });
+    if (!this.view || this.frame.pending) return;
+    this.frame.schedule(() => { this.measure(); });
   };
 
   constructor(private readonly host: MapAnchorAvoidHost) {}
@@ -120,8 +133,9 @@ export class MapAnchorAvoidance {
    * plus sided entries that add an element or override its side. An empty list stops observing. */
   observe(elements: readonly Element[] | undefined, sides?: readonly LyraMapAnchorAvoidObstacle[]): void {
     this.disconnect();
-    const list = toObstacles(elements, sides);
-    const view = this.host.element.ownerDocument.defaultView;
+    const document = this.host.element.ownerDocument;
+    const list = toObstacles(document, elements, sides);
+    const view = document.defaultView;
     if (!list.length || !view) { this.publish(undefined); return; }
     this.elements = list; this.view = view;
     this.observer = new view.ResizeObserver(this.schedule);
@@ -152,7 +166,7 @@ export class MapAnchorAvoidance {
     const view = this.view;
     this.observer?.disconnect(); this.observer = undefined;
     this.mutations?.disconnect(); this.mutations = undefined;
-    if (this.frame) { this.frame.view.cancelAnimationFrame(this.frame.handle); this.frame = undefined; }
+    this.frame.cancel();
     if (view) {
       view.removeEventListener('scroll', this.schedule, { capture: true });
       view.removeEventListener('resize', this.schedule);
@@ -165,9 +179,9 @@ export class MapAnchorAvoidance {
   private measure(): void {
     const map = this.host.element.getBoundingClientRect();
     const rtl = this.host.direction() === 'rtl';
-    const edges: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
+    const edges: Edges = { top: 0, right: 0, bottom: 0, left: 0 }, document = this.host.element.ownerDocument;
     for (const { element, side } of this.elements) {
-      if (!rendered(element)) continue;
+      if (element.ownerDocument !== document || !rendered(element)) continue;
       const overlap = obstacleEdges(map, element.getBoundingClientRect(), side, rtl);
       if (!overlap) continue;
       for (const key of ['top', 'right', 'bottom', 'left'] as const) edges[key] = Math.max(edges[key], overlap[key]);

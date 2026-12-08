@@ -111,7 +111,7 @@ it('keeps zoom methods, reset semantics, and lr-zoom-change', async () => {
   expect(scrollCalls).to.deep.equal([]);
 
   el.resetView();
-  expect(scrollCalls).to.deep.equal([{ left: 0, top: 0 }]);
+  expect(scrollCalls).to.deep.equal([{ left: 0, top: 0, behavior: 'instant' }]);
 });
 
 it('resets to exactly 100 percent when zoom-step does not divide one', async () => {
@@ -768,4 +768,33 @@ it('keeps the text reset button line box so a wrapped label never overlaps, whil
     expect(Math.abs(glyph.left + glyph.width / 2 - (box.left + box.width / 2)), `${part} x`).to.be.at.most(0.5);
     expect(Math.abs(glyph.top + glyph.height / 2 - (box.top + box.height / 2)), `${part} y`).to.be.at.most(0.5);
   }
+});
+
+it('lets a later script or assistive-technology click toggle the fit after a mouse drag', async () => {
+  const el = await fixture<LyraPanZoom>(html`
+    <lr-pan-zoom click-to-zoom fit="contain" zoom="2" src=${portrait}
+      style="inline-size: 350px; block-size: 250px"></lr-pan-zoom>
+  `);
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  const image = el.shadowRoot!.querySelector('img')!;
+  await image.decode();
+  try {
+    await hoverUntilMatched(viewport, 'the viewport receives the drag');
+    const { left, top, width, height } = viewport.getBoundingClientRect();
+    const x = Math.round(left + width / 2);
+    const y = Math.round(top + height / 2);
+    await sendMouse({ type: 'move', position: [x, y] });
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => image.hasAttribute('data-panning'));
+    await sendMouse({ type: 'move', position: [x - 40, y - 40] });
+    await waitUntil(() => viewport.scrollTop >= 39);
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => !image.hasAttribute('data-panning'));
+    await settlePointer();
+    expect(el.fit, 'the drag itself does not toggle').to.equal('contain');
+  } finally {
+    await resetMouse();
+  }
+  image.click();
+  expect(el.fit).to.equal('actual');
 });

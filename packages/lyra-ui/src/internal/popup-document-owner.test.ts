@@ -166,6 +166,8 @@ it('rebinds date-input visibility work and ignores a queued old-document callbac
   const element = document.createElement('lr-date-input') as HTMLElement & {
     updateComplete: Promise<unknown>;
   };
+  // Only a constraint that reads the current day revalidates on a return to the tab.
+  element.setAttribute('disable-past', '');
 
   try {
     document.body.append(element);
