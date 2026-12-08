@@ -1,10 +1,11 @@
 import { css } from 'lit';
 import { forcedColorTextureStyles } from '../../../internal/forced-color-chart.js';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     font-family: var(--lr-font);
     color: var(--lr-color-text);
   }
@@ -157,6 +158,9 @@ export const styles = css`
   .legend-variant { margin-inline-start: var(--lr-space-xs); }
   summary { cursor: pointer; min-block-size: var(--lr-icon-button-size); }
   summary:hover, summary:focus-visible { text-decoration: underline; }
+  /* Inset: the scrolling disclosure would clip an outer ring. */
+  summary:focus-visible { ${focusRingInset} }
+  summary:active { text-decoration: underline; text-decoration-thickness: var(--lr-border-width-medium); }
   details { min-inline-size: 0; overflow-x: auto; }
   table { border-collapse: collapse; inline-size: 100%; }
   td, th, caption { text-align: start; padding-inline-end: var(--lr-space-xs); }

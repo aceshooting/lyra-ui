@@ -306,6 +306,11 @@ export const styles = css`
     [part='cluster']:hover [part='cluster-count'] {
       border-color: Highlight;
     }
+    [part='cluster']:active [part='cluster-count'] {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
     [part='cluster']:focus-visible {
       outline-color: Highlight;
     }

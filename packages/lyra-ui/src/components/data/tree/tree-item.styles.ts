@@ -46,7 +46,9 @@ export const styles = css`
     border-radius: inherit;
     background: inherit;
   }
-  :host([aria-selected='true']) [part~='item'] {
+  /* Single selection exposes aria-selected and multiple selection aria-checked; a selected row
+     paints the same in both. */
+  :host(:is([aria-selected='true'], [aria-checked='true'])) [part~='item'] {
     --_lr-tree-selected-fill: var(--lr-tree-selected-bg, var(--lr-color-brand-quiet));
     color: var(--lr-tree-selected-color, var(--lr-color-brand));
     background: var(--_lr-tree-selected-fill);
@@ -59,7 +61,7 @@ export const styles = css`
     );
     ${tintedQuietText}
   }
-  :host(:where([aria-selected='true'])) [part~='item']:hover {
+  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:hover {
     background: var(
       --lr-tree-selected-hover-bg,
       ${hoverFill('var(--_lr-tree-selected-fill)')}
@@ -67,13 +69,13 @@ export const styles = css`
     ${tintedQuietText}
   }
   [part~='item']:active,
-  :host(:where([aria-selected='true'])) [part~='item']:active {
+  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:active {
     background: ${activeFill('var(--_lr-tree-selected-fill, var(--lr-color-brand-quiet))')};
     ${tintedQuietText}
   }
   /* The quiet fill moves toward body text under the pointer. Its on-quiet foreground
      retains contrast; an explicit selected colour continues to own every selected state. */
-  :host(:where([aria-selected='true'])) [part~='item']:is(:hover, :active) {
+  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:is(:hover, :active) {
     color: var(--lr-tree-selected-color, var(--lr-color-brand-on-quiet));
   }
   :host([aria-disabled='true']) [part~='item'] {
@@ -88,7 +90,7 @@ export const styles = css`
   :host([aria-disabled='true']) [part~='item']:active {
     background: transparent;
   }
-  :host([aria-disabled='true'][aria-selected='true']) [part~='item']:is(:hover, :active) {
+  :host([aria-disabled='true']:is([aria-selected='true'], [aria-checked='true'])) [part~='item']:is(:hover, :active) {
     background: var(--_lr-tree-selected-fill);
   }
   [part='toggle'],
@@ -104,6 +106,7 @@ export const styles = css`
     padding: var(--lr-space-xs);
     display: inline-flex;
     border: none;
+    border-radius: var(--lr-radius);
     background: none;
     color: var(--lr-color-text-quiet);
     cursor: pointer;
@@ -113,7 +116,6 @@ export const styles = css`
   }
   :where([part='toggle']):hover:where(:not(:disabled)) {
     background: var(--lr-color-neutral-fill-quiet);
-    border-radius: var(--lr-radius);
   }
   :where([part='toggle']):active:where(:not(:disabled)) {
     background: ${activeFill('var(--lr-color-neutral-fill-quiet)')};
@@ -133,6 +135,7 @@ export const styles = css`
     touch-action: none;
     user-select: none;
     color: var(--lr-color-text-quiet);
+    ${interactiveTransition}
   }
   [part='reorder-handle']:where(:hover, :active) { color: var(--lr-color-text); }
   [part='reorder-handle']:where(:active) { cursor: grabbing; }
@@ -181,37 +184,32 @@ export const styles = css`
     cursor: pointer;
     flex: 0 0 auto;
   }
-  [part='checkbox']:hover [part~='checkbox__control'] {
+  /* Pointer feedback applies only while enabled, so a disabled checked or mixed box keeps its border. */
+  :host(:not([aria-disabled='true'])) [part='checkbox']:hover [part~='checkbox__control'] {
     --_lr-tree-checkbox-hover-border: var(--lr-tree-checkbox-hover-border-color, var(--lr-color-brand));
     border-color: var(--_lr-tree-checkbox-hover-border);
   }
-  [part='checkbox']:active [part~='checkbox__control'] {
+  :host(:not([aria-disabled='true'])) [part='checkbox']:active [part~='checkbox__control'] {
     --_lr-tree-checkbox-active-border: var(
       --lr-tree-checkbox-active-border-color,
       ${activeFill('var(--lr-color-brand)')}
     );
     border-color: var(--_lr-tree-checkbox-active-border);
   }
-  [part='checkbox']:hover [part~='checkbox__control--checked'] {
+  :host(:not([aria-disabled='true'])) [part='checkbox']:hover [part~='checkbox__control--checked'] {
     border-color: var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand));
   }
-  [part='checkbox']:hover [part~='checkbox__control--indeterminate'] {
+  :host(:not([aria-disabled='true'])) [part='checkbox']:hover [part~='checkbox__control--indeterminate'] {
     border-color: var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand));
   }
-  [part='checkbox']:active [part~='checkbox__control--checked'] {
+  :host(:not([aria-disabled='true'])) [part='checkbox']:active [part~='checkbox__control--checked'] {
     border-color: ${activeFill('var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand))')};
   }
-  [part='checkbox']:active [part~='checkbox__control--indeterminate'] {
+  :host(:not([aria-disabled='true'])) [part='checkbox']:active [part~='checkbox__control--indeterminate'] {
     border-color: ${activeFill('var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand))')};
   }
   :host([aria-disabled='true']) [part='checkbox'] {
     cursor: default;
-  }
-  :host([aria-disabled='true']) [part='checkbox']:hover [part~='checkbox__control'] {
-    border-color: var(--lr-color-border);
-  }
-  :host([aria-disabled='true']) [part='checkbox']:active [part~='checkbox__control'] {
-    border-color: var(--lr-color-border);
   }
   [part~='checkbox__base'] {
     display: inline-flex;
@@ -225,6 +223,7 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     color: var(--lr-color-on-brand);
     background: var(--lr-color-surface);
+    ${interactiveTransition}
     ${iconCentring}
   }
   [part~='checkbox__control--checked'] {
@@ -256,7 +255,8 @@ export const styles = css`
   :host([expanded]) [part='toggle'] {
     transform: rotate(90deg);
   }
-  :host(:dir(rtl)) [part='toggle'] {
+  /* Only the built-in chevron mirrors; an author icon or the loading spinner keeps its orientation. */
+  :host(:dir(rtl)) [part='toggle'][data-chevron] {
     transform: rotate(180deg);
   }
   :host([expanded]:dir(rtl)) [part='toggle'] {
@@ -292,7 +292,7 @@ export const styles = css`
   [part='badge'] {
     flex: 0 0 auto;
     font-size: var(--lr-font-size-xs);
-    color: var(--lr-color-text);
+    color: var(--lr-tree-badge-neutral-color, var(--lr-color-text));
     background: var(--lr-tree-badge-neutral-bg, var(--lr-color-neutral-fill-quiet));
     border-radius: var(--lr-radius);
     padding: 0 var(--lr-space-xs);
@@ -363,5 +363,18 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart(':host([aria-selected="true"]) [part~="item"]')}
+  ${forcedColorsPart(':host(:is([aria-selected="true"], [aria-checked="true"])) [part~="item"]')}
+  @media (forced-colors: active) {
+    /* A CanvasText edge keeps the box visible inside a highlighted row. */
+    [part~='checkbox__control--checked'],
+    [part~='checkbox__control--indeterminate'] {
+      border-color: CanvasText;
+      background: Highlight;
+      color: HighlightText;
+    }
+    /* The arc that spins must differ from the ring, which forced colors paint in CanvasText. */
+    [part~='spinner__base'] {
+      border-block-start-color: Highlight;
+    }
+  }
 `;

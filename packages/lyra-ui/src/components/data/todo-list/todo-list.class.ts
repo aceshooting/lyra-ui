@@ -2,7 +2,8 @@ import { html, nothing, type PropertyValues } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { safeActionLinkHref } from '../../../internal/safe-url.js';
@@ -10,7 +11,7 @@ import { styles } from './todo-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_todoListEmpty, LYRA_DEFAULT_todoListInfo, LYRA_DEFAULT_todoListNormal, LYRA_DEFAULT_todoListSummary, LYRA_DEFAULT_todoListUrgent } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_stepperStateCompleted } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_stepperStateCompleted, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -41,8 +42,23 @@ function severityOf(item: LyraTodoItem): LyraTodoSeverity {
   return item.severity === 'urgent' || item.severity === 'info' ? item.severity : 'normal';
 }
 
+/** A blank icon name or path draws nothing, so it renders no icon at all. */
+function iconText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+function hasIcon(item: LyraTodoItem): boolean {
+  return iconText(item.icon) !== undefined || iconText(item.iconPath) !== undefined;
+}
+
 /**
  * A disclosure listing actionable items in priority order, with completed items last.
+ *
+ * The disclosure control is always named by its visible remaining and total counts. A host
+ * `aria-label` names the disclosure group around it instead of replacing those counts. Each row
+ * carries `data-severity` (`urgent`, `normal` or `info`) for styling. When `items` exceeds the
+ * collection limit, the retained items render with a localized notice.
+ *
  * @customElement lr-todo-list
  * @slot empty - Content displayed when the list has no valid items.
  * @csspart base - The disclosure or empty-state container.
@@ -54,6 +70,7 @@ function severityOf(item: LyraTodoItem): LyraTodoSeverity {
  * @csspart severity - The visible priority label.
  * @csspart count - The optional formatted count.
  * @csspart empty - The empty state.
+ * @csspart limit - The notice shown when the item collection limit was reached.
  * @event lr-action - The user activated an application command. Detail contains the action and item.
  * @status experimental
  * @since 33.9.0
@@ -69,6 +86,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     todoListNormal: LYRA_DEFAULT_todoListNormal,
     todoListSummary: LYRA_DEFAULT_todoListSummary,
     todoListUrgent: LYRA_DEFAULT_todoListUrgent,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -87,12 +105,12 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     const severityLabel = severity === 'urgent' ? this.localize('todoListUrgent')
       : severity === 'info' ? this.localize('todoListInfo') : this.localize('todoListNormal');
     const content = html`
-      ${typeof item.icon === 'string' || typeof item.iconPath === 'string' ? html`<lr-icon
-        aria-hidden="true" name=${ifDefined(typeof item.icon === 'string' ? item.icon : undefined)}
-        path=${ifDefined(typeof item.iconPath === 'string' ? item.iconPath : undefined)}></lr-icon>` : nothing}
+      ${hasIcon(item) ? html`<lr-icon
+        aria-hidden="true" name=${ifDefined(iconText(item.icon))}
+        path=${ifDefined(iconText(item.iconPath))}></lr-icon>` : nothing}
       <bdi part="text">${item.text}</bdi>
       <span part="severity">${severityLabel}</span>
-      ${Number.isSafeInteger(item.count) && typeof item.count === 'number' && item.count >= 0 ? html`<bdi part="count">${this.formatLocaleNumber(item.count)}</bdi>` : nothing}
+      ${typeof item.count === 'number' && Number.isSafeInteger(item.count) && item.count >= 0 ? html`<bdi part="count">${this.formatLocaleNumber(item.count)}</bdi>` : nothing}
       ${item.done === true ? html`<span>${this.localize('stepperStateCompleted')}</span>` : nothing}`;
     const href = safeActionLinkHref(item.href);
     const action = item.action;
@@ -108,6 +126,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     source: readonly LyraTodoItem[];
     items: readonly LyraTodoItem[];
     remaining: number;
+    hasIcons: boolean;
   };
 
   private resolvedItems(): { items: readonly LyraTodoItem[]; remaining: number } {
@@ -119,8 +138,12 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       .sort((a, b) => Number(a.done === true) - Number(b.done === true)
         || priority[severityOf(a)] - priority[severityOf(b)]);
     let remaining = 0;
-    for (const item of items) if (item.done !== true) remaining += 1;
-    this.itemsMemo = { source, items, remaining };
+    let hasIcons = false;
+    for (const item of items) {
+      if (item.done !== true) remaining += 1;
+      hasIcons ||= hasIcon(item);
+    }
+    this.itemsMemo = { source, items, remaining, hasIcons };
     return this.itemsMemo;
   }
 
@@ -130,7 +153,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'todo-list');
+    if (this.itemsMemo?.hasIcons) ensureLazyChildren(this, 'todo-list');
   }
 
   override render() {
@@ -142,11 +165,15 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       remaining: this.formatLocaleNumber(remaining),
       total: this.formatLocaleNumber(items.length),
     });
-    return html`<details part="base" ?open=${this.open}
+    const truncation = publicCollectionTruncation(this, 'items');
+    // The host name labels the disclosure group, so the control keeps its visible counts as its name.
+    return html`<details part="base" ?open=${this.open} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${(event: Event) => { this.open = (event.currentTarget as HTMLDetailsElement).open; }}>
-      <summary part="summary" aria-label=${ifDefined(hostAriaLabel(this) ?? undefined)}>${summary}</summary>
+      <summary part="summary">${summary}</summary>
       <ol part="list" role="list">${items.map(item => this.renderItem(item))}</ol>
-    </details>`;
+    </details>${truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {
+      count: this.formatLocaleNumber(truncation.retained),
+    })}</p>` : nothing}`;
   }
 }
 

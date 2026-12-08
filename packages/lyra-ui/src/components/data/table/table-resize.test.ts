@@ -430,12 +430,19 @@ it('rolls back the live column-width preview without a terminal commit when poin
     await el.updateComplete;
     expect(liveEvents, endType).to.equal(1);
     expect(col().style.inlineSize, endType).to.not.equal(originalWidth);
+    const previewValueText = handle.getAttribute('aria-valuetext');
+    expect(handle.getAttribute('aria-valuenow'), endType).to.not.equal('120');
 
     window.dispatchEvent(new PointerEvent(endType, { pointerId }));
     await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     expect(terminalEvents, endType).to.equal(0);
     expect(col().style.inlineSize, endType).to.equal(originalWidth);
+    // The separator's value follows the rolled-back width, not the discarded preview.
+    expect(handle.getAttribute('aria-valuenow'), endType).to.equal('120');
+    expect(handle.getAttribute('aria-valuetext'), endType).to.not.equal(previewValueText);
+    expect(handle.getAttribute('aria-valuetext'), endType).to.contain('120');
   }
 });
 

@@ -1,3 +1,5 @@
+import { isDateObject } from '../../../internal/dom-guards.js';
+
 /** @internal Parent/child contract for rendering a collision cluster at its representative
  * timeline item's author-order position without turning ordinary items into public controls. */
 export interface TimelineClusterPresentation {
@@ -14,9 +16,13 @@ export const SET_TIMELINE_CLUSTER_PRESENTATION: unique symbol = Symbol.for(
   '@aceshooting/lyra-ui/timeline/cluster-presentation/v1'
 ) as never;
 
-/** @internal Dates compare by time, so a re-created equal `Date` is no change. */
+/** @internal Dates compare by time, so a re-created equal `Date` is no change. A brand check
+ * rather than `instanceof` treats a `Date` from another realm the same way, and a hostile value
+ * (such as a revoked proxy) compares by identity instead of throwing. */
 export const timeValueChanged = (value: unknown, old: unknown): boolean =>
-  value instanceof Date && old instanceof Date ? !Object.is(value.getTime(), old.getTime()) : !Object.is(value, old);
+  isDateObject(value) && isDateObject(old)
+    ? !Object.is(Date.prototype.getTime.call(value), Date.prototype.getTime.call(old))
+    : !Object.is(value, old);
 
 /** @internal */
 export const OBSERVE_TIMELINE_ITEM_TIMESTAMP: unique symbol = Symbol.for(

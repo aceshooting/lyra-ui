@@ -274,6 +274,7 @@ describe('heatmap input, focus and matrix-source edges', () => {
     await waitUntil(() => el.matrixController?.cursor?.col === 1, 'first move lands on the last interactive cell');
     key(canvasOf(el), { key: 'ArrowRight' });
     await waitUntil(() => edgeProbes > 0, 'edge cell probed');
+    // wait-reason: proves a negative — no retry probe arrives during the window a retry loop would use.
     await aTimeout(200);
     expect(edgeProbes).to.equal(1);
   });

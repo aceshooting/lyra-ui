@@ -3,6 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { bdi } from '../../../internal/bidi.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -259,15 +260,19 @@ export class LyraTimeStrip extends LyraElement {
     if (changed.size === 0) this.projection = undefined;
     if (changed.has('segments') || changed.has('min') || changed.has('max')) {
       this.hovered = null;
-      this.restoreSegmentFocus = shadowFocusTarget(this)?.getAttribute('part') === 'segment'
-        ? captureFocusContinuity(this) : undefined;
+      const segmentFocused = shadowFocusTarget(this)?.getAttribute('part') === 'segment';
+      // A removed segment does not reliably report its blur, so keyboard inspection survives a data
+      // change only while a segment still holds focus.
+      if (!segmentFocused) this.keyboard = null;
+      this.restoreSegmentFocus = segmentFocused ? captureFocusContinuity(this) : undefined;
     }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (this.restoreSegmentFocus && !shadowFocusTarget(this)) {
-      const target = this.renderRoot.querySelector<HTMLElement>('[part="segment"][tabindex="0"], [part~="empty"], details > summary');
+      const target = this.renderRoot.querySelector<HTMLElement>('[part="segment"][tabindex="0"], [part~="empty"], details > summary')
+        ?? this.renderRoot.querySelector<HTMLElement>('[part~="summary"]');
       const retainsFocus = this.restoreSegmentFocus;
       queueMicrotask(() => {
         if (target?.isConnected && !shadowFocusTarget(this) && retainsFocus()) {
@@ -328,7 +333,8 @@ export class LyraTimeStrip extends LyraElement {
   ): TemplateResult[] {
     const swatches = base.hatchLabel ? [html`<span class="legend-variant">${base.hatchLabel}</span>`] : [];
     for (const [key, variant] of variants ?? []) {
-      if (key !== base.swatchKey) {
+      // Only a hatch has a meaning to name; an edge or fill difference alone adds no legend entry.
+      if (key !== base.swatchKey && variant.hatchLabel) {
         swatches.push(html`<span class="legend-variant">${this.renderSwatch(variant)} ${variant.hatchLabel}</span>`);
       }
     }
@@ -348,7 +354,7 @@ export class LyraTimeStrip extends LyraElement {
       const style = styles.get(fraction)!;
       const maxInlineSize = shown.has(fraction) ? '0%' : style.maxInlineSize;
       shown.add(fraction);
-      const label = this.formatPosition(tick.value, 'tick', tick.label);
+      const label = this.formatPosition(tick.value, 'tick', normalizeLabel(tick.label));
       return html`<span part="tick" title=${label} style=${styleMap({ ...style, maxInlineSize })}>${label}</span>`;
     });
   }
@@ -457,7 +463,7 @@ export class LyraTimeStrip extends LyraElement {
         start: this.formatPosition(range.start, 'start'), end: this.formatPosition(range.end, 'end'),
       })} style=${styleMap({
         marginInlineStart: `${range.offset * 100}%`, inlineSize: `${range.width * 100}%`,
-      })}>${edge.label}</div>` : nothing;
+      })}>${normalizeLabel(edge.label) ?? ''}</div>` : nothing;
     }) : [];
     const ticks = hasPlot ? this.renderTicks(min, max) : [];
     const legend = hasPlot && (kinds.size > 0 || bands.length > 0) ? html`<ul part="legend">
@@ -494,7 +500,7 @@ export class LyraTimeStrip extends LyraElement {
     const tip = data[this.hovered ?? this.keyboard ?? -1];
     const active = Math.min(this.current, data.length - 1);
     return html`<div part="base" role="group" aria-label=${name}>
-      ${hasPlot ? html`<p part="summary">${summary}</p>
+      ${hasPlot ? html`<p part="summary" tabindex="-1">${summary}</p>
         ${this.markLabelPlacement === 'top' ? guard([markLabels], () => markLabels) : nothing}
         <div class="plot"><div class="primary">
           <div part="track" style=${styleMap({ '--_lr-time-strip-lanes': String(laneCount) })} role=${data.length ? 'list' : nothing} aria-label=${data.length ? name : nothing}>
@@ -536,8 +542,8 @@ export class LyraTimeStrip extends LyraElement {
           const table = html`<table part="table"><caption>${name}</caption><thead><tr>
             ${[this.localize('chartTableName'), this.localize('chartCategory'), this.localize('timeStripStart'),
               this.localize('timeStripEnd')].map(header => html`<th scope="col">${header}</th>`)}
-          </tr></thead><tbody>${[...data, ...bands, ...marks, ...annotations].map(row => html`<tr><th scope="row">${row.label}</th><td>${row.category}</td>
-            <td>${row.start}</td><td>${row.end}</td></tr>`)}</tbody></table>`;
+          </tr></thead><tbody>${[...data, ...bands, ...marks, ...annotations].map(row => html`<tr><th scope="row">${bdi(row.label)}</th><td>${bdi(row.category)}</td>
+            <td>${bdi(row.start)}</td><td>${bdi(row.end)}</td></tr>`)}</tbody></table>`;
           if (this.table === 'hidden') return html`<div class="sr-only">${table}</div>`;
           return html`<details part="table-disclosure"><summary part="table-summary">${this.localize('chartData')}</summary>
             ${table}</details>`;

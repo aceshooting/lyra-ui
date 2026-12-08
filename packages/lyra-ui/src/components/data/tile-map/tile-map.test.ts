@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import '../../lr-tile-map.js';
 import type { LyraTileMap } from '../../lr-tile-map.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -67,8 +67,56 @@ it('keeps the numeric alternative visible in forced colors', async () => {
 it('uses the localized empty message, including a host override', async () => {
   const map = await fixture<LyraTileMap>(html`<lr-tile-map></lr-tile-map>`);
   expect(map.shadowRoot!.querySelector('p')!.textContent).to.equal('No data');
+  expect([map.shadowRoot!.querySelector('p')!.getAttribute('part'), getComputedStyle(map.shadowRoot!.querySelector('p')!).marginTop]).to.deep.equal(['empty', '0px']);
   map.strings = { noData: 'No regions recorded' };
   await map.updateComplete;
   expect(map.shadowRoot!.querySelector('p')!.textContent).to.equal('No regions recorded');
   await expect(map).to.be.accessible();
+});
+
+it('titles each square natively without a prohibited group name', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map .regions=${[{ code: 'FR', value: 3 }]}></lr-tile-map>`);
+  const group = map.shadowRoot!.querySelector('[data-code="FR"]')!.parentElement!;
+  expect([group.hasAttribute('aria-label'), group.querySelector('title')!.textContent]).to.deep.equal([false, 'France: 3']);
+  const unvalued = map.shadowRoot!.querySelector('[data-code="DE"]')!.parentElement!;
+  expect(unvalued.querySelector('title')!.textContent).to.equal('Germany: No data');
+});
+
+it('draws every caller-placed square and names custom codes by locale whatever the layout', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map layout="us-states"
+    .tiles=${{ DE: [0, 0], CA: [1, 0], IT: [2, 0], lower: [3, 0] }} .regions=${[{ code: 'CA', value: 2 }, { code: 'DE', value: 1 }]}>
+  </lr-tile-map>`);
+  const root = map.shadowRoot!;
+  expect([...root.querySelectorAll('tbody th')].map(cell => cell.textContent)).to.deep.equal(['Canada', 'Germany']);
+  expect([...root.querySelectorAll('[part="tile"]')].map(tile => `${tile.getAttribute('data-code')}:${tile.hasAttribute('data-valued')}`))
+    .to.deep.equal(['CA:true', 'DE:true', 'IT:false']);
+  expect(root.querySelector('[data-code="IT"]')!.parentElement!.querySelector('title')!.textContent).to.equal('Italy: No data');
+});
+
+it('keeps tile codes inside their squares at an enlarged root text size', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map .tiles=${{ ABC: [0, 0] }} .regions=${[{ code: 'ABC', value: 1 }]}></lr-tile-map>`);
+  const text = map.shadowRoot!.querySelector('text')!;
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  try {
+    root.style.fontSize = '32px';
+    await nextFrame();
+    expect(text.getBBox().width).to.be.below(22);
+  } finally {
+    root.style.fontSize = previous;
+  }
+});
+
+it('contains the hidden table in the figure and wraps long names at 320px', async () => {
+  const name = 'Averyveryverylongregionnamewithoutanybreakopportunitywhatsoeverinsideit';
+  const wrapper = await fixture<HTMLElement>(html`<div style="margin-block-start: 200px; inline-size: 320px">
+    <lr-tile-map label="Orders" .regions=${[{ code: 'FR', value: 3, label: name }]}></lr-tile-map>
+  </div>`);
+  const map = wrapper.querySelector('lr-tile-map')!;
+  const root = map.shadowRoot!;
+  const figure = root.querySelector('figure')!.getBoundingClientRect();
+  expect(root.querySelector('.accessible-table')!.getBoundingClientRect().top).to.be.at.least(figure.top);
+  map.withDataTable = true;
+  await map.updateComplete;
+  expect(root.querySelector('table')!.getBoundingClientRect().width).to.be.at.most(320);
 });

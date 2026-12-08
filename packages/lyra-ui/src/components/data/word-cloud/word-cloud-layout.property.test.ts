@@ -61,4 +61,16 @@ describe('word cloud layout properties', () => {
       }
     }), propertyRuns(60));
   });
+
+  it('treats any domain that is not a finite, distinct pair as unpinned', () => {
+    const fixed = [{ text: 'low', weight: 0 }, { text: 'middle', weight: 50 }, { text: 'high', weight: 100 }];
+    const sizesOf = (domain: unknown) => layoutWordCloud(fixed, {
+      minFontSize: 10, maxFontSize: 50, scale: 'linear', wordRotation: 'none', measureText, random: () => 0.5, domain: domain as never,
+    }).placed.map((placed) => placed.fontSize);
+    const unpinned = sizesOf(undefined);
+    fc.assert(fc.property(fc.anything(), (domain) => {
+      fc.pre(!(Array.isArray(domain) && Number.isFinite(domain[0]) && Number.isFinite(domain[1]) && domain[0] !== domain[1]));
+      expect(sizesOf(domain)).to.deep.equal(unpinned);
+    }), propertyRuns());
+  });
 });

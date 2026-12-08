@@ -39,7 +39,8 @@ export interface WordCloudLayoutOptions {
   readonly maxFontSize: number;
   /** Optional weight-domain endpoints. A valid pair pins the input scale instead of deriving it
    * from this cloud's own lightest/heaviest eligible words. Opposite-sign finite endpoints
-   * retain bounded fractions even when their subtraction would overflow. */
+   * retain bounded fractions even when their subtraction would overflow. Any other value, including
+   * a non-array, is ignored. */
   readonly domain?: readonly [number, number];
   readonly scale: WordCloudScale;
   readonly wordRotation: WordCloudRotation;
@@ -195,6 +196,24 @@ function someCell(
 }
 
 /**
+ * Reads a weight domain defensively: an array whose first two entries are finite and distinct
+ * yields its ordered `[min, max]`; anything else, including a throwing or revoked proxy, yields
+ * `undefined` (the data-derived range).
+ */
+export function pinnedWeightDomain(value: unknown): readonly [number, number] | undefined {
+  try {
+    if (!Array.isArray(value)) return undefined;
+    const first: unknown = value[0];
+    const second: unknown = value[1];
+    if (typeof first !== 'number' || typeof second !== 'number') return undefined;
+    if (!Number.isFinite(first) || !Number.isFinite(second) || first === second) return undefined;
+    return first < second ? [first, second] : [second, first];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Places `words` via an Archimedean-spiral search (the standard word-cloud
  * layout heuristic — heaviest words placed first, each one walking an
  * outward spiral from the center until it finds a gap that doesn't overlap
@@ -243,14 +262,8 @@ export function layoutWordCloud(words: readonly WordCloudWord[], options: WordCl
     if (ew < minWeight) minWeight = ew;
     if (ew > maxWeight) maxWeight = ew;
   }
-  const pinnedDomain = options.domain;
-  if (pinnedDomain) {
-    const [first, second] = pinnedDomain;
-    if (Number.isFinite(first) && Number.isFinite(second) && first !== second) {
-      minWeight = Math.min(first, second);
-      maxWeight = Math.max(first, second);
-    }
-  }
+  const pinnedDomain = pinnedWeightDomain(options.domain);
+  if (pinnedDomain) [minWeight, maxWeight] = pinnedDomain;
 
   // eligible is already weight-descending (a suffix of byWeightDesc), which
   // is also the placement order the algorithm wants (heaviest first).

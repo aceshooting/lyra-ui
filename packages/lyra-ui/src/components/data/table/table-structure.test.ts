@@ -261,7 +261,9 @@ describe('lr-table reserved part names', () => {
 
   it('lists every part the table renders', async () => {
     expect(reservedCellPartNames('cell-label row cell-ok')).to.deep.equal(['cell-label', 'row']);
-    const el = await make(headed, { attrs: 'aria-label="Accounts" caption="Caption" stack="always" filterable' });
+    const barred: TableColumn<Row>[] = [...headed, { key: 'bar', label: 'Bar', barValue: (r) => r.score, cell: (r) => String(r.score) }];
+    const el = await make(barred, { attrs: 'aria-label="Accounts" caption="Caption" stack="always" filterable' });
+    expect(el.shadowRoot!.querySelectorAll('[part="bar-fill"]').length).to.be.greaterThan(0);
     for (const node of el.shadowRoot!.querySelectorAll('[part]')) {
       for (const name of node.getAttribute('part')!.split(/\s+/)) expect(TABLE_PART_NAMES, name).to.include(name);
     }

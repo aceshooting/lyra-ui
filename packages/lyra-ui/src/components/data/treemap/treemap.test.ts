@@ -390,6 +390,35 @@ describe('<lr-treemap>', () => {
     expect(partText(el, 'empty')).to.equal('');
   });
 
+  it('omits a whitespace-only ID with the invalid notice and an empty branch silently', async () => {
+    const names = (el: LyraTreemap) => tiles(el).map((mark) => mark.getAttribute('aria-label'));
+    const el = await fixture<LyraTreemap>(html`<lr-treemap .nodes=${[
+      { id: 'a', label: 'A', value: 2 }, { id: 'g', label: 'Group', children: [] },
+    ]}></lr-treemap>`);
+    expect(names(el)).to.deep.equal(['A: 2']);
+    expect(partText(el, 'limit')).to.equal('');
+    el.nodes = [{ id: 'a', label: 'A', value: 2 }, { id: '   ', label: 'Blank', value: 3 }];
+    await el.updateComplete;
+    expect(names(el)).to.deep.equal(['A: 2']);
+    expect(partText(el, 'limit')).to.equal('The value is invalid.');
+  });
+
+  it('sizes branch headers to the measured label height under an enlarged root font', async () => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = '24px';
+    try {
+      const el = await fixture<LyraTreemap>(html`<lr-treemap style="inline-size: 960px" .nodes=${NODES}></lr-treemap>`);
+      await settledPlot(el);
+      const overflow = () => [...el.shadowRoot!.querySelectorAll<SVGForeignObjectElement>('.tile-label-box')]
+        .filter((box) => box.height.baseVal.value + 0.5 < box.querySelector<HTMLElement>('[part~="tile-label"]')!.offsetHeight).length;
+      await waitUntil(() => overflow() === 0, 'A tile label box clipped its label');
+      expect(el.shadowRoot!.querySelectorAll('.tile-label-box').length).to.be.greaterThan(0);
+    } finally {
+      root.style.fontSize = previous;
+    }
+  });
+
   it('distinguishes the too-small notice from the input-limit notice and lists the hidden value', async () => {
     const nodes = [
       { id: 'large', label: 'Large', value: 1 },

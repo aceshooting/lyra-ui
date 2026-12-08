@@ -4,6 +4,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { ChartLabelHeight } from '../../../internal/chart-label-height.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { FORCED_COLOR_ENCODINGS, forcedColorEncoding, renderForcedColorPattern } from '../../../internal/forced-color-chart.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -28,6 +29,11 @@ export interface LyraTreemapEventMap {
 const FALLBACK_WIDTH = 320;
 const FALLBACK_HEIGHT = 200;
 const MAX_RENDERED_TILES = 1000;
+/** Tile label height at the default type scale, before a label is measured. */
+const LABEL_HEIGHT = 18;
+/** Branch header height and minimum labelled tile width, as multiples of the label height. */
+const HEADER_SCALE = 22 / LABEL_HEIGHT;
+const LABEL_WIDTH_SCALE = 2;
 
 interface Tile extends TreemapRect {
   readonly top: number;
@@ -49,6 +55,7 @@ interface TreemapView {
   readonly nodes: readonly LyraTreemapNode[];
   readonly width: number;
   readonly height: number;
+  readonly labelHeight: number;
   readonly tiles: readonly Tile[];
   readonly rows: readonly TreemapRow[];
   readonly byId: ReadonlyMap<string, number>;
@@ -90,7 +97,8 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * too small to draw remain in the data table, with a separate notice.
  *
  * The plot fills the host's inline size, and its coordinate system follows the rendered size, so
- * tile labels keep their token font size at any width.
+ * tile labels keep their token font size at any width. Branch headers and the minimum labelled
+ * tile size grow with the measured label height, so an enlarged type scale does not clip labels.
  *
  * @customElement lr-treemap
  * @renderController SvgChartInteraction
@@ -110,6 +118,7 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * @csspart data-table-toggle - The data table disclosure button.
  * @csspart empty - Shown when no positive values are available.
  * @csspart loading - Shown while loading is set.
+ * @csspart error - Shown when every supplied node is invalid.
  * @csspart limit - Shown when a data or rendering limit is reached.
  * @cssprop [--lr-treemap-height=clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))] - Block size of the plot.
  * @status experimental
@@ -167,13 +176,16 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     measure: { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT },
     announcer: new AnnouncementSinkController(this, { eager: ['assertive'] }),
   });
+  private readonly labelHeight = new ChartLabelHeight(this, '[part="tile-label"]', LABEL_HEIGHT);
   private memo?: TreemapView;
   private readonly textureId = nextId('treemap-pattern');
 
   private resolveView(): TreemapView {
     const { width, height } = this.chart.plotSize;
+    const labelHeight = this.labelHeight.value;
     const memo = this.memo;
-    if (memo?.nodes === this.nodes && memo.width === width && memo.height === height) return memo;
+    if (memo?.nodes === this.nodes && memo.width === width && memo.height === height && memo.labelHeight === labelHeight) return memo;
+    const headerHeight = labelHeight * HEADER_SCALE;
     let truncated = Boolean(publicCollectionTruncation(this, 'nodes'));
     let tooSmall = false;
     let invalid = false;
@@ -208,7 +220,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         ? parent.top + parent.tileHeight + (rect.y - parent.y) / parent.height * parent.contentHeight
         : rect.y;
       const tileBlock = parent ? rect.height / parent.height * parent.contentHeight : rect.height;
-      const tileHeight = branches.has(rect.id) ? Math.min(22, tileBlock * 0.3) : tileBlock;
+      const tileHeight = branches.has(rect.id) ? Math.min(headerHeight, tileBlock * 0.3) : tileBlock;
       const siblings = children.get(rect.parentId) ?? [];
       const color = parent?.color ?? svgChartColor(siblings.length);
       const encodingIndex = parent?.encodingIndex ?? siblings.length % FORCED_COLOR_ENCODINGS.length;
@@ -217,7 +229,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
       children.set(rect.parentId, siblings);
       tiles.push({ ...rect, top, tileHeight, contentHeight: tileBlock - tileHeight, color, encodingIndex, row });
     }
-    this.memo = { nodes: this.nodes, width, height, tiles, rows, byId, children, truncated, tooSmall, invalid };
+    this.memo = { nodes: this.nodes, width, height, labelHeight, tiles, rows, byId, children, truncated, tooSmall, invalid };
     return this.memo;
   }
 
@@ -235,7 +247,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     return siblings[next] ?? index;
   }
 
-  private renderTile(tile: Tile, plotWidth: number, rtl: boolean): TemplateResult {
+  private renderTile(tile: Tile, plotWidth: number, labelHeight: number, rtl: boolean): TemplateResult {
     const x = rtl ? plotWidth - tile.x - tile.width : tile.x;
     return svg`
       <rect
@@ -251,7 +263,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         })}
         aria-hidden="true"
       ></rect>
-      ${tile.width >= 36 && tile.tileHeight >= 18 && tile.label
+      ${tile.width >= labelHeight * LABEL_WIDTH_SCALE && tile.tileHeight >= labelHeight && tile.label
         ? svg`<foreignObject
             class="tile-label-box"
             x=${x}
@@ -305,9 +317,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         id: tile.id,
         part: 'tile',
         label: this.localize('chartValueLabel', undefined, { label: names[tile.row]!, value: values[tile.row]! }),
-        shape: this.renderTile(tile, view!.width, rtl),
+        shape: this.renderTile(tile, view!.width, view!.labelHeight, rtl),
       })),
-      plotDefinitions: svg`<defs>${FORCED_COLOR_ENCODINGS.slice(1, view?.children.get(null)?.length).map((_, index) =>
+      // Only drawn tiles reference a texture, so a loading, empty or error state defines none.
+      plotDefinitions: tiles.length === 0 ? undefined : svg`<defs>${FORCED_COLOR_ENCODINGS.slice(1, view?.children.get(null)?.length).map((_, index) =>
         renderForcedColorPattern(`${this.textureId}-${index + 1}`, index + 1, 'Canvas', 'CanvasText'))}</defs>`,
       legend: view?.children.get(null)?.map(index => {
         const { label, color, encodingIndex } = tiles[index]!;

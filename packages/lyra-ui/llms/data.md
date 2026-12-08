@@ -97,9 +97,11 @@ The scoped aliases `--lr-sparkline-line-color`, `--lr-sparkline-fill-color` and
 **Known gotchas:**
 
 - The semantic `role="img"` and accessible name live on the SVG that owns the graphic. `label` is
-  applied exactly. The additive `values` path retains its localized, effective-locale summary when
-  neither naming property is present; a `data` chart without a label is left presentational rather
-  than inventing spoken application data.
+  applied exactly. When neither naming property is present, the `data` and `values` paths both
+  synthesize the same localized, effective-locale summary ("Trend of N values, last X"); a blank
+  host `aria-label` is ignored, and only an authored empty `aria-label=""` leaves the SVG
+  presentational. Invalid `preparedData` renders `[part="status"]` and sets the `unavailable`
+  custom state, under which the host sizes to that message instead of the inline chart box.
 - flat data (every value equal, so the auto-computed range spans zero) now renders a centered
   midline/mid-height bars instead of collapsing every point to the bottom edge, and a single-value
   additive `values` series renders a visible flat line. Mirrored `data` deliberately requires two
@@ -133,12 +135,9 @@ Removing `caption` or `sub` omits the attribute fallback without hiding assigned
 Removal retains `null` property readback; explicit empty strings remain empty and later supplied
 values render normally.
 
-`loading: boolean = false` (reflected) replaces the value and unit with a size-stable, decorative skeleton
-(`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets `aria-busy="true"` on the host and
-holds still under reduced motion, so the tile does not jump when the real value arrives. `truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
-fit; unset, a long value wraps. `--lr-stat-align` (default `normal`) aligns the vertical tile's
+`--lr-stat-align` (default `normal`) aligns the vertical tile's
 stacked content: `center` centres the label, value row, icon and trend chips and their text, and
-`start`/`end` work too. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or
+`start`/`end` work too; the actions row, breakdown rows and spark keep the full tile width. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or
 `var(--lr-color-border)` on a linked tile) is the resting edge colour; hover and press keep their
 `--lr-stat-link-*` tokens. `--lr-stat-label-line-height` (default `inherit`) sets the label's line
 height.
@@ -221,6 +220,13 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   parent (a grid track, flex item or sized cell) and, in the vertical orientation, the caption and
   anything after it are pushed to the block end, so a row of KPI tiles shares one height and one
   caption line. It also stretches a `frame="plain"` stat
+- `truncate: boolean = false` (reflected) — keeps the value on one line and ellipsizes what does not
+  fit; unset, a long value wraps
+- `loading: boolean = false` (reflected) — replaces the value and unit with a size-stable, decorative
+  skeleton (`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets
+  `aria-busy="true"` on the host and holds still under reduced motion, so the tile does not jump
+  when the real value arrives. While it is set, the unit and `exactValue` are neither exposed to
+  assistive technology nor focusable, and a linked stat's name omits the pending value
 
 **Events:** none.
 
@@ -373,8 +379,9 @@ replaces positional identity, so reordering the same records does not transfer D
 state to another row.
 
 Pagination exposes the same page-local ARIA row model in client and server modes. The header is row
-one; current-page display rows and expanded detail rows begin at two; and `aria-rowcount` covers
-only that page plus the header. In server mode, `total` still drives `pageCount` and the pager, but
+one; current-page display rows and expanded detail rows begin at two; a footer row, when any
+column declares `footer`, is the last row; and `aria-rowcount` covers only that page plus the
+header and footer. In server mode, `total` still drives `pageCount` and the pager, but
 does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page. Treat these
 ARIA values as page-local positions rather than as the dataset-wide total.
 
@@ -458,7 +465,8 @@ changing borrowed row content or callback-dependent external state in place.
   maps them to `selectedRowKeys`; detached rows are ignored and single-selection mode keeps the first.
 - `selectionMode: 'none' | 'single' | 'multiple'` (`selection-mode`) — `<lr-table>` spelling
   for `selectable`; both names read and write the same state, so they cannot drift. `selectable`
-  remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here.
+  remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here. A
+  removed or unrecognized `selection-mode` value reads as `'none'`.
 - `server: boolean = false` (`server`, reflected).
 - `size: 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (`size`, reflected).
 - `sort: readonly Array<{ readonly id: string; readonly desc: boolean }> = []` (JS-only).
@@ -528,7 +536,8 @@ are `text`, `equals`, `number-range`, `date-range`, `set`, `includes-any`, and `
 - `handleColumnsChange()`, `handlePageChange()`, and `handleSearchTermChange()` are public handler
   seams used by the built-in controls.
 - `reload()` forces the current server request.
-- `scrollToIndex(index, options?: DataGridScrollOptions)` addresses a processed row, maps it through
+- `scrollToIndex(index, options?: DataGridScrollOptions)` addresses a row of `getVisibleRows()` (the
+  current page when `paginate` is set, otherwise every processed row), maps it through
   group/tree/detail display rows, and scrolls with `align: 'start' | 'center' | 'end'`. A row hidden
   in a collapsed branch is a no-op.
 
@@ -634,8 +643,9 @@ available pager control.
 
 Each per-column disclosure opens an honestly named native-control `group`, not a false ARIA menu:
 its buttons have localized pin-to-start, pin-to-end, and unpin names; its visibility toggle has one
-native checkbox semantic owner; and `aria-controls` links trigger and group. The per-column group,
-column-filter panel, and all-columns visibility group are mutually exclusive and use the shared
+native checkbox semantic owner; and, while it is open, `aria-controls` links trigger and group (the
+column-filter trigger likewise names its open panel). The per-column group, column-filter panel, and
+all-columns visibility menu (the composed `lr-dropdown` of `columns-menu`) are mutually exclusive and use the shared
 topmost overlay router, so Escape closes only the active disclosure and returns focus to its own
 trigger. Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
 `aria-valuenow`; inverted bounds collapse to the minimum. Revoking resize/reorder capability during
@@ -711,13 +721,15 @@ overridden independently.
 **Known gotchas:** selection and expansion are only stable across sort/filter/server page changes
 when `rowKey` names a unique string/number field. CSV/copy uses a formatter only when it returns a
 string; templates and Nodes fall back to the raw value. A `formatter` or `aggregatedFormatter` that
-throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid.
+throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid;
+a throwing `footer(rows)`, `cellTitle`, `rowClass` or `rowDetail` likewise renders nothing for that
+footer cell, title, class or detail panel.
 Server export/copy includes currently loaded rows because the browser does not possess unloaded
 pages.
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---
 
 ## `lr-table`
 
@@ -833,7 +845,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `--lr-table-row-selected-bg`/`--lr-table-row-stripe-bg` below; `footer` renders a
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
-  `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer`;
+  `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer` (a
+  `sticky` column's footer and subtotal cells stay pinned with its header);
   `barValue(row) => number | null | undefined` adds a decorative `aria-hidden` inline data bar after the
   cell content, sized by the value's share of that column's own maximum across the matching rows (zero or
   negative draws an empty track; `null`/`undefined` draws no bar). The formatted text stays the cell's
@@ -879,7 +892,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
   `maxWidth`, and Enter (or double-click) to fit the column to its content; explicit pixel `minWidth`/`maxWidth` values bound both input paths. The separator
   exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes. Only the
-  _commit_ is vetoable — see `lr-column-resize-request` under Events.
+  _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
+  restores the separator's value with the width. Stacked tables hide the handle, since column
+  widths do not apply to stacked cards.
 - **`cellStyle` beats `heatValue`, always.** `styleMap` writes an inline `style=` attribute, and an
   inline style outranks any stylesheet rule in the cascade regardless of specificity, while the heat
   tint is painted by a shadow-stylesheet rule. So a `cellStyle` returning
@@ -890,7 +905,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
 - `columns[].editTrigger: 'double-click' | 'always'` — `'double-click'` opens one transient editor:
   Enter commits/closes, Escape cancels/closes, and native `change` commits (including blur after
-  a text edit). `'always'` renders
+  a text edit). Closing returns focus to the cell only while the editor still held it, so a
+  blur commit or an `lr-cell-edit` listener's own focus move keeps its destination. `'always'` renders
   persistent editors in every body cell of that column.
   - **Keyboard entry (`'double-click'`).** Resting editable cells carry `tabindex="-1"` and
     `[data-editable]`. From the focused row, ArrowRight enters the first editable cell and advances;
@@ -1032,8 +1048,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   DOM-reconciliation and the delegated row click/keydown lookup; falls back to the row's array index
   when omitted, which is only safe while `rows` never reorders — set it whenever `rows` can be
   sorted/filtered/re-ordered across renders, or selection/click can silently attach to the wrong
-  row. Empty string identities and later duplicates are omitted; the first valid occurrence wins.
-  The element's second type parameter (`K`, default `string | number`) is this callback's return
+  row. Empty string identities, non-finite numbers (`NaN`, `Infinity`) and later duplicates are
+  omitted; the first valid occurrence wins. The element's second type parameter (`K`, default `string | number`) is this callback's return
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
   opt-in self-managed row selection; the default remains presentational
@@ -1438,7 +1454,8 @@ narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
 (default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group headers, and
-`--lr-table-group-footer-bg` fills subtotal cells (default transparent).
+`--lr-table-group-footer-bg` fills subtotal cells (default transparent; a `sticky` column's
+subtotal cell falls back to `--lr-table-surface` so cells scrolled under it stay hidden).
 `--lr-table-group-footer-padding` overrides their padding shorthand in both tabular and stacked
 layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
 
@@ -1478,7 +1495,7 @@ including each row's own `sticky` column cell. The
 component marks the alternating rows itself; this does not affect group, expanded, hover, or selected rows. A
 row's hover and pressed fills reach its `sticky` column cell the same way, through an internal
 custom property rather than a themeable token, since neither state has a public hook today.
-`--lr-table-header-sorted-bg` (default `var(--lr-color-surface)`) and `--lr-table-header-sorted-color` (default
+`--lr-table-header-sorted-bg` (default `var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))`) and `--lr-table-header-sorted-color` (default
 `var(--lr-table-header-color, inherit)`) restyle the **currently-sorted** column's header cell (`[aria-sort]` other than `none`),
 including a `sticky` column's own header cell. The opaque surface default prevents body rows from
 showing through the sticky header while it scrolls.
@@ -1609,9 +1626,9 @@ declaration to retheme every internal scroll container in the library, including
   or use transient `editTrigger: 'double-click'`. Otherwise text/number editors retain dirty
   drafts, while persistent selects re-apply refreshed selections (see `editTrigger`).
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---
 
 ## `lr-pagination`
 
@@ -1968,9 +1985,9 @@ pagination.hrefTemplate = (page) =>
   `--lr-pagination-control-border-color` like the buttons; its hover, pressed and invalid states
   keep their own tokens
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---
 
 ## `lr-gauge`
 
@@ -2025,7 +2042,9 @@ character clusters, and the tooltip and accessible meter retain the complete lab
   only the authored pairs differ.
 - `showThresholds: boolean = false` (attribute `show-thresholds`) draws one tick at each distinct
   in-range threshold on a linear gauge. Both endpoints are eligible. The fill color continues
-  to follow `thresholds` and the current `value`.
+  to follow `thresholds` and the current `value`. Past 100 distinct in-range thresholds the ticks
+  and their announcement are omitted rather than half-drawn. At most the first 10,000 `thresholds`
+  entries are read; an entry that throws on read is skipped while its neighbors still apply.
 - `target?: number` places a longer mark on a linear track at an optional reference value.
   A blank, non-finite, or out-of-range target is omitted. The target and thresholds use the range
   after normalizing reversed bounds. Both kinds of marks require a non-degenerate range.
@@ -2045,8 +2064,7 @@ set), `label` (rendered only while `label` is non-empty), `threshold` (each thre
 entirely and falls back to the effective variant's shared semantic token —
 `--lr-color-brand` by default). Each variant also has its own scoped fill, read as the innermost
 fallback before the shared token so a consumer can retint one variant without `--lr-gauge-fill`'s
-uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-text-quiet)`, the quiet text grey, because
-the neutral loud tier follows the brand in the default look),
+uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-neutral)`),
 `--lr-gauge-brand-fill` (default `var(--lr-color-brand)`), `--lr-gauge-success-fill` (default
 `var(--lr-color-success)`), `--lr-gauge-warning-fill` (default `var(--lr-color-warning)`), and
 `--lr-gauge-danger-fill` (default `var(--lr-color-danger)`). `--lr-gauge-track-color` (default
@@ -2308,9 +2326,12 @@ no live-region role of its own. Pointer input resolves the word under the pointe
 with the nearest edge) from the adequately-sized SVG surface; the potentially tiny text glyphs are
 not independent hit targets.
 
-The SVG scales to the space the parent provides, so `min-font-size` sets the floor in layout units.
-Set a CSS `min-inline-size` on the cloud when words must stay legible. Check the longest labels at
-that width and allow horizontal scrolling on the parent when the surrounding layout can be narrower.
+The SVG scales to the space the parent provides, but only down to a legibility floor: once the
+host is narrower than the natural layout, no word renders below `--lr-word-cloud-legible-font-size`
+(or its own configured size when that is smaller), and `[part="base"]` scrolls horizontally instead
+of shrinking the cloud further. The host itself stays shrinkable inside flex and grid tracks, and
+the SVG's hover and keyboard focus outlines are drawn inside its box so that scrolling never clips
+them. Set `--lr-word-cloud-legible-font-size: 0px` to restore unbounded shrink-to-fit.
 
 Pinned opposite-sign finite endpoints such as `[-1e308, 1e308]` produce bounded finite scale
 fractions and SVG geometry, including with reversed endpoints or square-root scaling. Word weights
@@ -2343,12 +2364,13 @@ number, color?: string, group?: string }` snapshots; malformed/hostile records a
   inverting the weight-to-size mapping
 - `domain?: [number, number]` (attribute: false) — pins the weight-to-font-size input domain so
   separate clouds can share one scale instead of each deriving it from its own lightest and
-  heaviest words. Reversed endpoints are normalized; a degenerate or non-finite pair falls back to
-  the data-derived range
-- `scale: 'linear'|'sqrt' = 'linear'` — `sqrt` compresses the weight→font-size mapping so one heavy
+  heaviest words. Reversed endpoints are normalized; a degenerate or non-finite pair, or any value
+  that is not an array (including a throwing proxy), falls back to the data-derived range
+- `scale: 'linear'|'sqrt' = 'linear'` (reflected) — `sqrt` compresses the weight→font-size mapping so one heavy
   word doesn't dwarf the rest, matching `lr-heatmap`'s `scale` property
 - `wordRotation: 'none'|'mixed' = 'none'` (attribute `word-rotation`, reflected) — `mixed` lets
-  ~25% of words render rotated 90° for denser packing
+  ~25% of words render rotated 90° for denser packing. An unsupported `scale` or `word-rotation`
+  value resolves to the default and the attribute is rewritten to it
 - `palette?: readonly string[]` (attribute: false) — clone-owned custom categorical colors (at
   most 64), cycled by word index (or by
   `group`); invalid CSS colors, declaration-breaking input, and `url()` entries are skipped, and an
@@ -2821,7 +2843,7 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   rather than clipped mid-glyph — clipping read as a rendering fault, truncation reads as "there is
   more here". `cellText` still carries the full label to the tooltip and the keyboard announcement.
   A malformed value is ignored rather than collapsing the gutter. Calendar mode is unaffected; it
-  has its own fixed weekday gutter
+  sizes its weekday gutter through `data.weekdayLabelWidth`
 - `colLabelHeight?: number | 'auto'` (attribute `col-label-height`, not reflected, `'auto'` new in
   11.0.0) — height, in CSS px, of the matrix column-label band, or `'auto'` to measure the labels
   and size the band to fit them. Under a non-zero `colLabelRotation` the measurement projects each
@@ -2862,8 +2884,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   scroll with the canvas they cover. The grid keeps this component's physical LTR geometry under
   `dir="rtl"`, so the frozen gutter stays on the same physical side as the labels the canvas paints.
   Matrix mode only, like `matrixGeometry`: the property is read in calendar mode but has no effect
-  there, since a calendar's axes are a different geometry (fixed weekday gutter, month band, and the
-  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
+  there, since a calendar's axes are a different geometry (the `data.weekdayLabelWidth` weekday
+  gutter, month band, and the optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
   scrolling bitmap, and an unsupported value normalizes to it.
   The union is re-exported from the package root as `LyraHeatmapStickyLabels`, so a typed consumer
   can annotate a variable or a framework prop with it. Everything positioned in canvas coordinates
@@ -3040,7 +3062,7 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   calendar mode) and its value. `CalendarCellPos.date` is a **required** ISO `yyyy-mm-dd` string,
   present for every grid position — including a sparse gap position with no matching entry in `days`
   at all, which still sits on a real calendar day (that case simply reports the `-1` "no data" value
-  alongside it). It lets a callback key off the date without re-deriving the grid's own
+  alongside it, or `NaN` once `domain` or `midpoint` opts into signed data). It lets a callback key off the date without re-deriving the grid's own
   anchor-week arithmetic; `MatrixCellPos` is unchanged, and so is `lr-cell-activate`'s detail.
   Unset (the default) falls back to localized matrix row/column/value or calendar date/value
   templates. The default English catalog renders "Row X, Col Y: value" (matrix) / "Jan 15: value"
@@ -3134,7 +3156,9 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
 **Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
 underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
-`row,column,value` row per real matrix cell, or `date,value` per real calendar day. Finite numeric
+`row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
+numeric record for a date owns it and a later duplicate is not exported again. Malformed records
+(a `null` day, a non-array row) are skipped rather than failing the export. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain
 guarded against spreadsheet formulas. The PNG form
 includes the painted axes, cells, focus/selection/annotation overlays, and frozen
@@ -3236,6 +3260,10 @@ also reused by `[part="canvas"]`'s own `:focus-visible` outline so the two stay 
 the pointer-hover outline on the canvas and accessible cells. Set it to `transparent` to omit
 that outline while retaining keyboard-focus and pressed feedback. Leaving it unset preserves
 existing hover styling; native forced-color adjustment remains enabled.
+`--lr-heatmap-axis-hover-bg` (default
+`color-mix(in srgb, var(--lr-color-brand) 12%, transparent)`) fills a hovered `axisSelection` row
+or column label, and `--lr-heatmap-axis-pressed-color` (default `var(--lr-color-brand)`) draws the
+edge marking a fully selected one.
 
 `--lr-heatmap-color-steps-gradient` (default
 `linear-gradient(to right, var(--lr-heatmap-scale-lo), var(--lr-heatmap-scale-hi))` — the gradient
@@ -3271,7 +3299,7 @@ legend on whichever edge `legend-placement` puts it); the continuous ramp reads 
 `var(--lr-size-6rem)`), `--lr-heatmap-legend-ramp-block-size` (default `var(--lr-size-0-5rem)`)
 and `--lr-heatmap-legend-ramp-radius` (default `var(--lr-size-2px)`). The suffixes match the chart
 and map legend tokens. Also consumes `--lr-color-text-quiet` (axis label
-color), `--lr-space-xs`, `--lr-radius`/`--lr-shadow` (tooltip box), and `--lr-focus-ring-width`/
+color), `--lr-space-xs`, `--lr-radius`/`--lr-shadow-m` (tooltip box), and `--lr-focus-ring-width`/
 `--lr-focus-ring-offset` (the real `[part="canvas"]:focus-visible` DOM outline, stroked in the
 same color as `--lr-heatmap-focus-ring-color`).
 
@@ -3619,7 +3647,7 @@ a cell whose activated item sets `disabled`), `--lr-sequence-strip-selected-colo
 `selectedIndex`), and `--lr-sequence-strip-selected-focus-color` (default
 `var(--lr-focus-ring-color)` — colour of that same ring while the cell also has keyboard focus); the
 tooltip also consumes shared tokens
-`--lr-color-surface`, `--lr-color-text`, `--lr-font-size-xs`, `--lr-radius`, and `--lr-shadow`, and
+`--lr-color-surface`, `--lr-color-text`, `--lr-font-size-xs`, `--lr-radius`, and `--lr-shadow-m`, and
 the legend consumes `--lr-space-2xs`, `--lr-space-xs`, `--lr-space-s`, `--lr-font-size-xs`,
 `--lr-color-text-quiet`, and `--lr-radius-xs`.
 
@@ -3749,9 +3777,9 @@ These adapters expose exploration and selection, with no component source search
   the declarative model has none of those. `<lr-tree>` creates and reconciles the
   `<lr-tree-item>` children by `id`, and each item renders its own subtree into its own shadow root.
   Every reachable `LyraTreeNodeData.id` must be nonblank and globally unique. Malformed rows and
-  later duplicates are omitted before rendering; the first valid depth-first occurrence wins
-  and cannot receive focus, selection, expansion, or reorder requests. Supplying unique refreshed
-  data releases that fail-closed state.
+  later duplicates are omitted before rendering, so they never receive focus, selection, expansion,
+  or reorder requests; the first valid depth-first occurrence wins. Supplying unique refreshed
+  data renders every row again.
 
 A tree containing any author-written `<lr-tree-item>` child is read purely as the declarative model
 and `data` is ignored. The empty state renders only when neither model has any items.
@@ -4426,7 +4454,9 @@ previously unpositioned nodes). Every detail and nested coordinate/array is read
 `node-{id}` slots), `top-start`, `top-end`, `bottom-start`, `bottom-end`. Each rendered node has a
 declarative shadow-DOM fallback card, so SSR and hydration do not depend on imperative light-DOM
 card creation. An authored card replaces only its matching fallback; unmatched cards are unslotted
-with a warning. Opposite-side companion slots share wrapping rails in narrow allocations.
+with a warning. Opposite-side companion slots share wrapping rails in narrow allocations. With
+`graphSource` set, the rails sit over the viewport and never cover the source navigator, and
+authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
 `arrowhead`, `stub`
@@ -4566,7 +4596,7 @@ owns none of that.
   visible `heading`. `'none'` (the default) keeps it plain text, as cards inside a canvas usually
   are; `'1'`–`'6'` expose `[part="heading"]` as `role="heading"` at that `aria-level`, for a
   standalone card in a document outline. Invalid untyped values resolve to the default `'none'`; nothing is exposed
-  while `heading` is empty
+  while `heading` is empty or whitespace-only
 - `status: 'pending' | 'running' | 'success' | 'error' | 'denied' | null = null` (reflected)
 - `progress: number | null = null` — renders a determinate `[part="progress"]` bar when set. A
   nonblank node heading is included in its localized accessible name.
@@ -4807,7 +4837,8 @@ page gives it.
 `frame="plain"`), `zoom-in`, `zoom-out`, `fit`, `lock` (omitted while `without-lock` is set).
 
 **Themeable custom properties:** `--lr-flow-controls-lock-active-color` (default
-`var(--lr-color-brand)`, pressed lock-button foreground). `--lr-flow-controls-hover-bg` and
+`var(--lr-color-brand)`, pressed lock-button foreground; a resting `--lr-icon-button-color` never
+replaces it, while the hover and pressed color overrides still apply). `--lr-flow-controls-hover-bg` and
 `--lr-flow-controls-active-bg` set the hover and pressed fills of enabled toolbar and slotted
 buttons. The buttons accept the shared
 `--lr-icon-button-bg` (default `transparent`), `--lr-icon-button-border` (default `0`),
@@ -4855,7 +4886,8 @@ poll, or time anything — pure pushed state; `durationMs` is host-computed.
   record bounded to 10,000 keys plus finite nested depth/entry budgets and pushed onto the resolved
   canvas; invalid statuses and records with unreadable `status`, `progress`, `durationMs` or `detail` fields are omitted independently, retaining valid neighbors, and consumers reassign the record after changes
 - `withoutSummary: boolean = false` (attribute `without-summary`) — omits the "{done} of {total}
-  steps complete" strip, keeping only the decoration push.
+  steps complete" strip, keeping only the decoration push. With nothing slotted either, the empty
+  `base` drops its card chrome instead of painting an empty bordered strip.
 - `label: string = ''` — accessible name for the summary strip
 - `frame: 'card'|'plain' = 'card'` (reflected) — container treatment, on the library-wide `frame`
   vocabulary. `'plain'` removes the border, background, shadow, padding and radius, so a summary
@@ -4877,8 +4909,9 @@ announcement itself goes to the library's shared **light-DOM** polite region, ap
 consumer's `<body>` and marked `data-lr-live-region="polite"`, because a live region inside a
 shadow root is not reliably announced (JAWS with Firefox ignores one outright). Assert against that
 document-level region rather than `::part(live-region)`. Each step is named like the canvas names
-it (`accessibleLabel`, then `data.label`, then the id); more than five simultaneous step changes are
-announced as the run summary instead of a list.
+it (a non-blank `accessibleLabel`, then a non-blank `data.label`, then the id); more than five
+simultaneous step changes are announced as the run summary instead of a list. A disconnected
+element announces nothing, so the mirror keeps the last text actually announced.
 
 **Themeable custom properties:** shared `--lr-flow-status-color` and the explicit
 `--lr-flow-status-pending-color`, `--lr-flow-status-running-color`,
@@ -4904,7 +4937,8 @@ Set the palette on a canvas/theme ancestor to keep all three presentations in sy
 
 - Purely a pushed-state conduit: it never starts, stops, or times a run itself — the host recomputes
   `decorations` (including `durationMs`) on whatever cadence its own execution engine ticks at.
-- `for` resolution matches `lr-flow-minimap`/`lr-flow-controls`.
+- `for` resolution matches `lr-flow-minimap`/`lr-flow-controls`. A `for` written before the first
+  update (a pre-upgrade property or a write right after `append()`) is still resolved and watched.
 - The public identity is `lr-flow-run-status` / `LyraFlowRunStatus`. The former overlay name is
   removed rather than retained as a second runtime tag or public type.
 
@@ -4941,9 +4975,10 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   painted from that segment's resolved `color`/`tone`. Without it a segment's own label is exposed
   only through a hover `title` (desktop-only, undiscoverable) and the visually-hidden breakdown
   list, so a meter split across more than two or three categories reads as unlabeled colour to a
-  sighted user. Non-interactive: it toggles nothing and emits nothing, mirroring
-  `lr-sequence-strip`'s `withLegend` rather than the interactive `lr-graph-legend`. The whole
-  subtree is `aria-hidden`, since `segment-list` already exposes the same names. Under
+  sighted user. By default it is presentational: it toggles nothing and emits nothing, mirroring
+  `lr-sequence-strip`'s `withLegend`, and the whole subtree is `aria-hidden`, since `segment-list`
+  already exposes the same names. While `interactive` is set its rows become the same filter
+  buttons as the bands and the legend stays in the accessibility tree. Under
   `shape="ring"` the host stops being a fixed square so the key flows below the ring instead of
   being clipped.
 - `legendDisplay: ContextMeterLegendDisplay = 'label'` (attribute `legend-display`) — what each
@@ -5042,7 +5077,8 @@ empty pair is DERIVED and carries no built-in treatment — it is the hook for y
 this bucket" styling, and a zero band stays actionable. The disabled pair is DECLARED: that control
 renders genuinely disabled (no tab stop, no hover or press affordance) and activating it emits no
 `lr-segment-activate-request`. Inertness is never inferred from a zero value, because a zero band is
-legitimately clickable in a budget meter. Also `limit` (the notice showing how many segments were admitted when input exceeded the limit).
+legitimately clickable in a budget meter. All of these state tokens render only while `interactive`
+is set; a presentational meter carries the bare `segment` and `legend-item` parts. Also `limit` (the notice showing how many segments were admitted when input exceeded the limit).
 
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
@@ -5055,8 +5091,10 @@ absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,
-`--lr-context-meter-legend-item-selected-bg` (a colour; unset leaves it unfilled) and
-`--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
+`--lr-context-meter-legend-item-selected-bg` (a colour that the row's hover and press fills are mixed
+from; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-color` (held through hover and press; unset, those keep their
+own), instead of
 styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default
@@ -5094,11 +5132,12 @@ tone stay in sync. Otherwise the component consumes shared tokens
 <lr-context-meter shape="ring" total="128000"></lr-context-meter>
 <script type="module">
   const [meter, ringMeter] = document.querySelectorAll("lr-context-meter");
-  meter.segments = [
+  const segments = [
     { label: "System prompt", value: 2200, tone: "neutral" },
     { label: "Conversation history", value: 61000, tone: "brand" },
     { label: "Retrieved context", value: 30800, tone: "warning" },
   ];
+  meter.segments = segments;
   ringMeter.segments = segments;
 </script>
 ```
@@ -5278,7 +5317,8 @@ page's `rows`. Set `totalItems` to the full event count for the selected month o
 from the paged table; the calendar remains a bounded month/day preview.
 
 **Keyboard:** the month grid has six rows of seven dates (including adjacent-month days)
-with one roving day tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
+with one roving day tab stop — the first of `focusedDate`, `value` and today inside the rendered
+grid, else the first day of the displayed month.
 Arrows move by 1 day (Left/Right swapped under RTL) or 7, PageUp/PageDown by one month (clamping
 the day), Home/End to the month's first/last day; stepping past the rendered grid rolls
 `viewDate` to the target's month and emits `lr-month-change`. Enter/Space select.
@@ -5394,10 +5434,12 @@ author; it renders as a column until measured (server-rendered markup included).
 `effectiveOrientation: 'vertical' | 'horizontal'` reports the axis in effect, and while `auto` the
 host carries a matching `data-effective-orientation` attribute. RTL mirrors the row like
 `horizontal`.
-`accessibleLabel?: string` (attribute `aria-label`) overrides the localized `"Timeline"` name —
-omitting it reads back `undefined` and falls back to that default, while an explicitly empty
-`aria-label` stays empty
-(the `role="list"` element is in the shadow root and never inherits a host attribute). Read-only
+`accessibleLabel: string | null = null` (attribute `aria-label`) overrides the localized `"Timeline"`
+name — omitting it reads back `null` and falls back to `label`, then that default, while an
+explicitly empty `aria-label` stays empty
+(the `role="list"` element is in the shadow root and never inherits a host attribute).
+`label: string = ''` (attribute `label`) is the accessible name used when no host `aria-label` is
+set. Read-only
 `itemCount: number` is the live count of default-slot `<lr-timeline-item>` assignments (including
 flattened forwarding slots); unrelated slotted elements and text nodes are ignored.
 `scale: 'flow' | 'time' = 'flow'` (attribute `scale`, type `LyraTimelineScale`) chooses how items
@@ -5486,14 +5528,17 @@ non-composed `slotchange` event is not a host-level public signal.
 
 **Slots:** `lr-timeline`'s default slot holds the items, in display order. On an item the **default
 slot is the title** (there is no `title` slot), plus `marker-icon` (marker glyph override; an empty
-slot falls back to a color-coded dot), `timestamp` (wins outright over the
+slot falls back to a color-coded dot), `icon` (alias of `marker-icon`; both render, in that order),
+`opposite` (content on the far side of the rail, usually a date; hidden while empty unless
+`with-opposite` is set), `timestamp` (wins outright over the
 `timestamp` property whenever it has assigned content), and `description` (its part is hidden
 entirely when empty).
 
 **CSS parts:** timeline `base` — the `role="list"` flex container (no separate `list` part; an
 `<ol>` while `ordered`). Item:
 `cluster` — the native count button rendered while that item represents a cluster, with a 40px
-minimum action surface; `cluster-count` — its painted count pill; `base`, `track`
+minimum action surface; `cluster-count` — its painted count pill; `base`, `opposite` (wrapper
+around the `opposite` slot, sized by `--lr-timeline-opposite-size`, default `30%`), `track`
 (marker + rail spine, always the opposite axis from `base`), `marker`
 (`aria-hidden="true"`, decorative — except inside an `ordered` timeline, where it is the exposed
 ring around the number), `marker-number` (the step number text, only inside an `ordered`
@@ -5594,7 +5639,8 @@ is reconciled again after source replacement, rebind or refresh. Invalid empty/b
 controlled paths are not forwarded. This adapter has no source search/copy controls.
 
 Source rows display the file name, diff summary and Git status when supplied. The accessible name
-includes those same details.
+includes those same details; a blank `name` displays the path, and each status letter is an image
+named by its localized status.
 
 With `treeSource` undefined, the following snapshot and lazy-directory route applies.
 
@@ -5622,7 +5668,8 @@ updates only the affected ancestor paths. An explicit `requestUpdate()` refreshe
 
 **Read-only getters:** `dataTruncated: boolean` — `true` when normalization omitted a malformed,
 duplicate, cyclic, over-depth or over-budget entry, or when the directories currently expanded hold
-more rows than the composed tree's configured row budget.
+more rows than the composed tree's configured row budget. Entries `setChildren()` omits count too,
+and earlier omissions stay reported until `nodes` is reassigned.
 When source normalization reaches its 10,000-node cap, the host shows a localized `limit` part;
 the composed tree shows its own notice when its configured valid-node cap is reached.
 
@@ -5637,7 +5684,8 @@ children; an empty result ends the busy state without expanding. No placeholder 
 `revealSourceKey(key: string): Promise<boolean>`, which requests a provider reveal and focuses its
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
 valid `focusIndex` for successful reveal. `expandAll()` and `collapseAll()` forward to the underlying
-`<lr-tree>` only in legacy mode and are no-ops in source mode. `setChildren()` updates the legacy
+`<lr-tree>` only in legacy mode and are no-ops in source mode; `collapseAll()` also collapses
+directories beyond the row budget and supersedes a pending `expandAll()`. `setChildren()` updates the legacy
 `nodes` input; it does not mutate the provider. Source branch toggles use `project(toggle)` rather
 than `lr-load-children`.
 
@@ -5683,10 +5731,13 @@ in the owning document's shared polite live region; copy intent is never announc
 
 **CSS parts:** `base` (the `<dl>` root), `name` (the `<dt>` text), `value-cell` (the `<dd>` wrapping
 an entry's value text and buttons), `value` (carries `data-masked`), `reveal-button`,
-`copy-button`, and `limit` (a localized note shown when `entries` exceeds the 10,000-entry ceiling).
+`copy-button`, and `limit` (a localized note shown when more entries exist than the first 500
+rendered rows, counting both retained entries past that render cap and input beyond the
+10,000-entry ceiling).
 
 **Themeable custom properties:** `--lr-env-list-button-hover-bg` (default `var(--lr-color-brand-quiet)`)
-and `--lr-env-list-button-active-bg` (reveal/copy button hover and pressed fills),
+and `--lr-env-list-button-active-bg` (reveal/copy button hover and pressed fills; when set they also
+apply to a revealed entry's reveal button),
 `--lr-env-list-reveal-active-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-env-list-reveal-active-border-color` (default
 `var(--lr-color-brand)`) — the background and border color of a revealed entry's reveal button. The background is also the
@@ -5704,8 +5755,11 @@ A semantic `dl` for label/value facts in a detail panel. Use property-only
 `LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string }`. Number
 values use the effective locale, align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
+Items are read from own data fields when assigned (reassign a new array to change them; an item
+whose fields are getters is skipped), and at most the first 10,000 render.
 An item `icon` (an `<lr-icon>` name, from the optional `icon-library` attribute, property `iconLibrary`) or `swatch` (any CSS
-color; an invalid one is ignored) adds a decorative `aria-hidden` lead before the label, which
+color; an invalid one, or one that could load a resource such as `url()` or `image-set()`, is
+ignored) adds a decorative `aria-hidden` lead before the label, which
 follows the writing direction; `swatch` wins when both are set. In slotted markup, put your own
 `<lr-icon aria-hidden="true">` or colored element inside the `dt`.
 
@@ -5941,10 +5995,12 @@ button, while a host or provider load error is shown.
 **CSS parts:** `base`, `toolbar`, `search`, `tag-filter`, `selection-bar`, `selection-count`,
 `clear-selection`, `table`, `row`, `cell`, `header-cell`, `document-name`, `error-row`, `error-cell`,
 `error` (the nested table's built-in `lr-empty` host), `error-base`, `error-icon`, `error-heading`,
-`error-description`, `error-actions`, `retry-button`, `limit` (the count of distinct tags omitted
-from the facet), `selection-status` (counted-source selection loading/error), `selection-retry`,
+`error-description`, `error-actions`, `retry-button`, `limit` (a note counting what was left out:
+the local documents omitted past `maxDocuments`, or the distinct tags omitted from the facet; each
+renders as its own note), `selection-status` (counted-source selection loading/error), `selection-retry`,
 `cursor-navigation` (the named navigation region), `cursor-previous`, `cursor-next`,
-`cursor-restart`, and `cursor-status` (end/history-boundary text).
+`cursor-restart`, and `cursor-status` (end/history-boundary text; each message is its own child
+element).
 
 `selection-bar` is visible ordinary content, not a shadow live region. `selectedDocumentIds`
 assignments stay silent; each selection change the user makes (row or select-all checkbox, "Clear
@@ -5979,13 +6035,17 @@ slotted content pass through. Programmatic query assignments remain silent.
 The normalized `value` present at the first update is the form reset default. Later property writes
 and user edits change only the live query; `form.reset()` restores that initial model, clears
 interaction/touched state and the save-name draft, and retains a caller-set custom validity message
-like a native control.
+like a native control. Validation messages follow later `locale`, `.strings` and catalog changes.
+While disabled (directly or through a fieldset) the builder reports `aria-invalid="false"` and its
+fields show no inline error. Committing either hop select reveals an invalid hop range on
+`max-hops`.
 
 Removing a focused relationship/node filter chip moves focus to the adjacent chip, or to that
-filter's add picker when no chips remain. `savedQueries` is controlled: when the host applies a
-focused accepted `lr-query-delete` notification, focus follows the adjacent saved-query delete
-action, or the stable save-name input when the list becomes empty. Updates that did not remove the
-focused control never move external focus.
+filter's add picker when no chips remain. `savedQueries` is controlled: when the host removes the
+saved query whose Load or delete action holds focus (for example after an accepted
+`lr-query-delete`), focus follows the same action of the adjacent saved query, or the stable
+save-name input when the list becomes empty. Updates that did not remove the focused control never
+move external focus. A saved query with a blank `name` is labelled by its `id`.
 
 **Properties and getters:** clone-owned frozen `value: GraphQuery`; `customError` (`custom-error`),
 `label`, `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
@@ -6064,10 +6124,8 @@ shared `--lr-icon-button-bg` (default `transparent`), `--lr-icon-button-border` 
 `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-hover-color` and `--lr-icon-button-active-color`. Unset hooks preserve the current shared
 surface/text/brand/danger colors and hover/active mixes. They are inline `var()` fallbacks at the
 longhand that consumes them, so an override on a parent themes every descendant builder without
-being shadowed by a declaration on the component host.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
+being shadowed by a declaration on the component host. An unset
+`--lr-graph-query-builder-save-active-bg` mixes the pressed Save fill from the Save hover fill.
 
 **Additional API surface:**
 
@@ -6086,7 +6144,7 @@ Further custom properties:
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -6114,7 +6172,8 @@ builder's public option type and first-value-wins behavior.
 aliases to `lr-condition-builder` / `LyraConditionBuilder` / `ConditionBuilder*`. Update the tag,
 granular import path, class/type imports, selectors, and framework bindings together.
 
-**Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, and `disabled`.
+**Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, `disabled`,
+`fixedCombinator` and `maxConditions` (both described above).
 Structured inputs are bounded (200 fields and conditions, 500 options per field, 256 characters
 per string), malformed records and blank field names/option values/condition ids are skipped,
 duplicates use the first valid record, and unknown closed-vocabulary values normalize to their
@@ -6128,18 +6187,22 @@ assignment boundary. Create and reassign a new `fields` array or `value` record 
 `field-unavailable`, `operator-not-allowed`, `operator-arity`, or `value-type`.
 `invalidConditionIds` projects their ids in model order, `checkValidity()` tests the current model,
 and `reportValidity()` additionally focuses the first affected field/operator/value control. The
-root group and every condition render explicit `aria-invalid="true"|"false"`. A non-finite
-controlled number is therefore preserved and reported as `value-type`; numeric text entered through
+root group renders explicit `aria-invalid="true"|"false"`; within a row, the control that owns the
+issue carries the invalid state and its error text (an `operator-arity` issue on a row with no
+value control shows on the operator control), since a `listitem` row cannot. A non-finite
+controlled number is therefore preserved and reported as `value-type`, with its number control left
+blank rather than showing `NaN` or `Infinity`; numeric text entered through
 the UI still becomes unset when parsing overflows. Check validity before sending restored data to a
 backend, particularly because JSON serializes non-finite numbers as `null`.
 
 `ConditionBuilderField.min`/`max` accept finite numbers for `type: 'number'` and bounded strings for
 `type: 'date'`; `step` accepts a positive finite number for numeric fields. These constraints are
-forwarded to the composed `lr-input`/`lr-date-input`. They are omitted for other field types, and
+forwarded to the composed `lr-number-input`/`lr-date-input`. They are omitted for other field types, and
 leaving all three unset preserves the previous unconstrained controls.
 
 **Methods:** `addCondition()` appends a condition using the first available field and emits a frozen
-`lr-add-condition`; it is a no-op while disabled or when there are no fields. `checkValidity()` and
+`lr-add-condition`; it is a no-op while disabled, when there are no fields, or once `maxConditions`
+(at most 200) rows exist. `checkValidity()` and
 `reportValidity()` validate without changing `value`.
 `removeCondition(id)` removes the matching condition and emits `lr-remove-condition`
 (`detail: { conditionId }`); it is a
@@ -6151,7 +6214,7 @@ The form-associated graph query builder also emits `lr-change` for a committed q
 **Events:** `lr-input`, `lr-add-condition`, `lr-remove-condition`; all details and nested model
 snapshots are readonly and frozen. **CSS parts:** `base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `add-button`,
-`remove-button`, `empty`.
+`remove-button`, `limit`, `empty`.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove
@@ -6905,7 +6968,8 @@ remains, and shows a notice when it reaches a data or rendering limit. A value t
 stays in the table, with its own notice. A node with a missing, blank or repeated `id`, or a leaf
 whose `value` is negative, non-finite or not a number, is omitted with a localized `valueInvalid`
 notice ("The value is invalid."); when no node remains, that text is the error status instead. A
-zero-valued leaf is omitted silently. A node with an invalid value or no valid children does
+zero-valued leaf, or a branch with an empty `children` array and no `value`, is omitted
+silently. A node with an invalid value or no valid children does
 not reserve its ID, so a later valid node can use it. If `valueFormatter` throws, the value uses
 the default formatting.
 
@@ -6925,7 +6989,7 @@ A nested tile's accessible name and table row include its level and parent path.
 **CSS custom properties:** `--lr-treemap-height`.
 **CSS parts:** `base`, `plot`, `description`, `tile`, `tile-label`, `tooltip`, `legend`,
 `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`, `empty`, `loading`,
-and `limit`.
+`error` (every supplied node is invalid), and `limit`.
 
 ```html
 <lr-treemap id="usage" label="Infrastructure usage" data-table-toggle></lr-treemap>
@@ -6962,8 +7026,7 @@ and `limit`.
 Show how quantities move across stages. The SVG lays out nodes in columns and connects them
 with ribbons whose thickness is proportional to the flow. Each node represents the greater of
 its incoming and outgoing totals. The legend identifies nodes with outgoing flows and uses the
-same colors as their ribbons. Where space permits, a ribbon displays its supplied label or
-its formatted value.
+same colors as their ribbons. Where space permits, a ribbon displays its supplied label.
 
 | Property | Attribute | Purpose |
 | --- | --- | --- |
@@ -7007,7 +7070,7 @@ carries `LyraSankeyDatum` detail. Node detail is `{ kind: 'node', id, label, val
 An unlabelled link uses a localized description of its endpoints for the event label.
 
 Nodes and ribbons use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
-**CSS custom properties:** `--lr-sankey-height`.
+**CSS custom properties:** `--lr-sankey-height`, `--lr-sankey-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `node`, `node-label`, `link`, `link-label`,
 `tooltip`, `legend`, `legend-item`, `legend-swatch`, `legend-label`, `data-table`,
 `data-table-toggle`, `empty`, `loading`, `error`, and `limit`.
@@ -7095,10 +7158,11 @@ carries `LyraChordDatum` detail. Entity detail is
 `{ kind: 'ribbon', source, target, value }`, where `source` and `target` are entity IDs.
 
 Arc labels appear where space permits and are omitted when the circle would become too small;
+their boxes grow with the rendered label line, such as under an enlarged root font size;
 the full names are available through the tooltip, legend, and accessible names. The diagram
 mirrors in right-to-left layouts.
 The diagram and legend use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
-**CSS custom properties:** `--lr-chord-height`.
+**CSS custom properties:** `--lr-chord-height`, `--lr-chord-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `entity`, `entity-label`, `ribbon`, `tooltip`,
 `legend`, `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`,
 `empty`, `loading`, `error`, and `limit`.
@@ -7177,7 +7241,8 @@ exceeded limit shows an error for the input, and a later change into an error is
 assertively. If `valueFormatter` throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so region
-labels keep their token font size at any width. Labels use the interior span of the labelled polygon. Set
+labels keep their token font size at any width. Labels use the interior span of the labelled polygon;
+a span too narrow for any text gets no label, and label boxes grow with the rendered label line. Set
 `--lr-choropleth-label-max-size` to cap their inline size. Set `--lr-choropleth-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
@@ -7197,7 +7262,7 @@ available to assistive technology while visually collapsed.
 **Events:** `lr-datum-activate` fires on click, Enter, or Space. It bubbles, is composed, and
 carries `LyraChoroplethDatum` detail `{ id, label, value }`. An absent value is `null`.
 
-**CSS custom properties:** `--lr-choropleth-height`.
+**CSS custom properties:** `--lr-choropleth-height`, `--lr-choropleth-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `region`, `region-label`, `tooltip`, `legend`,
 `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`, `empty`,
 `loading`, `error`, and `limit`.
@@ -7284,8 +7349,8 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 - `items: readonly LyraBarListItem[] = []` (property only)
 - `labelWrap: boolean = false` (attribute `label-wrap`, reflected) — wraps a long row label onto several lines at any width instead of truncating it with an ellipsis; a narrow allocation already wraps.
 - `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip.
-- `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
-- `selected: string = ''` is the selected key. The empty string means no selection.
+- `selectable: boolean = false` (attribute `selectable`, reflected) enables native toggle buttons for uniquely keyed rows.
+- `selected: string = ''` (attribute `selected`, reflected) is the selected key. The empty string means no selection.
 - `label: string = ''` (accessible name of the list)
 - `max?: number` (attribute `max`; unset, non-finite or non-positive uses the largest value)
 - `sort: LyraBarListSort = 'descending'` (attribute `sort`, reflected; `'descending' | 'ascending' | 'none'`,
@@ -7465,8 +7530,10 @@ localized generic chart name). Its visually hidden `description` text names the 
 range (`categoryBarRange` joined with the locale's list format). The drawing, marker and boundary
 labels are `aria-hidden`. With `withLabels` each range's start value and the scale's end show under
 the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
-locale. `values` and `variants` are owned collections. When no range has a positive width, the
-`empty` part renders instead.
+locale. The scale's end value keeps its own space at the inline end, so a narrow trailing range's
+start value truncates before it instead of under it. `values`, `variants` and `markers` are owned
+collections. When no range has a positive width, the `empty` part renders inside the same named
+group instead.
 
 **Properties:**
 
@@ -7525,9 +7592,17 @@ locale. `values` and `variants` are owned collections. When no range has a posit
 Import the item type from the registration entry or the package root.
 `LyraTodoItem { readonly text: string; readonly icon?: string; readonly iconPath?: string; readonly severity?: LyraTodoSeverity; readonly count?: number; readonly href?: string; readonly action?: string; readonly done?: boolean }`.
 
+| Property | Attribute | Purpose |
+| --- | --- | --- |
+| `items` | — | `readonly LyraTodoItem[]`, default `[]`. Assign a new array to update it. |
+| `open` | `open` | Whether the disclosure is expanded. Defaults to `false`; reflects. |
+
 **Events:** `lr-action` — an application command was activated. The detail contains `action` and `item`.
 
-**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`.
+**Slots:** `empty` — replaces the localized empty state.
+
+**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`, `limit`.
+Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) for styling.
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
 `items` as a JavaScript array. Each item has required `text`, optional decorative built-in icon name
@@ -7540,6 +7615,9 @@ Use `href` for navigation, or provide a string `action` to render a command butt
 `lr-action` and read `event.detail.action` and `event.detail.item`. A rejected URL yields an
 inert row. Caller-owned text is rendered as plain text. When there are no items, the localized
 empty state is visible immediately. Supply a named `empty` slot to replace it. The disclosure uses native keyboard behavior.
+The disclosure control is always named by its visible counts; a host `aria-label` names the
+disclosure group around it. A blank `icon` or `iconPath` renders no icon. When `items` exceeds the
+10,000-entry collection limit, the first 10,000 render with a localized `limit` notice.
 
 ```html
 <lr-todo-list id="inbox" open></lr-todo-list>
@@ -7556,7 +7634,7 @@ empty state is visible immediately. Supply a named `empty` slot to replace it. T
 ## `lr-time-strip`
 
 Use a numeric axis to display intervals. Choose the units and origin for
-`min`, `max`, and all positions. For a day measured in elapsed minutes, set `max`
+`min` (default `0`), `max` (default `100`), and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
 Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
 axis contains no intervals. The legend appears when there are categories or bands to explain.
@@ -7709,6 +7787,7 @@ to change the height of each row. `--lr-time-strip-band-color` (default
   `TimeStripPositionFormatter` takes a numeric position and an optional `TimeStripPositionRole`.
   `TimeStripPositionRole` accepts `'start' | 'end' | 'tick' | 'mark'`.
   `TimeStripTable` accepts `'disclosure' | 'hidden' | 'none'`.
+  `TimeStripStyle` accepts `'solid' | 'outline' | 'pattern'`; only a `solid` kind paints a hatch.
 
   `TimeStripHatch {
     readonly label: string;
@@ -7725,7 +7804,7 @@ to change the height of each row. `--lr-time-strip-band-color` (default
     readonly style?: TimeStripStyle;
   }`
 
-## `<lr-tile-map>`
+## `lr-tile-map`
 
 Import `@aceshooting/lyra-ui/components/lr-tile-map.js` to compare regional totals on an equal-square grid. The component draws its own SVG and needs no geometry, tile service or map renderer.
 
@@ -7743,10 +7822,25 @@ The `regions` property accepts rows with the following shape.
   readonly label?: string;
 }`
 
-The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. Coordinates are zero-based integers up to 63. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
+The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. Coordinates are zero-based integers up to 63. Every placed code draws a square, with no-data squares for codes without a value, and custom codes take locale names rather than US state names whatever `layout` says. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
+
+**Properties:**
+
+- `regions: readonly TileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
+  case-insensitive code; the first valid duplicate wins
+- `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
+  arrangement; ignored while `tiles` is set
+- `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
+  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`
+- `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
+  takes precedence for the plot and table names
+- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column
+- `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
+  titles and table values
 
 The legend uses the minimum and maximum plotted values, including negative values. `valueLabel` (`value-label`) labels the legend and the table's value column. `valueFormatter` formats values across the plot, legend and table. The ranked native table is available to screen readers by default. Set `withDataTable` (`with-data-table`) to show it visually. Forced-colors mode always displays the numeric alternative.
 
 ### CSS parts
 
-`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values.
+`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.

@@ -151,7 +151,8 @@ it('shows a tokenized hover outline on the interactive SVG surface', async () =>
     const computed = getComputedStyle(svg);
     expect(computed.outlineStyle).to.equal('solid');
     expect(computed.outlineWidth).to.not.equal('0px');
-    expect(computed.outlineOffset).to.equal('0px');
+    // Drawn inside the SVG box: the horizontally scrolling base would clip an outer outline.
+    expect(parseFloat(computed.outlineOffset) + parseFloat(computed.outlineWidth)).to.be.at.most(0);
   } finally {
     await resetMouse();
   }
@@ -1412,30 +1413,27 @@ it('relayouts when scale changes on a mounted element without reassigning words'
   expect(sqrtSize).to.not.equal(linearSize);
 });
 
-it('requests an update for a redundant scale/wordRotation assignment that still normalizes to the current value', async () => {
-  const el = (await fixture(html`<lr-word-cloud .words=${WORDS}></lr-word-cloud>`)) as LyraWordCloud;
+it('repairs unsupported scale and word-rotation attributes to the values in effect', async () => {
+  const el = await fixture<LyraWordCloud>(html`<lr-word-cloud scale="bogus" word-rotation="bogus" .words=${WORDS}></lr-word-cloud>`);
   await el.updateComplete;
-  expect(el.scale).to.equal('linear');
-  expect(el.wordRotation).to.equal('none');
+  const state = () => [el.scale, el.getAttribute('scale'), el.wordRotation, el.getAttribute('word-rotation')];
+  expect(state()).to.deep.equal(['linear', 'linear', 'none', 'none']);
 
-  let updateCount = 0;
-  const originalRequestUpdate = el.requestUpdate.bind(el);
-  el.requestUpdate = ((...args: Parameters<typeof originalRequestUpdate>) => {
-    updateCount++;
-    return originalRequestUpdate(...args);
-  }) as typeof el.requestUpdate;
-  try {
-    el.scale = 'bogus' as never;
-    expect(el.scale).to.equal('linear');
-    expect(updateCount).to.be.greaterThan(0);
+  el.scale = 'sqrt';
+  el.wordRotation = 'mixed';
+  await el.updateComplete;
+  expect(state()).to.deep.equal(['sqrt', 'sqrt', 'mixed', 'mixed']);
 
-    updateCount = 0;
-    el.wordRotation = 'bogus' as never;
-    expect(el.wordRotation).to.equal('none');
-    expect(updateCount).to.be.greaterThan(0);
-  } finally {
-    el.requestUpdate = originalRequestUpdate;
-  }
+  el.setAttribute('scale', 'bogus');
+  el.setAttribute('word-rotation', 'bogus');
+  await el.updateComplete;
+  expect(state()).to.deep.equal(['linear', 'linear', 'none', 'none']);
+
+  el.scale = 'sqrt';
+  el.scale = 'bogus' as never;
+  el.wordRotation = 'bogus' as never;
+  await el.updateComplete;
+  expect(state()).to.deep.equal(['linear', 'linear', 'none', 'none']);
 });
 
 describe('lr-word-cloud parent re-render with unchanged bindings', () => {

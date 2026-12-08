@@ -34,6 +34,24 @@ describe('lr-stat loading', () => {
     expect(getComputedStyle(skeleton).animationName === 'none').to.equal(reduced);
   });
 
+  it('exposes no stale unit or exact value while the skeleton stands in for the value', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Latency" value="42" unit="ms" exact-value="42.03 ms" loading></lr-stat>`);
+    const value = part(el, 'value')!;
+    const unitId = part(el, 'unit')!.id;
+    const exposure = () => [value.getAttribute('title'), value.getAttribute('tabindex'), value.getAttribute('aria-describedby'),
+      (value.getAttribute('aria-labelledby') ?? '').split(' ').includes(unitId), el.shadowRoot!.querySelectorAll('.exact-reveal').length];
+    expect(exposure()).to.deep.equal([null, null, null, false, 0]);
+    el.loading = false;
+    await el.updateComplete;
+    expect(exposure()).to.deep.equal(['42.03 ms', '0', `${value.id}-exact`, true, 1]);
+    const linked = await fixture<LyraStat>(html`<lr-stat label="Latency" value="42" unit="ms" exact-value="42.03 ms" href="#x" loading></lr-stat>`);
+    const anchor = linked.shadowRoot!.querySelector('a')!;
+    expect([anchor.textContent!.trim(), anchor.hasAttribute('aria-describedby')]).to.deep.equal(['Latency', false]);
+    linked.loading = false;
+    await linked.updateComplete;
+    expect([anchor.textContent!.trim(), anchor.hasAttribute('aria-describedby')]).to.deep.equal(['Latency 42 ms', true]);
+  });
+
   it('is inert when unset', async () => {
     const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="9"></lr-stat>`);
     expect(el.loading).to.equal(false);

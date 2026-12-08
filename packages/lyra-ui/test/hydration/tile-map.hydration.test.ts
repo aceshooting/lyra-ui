@@ -11,8 +11,6 @@ it('hydrates the ranked values and region tiles from the same data', async () =>
   for (const root of [server.querySelector('lr-tile-map')!.shadowRoot!, hydrated.shadowRoot!]) {
     expect(root.querySelector('tbody th')!.textContent).to.equal('Germany');
     expect(root.querySelectorAll('svg [data-valued]').length).to.equal(2);
-    expect(root.querySelector('[data-code="DE"]')!.parentElement!.getAttribute('aria-label')).to.include('Germany');
+    expect(root.querySelector('[data-code="DE"]')!.parentElement!.querySelector('title')!.textContent).to.equal('Germany: 25');
   }
-  const cell = hydrated.shadowRoot!.querySelector('[data-code="DE"]')!.parentElement!;
-  expect(cell.querySelector('title')!.textContent).to.equal(cell.getAttribute('aria-label'));
 });

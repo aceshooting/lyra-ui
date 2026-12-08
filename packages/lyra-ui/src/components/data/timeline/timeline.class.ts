@@ -11,6 +11,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
@@ -115,9 +116,16 @@ function timelineEpochMs(
   raw: Date | string | number | null | undefined
 ): number | null {
   if (raw == null) return null;
-  const date =
-    raw instanceof Date ? raw : typeof raw === 'number' ? new Date(raw) : new Date(String(raw));
-  const ms = date.getTime();
+  let ms: number;
+  try {
+    // A brand check rather than instanceof, so a Date from another realm keeps its milliseconds.
+    ms = isDateObject(raw)
+      ? Date.prototype.getTime.call(raw)
+      : typeof raw === 'number' ? raw : new Date(String(raw)).getTime();
+  } catch {
+    // A hostile value (a revoked proxy, a throwing conversion) places nothing.
+    return null;
+  }
   return Number.isFinite(ms) ? ms : null;
 }
 
@@ -418,17 +426,21 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private readonly clusterActivations = new Map<LyraTimelineItem, () => void>();
   private readonly timestampObservedItems = new Set<LyraTimelineItem>();
   private readonly numberedItems = new Set<LyraTimelineItem>();
-  private clusterMeasurementFrame?: number;
-  private clusterMeasurementView?: Window;
+  private readonly clusterMeasurementFrame = new OwnedFrame(this);
   private readonly timeExtentFrame = new OwnedFrame(this);
   private focusRepairGeneration = 0;
   private cachedTimelineItems?: LyraTimelineItem[];
   private readonly timePositionedItems = new Set<LyraTimelineItem>();
   private readonly overflowObservedItems = new Set<Element>();
   private overflowItemsPending = true;
-  private timeGeometryObserver?: ResizeObserver;
   private timeGeometryBase?: HTMLElement;
-  private timeGeometryView?: Window;
+  private readonly timeGeometryObserver = new OwnedResizeObserver(this, entries => {
+    for (const entry of entries) this.invalidateTimeGeometry(entry.target === this.timeGeometryBase ? undefined : entry.target);
+    this.scrollOverflow.measure();
+    this.syncScrollTabStop();
+    this.scheduleTimeExtentMeasurement();
+    if (this.collision === 'cluster') this.scheduleClusterMeasurement();
+  });
   private readonly geometryObservedItems = new Set<Element>();
   private readonly itemGeometry = new Map<Element, { bottom: number; extent: number }>();
 
@@ -493,8 +505,11 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    // The observer belongs to the previous document's realm; connectedCallback() re-arms it.
+    // Observers and frames belong to the previous document's realm; connectedCallback() re-arms them.
     this.resetAutoOrientation();
+    this.cancelClusterMeasurement();
+    this.timeExtentFrame.cancel();
+    this.stopTimeGeometryObserver();
   }
 
   /** Observes the host while `orientation="auto"`; idempotent. */
@@ -533,7 +548,9 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private autoRunsAsRow(): boolean {
     const width = this.measuredInlineSize;
     if (!Number.isFinite(width) || width <= 0) return false;
-    const fontSize = Number.parseFloat(getComputedStyle(this).fontSize);
+    const view = this.ownerDocument?.defaultView;
+    if (!view) return false;
+    const fontSize = Number.parseFloat(view.getComputedStyle(this).fontSize);
     if (!Number.isFinite(fontSize) || fontSize <= 0) return false;
     return width >= Math.max(1, this.slottedCount) * fontSize * AUTO_ROW_ITEM_EMS;
   }
@@ -553,14 +570,17 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       this.syncEffectiveOrientation();
     }
     if (this.isConnected && this.orientation === 'auto') {
+      const measure = () => {
+        const width = this.getBoundingClientRect().width;
+        this.measuredInlineSize = width > 0 ? width : Number.NaN;
+        this.syncEffectiveOrientation();
+      };
       // Seed the first render from the current allocation so a client-rendered auto timeline does
       // not paint one axis and then flip (deferred past hydration, which keeps the column the
-      // server rendered); the observer owns every later change.
-      this.seedFirstRenderState(() => {
-        const width = this.getBoundingClientRect().width;
-        if (width > 0) this.measuredInlineSize = width;
-        this.syncEffectiveOrientation();
-      });
+      // server rendered); the observer owns every later change. Re-entering auto measures afresh
+      // for the same reason, since nothing observed the allocation while it was off.
+      if (!this.hasUpdated) this.seedFirstRenderState(measure);
+      else if (changed.has('orientation')) measure();
     }
     if (!this.hasUpdated) {
       this.seedFirstRenderState(() => this.applyTimeScale());
@@ -579,8 +599,10 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     // Flow items share overflow observation; time-positioned items use target-specific geometry
     // invalidation so an item resize does not remeasure every sibling. Structural updates enroll
     // only new targets, while allocation and placement changes refresh the complete geometry.
-    if (changed.size === 0 || [...changed.keys()].some(key => key !== 'accessibleLabel')) this.invalidateTimeGeometry();
-    if (this.overflowItemsPending || changed.has('scale') || changed.has('_effectiveOrientation')) this.syncItemObservations();
+    // The accessible name never moves an item, so a label-only update keeps the measured geometry.
+    if (changed.size === 0 || [...changed.keys()].some(key => key !== 'accessibleLabel' && key !== 'label')) this.invalidateTimeGeometry();
+    // Toggling `ordered` swaps the base element, which the geometry observer must follow.
+    if (this.overflowItemsPending || changed.has('scale') || changed.has('_effectiveOrientation') || changed.has('ordered')) this.syncItemObservations();
     if (changed.has('ordered') || changed.has('start')) this.syncOrdinals();
     // After the controller's own `hostUpdated()` measurement, which Lit runs before this method,
     // so the overflow attribute read below is this render's.
@@ -700,7 +722,12 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   [TIMELINE_ITEM_ORDINAL_OF](item: Element): number | undefined {
     if (this.scale === 'time') this.onTimelineItemTimestampChange();
     if (!this.ordered) return undefined;
-    const index = this.timelineItems().indexOf(item as LyraTimelineItem);
+    let index = this.timelineItems().indexOf(item as LyraTimelineItem);
+    if (index < 0) {
+      // An item connecting before this slot's slotchange is not in the cached list yet.
+      this.cachedTimelineItems = undefined;
+      index = this.timelineItems().indexOf(item as LyraTimelineItem);
+    }
     if (index < 0) return undefined;
     this.numberedItems.add(item as LyraTimelineItem);
     return this.firstOrdinal + index;
@@ -1021,10 +1048,8 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   }
 
   private stopTimeGeometryObserver(): void {
-    this.timeGeometryObserver?.disconnect();
-    this.timeGeometryObserver = undefined;
+    this.timeGeometryObserver.clear();
     this.timeGeometryBase = undefined;
-    this.timeGeometryView = undefined;
     this.geometryObservedItems.clear();
     this.itemGeometry.clear();
   }
@@ -1036,33 +1061,25 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       this.stopTimeGeometryObserver();
       return;
     }
-    if (view !== this.timeGeometryView || base !== this.timeGeometryBase) {
+    if (base !== this.timeGeometryBase || !this.timeGeometryObserver.active) {
       this.stopTimeGeometryObserver();
-      const Observer = view.ResizeObserver;
-      if (!Observer) return;
-      const observer = new Observer(entries => {
-        if (this.timeGeometryObserver !== observer || this.ownerDocument.defaultView !== view) return;
-        for (const entry of entries) this.invalidateTimeGeometry(entry.target === base ? undefined : entry.target);
-        this.scrollOverflow.measure();
-        this.syncScrollTabStop();
-        this.scheduleTimeExtentMeasurement();
-        if (this.collision === 'cluster') this.scheduleClusterMeasurement();
-      });
-      this.timeGeometryObserver = observer;
+      this.timeGeometryObserver.observe(base);
+      if (!this.timeGeometryObserver.active) {
+        this.stopTimeGeometryObserver();
+        return;
+      }
       this.timeGeometryBase = base;
-      this.timeGeometryView = view;
-      observer.observe(base);
     }
     const items = new Set(this.timelineItems());
     for (const previous of this.geometryObservedItems) {
       if (items.has(previous as LyraTimelineItem)) continue;
-      this.timeGeometryObserver?.unobserve(previous);
+      this.timeGeometryObserver.unobserve(previous);
       this.geometryObservedItems.delete(previous);
       this.itemGeometry.delete(previous);
     }
     for (const item of items) {
       if (this.geometryObservedItems.has(item)) continue;
-      this.timeGeometryObserver?.observe(item);
+      this.timeGeometryObserver.observe(item);
       this.geometryObservedItems.add(item);
     }
   }
@@ -1071,41 +1088,14 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    * observed cluster actions synchronously inside their observer callback would create a resize
    * notification loop whenever a larger count changes the action's footprint. */
   private scheduleClusterMeasurement(): void {
-    const view = this.ownerDocument.defaultView;
-    if (!view) return;
-    if (
-      this.clusterMeasurementFrame !== undefined &&
-      this.clusterMeasurementView === view
-    ) {
-      return;
-    }
-    this.cancelClusterMeasurement();
-    this.clusterMeasurementView = view;
-    this.clusterMeasurementFrame = view.requestAnimationFrame(() => {
-      this.clusterMeasurementFrame = undefined;
-      this.clusterMeasurementView = undefined;
-      if (
-        this.isConnected &&
-        this.ownerDocument.defaultView === view &&
-        this.scale === 'time' &&
-        this.collision === 'cluster'
-      ) {
-        this.applyTimeScale();
-      }
+    if (this.clusterMeasurementFrame.pending) return;
+    this.clusterMeasurementFrame.schedule(() => {
+      if (this.scale === 'time' && this.collision === 'cluster') this.applyTimeScale();
     });
   }
 
   private cancelClusterMeasurement(): void {
-    if (
-      this.clusterMeasurementFrame !== undefined &&
-      this.clusterMeasurementView
-    ) {
-      this.clusterMeasurementView.cancelAnimationFrame(
-        this.clusterMeasurementFrame
-      );
-    }
-    this.clusterMeasurementFrame = undefined;
-    this.clusterMeasurementView = undefined;
+    this.clusterMeasurementFrame.cancel();
   }
 
   private sameClusters(
@@ -1254,6 +1244,10 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       this.collisionClusters = frozen;
       this.syncClusterPresentations(frozen);
       this.scheduleClusterFocusRepair(focusRepair);
+    } else if (frozen.length > 0) {
+      // A representative that upgraded since the clusters were formed still needs its count
+      // action; an unchanged presentation is a no-op on the item.
+      this.syncClusterPresentations(this.collisionClusters);
     }
     for (const cluster of frozen) {
       cluster.items[0]!.style.setProperty(
@@ -1266,14 +1260,13 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private syncClusterPresentations(
     clusters: readonly TimelineCluster[]
   ): void {
+    if (clusters.length === 0) return;
+    const format = getNumberFormat(this.effectiveLocale);
     for (const cluster of clusters) {
       const representative = cluster.items[0]!;
       const activate = this.clusterActivations.get(representative);
-      if (!activate) continue;
-      const countText = getNumberFormat(this.effectiveLocale).format(
-        cluster.items.length
-      );
-      if (!isTimelineClusterItemContract(representative)) continue;
+      if (!activate || !isTimelineClusterItemContract(representative)) continue;
+      const countText = format.format(cluster.items.length);
       representative[SET_TIMELINE_CLUSTER_PRESENTATION]({
         accessibleLabel: this.localize(
           'timelineClusterCount',

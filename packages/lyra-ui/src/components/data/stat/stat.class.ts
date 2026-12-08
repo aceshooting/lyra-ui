@@ -1,6 +1,7 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -109,12 +110,12 @@ export interface StatRow {
  *   `[part="rows"]`; the space between sections (caption, sub, spark, rows) is `--lr-stat-gap`.
  * @cssprop [--lr-stat-trend-good-color=var(--lr-color-success)] - Text color of the trend pill
  *   when its polarity is "good". Independent of the headline value's `variant="success"` tint,
- *   which reads the shared `--lr-color-success` token directly.
+ *   which reads `--lr-stat-value-success-color`.
  * @cssprop [--lr-stat-trend-good-bg=color-mix(in srgb, var(--lr-color-success) 8%, transparent)] -
  *   Background of the trend pill when its polarity is "good".
  * @cssprop [--lr-stat-trend-bad-color=var(--lr-color-danger)] - Text color of the trend pill when
  *   its polarity is "bad". Independent of the headline value's `variant="danger"` tint, which
- *   reads the shared `--lr-color-danger` token directly.
+ *   reads `--lr-stat-value-danger-color`.
  * @cssprop [--lr-stat-trend-bad-bg=color-mix(in srgb, var(--lr-color-danger) 8%, transparent)] -
  *   Background of the trend pill when its polarity is "bad".
  * @cssprop [--lr-stat-value-color=inherit] - Headline value color for the neutral variant; the
@@ -269,8 +270,8 @@ export class LyraStat extends LyraElement {
    * and, while keyboard-focused, shows it on its own line below the value. */
   @property({ attribute: 'exact-value' }) exactValue = '';
   /** A secondary line distinct from `caption` (e.g. a comparison-period label), rendered between the
-   *  trend pill and the caption. */
-  /** Sub-line fallback. Removing the attribute omits it without hiding assigned sub content. */
+   *  trend pill and the caption. It is the fallback for the `sub` slot: removing the attribute omits
+   *  it without hiding assigned sub content. */
   @property() sub = '';
   /** Renders `value` as smaller/lighter prose (e.g. a loading/status message) instead of the bold
    *  numeric headline style, and hides `unit`. */
@@ -316,14 +317,11 @@ export class LyraStat extends LyraElement {
    *  tile does not jump when the real value arrives. `false` (the default). */
   @property({ type: Boolean, reflect: true }) loading = false;
 
-  // Same fix `lr-empty` already established: `[part]:empty` never matches
-  // because the part always contains a literal `<slot>` child. Track real
-  // slot assignment in JS instead.
-  @state() private hasIcon = false;
-  @state() private hasCaptionSlot = false;
-  @state() private hasSparkSlot = false;
-  @state() private hasSubSlot = false;
-  @state() private hasActionsSlot = false;
+  // `[part]:empty` never matches because each part always contains a literal `<slot>` child, so
+  // slot presence is tracked in JS. The controller reads light DOM (a forwarding slot counts only
+  // for what is really assigned to it) and keeps authored content visible in server output until
+  // the browser has resolved it.
+  private readonly slotPresence = new SlotPresenceController(this);
 
   // Stable id pairing `[part='label']` with `[part='value']` via
   // aria-labelledby, so a keyboard user tabbing straight to the (focusable,
@@ -338,52 +336,11 @@ export class LyraStat extends LyraElement {
   @state() private rowLabelIds: string[] = [];
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // no-op today, but keeps any future LyraElement/mixin willUpdate logic wired in
-    // Slot assignment is a browser-only refinement: the server render has no light DOM, and a
-    // hydrating first render must reproduce that markup, so the seed waits until after it.
-    this.seedFirstRenderState(() => {
-      const lightChildren = Array.from(this.children ?? []);
-      this.hasIcon = lightChildren.some((el) => {
-        const slotName = el.getAttribute('slot');
-        return slotName === 'start';
-      });
-      this.hasCaptionSlot = lightChildren.some((el) => el.getAttribute('slot') === 'caption');
-      this.hasSparkSlot = lightChildren.some((el) => el.getAttribute('slot') === 'spark');
-      this.hasSubSlot = lightChildren.some((el) => el.getAttribute('slot') === 'sub');
-      this.hasActionsSlot = lightChildren.some((el) => el.getAttribute('slot') === 'actions');
-    });
+    super.willUpdate(changed);
     if (changed.has('rows')) {
       this.rowLabelIds = this.rows.map(() => nextId('stat-row-label'));
     }
   }
-
-  // Each reads the light-DOM `slot` attribute directly rather than a rendered slot's live
-  // `assignedElements()` snapshot: WebKit has been observed reporting the latter transiently
-  // empty for an unrelated forwarding-slot chain nested inside the assigned element (see
-  // `<lr-switch>`'s equivalent fix), even though the assigned child's own `slot` attribute never
-  // changed. Mirrors the light-DOM check `willUpdate()` above already uses for the same flags.
-  private onIconSlotChange = (): void => {
-    this.hasIcon = Array.from(this.children ?? []).some((el) => {
-      const slotName = el.getAttribute('slot');
-      return slotName === 'start';
-    });
-  };
-
-  private onCaptionSlotChange = (): void => {
-    this.hasCaptionSlot = Array.from(this.children ?? []).some((el) => el.getAttribute('slot') === 'caption');
-  };
-
-  private onSparkSlotChange = (): void => {
-    this.hasSparkSlot = Array.from(this.children ?? []).some((el) => el.getAttribute('slot') === 'spark');
-  };
-
-  private onSubSlotChange = (): void => {
-    this.hasSubSlot = Array.from(this.children ?? []).some((el) => el.getAttribute('slot') === 'sub');
-  };
-
-  private onActionsSlotChange = (): void => {
-    this.hasActionsSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'actions');
-  };
 
   private onLinkedContentClick = (event: Event): void => {
     if (containsNestedInteractive(event, event.currentTarget)) return;
@@ -478,24 +435,16 @@ export class LyraStat extends LyraElement {
     this.announcements.transition('input-limit', notice, notice, 'polite');
   }
 
-  override render(): TemplateResult {
-    const notice = this.inputLimitMessage();
-    const href = safeLinkHref(this.href);
-    const linked = Boolean(href);
-    const exactId = this.exactValue ? `${this.valueId}-exact` : undefined;
-    const hasTrend = this.deltaPercent !== null;
-    const effectiveDelta = this.deltaPercent ?? 0;
-    const rawDirection = effectiveDelta > 0 ? 'up' : effectiveDelta < 0 ? 'down' : 'flat';
+  private renderTrend(delta: number): TemplateResult {
+    const rawDirection = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
     const isGood = rawDirection === 'flat' ? null : rawDirection === this.goodDirection;
     const arrow = rawDirection === 'flat' ? '–' : chevronIcon();
-    const hasCaption = this.hasCaptionSlot || (this.caption ?? '').length > 0;
-    const hasSub = this.hasSubSlot || (this.sub ?? '').length > 0;
     // Intl's percent style takes a ratio, and dividing the delta by 100 leaves binary noise
     // (384.9 / 100 is 3.8489999999999998). Cap the fraction digits at the delta's own.
     const formattedTrend = getNumberFormat(this.effectiveLocale, {
       style: 'percent',
-      maximumFractionDigits: Math.min(20, decimalPlaces(effectiveDelta)),
-    }).format(Math.abs(effectiveDelta) / 100);
+      maximumFractionDigits: Math.min(20, decimalPlaces(delta)),
+    }).format(Math.abs(delta) / 100);
     const trendAnnouncement =
       rawDirection === 'flat'
         ? this.localize('trendUnchanged')
@@ -505,52 +454,67 @@ export class LyraStat extends LyraElement {
             }),
             polarity: this.localize(isGood ? 'statTrendGood' : 'statTrendBad'),
           });
+    return html`<span
+      part="trend"
+      data-direction=${rawDirection}
+      data-polarity=${isGood == null ? nothing : isGood ? 'good' : 'bad'}
+    >
+      <span aria-hidden="true">${arrow} ${formattedTrend}</span>
+      <span class="sr-only">${trendAnnouncement}</span>
+    </span>`;
+  }
+
+  override render(): TemplateResult {
+    const notice = this.inputLimitMessage();
+    const href = safeLinkHref(this.href);
+    const linked = Boolean(href);
+    // While the skeleton stands in for the value, the unit and exact text describe a value that is
+    // not shown: neither is exposed, focusable or revealed until the real value arrives.
+    const unit = this.loading ? '' : this.unit;
+    const exactValue = this.loading ? '' : this.exactValue;
+    const exactId = exactValue ? `${this.valueId}-exact` : undefined;
+    const hasTrend = this.deltaPercent !== null;
+    const hasCaption = this.slotPresence.has('caption') || (this.caption ?? '').length > 0;
+    const hasSub = this.slotPresence.has('sub') || (this.sub ?? '').length > 0;
+    const hasActions = this.slotPresence.has('actions');
+    const trend = hasTrend ? this.renderTrend(this.deltaPercent ?? 0) : nothing;
 
     const content = html`
-      <span part="icon" ?hidden=${!this.hasIcon}
-        ><slot name="start" @slotchange=${this.onIconSlotChange}></slot
+      <span part="icon" ?hidden=${!this.slotPresence.has('start')}
+        ><slot name="start"></slot
         ></span
       >
-      <div class="label-row" ?data-actions=${this.hasActionsSlot}>
+      <div class="label-row" ?data-actions=${hasActions}>
         <span part="label" id=${this.labelId} role=${this.label ? 'term' : nothing} ?hidden=${!this.label}>${bdi(this.label)}</span>
-        <span part="actions" ?hidden=${!this.hasActionsSlot}
-          ><slot name="actions" @slotchange=${this.onActionsSlotChange}></slot
+        <span part="actions" ?hidden=${!hasActions}
+          ><slot name="actions"></slot
         ></span>
       </div>
       <div part="value-row">
         <span
           part="value"
           id=${this.valueId}
-          role=${this.label || this.unit ? 'definition' : nothing}
-          title=${this.exactValue || nothing}
-          tabindex=${this.exactValue && !linked ? '0' : nothing}
+          role=${this.label || unit ? 'definition' : nothing}
+          title=${exactValue || nothing}
+          tabindex=${exactValue && !linked ? '0' : nothing}
           aria-describedby=${exactId ?? nothing}
-          aria-labelledby=${this.label || this.unit
-            ? [this.label ? this.labelId : '', this.valueId, this.unit ? this.unitId : ''].filter(Boolean).join(' ')
+          aria-labelledby=${this.label || unit
+            ? [this.label ? this.labelId : '', this.valueId, unit ? this.unitId : ''].filter(Boolean).join(' ')
             : nothing}
           >${this.loading ? html`<span class="lr-loading-block" part="value-skeleton" aria-hidden="true"></span>` : this.value}</span
         >
-        <span part="unit" id=${this.unitId} ?hidden=${this.loading}>${this.unit}</span>
-        ${exactId ? html`<span id=${exactId} class="exact-reveal" aria-hidden="true">${this.exactValue}</span>` : nothing}
+        <span part="unit" id=${this.unitId} ?hidden=${!unit}>${unit}</span>
+        ${exactId ? html`<span id=${exactId} class="exact-reveal" aria-hidden="true">${exactValue}</span>` : nothing}
       </div>
-      ${hasTrend
-        ? html`<span
-            part="trend"
-            data-direction=${rawDirection}
-            data-polarity=${isGood == null ? nothing : isGood ? 'good' : 'bad'}
-          >
-            <span aria-hidden="true">${arrow} ${formattedTrend}</span>
-            <span class="sr-only">${trendAnnouncement}</span>
-          </span>`
-        : nothing}
+      ${trend}
       <div part="sub" ?hidden=${!hasSub}>
-        <slot name="sub" @slotchange=${this.onSubSlotChange}>${this.sub}</slot>
+        <slot name="sub">${this.sub}</slot>
       </div>
-      <div part="spark" ?hidden=${!this.hasSparkSlot}>
-        <slot name="spark" @slotchange=${this.onSparkSlotChange}></slot>
+      <div part="spark" ?hidden=${!this.slotPresence.has('spark')}>
+        <slot name="spark"></slot>
       </div>
       <div part="caption" ?hidden=${!hasCaption}>
-        <slot name="caption" @slotchange=${this.onCaptionSlotChange}>${this.caption}</slot>
+        <slot name="caption">${this.caption}</slot>
       </div>
       ${notice ? html`<div part="limit">${notice}</div>` : nothing}
       <div part="rows" ?hidden=${this.rows.length === 0}>
@@ -560,7 +524,7 @@ export class LyraStat extends LyraElement {
           const rowExactId = row.exactValue ? `${rowValueId}-exact` : undefined;
           return html`
             <div part="row">
-              <span part="row-label" id=${rowLabelId} role=${row.label ? 'term' : nothing}>${row.label}</span>
+              <span part="row-label" id=${rowLabelId} role=${row.label ? 'term' : nothing}>${bdi(row.label)}</span>
               <span
                 part="row-value"
                 id=${rowValueId}
@@ -586,7 +550,7 @@ export class LyraStat extends LyraElement {
             rel=${resolveGuardedRel(this.rel, this.target) ?? nothing}
             aria-label=${this.accessibleLabel ?? nothing}
             aria-describedby=${exactId ?? nothing}
-            ><span class="sr-only">${[this.label, this.value, this.unit].filter(Boolean).join(' ')}</span></a
+            ><span class="sr-only">${[this.label, this.loading ? '' : this.value, unit].filter(Boolean).join(' ')}</span></a
           >
           <div class="linked-content" @click=${this.onLinkedContentClick}>${content}</div>
         </div>`

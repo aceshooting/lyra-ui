@@ -1,5 +1,5 @@
 import { forcedColorsDataFill, forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disclosureChevron, focusRing, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
@@ -695,26 +695,13 @@ export const styles = css`
   [part='row-expand-toggle']:focus-visible {
     ${focusRing}
   }
-  [part='row-expand-icon'] {
-    display: inline-block;
-    transition: transform var(--lr-transition-fast);
-  }
+  ${disclosureChevron({
+    glyph: "[part='row-expand-icon']",
+    expanded: "[part='row-expand-toggle'][aria-expanded='true'] [part='row-expand-icon']",
+    collapsedRtl: ":host(:dir(rtl)) [part='row-expand-toggle']:not([aria-expanded='true']) [part='row-expand-icon']",
+  })}
   [part='row-expand-icon'] svg {
     display: block;
-  }
-  [part='row-expand-toggle'][aria-expanded='true'] [part='row-expand-icon'] {
-    transform: rotate(90deg);
-  }
-  :host(:dir(rtl)) [part='row-expand-icon'] {
-    transform: rotate(180deg);
-  }
-  :host(:dir(rtl)) [part='row-expand-toggle'][aria-expanded='true'] [part='row-expand-icon'] {
-    transform: rotate(90deg);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='row-expand-icon'] {
-      transition: none !important;
-    }
   }
   [part='expanded-row'] [part='expanded-cell'] {
     padding: var(--lr-space-s);
@@ -727,7 +714,9 @@ export const styles = css`
      'background' is declared per element type just below, since a body cell and a header cell read
      different private properties for it. */
   [part='header-cell'][data-sticky],
-  [part='cell'][data-sticky] {
+  [part='cell'][data-sticky],
+  [part='footer-cell'][data-sticky],
+  [part='group-footer-cell'][data-sticky] {
     position: sticky;
     /* Set per-column by table.class.ts's stickyOffsets()/updated(), which measures each earlier sticky
        column's rendered width so several stack instead of all pinning to the same edge. Falls back
@@ -755,7 +744,9 @@ export const styles = css`
     background: var(--_lr-table-header-bg, var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface))));
   }
   [part='header-cell'][data-sticky='end'],
-  [part='cell'][data-sticky='end'] {
+  [part='cell'][data-sticky='end'],
+  [part='footer-cell'][data-sticky='end'],
+  [part='group-footer-cell'][data-sticky='end'] {
     /* Mirror of the 'start' rule above: pinned to the inline-end edge, seam shadow flipped to the
        opposite physical side since content now scrolls underneath from the other direction. */
     inset-inline-start: auto;
@@ -766,11 +757,15 @@ export const styles = css`
      'start'-pinned column sits on the right edge with content scrolling under from the left, so its
      seam belongs on the left (negative X). */
   :host(:dir(rtl)) [part='header-cell'][data-sticky],
-  :host(:dir(rtl)) [part='cell'][data-sticky] {
+  :host(:dir(rtl)) [part='cell'][data-sticky],
+  :host(:dir(rtl)) [part='footer-cell'][data-sticky],
+  :host(:dir(rtl)) [part='group-footer-cell'][data-sticky] {
     box-shadow: calc(-1 * var(--lr-size-1px)) 0 0 0 var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
   }
   :host(:dir(rtl)) [part='header-cell'][data-sticky='end'],
-  :host(:dir(rtl)) [part='cell'][data-sticky='end'] {
+  :host(:dir(rtl)) [part='cell'][data-sticky='end'],
+  :host(:dir(rtl)) [part='footer-cell'][data-sticky='end'],
+  :host(:dir(rtl)) [part='group-footer-cell'][data-sticky='end'] {
     box-shadow: var(--lr-size-1px) 0 0 0 var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
   }
   /* Every sticky cell is its own stacking context (position + z-index), so an anchored overlay in
@@ -796,6 +791,10 @@ export const styles = css`
   [part='footer-cell'][data-align='end'] {
     text-align: end;
   }
+  /* A pinned footer cell paints the footer's own surface, so body cells scrolled under it stay hidden. */
+  [part='footer-cell'][data-sticky] {
+    background: var(--lr-table-surface, var(--lr-color-surface));
+  }
   /* Keep the layout-specific defaults in a lower layer so an authored padding shorthand can
      override all four sides, including the tighter block padding in stacked mode. */
   @layer {
@@ -815,6 +814,10 @@ export const styles = css`
   }
   [part='group-footer-cell'][data-align='end'] {
     text-align: end;
+  }
+  /* The transparent default would show cells scrolled under a pinned subtotal cell. */
+  [part='group-footer-cell'][data-sticky] {
+    background: var(--lr-table-group-footer-bg, var(--lr-table-surface, var(--lr-color-surface)));
   }
   [part='more-button'],
   [part='reveal-columns-button'] {
@@ -955,6 +958,14 @@ export const styles = css`
     position: static;
     box-shadow: none;
   }
+  /* Stacked cards have no column widths to resize (the colgroup is not rendered), and a static
+     sticky header would no longer contain the absolutely positioned grip. */
+  [part='base'][data-stacked] [part='resize-handle'] {
+    display: none;
+  }
+  [part='base'][data-stacked] [part='header-cell'][data-resizable]::after {
+    content: none;
+  }
   /* A block-level table turns its caption into an anonymous shrink-to-fit table, which wraps the
      caption into a narrow column; as a block it spans the stacked cards. */
   [part='base'][data-stacked] [part='caption'] {
@@ -974,6 +985,13 @@ export const styles = css`
   [part='base'][data-stack-header='sortable'] [part='head'] > tr {
     gap: var(--lr-space-2xs);
     padding-block: var(--lr-space-2xs);
+  }
+  /* The zero-specificity transition reset at the top cannot outrank these parts' own transitions. */
+  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    [part='filter-clear'],
+    [part='cell'][data-editable] {
+      transition: none;
+    }
   }
   ${dataStateSurfaceStyles('error')}
   ${dataStateRetryStyles}

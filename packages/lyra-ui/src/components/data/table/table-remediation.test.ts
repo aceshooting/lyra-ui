@@ -8,6 +8,7 @@ import { render } from 'lit';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 type Row = { id: string; name: string };
 const rows: Row[] = [{ id: 'ä', name: 'ä' }, { id: 'z', name: 'z' }];
@@ -1057,5 +1058,145 @@ describe('table render-time derived work', () => {
     } finally {
       CSS.supports = originalSupports;
     }
+  });
+});
+
+describe('table structure and boundary hardening', () => {
+  type Scored = { id: string; name: string; score: number };
+  const scored: Scored[] = [{ id: 'a', name: 'Alpha', score: 1 }, { id: 'b', name: 'Beta', score: 5 }, { id: 'c', name: 'Gamma', score: 9 }];
+  const scoredKey = (row: Scored) => row.id;
+
+  it('keeps explicit grid roles on every row and cell while stacked', async () => {
+    const stackColumns: TableColumn<Scored>[] = [
+      { key: 'name', label: 'Name', cell: (row) => row.name, footer: () => 'Total' },
+      { key: 'score', label: 'Score', cell: (row) => row.score, footer: (all) => all.length },
+    ];
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" stack="always" .rows=${scored}
+      .columns=${stackColumns} .rowKey=${scoredKey} .rowTotal=${(row: Scored) => row.score}
+      .grandTotal=${() => 15} .expandedContent=${(row: Scored) => row.name}></lr-table>`);
+    const missingRoles = (): string[] => {
+      const table = element.shadowRoot!.querySelector('[part="table"]')!;
+      const rowParts = [...table.querySelectorAll('tr')].filter((row) => row.getAttribute('role') !== 'row')
+        .map((row) => `row:${row.getAttribute('part')}`);
+      const cellParts = [...table.querySelectorAll('td, th')]
+        .filter((cell) => !['gridcell', 'columnheader', 'rowheader'].includes(cell.getAttribute('role') ?? ''))
+        .map((cell) => `cell:${cell.getAttribute('part')}`);
+      return [...rowParts, ...cellParts];
+    };
+    expect(element.shadowRoot!.querySelectorAll('tfoot td').length).to.be.greaterThan(0);
+    expect(missingRoles()).to.deep.equal([]);
+    const headerRoles = [...element.shadowRoot!.querySelectorAll('thead th')].map((cell) => cell.getAttribute('role'));
+    expect(new Set(headerRoles)).to.deep.equal(new Set(['columnheader']));
+    element.loadingAppearance = 'skeleton';
+    element.loading = true;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[data-skeleton-row]').length).to.be.greaterThan(0);
+    expect(missingRoles()).to.deep.equal([]);
+  });
+
+  it('re-admits rows from a revoked source when maxRows changes instead of throwing', async () => {
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" .columns=${[{ key: 'name', label: 'Name', cell: (row: Scored) => row.name }]}></lr-table>`);
+    const { proxy, revoke } = Proxy.revocable([...scored], {});
+    element.rows = proxy;
+    revoke();
+    let thrown = '';
+    try {
+      element.maxRows = 2;
+    } catch (error) {
+      thrown = String(error);
+    }
+    await element.updateComplete;
+    expect(thrown).to.equal('');
+    expect(element.rows.length).to.equal(2);
+    expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
+  });
+
+  it('omits non-finite numeric row identities and selection keys', async () => {
+    type Keyed = { id: number; name: string };
+    const keyed: Keyed[] = [{ id: Number.NaN, name: 'nan' }, { id: Number.POSITIVE_INFINITY, name: 'inf' }, { id: 1, name: 'one' }];
+    const element = await fixture<LyraTable<Keyed>>(html`<lr-table caption="Keys" selection-mode="multiple"
+      .columns=${[{ key: 'name', label: 'Name', cell: (row: Keyed) => row.name }]} .rows=${keyed}
+      .rowKey=${(row: Keyed) => row.id}></lr-table>`);
+    element.selectedRowKeys = new Set([Number.NaN, Number.NEGATIVE_INFINITY, 1]);
+    await element.updateComplete;
+    const rendered = [...element.shadowRoot!.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].map((row) => row.dataset['rowKey']);
+    expect(rendered).to.deep.equal(['number:1']);
+    expect([...element.selectedRowKeys]).to.deep.equal([1]);
+  });
+
+  it('does not overwrite measured sticky offsets after disconnecting mid-update', async () => {
+    const stickyColumns: TableColumn<Scored>[] = [
+      { key: 'name', label: 'Name', sticky: 'start', width: '120px', cell: (row) => row.name },
+      { key: 'score', label: 'Score', sticky: 'start', width: '80px', cell: (row) => row.score },
+    ];
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" .rows=${scored}
+      .columns=${stickyColumns} .rowKey=${scoredKey}></lr-table>`);
+    const header = () => element.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="score"]')!;
+    await waitUntil(() => header().style.getPropertyValue('--lr-table-sticky-offset') !== '');
+    const measured = header().style.getPropertyValue('--lr-table-sticky-offset');
+    expect(measured).to.not.equal('0px');
+    element.addController({ hostUpdated: () => { if (element.isConnected) element.remove(); } });
+    element.caption = 'Scores again';
+    await element.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(header().style.getPropertyValue('--lr-table-sticky-offset')).to.equal(measured);
+  });
+
+  it('pins the footer and group-footer cells of a sticky column with its header', async () => {
+    const stickyColumns: TableColumn<Scored>[] = [
+      { key: 'name', label: 'Name', sticky: 'start', width: '160px', cell: (row) => row.name, footer: () => 'Total' },
+      ...Array.from({ length: 6 }, (_, index): TableColumn<Scored> => ({ key: `s${index}`, label: `S${index}`, width: '160px', cell: (row) => row.score, footer: () => 'x' })),
+    ];
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" style="inline-size: 20rem" .rows=${scored}
+      .columns=${stickyColumns} .rowKey=${scoredKey} .groupBy=${(row: Scored) => row.id} .groupFooter=${true}></lr-table>`);
+    const footer = element.shadowRoot!.querySelector<HTMLElement>('[part="footer-cell"][data-col-key="name"]')!;
+    const groupFooter = element.shadowRoot!.querySelector<HTMLElement>('[part="group-footer-cell"][data-col-key="name"]')!;
+    expect([getComputedStyle(footer).position, getComputedStyle(groupFooter).position]).to.deep.equal(['sticky', 'sticky']);
+    const base = element.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    base.scrollLeft = 200;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const header = element.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="name"]')!;
+    expect(Math.round(footer.getBoundingClientRect().left)).to.equal(Math.round(header.getBoundingClientRect().left));
+    expect(Math.round(groupFooter.getBoundingClientRect().left)).to.equal(Math.round(header.getBoundingClientRect().left));
+  });
+
+  it('hides column resize handles while stacked', async () => {
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" stack="always" .rows=${scored}
+      .columns=${[{ key: 'name', label: 'Name', sticky: 'start', resizable: true, cell: (row: Scored) => row.name }]}
+      .rowKey=${scoredKey}></lr-table>`);
+    const handle = element.shadowRoot!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+    expect(getComputedStyle(handle).display).to.equal('none');
+    element.stack = 'never';
+    await element.updateComplete;
+    expect(getComputedStyle(handle).display).to.not.equal('none');
+  });
+
+  it('drops the editable-cell and filter-clear transitions under forced colors', async () => {
+    await setForcedColors('active');
+    try {
+      const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filterable filter-text="z"
+        .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const cell = element.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-editable]')!;
+      const clear = element.shadowRoot!.querySelector<HTMLElement>('[part="filter-clear"]')!;
+      expect([getComputedStyle(cell).transitionProperty, getComputedStyle(clear).transitionProperty]).to.deep.equal(['none', 'none']);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('falls back to the data domain for a non-finite heat bound and survives a throwing heatValue', async () => {
+    const heatColumns: TableColumn<Scored>[] = [
+      { key: 'name', label: 'Name', cell: (row) => row.name },
+      {
+        key: 'score', label: 'Score', cell: (row) => row.score,
+        heatValue: (row) => { if (row.id === 'b') throw new Error('bad heat'); return row.score; },
+      },
+    ];
+    const element = await fixture<LyraTable<Scored>>(html`<lr-table caption="Scores" .rows=${scored}
+      .columns=${heatColumns} .rowKey=${scoredKey} .heatTintScale=${{ min: Number.NaN, max: 9 }}></lr-table>`);
+    const shares = [...element.shadowRoot!.querySelectorAll<HTMLElement>('td[data-col-key="score"]')]
+      .map((cell) => cell.style.getPropertyValue('--lr-table-heat-t'));
+    expect(shares).to.deep.equal(['0.00%', '', '100.00%']);
   });
 });

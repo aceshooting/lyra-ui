@@ -1,6 +1,8 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraTodoList } from './todo-list.class.js';
 import '../../lr-todo-list.js';
@@ -73,7 +75,8 @@ describe('lr-todo-list', () => {
       expect(getComputedStyle(button).transitionProperty).to.include('background-color');
       await setReducedMotion('reduce');
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      expect(getComputedStyle(button).transitionDuration).to.equal('0s');
+      // The shared transition token flattens to a negligible duration under reduced motion.
+      expect(getComputedStyle(button).transitionDuration.split(',').every(value => Number.parseFloat(value) <= 0.00001)).to.equal(true);
     } finally {
       await setReducedMotion('no-preference');
     }
@@ -85,5 +88,64 @@ describe('lr-todo-list', () => {
     expect(empty.textContent).to.equal('All up to date');
     expect(empty.getBoundingClientRect().height).to.be.greaterThan(0);
     await expect(el).to.be.accessible();
+  });
+
+  it('names the disclosure group from the host label while the control keeps its visible counts', async () => {
+    const items = [{ text: 'Review' }, { text: 'Filed', done: true }];
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list aria-label="Inbox" .items=${items}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('summary')!.hasAttribute('aria-label')).to.equal(false);
+    expect(root.querySelector('details')!.getAttribute('aria-label')).to.equal('Inbox');
+    await expect(el).to.be.accessible();
+    el.setAttribute('aria-label', '');
+    await el.updateComplete;
+    expect(root.querySelector('summary')!.hasAttribute('aria-label')).to.equal(false);
+    expect(root.querySelector('details')!.hasAttribute('aria-label')).to.equal(false);
+    await expect(el).to.be.accessible();
+  });
+
+  it('renders no icon for a blank icon name or path', async () => {
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${[
+      { text: 'Blank name', icon: '' }, { text: 'Blank path', iconPath: '   ' },
+    ]}></lr-todo-list>`);
+    expect(el.shadowRoot!.querySelectorAll('lr-icon').length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(2);
+  });
+
+  it('announces the retained count when the items exceed the collection limit', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-todo-list', 'items'));
+    const items = Array.from({ length: 10_001 }, (_, index) => ({ text: `Task ${index}` }));
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list .items=${items}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('summary')!.textContent?.trim()).to.equal('10,000 remaining · 10,000 in all');
+    expect(root.querySelector('[part="limit"]')?.textContent).to.equal('Only the first 10,000 items are shown.');
+    el.items = items.slice(0, 2);
+    await el.updateComplete;
+    expect(root.querySelectorAll('[part="limit"]').length).to.equal(0);
+  });
+
+  it('centres the summary text, lets the host shrink, and keeps state edges in forced colors', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="display: flex; inline-size: 200px">
+      <lr-todo-list .items=${[{ text: 'A very long task name that should not widen its flex parent at all', severity: 'urgent' }]}></lr-todo-list>
+    </div>`);
+    const el = wrapper.querySelector<LyraTodoList>('lr-todo-list')!;
+    await el.updateComplete;
+    const summary = el.shadowRoot!.querySelector('summary')!;
+    const range = document.createRange();
+    range.selectNodeContents(summary);
+    const text = range.getBoundingClientRect();
+    const box = summary.getBoundingClientRect();
+    expect(Math.abs((text.top + text.bottom) / 2 - (box.top + box.bottom) / 2)).to.be.below(2);
+    expect(el.getBoundingClientRect().width).to.be.at.most(200);
+    el.open = true;
+    await el.updateComplete;
+    const severity = el.shadowRoot!.querySelector<HTMLElement>('[part="severity"]')!;
+    expect(getComputedStyle(severity).borderTopStyle).to.equal('none');
+    await setForcedColors('active');
+    try {
+      expect(getComputedStyle(severity).borderTopStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

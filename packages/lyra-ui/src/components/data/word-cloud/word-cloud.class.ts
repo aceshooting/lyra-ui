@@ -9,7 +9,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { syncAriaDescribedByElements, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
+import { resolveIdReferencesIn, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -21,6 +21,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { devWarn } from '../../../internal/dev-mode-attribute-warning.js';
 import {
   layoutWordCloud,
+  pinnedWeightDomain,
   MAX_FONT_SIZE_PX,
   MAX_WORDS,
   MIN_SANE_FONT_SIZE,
@@ -31,7 +32,7 @@ import {
   type WordCloudWord,
 } from './word-cloud-layout.js';
 import { styles } from './word-cloud.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_wordCloud, LYRA_DEFAULT_wordCloudLegend, LYRA_DEFAULT_wordCloudPreparedSummary, LYRA_DEFAULT_wordCloudPreparedUnavailable, LYRA_DEFAULT_wordCloudWordAnnouncement, LYRA_DEFAULT_wordCloudWordLimit } from '../../../internal/default-strings/data.generated.js';
@@ -59,6 +60,8 @@ const MAX_LEGEND_ITEMS = 100;
 const MAX_LEGEND_TEXT = 256;
 const MAX_TOTAL_LEGEND_TEXT = 8_192;
 const MAX_PALETTE_ITEMS = 64;
+const SCALE = literalSetConverter<WordCloudScale>(['linear', 'sqrt'], 'linear');
+const WORD_ROTATION = literalSetConverter<WordCloudRotation>(['none', 'mixed'], 'none');
 
 interface PreparedWordSnapshot {
   readonly revision: LyraSourceRevision;
@@ -464,40 +467,40 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   /** Pins the weight-to-font-size input domain to `[min, max]`, so separate clouds can share one
    * scale instead of each deriving it from its own lightest/heaviest word. Reversed endpoints are
    * normalized; a degenerate or non-finite pair falls back to the data-derived range. Scaling
-   * stays finite when opposite-sign finite endpoints would overflow on subtraction. */
+   * stays finite when opposite-sign finite endpoints would overflow on subtraction. Any other value
+   * (a non-array, or a throwing proxy) is ignored the same way. */
   @property({
     attribute: false,
-    hasChanged: (value?: [number, number], previous?: [number, number]) =>
-      value?.[0] !== previous?.[0] || value?.[1] !== previous?.[1],
+    hasChanged: (value?: [number, number], previous?: [number, number]) => {
+      const next = pinnedWeightDomain(value);
+      const prior = pinnedWeightDomain(previous);
+      return next?.[0] !== prior?.[0] || next?.[1] !== prior?.[1];
+    },
   })
   domain?: [number, number];
 
   private _scale: WordCloudScale = 'linear';
   /** `sqrt` compresses the weight->font-size mapping so one heavy word doesn't dwarf the rest. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: SCALE })
   get scale(): WordCloudScale { return this._scale; }
   set scale(value: WordCloudScale) {
-    const normalized: WordCloudScale = value === 'sqrt' ? 'sqrt' : 'linear';
     const previous = this._scale;
-    if (previous === normalized) {
-      if (value !== normalized) this.requestUpdate('scale', previous);
-      return;
-    }
+    // Repairs an unsupported authored attribute directly: Lit neither reflects an unchanged value
+    // nor reflects during the attribute's own change callback.
+    const normalized = SCALE.normalizeReflected(this, 'scale', value);
+    if (previous === normalized) return;
     this._scale = normalized;
     this.requestUpdate('scale', previous);
   }
 
   private _wordRotation: WordCloudRotation = 'none';
   /** `mixed` lets some words render rotated 90° for denser packing; `none` keeps text horizontal. */
-  @property({ attribute: 'word-rotation', reflect: true })
+  @property({ attribute: 'word-rotation', reflect: true, converter: WORD_ROTATION })
   get wordRotation(): WordCloudRotation { return this._wordRotation; }
   set wordRotation(value: WordCloudRotation) {
-    const normalized: WordCloudRotation = value === 'mixed' ? 'mixed' : 'none';
     const previous = this._wordRotation;
-    if (previous === normalized) {
-      if (value !== normalized) this.requestUpdate('wordRotation', previous);
-      return;
-    }
+    const normalized = WORD_ROTATION.normalizeReflected(this, 'word-rotation', value);
+    if (previous === normalized) return;
     this._wordRotation = normalized;
     this.requestUpdate('wordRotation', previous);
   }
@@ -625,24 +628,25 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.preparedAnnouncementMounted = true;
     const describedBy = this.getAttribute('aria-describedby');
     if (!describedBy && !this.hasSyncedDescribedByElements && !this.preparedSnapshot) return;
-    // `ariaDescribedByElements` is part of `ARIAMixin`, which every `Element` (SVG included)
-    // implements at runtime -- the cast only works around `syncAriaDescribedByElements()`'s
-    // `HTMLElement`-shaped parameter, which every other caller happens to satisfy natively.
-    this.hasSyncedDescribedByElements = syncAriaDescribedByElements(
-      this,
-      this.svgEl as unknown as HTMLElement | undefined,
-      describedBy,
-    );
     const control = this.svgEl;
-    if (control && 'ariaDescribedByElements' in control) {
-      const references = [...(control.ariaDescribedByElements ?? [])];
-      for (const id of ['prepared-summary', 'word-limit']) {
-        const own = this.shadowRoot?.getElementById(id);
-        if (own) references.push(own);
-      }
-      updateDescriptionBaseline(control as unknown as HTMLElement, () => { control.ariaDescribedByElements = references; });
-      this.hasSyncedDescribedByElements ||= references.length > 0;
+    if (!control || !('ariaDescribedByElements' in control)) {
+      this.hasSyncedDescribedByElements = false;
+      return;
     }
+    // Host references resolve in the host's own tree, then the rendered summary/limit rows join
+    // them, in one write. `null` (never an empty array, which leaves an empty attribute behind)
+    // clears the relationship once nothing remains.
+    const references = resolveIdReferencesIn(this.getRootNode(), describedBy);
+    for (const id of ['prepared-summary', 'word-limit']) {
+      const own = this.shadowRoot?.getElementById(id);
+      if (own && !references.includes(own)) references.push(own);
+    }
+    // `ariaDescribedByElements` is part of `ARIAMixin`, which every `Element` (SVG included)
+    // implements at runtime; the cast only satisfies the helper's `HTMLElement`-shaped parameter.
+    updateDescriptionBaseline(control as unknown as HTMLElement, () => {
+      control.ariaDescribedByElements = references.length > 0 ? references : null;
+    });
+    this.hasSyncedDescribedByElements = references.length > 0;
   }
 
   private fontFamily(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
@@ -653,20 +657,23 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     return cs?.getPropertyValue('--lr-font-weight-semibold').trim() || DEFAULT_WORD_FONT_WEIGHT;
   }
 
-  private fontMetrics(): { fontFamily: string; fontWeight: string } {
-    const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
+  private computedHostStyle(): CSSStyleDeclaration | undefined {
+    return this.ownerDocument.defaultView?.getComputedStyle(this);
+  }
+
+  private fontMetrics(cs = this.computedHostStyle()): { fontFamily: string; fontWeight: string } {
     return {
       fontFamily: this.fontFamily(cs),
       fontWeight: this.fontWeight(cs),
     };
   }
 
-  private paletteColors(): string[] {
+  private paletteColors(cs?: CSSStyleDeclaration): string[] {
     if (this.palette?.length) {
       const colors = this.palette.map(sanitizeCssColor).filter((color): color is string => color !== undefined);
       if (colors.length) return colors;
     }
-    const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
+    cs ??= this.computedHostStyle();
     const colors: string[] = [];
     for (let i = 0; i < PALETTE_SIZE; i++) {
       colors.push(
@@ -681,6 +688,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private resolvePaint(): { fills: string[]; legend: WordCloudLegendItem[] } {
     const placed = this.cachedLayout.placed;
     const colors = this.paletteColors();
+    // The palette a later theme invalidation compares against is the one actually painted.
+    this.paletteThemeSignature = colors.join('\u0000');
     const groupColor = new Map<string, string>();
     const fills = placed.map((word) => {
       const ownColor = sanitizeCssColor(word.color);
@@ -743,11 +752,14 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       this.focusedIndex = null;
       this.liveText = '';
       this.hoveredOriginalIndex = null;
+      this.pressedOriginalIndex = null;
       return;
     }
     const { fontWeight, fontFamily } = this.fontMetrics();
+    // The typography a later theme invalidation compares against is the one actually measured.
+    this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
+    const ctx = getScratchCtx(this.ownerDocument);
     const measureText = (text: string, fontSize: number): number => {
-      const ctx = getScratchCtx(this.ownerDocument);
       if (!ctx) return text.length * fontSize * 0.6;
       ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
       return ctx.measureText(text).width;
@@ -780,6 +792,9 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       this.focusedIndex = null;
       this.liveText = '';
     }
+    // A press belongs to the word it started on. Replaced data can put a different word at the same
+    // original index, so only a preserved focus (a theme remeasure of the same words) keeps it.
+    if (this.focusedIndex === null) this.pressedOriginalIndex = null;
     // A relayout moves or replaces the word under a stationary pointer without necessarily
     // delivering pointerleave. Never let the new word at the same original index inherit the old
     // word's visual hover state; the next real pointermove will establish a fresh hit.
@@ -796,36 +811,24 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       return;
     }
     this.relayout(true);
-    this.captureThemeSignatures();
     this.requestUpdate('typographyTheme', null);
-  }
-
-  private captureThemeSignatures(): void {
-    const { fontWeight, fontFamily } = this.fontMetrics();
-    this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
-    this.paletteThemeSignature = this.paletteColors().join('\u0000');
   }
 
   private onThemeInvalidated = (): void => {
     if (this.cachedLayout.placed.length === 0 && !this.typographyThemeSignature) return;
-    const { fontWeight, fontFamily } = this.fontMetrics();
-    const typography = `${fontWeight}\u0000${fontFamily}`;
-    const palette = this.paletteColors().join('\u0000');
-    if (!this.typographyThemeSignature || typography !== this.typographyThemeSignature) {
+    const cs = this.computedHostStyle();
+    const { fontWeight, fontFamily } = this.fontMetrics(cs);
+    if (`${fontWeight}\u0000${fontFamily}` !== this.typographyThemeSignature) {
       this.refreshTheme();
       return;
     }
+    const palette = this.paletteColors(cs).join('\u0000');
     if (palette !== this.paletteThemeSignature) {
       this.paletteThemeSignature = palette;
       this.paint = undefined;
       this.requestUpdate('paletteTheme', null);
     }
   };
-
-  override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed);
-    if (this.cachedLayout.placed.length > 0) this.captureThemeSignatures();
-  }
 
   private activate(word: PlacedWord): void {
     if (!this.isConnected || !this.cachedLayout.placed.includes(word)) return;
@@ -899,6 +902,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   };
 
   private onSvgPointerDown = (event: PointerEvent): void => {
+    // Only the primary button presses a word; a context-menu press may never deliver its release.
+    if (event.button !== 0) return;
     const word = this.nearestWord(event);
     if (!word) return;
     const index = this.wordIndex(word);

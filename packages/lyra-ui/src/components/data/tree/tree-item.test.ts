@@ -9,6 +9,7 @@ import {
   treeItemOwnerContext,
 } from './tree-owner-controller.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
 expectDevWarning('lyra-tree-missing-accessible-name');
@@ -1466,4 +1467,109 @@ it('reports expansion after an expand listener writes the state', async () => {
   const toggle = oneEvent(el, 'lr-node-toggle');
   el.expand();
   expect((await toggle).detail.expanded).to.equal(false);
+});
+
+describe('lr-tree-item selection paint, disclosure orientation and pointer edges', () => {
+  const multipleItem = async (data: { id: string; label: string; selected?: boolean; disabled?: boolean }) => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div role="tree" style="--lr-tree-selected-bg: rgb(100, 110, 120)">
+      <lr-tree-item .item=${data}></lr-tree-item></div>`);
+    const el = wrapper.querySelector('lr-tree-item') as LyraTreeItem;
+    configureOwnedItem(el, { selection: 'multiple' });
+    el.requestUpdate();
+    await el.updateComplete;
+    return el;
+  };
+
+  it('paints a checked multiple-selection row like a selected row, also in forced colors', async () => {
+    const el = await multipleItem({ id: 'c', label: 'Checked', selected: true });
+    expect(el.getAttribute('aria-checked')).to.equal('true');
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+    expect(getComputedStyle(row).backgroundColor).to.equal('rgb(100, 110, 120)');
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="checkbox__control"]')!;
+    expect(getComputedStyle(control).transitionProperty).to.include('border-color');
+    await setForcedColors('active');
+    try {
+      const highlight = (() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Highlight';
+        document.body.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      })();
+      // Fills transition into the forced palette, so wait for the settled colours.
+      const item = el.shadowRoot!.querySelector<HTMLElement>('[part~="item"]')!;
+      await waitUntil(() => getComputedStyle(item).backgroundColor === highlight, 'the checked row never painted Highlight');
+      await waitUntil(() => getComputedStyle(control).backgroundColor === highlight, 'the checked box never painted Highlight');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('keeps a disabled checked checkbox border under the pointer', async () => {
+    const el = await multipleItem({ id: 'd', label: 'Disabled', selected: true, disabled: true });
+    const checkbox = el.shadowRoot!.querySelector<HTMLElement>('[part="checkbox"]')!;
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="checkbox__control"]')!;
+    expect(control.part.contains('checkbox__control--checked')).to.equal(true);
+    const resting = getComputedStyle(control).borderTopColor;
+    try {
+      await hoverUntilMatched(checkbox, 'disabled checkbox never entered :hover');
+      expect(getComputedStyle(control).borderTopColor).to.equal(resting);
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('mirrors only the built-in chevron under RTL', async () => {
+    const el = await fixture<LyraTreeItem>(html`<lr-tree-item dir="rtl" label="Folder">
+      <span slot="collapse-icon">closed</span><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>`);
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+    expect(getComputedStyle(toggle).transform).to.equal('none');
+    el.querySelector('[slot="collapse-icon"]')!.remove();
+    await waitUntil(() => getComputedStyle(toggle).transform.includes('matrix(-1'), 'the built-in chevron never mirrored');
+    const lazy = await fixture<LyraTreeItem>(html`<lr-tree-item dir="rtl" lazy label="Lazy"></lr-tree-item>`);
+    lazy.expand();
+    await lazy.updateComplete;
+    expect(lazy.loading).to.equal(true);
+    expect(getComputedStyle(lazy.shadowRoot!.querySelector('[part="toggle"]')!).transform).to.equal('none');
+  });
+
+  it('reuses the inherited tree icon across renders', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Topics">
+      <span slot="collapse-icon" data-icon="tree-collapsed">plus</span>
+      <lr-tree-item label="Folder"><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+    </lr-tree>`);
+    const folder = tree.querySelector('lr-tree-item') as LyraTreeItem;
+    await folder.updateComplete;
+    const before = folder.shadowRoot!.querySelector('[data-icon="tree-collapsed"]');
+    expect(before !== null).to.equal(true);
+    folder.requestUpdate();
+    await folder.updateComplete;
+    expect(folder.shadowRoot!.querySelector('[data-icon="tree-collapsed"]') === before).to.equal(true);
+  });
+
+  it('rounds the pressed toggle and clears a press interrupted by removal', async () => {
+    const el = await fixture<LyraTreeItem>(html`<lr-tree-item label="Folder"><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>`);
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+    expect(getComputedStyle(toggle).borderTopLeftRadius).to.not.equal('0px');
+    const parent = el.parentNode!;
+    try {
+      await hoverUntilMatched(toggle, 'toggle never entered :hover');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => toggle.hasAttribute('data-pressed'), 'the toggle never recorded the press');
+      el.remove();
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+    }
+    parent.append(el);
+    await el.updateComplete;
+    expect(toggle.hasAttribute('data-pressed')).to.equal(false);
+  });
+
+  it('lets a tone-less badge follow the neutral badge text token', async () => {
+    const el = await fixture<LyraTreeItem>(html`<lr-tree-item style="--lr-tree-badge-neutral-color: rgb(1, 2, 3)"
+      .item=${{ id: 'b', label: 'Badged', badges: [{ text: '3' }] }}></lr-tree-item>`);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="badge"]')!).color).to.equal('rgb(1, 2, 3)');
+  });
 });

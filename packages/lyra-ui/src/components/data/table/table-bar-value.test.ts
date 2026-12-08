@@ -119,6 +119,9 @@ describe('lr-table barValue column', () => {
       const fill = getComputedStyle(fills(el)[0]!);
       expect(fill.borderTopWidth).to.not.equal('0px');
       expect(fill.backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+      // A zero or negative value keeps an empty track: no forced edge paints a stub fill.
+      const empty = await make([{ id: 'a', name: 'x', n: 0 }, { id: 'b', name: 'y', n: -5 }, { id: 'c', name: 'z', n: 4 }]);
+      expect(fills(empty).map((node) => Math.round(node.getBoundingClientRect().width) > 0)).to.deep.equal([false, false, true]);
     } finally {
       await setForcedColors('none');
     }

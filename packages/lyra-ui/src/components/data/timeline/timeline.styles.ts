@@ -1,4 +1,5 @@
 import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -38,8 +39,7 @@ export const styles = css`
     min-inline-size: 0;
   }
   :host([marker-placement='alternate']) .frame {
-    container-type: inline-size;
-    contain-intrinsic-inline-size: var(--lr-size-20rem);
+    ${inlineSizeContainer}
   }
 
   /* marker-placement="end": the marker follows the content. row-reverse is inline-logical, so the
@@ -67,7 +67,7 @@ export const styles = css`
   /* marker-placement="alternate": three equal columns, rail in the middle, content on alternating
      sides. Narrower than 30em every item falls back to the start layout. The even-numbered items
      read the flip values through their own :host(:nth-of-type(even)) rule. */
-  @container (min-width: 30em) {
+  @container (inline-size >= 30em) {
     :host([marker-placement='alternate']:not([orientation='horizontal'], [data-effective-orientation='horizontal'])) [part~='base'] {
       --_lr-timeline-item-base-display: grid;
       --_lr-timeline-item-track-col: 2;

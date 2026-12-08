@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-table.js';
 import '../../lr-tree.js';
@@ -37,6 +38,22 @@ describe('listener-chosen focus destinations', () => {
     owner.addEventListener('lr-filter-change', () => destination.focus(), { once: true });
     clear.click();
     await settle(owner);
+    expect(document.activeElement === destination).to.equal(true);
+  });
+
+  it('table cell edit keeps a destination chosen by lr-cell-edit', async () => {
+    const editable = [{ key: 'name', label: 'Name', editTrigger: 'double-click' as const, cell: (row: { name: string }) => row.name }];
+    const { owner, destination } = await withDestination<LyraTable>(html`<lr-table caption="Rows"
+      .columns=${editable} .rows=${[{ name: 'Row' }]}></lr-table>`);
+    const cell = owner.shadowRoot!.querySelector<HTMLElement>('td[data-col-key="name"]')!;
+    await focusByKeyboard(cell);
+    await sendKeys({ press: 'F2' });
+    await settle(owner);
+    expect(owner.shadowRoot!.activeElement?.getAttribute('part')).to.equal('cell-editor');
+    owner.addEventListener('lr-cell-edit', () => destination.focus(), { once: true });
+    await sendKeys({ press: 'Enter' });
+    await settle(owner);
+    expect(owner.shadowRoot!.querySelectorAll('[part="cell-editor"]').length).to.equal(0);
     expect(document.activeElement === destination).to.equal(true);
   });
 

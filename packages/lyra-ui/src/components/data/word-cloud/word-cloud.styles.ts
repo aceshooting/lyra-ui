@@ -1,9 +1,12 @@
-import { focusRing, focusRingOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    /* Shrinkable in a flex or grid track, so the base below scrolls instead of the host
+       overflowing its container at the legibility floor. */
+    ${blockHost}
     /* Categorical palette for words with no explicit color/group, cycled by index and reused
        per-group once a group's first color is assigned. Data-driven, so retheme-able custom
        properties rather than literals in word-cloud.class.ts, as with lr-heatmap's
@@ -48,12 +51,14 @@ export const styles = css`
     );
     cursor: pointer;
   }
+  /* Both outlines are drawn inside the SVG box: it spans the horizontally scrolling base, which
+     clips anything painted outside it. */
   svg:hover {
     outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong);
-    ${focusRingOffset}
+    outline-offset: calc(-1 * var(--lr-border-width-thin));
   }
   svg:focus-visible {
-    ${focusRing}
+    ${focusRingInset}
   }
   [part='word'] {
     pointer-events: none;

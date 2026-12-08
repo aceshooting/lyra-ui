@@ -594,7 +594,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** Object child model. Installed values are clone-owned/frozen and bounded to maxNodes nodes over
    * at most 64 descendant levels. Every reachable `LyraTreeNodeData.id` must be globally unique;
-   * later duplicate occurrences fail closed as disabled rows so one public id can never own
+   * later duplicate occurrences are omitted before rendering so one public id can never own
    * multiple actions. Reassign after changes. */
   private _data: readonly LyraTreeNodeData[] = EMPTY_TREE_DATA;
   private readonly dataExpansion = new TreeDataExpansion(() => this.treeSource === undefined);
@@ -1409,6 +1409,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     // render, or any other tracked property -- keeps the original, always-correct full walk, since
     // those can change every root's context (identity, selection, set size/position) at once.
     const targeted = changed.size === 0 && this.hasAuthoredItems && this.dirtyConfigureRoots.size > 0;
+    const expandIcon = this.iconSource('expand-icon');
+    const collapseIcon = this.iconSource('collapse-icon');
     if (targeted) {
       const nodes = this.nodeElements;
       const count = nodes.length;
@@ -1429,14 +1431,14 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
           selection: this.selection,
           ownsSelection: true,
           identity: undefined,
-          expandIcon: this.iconSource('expand-icon'),
-          collapseIcon: this.iconSource('collapse-icon'),
+          expandIcon,
+          collapseIcon,
           pointerReorderable: this.pointerReorderable,
           syncOwner: this.requestContextSync,
           focusOwner: this.onItemFocus,
         });
       }
-    } else if (changed.has('activeId') || changed.has('data') || this.hasAuthoredItems) {
+    } else if (changed.has('data') || this.hasAuthoredItems) {
       const nodes = this.nodeElements;
       const count = this.hasAuthoredItems ? nodes.length : this.declaredRootCount;
       nodes.forEach((node, i) => {
@@ -1451,8 +1453,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
           selection: this.selection,
           ownsSelection: true,
           identity: this.hasAuthoredItems ? undefined : this.treeIdentityAt(String(i)),
-          expandIcon: this.iconSource('expand-icon'),
-          collapseIcon: this.iconSource('collapse-icon'),
+          expandIcon,
+          collapseIcon,
           pointerReorderable: this.pointerReorderable,
           syncOwner: this.requestContextSync,
           focusOwner: this.onItemFocus,
@@ -1595,8 +1597,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       const itemTag = tag('tree-item');
       for (const record of records) {
         const target = record.target;
-        if (!(target instanceof Element) || target.localName !== itemTag) continue;
-        const root = this.rootTreeItemAncestor(target);
+        // A node-type check rather than instanceof, so a tree adopted into another realm keeps targeting.
+        if (target.nodeType !== 1 || (target as Element).localName !== itemTag) continue;
+        const root = this.rootTreeItemAncestor(target as Element);
         if (root) this.dirtyConfigureRoots.add(root);
       }
     } else {
@@ -1642,6 +1645,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** By-id reconciliation of top-level items: reuses/reorders existing `<lr-tree-item>` elements and removes ones no longer present in `data`. */
   private syncNodes(): void {
+    const expandIcon = this.iconSource('expand-icon');
+    const collapseIcon = this.iconSource('collapse-icon');
     const existingById = new Map<string, LyraTreeItem[]>();
     for (const node of this.nodeElements) {
       if (!node.item) continue;
@@ -1670,8 +1675,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         identity: this.treeIdentityAt(String(index)),
         dataExpansion: this.dataExpansion,
         expansionVisible: true,
-        expandIcon: this.iconSource('expand-icon'),
-        collapseIcon: this.iconSource('collapse-icon'),
+        expandIcon,
+        collapseIcon,
         pointerReorderable: this.pointerReorderable,
         syncOwner: this.requestContextSync,
         focusOwner: this.onItemFocus,
@@ -1926,12 +1931,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }), { force: true });
   }
 
-  /** The host's own name (an explicit empty one is the documented opt-out), else the trimmed `label`. */
+  /** The host's own name (an explicit empty one is the documented opt-out), else the trimmed
+   *  `label`. A supplied but whitespace-only host `aria-label` or `label` uses the localized name. */
   private treeAccessibleName(): string | undefined {
     const authored = hostAriaLabel(this);
     if (authored === '') return '';
     const name = resolveAccessibleName(this, this.label);
-    if (name || !(authored || this.label)) return name;
+    if (name || !(authored || this.label || this.hasAttribute('aria-label'))) return name;
     return this.localize('treeDefaultLabel');
   }
 
@@ -1943,8 +1949,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const visible = this.visibleNodeElements();
     if (visible.length === 0) return;
     // `nodeId` resolves in both child models -- see `focusNode()`.
-    const currentIndex = visible.findIndex((n) => n.nodeId === this.activeId);
-    const current = currentIndex >= 0 ? visible[currentIndex] : visible[0];
+    // A roving target that is not visible acts from the first visible row, consistently for every key.
+    const foundIndex = visible.findIndex((n) => n.nodeId === this.activeId);
+    const currentIndex = foundIndex >= 0 ? foundIndex : 0;
+    const current = visible[currentIndex];
     if (!current) return; // visible is non-empty (checked above), so current is always defined
     // Ctrl/Cmd+ArrowUp/ArrowDown reorders instead of navigating, matching
     // <lr-dashboard-grid>'s `cells-draggable` keyboard move. ArrowUp/ArrowDown
@@ -1964,7 +1972,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     // Modifier keys keep navigating (documented), so the bare key is resolved.
     const moved = resolveListMove(e.key, {
       count: visible.length,
-      current: Math.max(currentIndex, 0),
+      current: currentIndex,
       orientation: 'vertical',
       wrap: false,
       clamp: true,
@@ -2120,16 +2128,24 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       ? topLevel.some((node) => this.isNavigable(node) && node.nodeId === this.activeId)
       : this.data.some((item) => !item.disabled && item.id === this.activeId);
     if (!activeTopLevel) {
-      this.activeId = this.hasAuthoredItems
+      const fallbackId = this.hasAuthoredItems
         ? (topLevel.find((node) => this.isNavigable(node))?.nodeId ?? null)
         : this.firstEnabledId(this.data);
+      // Patch the tab stop directly: when no branch toggles, nothing else re-renders the rows.
+      const fallback = fallbackId === null ? undefined : topLevel.find((node) => node.nodeId === fallbackId);
+      if (fallback) this.setActiveNode(fallback);
+      else this.activeId = fallbackId;
     }
-    if (focused) this.pendingFocusId = this.activeId;
+    if (focused) {
+      this.pendingFocusId = this.activeId;
+      this.scheduleTreeSync();
+    }
     // A repeated no-op collapse should not erase the first effective report.
     const generation = changed.size && priorCollapse === this.bulkCollapseGeneration
       ? ++this.bulkCollapseGeneration
       : undefined;
-    await cascadeUpdateComplete(topLevel);
+    // Resolve after the hierarchy sync has restored any displaced focus, as `expandAll()` does.
+    await this.updateComplete;
     if (generation === this.bulkCollapseGeneration && this.isConnected && this.treeSource === undefined) {
       this.emitBulkToggle(false, changed);
     }

@@ -1,7 +1,7 @@
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -30,7 +30,6 @@ import {
 } from '../../../internal/persisted-restore.js';
 import { styles } from './table.styles.js';
 import { chevronIcon, closeIcon, sortIcon } from '../../../internal/icons.js';
-import { minMax } from '../../../internal/numbers.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import type {} from '../../overlays/empty/empty.class.js';
@@ -59,6 +58,10 @@ export type { TableLoadingAppearance, TableEdgeAlign, TableColumnEditTrigger, Ta
 /** Bounded client projection used by a bare table. Pagination keeps every row reachable while
  * avoiding an unbounded row-by-column DOM allocation. */
 const DEFAULT_PAGE_SIZE = 100;
+/** The share `barShare()` formats for an empty or non-positive bar. */
+const EMPTY_BAR_SHARE = '0.00%';
+/** One shared declaration map for every cell with no style of its own. */
+const EMPTY_CELL_STYLE: Readonly<Record<string, string>> = Object.freeze({});
 
 /**
  * `<lr-table>` — a sort/select-aware data table. Sorting is a cancelable request followed by a
@@ -135,9 +138,9 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart bar-fill - The bar's filled portion, sized by the value's share of the column maximum.
  * @cssprop [--lr-table-bar-color=var(--lr-color-brand)] - Bar fill colour.
  * @cssprop [--lr-table-bar-track-color=var(--lr-color-surface-container)] - Bar track colour.
- * @cssprop [--lr-table-bar-thickness=0.5rem] - Bar thickness.
+ * @cssprop [--lr-table-bar-thickness=var(--lr-space-s)] - Bar thickness.
  * @cssprop [--lr-table-bar-radius=var(--lr-radius-pill)] - Bar corner radius.
- * @cssprop [--lr-table-bar-min-inline-size=2rem] - Minimum bar track length.
+ * @cssprop [--lr-table-bar-min-inline-size=var(--lr-space-2xl)] - Minimum bar track length.
  * @csspart base - The root wrapper around the `<table>` and its footer controls.
  * @csspart table - The `<table role="grid">` element.
  * @csspart caption - The `<caption>` element, rendered only when `caption` is set.
@@ -145,7 +148,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart header-cell - Each `<th>` header cell.
  * @csspart resize-handle - The focusable separator used to resize a `resizable` column. Its
  *   numeric ARIA range remains in CSS pixels while `aria-valuetext` reports the current value
- *   through the effective locale.
+ *   through the effective locale. Not displayed while the table is stacked, where column widths do
+ *   not apply.
  * @csspart row - Each body `<tr>`.
  * @csspart cell - Each body `<td>`, or `<th scope="row">` for a `rowHeader` column (which also
  *   carries `[data-row-header]`). An `editTrigger: 'double-click'` column's resting (not
@@ -331,7 +335,8 @@ const DEFAULT_PAGE_SIZE = 100;
  *   cell, including a sticky one. The sorted header's own `--lr-table-header-sorted-bg` still wins.
  * @cssprop [--lr-table-header-border-color=var(--lr-table-cell-border-color,var(--lr-color-border-subtle))] -
  *   Colour of the rule under a header cell, distinct from the body-row rules.
- * @cssprop [--lr-table-group-footer-bg=transparent] - Background of group subtotal cells.
+ * @cssprop [--lr-table-group-footer-bg=transparent] - Background of group subtotal cells. A `sticky`
+ *   column's subtotal cell falls back to `--lr-table-surface` instead, so cells scrolled under it stay hidden.
  * @cssprop --lr-table-group-footer-padding - Padding shorthand for group subtotal cells. Defaults to
  *   compact cell padding with a tighter block inset in stacked mode.
  * @cssprop [--lr-table-group-bg=var(--lr-color-surface-raised)] - Background of a group-header cell.
@@ -384,7 +389,7 @@ const DEFAULT_PAGE_SIZE = 100;
  *   each row's own `sticky` column cell. The token is read only on rows carrying the internal
  *   stripe marker, so it can be set on the table or an ancestor without affecting group, expanded,
  *   hover, or selected rows.
- * @cssprop [--lr-table-header-sorted-bg=var(--lr-color-surface)] - Background of the currently-sorted column's
+ * @cssprop [--lr-table-header-sorted-bg=var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))] - Background of the currently-sorted column's
  *   header cell (`[aria-sort]` other than `none`), including a `sticky` column's own header cell.
  *   Same rationale as `--lr-table-row-selected-bg`: `::part(header-cell)[aria-sort]` is invalid CSS,
  *   so this token is the supported way to recolor the sorted header without hijacking a
@@ -521,9 +526,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (previous === limit) return;
     this._maxRows = limit;
     if (this._rows) {
+      // A source revoked or reshaped since admission cannot be re-read; keep the admitted rows.
       const source = this.rowSource?.deref();
-      if (source) this.rowSourceLength = source.length;
-      this.admitRows(source ?? this._rows, this.rowSourceLength);
+      const sourceLength = source ? readOwnArrayLength(source) : undefined;
+      if (source && sourceLength !== undefined) this.rowSourceLength = sourceLength;
+      this.admitRows(source && sourceLength !== undefined ? source : this._rows, this.rowSourceLength);
     }
     if (this._selectedKeys?.size > limit) this.commitSelectedKeys(keySet(this._selectedKeys, limit));
     if (this._expandedKeys?.size > limit) {
@@ -698,9 +705,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  in `rows`, which is only a safe identity while `rows` never reorders —
    *  provide `rowKey` whenever `rows` can be sorted, filtered, or otherwise
    *  re-ordered across renders, or row identity (selection, focus, click
-   *  targets) can silently attach to the wrong row. Empty string identities and later duplicates
-   *  are omitted before every rendered/count/focus/action/event path; the first valid occurrence
-   *  wins. */
+   *  targets) can silently attach to the wrong row. Empty string identities, non-finite numbers
+   *  (`NaN`, `Infinity`) and later duplicates are omitted before every rendered/count/focus/action/
+   *  event path; the first valid occurrence wins. */
   @property({ attribute: false }) rowKey?: ((row: T) => K) | undefined;
   /** Allows no selection, one selected row or multiple selected rows. */
   @property({ reflect: true, attribute: 'selection-mode' }) selectionMode: TableSelectionMode = 'none';
@@ -994,7 +1001,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: false }) rowTotal?: (row: T) => unknown;
   /** Extra attributes for each body row's `<tr part="row">`, from `row` and its 0-based position
    *  among the rows currently rendered (after sorting, filtering and pagination) -- e.g. a
-   *  `data-status` hook for `lr-table::part(row)` rules, or a test id. Only lowercase `data-*` names
+   *  `data-*` hook a delegated listener reads, or a test id (`::part(row)` cannot be qualified by
+   *  an attribute; style a row state through `cellPart`). Only lowercase `data-*` names
    *  (except the table's own `data-row-key`/`data-stripe` markers and the `data-lr-*` namespace)
    *  and `aria-label`, `aria-description`, `aria-current` and `aria-rowindex` are written; event
    *  handlers, `style`, `class`, `id`, `role`, `tabindex` and every other name are dropped, with a
@@ -1205,6 +1213,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  entirely (no `focusin` reaches this component to clear it) would let any later, unrelated
    *  update yank focus back into the table. */
   private editorHadFocusBeforeUpdate = false;
+  /** Whether the double-click editor the in-flight update closes held focus when it closed. */
+  private closingEditorHadFocus = false;
   /** Focused roving member captured before a controlled collection update removes or moves its
    * DOM node. `targetKey` is resolved from the new collection before render; `updated()` only has
    * to put focus on the already-correct `tabindex="0"` owner. */
@@ -1560,6 +1570,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const table = this.renderRoot.querySelector('table');
     table?.toggleAttribute('data-has-column-widths', hasWidths);
     table?.setAttribute('data-layout', this.layout === 'fixed' || hasWidths || this.resizeState ? 'fixed' : 'auto');
+    // The preview wrote the separator's value imperatively, behind its template binding. The next
+    // render computes the pre-drag value again, which equals the binding's last committed value, so
+    // the binding alone would never write it back.
+    const restored = column ? this.currentResizeWidth(column, state.handle) : state.startWidth;
+    state.handle.setAttribute('aria-valuenow', String(Math.round(restored)));
+    state.handle.setAttribute('aria-valuetext', this.resizeValueText(restored));
   }
 
   private cancelResizeGesture(): void {
@@ -1944,7 +1960,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     try {
       const key: unknown = this.rowKey ? this.rowKey(row) : index;
       if (typeof key === 'string') return key.trim().length === 0 ? undefined : key;
-      return typeof key === 'number' ? key : undefined;
+      // NaN and the infinities are no stable identity: they collapse to null in JSON event details.
+      return typeof key === 'number' && Number.isFinite(key) ? key : undefined;
     } catch {
       return undefined;
     }
@@ -2181,7 +2198,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return html`<tr part="group-footer" role="row" aria-roledescription=${this.localize('tableRowTotal')}>
       ${hasExpand ? html`<td part="group-footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}
       ${this.columns.map(
-        (col, index) => html`<td part="group-footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-wrap=${columnWrap(col.wrap) ?? nothing}>${footer.cells[index] ?? ''}</td>`
+        (col, index) => html`<td part="group-footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${footer.cells[index] ?? ''}</td>`
       )}
       ${hasRowTotal ? html`<td part="group-footer-cell" role="gridcell" data-align="end">${footer.total ?? ''}</td>` : nothing}
     </tr>`;
@@ -2473,6 +2490,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         this.editingCell = null;
       }
     }
+    // A closing double-click editor returns focus to its cell only while it still holds focus. A
+    // blur-driven commit (the user clicked another control) or an `lr-cell-edit` listener that moved
+    // focus has already chosen a destination, which the close must not take back.
+    if (changed.has('editingCell') && this.editingCell === null) {
+      const previous = changed.get('editingCell') as { rowKey: string; columnKey: string } | null | undefined;
+      const editor = previous ? this.editorElementFor(previous.rowKey, previous.columnKey) : null;
+      this.closingEditorHadFocus = editor !== null && shadowFocusTarget(this) === editor;
+    }
     // Read *before* render() gets to move the node out from under the focus it currently holds --
     // by the time updated() runs, "the editor was focused a moment ago" and "the user clicked away
     // a while ago" are indistinguishable from the DOM alone.
@@ -2525,9 +2550,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return offsets;
   }
 
-  /** `[lo, hi]` of every `heatValue` result across every matching row (post-sort, pre-pagination) and
-   *  every `heatValue`-defining column, or `null` when heat-tint mode is off or there's no usable
-   *  domain (no numeric values and no override). `heatTintScale` overrides either or both bounds. */
   /** The heat domain of the last computed filtered rows, columns and scale, so a render that only
    *  moved focus or hover does not call every `heatValue` again. */
   private heatDomainCache?: {
@@ -2544,7 +2566,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const min = this.heatTintScale?.min;
     const max = this.heatTintScale?.max;
     const cached = this.heatDomainCache;
-    if (cached && cached.entries === entries && cached.columns === this.columns && cached.min === min && cached.max === max) {
+    if (cached && cached.entries === entries && cached.columns === this.columns && Object.is(cached.min, min) && Object.is(cached.max, max)) {
       return cached.domain;
     }
     const domain = this.deriveHeatDomain(entries);
@@ -2552,27 +2574,49 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return domain;
   }
 
+  /** `[lo, hi]` of every `heatValue` result across every matching row (post-sort, pre-pagination) and
+   *  every `heatValue`-defining column, or `null` when heat-tint mode is off or there's no usable
+   *  domain (no numeric values and no override). A finite `heatTintScale` bound overrides its side;
+   *  with both bounds finite no `heatValue` is read at all. */
   private deriveHeatDomain(entries: readonly TableRowEntry<T>[]): [number, number] | null {
-    const values: number[] = [];
+    const scaleMin = this.heatTintScale?.min;
+    const scaleMax = this.heatTintScale?.max;
+    const min = typeof scaleMin === 'number' && Number.isFinite(scaleMin) ? scaleMin : undefined;
+    const max = typeof scaleMax === 'number' && Number.isFinite(scaleMax) ? scaleMax : undefined;
+    if (min !== undefined && max !== undefined) return [min, max];
+    const heatColumns = this.columns.filter((col) => col.heatValue !== undefined);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
     for (const entry of entries) {
-      for (const col of this.columns) {
-        const v = col.heatValue?.(entry.row);
-        if (v != null && Number.isFinite(v)) values.push(v);
+      for (const col of heatColumns) {
+        const v = this.readHeat(col, entry.row);
+        if (v === null) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
       }
     }
-    const auto = minMax(values);
-    const lo = this.heatTintScale?.min ?? auto?.[0];
-    const hi = this.heatTintScale?.max ?? auto?.[1];
-    if (lo === undefined || hi === undefined) return null;
-    return [lo, hi];
+    const resolvedLo = min ?? (lo <= hi ? lo : undefined);
+    const resolvedHi = max ?? (lo <= hi ? hi : undefined);
+    if (resolvedLo === undefined || resolvedHi === undefined) return null;
+    return [resolvedLo, resolvedHi];
+  }
+
+  /** One finite `heatValue` result, or `null`; a throwing accessor means no tint, never a failed render. */
+  private readHeat(col: TableColumn<T>, row: T): number | null {
+    try {
+      const v = col.heatValue?.(row);
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    } catch {
+      return null;
+    }
   }
 
   /** This cell's tint share as a CSS percentage string (e.g. `"42.00%"`), or `null` when the column
    *  has no `heatValue`, the domain is unavailable, or this row's value is missing/non-finite. */
   private heatShare(col: TableColumn<T>, row: T, domain: [number, number] | null): string | null {
     if (!col.heatValue || !domain) return null;
-    const v = col.heatValue(row);
-    if (v == null || !Number.isFinite(v)) return null;
+    const v = this.readHeat(col, row);
+    if (v === null) return null;
     const [lo, hi] = domain;
     const t = finiteRatio(v, lo, hi);
     return `${(t * 100).toFixed(2)}%`;
@@ -2625,19 +2669,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private renderBarCell(body: unknown, share: string | null): unknown {
     if (share === null) return body;
-    return html`<span part="bar-cell"><span part="bar-value">${body}</span><span part="bar" aria-hidden="true"><span part="bar-fill" data-fill style=${styleMap({ '--_lr-table-bar-share': share })}></span></span></span>`;
-  }
-
-  private applyStickyOffsets(writes: (() => void)[]): void {
-    if (!this.columns.some((c) => c.sticky)) return;
-    const offsets = this.stickyOffsets();
-    const cells = this.renderRoot.querySelectorAll<HTMLElement>('th[data-col-key], td[data-col-key]');
-    const apply = () => cells.forEach(el => {
-      const key = el.dataset['colKey'];
-      if (key !== undefined && offsets.has(key))
-        el.style.setProperty('--lr-table-sticky-offset', `${offsets.get(key)}px`);
-    });
-    writes.push(apply);
+    // An empty share leaves the fill unmarked: the forced-colors data-fill edge would otherwise
+    // paint a two-border stub on an empty track.
+    return html`<span part="bar-cell"><span part="bar-value">${body}</span><span part="bar" aria-hidden="true"><span part="bar-fill" ?data-fill=${share !== EMPTY_BAR_SHARE} style=${styleMap({ '--_lr-table-bar-share': share })}></span></span></span>`;
   }
 
   /** Applies stickyOffsets()'s measured per-column offsets as an inline
@@ -2655,17 +2689,25 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  when `hasSticky` is true (opt-in) and simply recomputes on every
    *  update; column widths are measured per update so the current layout
    *  reflects the rendered columns. */
-  private childRegistration?: Promise<unknown>;
+  private applyStickyOffsets(writes: (() => void)[]): void {
+    if (!this.columns.some((c) => c.sticky)) return;
+    const offsets = this.stickyOffsets();
+    const cells = this.renderRoot.querySelectorAll<HTMLElement>('th[data-col-key], td[data-col-key]');
+    const apply = () => cells.forEach(el => {
+      const key = el.dataset['colKey'];
+      if (key !== undefined && offsets.has(key))
+        el.style.setProperty('--lr-table-sticky-offset', `${offsets.get(key)}px`);
+    });
+    writes.push(apply);
+  }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('table', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'table');
     if (this.firstUpdateAnnouncementsReady && changed.has('filterText') && this.filterable) {
       this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.matchingEntries().length }));
     }
@@ -2761,16 +2803,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         queueMicrotask(() => this.focusCellEditor(rowKey, columnKey));
       } else {
         // The reverse transition: a double-click/F2/Enter-opened editor just closed (commit or
-        // cancel). `changed.get()` still holds the pre-update value -- the cell that opened it --
-        // so focus lands back there instead of falling out to `<body>` when the editor's own node
-        // is removed from the DOM. A no-op, via optional chaining, when that cell is no longer
-        // rendered (its row or column left in the same update that closed the editor).
+        // cancel) while it held focus. `changed.get()` still holds the pre-update value -- the
+        // cell that opened it -- so focus lands back there instead of falling out to `<body>` when
+        // the editor's own node is removed from the DOM. A no-op, via optional chaining, when that
+        // cell is no longer rendered (its row or column left in the same update that closed the
+        // editor), or when focus has meanwhile moved to another control.
         const previous = changed.get('editingCell') as { rowKey: string; columnKey: string } | null | undefined;
-        if (previous) {
+        if (previous && this.closingEditorHadFocus) {
           const { rowKey, columnKey } = previous;
-          queueMicrotask(() => this.cellElementForToken(rowKey, columnKey)?.focus());
+          queueMicrotask(() => {
+            if (mayRestoreHostFocus(this, null)) this.cellElementForToken(rowKey, columnKey)?.focus();
+          });
         }
       }
+      this.closingEditorHadFocus = false;
     }
     // Deferred to a microtask rather than called synchronously here: a real
     // priority-hidden transition mutates the reactive `hasHiddenPriorityColumns`
@@ -2780,7 +2826,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // completed" warning. Pushing the write out to a microtask lets this
     // update finish first, so the follow-up update is a normal externally
     // triggered one instead.
-    if (geometryChanged) queueMicrotask(() => this.syncLayoutGeometry());
+    // A host disconnected meanwhile measures every box as zero; reconnecting re-observes and resyncs.
+    if (geometryChanged) queueMicrotask(() => { if (this.isConnected) this.syncLayoutGeometry(); });
   }
 
   /** Restores only focus that the current render displaced. If another internal control or an
@@ -3649,7 +3696,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return Array.from(
       { length: this.effectiveSkeletonRows },
       () => html`<tr part="row" role="row" data-skeleton-row>
-        ${hasExpand ? html`<td part="expand-toggle-cell"></td>` : nothing}
+        ${hasExpand ? html`<td part="expand-toggle-cell" role="gridcell"></td>` : nothing}
         ${this.columns.map(
           (col) => html`<td
             part="cell"
@@ -3662,7 +3709,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             ${this.renderSkeletonPlaceholder()}
           </td>`
         )}
-        ${hasRowTotal ? html`<td part="row-total-cell">${this.renderSkeletonPlaceholder()}</td>` : nothing}
+        ${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.renderSkeletonPlaceholder()}</td>` : nothing}
       </tr>`
     );
   }
@@ -3871,8 +3918,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                     data-col-key=${col.key}
                     data-priority=${col.priority ?? nothing}
                     style=${styleMap({
-                      // Consumer-supplied CSS lengths: styleMap emits a joined declaration string on
-                      // its first commit, so an unsanitized value would inject extra declarations.
+                      // Consumer-supplied CSS lengths: server rendering serializes styleMap as one
+                      // declaration string, so an unsanitized value would inject extra declarations.
                       'inline-size': this.renderedColumnWidth(col),
                       'min-inline-size': sanitizeCssLength(col.minWidth, 'height'),
                       'max-inline-size': sanitizeCssLength(col.maxWidth, 'height'),
@@ -3883,7 +3930,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             </colgroup>
             ${this.withoutHeaderRow ? nothing : html`<thead part="head">
               <tr role="row">
-                ${hasExpand ? html`<th part="header-cell" data-row-expand-toggle scope="col"><span class="sr-only">${this.localize('details')}</span></th>` : nothing}
+                ${hasExpand ? html`<th part="header-cell" role="columnheader" data-row-expand-toggle scope="col"><span class="sr-only">${this.localize('details')}</span></th>` : nothing}
                 ${this.columns.map((col) => {
                   const active = Boolean(col.sortable) && this.sortKey === col.key;
                   const ariaSort = active ? (this.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
@@ -3913,7 +3960,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                       : nothing}
                   </th>`;
                 })}
-                ${hasRowTotal ? html`<th part="header-cell" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}
+                ${hasRowTotal ? html`<th part="header-cell" role="columnheader" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}
               </tr>
             </thead>`}
             <tbody ?inert=${refreshing}
@@ -3960,7 +4007,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                           ${applyRowAttributes(this.rowAttributeMap(row, entryIndex))}
                         >
                           ${hasExpand
-                            ? html`<td part="expand-toggle-cell">
+                            ? html`<td part="expand-toggle-cell" role="gridcell">
                                 ${canExpandRow
                                   ? html`<button
                                       type="button"
@@ -4031,7 +4078,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               ?data-editable=${doubleClickEditable}
                               tabindex=${doubleClickEditable ? '-1' : nothing}
                               title=${cellTitle || nothing}
-                              style=${styleMap(tintedStyle && Object.keys(tintedStyle).length ? tintedStyle : {})}
+                              style=${styleMap(tintedStyle ?? EMPTY_CELL_STYLE)}
                               >${label}${body}</th
                             >`;
                             }
@@ -4048,11 +4095,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               ?data-editable=${doubleClickEditable}
                               tabindex=${doubleClickEditable ? '-1' : nothing}
                               title=${cellTitle || nothing}
-                              style=${styleMap(tintedStyle && Object.keys(tintedStyle).length ? tintedStyle : {})}
+                              style=${styleMap(tintedStyle ?? EMPTY_CELL_STYLE)}
                               >${label}${body}</td
                             >`;
                           })}
-                          ${hasRowTotal ? html`<td part="row-total-cell">${this.rowTotal?.(row)}</td>` : nothing}
+                          ${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.rowTotal?.(row)}</td>` : nothing}
                         </tr>`,
                         rowExpanded
                           ? html`<tr part="expanded-row" role="row" data-expanded-row-key=${token}>
@@ -4068,15 +4115,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             </tbody>
             ${this.columns.some((c) => c.footer)
               ? html`<tfoot part="foot">
-                  <tr part="footer-row">
-                    ${hasExpand ? html`<td part="footer-cell" aria-hidden="true"></td>` : nothing}
+                  <tr part="footer-row" role="row">
+                    ${hasExpand ? html`<td part="footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}
                     ${this.columns.map(
-                      (col) => html`<td part="footer-cell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-wrap=${columnWrap(col.wrap) ?? nothing}>
+                      (col) => html`<td part="footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>
                         ${this.aggregate(col.footer, col, col) ?? ''}
                       </td>`
                     )}
                     ${hasRowTotal
-                      ? html`<td part="footer-cell" data-align="end">
+                      ? html`<td part="footer-cell" role="gridcell" data-align="end">
                           ${this.aggregate(this.grandTotal) ?? ''}
                         </td>`
                       : nothing}

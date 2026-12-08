@@ -33,8 +33,8 @@ export interface TreeBadge {
 
 export interface LyraTreeNodeData {
   /** Stable public identity, unique across every reachable item in one data tree. If invalid input
-   * repeats an id, its first depth-first occurrence owns it and later occurrences fail closed as
-   * disabled rows until the host supplies unique data. */
+   * repeats an id, its first depth-first occurrence owns it and an owning tree omits later
+   * occurrences until the host supplies unique data. */
   readonly id: string;
   readonly label: string;
   /** Whether this item is the current selection. When set, the treeitem exposes

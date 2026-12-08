@@ -2,7 +2,10 @@ import { fixture, fixtureSync, expect, html, oneEvent, waitUntil } from '@open-w
 import '../../lr-timeline-item.js';
 import type { LyraTimelineItem } from '../../lr-timeline-item.js';
 import type { LyraRelativeTime } from '../../lr-relative-time.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
+import { SET_TIMELINE_CLUSTER_PRESENTATION } from './timeline-cluster.js';
 
 /**
  * Resolve a design token in the same shadow scope the component's own `var()` chain resolves in.
@@ -428,4 +431,71 @@ it('reads --lr-timeline-title-font-weight for the title and keeps semibold when 
   const weight = (el: LyraTimelineItem) => getComputedStyle(el.shadowRoot!.querySelector('[part="title"]')!).fontWeight;
   expect(weight(themed)).to.equal('400');
   expect(weight(plain)).to.equal('600');
+});
+
+it('keeps the fallback timestamp and the server-render hints authoritative while slot presence is unresolved', async () => {
+  const item = document.createElement('lr-timeline-item') as LyraTimelineItem & Record<symbol, () => boolean>;
+  item[SLOT_PRESENCE_UNRESOLVED] = () => true;
+  item.timestamp = new Date('2024-06-15T12:00:00Z');
+  item.textContent = 'Deployed';
+  document.body.append(item);
+  try {
+    await item.updateComplete;
+    const root = item.shadowRoot!;
+    const state = () => [root.querySelector('[part="track"]')!.hasAttribute('data-has-icon'),
+      root.querySelector<HTMLElement>('[part="opposite"]')!.hidden, root.querySelectorAll('[part="timestamp"] time').length];
+    expect(state()).to.deep.equal([false, true, 1]);
+    item.withIcon = true;
+    item.withOpposite = true;
+    await item.updateComplete;
+    expect(state()).to.deep.equal([true, false, 1]);
+  } finally {
+    item.remove();
+  }
+});
+
+it('treats null, non-date values and hostile objects as unset and accepts a Date from another realm', async () => {
+  const el = await fixture<LyraTimelineItem>(html`<lr-timeline-item>Deployed</lr-timeline-item>`);
+  const part = () => el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  for (const value of [null, true, Symbol('when'), proxy, {}]) {
+    el.timestamp = value as never;
+    await el.updateComplete;
+    expect(part().hidden).to.equal(true);
+  }
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const ForeignDate = (frame.contentWindow as unknown as { Date: DateConstructor }).Date;
+    el.timestamp = new ForeignDate(Date.UTC(2024, 5, 15, 12, 0, 0, 123));
+    await el.updateComplete;
+    expect(part().querySelector('time')?.getAttribute('datetime')).to.equal('2024-06-15T12:00:00.123Z');
+  } finally {
+    frame.remove();
+  }
+});
+
+it('hands its own locale to the relative-time fallback', async () => {
+  const el = await fixture<LyraTimelineItem>(html`<lr-timeline-item locale="de" .timestamp=${new Date()}>Deployed</lr-timeline-item>`);
+  const relative = el.shadowRoot!.querySelector('lr-relative-time') as LyraRelativeTime;
+  expect(relative.locale).to.equal('de');
+});
+
+it('paints a pressed cluster count with a system highlight in forced colors', async () => {
+  const item = await fixture<LyraTimelineItem>(html`<lr-timeline-item>Deployed</lr-timeline-item>`);
+  item[SET_TIMELINE_CLUSTER_PRESENTATION]({ accessibleLabel: '3 events', countText: '3', activate: () => undefined });
+  await item.updateComplete;
+  const button = item.shadowRoot!.querySelector<HTMLElement>('[part="cluster"]')!;
+  const count = item.shadowRoot!.querySelector<HTMLElement>('[part="cluster-count"]')!;
+  await setForcedColors('active');
+  try {
+    const resting = getComputedStyle(count).backgroundColor;
+    await hoverUntilMatched(button, 'pointer reaches the cluster');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => button.matches(':active') && getComputedStyle(count).backgroundColor !== resting, 'pressed fill applies');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

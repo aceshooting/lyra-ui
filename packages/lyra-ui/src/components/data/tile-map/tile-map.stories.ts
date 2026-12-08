@@ -22,3 +22,7 @@ export const CustomRegions: StoryObj = {
     .regions=${[{ code: 'NW', label: 'Northwest', value: -6 }, { code: 'NE', label: 'Northeast', value: 0 }, { code: 'S', label: 'South', value: 5 }]}>
   </lr-tile-map>`,
 };
+
+export const NoData: StoryObj = {
+  render: () => html`<lr-tile-map label="Orders by country" .regions=${[]}></lr-tile-map>`,
+};

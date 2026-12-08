@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-stat.js';
 import type { LyraStat } from '../../lr-stat.js';
 
@@ -167,4 +168,33 @@ it('does not activate the linked anchor when a content click was already cancell
   caption.addEventListener('click', (event) => event.preventDefault());
   caption.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
   expect(activations).to.equal(0);
+});
+
+it('treats an empty forwarded slot as absent and shows it once content is forwarded', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+  const root = wrapper.attachShadow({ mode: 'open' });
+  root.innerHTML = '<lr-stat label="L" value="1"><slot name="cap" slot="caption"></slot><slot name="act" slot="actions"></slot></lr-stat>';
+  const stat = root.querySelector('lr-stat') as LyraStat;
+  await stat.updateComplete;
+  const hidden = () => ['caption', 'actions'].map((name) => stat.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!.hidden);
+  await waitUntil(() => hidden().every(Boolean), 'empty forwarding slots collapse');
+  const caption = document.createElement('span');
+  caption.slot = 'cap';
+  caption.textContent = 'Forwarded caption';
+  wrapper.append(caption);
+  await waitUntil(() => !hidden()[0], 'forwarded caption shows');
+  expect(hidden()).to.deep.equal([false, true]);
+});
+
+it('isolates breakdown row labels and outlines a polar trend pill in forced colors', async () => {
+  const el = await fixture<LyraStat>(html`<lr-stat value="1" delta-percent="4" .rows=${[{ label: 'North (EU)', value: '1' }]}></lr-stat>`);
+  expect(el.shadowRoot!.querySelector('[part="row-label"] > bdi')?.getAttribute('dir')).to.equal('auto');
+  const trend = el.shadowRoot!.querySelector<HTMLElement>('[part="trend"]')!;
+  expect(getComputedStyle(trend).borderTopStyle).to.equal('none');
+  await setForcedColors('active');
+  try {
+    expect([getComputedStyle(trend).borderTopStyle, parseFloat(getComputedStyle(trend).borderTopWidth) > 0]).to.deep.equal(['solid', true]);
+  } finally {
+    await setForcedColors('none');
+  }
 });

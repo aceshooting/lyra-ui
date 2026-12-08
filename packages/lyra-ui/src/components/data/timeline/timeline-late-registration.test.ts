@@ -130,3 +130,24 @@ it('tracks public timestamp changes on late-defined items without a parent updat
     frame.remove();
   }
 });
+
+it('gives a late-defined cluster representative its count action', async () => {
+  const { frame, timeline, errors, upgrade } = await lateRegistrationFixture(true);
+  try {
+    const pending = [...timeline.querySelectorAll<HTMLElement & { timestamp?: number }>('lr-timeline-item')];
+    pending[0]!.timestamp = 5000;
+    pending[1]!.timestamp = 5000;
+    pending[2]!.timestamp = 10_000;
+    timeline.collision = 'cluster';
+    await timeline.updateComplete;
+    await waitUntil(() => pending[1]!.hasAttribute('data-lr-timeline-cluster-hidden'), 'The second member is hidden');
+    const items = await upgrade();
+    await waitUntil(() => items[0]!.shadowRoot?.querySelector('[part="cluster"]') != null,
+      'The upgraded representative renders its count action');
+    expect(items[1]!.hasAttribute('data-lr-timeline-cluster-hidden')).to.equal(true);
+    expect(items[2]!.hasAttribute('data-lr-timeline-cluster-hidden')).to.equal(false);
+    expect(errors).to.deep.equal([]);
+  } finally {
+    frame.remove();
+  }
+});

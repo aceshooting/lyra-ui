@@ -21,6 +21,34 @@ describe('lr-stat alignment, truncation, label line height and border colour', (
     expect(style(centred!, 'trend').alignSelf).to.equal('center');
   });
 
+  it('collapses an empty unit so a centred value sits exactly on the centre line', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Rate" value="2.4" style="inline-size: 300px; --lr-stat-align: center"></lr-stat>`);
+    expect(style(el, 'unit').display).to.equal('none');
+    const base = part(el, 'base').getBoundingClientRect();
+    const value = part(el, 'value').getBoundingClientRect();
+    expect(Math.abs(value.left + value.width / 2 - (base.left + base.width / 2))).to.be.below(1);
+    el.unit = '%';
+    await el.updateComplete;
+    expect(style(el, 'unit').display).not.to.equal('none');
+  });
+
+  it('keeps the actions row, breakdown rows and spark full width under a centred alignment', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Rate" value="2.4" style="inline-size: 320px; --lr-stat-align: center"
+      .rows=${[{ label: 'North', value: '1' }]}>
+      <button slot="actions" type="button">i</button><div slot="spark" style="inline-size: 100%; block-size: 4px"></div>
+    </lr-stat>`);
+    await el.updateComplete;
+    const base = part(el, 'base');
+    const computed = getComputedStyle(base);
+    const inner = base.clientWidth - parseFloat(computed.paddingLeft) - parseFloat(computed.paddingRight);
+    const labelRow = el.shadowRoot!.querySelector<HTMLElement>('.label-row')!;
+    const widths = [labelRow, part(el, 'rows'), part(el, 'spark'), el.querySelector<HTMLElement>('[slot="spark"]')!]
+      .map((node) => Math.round(node.getBoundingClientRect().width - inner));
+    expect(widths).to.deep.equal([0, 0, 0, 0]);
+    const contentEnd = base.getBoundingClientRect().right - parseFloat(computed.paddingRight) - parseFloat(computed.borderRightWidth);
+    expect(Math.round(part(el, 'actions').getBoundingClientRect().right - contentEnd)).to.equal(0);
+  });
+
   it('truncate keeps a long value on one ellipsized line; unset it wraps', async () => {
     const long = 'A very long headline value that cannot fit';
     const wrap = await fixture<HTMLElement>(html`<div style="inline-size: 160px">

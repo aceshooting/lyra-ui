@@ -108,12 +108,15 @@ it('coalesces repeated cluster measurements into one owner-realm animation frame
   window.cancelAnimationFrame = (handle) => {
     cancelled.push(handle);
   };
+  // Frames belong to the connected host's document, so a detached timeline schedules none.
+  const el = document.createElement('lr-timeline') as LyraTimeline;
+  document.body.append(el);
   try {
-    const el = document.createElement('lr-timeline') as LyraTimeline;
     const internals = el as unknown as {
       scheduleClusterMeasurement(): void;
       cancelClusterMeasurement(): void;
     };
+    scheduled = 0;
     internals.scheduleClusterMeasurement();
     internals.scheduleClusterMeasurement();
     expect(scheduled).to.equal(1);
@@ -122,6 +125,7 @@ it('coalesces repeated cluster measurements into one owner-realm animation frame
   } finally {
     window.requestAnimationFrame = originalRequest;
     window.cancelAnimationFrame = originalCancel;
+    el.remove();
   }
 });
 

@@ -1,9 +1,14 @@
 import { css } from 'lit';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  :host { display: block; color: var(--lr-color-text); font-family: var(--lr-font); }
+  :host {
+    ${blockHost}
+    color: var(--lr-color-text);
+    font-family: var(--lr-font);
+  }
   [part='base'] {
     min-inline-size: 0;
     container-type: inline-size;
@@ -11,19 +16,17 @@ export const styles = css`
   }
   [part='summary'], [part='action'] {
     box-sizing: border-box;
-    min-block-size: var(--lr-icon-button-size);
-    min-inline-size: var(--lr-icon-button-size);
+    ${iconHitTarget}
     padding: var(--lr-space-xs);
     color: inherit;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     overflow-wrap: anywhere;
   }
+  /* The summary keeps its list-item disclosure marker; its text centres in the target block. */
+  [part='summary'] { align-content: center; }
   [part='summary']:hover, [part='action']:hover { background: var(--lr-color-neutral-fill-quiet); }
   [part='summary']:active, [part='action']:active { background: var(--lr-color-neutral-fill-normal); }
-  @media (prefers-reduced-motion: reduce) {
-    [part='summary'], [part='action'] { transition: none; }
-  }
   [part='summary']:focus-visible, [part='action']:focus-visible {
     ${focusRing}
   }
@@ -55,4 +58,18 @@ export const styles = css`
     color: var(--lr-color-danger-on-quiet);
   }
   [part='empty'] { padding: var(--lr-space-xs); }
+  [part='limit'] {
+    ${noticeText}
+    padding-inline: var(--lr-space-xs);
+  }
+  @media (forced-colors: active) {
+    /* Fills are replaced by the system palette, so hover and the urgent badge draw system-colour edges. */
+    :is([part='summary'], [part='action']):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='row']:where([data-severity='urgent']) [part='severity'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
 `;

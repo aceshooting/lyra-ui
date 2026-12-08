@@ -46,7 +46,9 @@ function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 
     const name = readOwnDataValue(node, 'label');
     const label = typeof name === 'string' ? name : id;
     const descendants = readOwnDataValue(node, 'children');
-    if (isRuntimeArray(descendants) && readOwnArrayLength(descendants)) {
+    const value = readOwnDataValue(node, 'value');
+    const branch = isRuntimeArray(descendants);
+    if (branch && readOwnArrayLength(descendants)) {
       if (depth >= MAX_DEPTH) {
         truncated = true;
         return undefined;
@@ -58,13 +60,12 @@ function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 
       const value = Math.min(Number.MAX_VALUE, children.reduce((sum, child) => sum + child.value, 0));
       return { id, label, children, value, logWeight: max + Math.log(scaled) };
     }
-    const value = readOwnDataValue(node, 'value');
     if (typeof value === 'number' && finiteNumber(value, 0) > 0) {
       return { id, label, value, children: [], logWeight: Math.log(value) };
     }
-    // A zero leaf represents nothing to draw; any other non-positive or non-numeric value is bad
-    // input the caller should hear about.
-    if (value !== 0) invalid = true;
+    // A zero leaf or an empty branch without its own value represents nothing to draw; any other
+    // non-positive or non-numeric value is bad input the caller should hear about.
+    if (value !== 0 && !(branch && value === undefined)) invalid = true;
     return undefined;
   }
 
@@ -82,7 +83,7 @@ function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 
         continue;
       }
       const id = readOwnDataValue(node, 'id');
-      if (typeof id !== 'string' || !id || ids.has(id)) {
+      if (typeof id !== 'string' || !id.trim() || ids.has(id)) {
         invalid = true;
         continue;
       }
@@ -103,8 +104,8 @@ function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 
 }
 
 /** Why a layout omitted nodes: an input limit, tiles too small to occupy any area, or nodes
- *  rejected for a missing, repeated or non-string `id`, or a negative, non-finite or non-numeric
- *  leaf `value`. */
+ *  rejected for a missing, blank, repeated or non-string `id`, or a negative, non-finite or
+ *  non-numeric leaf `value`. */
 export type TreemapOmission = 'input' | 'size' | 'invalid';
 
 /**

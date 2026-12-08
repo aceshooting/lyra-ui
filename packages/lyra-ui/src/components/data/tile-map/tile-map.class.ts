@@ -5,6 +5,7 @@ import { formatCallerChartValue } from '../../../internal/chart-number-format.js
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { TILE_MAP_LAYOUTS, customPosition, tileMapFraction, tileMapStateName, type TileMapLayout, type TileMapPosition } from './tile-layouts.js';
 import { styles } from './tile-map.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -25,6 +26,17 @@ export interface TileMapRegion {
 
 const CODE = /^[A-Z0-9][A-Z0-9-]{0,11}$/u;
 const LIMIT = 256;
+/** Custom positions span a 64 by 64 grid, so no more squares than that can ever be placed. */
+const GRID_CELLS = 64 * 64;
+
+/** Own keys of a caller's custom tile record, bounded and fail-closed for hostile objects. */
+function customTileCodes(tiles: object): readonly string[] {
+  try {
+    return Object.keys(tiles).slice(0, GRID_CELLS).filter((code) => CODE.test(code));
+  } catch {
+    return [];
+  }
+}
 
 function regionRow(entry: unknown): TileMapRegion | undefined {
   if (!entry || typeof entry !== 'object') return undefined;
@@ -52,6 +64,7 @@ function tileColor(value: number, min: number, max: number): string {
  * @csspart tile - A square for one region.
  * @csspart legend - The scale and its minimum and maximum.
  * @csspart table - The ranked numeric alternative.
+ * @csspart empty - The localized message shown when no region can be plotted.
  * @status experimental
  * @since 35.0.0
  */
@@ -74,7 +87,9 @@ export class LyraTileMap extends LyraElement {
   @property({ attribute: false }) regions: readonly TileMapRegion[] = [];
   /** Built-in schematic arrangement. */
   @property() layout: TileMapLayout = 'europe';
-  /** Custom positions keyed by uppercase code. Each zero-based coordinate must be an integer from 0 to 63. */
+  /** Custom positions keyed by uppercase code. Each zero-based coordinate must be an integer from 0 to 63.
+   *  Every placed code draws a square, valued or not, and names follow the locale rather than the
+   *  built-in US state names. */
   @property({ attribute: false }) tiles?: Readonly<Record<string, TileMapPosition>>;
   /** Accessible map name, also visible as the figure caption. */
   @property() label = '';
@@ -85,9 +100,9 @@ export class LyraTileMap extends LyraElement {
   /** Formats the legend endpoints, titles and table values. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
-  private regionName(code: string, label?: string): string {
+  private regionName(code: string, label: string | undefined, states: boolean): string {
     if (label) return label;
-    if (this.layout === 'us-states') return tileMapStateName(code);
+    if (states) return tileMapStateName(code);
     if (!/^(?:[A-Z]{2}|\d{3})$/u.test(code)) return code;
     try { return getDisplayNames(this.effectiveLocale, { type: 'region' }).of(code) ?? code; }
     catch { return code; }
@@ -97,19 +112,26 @@ export class LyraTileMap extends LyraElement {
     const rows = projectFrozenRows(this.regions, regionRow, LIMIT, [], row => row.code);
     const values = new Map(rows.map(row => [row.code, row]));
     const cells = new Map<string, TileMapPosition>();
-    if (this.tiles && typeof this.tiles === 'object') {
+    const custom = Boolean(this.tiles && typeof this.tiles === 'object');
+    const layout = this.layout === 'world' || this.layout === 'us-states' ? this.layout : 'europe';
+    if (custom) {
+      const tiles = this.tiles!;
       const occupied = new Set<number>();
-      for (const { code } of rows) {
-        const pos = customPosition(this.tiles, code);
-        if (!pos) continue;
+      const place = (code: string): void => {
+        const pos = customPosition(tiles, code);
+        if (!pos) return;
         const key = pos[1] * 64 + pos[0];
         if (!occupied.has(key)) cells.set(code, pos);
         occupied.add(key);
-      }
+      };
+      // Valued regions claim their squares first; the rest of the caller's grid then fills in as
+      // no-data squares, like the built-in layouts.
+      for (const { code } of rows) place(code);
+      for (const code of customTileCodes(tiles)) if (!values.has(code)) place(code);
     } else {
-      const layout = this.layout === 'world' || this.layout === 'us-states' ? this.layout : 'europe';
       for (const [code, pos] of TILE_MAP_LAYOUTS[layout]) cells.set(code, pos);
     }
+    const states = !custom && layout === 'us-states';
     const ranked = [...rows].sort((a, b) => b.value - a.value);
     const plotted = ranked.filter(row => cells.has(row.code));
     const max = plotted[0]?.value ?? 0;
@@ -117,6 +139,8 @@ export class LyraTileMap extends LyraElement {
     const name = hostAriaLabel(this) ?? (this.label || this.localize('map'));
     const heading = this.valueLabel || this.localize('chartTableValue');
     const format = (value: number) => formatCallerChartValue(this.valueFormatter, value, this.effectiveLocale);
+    // Each region's name and formatted value feed both the plot and the table; resolve them once.
+    const resolved = new Map(rows.map(row => [row.code, { name: this.regionName(row.code, row.label, states), value: format(row.value) }]));
     const width = Math.max(0, ...[...cells.values()].map(pos => pos[0])) + 1;
     const height = Math.max(0, ...[...cells.values()].map(pos => pos[1])) + 1;
     return html`<figure part="base">
@@ -124,17 +148,27 @@ export class LyraTileMap extends LyraElement {
       ${plotted.length ? html`<svg part="plot" role="img" aria-label=${name} viewBox=${`0 0 ${width * 24} ${height * 24}`}>
         ${[...cells].map(([code, [col, row]]) => {
           const region = values.get(code);
-          const title = this.localize('chartValueLabel', undefined, { label: this.regionName(code, region?.label), value: region ? format(region.value) : this.localize('noData') });
-          return svg`<g transform=${`translate(${col * 24} ${row * 24})`} aria-label=${title}><title .textContent=${title}></title>
+          const text = resolved.get(code);
+          const title = this.localize('chartValueLabel', undefined, {
+            label: text?.name ?? this.regionName(code, undefined, states), value: text?.value ?? this.localize('noData'),
+          });
+          // Text sizes are viewBox user units, like the squares, so a code stays inside its square at any text zoom.
+          return svg`<g transform=${`translate(${col * 24} ${row * 24})`}>${nativeSvgTitle(title)}
             <rect part="tile" data-code=${code} ?data-valued=${!!region} x="1" y="1" width="22" height="22" rx="2"
               fill=${region ? tileColor(region.value, min, max) : 'var(--lr-color-surface)'}></rect>
-            <text x="12" y="12" text-anchor="middle" dominant-baseline="central">${code.slice(0, 3)}</text></g>`;
+            <text x="12" y="12" text-anchor="middle" dominant-baseline="central" font-size="7" stroke-width="1.5">${code.slice(0, 3)}</text></g>`;
         })}
-      </svg><div part="legend"><span>${heading}</span><bdi>${format(min)}</bdi><span class="ramp"></span><bdi>${format(max)}</bdi></div>` : html`<p>${this.localize('noData')}</p>`}
+      </svg><div part="legend"><span>${heading}</span><bdi>${format(min)}</bdi><span class="ramp"></span><bdi>${format(max)}</bdi></div>` : html`<p part="empty">${this.localize('noData')}</p>`}
       ${ranked.length ? html`<div class=${this.withDataTable ? '' : 'accessible-table'}><table part="table"><caption>${name}</caption>
         <thead><tr><th scope="col">${this.localize('chartTableName')}</th><th scope="col">${heading}</th></tr></thead>
-        <tbody>${ranked.map(row => html`<tr><th scope="row"><bdi>${this.regionName(row.code, row.label)}</bdi></th><td><bdi>${format(row.value)}</bdi></td></tr>`)}</tbody>
+        <tbody>${ranked.map(row => html`<tr><th scope="row"><bdi>${resolved.get(row.code)!.name}</bdi></th><td><bdi>${resolved.get(row.code)!.value}</bdi></td></tr>`)}</tbody>
       </table></div>` : nothing}
     </figure>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-tile-map': LyraTileMap;
   }
 }

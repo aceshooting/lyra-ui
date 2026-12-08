@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -537,4 +537,41 @@ it('keeps the original unlabeled single lane when annotations and a formatter ar
   for (const name of ['segment-label', 'band-lane', 'band', 'mark']) expect(allParts(strip, name).length).to.equal(0);
   expect(part(strip, 'segment').textContent?.trim()).to.equal('');
   expect(part(strip, 'segment').getAttribute('aria-label')).to.equal('Early operation, 0–3');
+});
+
+it('opens no details for repopulated data after the inspected segment was removed', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .segments=${segments}></lr-time-strip>`);
+  await focusByKeyboard(part(strip, 'segment'));
+  await waitUntil(() => visibleTooltip(strip)?.includes('Early operation'));
+  strip.segments = [];
+  await waitUntil(() => strip.shadowRoot?.activeElement === part(strip, 'empty'), 'focus moves to the empty summary');
+  strip.segments = segments;
+  await strip.updateComplete;
+  await nextFrame();
+  expect(visibleTooltip(strip)).to.equal(undefined);
+});
+
+it('keeps focus in the strip when the last segment leaves an empty axis without a disclosure', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" with-empty-axis table="none" .segments=${segments.slice(0, 1)}></lr-time-strip>`);
+  await focusByKeyboard(part(strip, 'segment'));
+  strip.segments = [];
+  await waitUntil(() => strip.shadowRoot?.activeElement === part(strip, 'summary'), 'focus moves to the summary');
+});
+
+it('names only hatch variants in the legend and falls back to the number for a blank tick label', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .kinds=${[{ kind: 'work', label: 'Work' }]}
+    .segments=${[{ start: 0, end: 5, kind: 'work' }, { start: 6, end: 9, kind: 'work', edgeColor: 'rgb(1, 2, 3)' }]}
+    .ticks=${[{ value: 10, label: '  ' }]}></lr-time-strip>`);
+  expect(strip.shadowRoot!.querySelectorAll('.legend-variant').length).to.equal(0);
+  expect(part(strip, 'tick').textContent?.trim()).to.equal('10');
+});
+
+it('isolates table text, trims edge text, rings the disclosure summary and shrinks with its allocation', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .segments=${segments}
+    .edges=${[{ start: 1, end: 2, label: '  Handover  ' }]}></lr-time-strip>`);
+  expect(getComputedStyle(strip).maxInlineSize).to.equal('100%');
+  expect(part(strip, 'edge').textContent).to.equal('Handover');
+  expect(strip.shadowRoot!.querySelector('tbody th > bdi')?.getAttribute('dir')).to.equal('auto');
+  await focusByKeyboard(part(strip, 'table-summary'));
+  expect(getComputedStyle(part(strip, 'table-summary')).outlineStyle).to.equal('solid');
 });

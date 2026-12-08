@@ -5,7 +5,7 @@ import '../../lr-select.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 // Registers the real shipped `ar` catalog's `data` slice so the `lang="ar-EG"` resize-value
 // test below (which only overrides `resizeValuePixels`) can render without tripping the
@@ -157,6 +157,31 @@ describe('keyboard entry into double-click cell editing (WCAG 2.1.1)', () => {
     expect(restored.textContent).to.contain('Alpha');
     expect(el.shadowRoot!.activeElement === restored, 'focus must return to the originating cell on cancel').to.be
       .true;
+  });
+
+  it('leaves focus on an outside control clicked while a double-click editor commits on blur', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-table></lr-table><button id="outside">Outside</button></div>`);
+    const el = wrapper.querySelector('lr-table') as LyraTable<Row>;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    el.columns = editableColumns;
+    el.rows = rows;
+    el.rowKey = (r) => r.id;
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelector('td[data-col-key="name"]') as HTMLElement;
+    await focusByKeyboard(cell);
+    await sendKeys({ press: 'F2' });
+    await settle(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('cell-editor');
+    let commits = 0;
+    el.addEventListener('lr-cell-edit', () => commits++);
+    await sendKeys({ type: 'x' });
+    const box = outside.getBoundingClientRect();
+    await sendMouse({ type: 'click', position: [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)] });
+    await settle(el);
+    await resetMouse();
+    expect(commits).to.equal(1);
+    expect(el.shadowRoot!.querySelectorAll('[part="cell-editor"]').length).to.equal(0);
+    expect(document.activeElement?.id).to.equal('outside');
   });
 
   it('activates the row on Enter when focus is on the row itself, even with an editable column present', async () => {

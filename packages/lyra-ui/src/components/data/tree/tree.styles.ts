@@ -1,8 +1,10 @@
 import { css } from 'lit';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     /* An unset size starts a fresh tier context even within another tree's content. */
     --_lr-tree-tier-row-height: initial;
     --_lr-tree-tier-row-padding: initial;
@@ -56,5 +58,8 @@ export const styles = css`
     padding: var(--lr-space-s);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
+    overflow-wrap: break-word;
   }
+  /* The indicator is painted only by its background, which forced colors would otherwise erase. */
+  ${forcedColorsDivider('', '[part="drop-indicator"]')}
 `;

@@ -42,3 +42,20 @@ it('exposes the upstream spinner__spinner part alongside spinner__base while a l
   expect(spinner.part.contains('spinner__base')).to.equal(true);
   expect(getComputedStyle(spinner).borderTopStyle).to.equal('dotted');
 });
+
+it('forwards the upstream checkbox and spinner aliases through nested data rows', async () => {
+  const el = await tree();
+  el.data = [{
+    id: 'parent', label: 'Parent', expanded: true,
+    children: [{ id: 'child', label: 'Child' }, { id: 'lazy', label: 'Lazy', lazy: true, expanded: true }],
+  }];
+  await el.updateComplete;
+  const parent = el.querySelector('lr-tree-item') as LyraTreeItem;
+  await parent.updateComplete;
+  const [child, lazy] = [...parent.shadowRoot!.querySelectorAll('lr-tree-item')] as LyraTreeItem[];
+  await Promise.all([child!.updateComplete, lazy!.updateComplete]);
+  const box = child!.shadowRoot!.querySelector<HTMLElement>('[part~="checkbox__checkbox"]')!;
+  expect(getComputedStyle(box).paddingInlineStart).to.equal('9px');
+  const spinner = lazy!.shadowRoot!.querySelector<HTMLElement>('[part~="spinner__spinner"]')!;
+  expect(getComputedStyle(spinner).borderTopStyle).to.equal('dotted');
+});

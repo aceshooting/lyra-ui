@@ -99,6 +99,18 @@ describe('lr-timeline orientation="auto"', () => {
     expect(itemDirection(timeline)).to.equal('row');
   });
 
+  it('measures the current allocation when orientation returns to auto', async () => {
+    const { wrapper, timeline } = await autoTimeline('900px');
+    expect(timeline.effectiveOrientation).to.equal('horizontal');
+    timeline.orientation = 'vertical';
+    await timeline.updateComplete;
+    wrapper.style.inlineSize = '320px';
+    timeline.orientation = 'auto';
+    await timeline.updateComplete;
+    expect(timeline.effectiveOrientation).to.equal('vertical');
+    expect(timeline.getAttribute('data-effective-orientation')).to.equal('vertical');
+  });
+
   it('leaves the default vertical timeline unmarked and unmeasured', async () => {
     const el = await fixture<LyraTimeline>(html`
       <div style="inline-size: 900px"><lr-timeline><lr-timeline-item>A</lr-timeline-item></lr-timeline></div>

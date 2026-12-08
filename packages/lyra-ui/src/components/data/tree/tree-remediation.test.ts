@@ -1,5 +1,8 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { accessibleName } from '../../../../test/accessible-name.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import '../../lr-tree.js';
 import type { LyraTree, LyraTreeNodeData } from '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
@@ -231,4 +234,74 @@ it('leaves composing navigation and Alt-modified reorder chords alone', async ()
     item.dispatchEvent(event);
     expect(event.defaultPrevented).to.equal(false);
   }
+});
+
+describe('tree roving recovery, naming and layout guards', () => {
+  const internals = (tree: LyraTree) => tree as unknown as { activeId: string | null };
+  const nested: LyraTreeNodeData[] = [
+    { id: 'one', label: 'One', expanded: true, children: [{ id: 'one-child', label: 'Child' }] },
+    { id: 'two', label: 'Two' },
+  ];
+
+  it('keeps one tab stop when collapseAll() recovers a dangling roving target', async () => {
+    const el = await fixture<LyraTree>(html`<lr-tree label="Flat">
+      <lr-tree-item label="Alpha"></lr-tree-item><lr-tree-item label="Beta"></lr-tree-item></lr-tree>`);
+    await el.updateComplete;
+    internals(el).activeId = 'does-not-exist';
+    await el.collapseAll();
+    const stops = [...el.querySelectorAll<LyraTreeItem>('lr-tree-item')].filter((item) => item.tabIndex === 0);
+    expect(stops.map((item) => item.nodeLabel)).to.deep.equal(['Alpha']);
+  });
+
+  it('resolves collapseAll() after focus returns to the collapsed ancestor', async () => {
+    const el = await fixture<LyraTree>(html`<lr-tree label="Nested" data-lr-motion="reduce" .data=${nested}></lr-tree>`);
+    await el.updateComplete;
+    const root = el.querySelector('lr-tree-item') as LyraTreeItem;
+    const child = root.childItems()[0]!;
+    await focusByKeyboard(child);
+    expect(internals(el).activeId).to.equal('one-child');
+    await el.collapseAll();
+    expect((deepActiveElementIn(document) as LyraTreeItem | null)?.nodeId).to.equal('one');
+  });
+
+  it('steps into the first child from the first row when the roving target is not visible', async () => {
+    const el = await fixture<LyraTree>(html`<lr-tree label="Nested" .data=${nested}></lr-tree>`);
+    await el.updateComplete;
+    internals(el).activeId = 'missing';
+    const root = el.querySelector('lr-tree-item') as LyraTreeItem;
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(internals(el).activeId).to.equal('one-child');
+  });
+
+  it('uses the localized name for a whitespace-only host aria-label', async () => {
+    const el = await fixture<LyraTree>(html`<lr-tree aria-label="   " .data=${nested}></lr-tree>`);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part~="tree"]')!.getAttribute('aria-label')).to.equal('Tree');
+  });
+
+  it('shrinks inside a flex parent, wraps its limit note and keeps the drop line in forced colors', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display: flex; inline-size: 160px">
+      <lr-tree label="Narrow" max-nodes="1" pointer-reorderable .data=${[
+        { id: 'a', label: 'A deliberately long label that would otherwise widen the flex item' },
+        { id: 'b', label: 'B' },
+      ]}></lr-tree></div>`);
+    const el = wrapper.querySelector('lr-tree') as LyraTree;
+    await el.updateComplete;
+    expect(el.getBoundingClientRect().width).to.be.at.most(160);
+    const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+    expect(getComputedStyle(limit).overflowWrap).to.equal('break-word');
+    const line = el.shadowRoot!.querySelector<HTMLElement>('[part="drop-indicator"]')!;
+    await setForcedColors('active');
+    try {
+      const probe = document.createElement('span');
+      probe.style.color = 'Highlight';
+      document.body.append(probe);
+      const highlight = getComputedStyle(probe).color;
+      probe.remove();
+      expect(getComputedStyle(line).backgroundColor).to.equal(highlight);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

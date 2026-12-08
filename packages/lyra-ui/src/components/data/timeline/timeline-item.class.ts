@@ -5,6 +5,7 @@ import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './timeline-item.styles.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { resolveDateSource } from '../../../internal/locale-date.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import {
@@ -131,6 +132,8 @@ const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
  * @csspart cluster - The native count-marker button rendered while this item represents a parent
  *   timeline collision cluster; retains the shared 40px minimum action surface.
  * @csspart cluster-count - The painted count pill inside a representative cluster button.
+ * @cssprop [--lr-timeline-opposite-size=30%] - Share of the item's inline size taken by the
+ *   `opposite` column beside the rail. Inherits from theme ancestors.
  * @cssprop [--lr-timeline-marker-size=var(--lr-size-1-25rem)] - Diameter of the marker circle
  *   (both inline-size and block-size, so the default dot stays circular). Inherits from theme
  *   ancestors.
@@ -186,9 +189,10 @@ export class LyraTimelineItem extends LyraElement {
 
   static override styles = [LyraElement.styles, srOnly, styles];
 
-  /** When this event happened. Accepts a `Date`, anything `new Date()` can parse (e.g. an ISO 8601
-   *  string), or epoch milliseconds. Invalid/unparseable input normalizes to "unset" -- no timestamp
-   *  UI renders, identical to `timestamp` never having been set at all. `attribute: false` since
+  /** When this event happened. Accepts a `Date` (from any realm), anything `new Date()` can parse
+   *  (e.g. an ISO 8601 string), or epoch milliseconds. `null`, other value types and
+   *  invalid/unparseable input normalize to "unset" -- no timestamp UI renders, identical to
+   *  `timestamp` never having been set at all. `attribute: false` since
    *  `Date` instances aren't attribute-serializable -- set via a property binding
    *  (`.timestamp=${...}`) or imperatively, never a plain HTML attribute. Ignored entirely when the
    *  `timestamp` slot has assigned content -- see the class doc / that slot's own description. */
@@ -310,12 +314,13 @@ export class LyraTimelineItem extends LyraElement {
   }
 
   private get normalizedTimestamp(): Date | undefined {
-    if (this.timestamp === undefined) return undefined;
-    const date =
-      this.timestamp instanceof Date
-        ? this.timestamp
-        : new Date(this.timestamp);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    // Untyped callers can assign null, booleans or arbitrary objects; only a real Date, a string or
+    // a number reaches the shared parser, which never runs caller conversion hooks.
+    const value: unknown = this.timestamp;
+    if (value === null || value === undefined) return undefined;
+    const date = resolveDateSource(value);
+    // A caller's own valid Date is handed on as is, so the relative-time child keeps one instance.
+    return date && value instanceof Date ? value : date;
   }
 
 
@@ -335,20 +340,22 @@ export class LyraTimelineItem extends LyraElement {
       `;
     }
     const ts = this.normalizedTimestamp;
-    const showTimestampFallback = !this.slotPresence.has('timestamp') && ts !== undefined;
+    // `has()` keeps authored slot content visible before the browser resolves it; fallback markup
+    // and the server-render hints read `hasResolved()` so they stay in the server output.
+    const showTimestampFallback = !this.slotPresence.hasResolved('timestamp') && ts !== undefined;
     const showTimestamp = this.slotPresence.has('timestamp') || ts !== undefined;
     // Intl-formatted absolute date/time -- caller/data formatting exempt from localize() routing per
     // AGENTS.md's i18n carve-out for Intl-formatted dates. Never hand-rolled.
     const absolute = ts
-      ? getDateTimeFormat(this.effectiveLocale || undefined, {
+      ? getDateTimeFormat(this.effectiveLocale, {
           dateStyle: 'long',
           timeStyle: 'short',
         }).format(ts)
       : '';
 
     const hasIcon =
-      this.slotPresence.has('marker-icon') || this.slotPresence.has('icon') || this.withIcon;
-    const hasOpposite = this.slotPresence.has('opposite') || this.withOpposite;
+      this.slotPresence.hasResolved('marker-icon') || this.slotPresence.hasResolved('icon') || this.withIcon;
+    const hasOpposite = this.slotPresence.hasResolved('opposite') || this.withOpposite;
     const variantKey = VARIANT_NAME_KEYS[this._variant];
     return html`
       <div part="base timeline-item">
@@ -359,7 +366,7 @@ export class LyraTimelineItem extends LyraElement {
           ${this.ordinal !== undefined
             ? html`<span part="marker" data-ordered
                 ><span part="marker-number"
-                  >${getNumberFormat(this.effectiveLocale || undefined, { useGrouping: false }).format(this.ordinal)}</span
+                  >${getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.ordinal)}</span
                 ></span
               >`
             : html`<span
@@ -378,7 +385,7 @@ export class LyraTimelineItem extends LyraElement {
           <div part="header">
             <span part="title"
               >${variantKey
-                ? html`<span class="sr-only" data-variant-name>${this.localize(VARIANT_NAME_KEYS[this._variant]!)}: </span>`
+                ? html`<span class="sr-only" data-variant-name>${this.localize(variantKey)}: </span>`
                 : nothing}<slot></slot
             ></span>
             <span part="timestamp" ?hidden=${!showTimestamp}>
@@ -390,6 +397,7 @@ export class LyraTimelineItem extends LyraElement {
                     <lr-relative-time
                       .date=${ts!}
                       .sync=${this.sync}
+                      .locale=${this.renderMessageLocale}
                     ></lr-relative-time>
                   </time>`
                 : nothing}

@@ -23,6 +23,7 @@ import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
@@ -62,9 +63,11 @@ const TREE_ITEM_EXPORT_PARTS = [
   'expand-button',
   'spinner',
   'spinner__base',
+  'spinner__spinner',
   'children',
   'checkbox',
   'checkbox__base',
+  'checkbox__checkbox',
   'checkbox__control',
   'checkbox__control--checked',
   'checkbox__control--indeterminate',
@@ -348,7 +351,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private lifecycleGeneration = 0;
   private lazyGeneration = 0;
   private expansionOwner?: TreeDataExpansion;
-  private lifecycleTimer?: { owner: Window; handle: number };
+  private readonly lifecycleTimer = new OwnedTimeout(this);
   private lifecycleAnimation?: { node: HTMLElement; listener: (event: AnimationEvent) => void };
   @state() private _collapsing = false;
 
@@ -385,9 +388,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /**
    * This item's spoken name, in whichever child model is in use — used for `<lr-tree>`'s reorder
-   * announcements. Falls back through `item.accessibleLabel`/`item.label`, then a host
-   * `aria-label`, flattened accessible slotted label text (nested items excluded), and finally the
-   * `label` attribute fallback.
+   * announcements. A host `aria-label` wins when present. Otherwise a data item uses
+   * `item.accessibleLabel`, then `item.label`; a declarative item uses its flattened accessible
+   * slotted label text (nested items excluded), then the `label` attribute fallback.
    */
   get nodeLabel(): string {
     const ariaLabel = this.getAttribute('aria-label');
@@ -582,6 +585,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     this.lifecycleGeneration++;
     this.lazyGeneration++;
     this.cancelLifecycleTimer();
+    // A press interrupted by removal never delivers its pointerup to the detached toggle.
+    this.shadowRoot?.querySelector('[part="toggle"]')?.removeAttribute('data-pressed');
     // Loading is transient request state. A reconnected item can be expanded again to issue a
     // fresh generation, but a response to the detached request must never expand it later.
     if (this._loading && !this.expansionOwner) this.setExpanded(false);
@@ -599,6 +604,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.labelTextObserver.adopted();
+    this.cancelLifecycleTimer();
   }
 
   private actualChildItems(): LyraTreeItem[] {
@@ -808,9 +814,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       };
       animationNode.addEventListener('animationend', listener);
       this.lifecycleAnimation = { node: animationNode, listener };
-      const timer = { owner, handle: 0 };
-      timer.handle = owner.setTimeout(finish, duration);
-      this.lifecycleTimer = timer;
+      this.lifecycleTimer.schedule(duration, finish);
     });
   }
 
@@ -820,10 +824,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.lifecycleAnimation = undefined;
       animation.node.removeEventListener('animationend', animation.listener);
     }
-    const timer = this.lifecycleTimer;
-    if (!timer) return;
-    this.lifecycleTimer = undefined;
-    timer.owner.clearTimeout(timer.handle);
+    this.lifecycleTimer.cancel();
   }
 
   private motionDuration(expanded: boolean, style: CSSStyleDeclaration): number {
@@ -931,13 +932,31 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       .join(' ');
   }
 
+  /** Clones of the owning tree's disclosure icons, reused while their source markup is unchanged so
+   *  an ordinary re-render does not replace the icon's DOM. */
+  private readonly inheritedIconClones = new WeakMap<Element, { markup: string; clone: Element }>();
+
   private inheritedIcon(source: Element | null): Node | typeof nothing {
     if (!source) return nothing;
+    const markup = source.outerHTML;
+    const cached = this.inheritedIconClones.get(source);
+    if (cached?.markup === markup) return cached.clone;
     const clone = source.cloneNode(true) as Element;
     clone.removeAttribute('slot');
     clone.removeAttribute('id');
     clone.setAttribute('aria-hidden', 'true');
+    this.inheritedIconClones.set(source, { markup, clone });
     return clone;
+  }
+
+  /** Whether the current disclosure state shows the built-in chevron, which alone is mirrored
+   *  under RTL; author icons keep their drawn orientation. */
+  private showsBuiltInChevron(): boolean {
+    if (this._loading || !this.hasChildren) return false;
+    const slotName = this.expanded ? 'expand-icon' : 'collapse-icon';
+    for (const child of this.children) if (child.getAttribute('slot') === slotName) return false;
+    const context = this.ownerContext;
+    return !(this.expanded ? context.expandIcon : context.collapseIcon);
   }
 
   private renderDisclosureIcon(): TemplateResult {
@@ -998,6 +1017,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
             aria-hidden="true"
             ?disabled=${this.isDisabled || this._loading}
             ?hidden=${!this.hasChildren}
+            ?data-chevron=${this.showsBuiltInChevron()}
             @pointerdown=${this.onTogglePointerDown}
             @pointerup=${this.onTogglePointerEnd}
             @pointercancel=${this.onTogglePointerEnd}

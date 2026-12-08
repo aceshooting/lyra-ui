@@ -64,7 +64,8 @@ export const BODY_CELL_SELECTOR = ':is(td, th[scope="row"])[data-col-key]';
  *  against them: a consumer name equal to one of these is styled by every
  *  `lr-table::part(<name>)` rule the table's own part already receives, and vice versa. */
 export const TABLE_PART_NAMES: readonly string[] = Object.freeze([
-  'base', 'caption', 'cell', 'cell-content', 'cell-editor', 'cell-label', 'cell-link', 'empty',
+  'bar', 'bar-cell', 'bar-fill', 'bar-value', 'base', 'caption', 'cell', 'cell-content', 'cell-editor',
+  'cell-label', 'cell-link', 'empty',
   'empty-actions', 'empty-base', 'empty-description', 'empty-heading', 'empty-icon', 'error',
   'error-actions', 'error-base', 'error-cell', 'error-description', 'error-heading', 'error-icon',
   'error-row', 'expanded-cell', 'expanded-row', 'expand-toggle-cell', 'filter', 'filter-clear',
@@ -171,7 +172,7 @@ export function keySet(values: Iterable<string | number>, limit = MAX_TABLE_COLL
     for (const value of values) {
       if (typeof value === 'string') {
         if (value.trim().length === 0) continue;
-      } else if (typeof value !== 'number') {
+      } else if (typeof value !== 'number' || !Number.isFinite(value)) {
         continue;
       }
       snapshot.add(value);

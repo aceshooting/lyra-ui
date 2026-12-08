@@ -143,3 +143,28 @@ it('remeasures a time item that grows after its timeline moves', async () => {
   (el.firstElementChild as HTMLElement).style.height = '180px';
   await waitUntil(() => height() >= 180, 'time extent did not include the resized item');
 });
+
+it('places a Date from another realm with its milliseconds and ignores a revoked proxy', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const ForeignDate = (frame.contentWindow as Window & typeof globalThis).Date;
+    const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" style="--lr-timeline-time-extent: 400px"
+      .rangeStart=${new ForeignDate(0)} .rangeEnd=${new ForeignDate(1000)}>
+      <lr-timeline-item .timestamp=${new ForeignDate(500)}>Half</lr-timeline-item>
+    </lr-timeline>`);
+    const item = el.querySelector<LyraTimelineItem>('lr-timeline-item')!;
+    expect(item.style.getPropertyValue('--_lr-timeline-item-offset')).to.equal('50%');
+    await el.updateComplete;
+    const pendingBefore = el.isUpdatePending;
+    el.rangeStart = new ForeignDate(0);
+    expect(el.isUpdatePending, 'an equal instant from another realm is no change').to.equal(pendingBefore);
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() => { el.rangeEnd = proxy as unknown as Date; }).not.to.throw();
+    await el.updateComplete;
+    expect(item.style.getPropertyValue('--_lr-timeline-item-offset')).to.not.equal('');
+  } finally {
+    frame.remove();
+  }
+});

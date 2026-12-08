@@ -1,4 +1,5 @@
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -8,7 +9,7 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='base'] {
     display: flex;
@@ -47,6 +48,12 @@ export const styles = css`
   .linked-content {
     align-items: var(--lr-stat-align, normal);
     text-align: var(--lr-stat-align, inherit);
+  }
+  /* Structural rows keep the full tile width whatever --lr-stat-align says: the actions stay at the
+     inline end, breakdown rows keep their label and value apart, and a slotted sparkline still
+     sizes to the tile. */
+  :host(:not([orientation='horizontal'])) :is(.label-row[data-actions], [part='rows'], [part='spark']) {
+    align-self: stretch;
   }
   .linked-shell > [part='base'] {
     position: absolute;
@@ -245,6 +252,10 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
   }
+  /* An empty unit takes no place in the value row, so it adds no trailing gap. */
+  [part='unit'][hidden] {
+    display: none;
+  }
   [part='unit'] {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -271,8 +282,8 @@ export const styles = css`
     transform: rotate(90deg);
   }
   /* Scoped cssprops falling back to today's exact shared-token values, so retinting the trend pill
-     leaves the headline value's variant="success"/"danger" tint below -- which deliberately reads
-     --lr-color-success/-danger directly -- alone, and vice versa. */
+     leaves the headline value's variant="success"/"danger" tint below -- which reads its own
+     --lr-stat-value-success-color/-danger-color -- alone, and vice versa. */
   [part='trend'][data-polarity='good'] {
     color: var(--lr-stat-trend-good-color, var(--lr-color-success));
     background: var(--lr-stat-trend-good-bg, color-mix(in srgb, var(--lr-color-success) 8%, transparent));
@@ -473,6 +484,12 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     [part='base'][href] {
       transition: none;
+    }
+  }
+  /* Forced colors drop the translucent pill fill, so a system-colour edge keeps its outline. */
+  @media (forced-colors: active) {
+    [part='trend'][data-polarity] {
+      border: var(--lr-border-width-thin) solid CanvasText;
     }
   }
 `;
