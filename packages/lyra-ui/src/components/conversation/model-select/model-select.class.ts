@@ -230,7 +230,6 @@ export interface LyraModelSelectEventMap {
  * @cssprop --lr-form-control-radius - Default corner radius of the trigger and option rows.
  * @cssprop --lr-positioner-available-block-size - Available block size published by the positioner to cap the popup height.
  * @cssprop --lr-positioner-available-inline-size - Available inline size published by the positioner to constrain the popup width.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -487,7 +486,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     this.finishModeFocus('model-select-mode-focus');
   }
 
-  private renderRows(rows: DisplayEntry[], activeId: string): TemplateResult[] {
+  private renderRows(rows: DisplayEntry[]): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;
       const selected = entry.id === this.value;
@@ -500,7 +499,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         ?data-synthetic=${entry.synthetic}
         aria-selected=${selected ? 'true' : 'false'}
         aria-disabled=${disabled ? 'true' : nothing}
-        ?data-active=${id === activeId}
       >
         ${typeof entry.icon === 'string' && entry.icon
           ? html`<span part="option-icon" aria-hidden="true" inert>${entry.icon}</span>`
@@ -511,7 +509,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     });
   }
 
-  private renderListbox(rows: DisplayEntry[], activeId: string, emptyText: string): TemplateResult {
+  private renderListbox(rows: DisplayEntry[], emptyText: string): TemplateResult {
     return html`
       <div
         part="listbox"
@@ -524,7 +522,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         <span class="glass-scroll-layer" aria-hidden="true"></span>
         ${this.catalogPicker.listboxHidden ? nothing : rows.length === 0
           ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText}</div>`
-          : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog')], () => this.renderRows(rows, activeId))}
+          : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog')], () => this.renderRows(rows))}
       </div>
     `;
   }
@@ -588,7 +586,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         >
         <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
       </button>
-      ${this.renderListbox(rows, activeId, this.localize('modelSelectNoModels'))}
+      ${this.renderListbox(rows, this.localize('modelSelectNoModels'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }
@@ -619,7 +617,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         })}
         <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
       </div>
-      ${this.renderListbox(rows, activeId, this.localize('noMatches'))}
+      ${this.renderListbox(rows, this.localize('noMatches'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }

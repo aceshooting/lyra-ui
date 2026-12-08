@@ -1688,3 +1688,51 @@ it("reloads the audio resource when the src of the same part id changes", async 
   expect(el.shadowRoot!.querySelector("audio")!.getAttribute("src")).to.equal("data:audio/wav;base64,UklGRh==");
   expect(el.shadowRoot!.querySelector("audio") === audio).to.equal(true);
 });
+
+it('falls back to localized error text for whitespace-only messages and omits whitespace-only interruption reasons', async () => {
+  const el = await fixture<LyraMessageParts>(html`
+    <lr-message-parts content-mode="plain" .parts=${[] as MessagePart[]}></lr-message-parts>
+  `);
+  const before = assertiveSinkTexts().length;
+  el.parts = [
+    { id: 'err', type: 'error', message: '   ', retryable: true },
+    { id: 'int', type: 'text', text: 'Partial', state: 'interrupted', interruption: { resumable: false, reason: '   ' } },
+  ];
+  await el.updateComplete;
+  const errorRow = el.shadowRoot!.querySelector('[data-type="error"]')!;
+  expect(errorRow.querySelector('span')?.textContent).to.equal('Part failed');
+  expect(assertiveSinkTexts().slice(before)).to.deep.equal(['Part failed']);
+  const interruptionSpans = [...el.shadowRoot!.querySelectorAll('[part="interruption"] > span')];
+  expect(interruptionSpans.map((span) => span.textContent)).to.deep.equal(['Stream interrupted']);
+});
+
+it('ignores non-number startedAt/endedAt timestamps and assigns distinct audio transcript ids by index', async () => {
+  const el = await fixture<LyraMessageParts>(html`
+    <lr-message-parts
+      content-mode="plain"
+      tool-display="block"
+      .parts=${[
+        {
+          id: 'call-non-number',
+          type: 'tool-call',
+          invocation: {
+            id: 'inv-1',
+            name: 'search',
+            args: {},
+            status: 'success',
+            startedAt: '' as unknown as number,
+            endedAt: true as unknown as number,
+          },
+        },
+        { id: 'aud-1', type: 'audio', src: 'data:audio/wav;base64,UklGRg==', mimeType: 'audio/wav', transcript: 'First clip' },
+        { id: 'aud-2', type: 'audio', src: 'data:audio/wav;base64,UklGRg==', mimeType: 'audio/wav', transcript: 'Second clip' },
+      ] as MessagePart[]}
+    ></lr-message-parts>
+  `);
+  const block = el.shadowRoot!.querySelector('lr-tool-call-block') as LyraToolCallBlock;
+  expect(block.durationMs === undefined).to.equal(true);
+  const audios = [...el.shadowRoot!.querySelectorAll('audio')];
+  const transcripts = [...el.shadowRoot!.querySelectorAll('[part="audio-transcript"]')];
+  expect(transcripts.map((node) => node.id)).to.deep.equal(['audio-transcript-1', 'audio-transcript-2']);
+  expect(audios.map((node) => node.getAttribute('aria-describedby'))).to.deep.equal(['audio-transcript-1', 'audio-transcript-2']);
+});

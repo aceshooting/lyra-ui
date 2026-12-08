@@ -57,4 +57,30 @@ describe('lr-histogram appendSamples edges', () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
   });
+
+  it('does not leak a pending timer when a commit triggers a re-entrant invalid-heavy append', async () => {
+    const el = document.createElement('lr-histogram') as LyraHistogram;
+    const queued: number[][] = [];
+    let reentered = false;
+    const originalSetValues = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'values')?.set
+      ?? ((next: readonly number[]) => { (el as unknown as { _v: readonly number[] })._v = next; });
+    const runtime = el as unknown as {
+      sampleAppender: { append(values: readonly (number | null)[], max: number): void; cancel(): void };
+    };
+    const appender = new (runtime.sampleAppender.constructor as new (host: LyraHistogram, commit: (values: number[]) => void) => {
+      append(values: readonly (number | null)[], max: number): void;
+      cancel(): void;
+    })(el, (values) => {
+      queued.push(values);
+      if (!reentered) {
+        reentered = true;
+        appender.append([...Array.from({ length: 12_000 }, () => null), 99], 0);
+      }
+      originalSetValues.call(el, values);
+    });
+    appender.append([1, 2], 0);
+    appender.cancel();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    expect(queued).to.deep.equal([[1, 2]]);
+  });
 });

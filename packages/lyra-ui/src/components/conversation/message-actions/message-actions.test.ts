@@ -1667,3 +1667,65 @@ it('inherits the custom gap between actions from its theme scope', async () => {
   wrapper.style.setProperty('--lr-space-2xs', '4px');
   expect(getComputedStyle(toolbar).columnGap).to.equal('4px');
 });
+
+it('reveals immediately when reveal-on-interaction turns on while focus is already inside', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <lr-message-actions .controls=${['regenerate', 'edit']}></lr-message-actions>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-message-actions') as LyraMessageActions;
+  await el.updateComplete;
+  const button = el.shadowRoot!.querySelector<HTMLElement>('[part~="regenerate-button"]')!;
+  button.focus();
+  el.revealOnInteraction = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-revealed')).to.equal(true);
+});
+
+it('reconciles toolbar stops even when a slotted child updateComplete throws or rejects', async () => {
+  const el = await fixture<LyraMessageActions>(html`
+    <lr-message-actions .controls=${['regenerate']}>
+      <button id="throwing-child" type="button">Throwing</button>
+      <button id="rejecting-child" type="button">Rejecting</button>
+    </lr-message-actions>
+  `);
+  const throwing = el.querySelector<HTMLElement>('#throwing-child')!;
+  const rejecting = el.querySelector<HTMLElement>('#rejecting-child')!;
+  Object.defineProperty(throwing, 'updateComplete', {
+    configurable: true,
+    get() { throw new Error('getter failed'); },
+  });
+  Object.defineProperty(rejecting, 'updateComplete', {
+    configurable: true,
+    value: Promise.reject(new Error('rejected update')),
+  });
+  await (el as unknown as { reconcileStopsAfterChildren(): Promise<void> }).reconcileStopsAfterChildren();
+  expect(throwing.tabIndex === 0 || throwing.tabIndex === -1).to.equal(true);
+  expect(rejecting.tabIndex === 0 || rejecting.tabIndex === -1).to.equal(true);
+});
+
+it('unbinds hover-target listeners on document adoption and guards missing closest()', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  try {
+    const el = document.createElement('lr-message-actions') as LyraMessageActions;
+    el.revealOnInteraction = true;
+    host.append(el);
+    await el.updateComplete;
+    const other = document.implementation.createHTMLDocument('adopted');
+    other.adoptNode(el);
+    host.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(el.hasAttribute('data-revealed')).to.equal(false);
+
+    // Server-rendering environments omit Element.prototype.closest.
+    const probe = document.createElement('lr-message-actions') as LyraMessageActions;
+    host.append(probe);
+    await probe.updateComplete;
+    Object.defineProperty(probe, 'closest', { configurable: true, value: undefined });
+    expect(() => (probe as unknown as { bindHoverTarget(): void }).bindHoverTarget()).to.not.throw();
+    expect((probe as unknown as { hoverTarget: HTMLElement | null }).hoverTarget === null).to.equal(true);
+  } finally {
+    host.remove();
+  }
+});

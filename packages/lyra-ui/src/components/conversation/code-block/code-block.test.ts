@@ -20,6 +20,7 @@ import "../../../translations/ar/conversation.js";
 import "../../../translations/ar/shared.js";
 import type { LyraCodeBlock } from "../../lr-code-block.js";
 import type { ShikiHighlighter, ShikiHighlighterCore } from "./code-loader.js";
+import { loadShikiHighlighter } from "./code-loader.js";
 import { __setShikiHighlighterCoreLoaderForTesting } from "./shiki-types.js";
 import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { readScrollbarColor, readScrollbarWidth } from "../../../../test/scrollbar-reporting.js";
@@ -2481,4 +2482,33 @@ it("paints the disclosure glyph from --lr-code-block-toggle-color at rest", asyn
   )) as LyraCodeBlock;
   const toggle = el.shadowRoot!.querySelector('[part="toggle"]') as HTMLElement;
   expect(getComputedStyle(toggle).color).to.equal("rgb(1, 2, 3)");
+});
+
+it("clears error state when languageLoaders supplies a loader for a previously unavailable language", async function () {
+  // The missing-language verdict needs the default highlighter, and root-level tests run before the
+  // describe blocks that wait out its cold load. Wait for that shared load first, on the same
+  // generous budget as the other cold peer loads, so the waits below time only this element.
+  this.timeout(120_000);
+  await loadShikiHighlighter();
+  const el = await fixture<LyraCodeBlock>(html`<lr-code-block language="custom-missing-lang" code='{"ok":1}'></lr-code-block>`);
+  await waitUntil(() => el.matches(':state(error)'), 'initial missing language enters error state', {
+    timeout: 15_000,
+  });
+  let resolveLoader!: (grammar: unknown) => void;
+  const pendingLoader = new Promise((resolve) => {
+    resolveLoader = resolve;
+  });
+  el.languageLoaders = { 'custom-missing-lang': () => pendingLoader as Promise<never> };
+  await el.updateComplete;
+  expect(el.matches(':state(error)')).to.equal(false);
+  expect(el.matches(':state(loading)')).to.equal(true);
+  resolveLoader(jsonGrammar);
+  await waitUntil(() => el.matches(':state(highlighted)'), 'lazy loader resolves and highlights', {
+    timeout: 15_000,
+  });
+});
+
+it("does not resolve Object.prototype methods from an empty languages map as pre-supplied grammars", async () => {
+  const el = await fixture<LyraCodeBlock>(html`<lr-code-block language="constructor" .languages=${{}} code="x"></lr-code-block>`);
+  expect((el as unknown as { hasPreSuppliedGrammar(): boolean }).hasPreSuppliedGrammar()).to.equal(false);
 });

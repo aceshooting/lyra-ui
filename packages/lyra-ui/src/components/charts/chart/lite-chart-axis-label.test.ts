@@ -515,4 +515,40 @@ describe('lr-lite-chart sparse category ticks', () => {
     );
     expectNoOverlap(sparseTicks.filter((tick) => tick.textContent !== ''));
   });
+
+  it('prevents RTL boundary category labels from overlapping interior ticks', async () => {
+    const rtlLabels = ['Very Long Leftmost Boundary Label', 'Middle Alpha', 'Middle Beta', 'Very Long Rightmost Boundary Label'];
+    const el = await mount(html`<lr-lite-chart
+      dir="rtl"
+      type="bar"
+      style="inline-size: 320px"
+      .labels=${rtlLabels}
+      .datasets=${[{ label: 'S', data: [1, 2, 3, 4] }]}
+    ></lr-lite-chart>`);
+    const ticks = categoryTicks(el).filter((tick) => tick.textContent !== '');
+    expect(ticks.length).to.be.at.least(2);
+    expectNoOverlap(ticks);
+  });
+
+  it('computes zoomed automatic category label boundaries relative to the zoom offset', () => {
+    const allLabels = Array.from({ length: 10 }, (_, i) => `Day ${i}`);
+    const unzoomed = automaticCategoryLabelIndexes(4, [0, 1, 2, 3], [0, 40, 80, 120], allLabels, SELECTION_BOUNDS, 32, 0);
+    const zoomed = automaticCategoryLabelIndexes(4, [4, 5, 6, 7], [0, 40, 80, 120], allLabels, SELECTION_BOUNDS, 32, 4);
+    expect(unzoomed && [...unzoomed]).to.deep.equal(zoomed && [...zoomed].map((index) => index - 4));
+  });
+
+  it('catches throwing barX/axisLabelText callbacks and ignores non-positive font-size tokens', async () => {
+    const el = await mount(html`<lr-lite-chart
+      type="bar"
+      x-label="Categories"
+      y-label="Values"
+      style="inline-size: 320px; --lr-chart-tick-font-size: 0px; --lr-font-size-xs: 0px"
+      .labels=${['A', 'B', 'C']}
+      .datasets=${[{ label: 'S', data: [10, 20, 30] }]}
+      .barX=${() => { throw new Error('barX failed'); }}
+      .axisLabelText=${() => { throw new Error('axisLabelText failed'); }}
+    ></lr-lite-chart>`);
+    expect(el.shadowRoot!.querySelectorAll('[part="bar"]').length).to.equal(3);
+    expect(categoryTicks(el).map((tick) => tick.textContent?.trim())).to.deep.equal(['A', 'B', 'C']);
+  });
 });

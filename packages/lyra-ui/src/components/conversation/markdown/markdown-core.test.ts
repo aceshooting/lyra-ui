@@ -2603,3 +2603,17 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['tabSize'].map((key) => props[key])).to.deep.equal([4]);
 });
+
+it('ignores Object.prototype keys as fence languages when languages is a plain object', async () => {
+  const el = await fixture<LyraMarkdownCore>(html`<lr-markdown-core></lr-markdown-core>`);
+  el.content = '```constructor\nconst a = 1;\n```\n\n```toString\nconst b = 2;\n```\n\n```hasOwnProperty\nconst c = 3;\n```';
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 3);
+  await el.updateComplete;
+  const blocks = [...el.shadowRoot!.querySelectorAll('[part="code-block"]')];
+  expect(blocks.map((block) => block.textContent?.trim())).to.deep.equal([
+    'const a = 1;',
+    'const b = 2;',
+    'const c = 3;',
+  ]);
+  expect(el.shadowRoot!.querySelectorAll('[part="code-block"] span').length).to.equal(0);
+});

@@ -582,3 +582,49 @@ it('wraps a long unbroken confirmation prompt in a narrow allocation', async () 
   const group = el.shadowRoot!.querySelector<HTMLElement>('[part="confirm-group"]')!;
   expect(group.scrollWidth).to.be.at.most(group.clientWidth + 1);
 });
+
+it('returns focus to the restore button when restoring or withoutRestoreConfirmation cancels an active confirmation', async () => {
+  const el = await fixture<LyraCheckpoint>(html`<lr-checkpoint checkpoint-id="ck-1" label="Saved"></lr-checkpoint>`);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!.click();
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="confirm-button"]'));
+
+  el.restoring = true;
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="restore-button"]'));
+
+  el.restoring = false;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!.click();
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="confirm-button"]'));
+
+  el.withoutRestoreConfirmation = true;
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="restore-button"]'));
+});
+
+it('mixes the restore button active background from --lr-checkpoint-button-bg instead of --lr-color-surface', async () => {
+  const baseline = await fixture<LyraCheckpoint>(html`
+    <lr-checkpoint style="--lr-checkpoint-button-bg: rgb(10, 120, 220)"></lr-checkpoint>
+  `);
+  const defaultEl = await fixture<LyraCheckpoint>(html`<lr-checkpoint></lr-checkpoint>`);
+  const customBtn = baseline.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!;
+  const defaultBtn = defaultEl.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!;
+  const press = async (btn: HTMLButtonElement): Promise<string> => {
+    await hoverUntilMatched(btn, 'restore button hovered');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => btn.matches(':active'), 'restore button active');
+    const bg = getComputedStyle(btn).backgroundColor;
+    await sendMouse({ type: 'up' });
+    return bg;
+  };
+  try {
+    const customActiveBg = await press(customBtn);
+    const defaultActiveBg = await press(defaultBtn);
+    expect(customActiveBg).to.not.equal(defaultActiveBg);
+    expect(customActiveBg).to.not.equal('rgb(10, 120, 220)');
+  } finally {
+    await resetMouse();
+  }
+});

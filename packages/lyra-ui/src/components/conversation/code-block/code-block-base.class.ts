@@ -18,8 +18,9 @@ import type { LyraHighlight, LyraAnchor, TextSelectRect } from '../../../interna
 import { SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighter } from './shiki-types.js';
 import { normalizeShikiLanguage } from '../../../internal/shiki/core.js';
 import { subscribeCodeGrammars } from './code-grammar-registry.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
-  CodeBlockHeaderActionsController,
   CodeBlockInteractionController,
   applyCodeBlockAriaBusy,
   clampCodeBlockFocusedLine,
@@ -176,7 +177,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   /** Source text read from the light DOM (`code` wins while it is non-empty). */
   @state() protected slottedCode = '';
-  private slottedObserver?: MutationObserver;
+  private readonly slottedObserver = new OwnedMutationObserver(this, () => {
+    this.updateBrowserDerivedState(() => this.syncSlottedCode());
+  });
   private withoutDedentValue = false;
   private labelValue = '';
 
@@ -194,7 +197,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     const previous = this.withoutDedentValue;
     this.withoutDedentValue = value;
     this.requestUpdate('withoutDedent', previous);
-    this.syncSlottedCode();
+    this.updateBrowserDerivedState(() => this.syncSlottedCode());
   }
 
   /** Accessible name of the code region, as an alias of the host `aria-label`, which wins when
@@ -245,7 +248,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     if (next !== this.slottedCode) this.slottedCode = next;
   }
 
-  @state() protected hasHeaderActions = false;
+  private readonly headerActionSlots = new SlotPresenceController(this, { observeLightDom: true });
   protected focusedLine = 1;
   @state() protected highlightedHtml: string | null = null;
   @state() protected shikiReady = false;
@@ -293,11 +296,6 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     emitTextSelect: (selection) => this.emit('lr-text-select', selection),
   });
 
-  private readonly headerActions = new CodeBlockHeaderActionsController({
-    host: this,
-    setHasHeaderActions: (value) => { this.hasHeaderActions = value; },
-  });
-
   constructor() {
     super();
     new ThemeWatcher(this, () => this.refreshTheme());
@@ -306,13 +304,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.refreshTheme();
-    this.headerActions.observe();
-    const Observer = this.ownerDocument.defaultView?.MutationObserver;
-    if (Observer && !this.slottedObserver) {
-      this.slottedObserver = new Observer(() => this.syncSlottedCode());
-      this.slottedObserver.observe(this, { childList: true, characterData: true, subtree: true });
-    }
-    this.syncSlottedCode();
+    this.slottedObserver.observe(this, { childList: true, characterData: true, subtree: true });
+    this.updateBrowserDerivedState(() => this.syncSlottedCode());
     this.resumedMove = this.teardown.cancel();
     this.stopGrammarSubscription ??= subscribeCodeGrammars((keys) => this.handleCodeGrammarChange(keys));
   }
@@ -322,10 +315,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.stopGrammarSubscription?.();
     this.stopGrammarSubscription = undefined;
     this.teardown.schedule();
-    this.headerActions.disconnect();
     this.interactions.disconnect();
-    this.slottedObserver?.disconnect();
-    this.slottedObserver = undefined;
+    this.slottedObserver.clear();
   }
 
   private stopGrammarSubscription?: () => void;
@@ -336,6 +327,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     if (!this.isConnected || !this.language) return;
     if (!keys.has(normalizeShikiLanguage(this.language)) && !keys.has(this.language)) return;
     this.grammarUnavailable = false;
+    this.reportedGrammarError = false;
     this.refreshRegisteredGrammar();
   }
 
@@ -354,6 +346,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     super.adoptedCallback();
     this.announcements.adopted();
     this.interactions.disconnect();
+    this.slottedObserver.clear();
   }
 
   private readonly toggleCollapsed = (): void => {
@@ -390,15 +383,16 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     // in this same update whichever spelling changed.
     if (changed.has('withoutCopyButton')) this.requestUpdate('withoutCopy', changed.get('withoutCopyButton'));
     this.seedFirstRenderState(() => this.refreshTheme());
-    this.headerActions.sync();
     this.restoreFocusedLineAfterUpdate = codeBlockLineHasFocus(this);
     if (changed.has('code') || changed.has('slottedCode')) {
       this.plainTemplate = undefined;
       this.plainKey = [];
       this.focusedLine = clampCodeBlockFocusedLine(this.focusedLine, this.lineCount());
     }
-    // A new language (or grammar map) is a new question; a code edit keeps the last answer.
-    if (changed.has('language') || changed.has('languages')) this.grammarUnavailable = false;
+    // A new language (or grammar map/loader) is a new question; a code edit keeps the last answer.
+    if (changed.has('language') || changed.has('languages') || changed.has('languageLoaders')) {
+      this.grammarUnavailable = false;
+    }
     this.beforeHighlightUpdate(changed);
     if (!this.interactions.needsHighlightResync(
       changed,
@@ -410,7 +404,10 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       this.highlightedHtml = null;
       this.grammarUnavailable = false;
     } else if (this.shikiReady || this.hasPreSuppliedGrammar()) this.syncHighlight();
-    else this.highlightedHtml = null;
+    else {
+      this.highlightToken++;
+      this.highlightedHtml = null;
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -430,6 +427,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
    *  is reported through `:state(error)` and `lr-load` with `highlighted: false`, never through
    *  `lr-error`, which stays the clipboard-failure notification. */
   private syncHighlightStates(changed: PropertyValues): void {
+    if (changed.has('language') || changed.has('languages') || changed.has('languageLoaders')) {
+      this.reportedGrammarError = false;
+    }
     const highlighted = this.highlightedHtml !== null;
     const wanted = normalizeShikiLanguage(this.language ?? '') !== '' && !this.highlightLimited;
     const error = wanted && !highlighted && (this.grammarUnavailable || !this.grammarMayLoad());
@@ -471,6 +471,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected tokenize(hl: ShikiHighlighter, lang: string): string | null {
     if (this.highlightLimited) return null;
+    const formatLine = getNumberFormat(this.effectiveLocale);
     return tokenizeCodeBlock(hl, {
       code: this.sourceCode,
       lang,
@@ -480,13 +481,14 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       highlightedLines: this.lineHighlightSet(),
       activeLines: this.activeHighlightLineSet(),
       lineLabel: (line) => this.localize('codeBlockLineLabel', undefined, {
-        line: getNumberFormat(this.effectiveLocale).format(line),
+        line: formatLine.format(line),
       }),
-      lineNumberText: (line) => getNumberFormat(this.effectiveLocale).format(line),
+      lineNumberText: (line) => formatLine.format(line),
     });
   }
 
   protected renderPlainCode(): TemplateResult {
+    const formatLine = getNumberFormat(this.effectiveLocale);
     return renderCodeBlockPlainCode({
       code: this.sourceCode,
       lineNumbers: this.lineNumbers,
@@ -494,13 +496,10 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       focusedLine: this.focusedLine,
       highlightedLines: this.lineHighlightSet(),
       activeLines: this.activeHighlightLineSet(),
-      localize: this.localize.bind(this),
       lineLabel: (line) => this.localize('codeBlockLineLabel', undefined, {
-        line: getNumberFormat(this.effectiveLocale).format(line),
+        line: formatLine.format(line),
       }),
-      lineNumberText: (line) => getNumberFormat(this.effectiveLocale).format(line),
-      onLineActivate: (line) => this.interactions.onLineActivate(line),
-      onLineKeyDown: (event, line) => this.interactions.onLineKeyDown(event, line),
+      lineNumberText: (line) => formatLine.format(line),
     });
   }
 
@@ -559,7 +558,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       language: this.language,
       copyable: !this.withoutCopyButton,
       copyAppearance: this.copyAppearance,
-      hasHeaderActions: this.hasHeaderActions,
+      hasHeaderActions: this.headerActionSlots.has('header-actions'),
       collapsible: this.collapsible,
       collapsed: this.collapsed,
       justCopied: this.justCopied,

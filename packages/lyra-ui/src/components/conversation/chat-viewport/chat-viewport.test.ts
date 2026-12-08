@@ -558,7 +558,7 @@ it("rebinds observers, animation frames, reduced motion, and drag listeners to i
     };
     const observerControls = el as unknown as {
       armObservers(): void;
-      growthFrame: unknown;
+      growthFrame: { readonly pending: boolean };
       teardownObservers(): void;
     };
     observerControls.teardownObservers();
@@ -580,9 +580,9 @@ it("rebinds observers, animation frames, reduced motion, and drag listeners to i
       {} as MutationObserver
     );
     expect(
-      observerControls.growthFrame,
+      observerControls.growthFrame.pending,
       "stale callbacks must not schedule current-realm work"
-    ).to.equal(null);
+    ).to.equal(false);
     expect(
       staleScrollCalls,
       "a stale scroll observer must not move the current viewport"
@@ -2151,4 +2151,112 @@ it('lets a nested overflowing region own the transcript scroll keys', async () =
   scroll.dispatchEvent(new Event('scroll'));
   expect(el.follow).to.equal(true);
   expect(detail.scrollTop).to.equal(start);
+});
+
+it('sizes any duck-typed virtual list to 100% regardless of tag prefix', async () => {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size: 320px"></lr-chat-viewport>`);
+  const customList = Object.assign(document.createElement('div'), {
+    scrollContainer: document.createElement('div'),
+    scrollToIndex() {},
+    items: [],
+    updateComplete: Promise.resolve(true),
+  });
+  el.append(customList);
+  await nextFrame();
+  await el.updateComplete;
+  expect(getComputedStyle(customList).getPropertyValue('--lr-virtual-list-height').trim()).to.equal('100%');
+  expect(Math.round(customList.getBoundingClientRect().height)).to.equal(320);
+});
+
+it('detects scrollbar drag inside a slotted virtual list and releases follow', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size: 200px">
+      <lr-virtual-list></lr-virtual-list>
+    </lr-chat-viewport>
+  `);
+  const list = el.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  list.items = Array.from({ length: 80 }, (_, index) => `Row ${index}`);
+  list.renderItem = (item) => html`<div style="block-size: 40px">${item}</div>`;
+  await list.updateComplete;
+  await el.updateComplete;
+  await nextFrame();
+
+  const scroller = list.scrollContainer!;
+  await waitUntil(() => scroller.scrollHeight > scroller.clientHeight, 'virtual list overflows');
+  scroller.scrollTop = scroller.scrollHeight;
+  await nextFrame();
+  expect(el.follow).to.equal(true);
+
+  dispatchScrollbarPointerDown(scroller);
+  expect((el as unknown as { scrollbarDragActive: boolean }).scrollbarDragActive).to.equal(true);
+  scroller.scrollTop = 0;
+  list.dispatchEvent(new CustomEvent('lr-virtual-scroll', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(el.follow).to.equal(false);
+  window.dispatchEvent(new PointerEvent('pointerup'));
+});
+
+it('computes unread offset synchronously in scrollToUnread before updateComplete', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size: 160px">
+      ${Array.from({ length: 20 }, (_, index) => row(`Message ${index}`, 40))}
+    </lr-chat-viewport>
+  `);
+  await el.updateComplete;
+  await nextFrame();
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+
+  el.unreadStartIndex = 5;
+  expect(el.scrollToUnread({ behavior: 'auto' })).to.equal(true);
+  expect(scroll.scrollTop).to.be.greaterThan(150);
+
+  el.unreadStartIndex = 999;
+  expect(el.scrollToUnread({ behavior: 'auto' })).to.equal(false);
+});
+
+it('handles a duck-typed virtual list with undefined source/items and missing or rejecting updateComplete', async () => {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size: 200px"></lr-chat-viewport>`);
+  const brokenList = Object.assign(document.createElement('div'), {
+    scrollContainer: document.createElement('div'),
+    scrollToIndex() {},
+    updateComplete: Promise.reject(new Error('list init failed')),
+  });
+  expect(() => el.append(brokenList)).to.not.throw();
+  await nextFrame();
+  await el.updateComplete;
+  expect(el.scrollToUnread()).to.equal(false);
+});
+
+it('announces a custom element projected through a forwarding slot once its updateComplete settles', async () => {
+  const tagName = 'x-forwarded-chat-viewport-msg';
+  if (!customElements.get(tagName)) {
+    customElements.define(tagName, class extends HTMLElement {});
+  }
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const viewport = document.createElement('lr-chat-viewport') as LyraChatViewport;
+  viewport.live = 'polite';
+  const forwardSlot = document.createElement('slot');
+  viewport.append(forwardSlot);
+  shadow.append(viewport);
+  await viewport.updateComplete;
+  await nextFrame();
+
+  const beforeCount = sinkTexts('polite').length;
+  let resolveRender!: () => void;
+  const deferred = Object.assign(document.createElement(tagName), {
+    updateComplete: new Promise<void>((resolve) => {
+      resolveRender = resolve;
+    }),
+  });
+  host.append(deferred);
+  await nextFrame();
+  deferred.textContent = 'Forwarded message settled';
+  resolveRender();
+  await waitUntil(() => sinkTexts('polite').length > beforeCount, 'forwarded custom element announced');
+  expect(sinkTexts('polite').at(-1)).to.equal('Forwarded message settled');
+
+  // An invalid hyphenated tag name (reserved `font-face`) must fail quietly instead of rejecting unhandled.
+  host.append(document.createElement('font-face'));
+  await nextFrame();
 });

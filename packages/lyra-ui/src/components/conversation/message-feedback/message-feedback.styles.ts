@@ -1,5 +1,6 @@
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
-import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -50,6 +51,9 @@ export const styles = css`
   [aria-pressed='true']:not(:disabled):active {
     background: var(--lr-icon-button-active-bg, ${activeFill('var(--_lr-thumb-selected-bg)')});
   }
+  ${forcedColorsPart(
+    ":is([part='up-button'], [part='down-button'])[aria-pressed='true'], :is([part='up-button'], [part='down-button'])[aria-pressed='true']:not(:disabled):is(:hover, :active)"
+  )}
   /* A 0fr/1fr grid row animates the disclosure's block size without measuring content;
      min-block-size: 0 on the inner wrapper plus overflow: hidden here stops collapsed content
      leaking through during the transition. */
@@ -128,6 +132,7 @@ export const styles = css`
   }
   [part="submit-button"] {
     box-sizing: border-box;
+    ${iconHitTarget}
     align-self: flex-end;
     max-inline-size: 100%;
     padding-inline: var(--lr-space-m);
@@ -168,6 +173,13 @@ export const styles = css`
   }
   [part="submit-button"]:focus-visible {
     ${focusRing}
+  }
+  ${forcedColorsPart('[part="submit-button"]:not(:disabled):is(:hover, :active):not(:focus-visible)')}
+  @media (forced-colors: active) {
+    [part="submit-button"]:not(:disabled):is(:hover, :active):focus-visible {
+      background-color: Highlight;
+      color: HighlightText;
+    }
   }
   /* 320px baseline needs no extra rule: the panel already stacks in a flex column and the comment
      field is full-width by construction. */

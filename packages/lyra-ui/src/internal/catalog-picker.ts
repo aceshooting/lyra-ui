@@ -295,10 +295,10 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const searchableCatalog = this.searchableCatalog;
     if (memo && memo.rows === rows && memo.value === this._value && memo.searchableCatalog === searchableCatalog) return memo.entries;
     const entries = withSyntheticCatalogValue(rows, this._value);
-    if (searchableCatalog && this._value) {
+    if (searchableCatalog && this._value.trim() !== '') {
       const current = rows.find(row => row.id === this._value);
       if (current) this.pinnedSelection = current;
-      else {
+      else if (rows.length > 0) {
         const pinned = this.pinnedSelection?.id === this._value ? this.pinnedSelection : undefined;
         const row = pinned ? { ...pinned, synthetic: false }
           : { id: this._value, label: this._value, synthetic: true } as DisplayCatalogEntry<T>;
@@ -938,10 +938,11 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   updated(reposition: boolean): void {
-    const previous = this.host.renderRoot.querySelector('[part="option"][data-active]');
     const listbox = this.host.renderRoot.querySelector('[part="listbox"]');
     const activeId = this._open && this._activeIndex >= 0 ? `${listbox?.id}-opt-${this._activeIndex}` : '';
-    if (previous?.id !== activeId) previous?.removeAttribute('data-active');
+    for (const previous of this.host.renderRoot.querySelectorAll('[part="option"][data-active]')) {
+      if (previous.id !== activeId) previous.removeAttribute('data-active');
+    }
     if (activeId) this.host.renderRoot.querySelector(`[id="${activeId}"]`)?.setAttribute('data-active', '');
     if (reposition) this.syncPopup();
     if (this.revealPending && this._open) this.revealActiveRow();

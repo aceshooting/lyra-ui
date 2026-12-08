@@ -14,6 +14,7 @@ const THEME_TOKENS = [
   '--lr-chart-tooltip-bg', '--_lr-chart-tooltip-bg',
   '--lr-chart-tooltip-color', '--_lr-chart-tooltip-color',
   '--lr-chart-tick-font-size', '--_lr-chart-tick-font-size',
+  '--lr-chart-band-opacity', '--lr-focus-ring-color', '--lr-focus-ring-width',
   '--lr-color-surface', '--lr-radius', '--lr-border-width-thin',
   '--lr-border-width-medium', '--lr-space-2xs',
   '--border-radius', '--border-width', '--grid-border-width',
@@ -56,25 +57,40 @@ export class ChartTokenCache {
     const tooltipText =
       cs.getPropertyValue('--lr-chart-tooltip-color').trim() ||
       cs.getPropertyValue('--_lr-chart-tooltip-color').trim();
+    const tickFontSize =
+      cs.getPropertyValue('--lr-chart-tick-font-size').trim() ||
+      cs.getPropertyValue('--_lr-chart-tick-font-size').trim();
     return {
       grid: this.resolve(grid, FALLBACK_GRID_COLOR),
       tick: this.resolve(tick, FALLBACK_TICK_COLOR),
-      tickFontSize: this.styleNumber('--lr-chart-tick-font-size', '--_lr-chart-tick-font-size', FALLBACK_TICK_FONT_SIZE),
+      tickFontSize: this.resolveNumberValue('--lr-chart-tick-font-size', '--_lr-chart-tick-font-size', tickFontSize, FALLBACK_TICK_FONT_SIZE),
       legend: this.resolve(legend, FALLBACK_LEGEND_COLOR),
       tooltipBg: this.resolve(tooltipBg, FALLBACK_TOOLTIP_BG),
       tooltipText: this.resolve(tooltipText, FALLBACK_TOOLTIP_TEXT),
     };
   }
 
-  styleColor(name: string, fallback: string): string {
-    const value = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style).getPropertyValue(name).trim();
-    return value ? this.resolve(value, fallback) : fallback;
+  private trackVariableName(name: string): void {
+    if (!name.startsWith('--')) return;
+    this.drawColorVariables.add(name);
+    this.colorVariables.add(name);
   }
 
-  styleNumber(name: string, fallbackToken: string | undefined, fallback: number): number {
-    const computed = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style);
-    const value =
-      computed.getPropertyValue(name).trim() || (fallbackToken ? computed.getPropertyValue(fallbackToken).trim() : '');
+  /** Resolves a pre-read custom-property value while recording the variable for theme invalidation. */
+  resolveProperty(name: string, rawValue: string, fallback: string): string {
+    this.trackVariableName(name);
+    return rawValue ? this.resolve(rawValue, fallback) : fallback;
+  }
+
+  styleColor(name: string, fallback: string): string {
+    const value = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style).getPropertyValue(name).trim();
+    return this.resolveProperty(name, value, fallback);
+  }
+
+  /** Resolves a pre-read numeric/length custom-property value while recording its variable names. */
+  resolveNumberValue(name: string, fallbackToken: string | undefined, value: string, fallback: number): number {
+    this.trackVariableName(name);
+    if (fallbackToken) this.trackVariableName(fallbackToken);
     const direct = DIRECT_PIXEL_NUMBER.exec(value);
     if (direct) {
       const resolved = Number.parseFloat(direct[1]!);
@@ -95,6 +111,13 @@ export class ChartTokenCache {
       }
     });
     return Number.isFinite(resolved) && resolved >= 0 ? resolved : fallback;
+  }
+
+  styleNumber(name: string, fallbackToken: string | undefined, fallback: number): number {
+    const computed = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style);
+    const value =
+      computed.getPropertyValue(name).trim() || (fallbackToken ? computed.getPropertyValue(fallbackToken).trim() : '');
+    return this.resolveNumberValue(name, fallbackToken, value, fallback);
   }
 
 

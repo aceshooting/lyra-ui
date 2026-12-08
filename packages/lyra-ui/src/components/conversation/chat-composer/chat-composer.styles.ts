@@ -283,6 +283,19 @@ export const styles = css`
     --_lr-composer-action-color: var(--lr-chat-composer-busy-color, var(--lr-color-on-brand));
   }
 
+  @media (forced-colors: active) {
+    [part='base']:focus-within {
+      border-color: Highlight;
+    }
+    :host([frame='plain']) [part='base']:focus-within {
+      outline: var(--lr-focus-ring-width) solid Highlight;
+      outline-offset: var(--lr-focus-ring-offset);
+    }
+    [part='action-button'] {
+      border: var(--lr-border-width-thin) solid ButtonBorder;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     [part='base'],
     [part='action-button'] {

@@ -1,5 +1,5 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRingInsetOffset, focusRingInwardOffset, focusRingOffsetInsetOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingOffsetInsetOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -226,6 +226,9 @@ export const styles = css`
   [part='link']:hover {
     color: var(--lr-markdown-link-hover-color, var(--lr-markdown-link-color, var(--lr-color-brand)));
   }
+  [part='link']:focus-visible {
+    ${focusRing}
+  }
   /* Keeps an oversized source image inside the content wrapper: [part='content']'s
      overflow-wrap: anywhere covers text only, not replaced elements like <img>. */
   [part='img'] {
@@ -332,7 +335,10 @@ export const styles = css`
       --lr-markdown-code-copy-active-color,
       var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand))
     );
-    --_lr-icon-button-background-active-default: var(--lr-markdown-code-copy-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    --_lr-icon-button-background-active-default: var(
+      --lr-markdown-code-copy-active-bg,
+      ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-markdown-code-copy-hover-bg, var(--lr-color-brand-quiet)))')}
+    );
     ${iconCentring}
   }
   [part~='code-block-copy']:where([data-lr-code-chrome]) svg {
@@ -348,15 +354,18 @@ export const styles = css`
   [part~='code-block-copy']:where([data-lr-code-chrome]):focus-visible {
     ${focusRingInsetOffset}
   }
-  @media (forced-colors: active) {
-    [part~='code-block-copy']:where([data-lr-code-chrome]) {
-      border: var(--lr-border-width-thin) solid ButtonText;
-    }
-  }
   [part~='code-block-copy-success']:where([data-lr-code-chrome]) {
     color: var(--lr-markdown-code-copy-success-color, var(--lr-color-success));
   }
   [part~='code-block-copy-error']:where([data-lr-code-chrome]) {
     color: var(--lr-markdown-code-copy-error-color, var(--lr-color-danger));
+  }
+  @media (forced-colors: active) {
+    [part~='code-block-copy']:where([data-lr-code-chrome]) {
+      border: var(--lr-border-width-thin) solid ButtonText;
+    }
+    [part~='code-block-copy']:where([data-lr-code-chrome]:hover, [data-lr-code-chrome]:active) {
+      color: HighlightText;
+    }
   }
 `;

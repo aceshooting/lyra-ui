@@ -445,6 +445,8 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.stopObserver?.disconnect();
     this.stopObserver = undefined;
     this.releaseManagedStops();
+    this.focusedStop = undefined;
+    this.unbindHoverTarget();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -493,6 +495,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   private bindHoverTarget(): void {
     this.unbindHoverTarget();
+    if (typeof this.closest !== 'function') return;
     const parent = this.parentNode;
     const target =
       (this.closest(tag('chat-message')) as HTMLElement | null) ??
@@ -504,6 +507,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.hoverTarget = target;
     target.addEventListener('pointerenter', this.onHoverTargetEnter);
     target.addEventListener('pointerleave', this.onHoverTargetLeave);
+    if (target.matches(':hover') || this.matches(':focus-within') || this.slottedOverlay.open) {
+      this.setRevealed(true);
+    }
   }
 
   private unbindHoverTarget(): void {
@@ -765,18 +771,23 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   private async reconcileStopsAfterChildren(): Promise<void> {
     const generation = ++this.stopSyncGeneration;
-    const pending = this.actionRoots()
-      .map(
-        (root) =>
-          (root as Element & { updateComplete?: Promise<unknown> })
-            .updateComplete
-      )
-      .filter(
-        (value): value is Promise<unknown> =>
-          value !== undefined &&
-          typeof (value as PromiseLike<unknown>).then === 'function'
-      );
-    await Promise.all(pending);
+    const pending: PromiseLike<unknown>[] = [];
+    for (const root of this.actionRoots()) {
+      let updateComplete: unknown;
+      try {
+        updateComplete = (root as Element & { updateComplete?: Promise<unknown> }).updateComplete;
+      } catch {
+        continue;
+      }
+      if (
+        updateComplete !== undefined &&
+        updateComplete !== null &&
+        typeof (updateComplete as PromiseLike<unknown>).then === 'function'
+      ) {
+        pending.push(updateComplete as PromiseLike<unknown>);
+      }
+    }
+    await Promise.allSettled(pending);
     await Promise.resolve();
     if (generation !== this.stopSyncGeneration || !this.isConnected) return;
     const stops = this.logicalActions();

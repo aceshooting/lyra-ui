@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -78,10 +78,18 @@ import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_promptInputCollectionLimit, LYRA_DEFAULT_promptInputControls, LYRA_DEFAULT_promptInputInputLimit, LYRA_DEFAULT_promptInputLabel, LYRA_DEFAULT_promptInputSources } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const promptItemId = (item: { id: string }): string => item.id;
+
+const PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES: readonly string[] = Object.freeze([
+  'attachments',
+  'attachmentCapabilities',
+  'queue',
+  'sources',
+  'selectedSourceIds',
+]);
+const PROMPT_INPUT_COLLECTION_LIMIT_SET: ReadonlySet<string> = new Set(PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES);
 
 export interface LyraPromptSuggestion extends LyraMentionItem {
   /** Inserted after the trigger. Defaults to `label`. */
@@ -211,7 +219,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    fieldRequired: LYRA_DEFAULT_fieldRequired,
     promptInputAttachments: LYRA_DEFAULT_promptInputAttachments,
     promptInputCollectionLimit: LYRA_DEFAULT_promptInputCollectionLimit,
     promptInputControls: LYRA_DEFAULT_promptInputControls,
@@ -262,14 +269,38 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private get inputLosses(): readonly (CollectionTruncation | undefined)[] {
     return LyraPromptInput.ownedCollectionProperties.map((name) => publicCollectionTruncation(this, name));
   }
-  private get inputLimitMessage(): string {
-    if (['attachments', 'attachmentCapabilities', 'queue', 'sources', 'selectedSourceIds'].some(name => publicCollectionTruncation(this, name))) {
-      return this.localize('promptInputCollectionLimit');
+  private inputLimitMessageFor(losses: readonly (CollectionTruncation | undefined)[]): string {
+    let hasLoss = false;
+    for (let index = 0; index < LyraPromptInput.ownedCollectionProperties.length; index++) {
+      if (!losses[index]) continue;
+      if (PROMPT_INPUT_COLLECTION_LIMIT_SET.has(LyraPromptInput.ownedCollectionProperties[index]!)) {
+        return this.localize('promptInputCollectionLimit');
+      }
+      hasLoss = true;
     }
-    return this.inputLosses.some(Boolean) ? this.localize('promptInputInputLimit') : '';
+    return hasLoss ? this.localize('promptInputInputLimit') : '';
+  }
+  private get inputLimitMessage(): string {
+    for (const name of PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES) {
+      if (publicCollectionTruncation(this, name)) {
+        return this.localize('promptInputCollectionLimit');
+      }
+    }
+    for (const name of LyraPromptInput.ownedCollectionProperties) {
+      if (!PROMPT_INPUT_COLLECTION_LIMIT_SET.has(name) && publicCollectionTruncation(this, name)) {
+        return this.localize('promptInputInputLimit');
+      }
+    }
+    return '';
   }
   private syncInputLimitAnnouncement(): void {
-    this.inputLimitAnnouncements.transition('input-limit', this.inputLosses.map((loss) => loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '').join('|'), this.inputLimitMessage, 'polite');
+    const losses = this.inputLosses;
+    this.inputLimitAnnouncements.transition(
+      'input-limit',
+      losses.map((loss) => loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '').join('|'),
+      this.inputLimitMessageFor(losses),
+      'polite',
+    );
   }
   private suggestionCaretGeneration = 0;
   private _value = '';
@@ -540,17 +571,13 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     }
   };
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(_changed: PropertyValues): void {
     super.updated(_changed);
-    this.childRegistration = loadLazyChildren('prompt-input', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'prompt-input');
     this.syncInputLimitAnnouncement();
     const popover = this.suggestionPopover;
     if (popover && this.suggestionAnchor) {

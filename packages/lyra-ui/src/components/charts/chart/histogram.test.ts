@@ -333,3 +333,38 @@ it('renders threshold and range annotations and honors axis and grid visibility 
   expect(root.querySelector('[part="grid-line"][data-axis="x"]') !== null).to.equal(true);
   expect(root.querySelector('[part="grid-line"][data-axis="y"]') === null).to.equal(true);
 });
+
+it('keeps default bins on blank or removed bins attribute and avoids builtin plot overflow over notices', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    renderer="builtin" height="120px" bins="" with-data-table
+    .distribution=${{
+      revision: 'r1', counts: { sourceCount: 6, validCount: 6, invalidCount: 0 },
+      domain: { min: 0, max: 10 }, edges: [0, 5, 10], binCounts: [2, 4], belowCount: 0, aboveCount: 0,
+    }}
+  ></lr-histogram>`);
+  const plot = el.shadowRoot!.querySelector('lr-lite-chart')!;
+  await el.updateComplete;
+  await plot.updateComplete;
+  expect(el.bins).to.equal(10);
+  el.setAttribute('bins', '3');
+  await el.updateComplete;
+  expect(el.bins).to.equal(3);
+  el.removeAttribute('bins');
+  await el.updateComplete;
+  expect(el.bins).to.equal(10);
+
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  expect(limit.getBoundingClientRect().top).to.be.at.least(plot.getBoundingClientRect().bottom - 1);
+});
+
+it('honors --fill-color-1 for unzoned bars when zones are set in Chart.js mode', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    without-animation bins="2" style="width:400px; --fill-color-1: rgb(11, 22, 33)"
+    .values=${[0, 10]} .zones=${[{ from: 5, color: 'rgb(99, 88, 77)' }]}
+  ></lr-histogram>`);
+  await waitUntil(() => el.chart !== undefined);
+  await el.updateComplete;
+  const bg = el.chart!.data.datasets[0]!.backgroundColor as string[];
+  expect(bg[0]).to.equal('rgb(11, 22, 33)');
+  expect(bg[1]).to.equal('rgb(99, 88, 77)');
+});

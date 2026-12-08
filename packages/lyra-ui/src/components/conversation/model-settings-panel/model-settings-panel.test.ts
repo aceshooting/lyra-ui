@@ -892,3 +892,16 @@ it('allows wrapped compact rows to shrink below their preferred minimum', async 
   }
   expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
 });
+
+it('honors --lr-model-settings-panel-padding in compact layout and allows flex shrinking via min-inline-size: 0', async () => {
+  const el = await fixture<LyraModelSettingsPanel>(html`
+    <lr-model-settings-panel
+      layout="compact"
+      style="--lr-model-settings-panel-padding: 19px"
+      .catalog=${CATALOG}
+    ></lr-model-settings-panel>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(getComputedStyle(base).paddingTop).to.equal('19px');
+  expect(getComputedStyle(el).minInlineSize).to.equal('0px');
+});

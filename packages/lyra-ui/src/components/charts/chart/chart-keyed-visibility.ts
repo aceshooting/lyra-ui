@@ -1,5 +1,35 @@
 import { MAX_CHART_INPUT_ENTRIES } from './chart-input-projection.js';
-import type { LyraChartLegendKey } from './chart-legend-visibility.js';
+import type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
+
+export interface HiddenDatasetsSnapshot {
+  readonly source: unknown;
+  readonly value: readonly number[] | undefined;
+}
+
+/** Resolves canonical integer hidden dataset indexes, reusing the cached snapshot when unchanged. */
+export function resolveCanonicalHiddenDatasets(
+  keyed: { readonly indexes: readonly number[] } | undefined,
+  source: readonly number[] | undefined,
+  previous: HiddenDatasetsSnapshot | undefined,
+): { readonly value: readonly number[] | undefined; readonly snapshot: HiddenDatasetsSnapshot | undefined } {
+  if (keyed) return { value: keyed.indexes, snapshot: previous };
+  if (previous && Object.is(previous.source, source)) return { value: previous.value, snapshot: previous };
+  const value = source === undefined ? undefined : Object.freeze(
+    Array.isArray(source)
+      ? source.filter((index): index is number => typeof index === 'number' && Number.isInteger(index))
+      : [],
+  );
+  return { value, snapshot: { source, value } };
+}
+
+/** Adds keyed identity fields to an index-based dataset visibility proposal when keyed visibility is active. */
+export function enrichDatasetVisibilityProposal(
+  keyed: { toggle(index: number, visible: boolean): { key: LyraChartLegendKey; hidden: LyraChartLegendKey[] } } | undefined,
+  detail: LyraChartLegendVisibilityChangeDetail,
+): LyraChartLegendVisibilityChangeDetail {
+  const toggled = keyed?.toggle(detail.datasetIndex, detail.visible);
+  return toggled ? { ...detail, datasetKey: toggled.key, hiddenDatasetKeys: toggled.hidden } : detail;
+}
 
 function validKey(value: unknown): value is LyraChartLegendKey {
   return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));

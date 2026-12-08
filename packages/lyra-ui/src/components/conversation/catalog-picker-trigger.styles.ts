@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing } from '../../internal/interactive-control.styles.js';
+import { forcedColorsPart } from '../../internal/forced-colors.styles.js';
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import { glassSurface } from '../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../internal/glass-scroll-layer.styles.js';
@@ -269,6 +270,8 @@ export function catalogPickerStyles(
     ${glassScrollLayerStyles}
     ${glassIndependentRootStyles}
     ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
+    /* Scoped to the option part so it outranks the resting option state rules above. */
+    ${forcedColorsPart("[part='option']:is([aria-selected='true'], [data-active])")}
   `;
   const minimumHeight = component === 'voice-picker' ? 'trigger-min-height-default' : 'trigger-min-height';
   // Replace only the shared template's private placeholder namespace, leaving local hooks intact.

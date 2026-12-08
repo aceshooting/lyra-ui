@@ -1212,8 +1212,7 @@ describe('footer slot', () => {
     const button = document.createElement('button');
     button.slot = 'footer';
     el.appendChild(button);
-    el.shadowRoot!.querySelector('slot[name="footer"]')!.dispatchEvent(new Event('slotchange'));
-    await el.updateComplete;
+    await waitUntil(() => !footer.hasAttribute('hidden'));
 
     expect(footer.hasAttribute('hidden')).to.be.false;
   });

@@ -651,6 +651,28 @@ describe('code-block header: forgery, fallback highlights and focus restore', ()
       expect(first.el.shadowRoot!.activeElement === after).to.equal(true);
       first.host.remove();
 
+      const firstBlock = await mountPending();
+      const beforeFirst = copyButtons(firstBlock.el)[0]!;
+      beforeFirst.focus();
+      await highlighted(firstBlock.el);
+      await firstBlock.el.updateComplete;
+      const afterFirst = copyButtons(firstBlock.el)[0]!;
+      expect(afterFirst !== beforeFirst && !beforeFirst.isConnected).to.equal(true);
+      expect(firstBlock.el.shadowRoot!.activeElement === afterFirst).to.equal(true);
+      firstBlock.host.remove();
+
+      const singleBlock = await mountHeader(name, '```json\n{"only":1}\n```', {
+        props: { languages: { json: jsonGrammar } } as Partial<LyraMarkdown>,
+      });
+      const beforePre = singleBlock.el.shadowRoot!.querySelector<HTMLElement>('[part~="code-block"]')!;
+      beforePre.focus();
+      await highlighted(singleBlock.el);
+      await singleBlock.el.updateComplete;
+      const afterPre = singleBlock.el.shadowRoot!.querySelector<HTMLElement>('[part~="code-block"]')!;
+      expect(afterPre !== beforePre && !beforePre.isConnected).to.equal(true);
+      expect(singleBlock.el.shadowRoot!.activeElement === afterPre).to.equal(true);
+      singleBlock.host.remove();
+
       const second = await mountPending();
       const input = document.createElement('input');
       second.host.append(input);
@@ -723,5 +745,67 @@ it('paints the pressed fenced copy glyph from --lr-markdown-code-copy-active-col
     await waitUntil(() => getComputedStyle(copy).color === 'rgb(1, 2, 3)', 'the copy active color token paints');
   } finally {
     await resetMouse();
+  }
+});
+
+it('mixes the pressed fenced copy background from --lr-icon-button-hover-bg', async () => {
+  const el = document.createElement('lr-markdown') as LyraMarkdown;
+  el.codeBlockHeader = true;
+  el.withoutSyntaxHighlighting = true;
+  el.style.setProperty('--lr-icon-button-hover-bg', 'rgb(40, 80, 120)');
+  el.content = '```\ncode\n```';
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  host.append(el);
+  await waitUntil(() => Boolean(el.shadowRoot?.querySelector('[part="code-block-copy"]')));
+  const copy = el.shadowRoot!.querySelector<HTMLElement>('[part="code-block-copy"]')!;
+  const swatch = document.createElement('span');
+  swatch.style.backgroundColor = 'color-mix(in oklab, rgb(40, 80, 120), var(--lr-color-mix-partner) var(--lr-color-mix-active))';
+  el.shadowRoot!.append(swatch);
+  const expected = getComputedStyle(swatch).backgroundColor;
+  swatch.remove();
+  try {
+    await hoverUntilMatched(copy, 'the copy control never hovered');
+    await sendMouse({ type: 'down', button: 'left' });
+    await waitUntil(() => getComputedStyle(copy).backgroundColor === expected, 'the copy active background mixes from --lr-icon-button-hover-bg');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('keeps HighlightText foreground when hovering copy feedback under forced colors', async function () {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const el = document.createElement('lr-markdown') as LyraMarkdown;
+  el.codeBlockHeader = true;
+  el.withoutSyntaxHighlighting = true;
+  el.content = '```\ncode\n```';
+  host.append(el);
+  await waitUntil(() => Boolean(el.shadowRoot?.querySelector('[part="code-block-copy"]')));
+  try {
+    await setForcedColors('active');
+  } catch {
+    this.skip();
+  }
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => undefined } });
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const copy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="code-block-copy"]')!;
+    const done = oneEvent(el, 'lr-copy');
+    copy.click();
+    await done;
+    await el.updateComplete;
+    expect(copy.getAttribute('part')).to.include('code-block-copy-success');
+    const probe = document.createElement('span');
+    probe.style.color = 'HighlightText';
+    el.shadowRoot!.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    await hoverUntilMatched(copy, 'the copy feedback button never hovered');
+    await waitUntil(() => getComputedStyle(copy).color === expected, 'forced-colors hover keeps HighlightText');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
   }
 });

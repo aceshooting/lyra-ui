@@ -112,11 +112,16 @@ it('shows a loading skeleton and aria-busy while chart.js/the boxplot plugin loa
   const container = await fixture(html`<div></div>`);
   const el = document.createElement('lr-box-plot') as LyraBoxPlot;
   el.strings = { loading: 'Boxplot wird geladen' };
+  // The first render is the loading branch, and the peer replaces it only after that update and
+  // its lazy skeleton registration settle. The first update itself can wait a task for the token
+  // layer, so neither awaiting updateComplete nor a fixed number of microtask turns lands on it
+  // reliably: resume straight after the first update instead.
+  const firstRender = new Promise<void>((resolve) => {
+    let seen = false;
+    el.addController({ hostUpdated: () => { if (!seen) { seen = true; queueMicrotask(resolve); } } });
+  });
   container.append(el);
-  // Lit's first render runs in a microtask, while the lazy skeleton registration and both peer
-  // imports need at least one task. Awaiting `updateComplete` here would wait for that lazy
-  // registration and let the peers win the race, so inspect the loading render directly.
-  for (let turn = 0; turn < 20 && !el.hasUpdated; turn += 1) await Promise.resolve();
+  await firstRender;
   expect(el.hasUpdated).to.equal(true);
   const skeleton = el.shadowRoot!.querySelector('lr-skeleton') as LyraSkeleton | null;
   expect(skeleton !== null, 'the loading render must contain a skeleton').to.equal(true);

@@ -658,8 +658,8 @@ keyboard-focusable scroll region), `empty`, `category`, `category-heading`,
 form-control chain as `<lr-tool-param-form>`'s fields; point the height at another
 `--lr-form-control-height-*` tier to pick a different density. The trailing
 inline gutter is reserved for the overlaid `search-clear` button and is not a knob. When a
-component-specific geometry hook is unset, the field also honors matching `--lr-input-*` and
-`--lr-form-control-*` hooks. Its clear action honors the shared `--lr-icon-button-*` paint hooks.
+component-specific geometry hook is unset, the field honors matching `--lr-form-control-*`
+hooks. Its clear action honors the shared `--lr-icon-button-*` paint hooks.
 The search field remains a filter toolbar, with the native editing hints listed above. The scrollable
 tool list's mouse-hover preview on `[part="body"]` has its own four-longhand outline shape:
 `--lr-tool-select-dialog-body-hover-outline-width` (default `var(--lr-border-width-thin)`),
@@ -667,9 +667,11 @@ tool list's mouse-hover preview on `[part="body"]` has its own four-longhand out
 `--lr-tool-select-dialog-body-hover-outline-color` (default `var(--lr-color-border)`, set to
 `transparent` to opt out entirely), and `--lr-tool-select-dialog-body-hover-outline-offset`
 (default `calc(-1 * var(--lr-border-width-thin))`, kept inward so the ring isn't clipped by the
-body's own scrolling). Unset, all four resolve to the rule's previous literal paint. Plus shared
+body's own scrolling); when unset, width and color fall back through
+`--lr-theme-scroll-region-hover-outline-width` and `--lr-theme-scroll-region-hover-outline-color`
+before their literal defaults. Plus shared
 `--lr-space-*`, `--lr-color-surface/-border/-border-subtle/-text/-text-quiet/-warning`, `--lr-radius`,
-`--lr-shadow`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
+`--lr-shadow-xl`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 **Optional peer deps:** none — internally renders `<lr-checkbox>` and `<lr-switch>`, both bundled
 dependencies of this package imported directly, not optional peers.
@@ -3802,6 +3804,8 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
   copy of `args` handed to the approval dialog. While `needsApproval` is `true` and `approved` is
   still `undefined`, activating the entry's chip opens the shared approval dialog instead of merely
   firing the chip's own selection event. Assign a new array to update; mutating an array and assigning it again does not.
+- `disabled: boolean = false` (reflected) — disables review actions across the timeline and its
+  approval dialog.
 - `approvalReadonly: boolean = false` (attribute `approval-readonly`, reflected) — forwarded to the
   shared approval dialog's `readonly`: withholds editing an entry's arguments before approving.
 - `grouped: boolean = false` (reflected) — wraps the timeline in one initially closed disclosure. Its
@@ -3846,9 +3850,9 @@ sourceKey?: string; toolName: string; error: unknown }`) for a contained nested 
 opened approval review. `lr-tool-approval-close` adds `reason: string` to that detail when the
 review closes. The timeline contains the raw child chip-selection, renderer-error, details, and
 dialog events. `lr-tool-approval-decide-request` (`detail: ToolTimelineApprovalDetail` =
-`ToolApprovalEventDetail & { args?: unknown; sourceKey?: string }` = `{ invocationId: string;
-approved: boolean; args?: unknown; sourceKey?: string }`, extending the shared detail from
-`@aceshooting/lyra-ui/ai`). `args` is present only when
+`ToolApprovalEventDetail & { args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }` =
+`{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }`,
+extending the shared detail from `@aceshooting/lyra-ui/ai`). `args` is present only when
 `approved` is `true`, and may differ from what the entry originally proposed — the dialog's inline
 edit step can hand back different arguments. A listener that only needs `{ invocationId, approved }`
 can ignore it; one actually executing the tool needs it. This is a cancelable veto point:
@@ -3875,7 +3879,7 @@ timeline.addEventListener("lr-tool-approval-decide-request", async (event) => {
 ```
 
 
-**Registration:** `lr-tool-result-view` registers when the first entry's details open, so a timeline that never opens one does not load it; it upgrades in place.
+**Registration:** `lr-tool-result-view` registers when the first entry's details open, and `lr-tool-approval-dialog` registers when the first entry needs approval, so timelines that never open details or review approvals do not load them; both upgrade in place.
 
 **Slots:** `summary` supplies custom content for the grouped disclosure while retaining the
 group status.

@@ -224,3 +224,82 @@ it('restores legacy row activation after disconnect and reconnect', async () => 
   row().click();
   expect(selected).to.deep.equal(['tool', 'tool']);
 });
+
+it('keeps a tabbable row and prunes dropped collapsed ids when maxNodes shrinks', async () => {
+  const spans = Array.from({ length: 5 }, (_, index) => ({
+    id: `s${index}`,
+    name: `Span ${index}`,
+    kind: 'tool' as const,
+    startMs: index * 10,
+    endMs: index * 10 + 5,
+    status: 'success' as const,
+  }));
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${spans}></lr-trace-tree>`);
+  const lastRow = el.shadowRoot!.querySelector<HTMLElement>('[data-id="s4"]')!;
+  lastRow.dispatchEvent(new FocusEvent('focus'));
+  await el.updateComplete;
+  expect(lastRow.getAttribute('tabindex')).to.equal('0');
+
+  el.maxNodes = 2;
+  await el.updateComplete;
+  const tabbable = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="row"][tabindex="0"]');
+  expect(tabbable.length).to.equal(1);
+  expect(tabbable[0]!.dataset['id']).to.equal('s0');
+});
+
+it('applies active-row foreground contrast to unknown status labels', async () => {
+  const el = await fixture<LyraTraceTree>(html`
+    <lr-trace-tree
+      active-span-id="u1"
+      style="--lr-trace-tree-row-active-color: rgb(11, 22, 33)"
+      .spans=${[{
+        id: 'u1',
+        name: 'Mystery',
+        kind: 'other',
+        status: 'mystery' as unknown as 'unknown',
+        startMs: 0,
+        endMs: 5,
+      }]}
+    ></lr-trace-tree>
+  `);
+  const statusEl = el.shadowRoot!.querySelector<HTMLElement>('[part="status-text"][data-status="unknown"]')!;
+  expect(getComputedStyle(statusEl).color).to.equal('rgb(11, 22, 33)');
+});
+
+it('descends into the first child when pressing the expand key with no prior focusedId', async () => {
+  const el = await fixture<LyraTraceTree>(html`
+    <lr-trace-tree .spans=${[
+      { id: 'root', name: 'Root', kind: 'agent', startMs: 0, endMs: 20, status: 'success' },
+      { id: 'child', parentId: 'root', name: 'Child', kind: 'tool', startMs: 5, endMs: 10, status: 'success' },
+    ]}></lr-trace-tree>
+  `);
+  (el as unknown as { focusedId: string | null }).focusedId = null;
+  const tree = el.shadowRoot!.querySelector<HTMLElement>('[role="tree"]')!;
+  tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  const tabbable = el.shadowRoot!.querySelector<HTMLElement>('[part="row"][tabindex="0"]')!;
+  expect(tabbable.dataset['id']).to.equal('child');
+});
+
+it('breaks self-loops, multi-node cycles, and chains into cycles while preserving deep acyclic chains', async () => {
+  const deep = Array.from({ length: 40 }, (_, index) => ({
+    id: `d${index}`,
+    ...(index > 0 ? { parentId: `d${index - 1}` } : {}),
+    name: `Depth ${index}`,
+    kind: 'tool' as const,
+    startMs: index,
+    endMs: index + 1,
+    status: 'success' as const,
+  }));
+  const cyclic = [
+    { id: 'self', parentId: 'self', name: 'Self', kind: 'tool' as const, startMs: 100, endMs: 101, status: 'success' as const },
+    { id: 'c1', parentId: 'c2', name: 'C1', kind: 'tool' as const, startMs: 102, endMs: 103, status: 'success' as const },
+    { id: 'c2', parentId: 'c1', name: 'C2', kind: 'tool' as const, startMs: 104, endMs: 105, status: 'success' as const },
+    { id: 'tail', parentId: 'c1', name: 'Tail', kind: 'tool' as const, startMs: 106, endMs: 107, status: 'success' as const },
+  ];
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${[...deep, ...cyclic]}></lr-trace-tree>`);
+  for (const id of ['self', 'c1', 'c2', 'tail']) {
+    expect(el.shadowRoot!.querySelector(`[data-id="${id}"]`)!.getAttribute('aria-level')).to.equal('1');
+  }
+  expect(el.shadowRoot!.querySelector('[data-id="d39"]')!.getAttribute('aria-level')).to.equal('40');
+});

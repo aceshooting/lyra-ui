@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-select-dialog.js';
 import type { LyraToolSelectDialog } from '../../lr-tool-select-dialog.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
@@ -79,4 +79,91 @@ it('renders the clear and load-more actions as named native buttons on the share
   const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
   expect(clear.getAttribute('aria-label')!.length).to.be.greaterThan(0);
   expect(getComputedStyle(clear).backgroundColor).to.equal('rgb(10, 20, 30)');
+});
+
+it('keeps the footer hidden for an empty forwarding slot and reveals it when content is assigned', async () => {
+  const tag = 'test-tool-select-footer-forwarder';
+  if (!customElements.get(tag)) {
+    customElements.define(
+      tag,
+      class extends HTMLElement {
+        constructor() {
+          super();
+          const shadow = this.attachShadow({ mode: 'open' });
+          shadow.innerHTML = '<lr-tool-select-dialog open><slot name="footer" slot="footer"></slot></lr-tool-select-dialog>';
+        }
+      },
+    );
+  }
+  const host = await fixture<HTMLElement>(html`<test-tool-select-footer-forwarder></test-tool-select-footer-forwarder>`);
+  const dialog = host.shadowRoot!.querySelector<LyraToolSelectDialog>('lr-tool-select-dialog')!;
+  await dialog.updateComplete;
+  const footer = dialog.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!;
+  await waitUntil(() => footer.hasAttribute('hidden'), 'empty forwarding footer slot should stay hidden');
+  expect(footer.hasAttribute('hidden')).to.equal(true);
+
+  const action = document.createElement('button');
+  action.slot = 'footer';
+  action.textContent = 'Done';
+  host.appendChild(action);
+  await waitUntil(() => !footer.hasAttribute('hidden'), 'assigned content through forwarding slot should reveal footer');
+  expect(footer.hasAttribute('hidden')).to.equal(false);
+});
+
+it('preserves keyboard focus on the overflowing body when tools update', async () => {
+  const initial = Array.from({ length: 40 }, (_, index) => ({
+    id: `tool-${index}`,
+    name: `Tool ${index}`,
+    description: `Description for ${index}`,
+  }));
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open .tools=${initial}></lr-tool-select-dialog>`);
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  await waitUntil(() => body.getAttribute('tabindex') === '0', 'overflowing body becomes keyboard-focusable');
+  body.focus();
+  expect(el.shadowRoot!.activeElement === body).to.equal(true);
+
+  el.tools = [...initial, { id: 'tool-40', name: 'Tool 40', description: 'Added tool' }];
+  await el.updateComplete;
+  expect(body.getAttribute('tabindex')).to.equal('0');
+  expect(el.shadowRoot!.activeElement === body).to.equal(true);
+});
+
+it('reserves newly matching selected tools when filter is replaced without changing tools or query', async () => {
+  const many = Array.from({ length: 260 }, (_, index) => ({ id: `t${index}`, name: `Tool ${index}` }));
+  const el = await fixture<LyraToolSelectDialog>(html`
+    <lr-tool-select-dialog open .tools=${many} .selectedToolIds=${['t250']}></lr-tool-select-dialog>
+  `);
+  el.filter = (tool) => Number(tool.id.slice(1)) < 250;
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  search.value = 'tool';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-checkbox[value="t250"]') === null).to.equal(true);
+
+  el.filter = (tool) => Number(tool.id.slice(1)) < 200 || tool.id === 't250';
+  await el.updateComplete;
+  const selected = el.shadowRoot!.querySelector<LyraCheckbox>('lr-checkbox[value="t250"]');
+  expect(selected === null).to.equal(false);
+  expect(selected!.checked).to.equal(true);
+});
+
+it('wraps an unbroken empty-state query without horizontal overflow at 320px', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="inline-size:320px;block-size:480px">
+      <lr-tool-select-dialog
+        open
+        style="position:relative;inset:auto;display:flex;inline-size:320px;block-size:480px;box-sizing:border-box"
+        .tools=${[{ id: 'search', name: 'Search' }]}
+      ></lr-tool-select-dialog>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraToolSelectDialog>('lr-tool-select-dialog')!;
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  search.value = 'unbrokenmissingtoolidentifier'.repeat(4);
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
+  expect(getComputedStyle(empty).overflowWrap).to.equal('anywhere');
+  expect(body.scrollWidth).to.be.at.most(body.clientWidth + 1);
 });

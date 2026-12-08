@@ -187,3 +187,38 @@ it('preserves the ratio of square-root stack segments on both sides of zero', as
   expect(loss.y + loss.height).to.be.closeTo(largerLoss.y, 0.01);
   expect(gain.y + gain.height).to.be.closeTo(loss.y, 0.01);
 });
+
+it('extends minBarHeight downward for negative non-stacked bars instead of crossing zero', async () => {
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" min-bar-height="12"
+    .labels=${['Positive', 'Tiny Negative']}
+    .datasets=${[{ label: 'Delta', data: [1000, -0.001] }]}></lr-lite-chart>`);
+  const pos = chart.shadowRoot!.querySelector<SVGRectElement>('[part="bar"][data-index="0"]')!.getBBox();
+  const neg = chart.shadowRoot!.querySelector<SVGRectElement>('[part="bar"][data-index="1"]')!.getBBox();
+  const zeroY = pos.y + pos.height;
+  expect(neg.y).to.be.closeTo(zeroY, 0.5);
+  expect(neg.height).to.be.closeTo(12, 0.5);
+  expect(neg.y + neg.height).to.be.greaterThan(zeroY + 11);
+});
+
+it('scopes logDomainFloor to the zoomed window so out-of-window values do not break logarithmic ticks', async () => {
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="line" scale="logarithmic"
+    style="inline-size:480px;block-size:240px"
+    .labels=${['Out1', 'In1', 'In2', 'Out2']}
+    .datasets=${[{ label: 'Signal', data: [1_000_000, 10, 100, 0.0001] }]}
+    .xRange=${{ startIndex: 1, endIndex: 2 }}></lr-lite-chart>`);
+  await waitUntil(() => chart.shadowRoot!.querySelectorAll('[part="point"]').length === 2);
+  const yTicks = [...chart.shadowRoot!.querySelectorAll('[part="axis-label"][data-axis="y"]')].map(node => Number(node.textContent?.replace(/,/g, '')));
+  expect(yTicks.some(tick => tick === 10)).to.equal(true);
+  expect(yTicks.some(tick => tick === 100)).to.equal(true);
+  expect(yTicks.every(tick => tick >= 1 && tick <= 100)).to.equal(true);
+});
+
+it('chooses a semantic table from tableSample missing categories even when width-thinned marks drop them', async () => {
+  const labels = Array.from({ length: 60 }, (_, index) => `C${index}`);
+  const data = labels.map((_, index) => (index === 1 ? null : index + 1));
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart style="inline-size:120px" with-data-table
+    .labels=${labels} .datasets=${[{ label: 'S', data }]} .missingCategories=${['C1']}></lr-lite-chart>`);
+  await waitUntil(() => chart.shadowRoot!.querySelectorAll('[part="bar"]').length > 0);
+  expect(chart.shadowRoot!.querySelector('[part="table"]') !== null).to.equal(true);
+  expect(chart.shadowRoot!.querySelector('[part="data-list"]') === null).to.equal(true);
+});

@@ -228,6 +228,33 @@ export function codeBlockActiveHighlightLineSet(
   return result;
 }
 
+/** A pre-supplied grammar match together with the map key it was resolved under (needed when a
+ *  concrete grammar map uses a non-normalized author key registered in Shiki's `langAlias`). */
+export interface ResolvedCodeBlockGrammar<T> {
+  readonly key: string;
+  readonly source: T;
+}
+
+/** Resolves the own `languages` entry for `language` (checking the normalized id first, then the
+ *  raw value). Using `Object.hasOwn` prevents `Object.prototype` properties such as `constructor`
+ *  or `toString` from matching as grammar loaders. */
+export function resolveCodeBlockPreSuppliedGrammar<T>(
+  languages: Readonly<Record<string, T>> | undefined,
+  language: string
+): ResolvedCodeBlockGrammar<T> | undefined {
+  if (!languages) return undefined;
+  const normalized = normalizeShikiLanguage(language);
+  if (normalized && Object.hasOwn(languages, normalized)) {
+    const source = languages[normalized];
+    if (source !== undefined) return { key: normalized, source };
+  }
+  if (language && Object.hasOwn(languages, language)) {
+    const source = languages[language];
+    if (source !== undefined) return { key: language, source };
+  }
+  return undefined;
+}
+
 /** The `languages` entry for the *current* `language`, if any -- looked up under both the
  *  shiki-normalized id and the raw property value, so `willUpdate()`/`updated()`/`render()`/
  *  `syncHighlight()` on either component all agree on whether the fine-grained path applies.
@@ -235,11 +262,10 @@ export function codeBlockActiveHighlightLineSet(
  *  `ShikiLanguageInput | ShikiLanguageLoader` map through the same function `<lr-code-block>`
  *  uses for its plain-grammar-only one, without widening the latter's inferred return type. */
 export function codeBlockPreSuppliedGrammar<T>(
-  languages: Record<string, T> | undefined,
+  languages: Readonly<Record<string, T>> | undefined,
   language: string
 ): T | undefined {
-  const normalized = normalizeShikiLanguage(language);
-  return languages?.[normalized] ?? languages?.[language];
+  return resolveCodeBlockPreSuppliedGrammar(languages, language)?.source;
 }
 
 /** The LitElement surface `scrollCodeBlockToAnchor()` reads -- everything it touches is public on
@@ -263,8 +289,14 @@ export async function scrollCodeBlockToAnchor(
       ? lineRangeAnchorById(host.highlights, target)
       : target;
   if (!anchor || anchor.kind !== 'line-range') return false;
-  if (anchor.start < 1 || anchor.start > codeBlockLineCount(host.sourceCode ?? ''))
+  if (
+    typeof anchor.start !== 'number' ||
+    !Number.isInteger(anchor.start) ||
+    anchor.start < 1 ||
+    anchor.start > codeBlockLineCount(host.sourceCode ?? '')
+  ) {
     return false;
+  }
   await host.updateComplete;
   const body = host.renderRoot.querySelector(
     '[part="body"]'
@@ -273,7 +305,10 @@ export async function scrollCodeBlockToAnchor(
     `[data-line="${anchor.start}"]`
   ) as HTMLElement | null;
   if (!body || !lineEl) return false;
-  const offset = lineEl.offsetTop - body.clientHeight / 2;
+  const offset =
+    body.scrollTop +
+    (lineEl.getBoundingClientRect().top - body.getBoundingClientRect().top) -
+    body.clientHeight / 2;
   const ownerWindow = body.ownerDocument.defaultView;
   const behavior = ownerWindow ? motionScrollBehavior(body) : 'instant';
   body.scrollTo({
@@ -660,11 +695,10 @@ interface CodeBlockPlainCodeOptions {
   focusedLine: number;
   highlightedLines: Set<number>;
   activeLines: Set<number>;
-  localize: LyraLocalizeFn;
   lineLabel: (line: number) => string;
   lineNumberText: (line: number) => string;
-  onLineActivate: (line: number) => void;
-  onLineKeyDown: (e: KeyboardEvent, line: number) => void;
+  onLineActivate?: (line: number) => void;
+  onLineKeyDown?: (e: KeyboardEvent, line: number) => void;
 }
 
 /**
@@ -698,18 +732,18 @@ export function renderCodeBlockPlainCode(
       const isHighlighted = options.highlightedLines.has(lineNumber);
       const isActive = options.activeLines.has(lineNumber);
       const part = isHighlighted ? 'line-highlight' : nothing;
+      const hasInlineHandlers = Boolean(options.onLineActivate || options.onLineKeyDown);
       const gutter = interactive
         ? html`<button
             type="button"
             class="line-gutter"
             part="line-button"
             data-line=${lineNumber}
-            data-inline-handler
+            ?data-inline-handler=${hasInlineHandlers}
             aria-label=${options.lineLabel(lineNumber)}
             tabindex=${options.focusedLine === lineNumber ? 0 : -1}
-            @click=${() => options.onLineActivate(lineNumber)}
-            @keydown=${(e: KeyboardEvent) =>
-              options.onLineKeyDown(e, lineNumber)}
+            @click=${options.onLineActivate ? () => options.onLineActivate!(lineNumber) : nothing}
+            @keydown=${options.onLineKeyDown ? (e: KeyboardEvent) => options.onLineKeyDown!(e, lineNumber) : nothing}
           >${options.lineNumberText(lineNumber)}</button>`
         : options.lineNumbers
         ? html`<span class="line-number" aria-hidden="true"

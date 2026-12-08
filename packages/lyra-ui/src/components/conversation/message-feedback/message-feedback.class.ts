@@ -37,7 +37,7 @@ import { styles } from './message-feedback.styles.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_feedbackCommentLabel, LYRA_DEFAULT_feedbackCommentPlaceholder, LYRA_DEFAULT_feedbackCommentTooLong, LYRA_DEFAULT_feedbackNegative, LYRA_DEFAULT_feedbackPositive, LYRA_DEFAULT_feedbackReasonsLabel, LYRA_DEFAULT_feedbackSingleReasonDescription, LYRA_DEFAULT_feedbackSubmit, LYRA_DEFAULT_feedbackSubmitted } from '../../../internal/default-strings/conversation.generated.js';
@@ -532,17 +532,15 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     }
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren(MESSAGE_FEEDBACK_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    if (this.detailReasons.length > 0) {
+      ensureLazyChildren(this, MESSAGE_FEEDBACK_CHILDREN);
+    }
     if (changed.has('disabled') || changed.has('pending')) {
       this.emit('lr-toolbar-actions-change');
     }
@@ -606,7 +604,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
 
   private onPanelKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || shouldIgnoreNavigationKey(e)) return;
+    if (this.disabled || this.pending || !this.panelOpen || e.key !== 'Escape' || shouldIgnoreNavigationKey(e)) return;
     e.stopPropagation();
     this.closePanel();
   };
@@ -839,11 +837,10 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       return;
     }
     this.reconcileReasons();
-    const validReasonIds = new Set(this.detailReasons.map((reason) => reason.id));
     this.requestSubmission(
       {
         rating: this.rating,
-        reasonIds: this.selectedReasonIds.filter((id) => validReasonIds.has(id)),
+        reasonIds: [...this.selectedReasonIds],
         comment: this.detailCommentable ? this.commentDraft.trim() : '',
       },
       this.rating,

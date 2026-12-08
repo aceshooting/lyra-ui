@@ -328,17 +328,25 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && changed.has('status') && this.status !== 'failed') {
-      if (this.previousStatus === 'failed' && this.slots.has('failure') && this.isFocusWithinFailureSlot()) {
-        // Leaving "failed" while the host's own failure content held focus (e.g. the host's own
-        // retry button, whose click listener is documented to flip status away from "failed") --
-        // the <slot name="failure"> this content was rendering through is about to disappear from
-        // this render entirely. An assigned node with no <slot> left to render into is forcibly
-        // blurred by the browser, which silently drops focus to <body> if nothing intervenes. Move
-        // focus to the always-rendered bubble first, synchronously, mirroring onRetryClick's
-        // identical rescue for the built-in retry button.
-        this.bubbleEl?.focus();
-      }
+    if (!this.hasUpdated) return;
+    const leavingFailed = changed.get('status') === 'failed' && this.status !== 'failed';
+    const hasFailureSlot = this.slots.hasResolved('failure');
+    if (leavingFailed && hasFailureSlot && this.isFocusWithinFailureSlot()) {
+      // Leaving "failed" while the host's own failure content held focus (e.g. the host's own
+      // retry button, whose click listener is documented to flip status away from "failed") --
+      // the <slot name="failure"> this content was rendering through is about to disappear from
+      // this render entirely. An assigned node with no <slot> left to render into is forcibly
+      // blurred by the browser, which silently drops focus to <body> if nothing intervenes. Move
+      // focus to the always-rendered bubble first, synchronously, mirroring onRetryClick's
+      // identical rescue for the built-in retry button.
+      this.bubbleEl?.focus();
+      return;
+    }
+    if (
+      (this.status !== 'failed' || hasFailureSlot) &&
+      activeElementIn(this.shadowRoot)?.matches('[part="retry-button"]')
+    ) {
+      this.bubbleEl?.focus();
     }
   }
 
@@ -396,7 +404,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
       // The `failure` slot's own content is expected to carry `role="alert"` and announce itself --
       // see the class doc's "Accessibility of `status`" paragraph. Firing this generic announcement
       // on top of that would double-announce the same failure.
-      if (this.slots.has('failure')) return;
+      if (this.slots.hasResolved('failure')) return;
       this.announcements.announceAssertive(this.localize('chatFailedAnnounce'));
     } else if (previous === 'streaming' && this.status === 'sent') {
       this.announcements.announcePolite(this.localize('chatCompleteAnnounce'));
@@ -451,7 +459,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     // Once the `failure` slot is populated it takes over full responsibility for presenting the
     // failed state -- suppress the built-in status text and retry button so a consumer is never
     // shown both at once (see the class doc's `failure` slot entry).
-    const suppressBuiltInFailedUi = this.status === 'failed' && this.slots.has('failure');
+    const suppressBuiltInFailedUi = this.status === 'failed' && this.slots.hasResolved('failure');
     const statusText = suppressBuiltInFailedUi ? undefined : this.statusText;
     const avatarBeside = this.avatarPlacement === 'start' || this.avatarPlacement === 'end';
     const showHeader = (!avatarBeside && this.slots.has('avatar')) || this.slots.has('badges') || this.collapsible;

@@ -106,6 +106,7 @@ export function automaticCategoryLabelIndexes(
   labels: readonly string[],
   bounds: Pick<CategoryLabelSelectionBounds, 'characterWidth' | 'laneInset'>,
   estimatedWidth?: number,
+  offset = 0,
 ): Set<number> | undefined | null {
   if (count <= 1) return undefined;
   const widest = estimatedWidth ?? widestEstimatedCategoryLabel(labels, renderedIndexes, bounds.characterWidth);
@@ -117,8 +118,8 @@ export function automaticCategoryLabelIndexes(
     positions,
     widest,
     bounds.laneInset,
-    categoryLabelGrowth(renderedIndexes[0]!, count),
-    categoryLabelGrowth(renderedIndexes[renderedIndexes.length - 1]!, count),
+    categoryLabelGrowth(renderedIndexes[0]! - offset, count),
+    categoryLabelGrowth(renderedIndexes[renderedIndexes.length - 1]! - offset, count),
   );
   return picks && new Set(picks.map((candidate) => renderedIndexes[candidate]!));
 }
@@ -133,6 +134,7 @@ export function visibleCategoryLabelIndexes(
   positions: readonly number[] | undefined,
   bounds: CategoryLabelSelectionBounds,
   estimatedWidth?: number,
+  offset = 0,
 ): Set<number> | undefined {
   if (maxLabels == null) return undefined;
   let requested: CategoryLabelMax = maxLabels;
@@ -142,7 +144,7 @@ export function visibleCategoryLabelIndexes(
       : 0;
     if (widest === 0) return undefined;
     if (positions) {
-      const automatic = automaticCategoryLabelIndexes(count, renderedIndexes, positions, labels, bounds, widest);
+      const automatic = automaticCategoryLabelIndexes(count, renderedIndexes, positions, labels, bounds, widest, offset);
       if (automatic !== null) return automatic;
     }
     requested = automaticMaxCategoryLabels(count, plotWidth, bounds, widest);

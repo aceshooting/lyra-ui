@@ -65,11 +65,13 @@ export class LyraHandoffDivider extends LyraElement {
   private get computedLabel(): string {
     const custom = normalizeLabel(this.label);
     if (custom) return custom;
-    if (this.fromAgent && this.toAgent) {
-      return this.localize('handoffFromToAgent', undefined, { from: this.fromAgent, to: this.toAgent });
+    const from = normalizeLabel(this.fromAgent);
+    const to = normalizeLabel(this.toAgent);
+    if (from && to) {
+      return this.localize('handoffFromToAgent', undefined, { from, to });
     }
-    if (this.toAgent) {
-      return this.localize('handoffToAgent', undefined, { agent: this.toAgent });
+    if (to) {
+      return this.localize('handoffToAgent', undefined, { agent: to });
     }
     return this.localize('handoffLabel');
   }

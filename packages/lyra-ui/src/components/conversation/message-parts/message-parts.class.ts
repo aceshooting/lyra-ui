@@ -82,7 +82,7 @@ export type MessagePartRenderer = (part: MessagePart, index: number) => unknown;
 /** Rendering mode for text and reasoning message parts. */
 export type MessagePartsContentMode = 'plain' | 'markdown';
 
-const MESSAGE_PARTS_CONTENT_MODES = Object.freeze(['plain', 'markdown'] as const);
+const MESSAGE_PARTS_CONTENT_MODE = literalSetConverter<MessagePartsContentMode>(['plain', 'markdown'], 'markdown');
 
 /** Registration is deferred until a built-in part actually uses its renderer. */
 const PART_RENDERER_LOADERS = {
@@ -160,7 +160,7 @@ function resolveBlockStatus(invocation: ToolInvocation, result?: ToolResultMessa
 
 /** Mirrors `<lr-tool-timeline>`'s duration derivation. */
 function invocationDuration(invocation: ToolInvocation): number | undefined {
-  if (invocation.startedAt == null || invocation.endedAt == null) return undefined;
+  if (typeof invocation.startedAt !== 'number' || typeof invocation.endedAt !== 'number') return undefined;
   const diff = invocation.endedAt - invocation.startedAt;
   return Number.isFinite(diff) ? diff : undefined;
 }
@@ -176,13 +176,6 @@ interface ToolPairing {
   readonly custom: ReadonlyMap<string, unknown>;
   readonly results: ReadonlyMap<string, ToolResultMessagePart>;
   readonly folded: ReadonlySet<string>;
-}
-
-function normalizeMessagePartsContentMode(value: unknown): MessagePartsContentMode {
-  return typeof value === 'string' &&
-    MESSAGE_PARTS_CONTENT_MODES.includes(value as MessagePartsContentMode)
-    ? value as MessagePartsContentMode
-    : 'markdown';
 }
 
 export interface LyraMessagePartsEventMap
@@ -353,27 +346,16 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   /** Text/reasoning rendering mode. Unsupported direct or attribute values normalize and reflect
    * as `markdown`, including when the current value is already `markdown`. */
-  @property({ reflect: true, attribute: 'content-mode' })
+  @property({ reflect: true, attribute: 'content-mode', converter: MESSAGE_PARTS_CONTENT_MODE })
   get contentMode(): MessagePartsContentMode {
     return this.contentModeValue;
   }
   set contentMode(value: MessagePartsContentMode) {
+    const normalized = MESSAGE_PARTS_CONTENT_MODE.normalizeReflected(this, 'content-mode', value);
     const previous = this.contentModeValue;
-    const normalized = normalizeMessagePartsContentMode(value);
+    if (previous === normalized) return;
     this.contentModeValue = normalized;
-    // Lit suppresses reflection while it handles an attribute callback. Canonicalize unsupported
-    // attribute text synchronously so an equal default value cannot leave a hostile token behind.
-    if (
-      typeof value === 'string' &&
-      value !== normalized &&
-      this.getAttribute('content-mode') !== normalized
-    ) {
-      this.setAttribute('content-mode', normalized);
-    }
-    this.requestUpdate('contentMode', previous, {
-      reflect: true,
-      hasChanged: () => true,
-    });
+    this.requestUpdate('contentMode', previous);
   }
 
   private toolDisplayValue: MessagePartsToolDisplay = 'chip';
@@ -443,11 +425,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (typeof customElements === 'undefined' || customElements.get(tag(name))) return true;
     if (!this.rendererLoads.has(name)) {
       const loading = PART_RENDERER_LOADERS[name]().then(() => {
-        this.requestUpdate();
+        if (this.isConnected) this.requestUpdate();
       }).catch((error: unknown) => {
         this.failedRendererLoads.add(name);
-        this.requestUpdate();
-        this.emit('lr-render-error', { error });
+        if (this.isConnected) {
+          this.requestUpdate();
+          this.emit('lr-render-error', { error });
+        }
       });
       this.rendererLoads.set(name, loading);
     }
@@ -554,7 +538,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (this.hasUpdated && !this.suppressNextErrorAnnouncement) {
       for (const part of current) {
         if (!this.knownErrorIds.has(part.id)) {
-          this.announcements.announceAssertive(part.message || this.localize('messagePartError'));
+          this.announcements.announceAssertive(normalizeLabel(part.message) ?? this.localize('messagePartError'));
         }
       }
     }
@@ -711,7 +695,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       @lr-error=${this.stopGenericError}></lr-markdown>`;
   }
 
-  private renderBuiltin(part: MessagePart, citationRank: number, pairing?: ToolPairing): unknown {
+  private renderBuiltin(part: MessagePart, index: number, citationRank: number, pairing?: ToolPairing): unknown {
     switch (part.type) {
       case 'text':
         return this.contentMode === 'markdown'
@@ -801,29 +785,31 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       }
       case 'audio': {
         const src = safeMediaSrc(part.src);
-        const transcriptId = `audio-transcript-${this.renderWindow.items.indexOf(part)}`;
+        const transcriptId = `audio-transcript-${index}`;
         return html`${src
           ? html`<audio part="audio-control" controls src=${src} aria-label=${this.localize('fileTypeAudio')}
               aria-describedby=${part.transcript ? transcriptId : nothing}></audio>`
           : nothing}
         ${part.transcript ? html`<p part="audio-transcript" id=${transcriptId}>${part.transcript}</p>` : nothing}`;
       }
-      case 'error':
-        if (part.retryable && !this.rendererReady('button')) return html`<span>${part.message || this.localize('messagePartError')}</span> ${this.rendererFallback('button')}`;
-        return html`<span>${part.message || this.localize('messagePartError')}</span> ${part.retryable
+      case 'error': {
+        const message = normalizeLabel(part.message) ?? this.localize('messagePartError');
+        if (part.retryable && !this.rendererReady('button')) return html`<span>${message}</span> ${this.rendererFallback('button')}`;
+        return html`<span>${message}</span> ${part.retryable
             ? html`<lr-button
                 part="retry"
                 size="s"
                 variant="neutral"
                 aria-label=${this.localize('conversationActionWithTitle', undefined, {
                   action: this.localize('messagePartRetry'),
-                  title: normalizeLabel(part.message) ?? this.localize('messagePartError'),
+                  title: message,
                 })}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestRetry(part)}
                 >${this.localize('retry')}</lr-button
               >`
             : nothing}`;
+      }
     }
   }
 
@@ -858,12 +844,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
             ?disabled=${this.disabled} @click=${() => this.requestResume(part)}>${this.localize('streamResume')}</lr-button>`
         : this.rendererFallback('button');
     }
-    return html`<div part="interruption"><span>${this.localize('streamInterrupted')}</span>${part.interruption?.reason
-      ? html`<span>${part.interruption.reason}</span>` : nothing}${resume}</div>`;
+    return html`<div part="interruption"><span>${this.localize('streamInterrupted')}</span>${reason
+      ? html`<span>${reason}</span>` : nothing}${resume}</div>`;
   }
 
   private renderOne(
     part: MessagePart,
+    index: number,
     citationRank: number,
     custom: ReadonlyMap<string, unknown>,
     pairing?: ToolPairing,
@@ -871,7 +858,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (part.type === 'reasoning' && this.withoutReasoning) return nothing;
     if (pairing?.folded.has(part.id)) return nothing;
     return html`<div part=${this.partNames(part)} data-type=${part.type} data-state=${part.state ?? 'complete'}
-      >${custom.has(part.id) ? custom.get(part.id) : html`${this.renderBuiltin(part, citationRank, pairing)}${this.renderInterruption(part)}`}</div>`;
+      >${custom.has(part.id) ? custom.get(part.id) : html`${this.renderBuiltin(part, index, citationRank, pairing)}${this.renderInterruption(part)}`}</div>`;
   }
 
   override render(): TemplateResult {
@@ -899,7 +886,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       ${repeat(
         parts,
         (part) => part.id,
-        (part) => this.renderOne(part, this.citationRanks.get(part.id) ?? 0, custom, pairing)
+        (part, index) => this.renderOne(part, index, this.citationRanks.get(part.id) ?? 0, custom, pairing)
       )}
     </div>`;
   }

@@ -72,7 +72,8 @@ import {
   normalizeChartChromeLegendPosition,
   type LyraChartChromeLegendPosition,
 } from './chart-chrome.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { chartKeyboardStep } from './chart-spatial-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_boxPlot, LYRA_DEFAULT_boxPlotData, LYRA_DEFAULT_boxPlotMax, LYRA_DEFAULT_boxPlotMedian, LYRA_DEFAULT_boxPlotMin, LYRA_DEFAULT_boxPlotMissingLibrary, LYRA_DEFAULT_boxPlotQ1, LYRA_DEFAULT_boxPlotQ3, LYRA_DEFAULT_boxPlotSeriesSummary, LYRA_DEFAULT_boxPlotSummaryEmpty, LYRA_DEFAULT_boxPlotSummaryWithData, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointLabel, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartSeriesNoData, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
@@ -453,6 +454,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   @state() private loading = true;
   @state() private loadFailed = false;
   private canvasUnavailable = false;
+  private needsSurfaceSync = false;
 
   @state() private visible = true;
   /** Position of the keyboard cursor within `boxDatums()`; clamped on every read, never persisted. */
@@ -483,6 +485,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     super.connectedCallback();
     // A same-task DOM move keeps the drawn chart and its observers.
     if (this.detached.cancel()) return;
+    if (this.needsSurfaceSync) {
+      this.needsSurfaceSync = false;
+      this.requestUpdate();
+    }
     this.stopAnnotationRegistrationWatch?.();
     this.stopAnnotationRegistrationWatch = onAnnotationPluginRegistered(() =>
       this.rebuildAfterAnnotationRegistration()
@@ -533,7 +539,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.loadFailed = false;
     const chartMod = await loadChartJs();
     if (generation !== this.loadGeneration || !this.isConnected) return;
-    this.chartJsModule = chartMod ?? undefined;
+    if (!chartMod) {
+      this.loadFailed = true;
+      this.discardChart();
+      this.chartJsModule = undefined;
+      return;
+    }
+    this.chartJsModule = chartMod;
     this.drawIfVisible();
   }
 
@@ -551,6 +563,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.lastDataTruncationAnnouncement = '';
     this.isMounting = true;
     this.loadGeneration += 1;
+    if (this.canvasUnavailable) this.needsSurfaceSync = true;
+    this.canvasUnavailable = false;
+    this.keyboardBoxShown = false;
+    this.forcedColorPatterns.clear();
+    this.forcedColorSurface = undefined;
     this.discardChart();
     this.intersectionObserver.clear();
     this.visible = true;
@@ -560,10 +577,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   override adoptedCallback(): void {
     this.detached.flush();
     this.canvasTokens.clear();
+    this.forcedColorPatterns.clear();
+    this.forcedColorSurface = undefined;
     super.adoptedCallback();
     this.announcements.adopted();
     this.reducedMotionWatch.disarm();
-    this.reducedMotionWatch.arm();
+    if (this.isConnected) this.reducedMotionWatch.arm();
+    this.requestUpdate();
   }
 
   private get ownerWindow(): BrowserWindow | undefined {
@@ -655,29 +675,30 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   private themeColors(): ThemeColors { return this.canvasTokens.themeColors(false); }
 
-  private seriesColor(index: number, palette: string[] = this.canvasTokens.palette()): string {
+  private seriesColor(index: number, palette: readonly string[] = this.canvasTokens.palette()): string {
     const fallback = palette[index % palette.length] ?? 'transparent';
     const series = this.datasets[index];
     return series?.color ? this.canvasTokens.resolve(series.color, fallback) : fallback;
   }
 
-  /**
-   * `seriesColor()`, then layered with a `--lr-box-plot-border-color-N` CSS override (`N` 1-8,
-   * wrapping like the underlying `--lr-color-chart-N` ramp) — mirrors `<lr-chart>`'s
-   * `--border-color-N`/`--fill-color-N` palette-override mechanism for the canvas box outline.
-   */
-  private seriesBorderColor(index: number, palette: string[] = this.canvasTokens.palette()): string {
-    const base = this.seriesColor(index, palette);
-    return this.styleColor(`--lr-box-plot-border-color-${(index % 8) + 1}`, base);
+  private readSeriesColorOverrides(
+    kind: 'fill' | 'border',
+    computed: CSSStyleDeclaration = this.ownerWindow?.getComputedStyle(this) ?? this.style,
+  ): readonly string[] {
+    const overrides: string[] = [];
+    for (let slot = 1; slot <= 8; slot++) {
+      overrides.push(computed.getPropertyValue(`--lr-box-plot-${kind}-color-${slot}`).trim());
+    }
+    return overrides;
   }
 
-  /**
-   * `seriesColor()`, then layered with a `--lr-box-plot-fill-color-N` CSS override for the canvas
-   * box fill and the matching legend swatch.
-   */
-  private seriesFillColor(index: number, palette: string[] = this.canvasTokens.palette()): string {
-    const base = this.seriesColor(index, palette);
-    return this.styleColor(`--lr-box-plot-fill-color-${(index % 8) + 1}`, base);
+  private resolveSeriesOverrideColor(
+    base: string,
+    index: number,
+    overrides: readonly string[],
+  ): string {
+    const raw = overrides[index % 8];
+    return raw ? this.canvasTokens.resolve(raw, base) : base;
   }
 
   /**
@@ -722,6 +743,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.forcedColorSurface = undefined;
     const theme = this.themeColors();
     const palette = this.canvasTokens.palette();
+    const computed = this.ownerWindow?.getComputedStyle(this) ?? this.style;
+    const fillOverrides = this.readSeriesColorOverrides('fill', computed);
+    const borderOverrides = this.readSeriesColorOverrides('border', computed);
     const sample = this.dataTableSample();
     // Tick labels and titles are drawn in their own first-strong direction, so a number-first
     // formatted tick keeps its order on an RTL canvas; see chart-bidi.ts.
@@ -735,8 +759,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         labels: sample.rowIndexes.map((index) => this.labels[index] ?? ''),
         datasets: sample.seriesIndexes.map((sourceIndex) => {
           const s = this.datasets[sourceIndex]!;
-          const fillColor = this.seriesFillColor(sourceIndex, palette);
-          const borderColor = this.seriesBorderColor(sourceIndex, palette);
+          const baseColor = this.seriesColor(sourceIndex, palette);
+          const fillColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, fillOverrides);
+          const borderColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, borderOverrides);
           return {
             label: s.label,
             // The peer annotates each summary object in place. Never pass a caller-owned object
@@ -1049,7 +1074,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       let minIndex = 0;
       let max = 0;
       let maxIndex = 0;
-      for (const [pointIndex, point] of series.data.entries()) {
+      for (const pointIndex of sample.rowIndexes) {
+        const point = series.data[pointIndex];
         if (!this.validPoint(point)) continue;
         if (count === 0) {
           first = point.median;
@@ -1268,8 +1294,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   private onCanvasKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
-      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     if (event.key === 'Escape' && this.keyboardBoxShown) { this.showKeyboardBox(undefined); return; }
     const datums = this.boxDatums();
     if (!datums.length) return;
@@ -1280,16 +1305,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       this.activateBox(datums[this.keyboardDatumIndex]!);
       return;
     }
-    // "Previous"/"next" follow the reading order, so the two arrows swap under RTL.
-    const rtl = this.effectiveDirection === 'rtl';
-    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-    let next = this.keyboardDatumIndex;
-    if (event.key === forward || event.key === 'ArrowDown') next = Math.min(datums.length - 1, next + 1);
-    else if (event.key === backward || event.key === 'ArrowUp') next = Math.max(0, next - 1);
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = datums.length - 1;
-    else return;
+    const next = chartKeyboardStep(
+      event.key,
+      this.effectiveDirection === 'rtl',
+      this.keyboardDatumIndex,
+      datums.length,
+    );
+    if (next === undefined) return;
     event.preventDefault();
     this.keyboardDatumIndex = next;
     this.showKeyboardBox(datums[next]);
@@ -1441,6 +1463,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   private renderLegend(): TemplateResult | typeof nothing {
     if (!this.withLegend) return nothing;
     const palette = this.canvasTokens.palette();
+    const fillOverrides = this.readSeriesColorOverrides('fill');
     const forced = forcedColorsActive(this.ownerWindow);
     const controlledHidden = normalizeHiddenDatasets(this.hiddenDatasets, this.datasets.length);
     const controlledHiddenSet = controlledHidden === undefined
@@ -1451,7 +1474,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       <div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
         ${sample.seriesIndexes.map((index) => {
           const series = this.datasets[index]!;
-          const color = this.seriesFillColor(index, palette);
+          const color = this.resolveSeriesOverrideColor(
+            this.seriesColor(index, palette),
+            index,
+            fillOverrides,
+          );
           // As in `LyraChart`, public controlled state replaces unobservable Chart.js metadata.
           const visible = controlledHiddenSet === undefined || !controlledHiddenSet.has(index);
           const encoding: ForcedColorEncodingName | undefined = forced
@@ -1498,6 +1525,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     );
     const description = this.boxPlotDescription();
     const hasCustomDataTable = this.hasCustomDataTable();
+    const truncation = this.dataTruncationMessage();
     return html`
       <div
         part="base"
@@ -1524,8 +1552,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         ${unavailable ? nothing : this.renderLegend()}
         <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
         <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
-        ${this.dataTruncationMessage()
-          ? html`<p part="data-truncation">${this.dataTruncationMessage()}</p>`
+        ${truncation
+          ? html`<p part="data-truncation">${truncation}</p>`
           : nothing}
         ${this.dataTableToggle && !unavailable
           ? html`<button

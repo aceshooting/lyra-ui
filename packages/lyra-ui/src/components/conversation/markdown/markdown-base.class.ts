@@ -16,6 +16,7 @@ import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
 
 import {
   acquireHighlightHandle,
+  HIGHLIGHT_TONES,
   paintResolvedHighlights,
   type ResolvedHighlightRange,
   supportsCustomHighlights,
@@ -476,12 +477,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   override disconnectedCallback(): void {
     this.markdownVariant.connectedInstances.delete(this);
     super.disconnectedCallback();
+    this.rememberedFocus = undefined;
     this.cancelStreamingRender();
     this.cancelHighlightRepaint();
     this.teardown.schedule();
   }
 
   private releaseHighlightState(): void {
+    this.rememberedFocus = undefined;
     this.highlightToken++;
     this.completedHighlights = new Map();
     this.resolvedHighlightRanges = [];
@@ -495,13 +498,12 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   }
 
   override adoptedCallback(): void {
-    this.teardown.flush();
+    this.teardown.cancel();
+    this.releaseHighlightState();
     super.adoptedCallback();
     this.codeHeader.hostAdopted();
-    this.quoteScope?.builder.disconnect(); this.quoteScope = undefined;
-    this.cancelHighlightRepaint();
     this.cancelStreamingRender();
-    if (this.streaming && this.progressiveSession) this.scheduleStreamingRender();
+    if (this.isConnected && this.streaming && this.progressiveSession) this.scheduleStreamingRender();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -518,7 +520,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     super.willUpdate(changed);
     this.seedFirstRenderState(() => this.refreshTheme());
     const active = shadowFocusTarget(this) as HTMLElement | null;
-    const selector = '[part~="code-block"], [part~="code-block-copy"], [part~="table-wrapper"]';
+    const selector = '[part~="code-block"], [part~="table-wrapper"]';
     if (active?.matches(selector)) {
       this.rememberedFocus = { node: active, index: [...this.renderRoot.querySelectorAll(selector)].indexOf(active), selector };
     }
@@ -684,15 +686,13 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.repaintAfterConnect || renderedContentChanged ||
       changed.has('highlights') ||
       changed.has('activeHighlightId') ||
-      (localeChanged && this.highlights.length > 0)
+      (localeChanged && this.highlights.length > 0) ||
+      (changed.has('streaming') && !this.streaming)
     ) {
       this.repaintAfterConnect = false;
       if (this.streaming && this.progressiveSession && renderedContentChanged &&
         !changed.has('highlights') && !changed.has('activeHighlightId') && !localeChanged) this.scheduleHighlightRepaint();
       else { this.cancelHighlightRepaint(); this.repaintHighlights(); }
-    }
-    if (changed.has('streaming') && !this.streaming) {
-      this.cancelHighlightRepaint(); this.repaintHighlights();
     }
     // Signals a settle point -- new content (including the transient plain-text fallback shown
     // while `streaming` or before the optional parser peer resolves, and a later async highlight
@@ -870,7 +870,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private grammarCacheKey(key: string): string {
     const language = key.slice(0, key.indexOf(':'));
     const languages = this.highlightLanguageSources;
-    const authored = languages?.[language] ?? languages?.[normalizeShikiLanguage(language)];
+    const normalized = normalizeShikiLanguage(language);
+    const authored = languages
+      ? (Object.hasOwn(languages, language) ? languages[language] : undefined)
+        ?? (Object.hasOwn(languages, normalized) ? languages[normalized] : undefined)
+      : undefined;
     return highlightGrammarKey(languages, `${authored ? 'authored' : this.markdownVariant.tag}:${key}`);
   }
 
@@ -1060,12 +1064,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (cached?.root === root && cached.locale === locale && !cached.mappingDirty) {
       return cached;
     }
-    if (cached?.mappingDirty) {
-      const handle = this.ensureHighlightHandle();
-      for (const tone of ['accent', 'success', 'warning', 'danger', 'neutral'] as const) {
-        handle.setRanges(tone, []);
+    if (cached?.mappingDirty && !supportsCustomHighlights(this.ownerDocument) && this.highlightHandle) {
+      for (const tone of HIGHLIGHT_TONES) {
+        this.highlightHandle.setRanges(tone, []);
       }
-      handle.setActive(null);
+      this.highlightHandle.setActive(null);
     }
     let scope;
     if (this.progressiveSession) {

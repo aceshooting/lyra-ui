@@ -321,10 +321,10 @@ canvas capability becomes available.
   x-axis's own labels (line/bar's `labels` strings) — Chart.js's category scale passes the tick
   index to `ticks.callback`, not the label text
 - `formatter?: LyraChartFormatter` (attribute: false) — the family-wide context-object formatter:
-  `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis? }) => string`.
+  `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis?, percentage? }) => string`.
   `surface` identifies `visual`, `spoken`, `export`, `tick`, `tooltip`, `legend`, or `table`.
-  `statistic`, when present for a structured datum or stack total, is one of `x`, `y`, `r`,
-  `min`, `q1`, `median`, `q3`, `max`, or `total`. It takes precedence over the legacy positional
+  `statistic`, when present for a structured datum, color encoding, or stack total, is one of `x`, `y`, `r`,
+  `color`, `min`, `q1`, `median`, `q3`, `max`, or `total`. It takes precedence over the legacy positional
   `valueFormatter` where both are supplied. The legacy callback remains a visual/table compatibility
   hook; use `formatter` when a generated spoken value or CSV cell must use the same unit text.
   `axis` names the scale the number is plotted on — `'x'` wherever it carries numbers rather than
@@ -1108,12 +1108,14 @@ announced. In particular, unavailable data labels do not remove generated table 
   the observer, drawing starts when the peer and canvas are ready. An empty delivered callback
   retains the visible fallback. Peer loading and accessible DOM may settle while visibility is
   pending. Independently, `updated()` only reaches
-  Chart.js when at least one of `type`, `labels`, `datasets`, `description`, `grid`, `axes`, `size`, `indexAxis`,
-  `label`, `hiddenDatasets`, `legendPosition`, `min`, `max`, `plugins`, the internal resolved auto legend
+  Chart.js when at least one of `type`, `labels`, `datasets`, `preparedData`, `viewport`, `selectedPointId`,
+  `sampling`, `maxRecords`, `grid`, `axes`, `size`, `indexAxis`,
+  `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `legendPosition`, `min`, `max`, `plugins`,
+  `scaleType`, `annotations`, `syncGroup`, the internal resolved auto legend
   position, `valueFormatter`, `formatter`, `tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`,
   `height`, `xLabel`, `yLabel`, `y2Label`, `withoutZeroBaseline`,
   `stacked`, `stackedAxes`, any `without*` control, `dataLabels`, `stackTotals`, `config`, the parsed
-  slotted config, `zoomable`, `locale`, `strings`, or the internal loading state actually changed in
+  slotted config, `zoomable`, `zoomAxis`, `zoomLimits`, `locale`, `strings`, or the internal loading state actually changed in
   that update (so an
   unrelated property/state update draws nothing; an unnamed `requestUpdate()` also refreshes
   prepared input when set). Resize callbacks
@@ -1729,7 +1731,7 @@ target received the click.
 - `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
   `hiddenDatasets`. Programmatic assignments are silent.
 
-**Methods:** `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
+**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the full x range; `revealSourcePoint(ref)` locates and activates a prepared source observation; `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
 markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
@@ -1770,7 +1772,7 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,
@@ -1907,12 +1909,12 @@ boundaries to fit its width and respects a numeric `max-labels` ceiling.
 Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
 source order. Sort timestamped observations before preparing them for a chronological line.
 
-All prepared series share one fixed rendering budget, which also bounds the SVG marks and the
-accessible table: the longest series' displayed entries (gap separators included) plus two, times
-the series count, must stay within 1,000, and all entries together within `max-records`. The chart
-does not thin a prepared summary; one over budget shows the unavailable state. For N series, pass
-`maxPointsPerSeries: Math.floor(1000 / N) - 2` (fewer when a series has null gaps) to
-`prepareLyraSeriesData`, for example 81 points each for 12 series. The default of 500 points per
+All prepared series share one aggregate rendering budget, which also bounds the SVG marks and the
+accessible table: all displayed entries across every series (gap separators included) plus two must
+stay within `max-records` (up to 1,000 by default). The chart
+does not thin a prepared summary; one over budget shows the unavailable state. For N equal-length
+gap-free series, pass `maxPointsPerSeries: Math.floor((maxRecords - 2) / N)` (fewer when a series
+has null gaps) to `prepareLyraSeriesData`. The default of 500 points per
 series fits one series. For many dense series, aggregate before preparing or use `lr-chart`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
@@ -1997,8 +1999,8 @@ Everything else is inherited verbatim from `lr-chart`; each name below has the s
 and behavior there. **See `llms/components/lr-chart.md` for the details, code example, and gotchas
 of every entry in these lists.**
 
-**Properties:** `description`, `grid`, `axes`, `size`, `indexAxis` (`index-axis`), `label`, `hiddenDatasets`, `legendPosition`
-(`legend-position`), `hiddenDatums`, `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`),
+**Properties:** `description`, `grid`, `axes`, `size`, `indexAxis` (`index-axis`), `label`, `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `legendPosition`
+(`legend-position`), `hiddenDatums`, `datumKeys`, `hiddenDatumKeys`, `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`),
 `max`, `min`, `plugins`, `scaleType` (`scale-type`), `annotations`,
 `stacked`, `stackedAxes`, `withoutAnimation` (`without-animation`),
 `withoutLegend` (`without-legend`), `withoutTooltip` (`without-tooltip`), `xLabel` (`x-label`),
@@ -2012,14 +2014,14 @@ of every entry in these lists.**
 `1000`, range 2–1,000), `chartArea` (readonly), and `chart`.
 `type` differs only in its initial value.
 
-**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `renderChart()`, `resetZoom()`,
+**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `renderChart()`, `resetZoom()`,
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
 **Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
 index, label, value }`), `lr-legend-visibility-change-request` (cancelable), and
-`lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, and the
-complete `hiddenDatasets` snapshot).
+`lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, the
+complete `hiddenDatasets` snapshot, and optional `datasetKey`/`hiddenDatasetKeys`).
 Prepared activation additionally emits `lr-source-point-select` or `lr-source-category-select`
 with the core chart's immutable original-reference details. Spatial activation uses
 `lr-spatial-point-select`/`lr-spatial-bin-select` with the exact core source semantics;
@@ -2028,7 +2030,8 @@ plotted indices. The typed component entries re-export `LyraChartPreparedData`,
 `LyraChartSourcePointSelectDetail`, `LyraChartSourceCategorySelectDetail`, `LyraPreparedSeriesData`,
 `LyraPreparedCategoryData` and `LyraSeriesPointRef`.
 Radial category legends additionally emit `lr-datum-visibility-change-request` (cancelable) and
-`lr-datum-visibility-change`, carrying `index`, `visible` and the frozen `hiddenDatums` snapshot.
+`lr-datum-visibility-change`, carrying `index`, `visible`, the frozen `hiddenDatums` snapshot,
+and optional `datumKey`/`hiddenDatumKeys`.
 
 
 **Slots:** default JSON configuration script, `data-table`, `center`.
@@ -2041,8 +2044,8 @@ rendered in place of `canvas` when the optional `chart.js` peer dependency fails
 failure transition is announced through the shared document-level light-DOM assertive sink — see
 `llms/components/lr-chart.md`). `lr-scatter-chart` alone adds its color bar parts `color-legend`,
 `color-legend-label`, `color-legend-bar`, `color-legend-step`, `color-legend-ticks` and
-`color-legend-tick`, rendered only while `color-scale` is set and a point carries a finite
-`colorValue` (see "`lr-scatter-chart` color scale and point emphasis" below).
+`color-legend-tick`, rendered only while `color-scale` is set and a finite domain exists (from a point
+`colorValue` or explicit `color-min`/`color-max`; see "`lr-scatter-chart` color scale and point emphasis" below).
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,
 `--lr-chart-sync-crosshair-color`, `--lr-chart-sync-crosshair-width`,
@@ -2247,7 +2250,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   bin categories/counts instead. `type` always reads back `'bar'` regardless of any assignment. This
   specialist owns its controller because a non-bar type would contradict the derived distribution.
 - Other `LyraChart` properties are inherited. The Chart.js backend uses the full surface: `description`, `grid`, `axes`, `size`, `indexAxis`
-  (`index-axis`), `hiddenDatasets`, `hiddenDatums`, `legendPosition` (`legend-position`),
+  (`index-axis`), `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `hiddenDatums`, `legendPosition` (`legend-position`),
   `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`), `max`, `min`, `plugins`,
   `withoutAnimation` (`without-animation`), `withoutLegend` (`without-legend`), `withoutTooltip`
   (`without-tooltip`), `valueFormatter`, `formatter`, `tooltipTitleFormatter`,
@@ -2258,7 +2261,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
   `1000`, range 2–1,000), `chartArea` (readonly).
 
-**Methods:** `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
+**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
 maxSamples?)` appends finite raw samples and keeps a rolling window of the newest `maxSamples`
 (at most 10,000, also the default; an assigned `values` array longer than that keeps its newest
 10,000 samples, with a localized `limit` notice). The bounded immutable window reuses existing
@@ -3023,7 +3026,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly datumKey?: LyraChartLegendKey;
     readonly hiddenDatumKeys?: readonly LyraChartLegendKey[];
   }`
-  `LyraChartLegendMode = 'dataset' | 'datum'`
+  `LyraChartLegendMode = 'auto' | 'dataset' | 'datum'`
   `LyraChartLegendDisplay = 'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`
 
 - **`components-charts-chart-chart-loader-contracts`** — Supporting data types and helpers for this component family.

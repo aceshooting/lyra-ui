@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { GREYCAT_LANGUAGE } from './greycat-language.js';
 import { loadShikiHighlighter, loadShikiLanguage } from './code-loader.js';
 import type { ShikiHighlighter } from './code-loader.js';
 
@@ -148,6 +149,18 @@ describe('GREYCAT_LANGUAGE (gcl) TextMate grammar', () => {
       const tokens = tokenize(hl, '0x1A');
       const wholeMatch = tokens.find((t) => t.content === '0x1A' && t.scopes.includes('constant.numeric.gcl'));
       expect(wholeMatch, '0x1A must not be recognized as a single hex numeric literal').to.be.undefined;
+    });
+
+    it('matches adversarial digit runs in linear time without catastrophic backtracking', () => {
+      const grammar = GREYCAT_LANGUAGE as unknown as {
+        repository: { numbers: { patterns: { match: string }[] } };
+      };
+      const pattern = new RegExp(grammar.repository.numbers.patterns[0]!.match);
+      for (const input of ['1'.repeat(2000) + 'x', '1s'.repeat(1000) + 'x', '1_'.repeat(1000) + '1x']) {
+        const start = performance.now();
+        expect(pattern.exec(input)).to.equal(null);
+        expect(performance.now() - start, `linear scan for length ${input.length}`).to.be.below(50);
+      }
     });
   });
 

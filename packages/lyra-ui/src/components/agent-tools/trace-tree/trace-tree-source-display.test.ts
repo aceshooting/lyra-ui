@@ -123,3 +123,105 @@ it('renders provider rows and bars without inline style attribute writes (style-
   const bar = row(element).querySelector<HTMLElement>('[part="bar"]')!;
   expect([bar.style.getPropertyValue('--_lr-trace-tree-bar-start'), bar.style.getPropertyValue('inline-size')]).to.deep.equal(['0%', '25%']);
 });
+
+it('applies active-row contrast, max-indent clamping, and compact size padding to provider rows', async () => {
+  const rows: LyraHierarchyRow<LyraSpan>[] = [{
+    key: 'deep',
+    value: {
+      ...span,
+      id: 'deep',
+      status: 'unknown',
+      tokensIn: 12,
+      tokensOut: 34,
+      costText: '$0.01',
+    },
+    parentKey: null,
+    level: 32,
+    position: 1,
+    setSize: 1,
+    childCount: 0,
+    expanded: false,
+    selected: false,
+  }];
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project() {
+      return {
+        state: 'deep-1',
+        total: rows.length,
+        summary: { startMs: 100, endMs: 200 },
+        rows: {
+          count: rows.length,
+          keyAt: (index) => rows[index]!.key,
+          itemAt: (index) => rows[index]!,
+          indexOfKey: (key: string | number) => rows.findIndex((entry) => entry.key === key),
+        },
+      };
+    },
+  };
+  const element = await fixture<LyraTraceTree>(html`
+    <lr-trace-tree
+      with-tokens
+      with-cost
+      active-span-id="deep"
+      style="--lr-trace-tree-row-active-color: rgb(12, 34, 56); --lr-trace-tree-max-indent: 80px"
+      .treeSource=${source}
+    ></lr-trace-tree>
+  `);
+  await ready(element, 'deep');
+  await waitUntil(() => row(element, 'deep').hasAttribute('data-active'));
+  const activeRow = row(element, 'deep');
+  expect(getComputedStyle(activeRow).paddingInlineStart).to.equal('80px');
+  for (const part of ['detail', 'duration', 'tokens-in', 'tokens-out', 'cost', 'status-text']) {
+    expect(getComputedStyle(activeRow.querySelector<HTMLElement>(`[part="${part}"]`)!).color, part).to.equal('rgb(12, 34, 56)');
+  }
+  const sourceSpan = activeRow.querySelector<HTMLElement>('.source-span')!;
+  const mediumPadding = Number.parseFloat(getComputedStyle(sourceSpan).paddingTop);
+  element.size = 's';
+  await element.updateComplete;
+  const compactPadding = Number.parseFloat(getComputedStyle(sourceSpan).paddingTop);
+  expect(compactPadding).to.be.lessThan(mediumPadding);
+});
+
+it('passes the refreshed locale to treeSource on a keyless requestUpdate()', async () => {
+  const locales: string[] = [];
+  const rows: LyraHierarchyRow<LyraSpan>[] = [{
+    key: span.id,
+    value: span,
+    parentKey: null,
+    level: 1,
+    position: 1,
+    setSize: 1,
+    childCount: 0,
+    expanded: false,
+    selected: false,
+  }];
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project(request) {
+      locales.push(request.locale);
+      return {
+        state: `locale-${locales.length}`,
+        total: rows.length,
+        summary: { startMs: 100, endMs: 200 },
+        rows: {
+          count: rows.length,
+          keyAt: (index) => rows[index]!.key,
+          itemAt: (index) => rows[index]!,
+          indexOfKey: (key: string | number) => rows.findIndex((entry) => entry.key === key),
+        },
+      };
+    },
+  };
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div lang="en"><lr-trace-tree .treeSource=${source}></lr-trace-tree></div>
+  `);
+  const element = wrapper.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  await ready(element);
+  expect(locales.at(-1)).to.equal('en');
+
+  wrapper.lang = 'en-GB';
+  element.requestUpdate();
+  await waitUntil(() => locales.at(-1) === 'en-GB');
+  expect(locales.at(-1)).to.equal('en-GB');
+});

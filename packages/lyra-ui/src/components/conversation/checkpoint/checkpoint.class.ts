@@ -225,8 +225,9 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
         changed.has('restoring')) &&
       (this.withoutRestore || this.withoutRestoreConfirmation || this.restoring)
     ) {
-      this.confirming = false;
-      this.focusGeneration++;
+      this.revertToRestore(
+        !this.withoutRestore && Boolean(shadowFocusTarget(this)?.closest('[part="confirm-group"]'))
+      );
     }
   }
 

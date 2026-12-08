@@ -83,11 +83,18 @@ const BASE_GENERATION_METRICS_STATUS = literalSetConverter<GenerationMetricsStat
 );
 const normalizeGenerationMetricsStatus = (value: unknown): GenerationMetricsStatus =>
   normalizeAgentTerminalStatus(value) === 'success' ? 'complete' : BASE_GENERATION_METRICS_STATUS.normalize(value);
-const GENERATION_METRICS_STATUS = {
+const GENERATION_METRICS_STATUS = Object.freeze({
   fromAttribute: normalizeGenerationMetricsStatus,
   toAttribute: normalizeGenerationMetricsStatus,
   normalize: normalizeGenerationMetricsStatus,
-};
+  normalizeReflected(host: Element, attribute: string, value: unknown): GenerationMetricsStatus {
+    const normalized = normalizeGenerationMetricsStatus(value);
+    if (host.hasAttribute(attribute) && host.getAttribute(attribute) !== normalized) {
+      host.setAttribute(attribute, normalized);
+    }
+    return normalized;
+  },
+});
 /**
  * `<lr-generation-metrics>` — a compact, ticking status readout shown
  * alongside an in-progress AI response: elapsed time, token count, and
@@ -190,7 +197,7 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     return this._status;
   }
   set status(next: GenerationMetricsStatusInput) {
-    const normalized = GENERATION_METRICS_STATUS.normalize(next);
+    const normalized = GENERATION_METRICS_STATUS.normalizeReflected(this, 'status', next);
     const old = this._status;
     if (old === normalized) return;
     this._status = normalized;

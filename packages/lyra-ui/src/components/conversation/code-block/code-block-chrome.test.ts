@@ -203,4 +203,48 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
       }
     });
   }
+
+  it(`${name} honors --lr-code-block-line-number-color on line buttons in light mode and --lr-code-block-gutter-hover-color in dark mode`, async () => {
+    const el = await fixture<LyraCodeBlock>(`<${name} line-numbers activatable-lines code="one\ntwo"></${name}>`);
+    el.style.setProperty('--lr-code-block-line-number-color', 'rgb(12, 34, 56)');
+    el.style.setProperty('--lr-code-block-gutter-hover-color', 'rgb(200, 10, 20)');
+    const gutter = el.shadowRoot!.querySelector<HTMLButtonElement>('button.line-gutter')!;
+    expect(getComputedStyle(gutter).color).to.equal('rgb(12, 34, 56)');
+
+    el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.setAttribute('data-dark-theme', 'true');
+    expect(getComputedStyle(gutter).color).to.equal('rgb(12, 34, 56)');
+    try {
+      await hoverUntilMatched(gutter, 'dark mode gutter hover');
+      await waitUntil(() => getComputedStyle(gutter).color === 'rgb(200, 10, 20)', 'dark mode gutter hover color applies');
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  for (const [selector, token] of [['[part="toggle"]', 'toggle'], ['button.line-gutter', 'gutter']] as const) {
+    it(`${name} mixes ${token} active background from its custom hover background token`, async () => {
+      // The pressed fill is read as soon as :active matches, so drop the background transition;
+      // otherwise an engine reports a value still interpolating from the hover fill.
+      const custom = await fixture<LyraCodeBlock>(`<${name} style="--lr-transition-interactive: none" collapsible line-numbers activatable-lines code="one"></${name}>`);
+      const baseline = await fixture<LyraCodeBlock>(`<${name} style="--lr-transition-interactive: none" collapsible line-numbers activatable-lines code="one"></${name}>`);
+      custom.style.setProperty(`--lr-code-block-${token}-hover-bg`, 'rgb(20, 140, 220)');
+      const press = async (el: LyraCodeBlock): Promise<string> => {
+        const control = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+        await hoverUntilMatched(control, `hovering ${token}`);
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => control.matches(':active'), `pressing ${token}`);
+        const bg = getComputedStyle(control).backgroundColor;
+        await sendMouse({ type: 'up' });
+        return bg;
+      };
+      try {
+        const customBg = await press(custom);
+        const baselineBg = await press(baseline);
+        expect(customBg).to.not.equal(baselineBg);
+        expect(customBg).to.not.equal('rgb(20, 140, 220)');
+      } finally {
+        await resetMouse();
+      }
+    });
+  }
 }

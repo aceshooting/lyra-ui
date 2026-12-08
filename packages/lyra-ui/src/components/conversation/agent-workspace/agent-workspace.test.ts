@@ -1360,3 +1360,69 @@ describe("lr-agent-workspace header region", () => {
     expect(getComputedStyle(actions.shadowRoot!.querySelector('[part="header"]')!).display).to.equal("flex");
   });
 });
+
+describe("lr-agent-workspace region aria-labelledby and updateComplete lifecycle", () => {
+  it("releases aria-labelledby on disconnect and re-acquires it across reconnect and document adoption", async () => {
+    const host = await fixture<HTMLElement>(html`
+      <div>
+        <h2 id="ws-title-a">Workspace Alpha</h2>
+        <lr-agent-workspace aria-labelledby="ws-title-a"></lr-agent-workspace>
+      </div>
+    `);
+    const el = host.querySelector<LyraAgentWorkspace>("lr-agent-workspace")!;
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')! as HTMLElement & {
+      ariaLabelledByElements?: readonly Element[] | null;
+    };
+    const titleA = host.querySelector("#ws-title-a")!;
+    const priv = el as unknown as { regionLabel?: { target: HTMLElement | null } };
+    expect(priv.regionLabel !== undefined).to.equal(true);
+    if ("ariaLabelledByElements" in base) {
+      expect((base.ariaLabelledByElements ?? []).includes(titleA)).to.equal(true);
+    }
+
+    el.remove();
+    expect(priv.regionLabel === undefined).to.equal(true);
+    if ("ariaLabelledByElements" in base) {
+      expect((base.ariaLabelledByElements ?? []).length).to.equal(0);
+    }
+
+    const shadowHost = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = shadowHost.attachShadow({ mode: "open" });
+    const titleB = document.createElement("h2");
+    titleB.id = "ws-title-a";
+    titleB.textContent = "Workspace Beta";
+    shadow.append(titleB, el);
+    await el.updateComplete;
+    expect(priv.regionLabel !== undefined).to.equal(true);
+    if ("ariaLabelledByElements" in base) {
+      expect((base.ariaLabelledByElements ?? []).includes(titleB)).to.equal(true);
+    }
+
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    try {
+      const iframeDoc = iframe.contentDocument!;
+      const titleC = iframeDoc.createElement("h2");
+      titleC.id = "ws-title-a";
+      titleC.textContent = "Workspace Gamma";
+      iframeDoc.body.append(titleC);
+      iframeDoc.body.append(el);
+      await el.updateComplete;
+      expect(priv.regionLabel !== undefined).to.equal(true);
+      if ("ariaLabelledByElements" in base) {
+        expect((base.ariaLabelledByElements ?? []).includes(titleC)).to.equal(true);
+      }
+    } finally {
+      iframe.remove();
+    }
+  });
+
+  it("preserves updateComplete Promise identity while idle", async () => {
+    const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace></lr-agent-workspace>`);
+    await el.updateComplete;
+    const first = el.updateComplete;
+    const second = el.updateComplete;
+    expect(first === second).to.equal(true);
+  });
+});

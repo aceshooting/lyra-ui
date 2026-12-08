@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
 
@@ -22,4 +23,24 @@ it('registers the builtin chart on demand and keeps it available on a renderer r
   el.renderer = 'builtin';
   await el.updateComplete;
   await waitUntil(() => !!plot());
+});
+
+it('announces builtinUnavailable assertively and recovers once lr-lite-chart is defined or renderer switches back', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    renderer="builtin" bins="2" .values=${[1, 2, 3]}
+    .strings=${{ chartRenderUnavailable: 'Builtin histogram unavailable.' }}
+  ></lr-histogram>`);
+  await el.updateComplete;
+  const before = sinkTexts('assertive').filter(text => text === 'Builtin histogram unavailable.').length;
+  const internal = el as unknown as { builtinUnavailable: boolean };
+  internal.builtinUnavailable = true;
+  await el.updateComplete;
+  expect(sinkTexts('assertive').filter(text => text === 'Builtin histogram unavailable.').length).to.equal(before + 1);
+  // Because lr-lite-chart is already :defined, updated() clears the stale unavailable flag.
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') === null);
+
+  internal.builtinUnavailable = true;
+  el.renderer = 'chartjs';
+  await el.updateComplete;
+  expect(internal.builtinUnavailable).to.equal(false);
 });

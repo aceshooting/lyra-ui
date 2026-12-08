@@ -194,7 +194,6 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     pick: (index) => this.activate(index),
     camera: (camera) => {
       this._camera = camera;
-      this.requestUpdate('camera');
       this.emit('lr-camera-change', Object.freeze({ camera }));
     },
   });
@@ -378,7 +377,10 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     // A same-task DOM move keeps the running renderer and its camera.
-    if (this.detached.cancel()) return;
+    if (this.detached.cancel()) {
+      if (this.focusWithin && !this.matches(':focus-within')) this.focusWithin = false;
+      return;
+    }
     // A reconnected chart restarts its renderer from the same inputs.
     this.requestUpdate();
   }

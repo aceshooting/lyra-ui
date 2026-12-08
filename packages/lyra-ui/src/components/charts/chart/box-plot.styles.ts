@@ -36,7 +36,7 @@ export const styles = css`
       --lr-box-plot-data-table-toggle-active-bg,
       var(
         --lr-chart-data-table-toggle-active-bg,
-        ${activeFill('var(--lr-color-brand-quiet)')}
+        ${activeFill('var(--lr-box-plot-data-table-toggle-hover-bg, var(--lr-chart-data-table-toggle-hover-bg, var(--lr-color-brand-quiet)))')}
       )
     );
   }

@@ -2307,3 +2307,9 @@ it("forwards frame, actions-layout and the toolbar slot to the composed composer
     return slot.assignedElements({ flatten: true }).some((node) => node.id === "tb");
   }, "the toolbar content reaches the composer toolbar slot");
 });
+
+it('preserves idle updateComplete Promise identity across repeated reads', async () => {
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
+  await el.updateComplete;
+  expect(el.updateComplete === el.updateComplete).to.equal(true);
+});

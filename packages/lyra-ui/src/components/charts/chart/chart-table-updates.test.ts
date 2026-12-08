@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { registerLyraLocale } from '../../../internal/localization-runtime.js';
 import { LyraChart, type LyraChartFormatter } from '../../lr-chart.js';
 
 async function tableChart(formatter?: LyraChartFormatter): Promise<LyraChart> {
@@ -178,5 +179,30 @@ describe('chart accessible table updates', () => {
     chart.stackedAxes = { y: false };
     await chart.updateComplete;
     expect(chart.shadowRoot!.querySelectorAll('tbody tr:first-child td')).to.have.length(2);
+  });
+
+  it('invalidates cached table rows, description and legend memos on context updates', async () => {
+    const chart = await fixture<LyraChart>(html`<lr-chart
+      without-animation with-data-table lang="en-x-chart-ctx"
+      legend-display="value"
+      .labels=${['First']}
+      .datasets=${[{ label: 'Series', data: [1234.5] }]}
+    ></lr-chart>`);
+    await waitUntil(() => chart.chart !== undefined);
+    await chart.updateComplete;
+    expect(chart.shadowRoot!.querySelector('tbody th .bidi') === null).to.equal(true);
+
+    chart.setAttribute('dir', 'rtl');
+    await chart.updateComplete;
+    // A plain number never needs isolating, but the left-to-right row label does under RTL.
+    expect(chart.shadowRoot!.querySelectorAll('tbody th .bidi').length).to.be.greaterThan(0);
+
+    registerLyraLocale('en-x-chart-ctx', {
+      chartSummaryWithData: 'Custom summary for {type}',
+      chartValueLabel: '{label} => {value}',
+    });
+    await chart.updateComplete;
+    expect(chart.shadowRoot!.querySelector('[part="description"]')?.textContent).to.include('Custom summary for');
+    expect(chart.shadowRoot!.querySelector('[part~="legend-item"]')?.textContent).to.include('=>');
   });
 });

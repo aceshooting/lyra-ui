@@ -4,6 +4,7 @@ import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
+import { loadShikiHighlighter } from './code-loader.js';
 
 type AnyCodeBlock = LyraCodeBlock | LyraCodeBlockCore;
 
@@ -21,6 +22,14 @@ function mountWithLog(tagName: string, setup: (el: AnyCodeBlock) => void): { el:
   document.body.append(el);
   return { el, log };
 }
+
+// The default highlighter is a large optional-peer module graph whose first load alone can outlast
+// a test's budget on a saturated runner. Load it once up front so each test times only the
+// element's own behavior; every element still requests it, and its languages, itself.
+before(async function () {
+  this.timeout(120_000);
+  await loadShikiHighlighter();
+});
 
 afterEach(() => {
   for (const el of document.body.querySelectorAll('lr-code-block, lr-code-block-core')) el.remove();

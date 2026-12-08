@@ -4,6 +4,7 @@ import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
+import { loadShikiHighlighter } from './code-loader.js';
 // Registers the real 'ar' catalog so the "inherited locale changes" test below -- which exercises
 // digit-formatting reactivity, not string-catalog completeness -- resolves codeBlockLineLabel and
 // the other keys it incidentally touches instead of tripping the partial-catalog fallback warning.
@@ -11,6 +12,15 @@ import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
 import '../../../translations/ar.js';
 
 type CodeBlock = LyraCodeBlock | LyraCodeBlockCore;
+
+// The default highlighter is a large optional-peer module graph whose first load alone can outlast
+// a test's budget on a saturated runner. Load it once up front so each test times only the
+// element's own behavior; every element still requests it, and its languages, itself.
+before(async function () {
+  this.timeout(120_000);
+  await loadShikiHighlighter();
+});
+
 const source = '{\n  "answer": 42\n}';
 const languages = { json: jsonGrammar };
 

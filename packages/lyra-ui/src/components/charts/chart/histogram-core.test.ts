@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -237,9 +238,55 @@ describe('lr-histogram-core', () => {
 
 it('places the legend on top for an unknown position and below the plot for a coordinate object', async () => {
   const core = await fixture<LyraHistogramCore>(html`<lr-histogram-core .values=${[1, 2, 3]}></lr-histogram-core>`);
-  for (const [position, expected] of [['sideways', 'top'], [['left'], 'top'], [null, 'top'], [{ x: 10, y: 20 }, 'bottom'], ['left', 'start']] as const) {
+  for (const [position, expected] of [['sideways', 'top'], [['left'], 'top'], [null, 'top'], [{ x: Number.NaN }, 'top'], [new Date(), 'top'], [{ x: 10, y: 20 }, 'bottom'], ['left', 'start']] as const) {
     core.legendPosition = position as unknown as LyraHistogramCore['legendPosition'];
     await core.updateComplete;
     await waitUntil(() => lite(core)?.legendPosition === expected, `legend ${JSON.stringify(position)} -> ${expected}`);
+  }
+});
+
+it('keeps plot flow height, syncs host height, keeps default bins on blank attribute, cancels appends on adoption and announces unavailable inputs', async () => {
+  const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core
+    height="120px" bins="" with-data-table
+    .distribution=${distribution()}
+    .strings=${{ chartPreparedUnavailable: 'Core histogram unavailable.' }}
+  ></lr-histogram-core>`);
+  await el.updateComplete;
+  await lite(el)?.updateComplete;
+  expect(el.bins).to.equal(10);
+  expect(parseFloat(getComputedStyle(el).minBlockSize)).to.be.closeTo(120, 1);
+
+  const plot = lite(el)!;
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  const plotRect = plot.getBoundingClientRect();
+  const limitRect = limit.getBoundingClientRect();
+  expect(limitRect.top).to.be.at.least(plotRect.bottom - 1);
+
+  el.setAttribute('bins', '4');
+  await el.updateComplete;
+  expect(el.bins).to.equal(4);
+  el.removeAttribute('bins');
+  await el.updateComplete;
+  expect(el.bins).to.equal(10);
+
+  const before = sinkTexts('assertive').filter(text => text === 'Core histogram unavailable.').length;
+  el.distribution = distribution({ binCounts: [99, 3, 2] });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Core histogram unavailable.');
+  expect(sinkTexts('assertive').filter(text => text === 'Core histogram unavailable.').length).to.equal(before + 1);
+
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    const streaming = document.createElement('lr-histogram-core') as LyraHistogramCore;
+    document.body.append(streaming);
+    streaming.appendSamples([...Array.from({ length: 12_000 }, () => null), 42]);
+    doc.body.append(streaming);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    expect(streaming.values).to.deep.equal([]);
+    streaming.remove();
+  } finally {
+    frame.remove();
   }
 });

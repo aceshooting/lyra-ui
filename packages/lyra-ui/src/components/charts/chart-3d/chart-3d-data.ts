@@ -108,13 +108,13 @@ function strings(value: unknown, limit: number, column: string): unknown {
   if (!Array.isArray(value)) return value;
   const length = own(value, 'length');
   if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) {
-    throw new TypeError('Invalid string column length');
+    throw new Chart3dColumnError({ code: 'wrong-type', column });
   }
   if (length > limit) throw new Chart3dColumnError({ code: 'too-many', column, limit });
   const result: string[] = [];
   for (let index = 0; index < length; index++) {
     const entry = own(value, String(index));
-    if (typeof entry !== 'string') throw new TypeError('String columns require own string values');
+    if (typeof entry !== 'string') throw new Chart3dColumnError({ code: 'wrong-type', column, index });
     result.push(entry);
   }
   return Object.freeze(result);
@@ -212,16 +212,32 @@ export class Chart3dRows {
     const total = columns.ids.length;
     const visible = new Uint32Array(total);
     const { category, x, y, z } = columns;
+    let lowX = Infinity;
+    let lowY = Infinity;
+    let lowZ = Infinity;
+    let highX = -Infinity;
+    let highY = -Infinity;
+    let highZ = -Infinity;
     let count = 0;
     for (let row = 0; row < total; row++) {
       if (category && hidden.has(category[row]!)) continue;
       visible[count++] = row;
-      const values = [x[row]!, y[row]!, z[row]!];
-      for (let axis = 0; axis < 3; axis++) {
-        if (values[axis]! < this.lows[axis]!) this.lows[axis] = values[axis]!;
-        if (values[axis]! > this.highs[axis]!) this.highs[axis] = values[axis]!;
-      }
+      const xv = x[row]!;
+      const yv = y[row]!;
+      const zv = z[row]!;
+      if (xv < lowX) lowX = xv;
+      if (xv > highX) highX = xv;
+      if (yv < lowY) lowY = yv;
+      if (yv > highY) highY = yv;
+      if (zv < lowZ) lowZ = zv;
+      if (zv > highZ) highZ = zv;
     }
+    this.lows[0] = lowX;
+    this.lows[1] = lowY;
+    this.lows[2] = lowZ;
+    this.highs[0] = highX;
+    this.highs[1] = highY;
+    this.highs[2] = highZ;
     this.visible = visible.subarray(0, count);
     this.count = count;
   }
@@ -301,14 +317,19 @@ export class Chart3dRows {
     const sizes = type === 'bubble' && columns.size ? new Float32Array(this.count) : undefined;
     const categories = columns.category ? new Uint16Array(this.count) : undefined;
     const segments = type === 'line' ? new Uint32Array(Math.max(0, this.count - 1) * 2) : undefined;
+    const cx = this.center(0) / scale;
+    const cy = this.center(1) / scale;
+    const cz = this.center(2) / scale;
+    const { x, y, z, size, category } = columns;
     let segmentLength = 0;
     for (let row = 0; row < this.count; row++) {
       const source = this.visible[row]!;
-      positions[row * 3] = this.normalized(columns.x[source]!, 0, scale);
-      positions[row * 3 + 1] = this.normalized(columns.y[source]!, 1, scale);
-      positions[row * 3 + 2] = this.normalized(columns.z[source]!, 2, scale);
-      if (sizes) sizes[row] = columns.size![source]!;
-      if (categories) categories[row] = columns.category![source]!;
+      const offset = row * 3;
+      positions[offset] = x[source]! / scale - cx;
+      positions[offset + 1] = -(y[source]! / scale - cy);
+      positions[offset + 2] = z[source]! / scale - cz;
+      if (sizes) sizes[row] = size![source]!;
+      if (categories) categories[row] = category![source]!;
       if (segments && row > 0 && this.visible[row - 1]! + 1 === source) {
         segments[segmentLength++] = row - 1;
         segments[segmentLength++] = row;

@@ -52,7 +52,8 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { getDateTimeFormat, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { decimalPlaces, finiteAdd, finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -105,8 +106,8 @@ import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData,
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const markKeys = ['xRange', 'defaultWindow', 'timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
-const syncKeys = ['xRange', 'defaultWindow', 'withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
-const nonGeometryKeys = new Set<PropertyKey>(['pendingZoom', 'selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
+const syncKeys = ['xRange', 'defaultWindow', 'withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'preparedData', 'preparedView', 'loading'];
+const nonGeometryKeys = new Set<PropertyKey>(['pendingZoom', 'selectedIndices', 'dataTableExpandedOverride', 'withDataTable', 'dataTableToggle', 'description', 'label']);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecords', 'stacked']);
 const liteTableKeys = new Set<PropertyKey>(['xRange', 'defaultWindow', 'missingCategories', 'categoryBands', 'hiddenDatasets',
       'preparedData', 'preparedView', 'labels', 'datasets', 'type', 'stacked', 'tableTotals', 'formatter', 'tableCellFormatter',
@@ -205,6 +206,7 @@ const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined
   fromAttribute: (value) => {
     if (value === null) return undefined;
     const trimmed = value.trim();
+    if (trimmed === '') return undefined;
     return trimmed.toLowerCase() === 'auto' ? 'auto' : Number(trimmed);
   },
 };
@@ -926,12 +928,26 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       x: formatChartValue(point.x, this.effectiveLocale), y: point.y === null ? '' : formatChartValue(point.y, this.effectiveLocale),
     })}` : this.displayLabels[index] ?? '';
   }
+  private preparedXDomainCache?: { model: PreparedChartModel; lo: number; hi: number };
+  private preparedXDomain(model: PreparedChartModel): { lo: number; hi: number } {
+    if (this.preparedXDomainCache?.model === model) return this.preparedXDomainCache;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const series of model.series) {
+      if (series.xDomain) {
+        lo = Math.min(lo, series.xDomain.min);
+        hi = Math.max(hi, series.xDomain.max);
+      }
+    }
+    const entry = { model, lo, hi };
+    this.preparedXDomainCache = entry;
+    return entry;
+  }
   private preparedX(datasetIndex: number, index: number, plotX: number, plotW: number): number {
     const model = this.preparedModel;
     const point = model?.series[datasetIndex]?.samples[index];
     if (!model || !point) return plotX;
-    let lo = Infinity, hi = -Infinity;
-    for (const series of model.series) if (series.xDomain) { lo = Math.min(lo, series.xDomain.min); hi = Math.max(hi, series.xDomain.max); }
+    const { lo, hi } = this.preparedXDomain(model);
     const fraction = lo === hi ? 0.5 : domainFraction(point.x, lo, hi);
     return plotX + (this.effectiveDirection === 'rtl' ? 1 - fraction : fraction) * plotW;
   }
@@ -965,11 +981,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (output.textContent !== text) output.textContent = text;
   }
 
+  private pointerSvgPosition(event: PointerEvent | MouseEvent): DOMPoint | undefined {
+    const matrix = this.svgEl?.getScreenCTM();
+    if (!matrix) return undefined;
+    let inverse: DOMMatrix;
+    try {
+      inverse = matrix.inverse();
+    } catch {
+      return undefined;
+    }
+    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
+    return Number.isFinite(position.x) && Number.isFinite(position.y) ? position : undefined;
+  }
+
   private comparisonPointer(event: PointerEvent): void {
     const bounds = this.comparisonBounds;
-    const matrix = this.svgEl?.getScreenCTM();
-    if (!bounds || !matrix || !bounds.width) return;
-    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    if (!bounds || !bounds.width) return;
+    const position = this.pointerSvgPosition(event);
+    if (!position) return;
     const fraction = (position.x - bounds.left) / bounds.width;
     if (fraction < 0 || fraction > 1 || position.y < this.syncPlot.y || position.y > this.syncPlot.y + this.syncPlot.height) {
       this.showTimeReading();
@@ -1236,7 +1265,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  changed their bound. */
   private readmitInputs(): void {
     if (this.inputAdmissionMode().key === this.inputAdmission) return;
+    const beforeDatasets = this._datasets;
     for (const name of ['labels', 'datasets'] as const) {
+      if (name === 'datasets' && this._datasets !== beforeDatasets) continue;
       const truncated = name === 'labels' ? this.labelsTruncated : this.datasetsTruncated;
       if (!truncated && !this.inputTrims(name) && this.inputOffsets[name] === 0) continue;
       const source = this.inputSources.get(name)?.deref();
@@ -1590,7 +1621,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private zoomHitRows: readonly (readonly [index: number, x: number])[] = [];
   private zoomPlot = { x: 0, y: 0, width: 0, height: 0 };
   private suppressZoomClick = false;
+  private cancelSuppressZoomClick?: () => void;
   private refocusAfterZoomReset = false;
+
+  private clearSuppressZoomClick(): void {
+    this.cancelSuppressZoomClick?.();
+    this.cancelSuppressZoomClick = undefined;
+    this.suppressZoomClick = false;
+  }
   /** The category a keyboard pan revealed, focused once the panned window renders. */
   private zoomFocusTarget?: { datasetIndex: number; index: number };
   /** The record count the window last saw, so appended categories can slide a following window. */
@@ -1682,26 +1720,32 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.requestZoom({ startIndex: start, endIndex: end }, { announce });
   }
 
-  private applyPendingZoom(): void {
+  private applyPendingZoom(): boolean {
     const pending = this.pendingZoom;
     this.pendingZoom = null;
-    if (!pending || pending.anchor === pending.focus) return;
+    if (!pending || pending.anchor === pending.focus) return false;
     const start = Math.min(pending.anchor, pending.focus);
     const end = Math.max(pending.anchor, pending.focus);
     const count = this.recordCount();
-    if (start === 0 && end === count - 1 && !this.zoomWindow()) return;
-    this.requestZoom({ startIndex: start, endIndex: end });
+    if (start === 0 && end === count - 1 && !this.zoomWindow()) return false;
+    return this.requestZoom({ startIndex: start, endIndex: end });
   }
 
   /** Returns to the resting x window: `defaultWindow`, else the full range. Emits `lr-zoom` (with
    *  the resting window's range, or `{ zoomed: false }`) when the shown window differs from it. */
   resetZoom(): void {
+    this.performZoomReset();
+  }
+
+  private performZoomReset(): boolean {
     this.pendingZoom = null;
-    if (!this.zoomResettable) return;
+    if (!this.zoomResettable) return false;
     // The reset control unmounts once the window clears; keep focus inside the chart instead of body.
-    this.refocusAfterZoomReset = (this.renderRoot as ShadowRoot | undefined)?.activeElement?.getAttribute('part') === 'reset-zoom-button';
+    const fromResetButton = (this.renderRoot as ShadowRoot | undefined)?.activeElement?.getAttribute('part') === 'reset-zoom-button';
     const resting = this.defaultZoomWindow();
-    this.requestZoom(resting ? { startIndex: resting.start, endIndex: resting.end } : null, { reset: true });
+    const accepted = this.requestZoom(resting ? { startIndex: resting.start, endIndex: resting.end } : null, { reset: true });
+    if (accepted && fromResetButton) this.refocusAfterZoomReset = true;
+    return accepted;
   }
 
   /** Widens (`-1`) or narrows (`1`) the window by a factor of two around `centre`. */
@@ -1709,7 +1753,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const count = this.recordCount();
     const current = this.zoomWindow() ?? { start: 0, end: count - 1 };
     const width = current.end - current.start + 1;
-    const next = direction < 0 ? Math.min(count, width * 2) : Math.max(2, Math.ceil(width / 2));
+    const next = direction < 0 ? Math.min(count, width * 2) : Math.min(width, Math.max(2, Math.ceil(width / 2)));
     if (next === width) return;
     const middle = centre ?? (current.start + current.end) / 2;
     const start = Math.min(count - next, Math.max(0, Math.round(middle - (next - 1) / 2)));
@@ -1740,9 +1784,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   /** The nearest rendered category to a pointer, or undefined outside the plot when `inside`. */
   private zoomIndexAt(event: PointerEvent | MouseEvent, inside: boolean): number | undefined {
-    const matrix = this.svgEl?.getScreenCTM();
-    if (!matrix || !this.zoomHitRows.length) return undefined;
-    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    if (!this.zoomHitRows.length) return undefined;
+    const position = this.pointerSvgPosition(event);
+    if (!position) return undefined;
     const plot = this.zoomPlot;
     if (inside && (position.x < plot.x || position.x > plot.x + plot.width ||
       position.y < plot.y || position.y > plot.y + plot.height)) return undefined;
@@ -1784,10 +1828,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     event.preventDefault();
     const pan = drag.pan;
     if (pan) {
+      const count = this.recordCount();
+      if (count < 2) return;
       // Dragging the content right reveals earlier categories, as a scrolled sheet would.
-      const width = pan.end - pan.start;
+      const width = Math.min(count - 1, Math.max(0, pan.end - pan.start));
       const shift = Math.round((drag.clientX - event.clientX) / pan.pitch);
-      const start = Math.min(this.recordCount() - 1 - width, Math.max(0, pan.start + shift));
+      const start = Math.max(0, Math.min(count - 1 - width, pan.start + shift));
       if (this.proposeZoomWindow(start, start + width, false)) pan.moved = true;
       return;
     }
@@ -1801,8 +1847,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.zoomDrag = undefined;
     if (!drag.active) return;
     // The release over a mark would otherwise activate it as a click.
-    this.suppressZoomClick = true;
-    this.ownerDocument.defaultView?.setTimeout(() => { this.suppressZoomClick = false; }, 0);
+    this.clearSuppressZoomClick();
+    const view = this.ownerDocument?.defaultView;
+    if (view) {
+      this.suppressZoomClick = true;
+      const handle = view.setTimeout(() => {
+        this.cancelSuppressZoomClick = undefined;
+        this.suppressZoomClick = false;
+      }, 0);
+      this.cancelSuppressZoomClick = () => view.clearTimeout(handle);
+    }
     if (drag.pan) {
       const shown = this.zoomWindow();
       if (drag.pan.moved && shown) this.announcements.announcePolite(this.zoomRangeText(shown.start, shown.end));
@@ -1819,7 +1873,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   private onZoomClickCapture(event: MouseEvent): void {
     if (!this.suppressZoomClick) return;
-    this.suppressZoomClick = false;
+    this.clearSuppressZoomClick();
     event.stopPropagation();
     event.preventDefault();
   }
@@ -1831,19 +1885,19 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private onZoomKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || !(this.zoomable || this.withOverview)) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || !(this.zoomable || this.withOverview)) return;
     if (event.key === 'Escape') {
       if (this.pendingZoom) {
         event.preventDefault();
         this.pendingZoom = null;
-      } else if (this.zoomResettable) {
+      } else if (this.zoomResettable && !isEditableKeyEventTarget(event)) {
         event.preventDefault();
-        this.refocusMarkAfterUpdate = shadowFocusTarget(this)?.hasAttribute('data-mark-index') ?? false;
-        this.resetZoom();
+        const hadFocusedMark = shadowFocusTarget(this)?.hasAttribute('data-mark-index') ?? false;
+        if (this.performZoomReset() && hadFocusedMark) this.refocusMarkAfterUpdate = true;
       }
       return;
     }
-    if (event.altKey || event.ctrlKey || event.metaKey || !this.zoomSupported) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || !this.zoomSupported || isEditableKeyEventTarget(event)) return;
     if (event.key !== '-' && event.key !== '+' && event.key !== '=') return;
     event.preventDefault();
     const focused = Number(shadowFocusTarget(this)?.getAttribute('data-index') ?? Number.NaN);
@@ -1856,8 +1910,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!event.shiftKey) {
       if (event.key === 'Enter' && this.pendingZoom) {
         event.preventDefault();
-        this.refocusMarkAfterUpdate = true;
-        this.applyPendingZoom();
+        if (this.applyPendingZoom()) this.refocusMarkAfterUpdate = true;
         return true;
       }
       if (this.pendingZoom && event.key !== 'Escape') this.pendingZoom = null;
@@ -1905,6 +1958,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private overviewKeyDown(event: KeyboardEvent, control: OverviewControl): void {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const count = this.recordCount();
+    if (count < 2) return;
     const shown = this.zoomWindow() ?? { start: 0, end: count - 1 };
     const width = shown.end - shown.start;
     const page = Math.max(1, Math.round(count / 10));
@@ -1913,14 +1967,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const step = steps[event.key];
     let { start, end } = shown;
     if (control === 'start') {
-      start = event.key === 'Home' ? 0 : event.key === 'End' ? end - 1 : step === undefined ? Number.NaN : start + step;
-      start = Math.min(end - 1, Math.max(0, start));
+      const maxStart = Math.max(shown.start, end - 1);
+      start = event.key === 'Home' ? 0 : event.key === 'End' ? maxStart : step === undefined ? Number.NaN : start + step;
+      start = Math.max(0, Math.min(maxStart, start));
     } else if (control === 'end') {
-      end = event.key === 'Home' ? start + 1 : event.key === 'End' ? count - 1 : step === undefined ? Number.NaN : end + step;
-      end = Math.min(count - 1, Math.max(start + 1, end));
+      const minEnd = Math.min(shown.end, start + 1);
+      end = event.key === 'Home' ? minEnd : event.key === 'End' ? count - 1 : step === undefined ? Number.NaN : end + step;
+      end = Math.min(count - 1, Math.max(minEnd, end));
     } else {
-      start = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 - width : step === undefined ? Number.NaN : start + step;
-      start = Math.min(count - 1 - width, Math.max(0, start));
+      const maxStart = Math.max(0, count - 1 - width);
+      start = event.key === 'Home' ? 0 : event.key === 'End' ? maxStart : step === undefined ? Number.NaN : start + step;
+      start = Math.max(0, Math.min(maxStart, start));
       end = start + width;
     }
     if (!Number.isFinite(start) || !Number.isFinite(end)) return;
@@ -1957,15 +2014,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!drag || event.pointerId !== drag.pointerId) return;
     event.preventDefault();
     const count = this.recordCount();
+    if (count < 2 || !drag.rect.width) return;
     // Relative to the press, so a handle pushed out beside a narrow window does not jump to the pointer.
     const shift = Math.round((event.clientX - drag.clientX) / drag.rect.width * count);
+    const dragEnd = Math.max(0, Math.min(count - 1, drag.end));
+    const dragStart = Math.max(0, Math.min(dragEnd, drag.start));
     if (drag.control === 'start') {
-      this.proposeZoomWindow(Math.min(drag.end - 1, Math.max(0, drag.start + shift)), drag.end, false);
+      const maxStart = Math.max(dragStart, dragEnd - 1);
+      this.proposeZoomWindow(Math.max(0, Math.min(maxStart, dragStart + shift)), dragEnd, false);
     } else if (drag.control === 'end') {
-      this.proposeZoomWindow(drag.start, Math.min(count - 1, Math.max(drag.start + 1, drag.end + shift)), false);
+      const minEnd = Math.min(dragEnd, dragStart + 1);
+      this.proposeZoomWindow(dragStart, Math.min(count - 1, Math.max(minEnd, dragEnd + shift)), false);
     } else {
-      const width = drag.end - drag.start;
-      const start = Math.min(count - 1 - width, Math.max(0, drag.start + shift));
+      const width = Math.min(count - 1, Math.max(0, dragEnd - dragStart));
+      const start = Math.max(0, Math.min(count - 1 - width, dragStart + shift));
       this.proposeZoomWindow(start, start + width, false);
     }
   }
@@ -2056,7 +2118,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         tabindex="0"
         aria-label=${this.localize('liteChartOverviewStart')}
         aria-valuemin="0"
-        aria-valuemax=${shown.end - 1}
+        aria-valuemax=${Math.max(shown.start, shown.end - 1)}
         aria-valuenow=${shown.start}
         aria-valuetext=${this.zoomLabel(shown.start)}
         style=${styleMap({ left: startLeft })}
@@ -2070,7 +2132,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         tabindex="0"
         aria-label=${this.localize('liteChartOverviewWindow')}
         aria-valuemin="0"
-        aria-valuemax=${count - 1 - width}
+        aria-valuemax=${Math.max(0, count - 1 - width)}
         aria-valuenow=${shown.start}
         aria-valuetext=${this.zoomRangeText(shown.start, shown.end)}
         style=${styleMap({ left: percent(shown.start), width: percent(width + 1) })}
@@ -2081,7 +2143,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         role="slider"
         tabindex="0"
         aria-label=${this.localize('liteChartOverviewEnd')}
-        aria-valuemin=${shown.start + 1}
+        aria-valuemin=${Math.min(shown.end, shown.start + 1)}
         aria-valuemax=${count - 1}
         aria-valuenow=${shown.end}
         aria-valuetext=${this.zoomLabel(shown.end)}
@@ -2246,10 +2308,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    */
   exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'svg') {
-      const XMLSerializerCtor = this.ownerDocument.defaultView?.XMLSerializer;
+      const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
       if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
       return new XMLSerializerCtor().serializeToString(this.svgEl);
     }
+    this.refreshPreparedModel();
     const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)], options);
     if (this.preparedModel?.kind === 'series') {
       const rows: string[] = [];
@@ -2394,9 +2457,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   private teardownConnection(): void {
     if (this.comparisonBounds) this.showTimeReading();
+    this.clearSuppressZoomClick();
     this.zoomDrag = undefined;
     this.overviewDrag = undefined;
     this.zoomFocusTarget = undefined;
+    this.refocusMarkAfterUpdate = false;
+    this.refocusChartAfterUpdate = false;
+    this.refocusAfterZoomReset = false;
     this.pendingZoom = null;
     this.preparedRequests.refresh();
     this.preparedModel = this.preparedBaseModel = undefined;
@@ -2465,7 +2532,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // Native SVG titles depend on subscription state. Prepare transitions before rendering so
     // the controller's synchronous notification joins this update; geometry refresh stays below
     // in updated(), after the current mark positions have been rendered.
-    const shouldSync = this.preparedModel?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
+    const shouldSync = !this.loading && !this.preparedInvalid && this.preparedModel?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     if (this.chartSync.enabled !== shouldSync) this.chartSync.update(this.syncGroup, shouldSync);
     // A browser-only mount can wait for ResizeObserver before drawing coordinate-based geometry.
     // A hydrated mount keeps its server geometry until the actual measurement arrives. The
@@ -2480,8 +2547,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.followZoomData(this.zoomRecordCount, recordCount, 0);
     }
     this.zoomRecordCount = recordCount;
-    // A selection in progress names categories of the previous data or window.
+    // A selection or drag in progress names categories of the previous data or window.
     if ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom') && this.pendingZoom) this.pendingZoom = null;
+    if (!this.zoomable || !this.zoomSupported || (marksChanged && !changed.has('xRange'))) this.zoomDrag = undefined;
+    if (!this.withOverview || !this.zoomSupported || (marksChanged && !changed.has('xRange'))) this.overviewDrag = undefined;
     if (!marksChanged) return;
     const active = shadowFocusTarget(this) ?? null;
     const hadFocusedMark = active?.hasAttribute('data-mark-index') ?? false;
@@ -2565,9 +2634,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.fitCategoryLabels();
       this.fitPlotLabels();
     }
+    if (this.svgEl) this.armResizeObserver();
+    else this.resetResizeObserver();
     this.syncMeasuredLabelTargets();
     const dataChanged = syncKeys.some(name => changed.has(name));
-    this.chartSync.update(this.syncGroup, this.preparedModel?.kind !== 'series', dataChanged);
+    this.chartSync.update(this.syncGroup, !this.loading && !this.preparedInvalid && this.preparedModel?.kind !== 'series', dataChanged);
   }
 
   /** Fit using the rendered font after hydration, preserving Lit's text part anchors. */
@@ -2619,7 +2690,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  can bound it against what this one really painted instead of its nominal budget. */
   private fitOneCategoryLabel(tick: SVGTextElement, x: number, anchor: string, extent: number): number {
     const width = this.fitCategoryBatch([{ tick, extent }])[0] ?? 0;
-    return anchor === 'start' ? x + width : anchor === 'end' ? x - width : x;
+    const rtl = this.effectiveDirection === 'rtl';
+    if (anchor === (rtl ? 'end' : 'start')) return x + width;
+    if (anchor === (rtl ? 'start' : 'end')) return x - width;
+    return x;
   }
 
   /** Write a whole candidate round before measuring it, so one tick cannot flush another's write. */
@@ -3356,7 +3430,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         }
         return html`<tr>
         <th scope="row">${isolateHtml(
-          label || getNumberFormat(this.effectiveLocale).format(index + 1),
+          label || tableNumberFormat.format(index + 1),
           direction,
         )}</th>
         ${recordSample.seriesIndexes.map((datasetIndex) => {
@@ -3529,10 +3603,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // Every plotted coordinate asks for the floor; scan the immutable snapshot once per data set.
     const datasets = this.seriesVisibility().visible;
     const annotations = this.resolvedAnnotations();
-    if (this.smallestPositive?.datasets !== datasets || this.smallestPositive.annotations !== annotations) {
+    const zoom = this.preparedModel?.kind === 'series' ? null : this.zoomWindow();
+    const start = zoom?.start ?? 0;
+    const end = zoom?.end ?? -1;
+    if (
+      this.smallestPositive?.datasets !== datasets ||
+      this.smallestPositive.annotations !== annotations ||
+      this.smallestPositive.start !== start ||
+      this.smallestPositive.end !== end
+    ) {
       let smallest = Number.POSITIVE_INFINITY;
       for (const series of datasets) {
-        for (const value of series.data) {
+        const last = zoom ? Math.min(zoom.end, series.data.length - 1) : series.data.length - 1;
+        for (let i = start; i <= last; i++) {
+          const value = series.data[i];
           if (value == null || !Number.isFinite(value) || value <= 0) continue;
           if (value < smallest) smallest = value;
         }
@@ -3543,14 +3627,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           if (value !== undefined && value > 0) smallest = Math.min(smallest, value);
         }
       }
-      this.smallestPositive = { datasets, annotations, value: smallest };
+      this.smallestPositive = { datasets, annotations, start, end, value: smallest };
     }
     const smallest = this.smallestPositive.value;
     if (Number.isFinite(smallest)) return decadeBelow(smallest);
     return hi > 0 ? hi / 10 : 1;
   }
 
-  private smallestPositive?: { datasets: readonly LyraLiteChartSeries[]; annotations: readonly LyraChartAnnotation[]; value: number };
+  private smallestPositive?: {
+    datasets: readonly LyraLiteChartSeries[];
+    annotations: readonly LyraChartAnnotation[];
+    start: number;
+    end: number;
+    value: number;
+  };
 
   /** Normalizes `minBarHeight` to a non-negative pixel floor, or `undefined` when left unset -- a
    *  non-finite/negative explicit value falls back to `0` (a no-op floor, since a bar's natural
@@ -3607,8 +3697,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     } else {
       const zoom = this.zoomWindow();
       for (const s of visibility.visible) {
-        const values = zoom ? s.data.slice(zoom.start, zoom.end + 1) : s.data;
-        for (const v of values) {
+        const start = zoom ? zoom.start : 0;
+        const end = zoom ? Math.min(zoom.end, s.data.length - 1) : s.data.length - 1;
+        for (let i = start; i <= end; i++) {
+          const v = s.data[i];
           if (v == null || !Number.isFinite(v)) continue;
           lo = Math.min(lo, v);
           hi = Math.max(hi, v);
@@ -4136,7 +4228,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         // would double-apply it. Only the non-stacked and stackedSqrt paths still need it here.
         if (!(this.stacked && !stackedSqrt) && minBarHeight != null && v !== 0 && h < minBarHeight) {
           const extra = minBarHeight - h;
-          y1 = clampSvgCoordinate(finiteAdd(y1, -extra), y1);
+          if (v < 0 && this.scale !== 'logarithmic') {
+            y2 = clampSvgCoordinate(finiteAdd(y2, extra), y2);
+          } else {
+            y1 = clampSvgCoordinate(finiteAdd(y1, -extra), y1);
+          }
           h = clampSvgLength(Math.max(0, y2 - y1));
         }
         const selected = selectedIndices.has(i);
@@ -4342,20 +4438,22 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         const titleText = this.withBandContext(barText, i);
         const markIndex = markIndexes.get(`${di}:${i}`)!;
         const selected = selectedIndices.has(i);
+        const cx = xFor(i, di);
+        const cy = yFor(v);
         return svg`
           <g class="mark-hit-group" @pointermove=${() => this.publishSyncMark({ datasetIndex: di, index: i, label, value: v })}>
             <circle
               data-mark-hit-target="point"
               aria-hidden="true"
-              cx=${xFor(i, di)}
-              cy=${yFor(v)}
+              cx=${cx}
+              cy=${cy}
               r=${n > 1 ? Math.min(12, categoryPitch / 2) : 12}
                 @click=${(event: MouseEvent) => { if (prepared === this.preparedModel) this.emitNearestLinePoint(event, hitPoints, di, i); }}
             ></circle>
             <circle
               part="point"
-              cx=${xFor(i, di)}
-              cy=${yFor(v)}
+              cx=${cx}
+              cy=${cy}
               fill=${color}
               style=${styleMap({ color })}
               tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
@@ -4390,14 +4488,19 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           const t = min === max ? 0.5 : domainFraction(time, min, max);
           return plotX + (this.effectiveDirection === 'rtl' ? 1 - t : t) * plotW;
         };
-        const bands = this.timeComparison.bands?.slice(0, recordSample.seriesIndexes.length).map(band => {
-          const low = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.lower);
-          const high = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.upper);
-          if (low === undefined || high === undefined) return nothing;
-          const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
-          return path ? svg`<path part="time-band" role="img" aria-label=${band.label} d=${path}
-            fill=${this.colorFor(low, this.displayDatasets[low]!)} fill-opacity=${finiteRange(band.opacity ?? 0.2, 0.2, 0, 1)}></path>` : nothing;
-        });
+        const bands = Array.isArray(this.timeComparison.bands)
+          ? this.timeComparison.bands.slice(0, recordSample.seriesIndexes.length).map(band => {
+              if (!band) return nothing;
+              const low = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.lower);
+              const high = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.upper);
+              if (low === undefined || high === undefined) return nothing;
+              const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
+              if (!path) return nothing;
+              const label = normalizeLabel(band.label);
+              return svg`<path part="time-band" role=${label ? 'img' : nothing} aria-label=${label ?? nothing} aria-hidden=${label ? nothing : 'true'} d=${path}
+                fill=${this.colorFor(low, this.displayDatasets[low]!)} fill-opacity=${finiteRange(band.opacity ?? 0.2, 0.2, 0, 1)}></path>`;
+            })
+          : undefined;
         return [bands, gaps, lines];
       }
     }
@@ -4473,6 +4576,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     plotW: number,
     renderedIndexes: readonly number[],
     tickX?: (index: number) => number,
+    offset = 0,
   ): Set<number> | undefined {
     if (this.maxLabels == null) return undefined;
     let estimatedWidth: number | undefined;
@@ -4490,6 +4594,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       positions,
       CATEGORY_LABEL_SELECTION_BOUNDS,
       estimatedWidth,
+      offset,
     );
   }
 
@@ -4561,10 +4666,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private renderSliceLegend(marks: readonly InteractiveMark[]) {
     const series = this.displayDatasets[0];
     if (!series) return nothing;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     return marks.map(({ index, label }, ordinal) => html`<button type="button" part="legend-item" @click=${() => this.focusMark(ordinal)}>
       <span part="legend-swatch" aria-hidden="true" data-encoding=${this.legendEncoding(index)}
         style=${styleMap({ backgroundColor: this.sliceColor(index, series) })}></span>
-      ${label || getNumberFormat(this.effectiveLocale).format(index + 1)}
+      ${normalizeLabel(label) ?? numberFormat.format(index + 1)}
     </button>`);
   }
 
@@ -4589,13 +4695,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ? []
       : ticks.map((value) => ({ value, label: this.formatValueAxisTick(value) }));
     const computed = this.ownerDocument?.defaultView?.getComputedStyle(this);
-    const tickSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-chart-tick-font-size').trim() ||
-      computed?.getPropertyValue('--_lr-chart-tick-font-size'), { host: this }) ?? DEFAULT_TICK_SIZE;
+    const resolvedTickSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-chart-tick-font-size').trim() ||
+      computed?.getPropertyValue('--_lr-chart-tick-font-size'), { host: this });
+    const tickSize = resolvedTickSize !== undefined && resolvedTickSize > 0 ? resolvedTickSize : DEFAULT_TICK_SIZE;
     // An explicit numeric value remains authoritative. Unset keeps the 36px gutter unless a measured
     // tick label would be clipped by it; `'auto'` sizes from the measured labels within its bounds.
     const tickFont = `${tickSize}px ${computed?.getPropertyValue('--lr-font').trim() || computed?.fontFamily || 'sans-serif'}`;
     const padLeft = this.resolvedValueAxisGutter(formattedTicks, measuredWidth, tickSize, tickFont);
-    const titleSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-font-size-xs'), { host: this }) ?? DEFAULT_TITLE_SIZE;
+    const resolvedTitleSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-font-size-xs'), { host: this });
+    const titleSize = resolvedTitleSize !== undefined && resolvedTitleSize > 0 ? resolvedTitleSize : DEFAULT_TITLE_SIZE;
     const tickOffset = Math.max(24, 2.4 * tickSize);
     const titleSpace = Math.max(14, titleSize * 1.6);
     const axisGutter = padLeft + (showY && this.yLabel ? titleSpace : 0);
@@ -4656,7 +4764,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ? new Map(recordSample.rowIndexes.map((index, ordinal) => {
           const fallback = plotX + (this.layout === 'scroll' ? ordinal : index - offset) * slot;
           // barX positions the whole category run, so a zoomed window uses its own slots instead.
-          const candidate = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' && !zoom && typeof this.barX === 'function' ? this.barX(index) : fallback;
+          const rawCandidate = this.effectiveType === 'bar' && this.preparedModel?.kind !== 'series' && !zoom
+            ? callerFormatterResult(this.barX, index)
+            : fallback;
+          const candidate = typeof rawCandidate === 'number' ? rawCandidate : fallback;
           return [
             index,
             finiteRange(candidate, fallback, -MAX_SCROLL_CONTENT_WIDTH, MAX_SCROLL_CONTENT_WIDTH),
@@ -4744,6 +4855,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       fixedSlot === undefined || this.effectiveType !== 'bar' ? plotW : n * slot,
       recordSample.rowIndexes,
       categoryLabelX,
+      offset,
     );
     // Which sampled categories actually paint a tick: `max-labels` decimation first, then the
     // public `axisLabelText` callback. Resolved once per index here and reused below so a
@@ -4757,7 +4869,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       // A public callback's return value is data from outside: only a string is drawn, `null`
       // deliberately draws no tick, and anything else falls back to the source label rather than
       // reaching SVG text as `undefined`/`[object Object]`.
-      const override = this.axisLabelText?.(label, i);
+      const rawOverride = callerFormatterResult(this.axisLabelText, label, i);
+      const override = rawOverride === null || typeof rawOverride === 'string' ? rawOverride : undefined;
       if (override === null) continue;
       tickOverrides.set(i, override);
       renderedTickIndexes.push(i);
@@ -4906,6 +5019,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const dataTruncation = this.dataTruncationMessage();
     const inputLimit = this.inputLimitMessage();
     const hasCustomDataTable = this.hasCustomDataTable();
+    const tableSample = hasCustomDataTable ? undefined : this.tableSample();
+    const description = this.preparedDescription();
     const zoomEnabled = this.zoomable && this.zoomSupported;
     const resettable = (this.zoomable || this.withOverview) && this.zoomSupported && this.zoomResettable;
     const overview = this.polar ? nothing : this.renderOverview(this.recordCount(), this.zoomPlot.x, this.zoomPlot.width);
@@ -4938,7 +5053,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           style=${styleMap(!this.polar && this.layout === 'scroll' ? { 'inline-size': `${plot.width}px` } : {})}
           role="group"
           aria-label=${chartLabel}
-          aria-describedby=${this.preparedDescription() ? this.descriptionId : nothing}
+          aria-describedby=${description ? this.descriptionId : nothing}
           tabindex=${!awaitingFitMeasurement && marksForA11y.length ? '-1' : '0'}
         >
           ${this.renderForcedColorPatterns()}
@@ -4948,8 +5063,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ${resettable ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}><span>${this.localize('resetZoom')}</span></button>` : nothing}
         ${this.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.comparisonOutputId}></output>` : nothing}
         <lr-live-region part="live-region"></lr-live-region>
-        ${this.preparedDescription()
-          ? html`<p part="description" id=${this.descriptionId} class="sr-only">${this.preparedDescription()}</p>`
+        ${description
+          ? html`<p part="description" id=${this.descriptionId} class="sr-only">${description}</p>`
           : nothing}
         ${this.preparedPending ? html`<p part="description">${this.localize('loading')}</p>` : nothing}
         ${this.preparedRequestFailed ? html`<p part="description">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
@@ -4977,13 +5092,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${zoomRange && !hasCustomDataTable ? html`<p part="zoom-range" class=${this.dataTableVisible ? nothing : 'sr-only'}
             >${this.zoomRangeText(zoomRange.start, zoomRange.end)}</p>` : nothing}
           ${hasCustomDataTable ? nothing : this.preparedModel?.kind !== 'series' &&
-              (this.polar || recordSample.missing.size > 0 || this.displayDatasets.length > 1 || this.displayDatasets.some(series => this.displaysGaps(series)))
+              (this.polar || tableSample!.missing.size > 0 || this.displayDatasets.length > 1 || this.displayDatasets.some(series => this.displaysGaps(series)))
           ? html`<table part="table" class=${this.dataTableVisible ? nothing : 'sr-only'}>
               <caption>${this.localize('chartData')}</caption>
               <thead>
                 <tr>
                   <th scope="col">${this.localize('chartCategory')}</th>
-                  ${this.tableSample().seriesIndexes.map((datasetIndex) => {
+                  ${tableSample!.seriesIndexes.map((datasetIndex) => {
                     const series = this.displayDatasets[datasetIndex]!;
                     return html`<th scope="col">${isolateHtml(
                       normalizeLabel(series.label) ?? this.localize('chartSeriesLabel'),

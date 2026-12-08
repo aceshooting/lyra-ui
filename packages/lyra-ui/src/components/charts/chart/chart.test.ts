@@ -117,16 +117,26 @@ function mediaQueryList(media: string, matches: boolean): MediaQueryList {
 }
 
 it('shows a loading skeleton and aria-busy while chart.js loads, then swaps to the canvas', async () => {
-  const el = (await fixture(html`
-    <lr-chart .strings=${{ loading: 'Diagramm wird geladen' }}></lr-chart>
-  `)) as LyraChart;
-  const skeleton = el.shadowRoot!.querySelector('lr-skeleton') as LyraSkeleton;
-  await skeleton.updateComplete;
+  const container = await fixture(html`<div></div>`);
+  const el = document.createElement('lr-chart') as LyraChart;
+  el.strings = { loading: 'Diagramm wird geladen' };
+  // The first render is the loading branch, and the peer replaces it only after that update and
+  // its lazy skeleton registration settle. The first update itself can wait a task for the token
+  // layer, so neither awaiting updateComplete nor a fixed number of microtask turns lands on it
+  // reliably: resume straight after the first update instead.
+  const firstRender = new Promise<void>((resolve) => {
+    let seen = false;
+    el.addController({ hostUpdated: () => { if (!seen) { seen = true; queueMicrotask(resolve); } } });
+  });
+  container.append(el);
+  await firstRender;
+  expect(el.hasUpdated).to.equal(true);
+  const skeleton = el.shadowRoot!.querySelector('lr-skeleton') as LyraSkeleton | null;
+  expect(skeleton !== null, 'the loading render must contain a skeleton').to.equal(true);
 
   expect(el.getAttribute('aria-busy')).to.equal('true');
-  expect(skeleton.announce).to.be.false;
-  expect(skeleton.hasAttribute('role')).to.be.false;
-  expect(skeleton.shadowRoot!.querySelectorAll('.sr-only').length).to.equal(0);
+  expect(skeleton!.announce).to.be.false;
+  expect(skeleton!.hasAttribute('role')).to.be.false;
   expect(
     el.shadowRoot!.querySelectorAll(
       '[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])',

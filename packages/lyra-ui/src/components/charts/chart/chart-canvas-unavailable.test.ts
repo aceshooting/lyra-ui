@@ -177,3 +177,52 @@ for (const mode of ['dataset', 'datum', 'box'] as const) {
     } finally { el.remove(); }
   });
 }
+
+it('restores keyboard tabindex on cached data-table buttons when the canvas fails or library loading fails', async () => {
+  const el = document.createElement('lr-chart') as LyraChart;
+  el.withoutAnimation = true;
+  el.labels = ['Q1'];
+  el.datasets = [{ label: 'Revenue', data: [42] }];
+  document.body.append(el);
+  try {
+    await waitUntil(() => el.chart !== undefined);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-button"]')?.getAttribute('tabindex')).to.equal('-1');
+
+    const runtime = el as unknown as {
+      chart?: { destroy(): void };
+      chartJsModule: { Chart: new () => object };
+      draw(): void;
+    };
+    runtime.chart!.destroy();
+    runtime.chart = undefined;
+    runtime.chartJsModule = {
+      Chart: class {
+        constructor() { throw new Error('canvas lost'); }
+      },
+    };
+    runtime.draw();
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-button"]')?.getAttribute('tabindex')).to.equal('0');
+  } finally {
+    el.remove();
+  }
+
+  const failing = document.createElement('lr-chart') as LyraChart;
+  failing.labels = ['Q1'];
+  failing.datasets = [{ label: 'Revenue', data: [42] }];
+  let rejectLoad!: (value: null) => void;
+  (failing as unknown as { loadLibrary: () => Promise<null> }).loadLibrary = () =>
+    new Promise((resolve) => { rejectLoad = resolve; });
+  document.body.append(failing);
+  try {
+    await failing.updateComplete;
+    rejectLoad(null);
+    await waitUntil(() => failing.shadowRoot!.querySelector('[part="error"]') !== null);
+    await failing.updateComplete;
+    expect(failing.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-button"]')?.getAttribute('tabindex')).to.equal('0');
+  } finally {
+    failing.remove();
+  }
+});

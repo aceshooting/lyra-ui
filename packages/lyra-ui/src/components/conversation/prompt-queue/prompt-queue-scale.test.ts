@@ -1,7 +1,7 @@
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { LyraPromptQueue, type PromptQueueItem, type PromptQueueChangeDetail } from '../../lr-prompt-queue.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -180,4 +180,49 @@ it('is accessible while disclosing an input limit', async () => {
   expect(el.shadowRoot!.querySelector('[part="input-limit"]') === null).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="attachment-limit"]') === null).to.equal(false);
   await expect(el).to.be.accessible();
+});
+
+it('does not spam input-limit announcements across unchanged edits or disconnect/reconnect', async () => {
+  const makeTruncated = (prefix: string) =>
+    Array.from({ length: 10_001 }, (_, index) => ({ id: `q${index}`, value: `${prefix} ${index}` }));
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue
+    .strings=${{ promptQueueInputLimit: 'Queue input omitted' }}
+    .items=${[{ id: 'q0', value: 'Safe' }]}
+  ></lr-prompt-queue>`);
+  // Releasing the shared sink on disconnect removes its region and old messages, so count message
+  // additions rather than reading the sink's current children.
+  let announced = 0;
+  const recorder = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement && node.textContent === 'Queue input omitted') announced += 1;
+      }
+    }
+  });
+  recorder.observe(document.body, { childList: true, subtree: true });
+  // A newly mounted shared sink adds its first message one task later, so settle a task each time.
+  const settle = async (): Promise<void> => {
+    await el.updateComplete;
+    await aTimeout(0);
+  };
+
+  try {
+    el.items = makeTruncated('First');
+    await settle();
+    await waitUntil(() => announced === 1, 'the first truncation is announced once');
+
+    // Reassigning an edited/reordered array with the same truncation state stays silent.
+    el.items = makeTruncated('Edited');
+    await settle();
+    expect(announced).to.equal(1);
+
+    // Disconnecting and reconnecting while still truncated does not re-announce.
+    const parent = el.parentNode!;
+    el.remove();
+    parent.append(el);
+    await settle();
+    expect(announced).to.equal(1);
+  } finally {
+    recorder.disconnect();
+  }
 });

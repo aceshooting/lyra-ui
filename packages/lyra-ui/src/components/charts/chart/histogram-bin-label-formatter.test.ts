@@ -2,6 +2,9 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
+
+ignoreResizeObserverLoopErrors('a 1000-bin builtin plot changes the host block size when it first measures its width');
 
 const formatBin = (lower: number, upper: number, upperInclusive: boolean): string =>
   `[${lower}, ${upper}${upperInclusive ? ']' : ')'}`;
@@ -82,3 +85,15 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
     });
   }
 }
+
+it('updates cached Chart.js accessible table row headers when binLabelFormatter changes on raw data', async () => {
+  const el = await fixture<LyraHistogram>(html`
+    <lr-histogram without-animation with-data-table bins="2" .values=${[0, 5, 10]}></lr-histogram>
+  `);
+  await waitUntil(() => el.chart !== undefined);
+  await el.updateComplete;
+  el.binLabelFormatter = formatBin;
+  await waitUntil(() => el.shadowRoot!.querySelector('tbody th')?.textContent?.trim() === '[0, 5)');
+  expect([...el.shadowRoot!.querySelectorAll('tbody th')].map(cell => cell.textContent?.trim()))
+    .to.deep.equal(['[0, 5)', '[5, 10]']);
+});

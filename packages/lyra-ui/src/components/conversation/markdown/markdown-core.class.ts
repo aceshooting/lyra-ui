@@ -381,7 +381,8 @@ export class LyraMarkdownCore extends MarkdownRuntimeBase {
   ): Promise<MarkdownHighlightAttempt> {
     if (!languages) return null;
     const normalizedLang = normalizeShikiLanguage(pending.lang);
-    const source = languages[normalizedLang] ?? languages[pending.lang];
+    const source = (Object.hasOwn(languages, normalizedLang) ? languages[normalizedLang] : undefined)
+      ?? (Object.hasOwn(languages, pending.lang) ? languages[pending.lang] : undefined);
     if (source === undefined) return null;
     const highlighter = await acquireMappedShikiHighlighter(languages, normalizedLang, source, isCurrent);
     if (!isCurrent()) return undefined;

@@ -163,4 +163,75 @@ describe('lr-lite-chart retained marks and measured labels', () => {
       el.remove();
     }
   });
+
+  it('treats blank value-axis-gutter and max-labels attributes as unset instead of 0', async () => {
+    const el = await mount(html`<lr-lite-chart value-axis-gutter="" max-labels="" style="width:360px"
+      .labels=${['A', 'B', 'C', 'D']} .datasets=${[{ label: 'S', data: [10, 20, 30, 40] }]}></lr-lite-chart>`);
+    expect(el.valueAxisGutter).to.equal(undefined);
+    expect(el.maxLabels).to.equal(undefined);
+    expect(el.shadowRoot!.querySelectorAll('[part="axis-label"][data-axis="x"]').length).to.equal(4);
+  });
+
+  it('names whitespace-only slice legend buttons and hides unnamed time-comparison bands from assistive tech', async () => {
+    const pie = await mount(html`<lr-lite-chart type="pie" with-legend style="width:320px"
+      .labels=${['   ', 'Second']} .datasets=${[{ label: 'Share', data: [10, 20] }]}></lr-lite-chart>`);
+    const buttons = [...pie.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="legend-item"]')];
+    expect(buttons[0]!.textContent?.trim()).to.equal('1');
+    expect(buttons[1]!.textContent?.trim()).to.equal('Second');
+
+    const prepared = {
+      kind: 'series' as const,
+      revision: 'band-a11y',
+      getPoint: () => null,
+      series: [
+        {
+          id: 'low', label: 'Low', counts: { sourceCount: 2, validCount: 2, invalidCount: 0 },
+          xDomain: { min: 0, max: 100 }, yDomain: { min: 0, max: 20 },
+          samples: [{ x: 0, y: 2, sourceIndex: 0, breakBefore: true }, { x: 100, y: 4, sourceIndex: 1, breakBefore: false }],
+        },
+        {
+          id: 'high', label: 'High', counts: { sourceCount: 2, validCount: 2, invalidCount: 0 },
+          xDomain: { min: 0, max: 100 }, yDomain: { min: 0, max: 20 },
+          samples: [{ x: 0, y: 10, sourceIndex: 0, breakBefore: true }, { x: 100, y: 14, sourceIndex: 1, breakBefore: false }],
+        },
+      ],
+    };
+    let spokenCalls = 0;
+    const line = await mount(html`<lr-lite-chart type="line" time-axis="hour" with-legend legend-position="end" style="width:480px"
+      .preparedData=${prepared}
+      .formatter=${({ value, surface, statistic }: { value: number; surface: string; statistic?: string }) => {
+        if (surface === 'spoken' && statistic !== undefined) spokenCalls++;
+        return String(value);
+      }}
+      .timeComparison=${{ bands: [{ lower: 'low', upper: 'high', label: '   ' }, null as never] }}></lr-lite-chart>`);
+    const band = line.shadowRoot!.querySelector('[part="time-band"]')!;
+    expect(band.hasAttribute('role')).to.equal(false);
+    expect(band.hasAttribute('aria-label')).to.equal(false);
+    expect(band.getAttribute('aria-hidden')).to.equal('true');
+    const readout = line.shadowRoot!.querySelector<HTMLElement>('[part="time-readout"]')!;
+    expect(getComputedStyle(readout).gridColumnStart).to.equal('1');
+    expect(getComputedStyle(readout).gridColumnEnd).to.equal('-1');
+
+    spokenCalls = 0;
+    line.requestUpdate();
+    await line.updateComplete;
+    // Two series × (min + max) formatted once per render pass instead of three times.
+    expect(spokenCalls).to.equal(4);
+  });
+
+  it('refreshes preparedData synchronously during exportData("csv") before updateComplete', async () => {
+    const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+    el.preparedData = {
+      kind: 'categories',
+      revision: 'sync-csv',
+      aggregation: 'sum',
+      counts: { sourceCount: 2, validCount: 2, invalidCount: 0 },
+      categories: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }],
+      categoryCounts: [1, 1],
+      series: [{ id: 's', label: 'Metric', values: [12, 34] }],
+    };
+    const csv = el.exportData('csv');
+    expect(csv).to.include('Alpha,12');
+    expect(csv).to.include('Beta,34');
+  });
 });

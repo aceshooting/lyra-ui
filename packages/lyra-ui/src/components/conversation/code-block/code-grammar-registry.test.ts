@@ -5,6 +5,8 @@ import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
+import { loadShikiHighlighter } from './code-loader.js';
+import { loadShikiHighlighterCore } from './shiki-types.js';
 import {
   getCodeGrammar,
   registerCodeGrammar,
@@ -19,6 +21,15 @@ const highlighted = (el: Element) => el.shadowRoot!.querySelector('.shiki') !== 
 // The full block may first build the shared ~200-language highlighter, which is slow when the
 // whole suite saturates the machine.
 const SLOW = { timeout: 15000 };
+
+// The default highlighter and the grammar-map engine are large optional-peer module graphs whose
+// first load alone can outlast a test's budget on a saturated runner. Load both once up front so
+// each test times only the element's own behavior; every element still requests its own.
+before(async function () {
+  this.timeout(120_000);
+  await Promise.all([loadShikiHighlighter(), loadShikiHighlighterCore({ json: jsonGrammar })]);
+});
+
 const cleanup = () => NAMES.forEach(unregisterCodeGrammar);
 
 describe('code grammar registry', () => {
@@ -125,7 +136,9 @@ describe('code grammar registry', () => {
 });
 
 for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
-  describe(`${tag} with the code grammar registry`, () => {
+  describe(`${tag} with the code grammar registry`, function () {
+    // Matches the SLOW waits below; a test may wait on highlighting twice.
+    this.timeout(40_000);
     afterEach(cleanup);
     const make = (language: string, extra: Record<string, unknown> = {}) => {
       const el = document.createElement(tag) as LyraCodeBlock | LyraCodeBlockCore;
@@ -243,3 +256,16 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
     });
   });
 }
+
+it('preserves cached merged map identity when unregistering an unknown language', () => {
+  registerCodeGrammar('zz-reg', jsonGrammar);
+  try {
+    const elementMap = { own: jsonGrammar };
+    const before = withRegisteredCodeGrammars(elementMap);
+    unregisterCodeGrammar('zz-does-not-exist');
+    const after = withRegisteredCodeGrammars(elementMap);
+    expect(before === after).to.equal(true);
+  } finally {
+    unregisterCodeGrammar('zz-reg');
+  }
+});

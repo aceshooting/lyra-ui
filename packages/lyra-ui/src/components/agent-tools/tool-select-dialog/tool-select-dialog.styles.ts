@@ -164,6 +164,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
     text-align: center;
+    overflow-wrap: anywhere;
   }
   [part="limit"] {
     display: flex;

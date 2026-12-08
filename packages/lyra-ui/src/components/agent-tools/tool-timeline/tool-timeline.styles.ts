@@ -17,6 +17,9 @@ export const styles = css`
     gap: var(--lr-space-xs);
     overflow-wrap: anywhere;
   }
+  [part="group-summary"] svg {
+    flex: 0 0 auto;
+  }
 
   [part="base"] {
     display: flex;
@@ -31,7 +34,7 @@ export const styles = css`
     display: grid;
     grid-template-columns:
       var(--lr-tool-timeline-marker-size, var(--_lr-tool-timeline-marker-size))
-      1fr;
+      minmax(0, 1fr);
     column-gap: var(--lr-space-m);
   }
 
@@ -197,10 +200,18 @@ export const styles = css`
     white-space: pre-wrap;
   }
 
+  [part="load-error"] {
+    margin: 0;
+    color: var(--lr-tool-timeline-error-color, var(--lr-color-danger));
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
   [part="limit"] {
     margin-block: var(--lr-space-s) 0;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
   }
   @media (forced-colors: active) {
     [part="entry-marker"]::before {

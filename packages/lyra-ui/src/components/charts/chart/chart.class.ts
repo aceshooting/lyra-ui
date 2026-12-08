@@ -1,7 +1,8 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
+import { OwnedIntersectionObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
 import {
@@ -60,7 +61,7 @@ import { nextId, srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { ChartSnapshotController, renderChartPng, type LyraChartSnapshotOptions } from './chart-snapshot.js';
 export type { LyraChartSnapshotOptions } from './chart-snapshot.js';
-import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasRenderer, hostWindow, syncChartHeight } from './chart-surface-shared.js';
+import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasRenderer, hostWindow, resolveLegendGridPlacement, syncChartHeight } from './chart-surface-shared.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
@@ -111,7 +112,7 @@ import {
   type LyraChartLegendVisibilityChangeDetail,
   type LyraChartDatumVisibilityChangeDetail,
 } from './chart-legend-visibility.js';
-import { KeyedLegendVisibility } from './chart-keyed-visibility.js';
+import { enrichDatasetVisibilityProposal, KeyedLegendVisibility, resolveCanonicalHiddenDatasets } from './chart-keyed-visibility.js';
 export type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail, LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { resolveRawDatasetColors } from './chart-raw-dataset-colors.js';
 import { sampleCategoryWindow, type LyraChartCategoryRange } from './chart-category-zoom.js';
@@ -186,10 +187,10 @@ const chartContentKeys = new Set<PropertyKey>([
   'colorScale', 'colorMin', 'colorMax', 'colorMidpoint', 'colorSteps', 'colorLabel', 'selectedPoints', 'pinnedPoints',
 ]);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'maxRecords', 'type', 'config', 'slottedConfig', 'scaleType']);
-const chartTableKeys = new Set<PropertyKey>(['preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'datasets', 'labels', 'values', 'bins', 'seriesLabel', 'config', 'slottedConfig',
+const chartTableKeys = new Set<PropertyKey>(['preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'datasets', 'labels', 'values', 'bins', 'binLabelFormatter', 'seriesLabel', 'config', 'slottedConfig',
       'type', 'indexAxis', 'formatter', 'valueFormatter', 'locale', 'strings', 'stacked', 'stackedAxes', 'stackTotals',
       'xLabel', 'yLabel', 'y2Label', 'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
-      'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'canvasUnavailable',
+      'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'loadFailed', LYRA_CONTEXT_UPDATE,
       'colorScale', 'colorLabel', 'selectedPoints', 'pinnedPoints']);
 
 
@@ -1234,6 +1235,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private preparedPending = false;
   private preparedRequestFailed = false;
   private announcedPreparedInvalid = false;
+  private announcedPreparedRequestFailed = false;
   private preparedBaseModel?: PreparedChartModel;
   private preparedModel?: PreparedChartModel;
   private preparedEffective?: { model: PreparedChartModel; data: EffectiveChartData };
@@ -1325,6 +1327,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     } catch {
       if (lease.isCurrent()) {
         this.preparedRequestFailed = true;
+        this.announcedPreparedRequestFailed = true;
         this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
       }
       return false;
@@ -1394,19 +1397,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** @internal Current source indexes for either legend contract. */
   protected canonicalHiddenDatasets(): readonly number[] | undefined {
-    const keyed = this.keyedDatasets();
-    if (keyed) return keyed.indexes;
-    const source = this.hiddenDatasets;
-    if (this.hiddenDatasetsSnapshot && Object.is(this.hiddenDatasetsSnapshot.source, source))
-      return this.hiddenDatasetsSnapshot.value;
-    // The owned-collection boundary already detached this public array through descriptors.
-    const value = source === undefined ? undefined : Object.freeze(
-      Array.isArray(source)
-        ? source.filter((index): index is number => typeof index === 'number' && Number.isInteger(index))
-        : [],
-    );
-    this.hiddenDatasetsSnapshot = { source, value };
-    return value;
+    const resolved = resolveCanonicalHiddenDatasets(this.keyedDatasets(), this.hiddenDatasets, this.hiddenDatasetsSnapshot);
+    this.hiddenDatasetsSnapshot = resolved.snapshot;
+    return resolved.value;
   }
 
   private _datasets: readonly LyraChartSeries[] = Object.freeze([]);
@@ -2311,7 +2304,30 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   chart?: LyraChartInstance;
   private scaledSliceDatasets = new Set<number>();
   private chartJsModule?: ChartJsModule;
-  private resizeObserver?: ResizeObserver;
+  private readonly resizeObserver = new OwnedResizeObserver(this, (entries) => {
+    const width = entries[entries.length - 1]?.contentRect.width ?? this.getBoundingClientRect().width;
+    if (
+      Number.isFinite(width) &&
+      this.lastObservedInlineSize !== undefined &&
+      Math.abs(width - this.lastObservedInlineSize) < 0.5
+    ) {
+      return;
+    }
+    this.lastObservedInlineSize = width;
+    if (!this.ownerWindow || this.resizeDraw.pending) return;
+    this.resizeDraw.schedule(() => {
+      const samplingWidth = Number.isFinite(this.lastObservedInlineSize)
+        ? Math.max(0, Math.floor(this.lastObservedInlineSize!)) : 0;
+      if (samplingWidth !== this.samplingWidth) {
+        this.samplingWidth = samplingWidth;
+        this.updateAutoLegendPosition();
+        return;
+      }
+      // A changed auto position schedules the same visibility-gated draw through `updated()`.
+      // Avoid drawing once here and again in that reactive pass.
+      if (!this.updateAutoLegendPosition()) this.drawIfVisible();
+    });
+  });
   private readonly resizeDraw = new OwnedFrame(this);
   private lastObservedInlineSize?: number;
   @state() private autoLegendPosition: 'right' | 'bottom' = 'right';
@@ -2337,7 +2353,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       extendChartBandLimits(chart, args.scale, refit ? excludedFromAxisFit : undefined);
     },
     beforeDatasetsDraw: (chart: RuntimeChart): void => drawChartBands(chart, () =>
-      chartBandOpacity(getComputedStyle(this).getPropertyValue('--lr-chart-band-opacity'))),
+      chartBandOpacity(this.computedStyle().getPropertyValue('--lr-chart-band-opacity'))),
   };
   // Tracks the *effective* Chart.js type actually passed to `new Chart()` —
   // i.e. `config.type` post-merge, not `this.type` — since `config.type` (the
@@ -2407,35 +2423,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // Loading and accessible DOM can settle while the first visibility decision is pending.
     this.visible = !this.ownerWindow?.IntersectionObserver;
     this.reducedMotionWatch.arm();
-    const ownerWindow = this.ownerWindow;
-    const ResizeObserverCtor = ownerWindow?.ResizeObserver;
-    if (ResizeObserverCtor) {
-      this.resizeObserver = new ResizeObserverCtor((entries) => {
-        const width = entries[entries.length - 1]?.contentRect.width ?? this.getBoundingClientRect().width;
-        if (
-          Number.isFinite(width) &&
-          this.lastObservedInlineSize !== undefined &&
-          Math.abs(width - this.lastObservedInlineSize) < 0.5
-        ) {
-          return;
-        }
-        this.lastObservedInlineSize = width;
-        if (!this.ownerWindow || this.resizeDraw.pending) return;
-        this.resizeDraw.schedule(() => {
-          const samplingWidth = Number.isFinite(this.lastObservedInlineSize)
-            ? Math.max(0, Math.floor(this.lastObservedInlineSize!)) : 0;
-          if (samplingWidth !== this.samplingWidth) {
-            this.samplingWidth = samplingWidth;
-            this.updateAutoLegendPosition();
-            return;
-          }
-          // A changed auto position schedules the same visibility-gated draw through `updated()`.
-          // Avoid drawing once here and again in that reactive pass.
-          if (!this.updateAutoLegendPosition()) this.drawIfVisible();
-        });
-      });
-      this.resizeObserver.observe(this);
-    }
+    this.resizeObserver.observe(this);
     this.updateAutoLegendPosition();
     this.syncRenderer();
     this.intersectionObserver.observe(this);
@@ -2526,8 +2514,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.lastDataTruncationAnnouncement = '';
     this.isMounting = true;
     this.announcedFeatureWarnings.clear();
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
+    this.resizeObserver.clear();
     this.resizeDraw.cancel();
     this.lastObservedInlineSize = undefined;
     this.activeCanvasRenderer = undefined;
@@ -2552,7 +2539,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.announcements.adopted();
     this.requestUpdate();
     this.reducedMotionWatch.disarm();
-    this.reducedMotionWatch.arm();
+    if (this.isConnected) this.reducedMotionWatch.arm();
   }
 
   private get ownerWindow(): BrowserWindow | undefined {
@@ -2828,6 +2815,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.isMounting = false;
     if (!wasMounting && this.preparedInvalid && !this.announcedPreparedInvalid) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
     this.announcedPreparedInvalid = this.preparedInvalid;
+    if (!wasMounting && this.preparedRequestFailed && !this.announcedPreparedRequestFailed) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
+    this.announcedPreparedRequestFailed = this.preparedRequestFailed;
 
     // The default empty datum state is part of the first update and must stay silent. Later
     // keyboard changes are appended once to the light-DOM sink; the shadow copy is aria-hidden.
@@ -3266,24 +3255,34 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   private chartStyleOptions(palette: string[]): ChartStyleOptions {
     const computed = this.computedStyle();
-    const authoredFillColors = palette.map(
-      (_, index) => index < 6 && !!computed.getPropertyValue(`--fill-color-${index + 1}`).trim()
-    );
+    const rawBorders: string[] = [];
+    const rawFills: string[] = [];
+    for (let index = 0; index < 6; index++) {
+      rawBorders.push(computed.getPropertyValue(`--border-color-${index + 1}`).trim());
+      rawFills.push(computed.getPropertyValue(`--fill-color-${index + 1}`).trim());
+    }
+    const rawBorderRadius = computed.getPropertyValue('--border-radius').trim() || computed.getPropertyValue('--lr-radius').trim();
+    const rawBorderWidth = computed.getPropertyValue('--border-width').trim() || computed.getPropertyValue('--lr-border-width-thin').trim();
+    const rawGridBorderWidth = computed.getPropertyValue('--grid-border-width').trim() || computed.getPropertyValue('--lr-border-width-thin').trim();
+    const rawLineBorderWidth = computed.getPropertyValue('--line-border-width').trim() || computed.getPropertyValue('--lr-border-width-medium').trim();
+    const rawPointRadius = computed.getPropertyValue('--point-radius').trim() || computed.getPropertyValue('--lr-space-2xs').trim();
+
+    const authoredFillColors = palette.map((_, index) => index < 6 && !!rawFills[index]);
     const borderColors = palette.map((fallback, index) =>
-      index < 6 ? this.canvasTokens.styleColor(`--border-color-${index + 1}`, fallback) : fallback
+      index < 6 ? this.canvasTokens.resolveProperty(`--border-color-${index + 1}`, rawBorders[index]!, fallback) : fallback
     );
     const fillColors = palette.map((fallback, index) =>
-      index < 6 ? this.canvasTokens.styleColor(`--fill-color-${index + 1}`, fallback) : fallback
+      index < 6 ? this.canvasTokens.resolveProperty(`--fill-color-${index + 1}`, rawFills[index]!, fallback) : fallback
     );
     return {
       borderColors,
       fillColors,
       authoredFillColors,
-      borderRadius: this.styleNumber('--border-radius', '--lr-radius', 6),
-      borderWidth: this.styleNumber('--border-width', '--lr-border-width-thin', 1),
-      gridBorderWidth: this.styleNumber('--grid-border-width', '--lr-border-width-thin', 1),
-      lineBorderWidth: this.styleNumber('--line-border-width', '--lr-border-width-medium', 2),
-      pointRadius: this.styleNumber('--point-radius', '--lr-space-2xs', 4),
+      borderRadius: this.canvasTokens.resolveNumberValue('--border-radius', '--lr-radius', rawBorderRadius, 6),
+      borderWidth: this.canvasTokens.resolveNumberValue('--border-width', '--lr-border-width-thin', rawBorderWidth, 1),
+      gridBorderWidth: this.canvasTokens.resolveNumberValue('--grid-border-width', '--lr-border-width-thin', rawGridBorderWidth, 1),
+      lineBorderWidth: this.canvasTokens.resolveNumberValue('--line-border-width', '--lr-border-width-medium', rawLineBorderWidth, 2),
+      pointRadius: this.canvasTokens.resolveNumberValue('--point-radius', '--lr-space-2xs', rawPointRadius, 4),
       forcedColors: forcedColorsActive(this.ownerWindow),
     };
   }
@@ -3311,10 +3310,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Resolves an annotation tone to a canvas-ready color, through the same
    *  `getComputedStyle`-then-`resolveCanvasColor` path every other chart color takes — canvas
    *  silently ignores an unparseable `strokeStyle`/`fillStyle`. */
-  private annotationColor(tone: LyraVariant | undefined): string {
+  private annotationColor(tone: LyraVariant | undefined, rawTokens?: ReadonlyMap<string, string>): string {
     const token = `--lr-color-${tone ?? 'neutral'}`;
-    const raw = this.computedStyle().getPropertyValue(token).trim();
-    return this.canvasTokens.resolve(raw, FALLBACK_TICK_COLOR);
+    if (rawTokens?.has(token)) {
+      return this.canvasTokens.resolveProperty(token, rawTokens.get(token)!, FALLBACK_TICK_COLOR);
+    }
+    return this.canvasTokens.styleColor(token, FALLBACK_TICK_COLOR);
   }
 
   /**
@@ -3324,15 +3325,23 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    */
   private annotationOptions(tick: string): Record<string, unknown> {
     const entries: Record<string, unknown> = {};
+    const annotations = this.normalizedAnnotations();
     const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
     const forcedColors = forcedColorsActive(this.ownerWindow);
+    const computed = this.computedStyle();
+    const rawSurface = forcedColors ? '' : computed.getPropertyValue('--lr-color-surface').trim();
+    const rawTokens = new Map<string, string>();
+    for (const entry of annotations) {
+      const token = `--lr-color-${entry.tone ?? 'neutral'}`;
+      if (!rawTokens.has(token)) rawTokens.set(token, computed.getPropertyValue(token).trim());
+    }
     const ink = forcedColors ? this.canvasTokens.resolve('CanvasText', tick) : tick;
     const surface = forcedColors
       ? this.canvasTokens.resolve('Canvas', FALLBACK_TOOLTIP_BG)
-      : this.canvasTokens.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG);
-    this.normalizedAnnotations().forEach((entry, index) => {
+      : this.canvasTokens.resolveProperty('--lr-color-surface', rawSurface, FALLBACK_TOOLTIP_BG);
+    annotations.forEach((entry, index) => {
       const axis = entry.axis === 'x' ? 'x' : 'y';
-      const color = this.annotationColor(entry.tone);
+      const color = this.annotationColor(entry.tone, rawTokens);
       // Drawn on the canvas like a tick, so isolated the same way (see chart-bidi.ts).
       const label = entry.label
         ? {
@@ -4663,17 +4672,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    */
   protected legendGridPlacement():
     | 'top' | 'bottom' | 'inline-start' | 'inline-end' {
-    const position = normalizeLegendPosition(this.legendPosition);
-    if (position === 'auto') {
-      return this.autoLegendPosition === 'right' ? 'inline-end' : 'bottom';
-    }
-    if (position === 'start') return 'inline-start';
-    if (position === 'end') return 'inline-end';
-    if (position === 'top') return 'top';
-    const rtl = this.effectiveDirection === 'rtl';
-    if (position === 'left') return rtl ? 'inline-end' : 'inline-start';
-    if (position === 'right') return rtl ? 'inline-start' : 'inline-end';
-    return 'bottom';
+    return resolveLegendGridPlacement(
+      normalizeLegendPosition(this.legendPosition),
+      this.autoLegendPosition,
+      this.effectiveDirection === 'rtl',
+    );
   }
 
   private updateDoughnutOpening(chart: RuntimeChart): void {
@@ -4763,6 +4766,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const binding = this.spatial.binding, view = this.spatial.view;
     const series = binding?.chart?.series ?? [], groups = this.spatialSeriesPoints(true), bins = this.spatial.result?.bins ?? [];
     const current = this.spatialGuard(), theme = this.themeColors(), palette = this.seriesPalette();
+    const chartStyle = this.chartStyleOptions(palette);
+    const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
+    const rtl = direction === 'rtl';
     const type = binding?.chart?.type ?? 'scatter';
     // Chart.js bubble parsing copies the per-point radius into the renderer's parsed data.
     const parsing = type === 'bubble';
@@ -4803,14 +4809,32 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     };
     const axis = (name: 'x' | 'y') => {
       const min = name === 'x' ? view?.minX : view?.minY, max = name === 'x' ? view?.maxX : view?.maxY;
-      return { type: 'linear', min: 0, max: 1, reverse: name === 'x' && this.effectiveDirection === 'rtl',
-        title: { display: !!(name === 'x' ? this.xLabel : this.yLabel), text: name === 'x' ? this.xLabel : this.yLabel, color: theme.tick },
+      const label = name === 'x' ? this.xLabel : this.yLabel;
+      return {
+        ...this.tickLabelIsolation(direction),
+        display: this.axisVisible(name),
+        type: 'linear',
+        ...(name === 'y' ? { position: rtl ? 'right' : 'left' } : {}),
+        min: 0,
+        max: 1,
+        reverse: name === 'x' && rtl,
+        title: { display: !!label, text: isolateCanvasLabel(label, direction), color: theme.tick },
         ...(min === max ? { afterBuildTicks: (scale: { ticks: { value: number }[] }) => { scale.ticks = [{ value: 0.5 }]; } } : {}),
-        ticks: { color: theme.tick, callback: (value: number) => {
-          if (!current() || min === undefined || max === undefined || value < 0 || value > 1) return '';
-          const original = spatialOriginal(value, min, max), formatted = this.formatValue(original, 'tick', { axis: name });
-          return typeof formatted === 'string' ? formatted : this.formatSummaryValue(original);
-        } },
+        ticks: {
+          color: theme.tick,
+          font: { size: theme.tickFontSize },
+          callback: (value: number) => {
+            if (!current() || min === undefined || max === undefined || !Number.isFinite(value) || value < 0 || value > 1) return '';
+            const original = spatialOriginal(value, min, max), formatted = this.formatValue(original, 'tick', { axis: name });
+            return typeof formatted === 'string' ? formatted : this.formatSummaryValue(original);
+          },
+        },
+        grid: {
+          color: theme.grid,
+          display: this.gridAxisVisible(name),
+          lineWidth: chartStyle.gridBorderWidth,
+        },
+        border: { width: chartStyle.gridBorderWidth },
       };
     };
     const generated: RuntimeChartConfiguration = { type, data: { labels: [], datasets }, plugins: [density, ...this.plugins], options: {
@@ -4847,11 +4871,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           const point = contexts[0] && pointFor(contexts[0]);
           if (!point) return '';
           const metadata: LyraChartFormatterContext = { value: point.y, surface: 'tooltip', datasetIndex: contexts[0]!.datasetIndex, index: point.sourceIndex, label: point.label, seriesLabel: series[contexts[0]!.datasetIndex!]!.label, axis: 'y' };
-          return this.tooltipTitleFormatter?.([metadata]) ?? point.label ?? point.id;
+          return callerFormatterText(this.tooltipTitleFormatter, [metadata]) ?? point.label ?? point.id;
         },
           footer: (contexts: { datasetIndex?: number; dataIndex?: number }[]) => {
             const point = contexts[0] && pointFor(contexts[0]);
-            return point ? this.tooltipFooterFormatter?.([{ value: point.y, surface: 'tooltip', datasetIndex: contexts[0]!.datasetIndex, index: point.sourceIndex, label: point.label, seriesLabel: series[contexts[0]!.datasetIndex!]!.label, axis: 'y' }]) ?? '' : '';
+            return point ? callerFormatterText(this.tooltipFooterFormatter, [{ value: point.y, surface: 'tooltip', datasetIndex: contexts[0]!.datasetIndex, index: point.sourceIndex, label: point.label, seriesLabel: series[contexts[0]!.datasetIndex!]!.label, axis: 'y' }]) ?? '' : '';
           },
           label: (context: { datasetIndex?: number; dataIndex?: number }) => {
             const point = pointFor(context); if (!point) return '';
@@ -4892,7 +4916,13 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!config) return generated;
     const merged = deepMerge(generated, config);
     if (generated.options['animation'] === false) merged.options['animation'] = false;
-    merged.type = generated.type; merged.data = generated.data; merged.plugins = [...(merged.plugins ?? []).filter(plugin => plugin.id !== density.id), density];
+    const mergedPlugins = projectChartPlugins(merged.plugins).filter(plugin => plugin.id !== density.id);
+    const requiredPlugins = [...this.plugins.filter(plugin => plugin.id !== density.id), density];
+    merged.type = generated.type; merged.data = generated.data;
+    merged.plugins = [
+      ...mergedPlugins,
+      ...requiredPlugins.filter((plugin) => !mergedPlugins.includes(plugin)),
+    ];
     merged.options = { ...merged.options, scales: generated.options['scales'], indexAxis: 'x', parsing, onClick: generated.options['onClick'], onResize: generated.options['onResize'],
       plugins: generated.options['plugins'] };
     return merged;
@@ -4978,7 +5008,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         // canvas-internal animation loop, so `prefersReducedMotion()` is
         // checked here instead and fed into `options.animation`.
         animation: this.withoutAnimation || prefersReducedMotion(this) ? false : undefined,
-        interaction: { intersect: false, mode: effectiveType === 'scatter' ? 'nearest' : 'index', },
+        interaction: { intersect: false, mode: effectiveType === 'scatter' || effectiveType === 'bubble' ? 'nearest' : 'index', },
         onClick: (event: unknown, _elements: unknown, chart: RuntimeChart) => {
           if (prepared !== this.preparedModel) return;
           this.handlePointClick(event, chart);
@@ -5167,6 +5197,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // the consumer's inline plugins AND the built-in data-labels plugin both run.
     const requiredPlugins = [
       ...this.plugins,
+      ...this.ownChartPlugins(),
       ...(this.needsDataLabels && this.dataLabelsPlugin ? [this.dataLabelsPlugin] : []),
     ];
     const mergedPluginAdmission = admitChartArray(merged.plugins);
@@ -5214,7 +5245,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private drawCanvas(): void {
-    if (this.spatialImport && !this.spatialActive || this.preparedInvalid || this.spatialActive && this.spatial.error) { this.discardChart(false); return; }
+    if (this.spatialImport && !this.spatialActive || this.preparedInvalid || this.spatialActive && this.spatial.error) {
+      // A spatial viewport owns the zoom state (see willUpdate()); losing the peer keeps it, so
+      // this draw never rewrites reactive state after its update has completed.
+      this.discardChart(false, this.spatialActive && this.viewport !== null);
+      return;
+    }
     if (this.spatialActive && this.spatial.loading && this.chart) return;
     if (!this.chartJsModule || !this.canvasEl || !this.ownerWindow) return;
     if (!this.chart && !this.canvasEl.getContext('2d')) {
@@ -5282,6 +5318,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private setCanvasUnavailable(unavailable: boolean): void {
     if (this.canvasUnavailable === unavailable) return;
     this.canvasUnavailable = unavailable;
+    this.dataTableRows = undefined;
+    this.clearDeferredTable();
     // Drawing can run from updated(); render the fallback after that update has settled.
     queueMicrotask(() => {
       if (this.isConnected) this.requestUpdate('canvasPresentation', null);
@@ -5353,7 +5391,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       try {
         const config = this.buildConfig(canvas);
         this.scaleExtremeSlices(config);
-        const { afterLayout: _liveArea, ...paint } = this.chartAreaPlugin;
+        const { afterLayout: _liveArea, afterUpdate: _liveOpening, ...paint } = this.chartAreaPlugin;
         config.plugins = [...projectChartPlugins(config.plugins), paint];
         return renderChartPng(module, canvas, config, encode, chart => {
           if (this.canonicalHiddenDatasets() !== undefined) this.applyDatasetVisibility(chart);
@@ -5844,7 +5882,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     if (key === 'datasetKeys' || key === 'datumKeys' || key === 'hiddenDatasetKeys' || key === 'hiddenDatumKeys' ||
         key === 'hiddenDatums' || key === 'hiddenDatasets') this.legendDataGeneration = {};
-    if (key === undefined) this.descriptionMemo = this.legendMemo = undefined;
+    if (key === undefined || key === LYRA_CONTEXT_UPDATE) this.descriptionMemo = this.legendMemo = undefined;
     if (key === undefined || chartTableKeys.has(key)) {
       this.legendDataGeneration = {};
       this.dataTableRows = undefined;
@@ -6036,8 +6074,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** @internal Adds stable identities to an index-based proposal for a dataset renderer. */
   protected datasetVisibilityProposal(detail: LyraChartLegendVisibilityChangeDetail): LyraChartLegendVisibilityChangeDetail {
-    const keyed = this.keyedDatasets()?.toggle(detail.datasetIndex, detail.visible);
-    return keyed ? { ...detail, datasetKey: keyed.key, hiddenDatasetKeys: keyed.hidden } : detail;
+    return enrichDatasetVisibilityProposal(this.keyedDatasets(), detail);
   }
 
   /** @internal Writes an accepted preference to the active visibility contract. */
@@ -6103,9 +6140,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // 'dataset' always forces dataset legends; 'datum' and the 'auto' default both resolve to
     // per-slice datum legends, but only on chart types that actually have slices.
     const datumMode = this.legendMode !== 'dataset' && this.isSliceChart();
-    if (datumMode) palette = palette.map((fallback, index) =>
-      index < 6 ? this.canvasTokens.styleColor(`--fill-color-${index + 1}`, fallback) : fallback,
-    );
+    if (datumMode) {
+      const computed = this.computedStyle();
+      const rawFills = Array.from({ length: Math.min(6, palette.length) }, (_, index) =>
+        computed.getPropertyValue(`--fill-color-${index + 1}`).trim(),
+      );
+      palette = palette.map((fallback, index) =>
+        index < 6 ? this.canvasTokens.resolveProperty(`--fill-color-${index + 1}`, rawFills[index]!, fallback) : fallback,
+      );
+    }
     const forcedColors = forcedColorsActive(this.ownerWindow);
     const hiddenDatums = new Set(this.hiddenDatumIndexes(sample.rowCount));
     const needValues = !this.spatialActive && this.legendDisplay !== 'label' &&

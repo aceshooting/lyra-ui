@@ -4,6 +4,7 @@ export const styles = css`
   :host {
     display: block;
     inline-size: 100%;
+    min-inline-size: 0;
     /* The 28rem ceiling is the shipped default, kept so no existing layout moves, but read as a
        var() fallback so a settings page can widen the card (or set none for a full-width row)
        without a descendant override. Never declared on :host, so an ancestor theme wrapper's
@@ -26,12 +27,10 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-xs);
     min-inline-size: 0;
-  }
-  /* The nested control's own width ceiling (24rem, sized for a standalone dropdown) would
-     otherwise clip a full-width row inside this card. lr-model-select now publishes that ceiling
-     as a name, so this sets the name rather than reaching past the child's own rule with a
-     descendant override -- the same one-declaration opt-out any consumer gets. */
-  [part='model-row'] {
+    /* The nested control's own width ceiling (24rem, sized for a standalone dropdown) would
+       otherwise clip a full-width row inside this card. lr-model-select now publishes that ceiling
+       as a name, so this sets the name rather than reaching past the child's own rule with a
+       descendant override -- the same one-declaration opt-out any consumer gets. */
     --lr-model-select-max-inline-size: none;
   }
   [part='model-row'] lr-model-select {
@@ -78,7 +77,7 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--lr-space-m);
-    padding: var(--lr-space-m);
+    padding: var(--lr-model-settings-panel-padding, var(--lr-space-m));
   }
   :host([layout='compact']) [part='model-row'],
   :host([layout='compact']) [part='temperature-row'] {

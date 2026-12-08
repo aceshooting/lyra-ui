@@ -1,6 +1,7 @@
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { property, state } from 'lit/decorators.js';
 import {
   LyraChart,
@@ -19,6 +20,7 @@ import { chartSurfaceStyles } from './chart-surface.styles.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 export type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { tag } from '../../../internal/prefix.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import { binnedBuckets, type LyraHistogramSample, invalidateHistogramBuckets } from './histogram-buckets.js';
@@ -106,7 +108,7 @@ export class LyraHistogram extends LyraChart {
   override type = 'bar' as const;
 
   /** Number of equal-width buckets, floored and clamped to 0-1,000 (default 10); a non-numeric value reads as 0. */
-  @property({ converter: { fromAttribute: (value) => normalizeHistogramBinCount(value) } })
+  @property({ converter: { fromAttribute: (value) => (value?.trim() ? normalizeHistogramBinCount(value) : 10) } })
   bins = 10;
   /** Fixed boundaries for values or categorized samples. Supply 2–1,001 strictly increasing
    * finite numbers. Each bin includes its lower edge and the last bin also includes its upper
@@ -177,6 +179,11 @@ export class LyraHistogram extends LyraChart {
     if (this.distributionCache.syncContext(this.effectiveLocale, label) && this._distribution != null) {
       super.requestUpdate('preparedData', undefined);
     }
+    if (this.usesChartJs) {
+      this.builtinRegistration = undefined;
+      this.builtinUnavailable = false;
+      this.announcedBuiltinUnavailable = false;
+    }
     this.categoryVisibility.reconcile(changed, histogramContentKeys);
     super.willUpdate(changed);
   }
@@ -200,11 +207,28 @@ export class LyraHistogram extends LyraChart {
 
   private builtinRegistration?: Promise<boolean>;
   @state() private builtinUnavailable = false;
+  private announcedBuiltinUnavailable = false;
+  private readonly builtinAnnouncements = new AnnouncementSinkController(this);
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.builtinAnnouncements.adopted();
+  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.usesChartJs || !this.isConnected) return;
-    const pending = loadLazyChildren('histogram', this.renderRoot);
+    if (this.builtinUnavailable && !this.announcedBuiltinUnavailable) {
+      this.builtinAnnouncements.announceAssertive(this.localize('chartRenderUnavailable'));
+    }
+    this.announcedBuiltinUnavailable = this.builtinUnavailable;
+    // A plot registered by another route since the failure clears the stale state. It settles
+    // through the registration promise, so the recovery is its own update rather than a property
+    // write inside this one, and updateComplete still waits for it.
+    const recovered = this.builtinUnavailable && this.renderRoot.querySelector(tag('lite-chart'))?.matches(':defined')
+      ? Promise.resolve(true) : undefined;
+    if (!recovered && this.builtinUnavailable && changed.size === 1 && changed.has('builtinUnavailable')) return;
+    const pending = recovered ?? loadLazyChildren('histogram', this.renderRoot);
     if (!pending) return;
     this.builtinRegistration = pending;
     const finish = (loaded: boolean) => {
@@ -230,7 +254,7 @@ export class LyraHistogram extends LyraChart {
   }
 
   protected override binColors(): readonly string[] | undefined {
-    return histogramZoneColors(this, this.usesChartJs);
+    return histogramZoneColors(this);
   }
 
   private builtinCache?: HistogramBuiltinSeries;
@@ -338,6 +362,9 @@ export class LyraHistogram extends LyraChart {
 
   protected override teardownConnection(): void {
     this.cancelSampleBatches();
+    this.builtinRegistration = undefined;
+    this.builtinUnavailable = false;
+    this.announcedBuiltinUnavailable = false;
     super.teardownConnection();
   }
 

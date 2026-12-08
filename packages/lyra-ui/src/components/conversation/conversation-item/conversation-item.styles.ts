@@ -90,7 +90,7 @@ export const styles = css`
      against the [active] rule on specificity, not ordering. The mix starts from
      --lr-conversation-item-active-bg rather than transparent, so retinting the active row deepens
      THAT colour, not the stock one. */
-  :host([active]:active) [part~='base'] {
+  :host([active]:where(:not([disabled])):active) [part~='base'] {
     background: ${activeFill('var(--lr-conversation-item-active-bg, var(--lr-color-brand-quiet))')};
   }
 
@@ -98,8 +98,8 @@ export const styles = css`
      too close to quiet text for the timestamp, so promote secondary text for the same held state. */
   /* no-pressed-state: excerpt and timestamp are passive text; press feedback belongs to the row.
      no-transition-needed: promote the text immediately to preserve contrast as the row tint lands. */
-  :host(:hover) [part='excerpt'],
-  :host(:hover) [part='timestamp'],
+  :host(:where(:not([disabled])):hover) [part='excerpt'],
+  :host(:where(:not([disabled])):hover) [part='timestamp'],
   [part~='base-menu-open'] [part='excerpt'],
   [part~='base-menu-open'] [part='timestamp'] {
     color: var(--lr-color-text);
@@ -195,7 +195,6 @@ export const styles = css`
 
   [part='timestamp'] {
     flex: 0 0 auto;
-    align-self: flex-start;
     white-space: nowrap;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);

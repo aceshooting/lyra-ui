@@ -17,6 +17,7 @@ export const DEFAULT_STRING_SLICE_EXCLUSIONS = Object.freeze({
   // unrelated FormAssociated export owns the fieldRequired lookup; none of these classes invokes it.
   'src/components/conversation/model-select/model-select.class.ts': Object.freeze(['fieldRequired']),
   'src/components/conversation/model-settings-panel/model-settings-panel.class.ts': Object.freeze(['fieldRequired']),
+  'src/components/conversation/prompt-input/prompt-input.class.ts': Object.freeze(['fieldRequired']),
 
   'src/components/conversation/voice-picker/voice-picker.class.ts': Object.freeze(['fieldRequired']),
 

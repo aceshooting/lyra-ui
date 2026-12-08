@@ -1013,3 +1013,71 @@ it('drops a stale Send now activation when the controlled row changes before ren
   stale.click();
   expect(sent).to.have.lengthOf(1);
 });
+
+it('ignores a stale remove click once the row is no longer in effectiveItems', async () => {
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const removeButton = el.shadowRoot!.querySelector<HTMLElement>('[data-action="remove"]')!;
+  const changes: unknown[] = [];
+  el.addEventListener('lr-queue-change', (event) => changes.push(event.detail));
+
+  el.items = [items[1]!];
+  removeButton.click();
+  await el.updateComplete;
+  expect(changes).to.have.lengthOf(0);
+});
+
+it('releases and re-acquires host aria-labelledby across disconnect and a shadow-root move', async () => {
+  const host = await fixture<HTMLElement>(html`
+    <div>
+      <span id="ext-queue-label">Outer label</span>
+      <lr-prompt-queue aria-labelledby="ext-queue-label" .items=${items}></lr-prompt-queue>
+    </div>
+  `);
+  const el = host.querySelector('lr-prompt-queue') as LyraPromptQueue;
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement & {
+    ariaLabelledByElements?: readonly Element[] | null;
+  };
+  const outerLabel = host.querySelector('#ext-queue-label')!;
+  const supportsReferences = 'ariaLabelledByElements' in base;
+  if (supportsReferences) expect((base.ariaLabelledByElements ?? []).includes(outerLabel)).to.equal(true);
+
+  el.remove();
+  expect((el as unknown as { regionLabel?: unknown }).regionLabel === undefined).to.equal(true);
+  if (supportsReferences) expect((base.ariaLabelledByElements ?? []).includes(outerLabel)).to.equal(false);
+
+  const shadowHost = document.createElement('div');
+  document.body.append(shadowHost);
+  try {
+    const shadow = shadowHost.attachShadow({ mode: 'open' });
+    const innerLabel = document.createElement('span');
+    innerLabel.id = 'ext-queue-label';
+    innerLabel.textContent = 'Shadow root label';
+    shadow.append(innerLabel, el);
+    await el.updateComplete;
+    expect((el as unknown as { regionLabel?: unknown }).regionLabel === undefined).to.equal(false);
+    if (supportsReferences) {
+      const references = base.ariaLabelledByElements ?? [];
+      expect(references.includes(innerLabel)).to.equal(true);
+      expect(references.includes(outerLabel)).to.equal(false);
+    }
+  } finally {
+    shadowHost.remove();
+  }
+});
+
+it('paints the tokenized focus ring on [part="base"] when fallback-focused via keyboard', async () => {
+  const el = await fixture<LyraPromptQueue>(html`
+    <lr-prompt-queue data-lr-theme-scope
+      style="--lr-focus-ring-width: 3px; --lr-focus-ring-offset: 2px"
+      .items=${[]}
+    ></lr-prompt-queue>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await focusByKeyboard(base);
+  expect(el.shadowRoot!.activeElement === base).to.equal(true);
+  const computed = getComputedStyle(base);
+  expect(computed.outlineStyle).to.equal('solid');
+  expect(computed.outlineWidth).to.equal('3px');
+  expect(computed.outlineOffset).to.equal('2px');
+});

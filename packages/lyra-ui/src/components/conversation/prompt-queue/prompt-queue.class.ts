@@ -52,7 +52,7 @@ const MAX_PROJECTED_QUEUE_ITEMS = 10_000;
 const MAX_PROJECTED_QUEUE_ATTACHMENTS = 10_000;
 const QUEUE_PAGE_SIZE = 20;
 const ATTACHMENT_PREVIEW_SIZE = 50;
-interface QueueAttachmentBudget { remaining: number; readonly onTruncate: () => void; }
+interface QueueAttachmentBudget { remaining: number; readonly onTruncate: (omitted: number) => void; }
 
 interface CanonicalPromptQueueAttachment {
   readonly id: string;
@@ -122,7 +122,7 @@ function projectPromptQueueAttachments(value: unknown, budget: QueueAttachmentBu
 
     const attachments: CanonicalPromptQueueAttachment[] = [];
     const length = Math.min(sourceLength, budget.remaining);
-    if (length < sourceLength) budget.onTruncate();
+    if (length < sourceLength) budget.onTruncate(sourceLength - length);
     for (let index = 0; index < length; index += 1) {
       budget.remaining--;
       const descriptor = getOwnDataDescriptor(value, String(index));
@@ -180,7 +180,7 @@ function projectPromptQueueItem(value: unknown, budget: QueueAttachmentBudget): 
   }
 }
 
-function projectPromptQueueItems(value: unknown, onTruncate: () => void): readonly CanonicalPromptQueueItem[] {
+function projectPromptQueueItems(value: unknown, onTruncate: (omitted: number) => void): readonly CanonicalPromptQueueItem[] {
   const budget: QueueAttachmentBudget = { remaining: MAX_PROJECTED_QUEUE_ATTACHMENTS, onTruncate };
   return projectFrozenRows(
     value,
@@ -293,10 +293,29 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
   private regionLabel?: ResolvedAriaRelationshipLease;
+  private regionEl: HTMLElement | null = null;
   private readonly labelRegion = (target?: Element): void => {
-    this.regionLabel?.release();
-    this.regionLabel = target ? acquireResolvedAriaRelationship(this, target as HTMLElement, 'aria-labelledby') : undefined;
+    this.regionEl = (target as HTMLElement | undefined) ?? null;
+    if (!this.isConnected) {
+      this.releaseRegionLabel();
+      return;
+    }
+    this.syncRegionLabel();
   };
+  private syncRegionLabel(): void {
+    if (!this.isConnected) return;
+    const target = this.regionEl ?? this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
+    if (!target) {
+      this.releaseRegionLabel();
+      return;
+    }
+    if (this.regionLabel) this.regionLabel.update(target);
+    else this.regionLabel = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
+  }
+  private releaseRegionLabel(): void {
+    this.regionLabel?.release();
+    this.regionLabel = undefined;
+  }
   private readonly hostDescription = new HostDescriptionController(this, () => this.shadowRoot?.querySelector('[part="base"]') ?? null);
   protected static override collectionSupport = collectionSupport;
 
@@ -339,7 +358,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
 
   @state() private page = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private readonly inputLossByItems = new WeakSet<readonly CanonicalPromptQueueItem[]>();
+  private readonly attachmentLossByItems = new WeakMap<readonly CanonicalPromptQueueItem[], number>();
   private readonly drafts = new Map<string, { sourceValue: string; value: string }>();
 
   /** The move or removal this queue last requested, awaiting the host's controlled `items`. */
@@ -368,9 +387,9 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       return EMPTY_CANONICAL_PROMPT_QUEUE_ITEMS;
     const cached = this.canonicalItemsBySource.get(source);
     if (cached) return cached;
-    let truncated = false;
-    const result = projectPromptQueueItems(source, () => { truncated = true; });
-    if (truncated) this.inputLossByItems.add(result);
+    let omittedAttachments = 0;
+    const result = projectPromptQueueItems(source, (omitted) => { omittedAttachments += omitted; });
+    if (omittedAttachments > 0) this.attachmentLossByItems.set(result, omittedAttachments);
     this.canonicalItemsBySource.set(source, result);
     return result;
   }
@@ -399,8 +418,6 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       for (const [id, draft] of this.drafts) {
         if (byId.get(id)?.value !== draft.sourceValue) this.drafts.delete(id);
       }
-      if (this.hasUpdated && this.inputTruncated)
-        this.announcements.announcePolite(this.localize('promptQueueInputLimit'));
       this.resolveRequestedChange(currentItems);
     }
     if (!changed.has('items') && !changed.has('readonly') && !changed.has('disabled') && !changed.has('page')) return;
@@ -428,10 +445,11 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const editorRemoved = editorFocused && changed.has('readonly') && this.readonly;
     const controlDisabled = changed.has('disabled') && this.disabled;
     if (!rowRemoved && !rowMoved && !editorRemoved && !controlDisabled) return;
-    const target = rowRemoved
-      ? items[Math.min(Math.max(previousIndex, 0), items.length - 1)]
-      : items.find((item) => item.id === focusedId);
-    if (target) this.page = Math.floor(items.indexOf(target) / QUEUE_PAGE_SIZE);
+    const targetIndex = rowRemoved
+      ? Math.min(Math.max(previousIndex, 0), items.length - 1)
+      : index;
+    const target = targetIndex >= 0 ? items[targetIndex] : undefined;
+    if (target) this.page = Math.floor(targetIndex / QUEUE_PAGE_SIZE);
     const rowActions = focusedItem?.querySelectorAll<HTMLElement>('[data-action]') ?? [];
     this.pendingRemovalFocus = {
       editor: editorFocused,
@@ -464,6 +482,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.syncInputLimitAnnouncement();
     if (this.changeAnnouncement) {
       this.announcements.announcePolite(this.changeAnnouncement);
       this.changeAnnouncement = '';
@@ -525,20 +544,48 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')?.focus();
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.syncRegionLabel();
+      this.syncInputLimitAnnouncement();
+    }
+  }
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.releaseRegionLabel();
+    if (this.hasUpdated) this.syncRegionLabel();
     this.hostDescription.adopted();
     this.announcements.adopted();
   }
   override disconnectedCallback(): void {
+    this.releaseRegionLabel();
     this.pendingRemovalFocus = undefined;
     this.requestedChange = undefined;
     this.changeAnnouncement = '';
     super.disconnectedCallback();
   }
 
+  private get inputTruncationState(): string {
+    const itemsLoss = publicCollectionTruncation(this, 'items');
+    const attachmentLoss = this.attachmentLossByItems.get(this.effectiveItems) ?? 0;
+    if (!itemsLoss && attachmentLoss === 0) return '';
+    return `${itemsLoss ? `${itemsLoss.source}:${itemsLoss.retained}:${itemsLoss.kept}` : ''}|${attachmentLoss}`;
+  }
+
   private get inputTruncated(): boolean {
-    return Boolean(publicCollectionTruncation(this, 'items')) || this.inputLossByItems.has(this.effectiveItems);
+    return this.inputTruncationState !== '';
+  }
+
+  private syncInputLimitAnnouncement(): void {
+    const state = this.inputTruncationState;
+    this.announcements.transition(
+      'input-limit',
+      state,
+      state ? this.localize('promptQueueInputLimit') : '',
+      'polite',
+      true,
+    );
   }
 
   private changePage(page: number): void {
@@ -584,6 +631,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
 
   private removeItem(item: CanonicalPromptQueueItem): void {
     if (this.disabled) return;
+    if (!this.effectiveItems.some((candidate) => candidate.id === item.id)) return;
     this.requestedChange = { id: item.id, reason: 'remove', toIndex: -1 };
     this.emitChange(
       this.effectiveItems
@@ -654,7 +702,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
         : html`<span part="value">${item.value}</span>`}
       ${item.attachments?.length
         ? html`<ul part="attachments" aria-label=${itemCount > 1
-            ? this.localize('promptQueueItemAttachments', undefined, { index: getNumberFormat(this.effectiveLocale).format(index + 1) })
+            ? this.localize('promptQueueItemAttachments', undefined, { index: formattedIndex })
             : this.localize('promptInputAttachments')}>
             ${item.attachments.slice(0, ATTACHMENT_PREVIEW_SIZE).map((attachment) => html`
               <li part="attachment">${attachment.name || this.localize('attachmentUntitledFile')}</li>

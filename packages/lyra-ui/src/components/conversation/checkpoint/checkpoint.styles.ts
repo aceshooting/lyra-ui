@@ -67,12 +67,13 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='restore-button'] {
+    --_lr-checkpoint-button-fill: var(--lr-checkpoint-button-bg, var(--lr-color-surface));
     gap: var(--lr-size-0-35em);
     flex: 0 0 auto;
     padding: var(--lr-size-0-25rem) var(--lr-checkpoint-button-padding-inline, var(--lr-space-s));
     border: var(--lr-border-width-thin) solid var(--lr-checkpoint-button-border-color, var(--lr-color-border));
     border-radius: var(--lr-checkpoint-button-radius, var(--lr-radius-pill));
-    background: var(--lr-checkpoint-button-bg, var(--lr-color-surface));
+    background: var(--_lr-checkpoint-button-fill);
     color: var(--lr-checkpoint-button-color, var(--lr-color-text));
   }
   [part='restore-button']:hover:not([aria-disabled='true']) {
@@ -85,7 +86,7 @@ export const styles = css`
   [part='restore-button']:active:not([aria-disabled='true']) {
     border-color: var(--lr-checkpoint-button-hover-border-color, var(--lr-color-brand));
     color: var(--lr-checkpoint-button-hover-color, var(--lr-color-brand));
-    background: var(--lr-checkpoint-button-active-bg, ${activeFill('var(--lr-color-surface)')});
+    background: var(--lr-checkpoint-button-active-bg, ${activeFill('var(--_lr-checkpoint-button-fill)')});
   }
   [part='restore-button']:focus-visible {
     ${focusRing}

@@ -3,7 +3,7 @@ export type { LyraChartPreparedData, LyraChartSourcePointSelectDetail, LyraChart
 export type { LyraScatterColorScale } from './scatter-color-scale.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraChart, type LyraChartDatasetConfiguration, type LyraChartFormatSurface, type LyraChartPlugin, type LyraChartPoint, type LyraChartType } from './chart.class.js';
+import { LyraChart, type LyraChartConfiguration, type LyraChartDatasetConfiguration, type LyraChartFormatSurface, type LyraChartPlugin, type LyraChartPoint, type LyraChartType } from './chart.class.js';
 import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
 import { styles as scatterStyles } from './scatter-chart.styles.js';
@@ -153,6 +153,14 @@ export class LyraScatterChart extends LyraChart {
   };
   private readonly ringPlugins: readonly LyraChartPlugin[] = Object.freeze([this.ringPlugin]);
   private domainMemo?: { readonly keys: readonly unknown[]; readonly value: ScatterColorDomain | undefined };
+  private observedSlottedConfig?: LyraChartConfiguration;
+
+  protected override normalizeEffectiveConfig(
+    config: LyraChartConfiguration | undefined,
+  ): LyraChartConfiguration | undefined {
+    if (this.config === undefined) this.observedSlottedConfig = config;
+    return super.normalizeEffectiveConfig(config);
+  }
 
   private get activeColorScale(): Exclude<LyraScatterColorScale, 'none'> | undefined {
     const scale = normalizeScatterColorScale(this.colorScale);
@@ -160,9 +168,13 @@ export class LyraScatterChart extends LyraChart {
   }
 
   private colorDomain(): ScatterColorDomain | undefined {
-    if (!this.activeColorScale) return undefined;
+    if (!this.activeColorScale || this.preparedDataInput() !== null) return undefined;
+    const activeConfig = this.config ?? this.observedSlottedConfig;
+    const effectiveType = typeof activeConfig?.type === 'string' ? activeConfig.type : this.type;
+    if (effectiveType !== 'scatter' && effectiveType !== 'bubble') return undefined;
+    if (Array.isArray(activeConfig?.data?.datasets)) return undefined;
     const keys = [this.datasets, this.colorMin, this.colorMax, this.colorMidpoint];
-    if (this.domainMemo?.keys.every((key, index) => key === keys[index])) return this.domainMemo.value;
+    if (this.domainMemo?.keys.every((key, index) => Object.is(key, keys[index]))) return this.domainMemo.value;
     const datasets = this.datasets;
     function* values(): Generator<number> {
       for (const series of datasets) {
@@ -291,9 +303,9 @@ export class LyraScatterChart extends LyraChart {
       ctx.clip();
     }
     chart.data.datasets.forEach((dataset, datasetIndex) => {
-      if (!chart.isDatasetVisible(datasetIndex)) return;
+      if (!chart.isDatasetVisible(datasetIndex) || !Array.isArray(dataset.data)) return;
       const elements = chart.getDatasetMeta(datasetIndex).data;
-      dataset.data?.forEach((entry, index) => {
+      dataset.data.forEach((entry, index) => {
         const id = (entry as LyraChartPoint | null | undefined)?.id;
         if (id === undefined) return;
         const isSelected = selected.has(id);
@@ -350,8 +362,8 @@ export class LyraScatterChart extends LyraChart {
       return `color-mix(in srgb, ${stop(low + 1)} ${Math.round((1 - fraction) * 10_000) / 100}%, ${stop(low + 2)})`;
     };
     const classes = scatterColorSteps(this.colorSteps);
-    const middle = scale === 'diverging' && domain.max > domain.min
-      ? Math.round(((domain.midpoint - domain.min) / (domain.max - domain.min)) * 10_000) / 100
+    const middle = scale === 'diverging'
+      ? Math.round(scatterColorPosition(domain.midpoint, domain, 'sequential') * 10_000) / 100
       : 50;
     const gradient = `linear-gradient(to ${this.effectiveDirection === 'rtl' ? 'left' : 'right'}, ${stop(1)}, ${stop(2)} ${middle}%, ${stop(3)})`;
     const label = this.colorLabel.trim();
@@ -360,7 +372,7 @@ export class LyraScatterChart extends LyraChart {
       role="img"
       aria-label=${this.localize('scatterColorScaleRange', undefined, { label: this.colorName, min, max })}
     >
-      ${label ? html`<span part="color-legend-label">${label}</span>` : nothing}
+      ${label ? html`<span part="color-legend-label" class="bidi">${label}</span>` : nothing}
       <div part="color-legend-bar" style=${styleMap(classes ? {} : { backgroundImage: gradient })}>
         ${classes
           ? Array.from({ length: classes }, (_, index) => html`<span
@@ -370,8 +382,8 @@ export class LyraScatterChart extends LyraChart {
           : nothing}
       </div>
       <div part="color-legend-ticks">
-        <span part="color-legend-tick">${min}</span>
-        <span part="color-legend-tick">${max}</span>
+        <span part="color-legend-tick" class="bidi">${min}</span>
+        <span part="color-legend-tick" class="bidi">${max}</span>
       </div>
     </div>`;
   }

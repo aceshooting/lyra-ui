@@ -1,5 +1,5 @@
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disclosureChevron, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -153,22 +153,11 @@ export const styles = css`
   [part='retry-button']:focus-visible {
     ${focusRing}
   }
-  [part='collapse-button'] .chevron {
-    display: inline-flex;
-    transition: transform var(--lr-transition-fast);
-  }
-  /* Chevron points at the content: down while expanded, right at rest while collapsed -- same
-     rotation direction as lr-code-block's and lr-thinking-panel's own toggles. */
-  :host(:not([collapsed])) [part='collapse-button'] .chevron {
-    transform: rotate(90deg);
-  }
-  /* RTL: the collapsed chevron mirrors to point left, the conventional mirrored disclosure-triangle
-     direction. Scoped to [collapsed], like lr-code-block's identical rule, so it never competes
-     with the expanded rule above, which needs no mirroring -- rotating this left-right-asymmetric
-     glyph 90deg already produces a symmetric down chevron. */
-  :host([collapsed]:dir(rtl)) [part='collapse-button'] .chevron {
-    transform: scaleX(-1);
-  }
+  ${disclosureChevron({
+    glyph: "[part='collapse-button'] .chevron",
+    expanded: ":host(:not([collapsed])) [part='collapse-button'] .chevron",
+    collapsedRtl: ":host([collapsed]:dir(rtl)) [part='collapse-button'] .chevron",
+  })}
 
   [part='attachments'] {
     display: flex;
@@ -300,13 +289,16 @@ export const styles = css`
     block-size: var(--lr-size-0-875em);
   }
 
+  @media (forced-colors: active) {
+    :host([message-role='user']) [part='bubble'] {
+      border-color: CanvasText;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     [part='status-indicator'] {
       animation: none !important;
       opacity: 1;
-    }
-    [part='collapse-button'] .chevron {
-      transition: none !important;
     }
   }
 `;

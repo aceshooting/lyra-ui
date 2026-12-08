@@ -10,6 +10,7 @@ import {
   codeBlockLineTransformer,
   parseHighlightLines,
   renderCodeBlockPlainCode,
+  resolveCodeBlockPreSuppliedGrammar,
   restoreCodeBlockLineFocus,
   scrollCodeBlockToAnchor,
   tokenizeCodeBlock,
@@ -271,12 +272,6 @@ describe("codeBlockLineTransformer", () => {
 // exercised here directly (in isolation from either custom element) so both components' own tests
 // only need to prove they delegate to it, not re-prove its rendering logic.
 describe("renderCodeBlockPlainCode", () => {
-  const localize = (
-    key: string,
-    _fallback?: string,
-    values?: Record<string, string | number>
-  ): string => (values ? `${key}:${JSON.stringify(values)}` : key);
-
   function renderInto(
     options: Parameters<typeof renderCodeBlockPlainCode>[0]
   ): HTMLElement {
@@ -293,7 +288,6 @@ describe("renderCodeBlockPlainCode", () => {
       focusedLine: 1,
       highlightedLines: new Set(),
       activeLines: new Set(),
-      localize,
       lineLabel: (line) => `Line ${line}`,
       lineNumberText: String,
       onLineActivate: () => {},
@@ -314,7 +308,6 @@ describe("renderCodeBlockPlainCode", () => {
       focusedLine: 2,
       highlightedLines: new Set([2]),
       activeLines: new Set(),
-      localize,
       lineLabel: (line) => `Line ${line}`,
       lineNumberText: String,
       onLineActivate: () => {},
@@ -341,7 +334,6 @@ describe("renderCodeBlockPlainCode", () => {
       focusedLine: 1,
       highlightedLines: new Set(),
       activeLines: new Set(),
-      localize,
       lineLabel: (line) => `Line ${line}`,
       lineNumberText: String,
       onLineActivate: (line) => activated.push(line),
@@ -752,6 +744,61 @@ describe('line-range anchors that cannot be trusted', () => {
     expect(await scrollCodeBlockToAnchor(host, { kind: 'line-range', start: 99 })).to.equal(false);
     expect(await scrollCodeBlockToAnchor({ ...host, sourceCode: 'one\ntwo' }, { kind: 'line-range', start: 0 })).to.equal(false);
     expect(await scrollCodeBlockToAnchor({ ...host, sourceCode: 'one\ntwo' }, { kind: 'line-range', start: 3 })).to.equal(false);
+    expect(await scrollCodeBlockToAnchor({ ...host, sourceCode: 'one\ntwo' }, { kind: 'line-range', start: Number.NaN })).to.equal(false);
+    expect(await scrollCodeBlockToAnchor({ ...host, sourceCode: 'one\ntwo' }, { kind: 'line-range', start: 1.5 })).to.equal(false);
+    expect(
+      await scrollCodeBlockToAnchor(
+        { ...host, sourceCode: 'one\ntwo' },
+        { kind: 'line-range', start: '1"]' as unknown as number },
+      ),
+    ).to.equal(false);
+  });
+
+  it('scrolls relative to [part="body"] rather than document offsetParent', async () => {
+    const root = document.createElement('div');
+    const body = document.createElement('div');
+    body.setAttribute('part', 'body');
+    const line = document.createElement('span');
+    line.setAttribute('data-line', '2');
+    body.append(line);
+    root.append(body);
+    Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
+    Object.defineProperty(body, 'scrollTop', { configurable: true, value: 40 });
+    body.getBoundingClientRect = () => ({ top: 300 } as DOMRect);
+    line.getBoundingClientRect = () => ({ top: 420 } as DOMRect);
+    Object.defineProperty(line, 'offsetTop', { configurable: true, value: 900 });
+    let scrollTopTarget: number | undefined;
+    body.scrollTo = ((options?: ScrollToOptions) => {
+      scrollTopTarget = options?.top;
+    }) as HTMLElement['scrollTo'];
+
+    const ok = await scrollCodeBlockToAnchor(
+      {
+        sourceCode: 'one\ntwo\nthree',
+        highlights: [],
+        renderRoot: root,
+        updateComplete: Promise.resolve(true),
+      },
+      { kind: 'line-range', start: 2 },
+    );
+    expect(ok).to.equal(true);
+    // 40 + (420 - 300) - 100 / 2 = 110 (not offsetTop-based 850).
+    expect(scrollTopTarget).to.equal(110);
+  });
+});
+
+describe('resolveCodeBlockPreSuppliedGrammar', () => {
+  it('ignores prototype-chain properties and preserves non-normalized map keys', () => {
+    const empty: Record<string, string> = {};
+    expect(resolveCodeBlockPreSuppliedGrammar(empty, 'constructor')).to.equal(undefined);
+    expect(resolveCodeBlockPreSuppliedGrammar(empty, 'toString')).to.equal(undefined);
+    expect(resolveCodeBlockPreSuppliedGrammar(empty, 'valueOf')).to.equal(undefined);
+
+    const map = { MyLang: 'custom-grammar' };
+    expect(resolveCodeBlockPreSuppliedGrammar(map, 'MyLang')).to.deep.equal({
+      key: 'MyLang',
+      source: 'custom-grammar',
+    });
   });
 });
 

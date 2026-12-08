@@ -150,7 +150,7 @@ export class LyraAudioVisualizer extends LyraElement {
   private stopMotionWatch?: () => void;
   private reducedMotion = false;
   private readonly drawFrameRequest = new OwnedFrame(this);
-  private lastAmbientDrawMs = 0;
+  private lastAmbientDrawMs = Number.NEGATIVE_INFINITY;
   private nextTrackCheckMs = 0;
   private readonly amplitudes: number[] = [];
   private generatedAriaLabel?: string;
@@ -166,6 +166,8 @@ export class LyraAudioVisualizer extends LyraElement {
   private analyser?: AnalyserNode;
   private sourceNode?: MediaStreamAudioSourceNode;
   private timeDomainData?: Uint8Array<ArrayBuffer>;
+  private wiredStream?: MediaStream;
+  private wiredMode?: AudioVisualizerMode;
 
   private readonly visibility = new VisibilityGate(this, {
     onVisible: (visible, wasPaintable) => {
@@ -233,7 +235,7 @@ export class LyraAudioVisualizer extends LyraElement {
     this.resolvedColors = undefined;
     this.ambientDurationMs = undefined;
     this.syncAnalyser();
-    this.lastAmbientDrawMs = 0;
+    this.lastAmbientDrawMs = Number.NEGATIVE_INFINITY;
     this.scheduleDraw();
   }
 
@@ -280,6 +282,8 @@ export class LyraAudioVisualizer extends LyraElement {
       this.sourceNode = undefined;
       this.analyser = undefined;
       this.timeDomainData = undefined;
+      this.wiredStream = undefined;
+      this.wiredMode = undefined;
       if (this.audioCtx) void this.audioCtx.suspend().catch(() => {});
       return;
     }
@@ -288,6 +292,20 @@ export class LyraAudioVisualizer extends LyraElement {
     if (!stream) return;
     const owner = this.ownerDocument.defaultView;
     if (!owner) return;
+
+    if (this.wiredStream === stream && this.sourceNode && this.analyser && this.audioCtx) {
+      if (this.wiredMode === this.mode) return;
+      try {
+        this.analyser.fftSize = this.mode === 'waveform' ? 2048 : 256;
+        this.timeDomainData = new owner.Uint8Array(this.analyser.frequencyBinCount);
+        this.wiredMode = this.mode;
+        return;
+      } catch {
+        this.closeAudioContext();
+        return;
+      }
+    }
+
     let context = this.audioCtx;
     let source: MediaStreamAudioSourceNode | undefined;
     try {
@@ -310,11 +328,24 @@ export class LyraAudioVisualizer extends LyraElement {
       this.sourceNode = source;
       this.analyser = analyser;
       this.timeDomainData = data;
+      this.wiredStream = stream;
+      this.wiredMode = this.mode;
       // `resume()`/`suspend()` settle asynchronously, and the parked draw loop only animates while
       // the context reports `running` — restart it once the transition lands.
       void context.resume().catch(() => {});
     } catch {
-      source?.disconnect();
+      try {
+        source?.disconnect();
+      } catch {
+        // Ignore teardown failures on a partially constructed source node.
+      }
+      if (this.sourceNode && this.sourceNode !== source) {
+        try {
+          this.sourceNode.disconnect();
+        } catch {
+          // Ignore teardown failures on a previously attached source node.
+        }
+      }
       // A failed source/analyser construction is not reusable state. Close both a newly-created
       // and a previously parked context so the next valid stream starts from a clean transaction.
       if (context) {
@@ -325,6 +356,8 @@ export class LyraAudioVisualizer extends LyraElement {
       this.sourceNode = undefined;
       this.analyser = undefined;
       this.timeDomainData = undefined;
+      this.wiredStream = undefined;
+      this.wiredMode = undefined;
     }
   }
 
@@ -337,6 +370,8 @@ export class LyraAudioVisualizer extends LyraElement {
     this.sourceNode = undefined;
     this.analyser = undefined;
     this.timeDomainData = undefined;
+    this.wiredStream = undefined;
+    this.wiredMode = undefined;
     if (this.audioCtx) {
       this.audioCtx.removeEventListener('statechange', this.onAudioCtxStateChange);
       void this.audioCtx.close().catch(() => {});
@@ -549,13 +584,14 @@ export class LyraAudioVisualizer extends LyraElement {
     const size = this.hostSize ?? this.getBoundingClientRect();
     const w = Math.max(1, size.width);
     const h = Math.max(1, size.height || 48);
-    const dpr = this.ownerDocument.defaultView?.devicePixelRatio || 1;
+    const rawDpr = this.ownerDocument.defaultView?.devicePixelRatio;
+    const dpr = rawDpr && rawDpr > 0 ? finiteRange(rawDpr, 1, 0.25, 4) : 1;
     // Assigning `width`/`height` reallocates and clears the backing store even when the value is
     // unchanged, so only touch them when the target really differs (canvas dimensions truncate
     // fractional assignments, hence the floor). `setTransform` (absolute, unlike a relative
     // `scale`) keeps the DPR mapping correct whether or not this frame resized.
-    const backingW = Math.floor(w * dpr);
-    const backingH = Math.floor(h * dpr);
+    const backingW = Math.max(1, Math.floor(w * dpr));
+    const backingH = Math.max(1, Math.floor(h * dpr));
     if (canvas.width !== backingW) canvas.width = backingW;
     if (canvas.height !== backingH) canvas.height = backingH;
     const cssW = `${w}px`;

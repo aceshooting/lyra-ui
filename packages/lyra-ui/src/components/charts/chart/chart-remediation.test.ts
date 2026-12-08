@@ -642,3 +642,73 @@ for (const tag of ['lr-chart', 'lr-box-plot']) for (const reconnect of [false, t
     }
   });
 }
+
+it('uses nearest interaction mode for bubble charts and preserves subclass ownChartPlugins with config.plugins', async () => {
+  const bubble = mountChart('lr-bubble-chart') as LyraChart;
+  bubble.datasets = [{ label: 'Bubbles', points: [{ x: 1, y: 2, r: 5 }] }];
+  await bubble.updateComplete;
+  const bubblePeer = await liveChart(bubble);
+  expect((bubblePeer.options.interaction as { mode?: string } | undefined)?.mode).to.equal('nearest');
+
+  const scatter = mountChart('lr-scatter-chart') as LyraChart;
+  scatter.datasets = [{ label: 'Points', points: [{ x: 1, y: 2 }] }];
+  scatter.config = { plugins: [] };
+  await scatter.updateComplete;
+  const scatterPeer = await liveChart(scatter);
+  const plugins = (scatterPeer.config as unknown as { plugins?: { id?: string }[] }).plugins ?? [];
+  expect(plugins.some(plugin => plugin.id === 'lrScatterPointRings')).to.equal(true);
+});
+
+it('detects theme changes on band opacity, focus ring and annotation tone tokens', async () => {
+  const scope = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style="width:400px; --lr-chart-band-opacity: 0.2; --lr-focus-ring-color: rgb(1, 2, 3); --lr-focus-ring-width: 2px; --lr-color-danger: rgb(200, 10, 10)">
+    <lr-chart without-animation .labels=${['A', 'B']} .datasets=${[{ label: 'S', data: [1, 2] }]}
+      .annotations=${[{ axis: 'y', value: 1.5, tone: 'danger' }]}></lr-chart>
+  </div>`);
+  const chart = scope.querySelector<LyraChart>('lr-chart')!;
+  await liveChart(chart);
+  const tokens = (chart as unknown as {
+    canvasTokens: { hasThemeChanged(): boolean; rememberTheme(): void };
+    annotationOptions(tick: string): Record<string, unknown>;
+  });
+  tokens.annotationOptions('rgb(0, 0, 0)');
+  tokens.canvasTokens.rememberTheme();
+  expect(tokens.canvasTokens.hasThemeChanged()).to.equal(false);
+
+  scope.style.setProperty('--lr-chart-band-opacity', '0.5');
+  expect(tokens.canvasTokens.hasThemeChanged()).to.equal(true);
+  tokens.canvasTokens.rememberTheme();
+
+  scope.style.setProperty('--lr-focus-ring-color', 'rgb(9, 8, 7)');
+  expect(tokens.canvasTokens.hasThemeChanged()).to.equal(true);
+  tokens.canvasTokens.rememberTheme();
+
+  scope.style.setProperty('--lr-focus-ring-width', '4px');
+  expect(tokens.canvasTokens.hasThemeChanged()).to.equal(true);
+  tokens.canvasTokens.rememberTheme();
+
+  scope.style.setProperty('--lr-color-danger', 'rgb(10, 200, 10)');
+  expect(tokens.canvasTokens.hasThemeChanged()).to.equal(true);
+});
+
+it('tracks ancestor data-lr-motion changes after cross-document adoption without arming while detached', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const chart = document.createElement('lr-chart') as LyraChart;
+  chart.labels = ['A'];
+  chart.datasets = [{ label: 'S', data: [1] }];
+  try {
+    const doc = frame.contentDocument!;
+    doc.adoptNode(chart);
+    // Detached adoption must not arm before connection; connecting into the iframe observes its ancestors.
+    const wrapper = doc.createElement('div');
+    wrapper.append(chart);
+    doc.body.append(wrapper);
+    await waitUntil(() => peer(chart) !== undefined, 'adopted chart should initialize', { timeout: 5000 });
+    await chart.updateComplete;
+    wrapper.setAttribute('data-lr-motion', 'reduce');
+    await waitUntil(() => peer(chart)?.options.animation === false, 'adopted chart should observe ancestor data-lr-motion', { timeout: 5000 });
+  } finally {
+    chart.remove();
+    frame.remove();
+  }
+});

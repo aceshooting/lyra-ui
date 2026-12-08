@@ -2,7 +2,7 @@ import { expectLabelInName, reviewComponentLabels } from '../../../../test/revie
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
-import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from "../../../../test/wtr-mouse.js";
 import "../../lr-conversation-item.js";
 import type {
   LyraConversationItem,
@@ -2069,4 +2069,102 @@ it('forwards host focus() and blur() to the selectable row, including before the
   expect(el.shadowRoot!.activeElement === row, 'row focused').to.be.true;
   el.blur();
   expect(el.shadowRoot!.activeElement === null, 'blurred').to.be.true;
+});
+
+it('falls back to the default timestamp when formatTimestamp throws, is non-callable, or returns nullish', async () => {
+  const ts = new Date('2024-03-01T10:30:00Z');
+  const el = await fixtureItem(html`<lr-conversation-item label="Thread" .timestamp=${ts}></lr-conversation-item>`);
+  const expected = el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent;
+  expect((expected ?? '').trim().length).to.be.greaterThan(0);
+
+  el.formatTimestamp = () => { throw new Error('boom'); };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
+
+  el.formatTimestamp = () => undefined as unknown as string;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
+
+  el.formatTimestamp = 'bad' as unknown as (date: Date) => string;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
+});
+
+it('does not emit lr-rename if withoutRename flips true synchronously before a rename commits', async () => {
+  const el = await fixtureItem(html`<lr-conversation-item conversation-id="c1" label="Old"></lr-conversation-item>`);
+  const renamed: unknown[] = [];
+  el.addEventListener('lr-rename', (e) => renamed.push(e.detail));
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="rename-button"]')!.click();
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]')!;
+  input.value = 'New';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+
+  el.withoutRename = true;
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await el.updateComplete;
+  expect(renamed).to.deep.equal([]);
+});
+
+it('suppresses active-row press and secondary-text hover feedback when disabled', async () => {
+  const el = await fixtureItem(html`
+    <lr-conversation-item
+      active
+      disabled
+      label="Disabled active"
+      excerpt="Snippet"
+      .timestamp=${new Date()}
+      style="--lr-conversation-item-active-bg: rgb(15, 25, 35)"
+    ></lr-conversation-item>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  const excerpt = el.shadowRoot!.querySelector<HTMLElement>('[part="excerpt"]')!;
+  const timestamp = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+  const restingBg = getComputedStyle(base).backgroundColor;
+
+  const plainDisabled = await fixtureItem(html`
+    <lr-conversation-item
+      disabled
+      label="Disabled plain"
+      excerpt="Snippet"
+      .timestamp=${new Date()}
+    ></lr-conversation-item>
+  `);
+  const plainExcerpt = plainDisabled.shadowRoot!.querySelector<HTMLElement>('[part="excerpt"]')!;
+  const plainTimestamp = plainDisabled.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+  const restingExcerptColor = getComputedStyle(plainExcerpt).color;
+  const restingTimestampColor = getComputedStyle(plainTimestamp).color;
+
+  try {
+    await hoverUntilMatched(base, 'disabled active row hover');
+    await sendMouse({ type: 'down' });
+    await settlePointer();
+    expect(getComputedStyle(base).backgroundColor).to.equal(restingBg);
+    await sendMouse({ type: 'up' });
+
+    await hoverUntilMatched(plainDisabled, 'disabled plain row hover');
+    await settlePointer();
+    expect(getComputedStyle(plainExcerpt).color).to.equal(restingExcerptColor);
+    expect(getComputedStyle(plainTimestamp).color).to.equal(restingTimestampColor);
+    expect(getComputedStyle(excerpt).color).to.not.equal('');
+    expect(getComputedStyle(timestamp).color).to.not.equal('');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('honors --lr-conversation-item-align: center on the timestamp', async () => {
+  const el = await fixtureItem(html`
+    <lr-conversation-item
+      label="Single line"
+      .timestamp=${new Date()}
+      style="--lr-conversation-item-align: center"
+    >
+      <span slot="start" style="display:block; block-size: 40px; inline-size: 20px"></span>
+    </lr-conversation-item>
+  `);
+  const rowRect = el.shadowRoot!.querySelector('[part="select-button"]')!.getBoundingClientRect();
+  const timeRect = el.shadowRoot!.querySelector('[part="timestamp"]')!.getBoundingClientRect();
+  expect(timeRect.top + timeRect.height / 2).to.be.closeTo(rowRect.top + rowRect.height / 2, 2);
 });

@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
 import '../../lr-bubble-chart.js';
+import '../../lr-doughnut-chart.js';
 import '../../lr-histogram.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
@@ -336,4 +337,19 @@ it('recovers simplified snapshot data when the assigned config script becomes in
   assign('{');
   await waitUntil(() => el.exportData('csv').includes('Legacy,6'));
   expect(await renderedColors()).to.deep.equal([true, false]);
+});
+
+it('does not overwrite a live doughnut chart center opening when taking a resized snapshot', async () => {
+  const el = await fixture<LyraChart>(html`<lr-doughnut-chart without-animation height="320px" style="width:400px"
+    .labels=${['A', 'B']} .datasets=${[{ label: 'Share', data: [60, 40] }]}>
+    <span slot="center">Total</span>
+  </lr-doughnut-chart>`);
+  await waitUntil(() => el.chart !== undefined && el.shadowRoot!.querySelector('[part="center"][data-fitted]') !== null);
+  await el.updateComplete;
+  const center = el.shadowRoot!.querySelector<HTMLElement>('[part="center"]')!;
+  const before = { left: center.style.left, top: center.style.top, maxInlineSize: center.style.maxInlineSize };
+  const url = await el.snapshotPng({ width: 120, height: 120 });
+  expect(url.startsWith('data:image/png;base64,')).to.equal(true);
+  await el.updateComplete;
+  expect({ left: center.style.left, top: center.style.top, maxInlineSize: center.style.maxInlineSize }).to.deep.equal(before);
 });

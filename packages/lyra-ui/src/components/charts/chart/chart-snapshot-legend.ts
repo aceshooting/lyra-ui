@@ -86,7 +86,8 @@ export function appendSnapshotLegend(host: HTMLElement, plot: HTMLCanvasElement)
     const font = `${button.fontStyle} ${button.fontWeight} ${button.fontSize} ${button.fontFamily}`;
     const lineHeight = pixels(button.lineHeight) || pixels(button.fontSize) * 1.2 || 1;
     probe.font = font;
-    const lines = wrapLabel(probe, label, maxLabelWidth, Math.ceil((maxHeight - plot.height) / lineHeight), host.lang || view.document.documentElement.lang);
+    const locale = (host as { effectiveLocale?: string }).effectiveLocale || host.lang || view.document.documentElement.lang;
+    const lines = wrapLabel(probe, label, maxLabelWidth, Math.ceil((maxHeight - plot.height) / lineHeight), locale);
     const widths = lines.map(text => Math.min(maxLabelWidth, probe.measureText(text).width));
     const textWidth = widths.reduce((a, b) => Math.max(a, b), 0);
     const width = Math.min(available, Math.max(pixels(button.minWidth), labelOffset + textWidth + pixels(button.paddingInlineEnd)));

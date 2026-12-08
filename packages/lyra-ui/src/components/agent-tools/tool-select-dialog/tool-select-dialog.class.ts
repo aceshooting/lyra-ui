@@ -6,7 +6,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -401,8 +402,9 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   @property({ attribute: false }) filter: ToolSelectFilter | null = null;
 
   @state() private query = '';
-  @state() private hasFooterSlot = false;
   @state() private renderedToolLimit = MAX_RENDERED_TOOLS;
+
+  private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly nativeModal = new NativeModalCarrier(this, {
     onCancel: () => {
@@ -426,16 +428,28 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   // render/keystroke) so a category's
   // aria-labelledby target keeps the same id across re-renders.
   private readonly categoryIds = new Map<ToolCategoryKey, string>();
-  /** Shown rows for the current catalog and query, kept across selection changes. */
-  private renderedWindow?: { readonly tools: readonly CanonicalTool[]; readonly query: string; readonly ids: ReadonlySet<string> };
+  /** Shown rows for the current catalog, query, and filter, kept across selection changes. */
+  private renderedWindow?: {
+    readonly tools: readonly CanonicalTool[];
+    readonly query: string;
+    readonly filter: ToolSelectFilter | null;
+    readonly ids: ReadonlySet<string>;
+  };
+
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const body = this.open ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
+      if (!body) return [];
+      return [{
+        el: body,
+        name: resolveAccessibleName(this, this.accessibleLabel, this.label, this.localize('selectTools')),
+      }];
+    });
+  }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // A hydrating first render must reproduce the server markup, which never saw the light DOM;
-    // the seed re-reads the children right after it, so a slotted footer is revealed.
-    this.seedFirstRenderState(() => {
-      this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
-    });
     if (changed.has('tools')) {
       this.canonicalToolsCache = undefined;
       this.renderedToolLimit = MAX_RENDERED_TOOLS;
@@ -462,14 +476,13 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncBodyRegion(changed.has('tools') || changed.has('query') || changed.has('renderedToolLimit'));
     if (changed.has('query') && changed.get('query') !== undefined && this.open) {
       const count = this.filteredGroups().total;
       this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined,
         {count: this.formatLocaleNumber(count), pluralCount: count}));
     }
-    if (this.open) this.modalSurface.show();
     if (changed.has('open') && this.open) {
+      this.modalSurface.show();
       this.overlay?.focusInitial();
     }
   }
@@ -490,28 +503,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = null;
     this.modalSurface.disconnect();
     this.overlay?.suspend();
-  }
-
-  private disposeBodyRegion?: () => void;
-  private bodyRegionEl: HTMLElement | null = null;
-  private bodyRegionName?: string;
-
-  /** Keeps the capped, scrolling body keyboard-scrollable (and named) only while it overflows. */
-  private syncBodyRegion(rearm = false): void {
-    const body = this.open && this.isConnected
-      ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
-    const name = body ? resolveAccessibleName(this, this.accessibleLabel, this.label, this.localize('selectTools')) : undefined;
-    if (!rearm && body === this.bodyRegionEl && name === this.bodyRegionName) return;
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = body;
-    this.bodyRegionName = name;
-    if (body) this.disposeBodyRegion = makeScrollRegionFocusable(body, name);
   }
 
   private activateOverlay(): void {
@@ -530,14 +523,6 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
       suspendWhenUnrendered: true,
     });
   }
-
-  // Reads the light-DOM `slot` attribute directly rather than the live `assignedElements()`
-  // snapshot: WebKit has been observed reporting the latter transiently empty for an unrelated
-  // forwarding-slot chain nested inside the assigned element (see `<lr-switch>`'s equivalent fix),
-  // even though the assigned child's own `slot` attribute never changed.
-  private onFooterSlotChange = (): void => {
-    this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
-  };
 
   /**
    * Close the dialog and return focus to whatever had it before the dialog
@@ -750,12 +735,41 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     return this.filteredCache = { tools, locale, q, filter, groups: matchingGroups, total: totalMatches };
   }
 
-  private get projection(): ToolProjection {
-    const { groups: matchingGroups, total: totalMatches, q } = this.filteredGroups();
-    const selectedIds = new Set(this.canonicalSelectedToolIds);
+  private selectionSummaryCache?: {
+    readonly tools: readonly CanonicalTool[];
+    readonly selectedToolIds: readonly string[];
+    readonly selectedIds: ReadonlySet<string>;
+    readonly selectedCount: number;
+  };
+
+  private selectionSummary(): {
+    readonly selectedIds: ReadonlySet<string>;
+    readonly selectedCount: number;
+  } {
+    const tools = this.canonicalTools;
+    const selectedToolIds = this.canonicalSelectedToolIds;
+    const cached = this.selectionSummaryCache;
+    if (cached && cached.tools === tools && cached.selectedToolIds === selectedToolIds) return cached;
+    const selectedIds = new Set(selectedToolIds);
+    let selectedCount = 0;
+    for (const tool of tools) {
+      if (selectedIds.has(tool.id)) selectedCount += 1;
+    }
+    const summary = { tools, selectedToolIds, selectedIds, selectedCount };
+    this.selectionSummaryCache = summary;
+    return summary;
+  }
+
+  private projectTools(selectedIds: ReadonlySet<string>): ToolProjection {
+    const { groups: matchingGroups, total: totalMatches, q, filter } = this.filteredGroups();
     const chosenIds = new Set<string>();
     const previous = this.renderedWindow;
-    const kept = previous && previous.tools === this.canonicalTools && previous.query === q ? previous.ids : null;
+    const kept = previous &&
+      previous.tools === this.canonicalTools &&
+      previous.query === q &&
+      previous.filter === filter
+      ? previous.ids
+      : null;
     if (kept) {
       for (const group of matchingGroups) {
         for (const tool of group.tools) {
@@ -779,7 +793,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
       }
       if (chosenIds.size >= this.renderedToolLimit) break;
     }
-    this.renderedWindow = { tools: this.canonicalTools, query: q, ids: chosenIds };
+    this.renderedWindow = { tools: this.canonicalTools, query: q, filter, ids: chosenIds };
     const groups = matchingGroups
       .map((group) => ({ category: group.category, tools: group.tools.filter((tool) => chosenIds.has(tool.id)) }))
       .filter((group) => group.tools.length > 0);
@@ -831,10 +845,14 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     `;
   }
 
-  private renderCategory(group: ToolGroup, selectedIds: ReadonlySet<string>): TemplateResult {
+  private renderCategory(
+    group: ToolGroup,
+    selectedIds: ReadonlySet<string>,
+    number: Intl.NumberFormat,
+  ): TemplateResult {
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const headingId = this.categoryId(group.category);
-    const formattedCount = getNumberFormat(this.effectiveLocale).format(group.tools.length);
+    const formattedCount = number.format(group.tools.length);
     return html`
       <div part="category" role="group" aria-labelledby=${headingId}>
         <div role=${level ? 'heading' : nothing} aria-level=${level ? Math.min(6, Number(level) + 1) : nothing} part="category-heading" id=${headingId}>
@@ -858,11 +876,10 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   override render(): TemplateResult {
     const level = resolveHeadingLevel(this.headingLevel, '2');
-    const projection = this.projection;
-    const groups = projection.groups;
     const tools = this.canonicalTools;
-    const selectedToolIds = this.canonicalSelectedToolIds;
-    const selectedIds = new Set(selectedToolIds);
+    const { selectedIds, selectedCount } = this.selectionSummary();
+    const projection = this.projectTools(selectedIds);
+    const groups = projection.groups;
     const hasTools = tools.length > 0;
     const label = this.label == null ? this.localize('selectTools') : this.label;
     const searchPlaceholder = this.searchPlaceholder == null
@@ -871,8 +888,6 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     const searchAccessibleName = searchPlaceholder.trim().length > 0
       ? searchPlaceholder
       : this.localize('searchToolsPlaceholder');
-    const knownIds = new Set(tools.map((tool) => tool.id));
-    const selectedCount = selectedToolIds.filter((id) => knownIds.has(id)).length;
     const number = getNumberFormat(this.effectiveLocale);
     const hostLabel = this.getAttribute('aria-label');
     const explicitLabel = hostLabel?.trim()
@@ -900,7 +915,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
             ?hidden=${!hasTools}
             >${this.localize('toolSelectSummary', undefined, {
               selected: number.format(selectedCount),
-              total: number.format(knownIds.size),
+              total: number.format(tools.length),
             })}</p
           >
         </div>
@@ -955,7 +970,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
                   ? this.localize('noMatchesQuery', undefined, { query: this.query })
                   : this.localize('toolSelectNoneAvailable')}
               </p>`
-            : repeat(groups, (group) => group.category, (group) => this.renderCategory(group, selectedIds))}
+            : repeat(groups, (group) => group.category, (group) => this.renderCategory(group, selectedIds, number))}
           ${projection.truncated
             ? html`<div part="limit">
                 <span>${this.localize('toolSelectLimit', undefined, {
@@ -967,8 +982,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
               </div>`
             : nothing}
         </div>
-        <div part="footer" ?hidden=${!this.hasFooterSlot}>
-          <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>
+        <div part="footer" ?hidden=${!this.slotPresence.has('footer')}>
+          <slot name="footer"></slot>
         </div>
         ${this.nativeModal.renderHelperSlot()}
       </div>

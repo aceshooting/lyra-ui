@@ -99,7 +99,7 @@ export const styles = css`
   [part='data-table-toggle']:active {
     background: var(
       --lr-chart-data-table-toggle-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-chart-data-table-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
 `;

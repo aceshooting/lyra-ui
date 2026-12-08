@@ -16,6 +16,7 @@ import type {
 import type { LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 import { projectChartSeries } from './chart-input-projection.js';
+import { resolveLegendGridPlacement, type ChartLegendGridPlacement } from './chart-surface-shared.js';
 import { histogramBucketIndex, histogramNumberFormat, type HistogramBucket } from './histogram-bin.js';
 import {
   binnedBuckets, distributionBuckets, explicitHistogramBucketIndex, extendHistogramBuckets, histogramBinRange,
@@ -244,25 +245,25 @@ export function histogramDistributionSummary(
   })], text.separator());
 }
 
-const zoneCache = new WeakMap<HistogramHost, { buckets: HistogramBucket[]; zones: readonly LyraHistogramZone[]; chartJs: boolean; colors: string[] }>();
+const zoneCache = new WeakMap<HistogramHost, { buckets: HistogramBucket[]; zones: readonly LyraHistogramZone[]; colors: string[] }>();
 
 /** @internal Per-bin colors from `zones`; undefined for stacked samples or no usable zone. */
-export function histogramZoneColors(el: HistogramHost, chartJs: boolean): readonly string[] | undefined {
+export function histogramZoneColors(el: HistogramHost): readonly string[] | undefined {
   if (!Array.isArray(el.zones) || !el.zones.length || (el.distribution == null && el.samples != null)) return undefined;
   const buckets = binnedBuckets(el);
   const cached = zoneCache.get(el);
-  if (cached?.buckets === buckets && cached.zones === el.zones && cached.chartJs === chartJs) return cached.colors;
+  if (cached?.buckets === buckets && cached.zones === el.zones) return cached.colors;
   const zones = el.zones.filter(zone => Number.isFinite(zone?.from) && sanitizeCssColor(zone.color))
     .slice().sort((a, b) => a.from - b.from);
   if (!zones.length) return undefined;
   let next = 0;
-  let color = chartJs ? 'var(--lr-chart-color-1, var(--lr-color-chart-1))' : builtinFillColor(0)!;
+  let color = builtinFillColor(0)!;
   const colors = buckets.map((_, index) => {
     const lower = histogramBinRange(el, index)![0];
     while (next < zones.length && lower >= zones[next]!.from) color = zones[next++]!.color;
     return color;
   });
-  zoneCache.set(el, { buckets, zones: el.zones, chartJs, colors });
+  zoneCache.set(el, { buckets, zones: el.zones, colors });
   return colors;
 }
 
@@ -341,7 +342,7 @@ interface HistogramAppendBatch {
 /** @internal Rolling-window raw sample appends, applied in call order in bounded chunks. */
 export class HistogramSampleAppender {
   private readonly batches: HistogramAppendBatch[] = [];
-  private timer?: ReturnType<typeof setTimeout>;
+  private cancelTimer?: () => void;
   /** True while the appender itself assigns `values`. */
   committing = false;
 
@@ -359,8 +360,8 @@ export class HistogramSampleAppender {
   }
 
   cancel(): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    this.cancelTimer?.();
+    this.cancelTimer = undefined;
     this.batches.length = 0;
   }
 
@@ -394,11 +395,13 @@ export class HistogramSampleAppender {
       }
       finally { this.committing = false; }
     }
-    if (this.batches.length) {
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
+    if (this.batches.length && !this.cancelTimer) {
+      const view = (this.host as Partial<Element>).ownerDocument?.defaultView ?? globalThis;
+      const handle = view.setTimeout(() => {
+        this.cancelTimer = undefined;
         this.continue();
       }, 0);
+      this.cancelTimer = () => view.clearTimeout(handle);
     }
   }
 }
@@ -408,7 +411,7 @@ export interface HistogramBuiltinFormatters {
   source: LyraChartValueFormatter;
   tick: (value: number) => string;
   table: (value: number) => string;
-  point: (label: string, value: number, index: number) => string;
+  point: (label: string, value: number, index: number) => string | undefined;
 }
 
 /** @internal Shared by `<lr-histogram>` and `<lr-histogram-core>`; returns the internal adapter type above. */
@@ -423,7 +426,10 @@ export function histogramBuiltinFormatters(
     source,
     tick: value => source(value, 'tick'),
     table: value => source(value, 'table'),
-    point: (label, value, index) => point(label, source(value, 'tooltip'), index),
+    point: (label, value, index) => {
+      const formatted = source(value, 'tooltip');
+      return formatted == null ? undefined : point(label, String(formatted), index);
+    },
   };
 }
 
@@ -481,19 +487,13 @@ export interface HistogramPlotOptions {
 }
 
 /** Grid column or row the builtin legend occupies. */
-export type HistogramLegendPlacement = 'top' | 'bottom' | 'inline-start' | 'inline-end';
+export type HistogramLegendPlacement = ChartLegendGridPlacement;
 
 /** @internal Resolves a chart legend position to a grid placement; the grid performs the RTL mirror. */
 export function histogramLegendPlacement(
   position: LyraChartLegendPosition | undefined, auto: 'right' | 'bottom', rtl: boolean,
 ): HistogramLegendPlacement {
-  if (position === 'auto') return auto === 'right' ? 'inline-end' : 'bottom';
-  if (position === 'start') return 'inline-start';
-  if (position === 'end') return 'inline-end';
-  if (position === 'top') return 'top';
-  if (position === 'left') return rtl ? 'inline-end' : 'inline-start';
-  if (position === 'right') return rtl ? 'inline-start' : 'inline-end';
-  return 'bottom';
+  return resolveLegendGridPlacement(position, auto, rtl);
 }
 
 /** @internal The `<lr-lite-chart>` plot both histogram variants render for the builtin backend. */

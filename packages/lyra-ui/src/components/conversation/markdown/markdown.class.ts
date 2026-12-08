@@ -379,10 +379,11 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
   @property({ attribute: false }) languageLoaders?: Readonly<Record<string, ShikiLanguageLoader>> | undefined;
 
   protected override willUpdate(changed: PropertyValues): void {
-    if (!this.hasUpdated && this.mayAdoptScript) {
+    this.seedFirstRenderState(() => {
+      if (!this.mayAdoptScript) return;
       const script = this.querySelector(':scope > script[type="text/markdown"]');
       if (script) this.content = script.textContent.trim();
-    }
+    });
     super.willUpdate(changed);
   }
 
@@ -406,7 +407,10 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
   ): Promise<MarkdownHighlightAttempt> {
     const normalizedLang = normalizeShikiLanguage(pending.lang);
     const sources = combineShikiLanguageSources(languages, this.languageLoaders);
-    const source = sources?.[normalizedLang] ?? sources?.[pending.lang];
+    const source = sources
+      ? (Object.hasOwn(sources, normalizedLang) ? sources[normalizedLang] : undefined)
+        ?? (Object.hasOwn(sources, pending.lang) ? sources[pending.lang] : undefined)
+      : undefined;
     let highlighter: ShikiHighlighter | null | undefined;
     if (sources && source) {
       highlighter = await acquireMappedShikiHighlighter(sources, normalizedLang, source, isCurrent);

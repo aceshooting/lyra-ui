@@ -173,3 +173,14 @@ it('keeps its rules and the stream dot visible under forced colors', async () =>
     await setForcedColors('none');
   }
 });
+
+it('normalizes whitespace-only and padded from-agent and to-agent attributes', async () => {
+  const blankTo = await fixture(html`<lr-handoff-divider to-agent="   "></lr-handoff-divider>`);
+  expect(blankTo.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal('Agent handoff');
+
+  const blankFrom = await fixture(html`<lr-handoff-divider from-agent="   " to-agent="  Research  "></lr-handoff-divider>`);
+  expect(blankFrom.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal('Transferred to Research');
+
+  const bothPadded = await fixture(html`<lr-handoff-divider from-agent="  Triage " to-agent=" Research  "></lr-handoff-divider>`);
+  expect(bothPadded.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal('Transferred from Triage to Research');
+});

@@ -269,9 +269,10 @@ export class Chart3dEngineController {
       }
       this.engine = engine;
       const mounted = engine;
-      const rowCount = data.positions.length / 3;
-      const valid = (index: number | null): index is number =>
-        index !== null && Number.isSafeInteger(index) && index >= 0 && index < rowCount;
+      const valid = (index: number | null): index is number => {
+        const rowCount = (this.data?.positions.length ?? 0) / 3;
+        return index !== null && Number.isSafeInteger(index) && index >= 0 && index < rowCount;
+      };
       await engine.mount(container, {
         hover: (index) => {
           if (!current() || !this.ready) return;

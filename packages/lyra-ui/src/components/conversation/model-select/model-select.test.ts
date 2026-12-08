@@ -2,6 +2,7 @@ import { resolvedColorIn } from '../../../../test/shadow-style.js';
 import { measureListboxRow } from '../../../../test/row-style.js';
 import { fixture, expect, oneEvent, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import "../../lr-model-select.js";
 import type { LyraModelSelect } from "../../lr-model-select.js";
 
@@ -3705,4 +3706,57 @@ describe("lr-model-select closed-catalog type-ahead key ownership", () => {
     el.shadowRoot!.querySelector('[part="trigger"]')!.dispatchEvent(space);
     expect(el.value).to.equal("mistral");
   });
+
+  it("keeps exactly one active option row when the catalog reorders while open after keyboard navigation", async () => {
+    const el = await fixture<LyraModelSelect>(
+      html`<lr-model-select .catalog=${CATALOG}></lr-model-select>`,
+    );
+    const trigger = el.shadowRoot!.querySelector('[part="trigger"]') as HTMLButtonElement;
+    trigger.click();
+    await el.updateComplete;
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    const beforeActive = [...el.shadowRoot!.querySelectorAll('[part="option"][data-active]')];
+    expect(beforeActive.length).to.equal(1);
+    const activeId = beforeActive[0]!.getAttribute("data-value")!;
+    const activeIndex = CATALOG.indexOf(activeId);
+    expect(activeIndex > 0, "keyboard navigation moved past the first row").to.equal(true);
+
+    // Reverse the live catalog so the previously active entry changes its index.
+    el.catalog = [...CATALOG].reverse();
+    await el.updateComplete;
+    const afterActive = [...el.shadowRoot!.querySelectorAll('[part="option"][data-active]')];
+    expect(afterActive.length).to.equal(1);
+    expect(afterActive[0]!.getAttribute("data-value")).to.equal(activeId);
+  });
+});
+
+it("paints the selected and keyboard-active options with the system highlight under forced colors", async () => {
+  const el = (await fixture(
+    html`<lr-model-select .catalog=${CATALOG} value="llama3.1"></lr-model-select>`
+  )) as LyraModelSelect;
+  const btn = trigger(el);
+  for (let step = 0; step < 3; step++) {
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    await el.updateComplete;
+  }
+  const options = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')];
+  const selected = options.find((option) => option.getAttribute("aria-selected") === "true");
+  const active = options.find((option) => option.hasAttribute("data-active"));
+  expect([Boolean(selected), Boolean(active), selected === active]).to.deep.equal([true, true, false]);
+  await setForcedColors("active");
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "Highlight";
+  el.parentElement!.append(probe);
+  try {
+    if (!matchMedia("(forced-colors: active)").matches) return;
+    const highlight = getComputedStyle(probe).backgroundColor;
+    expect([getComputedStyle(selected!).backgroundColor, getComputedStyle(active!).backgroundColor])
+      .to.deep.equal([highlight, highlight]);
+  } finally {
+    probe.remove();
+    await setForcedColors("none");
+  }
 });

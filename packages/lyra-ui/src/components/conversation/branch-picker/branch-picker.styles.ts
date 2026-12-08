@@ -5,10 +5,15 @@ import { activeFill } from '../../../internal/interactive-control.styles.js';
 export const styles = css`
   :host {
     display: inline-flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
   [part='base'] {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     gap: var(--lr-space-2xs);
     font: inherit;
     color: var(--lr-color-text-quiet);
@@ -41,7 +46,8 @@ export const styles = css`
     transform: rotate(180deg);
   }
   [part='position'] {
-    white-space: nowrap;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-size: var(--lr-font-size-xs);
     font-variant-numeric: tabular-nums;
   }

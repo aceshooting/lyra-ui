@@ -22,6 +22,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rename, LYRA_DEFAULT_untitledConversation } from '../../../internal/default-strings/conversation.generated.js';
@@ -35,10 +36,6 @@ export interface ConversationItemRenameDetail {
 export interface ConversationItemSelectDetail {
   conversationId: string;
 }
-
-/** String-aware parsing for the native enumerated `spellcheck` attribute -- mirrors
- *  `<lr-textarea>`'s identical converter, since Lit's default boolean converter would otherwise
- *  treat the mere presence of `spellcheck="false"` as `true`. */
 
 export interface LyraConversationItemEventMap {
   'lr-select': CustomEvent<ConversationItemSelectDetail>;
@@ -372,7 +369,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     // An empty or unchanged draft has nothing meaningful to commit -- treat
     // it the same as Escape rather than firing a no-op (or blanking) rename
     // for the consumer to deal with.
-    if (this.disabled || !next || next === this.label) return;
+    if (this.disabled || this.withoutRename || !next || next === this.label) return;
     this.emit('lr-rename', {
       conversationId: this.conversationId,
       label: next,
@@ -456,19 +453,17 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   override render(): TemplateResult {
     const ts = this.normalizedTimestamp;
-    const formatter =
-      this.formatTimestamp ??
-      ((date: Date) => {
-        const now = new Date();
-        if (date.toDateString() === now.toDateString()) return formatTimeOfDay(date, this.effectiveLocale);
-        const sameYear = date.getFullYear() === now.getFullYear();
-        return getDateTimeFormat(
-          this.effectiveLocale,
-          sameYear
-            ? { month: 'short', day: 'numeric' }
-            : { month: 'short', day: 'numeric', year: 'numeric' }
-        ).format(date);
-      });
+    const formatDefaultTimestamp = (date: Date): string => {
+      const now = new Date();
+      if (date.toDateString() === now.toDateString()) return formatTimeOfDay(date, this.effectiveLocale);
+      const sameYear = date.getFullYear() === now.getFullYear();
+      return getDateTimeFormat(
+        this.effectiveLocale,
+        sameYear
+          ? { month: 'short', day: 'numeric' }
+          : { month: 'short', day: 'numeric', year: 'numeric' }
+      ).format(date);
+    };
     const displayLabel = normalizeLabel(this.label) ?? this.localize('untitledConversation');
     const showRenameButton = !this.withoutRename && !this.renaming;
     const hostLabel = this.getAttribute('aria-label');
@@ -556,7 +551,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
                 part="timestamp"
                 dir="auto"
                 datetime=${ts.toISOString()}
-                >${formatter(ts)}</time
+                >${callerFormattedText(this.formatTimestamp, [ts], () => formatDefaultTimestamp(ts))}</time
               >`
             : nothing}
         </div>

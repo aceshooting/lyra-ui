@@ -50,9 +50,11 @@ uses, on unless `without-syntax-highlighting` is set. This is a pure upgrade, no
 already transparently gated by whether `shiki` is installed at all, so an app that never installs the
 peer sees plain output. The very first render of any content
 is always plain text/code; highlighting arrives as an asynchronous
-upgrade one render later once shiki resolves and the block's language is tokenized. No highlighting
-is attempted while `streaming` is `true` — it applies once a stream settles, adding no per-chunk cost
-while content is still arriving.
+upgrade one render later once shiki resolves and the block's language is tokenized. In plain
+streaming mode (`streaming-render="plain"`), no highlighting is attempted while `streaming` is
+`true` — it applies once the stream settles, adding no per-chunk cost while content arrives; in
+`streaming-render="progressive"`, settled blocks can be highlighted while the mutable tail stays
+unhighlighted.
 
 Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
 `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -220,6 +222,7 @@ defers highlighting until completion; progressive streaming highlights settled b
 - `renderMarkdown(): void` — immediately reruns the current content through the parse, selected
   HTML-mode, and fallback pipeline. Use it to refresh existing content after changing `marked` configuration;
   it safely no-ops while the optional parser is unresolved.
+- `refreshTheme(): void` — re-reads the resolved light/dark theme for syntax highlighting.
 - `getHeadingTree(): MarkdownHeadingItem[]` — returns the document-ordered heading outline
   (`{ id, label, level }[]`)
   computed on every parse, regardless of `headingAnchors`.
@@ -297,8 +300,9 @@ and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-b
 `var(--lr-color-text-quiet)`) and `--lr-markdown-list-indent` (default `var(--lr-size-2-5rem)`).
 `--lr-markdown-paragraph-gap` and `--lr-markdown-list-gap` (both default `--lr-markdown-block-gap`)
 split the space after paragraphs and after lists from the shared rhythm, and
-`--lr-markdown-font-size`, `--lr-markdown-line-height` and `--lr-markdown-color` (all default
-`inherit`) set the rendered prose's body type and colour without a host rule.
+`--lr-markdown-font-size` and `--lr-markdown-color` (default `inherit`), together with
+`--lr-markdown-line-height` (default `var(--lr-line-height-loose)`), set the rendered prose's body
+type and colour without a host rule.
 The `code-block` and `inline-code` surfaces have `--lr-markdown-code-block-padding`,
 `--lr-markdown-code-block-radius`, `--lr-markdown-code-block-bg`, `--lr-markdown-code-padding`,
 `--lr-markdown-code-radius` and `--lr-markdown-code-bg` (all listed below);
@@ -460,10 +464,10 @@ can cover the other. Both surfaces use `white-space: pre` and scroll horizontall
   already are), so sanitization is called with `ADD_ATTR: ['target']` — without that, every rendered
   link's `target` would be silently stripped by sanitization even though the anchor itself survives.
 - a fresh internal `marked.Marked()` instance (with a fresh renderer) is built on every parse so
-  the renderer's `link()` override always closes over the _current_ `linkTarget`. The public
-  `marked` parser is still shared: its current configured defaults are copied into that fresh
-  instance on each pass, avoiding a stale closure while preserving `marked.use(...)` hooks and
-  extensions.
+  the renderer's `link()` override always closes over the _current_ `linkTarget`. Each element's
+  `el.marked` parser is isolated to that instance (seeded from `LyraMarkdown.getMarked()`'s shared
+  defaults), and its current configured defaults are copied into that fresh instance on each pass,
+  avoiding a stale closure while preserving `marked.use(...)` hooks and extensions.
 - `internal-link-prefix` matching compares against the raw `href` _attribute_, not the resolved
   `.href` IDL property (always an absolute URL in the browser) — a prefix like `/docs/` matches a
   relative markdown link but would never match against the resolved property.
@@ -566,7 +570,8 @@ as the full class; the core route exports its own `Marked` alias.
 
 **Events:** `lr-link-activate`, `lr-render-error`, `lr-highlight-activate`, `lr-text-select`,
 `lr-anchor-result`, `lr-content-settled`, `lr-copy`, `lr-copy-error` — identical detail shapes to
-`<lr-markdown>`'s own. The generic `lr-error` is not forwarded; use `lr-copy-error`.
+`<lr-markdown>`'s own. A failed clipboard write emits generic `lr-error` (with `null` detail) before
+`lr-copy-error`, matching `<lr-markdown>`.
 
 **Slots:** none — content comes from the `content` property, not light-DOM children.
 
@@ -708,10 +713,9 @@ after the write fulfills.
   immediately after `[part="bubble"]` instead of nested inside `[part="footer"]`'s own
   padding/background box, for an action row that must sit visually outside the bubble's chrome.
   `ChatMessageActionsPosition` remains exported as the same union.
-- `messageId: string = ''` (attribute `message-id`, reflected) — optional stable application id;
-  included in `lr-message-retry` detail and in the accessible name of the built-in retry control.
-  Override the `conversationActionWithTitle` string to localize how the retry label and message ID
-  are combined
+- `messageId: string = ''` (attribute `message-id`, reflected) — optional stable application id,
+  included in `lr-message-retry` detail. The built-in retry control is named from the localized
+  author role via `conversationActionWithTitle` (never `messageId`).
 - `avatarPlacement: ChatMessageAvatarPlacement = 'top'` (`'top' | 'start' | 'end'`, attribute
   `avatar-placement`, reflected) — `'top'` keeps `[part="avatar"]` in the header row above the body;
   `'start'`/`'end'` move it into its own column of `[part="bubble"]` beside the body at the inline
@@ -766,7 +770,7 @@ a compact end-aligned bubble), four role-scoped bubble color properties:
 Prefer these over re-pointing the shared token a default happens to reference.
 `[part='collapse-button']` reads the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states) first. Overriding
-`--lr-color-brand-quiet` on the host also retints `[part='collapse-button']:hover` within this same
+`--lr-color-surface-raised` on the host also retints `[part='collapse-button']:hover` within this same
 component, and which shared token backs each role's fill is not a stable contract — it changed
 between 4.x and 5.0.0, which silently turned one consumer's inner-surface scrim into the whole
 bubble (near-black text on `rgba(0,0,0,0.22)`, visible only by eye). These four are that stable
@@ -865,12 +869,9 @@ undefined`, i.e. not the very first update) triggers the live-region announcemen
 - `lr-message-retry` carries `{ messageId?: string }`; the field is the component's `messageId` when set,
   and is omitted otherwise.
 - the header/footer/avatar/badges/attachments/actions wrappers are shown/hidden via the `hidden`
-  attribute, not conditional templating. Whether each slot currently has content is checked once via
-  a light-DOM children scan on the very first update (`willUpdate`, gated on `!this.hasUpdated`) and
-  thereafter only via each slot's own `slotchange` listener — content added directly with
-  `appendChild` after first paint still triggers native `slotchange`, so this works transparently,
-  but any code that manually re-parents already-slotted nodes without a real slot-assignment change
-  won't refresh the corresponding wrapper's visibility.
+  attribute, not conditional templating. Slot presence is tracked by `SlotPresenceController`
+  (seeded from light-DOM children on first browser update and refreshed on `slotchange` and light-DOM
+  mutations), while `failure` suppresses the built-in failed UI only once slot presence is resolved.
 - `messageRole` reflects as `message-role`, which is also the host selector used by component
   styling. Never use `[role="user"]` as author state.
 
@@ -986,7 +987,9 @@ decorative; `label` is the entire accessible content, nothing narrates individua
 - under `prefers-reduced-motion: reduce`, every variant collapses to its plain, fully-visible resting
   state (`opacity: 1`, no transform, `animation: none !important`) rather than freezing on whatever
   frame the animation happened to be on — notably relevant for `cursor`, which would otherwise risk
-  freezing on its invisible ("off") blink half.
+  freezing on its invisible ("off") blink half. An application motion preference
+  (`data-lr-motion="reduce"` from `preferences.css`) leaves the same fully-visible resting state,
+  and under `forced-colors: active` every shape paints in the system `CanvasText` colour.
 - `--lr-typing-indicator-duration` (like the `--lr-transition-ambient` token it aliases by default) is a
   compound `duration timing-function` value and cannot be divided with `calc()`. When retiming it,
   override both stagger properties alongside it to preserve the default one-third/two-thirds dot
@@ -1299,8 +1302,8 @@ visibility is driven purely by whether anything is slotted into it, not by `phas
 **CSS parts:** `base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
 `actions`, `resume` (built-in interrupted resume button)
 
-**Themeable custom properties:** shared tokens only — `--lr-color-text-quiet` (idle dot color),
-`--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled dot color,
+**Themeable custom properties:** `--lr-color-text-quiet` (idle dot color),
+`--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled/interrupted dot color,
 message text color, stalled border), `--lr-color-warning-quiet` (stalled background tint),
 `--lr-space-s` / `--lr-space-xs` (base gap, stalled padding, actions gap), `--lr-radius`
 (base corner radius), `--lr-transition-base` (background/border-color transitions and the
@@ -1343,7 +1346,7 @@ into and out of a stall it uses dedicated announcements. Entering `'stalled'` an
 give up and navigate away). Leaving `'stalled'` always announces with `mode="polite"` (good news
 doesn't need to interrupt), but the _wording_ depends on the destination phase: "Connection
 restored." only when leaving `'stalled'` for `'streaming'` (a genuine recovery, typically via
-`recordActivity()`); a neutral "No longer stalled." when the destination is `'idle'`/`'connecting'`
+`recordActivity()`); a neutral "No longer stalled." when the destination is `'idle'`/`'connecting'`/`'interrupted'`
 instead (the host gave up on the stream, which is not the same thing as it recovering — a
 screen-reader user must not be told the opposite of what a sighted user sees). Calling
 `recordActivity()` itself never announces anything, no
@@ -1412,6 +1415,7 @@ after composition.
   relative string — bucketed relative grouping is a list-level concern, not this row's job.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
+- `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
 - `withoutRename: boolean = false` (attribute `without-rename`, reflected) — turns off inline
   rename: the rename button never renders and the row can never enter its editing state; setting it
   while a rename is already in progress cancels that edit (discards the draft, like Escape) rather
@@ -1440,7 +1444,7 @@ the selectable row.
 **Events:** `lr-select` (`detail: { conversationId }`; fires from the selectable region on click or
 Enter/Space while not renaming), `lr-rename` (`detail: { conversationId, label }`; a controlled
 rename request that never mutates `label`, and is omitted for an empty or unchanged trimmed draft),
-plus bubbling/composed `blur` and `focus` with `null` detail relayed from the rename input.
+plus bubbling/composed native `blur` and `focus` `FocusEvent`s relayed from the rename input.
 
 **Slots:**
 
@@ -1672,6 +1676,8 @@ focus move.
   option rows after their exit transition; trigger labels and free-text behavior remain available.
 - `allowCustom: boolean = false` (attribute `allow-custom`, reflected) — let the user type/commit a
   value that isn't in `catalog`, even when `catalog` is non-empty.
+- `searchable: boolean = false` (reflected) — opens the filterable combobox input while still
+  committing only enabled `catalog` choices when `allowCustom` is `false`.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-select>`'s
   `top-layer`: shows the open listbox in the browser top layer, placed `fixed`, so it paints above a
   sibling surface stacked higher than a `z-index`ed fixed or sticky header, toolbar or rail it sits
@@ -1759,8 +1765,9 @@ no value stays `valueMissing` — and the custom error survives every intrinsic 
 between (each `value`/`required` change) and a `form.reset()`, matching a native control. The
 message is caller-supplied content, used verbatim and never localized.
 
-**Mode switching:** `closedMode` (private) is `true` whenever `normalizedCatalog.length > 0 &&
-!allowCustom` — a non-empty `catalog` with `allowCustom` left `false` renders the closed dropdown
+**Mode switching:** `closedMode` (private) is `true` whenever `!searchable &&
+normalizedCatalog.length > 0 && !allowCustom` — a non-empty `catalog` with `allowCustom` and
+`searchable` left `false` renders the closed dropdown
 trigger-button UI (`[part="trigger"]`, `role="combobox"` on a `<button>`, no typing). Any other
 combination (`catalog` empty/unset, or `allowCustom` true) renders the free-text `<input>` UI
 (`[part="combobox"]`/`[part="combobox-input"]`) with live substring filtering against the catalog (id or
@@ -1884,7 +1891,7 @@ literal: set a length to retune it, or `none` to let the control fill its contai
 `--lr-transition-fast`, `--lr-opacity-disabled`.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` reaches it only as the middle arm of
@@ -1897,9 +1904,6 @@ override documented on `<lr-popover>` each time it is positioned, falling back t
 `fixed` default when no recognized value is set. `<lr-model-select>` has no per-instance
 `positioning-strategy` property; set the token on `:root`, a theme, or an ancestor to retune its
 listbox along with the other floating surfaces.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
 
 **Optional peer deps:** none.
 
@@ -2125,18 +2129,13 @@ happens to end with.
   flush.
 - `content-mode="plain"` forces plain text even if the text obviously contains Markdown syntax;
   `content-mode="markdown"` forces the Markdown path.
-- Purely presentational: no events, and it does not announce anything to assistive tech itself — a
-  host that needs streamed text announced needs `<lr-live-region>` for that (e.g. composed inside
-  `<lr-chat-message>`).
+- It does not announce anything to assistive tech itself — a host that needs streamed text
+  announced needs `<lr-live-region>` for that (e.g. composed inside `<lr-chat-message>`).
+- Removing the `content` attribute, or assigning `null`/`undefined`, renders empty text; the
+  property keeps the assigned value. Content assigned while the element is detached renders when
+  it reconnects.
 
 ---
-
-The Markdown part set also includes `task-list`, `task-item`, `task-item-checked`,
-`task-checkbox`, `table-wrapper`, `code-block-frame`, `code-block-copy-success`,
-`code-block-copy-error` and `streaming-tail`. `codeBlockHeader: boolean = false`
-(attribute `code-block-header`) enables the code-block header. Successful and
-failed writes pass through as `lr-copy` and `lr-copy-error`, carrying the immutable clipboard
-outcome, bubbling and composed.
 
 ## `lr-streaming-text-core`
 
@@ -2230,13 +2229,6 @@ shared behavior.
 ```
 
 ---
-
-The Markdown part set also includes `task-list`, `task-item`, `task-item-checked`,
-`task-checkbox`, `table-wrapper`, `code-block-frame`, `code-block-copy-success`,
-`code-block-copy-error` and `streaming-tail`. `codeBlockHeader: boolean = false`
-(attribute `code-block-header`) enables the code-block header. Successful and
-failed writes pass through as `lr-copy` and `lr-copy-error`, carrying the immutable clipboard
-outcome, bubbling and composed.
 
 ## `lr-generation-metrics`
 
@@ -2762,7 +2754,7 @@ The collapse control keeps the constant `codeBlockToggle` name (`Toggle code`) i
 reports its state through `aria-expanded`.
 A synchronous write to `collapsed` in an `lr-toggle-request` listener owns the state change.
 
-More properties: `without-copy`: see the component JSDoc. `without-dedent`: see the component JSDoc.
+More properties: `label` (accessible name alias, identical to `<lr-code-block>`), `without-copy`: see the component JSDoc. `without-dedent`: see the component JSDoc.
 `wrap`: see the component JSDoc.
 
 **Methods:** `scrollToAnchor(target)` — resolves a `line-range` anchor (or a `highlights` id string
@@ -2777,7 +2769,7 @@ Identical behavior to `<lr-code-block>`'s own method.
 current `language`); `lr-text-select` (`detail: { text, anchor, rects }` — a text selection inside
 the code body ended; `anchor` is a `line-range` anchor covering the selected lines).
 
-**Slots:** `header-actions` — identical to `<lr-code-block>`'s own slot.
+**Slots:** default (light-DOM code fallback when `.code` is unset) and `header-actions` — identical to `<lr-code-block>`'s own slots.
 
 **CSS parts:** `base`, `header`, `filename`, `language`, `copy-button`, `copy-button-text`,
 `copy-button-icon`, `copy-button-control`, `header-actions`, `toggle`, `body`, `pre`, `code`, `line-highlight`, `line-button`, `limit` —
@@ -2903,6 +2895,8 @@ of `catalog`/`allowCustom` and `temperatureMin`/`temperatureMax`/`temperatureSte
   internal `lr-model-select` and `lr-slider`; a wrapping `<fieldset disabled>` alone would not
   reach either, since a form-associated control's own `disabled` IDL property/attribute is never
   mutated by fieldset cascading.
+- `readonly: boolean = false` (reflected) — makes both internal controls read-only.
+- `size: LyraSize = 'm'` (reflected) — shared size tier forwarded to both internal controls.
 
 The panel snapshots `catalog` before forwarding it to the model picker. Its own deep input budget
 can omit rows before the child reaches its catalog ceiling. A localized `catalogPickerInputLimit`
@@ -2926,7 +2920,10 @@ popup lifecycle remain contained at that child boundary; the panel does not decl
 selector label), `temperature-row`, `temperature-label`, `temperature-value`, `limit` (outer catalog
 input-loss notice)
 
-**Themeable custom properties:** `--lr-model-settings-panel-max-inline-size` — the card's own width
+**Themeable custom properties:** `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`,
+`--lr-model-settings-panel-radius`, and `--lr-model-settings-panel-padding` style the panel frame
+(inheriting the surface, subtle border, radius, and medium spacing fallbacks when unset);
+`--lr-model-settings-panel-max-inline-size` — the card's own width
 ceiling (default `var(--lr-size-28rem)`). Set a length to retune it, or `none` for a full-width
 card. `layout="compact"` uncaps the card by default and reads the same name, so a length narrows a
 compact card too. The panel also sets `--lr-model-select-max-inline-size: none` on its own
@@ -3039,14 +3036,15 @@ For the previous and next buttons, set `--lr-icon-button-radius` for the corners
 
 Set `disabled` to disable both chevrons and their toolbar actions while preserving the current position.
 
-The "‹ 2 / 5 ›" navigator across regenerated/edited variants of one message. Pure controlled: it
+The "‹ Version 2 of 5 ›" navigator across regenerated/edited variants of one message. Pure controlled: it
 never mutates its own `index` — the same contract `<lr-pagination>` already establishes for
 `page`. The host listens for `lr-branch-change`, swaps the displayed branch content, and applies
 the new `index` back. Renders nothing at all while `count < 2`, so a host can bind it unconditionally
 on every message regardless of whether that message actually has multiple branches yet.
 
 **Properties:** `index: number = 0` (reflected) and `count: number = 1` (reflected) — the current
-0-based branch and the total branch count. `label?: string` — accessible name for the group.
+0-based branch and the total branch count. `disabled: boolean = false` (reflected) — disables both
+chevrons and toolbar actions while preserving position. `label?: string` — accessible name for the group.
 Omitting it localizes the default `branchPickerLabel` message; an explicit empty string suppresses
 that default and renders no label.
 
@@ -3062,7 +3060,7 @@ provider's logical toolbar actions change availability or order.
 
 **CSS parts:** `base` (the group wrapper, `role="group"`), `previous-button`, `next-button`,
 `previous-glyph` and `next-glyph` (the chevron inside each button — target these to swap the
-arrow without restyling the button), and `position` (the visible "2 / 5" text).
+arrow without restyling the button), and `position` (the visible "Version 2 of 5" text).
 
 ## `lr-message-actions`
 
@@ -3105,7 +3103,8 @@ the bar until the closest `lr-chat-message` ancestor is hovered, or the toolbar 
 also stays revealed while an `lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`) opened
 from a slotted control is open, since that menu sits in the browser top layer, where focus inside it does not
 count as focus within the toolbar in Chromium and WebKit.
-`label?: string` — accessible name override for the toolbar. Omitting it localizes the default
+`disabled: boolean = false` (reflected) — disables all built-in controls and marks slotted actions
+inert. `label?: string` — accessible name override for the toolbar. Omitting it localizes the default
 `messageActionsLabel` message; an explicit empty string suppresses that default and renders no
 label. `accessibleLabel: string | null =
 null` (attribute `aria-label`) — overrides the toolbar's computed accessible name, winning over
@@ -3146,7 +3145,7 @@ embedded `lr-message-feedback`).
 
 The toolbar has no `size`/`compact` property: every built-in's hit area is `<lr-icon-button>`'s
 shared `--lr-icon-button-size` floor (2.25rem/36px), same as everywhere else in the library. For a
-dense action row, lower `--lr-theme-icon-button-size` (not `--lr-icon-button-size`, which every
+dense action row, lower `--lr-icon-button-size-scope` or `--lr-theme-icon-button-size` (not `--lr-icon-button-size`, which every
 `LyraElement` re-declares on its own `:host` and so never reaches a composed child) on this element
 or an ancestor, or reach a built-in's composed native control directly through
 `::part(regenerate-button-control)` / `::part(edit-button-control)`. A coarse-pointer/no-hover
@@ -3413,7 +3412,8 @@ instead, the same route `<lr-chat-viewport>` and `<lr-terminal>` take. The entri
 _mounted_ with are treated as existing transcript rather than newly spoken captions, so the first
 render only records them. `follow: boolean = true`
 (reflected), `withTimestamps: boolean = false` (attribute `with-timestamps`), `formatTimestamp?:
-(date: Date) => string` (attribute: false), `maxRenderedEntries: number = 500` (attribute
+(date: Date) => string` (attribute: false; a formatter that throws, or returns `null`/`undefined`,
+falls back to the built-in short time), `maxRenderedEntries: number = 500` (attribute
 `max-rendered-entries`) — `0` explicitly renders every entry; a positive value keeps only the newest N,
 `sessionId: string = ''` (attribute `session-id`) — changing session identity clears finalized-ID
 announcement history and treats the new session's current entries as a silent baseline,
@@ -3529,12 +3529,12 @@ root); wins over `label` and the localized default.
 
 **Methods:** `scrollToBottom(options?)` — scrolls to the end and re-engages `follow`; default
 `smooth`, forced to `instant` under `prefers-reduced-motion`. `scrollToUnread(options?)` — scrolls the
-unread divider to the top of the view, resolving `false` when `unreadStartIndex` is `null`/out of
+unread divider to the top of the view, returning `false` when `unreadStartIndex` is `null`/out of
 range; does not re-engage `follow`.
 
-**Events.** `lr-follow-change` carries `detail: { following }` when the reader changes follow:
-scrolling releases or resumes it, or the user activates the jump button. Direct `follow` assignments
-and `scrollToBottom()` are controlled input and do not echo an event, the same contract as
+**Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
+change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
+`follow` assignments and `scrollToBottom()` are controlled input and stay silent, the same contract as
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
 the initial mount state.
 
@@ -3559,10 +3559,6 @@ slotted-content wrapper the growth observers watch), `jump-pill` (the built-in j
 absent while `follow` is engaged; it stacks above positioned message content, such as a box at
 `--lr-layer-content`, and below a page's sticky bars and overlays), `unread-divider` (the "New messages" separator, slotted mode
 only).
-
-**Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
-change after mount, from scrolling or the jump-to-latest button; `scrollToBottom()` and a direct
-`follow` write stay silent.
 
 **Themeable custom properties:** `--lr-chat-viewport-padding` (default `var(--lr-space-m)`) —
 padding of `[part="scroll"]` around the transcript, slotted mode only (in virtual mode the slotted
@@ -3621,10 +3617,6 @@ inline style) still wins over the built-in one.
 
 Call `focus(options?)` to focus the enabled roving chip or the first enabled chip.
 
-Set `disabled` to disable the entire row. Re-enabling it restores the availability of each suggestion.
-
-Customize the appearance with `--lr-suggestion-chips-gap`, `--lr-suggestion-chips-chip-bg`, `--lr-suggestion-chips-chip-color`, `--lr-suggestion-chips-chip-border-color`, `--lr-suggestion-chips-chip-radius` and `--lr-suggestion-chips-chip-padding-inline`.
-
 Starter prompts (empty thread) and follow-up suggestions (after a response) as a horizontally
 scrollable chip row; activation hands the prompt to the host, which decides whether to compose it
 into an input or send it directly. Never writes into a composer or sends anything itself.
@@ -3650,7 +3642,9 @@ it emits nothing, and arrow-key/Home/End roving navigation steps past it. Empty 
 all. `wrap: boolean = false`
 (reflected) — wraps into multiple rows instead of a single horizontally scrollable line. `label?:
 string` — accessible name for the group. Omitting it uses the localized `suggestionsLabel`; an
-explicit empty string intentionally leaves the group unnamed.
+explicit empty string intentionally leaves the group unnamed. `disabled: boolean = false`
+(reflected) — disables the entire row; re-enabling it restores the availability of each
+suggestion. A non-array `suggestions` assignment renders nothing.
 
 **Events:** `lr-suggestion-select` — `detail: { suggestionId, label }`.
 
@@ -3676,7 +3670,13 @@ suggestion sets `disabled`. `--lr-suggestion-chips-label-lines` (default `1`; `3
 set) — how many lines a `chip-label` shows before it is clamped with an ellipsis, so full-question
 starter prompts stay readable in a narrow chat column. `--lr-suggestion-chips-chip-max-inline-size`
 (default `var(--lr-size-16rem)`) — each chip's maximum inline size; in a `wrap` row it is further
-clamped to the row's inline size, so a chip never overflows its container. Plus shared tokens `--lr-space-xs/-m/-2xs`,
+clamped to the row's inline size, so a chip never overflows its container. `--lr-suggestion-chips-gap`
+(default `var(--lr-space-xs)`) — gap between chips. `--lr-suggestion-chips-chip-bg` (default
+`var(--lr-color-surface)`), `--lr-suggestion-chips-chip-color` (default `var(--lr-color-text)`) and
+`--lr-suggestion-chips-chip-border-color` (default `var(--lr-color-border)`) — a `chip`'s resting
+background, text and border colors. `--lr-suggestion-chips-chip-radius` (default
+`var(--lr-radius-pill)`) — corner radius. `--lr-suggestion-chips-chip-padding-inline` (default
+`var(--lr-space-m)`) — inline padding. Plus shared tokens `--lr-space-xs/-m/-2xs`,
 `--lr-color-border/-surface/-text/-text-quiet`, `--lr-radius-pill`, `--lr-font-size-xs`,
 `--lr-focus-ring-width/-color/-offset`.
 
@@ -3956,7 +3956,10 @@ returned content is placed inside the library-owned `row-wrapper` part; that wra
 complete built-in row, including built-in `rowActions` and appended `renderActions` content inside
 the conversation item's `actions` slot. Use `row-wrapper` for whole-row layout, `row-actions` for
 the callback-output region, and the `row-item-*` parts for the conversation item's own internals.
-With `wrapRow` unset, no wrapper element or `row-wrapper` part is rendered.
+With `wrapRow` unset, no wrapper element or `row-wrapper` part is rendered. A row render hook
+(`renderStart`, `renderExcerpt`, `renderMeta`, `renderRowContent`, `renderActions`) that throws
+omits only its own output for that row, and a throwing `wrapRow` leaves that row unwrapped inside
+its `row-wrapper`.
 
 **Methods:**
 
@@ -4020,10 +4023,10 @@ defaulting to `auto`, so one ancestor declaration retunes it with every other in
 button), `pin-icon` (the small pin indicator on a pinned row), `group-header`, `group-toggle` (named
 by its visible group label while `aria-expanded` reports the state),
 `group-label`, `group-adornment`, `group-icon`, `group-icon-collapsed`, `group-sticky` (`sticky-groups` only: the pinned copy of the current
-group's header, exported from the internal `lr-virtual-list`'s sticky layer — it wraps a full copy of
-the `group-header`/`group-toggle`/`group-label`/`group-adornment`/`group-icon` markup, so those parts style the real
-header row and the pinned copy alike, and the band itself is where a shadow or bottom border
-belongs), `row` (all exported across the internal `lr-virtual-list` shadow
+group's header, exported from the internal `lr-virtual-list`'s sticky layer — it wraps a visual
+copy of the `group-header`/`group-label`/`group-icon` markup, so those parts style the real header
+row and the pinned copy alike; the copy has no `group-toggle` or `group-adornment`, and the band
+itself is where a shadow or bottom border belongs), `row` (all exported across the internal `lr-virtual-list` shadow
 boundary), `row-wrapper` (the wrapper around `wrapRow` output, only present when `wrapRow` is set;
 row-only — group headers are never passed through `wrapRow`, so they never carry it), and
 `row-start`/`row-excerpt`/`row-content`/`row-meta`/`row-actions` (the library-owned wrappers around
@@ -4092,8 +4095,9 @@ var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))), var(--lr-color-
 var(--lr-color-mix-active)))`), and `--lr-thread-list-row-action-active-color` (default
 `var(--lr-icon-button-active-color, var(--lr-thread-list-row-action-hover-color,
 var(--lr-icon-button-hover-color, var(--lr-color-text))))`) do the same for row actions. Row actions
-and the search clear button otherwise read the shared `--lr-icon-button-*` tokens (`bg`, `color`,
-`radius` and their `-hover`/`-active` states), so an icon-button theme reaches them too.
+and the search clear button otherwise read the shared `--lr-icon-button-*` tokens (`bg`, `border`,
+`color`, `radius` and their `-hover`/`-active` states), so an icon-button theme reaches them too.
+Under forced colors a hovered or pressed row action paints `Highlight`/`HighlightText`.
 
 **Themeable search geometry:** `--lr-thread-list-search-padding` (default `var(--lr-space-s)`) is
 the gutter around the search row and `--lr-thread-list-search-gap` (default `var(--lr-space-xs)`)
@@ -4264,7 +4268,7 @@ is mirrored into the trigger description. Details without a visible summary rema
 describable), `summary`, `tokens-in`, `tokens-out`, `cost`, `latency`, `tooltip`.
 
 The anchored breakdown tooltip is a floating surface and paints from the **shared overlay-surface
-family** (16.0.0): `--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`),
+family** (16.0.0): `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`),
 `--lr-overlay-border` (default `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
 ancestor, to scope it — retints this surface together with every other floating surface in the
@@ -4337,8 +4341,9 @@ readonly slot?: string; readonly actionId?: string; readonly payload?: unknown }
 - `createWidgetDocument(root: LyraWidgetNode): LyraWidgetDocument` — creates an immediate frozen
   version-two snapshot for former unversioned tree assignments. Traversal uses the renderer's depth,
   node, per-node prop, and per-string length ceilings; malformed, cyclic, duplicate-id, or hostile
-  structure throws `TypeError`. Node records, child arrays, and prop records are copied and frozen,
-  while opaque prop values and action payloads intentionally retain caller identity.
+  structure throws `TypeError`. Node records, child arrays, prop records, and `{ $bind, fallback }`
+  binding records (a string `fallback` bounded like any string prop) are copied and frozen, while
+  opaque prop values and action payloads intentionally retain caller identity.
 
 The `widget-renderer.class.js` class entry and stable `components/lr-widget-renderer.js` registration
 entry expose `LyraWidgetRenderer`; its event-map type and stable authoring contracts remain available from
@@ -4400,7 +4405,8 @@ frozen built-in snapshot; there are no module-global register/clear/get mutation
 `value`, `unit`, `variant`, `caption`, `sub`), `result-card` → `lr-result-card` (`title`),
 `result-field` → `lr-result-field` (`label`, `value`), `markdown` → `lr-markdown` (`content`),
 `image` → `lr-media-card` (`src`, `alt`, `filename`; forced `{ kind: 'image' }`). The registration
-entry defines those eight mapped custom elements and `lr-widget-renderer`; it installs no mutable
+entry defines seven of those mapped custom elements and `lr-widget-renderer`, and loads
+`lr-markdown` the first time a rendered document contains a `markdown` node; it installs no mutable
 module-global registry state.
 
 **Events:** `lr-widget-action` — `detail: { actionId, payload, nodeId, nodeKey, nodePath }`, the single bubbling action
@@ -4409,7 +4415,9 @@ structurally unusable (including a non-object node, invalid `props`/`children` s
 depth/size caps made empty). The rejected update clears prior rendered content and emits this event
 once rather than throwing. `lr-widget-state-change` —
 `detail: { path, value, nodeId, nodeKey, nodePath, prop }`, emitted when a bound mapped control
-requests a controlled update. The renderer never mutates caller data; assign a new `bindingState`
+requests a controlled update; `value` is the control event detail's own field named after the bound
+prop (so a `checked` binding reads `checked` from `{ checked, value }`), else its `value` field,
+else the control's current property. The renderer never mutates caller data; assign a new `bindingState`
 value to complete the update.
 
 **CSS parts:** `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
@@ -4490,8 +4498,9 @@ renderer.addEventListener("lr-widget-state-change", (event) => {
 });
 ```
 
-**Optional peer deps:** none new — the normal registration entry directly imports the eight mapped
-components (`markdown` keeps its own `marked`/`dompurify` optional-peer fallback). The manual class
+**Optional peer deps:** none new — the normal registration entry directly imports seven of the
+mapped components and loads `lr-markdown` on first use (`markdown` keeps its own
+`marked`/`dompurify` optional-peer fallback). The manual class
 route supplies the same default type mappings while leaving component registration under the
 consumer's control.
 
@@ -4610,11 +4619,11 @@ still `valueMissing`. The custom error survives every intrinsic recomputation in
 `getForm()` returns the browser-resolved owning form.
 
 **Methods:** `click()` (override) — closed-dropdown mode forwards a real `.click()` to the trigger
-`<button>`, whose own `@click` handler opens it; free-text mode calls `.focus()` on the combobox
-`<input>`, since a synthetic `.click()` on a text input never dispatches `focus` the way a real
-click's `mousedown` default action does, and this mode's open behavior is wired to the input's
-native `focus` event, not a `click` handler on the input itself. Mirrors `<lr-button>`'s host
-`click()` forwarding while retaining voice-picker's focus-only free-text behavior.
+`<button>`, whose own `@click` handler opens it; free-text mode forwards `.click()` to the combobox
+`<input>` (so `click` listeners observe it) and then calls `.focus()` on it, since a synthetic
+`.click()` on a text input never dispatches `focus` the way a real click's `mousedown` default
+action does, and this mode's open behavior is wired to the input's native `focus` event, not a
+`click` handler on the input itself. Mirrors `<lr-button>`'s host `click()` forwarding.
 `focus(options?)` and `blur()` forward to whichever internal control the active mode renders.
 In free-text mode, `input: HTMLInputElement | null`, `selectionStart: number | null`,
 `selectionEnd: number | null`, and `selectionDirection: LyraVoicePickerSelectionDirection | null`
@@ -4712,7 +4721,7 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
 - `--lr-voice-picker-radius` — Trigger, combobox, listbox, option, and preview-action corner radius.
   Default: `var(--lr-form-control-radius)`.
 - `--lr-overlay-surface` — Shared floating-surface fill, on the listbox. Default:
-  `var(--lr-color-surface-overlay)`.
+  `var(--lr-color-surface-container-high)`.
 - `--lr-overlay-border` — Shared floating-surface edge colour, on the listbox. Default:
   `var(--lr-color-border)` — the control tier, not the decorative `var(--lr-color-border-subtle)`
   floating panels default to, because the listbox belongs to the form control it opens from.
@@ -4944,7 +4953,10 @@ composed `lr-chat-viewport`), `messages`, `messages-empty`, `details`, `details-
 `composer-input` (the composed `lr-chat-composer`), `message`, `input-limit` (original collection
 admission-loss notes).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-agent-workspace-radius`, `--lr-agent-workspace-bg`,
+`--lr-agent-workspace-border-color`, and `--lr-agent-workspace-padding` style the workspace frame
+(inheriting the radius, surface, subtle border, and zero padding fallbacks when unset), plus shared
+tokens.
 
 **Optional peer deps:** none of its own; the composed `lr-markdown` keeps its `marked`/`dompurify`
 optional-peer fallback.
@@ -5028,7 +5040,8 @@ renderer would otherwise wire up for it (the `error` part's retry button's `lr-p
 `citation` part's activation `lr-citation-select`, and the composed `<lr-tool-call-chip>`/
 `<lr-tool-result-view>`/`<lr-attachment-chip>`/`<lr-widget-renderer>` children's own events) — a
 host overriding an interactive part type must reimplement whatever of that interaction it still
-wants; `accessibleLabel: string | null = null` (attribute `aria-label`);
+wants; `label?: string` (sets the group's accessible name, overridden by a host `aria-label` and
+suppressed by an explicit empty string);
 `toolDisplay: MessagePartsToolDisplay = 'chip'` (attribute `tool-display`, reflected, including the
 default — every instance carries `tool-display="chip"` until set, like `content-mode="markdown"`).
 `renderPart` is called exactly once per rendered part, in order, in both tool displays, and its
@@ -5168,7 +5181,7 @@ import "@aceshooting/lyra-ui/components/lr-message-parts.js";
 - `lr-remove` event — Passthrough from a rendered attachment.
 - `lr-render-error` event — Passthrough from rendered Markdown, tool-result, or widget content, or
   tool-call block (`callId` included).
-- `lr-retry-request` event — Passthrough from a rendered attachment.
+- `lr-retry` event — Passthrough from a rendered attachment.
 - `lr-search-change` event — Passthrough from rendered JSON content.
 - `lr-text-select` event — Passthrough from rendered Markdown.
 - `lr-toggle-request` event — Cancelable passthrough from a rendered reasoning panel or tool-call
@@ -5288,7 +5301,7 @@ exception is the built-in voice picker's preview pair: its cancelable `lr-previe
 host can play its own TTS preview (call `preventDefault()`) for catalog entries without a
 `previewUrl`, including plain-string catalogs.
 
-**Slots:** `controls`; `start` (attachment-control content before the textarea); `chips`; `end`
+**Slots:** `controls`; `toolbar` (forwarded to the composer's `toolbar` slot); `start` (attachment-control content before the textarea); `chips`; `end`
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
 
@@ -5368,7 +5381,10 @@ these events propose complete next values without mutating `items`.
 `Attachments for prompt {index}` (`promptQueueItemAttachments`) while several are queued. Initial input-limit notes are quiet; later changed omissions and user page changes
 are politely announced.
 
-**Slots:** none. **Optional peer deps:** none.
+**Slots:** none. **Themeable custom properties:** `--lr-prompt-queue-bg`,
+`--lr-prompt-queue-border-color`, `--lr-prompt-queue-radius`, and `--lr-prompt-queue-padding` style
+each queued item (inheriting surface, subtle border, radius, and small/medium spacing fallbacks when
+unset). **Optional peer deps:** none.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-prompt-queue.js";
@@ -5408,8 +5424,9 @@ overridden. Observation is rebound to the current document realm when the toolba
 `lr-dismiss` (`null`, Escape); `lr-copy` (frozen `{ ok: true, text }`, only after the clipboard
 write fulfills); and, on failure, `lr-error` (`null`) plus frozen `lr-copy-error`
 (`{ ok: false, text, reason, error }`). A failed copy does not emit the action event.
-Detaching and later reinserting the same open instance re-establishes positioning and Escape
-ownership even when the detach lasts past an event-loop turn.
+Detaching and later reinserting the same open instance re-establishes positioning, the top-layer
+escape and Escape ownership, including a synchronous reparent and a detach that lasts past an
+event-loop turn.
 
 **CSS parts:** `toolbar`, `action`, `action-ask`, `action-quote`, `action-cite`, `action-copy`.
 
@@ -5439,7 +5456,7 @@ have no placement-gap basis. Invalid values fall back to the default and negativ
 `visualViewport` bounds and offsets when available, including after visual-viewport changes.
 
 The toolbar is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.

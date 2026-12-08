@@ -1,6 +1,6 @@
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { css } from 'lit';
-import { activeFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -19,6 +19,10 @@ export const styles = css`
     font: inherit;
     line-height: var(--lr-line-height-snug);
     color: var(--lr-color-text-quiet);
+  }
+  /* no-hover-state: passive readout receiving focus fallback when Stop unmounts */
+  [part='base']:focus-visible {
+    ${focusRing}
   }
 
   [part='elapsed'] {
@@ -46,7 +50,7 @@ export const styles = css`
     color: 'var(--lr-color-text)',
     hoverBackground: 'var(--lr-icon-button-bg, var(--lr-color-surface))',
     hoverColor: 'var(--lr-color-brand)',
-    activeBackground: activeFill('var(--lr-icon-button-bg, var(--lr-color-surface))').cssText,
+    activeBackground: activeFill('var(--lr-icon-button-hover-bg, var(--lr-icon-button-bg, var(--lr-color-surface)))').cssText,
     activeColor: 'var(--lr-icon-button-hover-color, var(--lr-color-brand))',
     background: 'var(--lr-color-surface)',
   })}
@@ -54,7 +58,7 @@ export const styles = css`
     --_lr-icon-button-radius-default: 50%;
     --_lr-icon-button-border-default: var(--lr-border-width-thin) solid var(--lr-color-border);
     --_lr-icon-button-border-hover-default: var(--lr-border-width-thin) solid var(--lr-color-brand);
-    --_lr-icon-button-border-active-default: var(--_lr-icon-button-border-hover-default);
+    --_lr-icon-button-border-active-default: var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default));
     flex: 0 0 auto;
     margin-inline-start: var(--lr-space-s);
     -webkit-tap-highlight-color: transparent;

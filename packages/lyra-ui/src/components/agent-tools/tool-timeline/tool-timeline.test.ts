@@ -1,4 +1,5 @@
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 import '../../lr-tool-timeline.js';
 import '../../lr-tool-approval-dialog.js';
 import type { LyraToolTimeline, ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../lr-tool-timeline.js';
@@ -1260,4 +1261,94 @@ it('falls back to the default time when formatTimestamp throws', async () => {
   `)) as LyraToolTimeline;
   expect(entryAt(el).querySelector('[part="entry-timestamp"]')!.textContent).to.equal(expected);
   expect(expected!.length).to.be.greaterThan(0);
+});
+
+it('omits the duplicate screen-reader group status while slot presence is unresolved', async () => {
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline grouped
+    .entries=${[makeEntry({ id: 'a', displayName: 'Search', status: 'error' })]}
+  ></lr-tool-timeline>`);
+  el[SLOT_PRESENCE_UNRESOLVED] = () => true;
+  el.requestUpdate();
+  await el.updateComplete;
+  const summary = el.shadowRoot!.querySelector('[part="group-summary"]')!;
+  expect(summary.querySelector('.sr-only') === null).to.equal(true);
+});
+
+it('retains multiple displaced opened entries without overwriting one another past the 500-entry ceiling', async () => {
+  const initial = Array.from({ length: 10 }, (_, index) =>
+    makeEntry({ id: `old-${index}`, name: `tool_${index}`, startedAt: index + 1 }),
+  );
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${initial}></lr-tool-timeline>`);
+  for (const index of [0, 1, 2]) {
+    const details = entryAt(el, index).querySelector('lr-details')!;
+    details.dispatchEvent(new CustomEvent('lr-toggle', { detail: { expanded: true } }));
+  }
+  await el.updateComplete;
+
+  const grown = [
+    ...initial,
+    ...Array.from({ length: 505 }, (_, index) =>
+      makeEntry({ id: `new-${index}`, name: `new_tool_${index}`, startedAt: 100 + index }),
+    ),
+  ];
+  el.entries = grown;
+  await el.updateComplete;
+
+  expect(entriesEl(el).length).to.equal(500);
+  const renderedIds = new Set(
+    entriesEl(el).map((item) => item.querySelector('lr-tool-call-chip')!.getAttribute('call-id')),
+  );
+  expect(renderedIds.has('old-0')).to.equal(true);
+  expect(renderedIds.has('old-1')).to.equal(true);
+  expect(renderedIds.has('old-2')).to.equal(true);
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  expect(getComputedStyle(limit).overflowWrap).to.equal('anywhere');
+});
+
+it('keeps the group status icon non-shrinking and constrains entry tracks inside 320px', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="inline-size:320px">
+      <lr-tool-timeline
+        grouped
+        .entries=${[
+          makeEntry({
+            id: 'narrow-1',
+            displayName: 'UnbrokenVeryLongToolNameForNarrowViewportVerification'.repeat(2),
+            status: 'running',
+          }),
+        ]}
+      ></lr-tool-timeline>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraToolTimeline>('lr-tool-timeline')!;
+  const svg = el.shadowRoot!.querySelector<SVGElement>('[part="group-summary"] svg')!;
+  expect(getComputedStyle(svg).flexShrink).to.equal('0');
+  const group = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[part="group"]')!;
+  group.open = true;
+  await el.updateComplete;
+  const entry = entryAt(el);
+  expect(entry.scrollWidth).to.be.at.most(321);
+});
+
+it('styles load-error with zero margin, error token color, and wrapping', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline
+      style="--lr-tool-timeline-error-color: rgb(180, 20, 30)"
+      .entries=${[makeEntry({ id: 'a1', needsApproval: true })]}
+    ></lr-tool-timeline>
+  `);
+  const internals = el as unknown as {
+    loadSurface: () => Promise<never>;
+    loadingSurfaces: Map<string, string>;
+    ensureSurface: (kind: 'approval', retry: boolean) => void;
+  };
+  internals.loadingSurfaces.delete('approval');
+  internals.loadSurface = () => Promise.reject(new Error('offline'));
+  internals.ensureSurface('approval', true);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="load-error"]') !== null);
+  const errorEl = el.shadowRoot!.querySelector<HTMLElement>('[part="load-error"]')!;
+  const cs = getComputedStyle(errorEl);
+  expect(cs.marginTop).to.equal('0px');
+  expect(cs.color).to.equal('rgb(180, 20, 30)');
+  expect(cs.overflowWrap).to.equal('anywhere');
 });

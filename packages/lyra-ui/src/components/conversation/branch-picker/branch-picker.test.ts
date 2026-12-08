@@ -462,3 +462,52 @@ it('disables both branches and their toolbar stops until re-enabled', async () =
   el.click();
   expect(changes).to.equal(1);
 });
+
+it('does not announce when an out-of-range index clamps to the same effective position and preserves announcements after NaN reconnect', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-branch-picker count="3" index="2"></lr-branch-picker></div>`);
+  const el = wrapper.querySelector<LyraBranchPicker>('lr-branch-picker')!;
+  await el.updateComplete;
+  const region = el.shadowRoot!.querySelector('lr-live-region')!;
+  const liveText = () => region.shadowRoot!.querySelector('[part="region"]')!.textContent ?? '';
+
+  el.index = 5;
+  await el.updateComplete;
+  expect(liveText()).to.equal('');
+
+  el.index = 0;
+  await el.updateComplete;
+  await waitUntil(() => liveText().includes('1'), 'clamped-to-changed transition announces');
+
+  // Re-setting to an out-of-range low value or NaN keeps normalizedIndex at 0 and must not re-announce.
+  region.shadowRoot!.querySelector('[part="region"]')!.textContent = '';
+  el.index = -1;
+  await el.updateComplete;
+  expect(liveText()).to.equal('');
+
+  el.index = Number.NaN;
+  await el.updateComplete;
+  expect(liveText()).to.equal('');
+
+  // Reconnecting while index is NaN must not silence the next genuine navigation.
+  wrapper.removeChild(el);
+  wrapper.appendChild(el);
+  await el.updateComplete;
+  el.index = 1;
+  await el.updateComplete;
+  await waitUntil(() => liveText().includes('2'), 'post-NaN reconnect navigation announces');
+});
+
+it('wraps cleanly inside narrow inline allocations without overflowing', async () => {
+  const host = await fixture<HTMLElement>(html`
+    <div style="inline-size: 90px; overflow: hidden">
+      <lr-branch-picker
+        count="12"
+        index="4"
+        .strings=${{ branchPosition: 'Revision {index} out of {total} available' }}
+      ></lr-branch-picker>
+    </div>
+  `);
+  const el = host.querySelector<LyraBranchPicker>('lr-branch-picker')!;
+  await el.updateComplete;
+  expect(el.scrollWidth).to.be.at.most(host.clientWidth + 1);
+});

@@ -1,4 +1,4 @@
-import { activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disclosureChevron, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 
@@ -59,7 +59,7 @@ export const styles = css`
   [part='toggle'] {
     --_lr-code-block-toggle-bg: var(--lr-code-block-toggle-bg, transparent);
     --_lr-code-block-toggle-bg-hover: var(--lr-code-block-toggle-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-code-block-toggle-bg-active: var(--lr-code-block-toggle-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    --_lr-code-block-toggle-bg-active: var(--lr-code-block-toggle-active-bg, ${activeFill('var(--_lr-code-block-toggle-bg-hover)')});
     /* Keep the glyph compact while giving the interactive box the shared
        minimum target size. */
     font: inherit;
@@ -86,22 +86,11 @@ export const styles = css`
     background: var(--_lr-code-block-toggle-bg-active);
     color: var(--lr-code-block-toggle-active-color, var(--lr-code-block-toggle-hover-color, var(--lr-color-brand)));
   }
-  [part='toggle'] .chevron {
-    display: inline-flex;
-    transition: transform var(--lr-transition-fast);
-  }
-  /* Chevron points at the content: rotated down while expanded, resting right while collapsed --
-     same rotation direction as lr-thinking-panel's and lr-json-viewer's toggles. */
-  :host(:not([collapsed])) [part='toggle'] .chevron {
-    transform: rotate(90deg);
-  }
-  /* RTL: the collapsed chevron mirrors to point left, the conventional mirrored disclosure
-     direction. Scoped to [collapsed] rather than a plain :dir(rtl) rule so it never competes with
-     the rule above -- the expanded state needs no mirroring, since rotating this asymmetric glyph
-     90deg already yields a symmetric down chevron. */
-  :host([collapsed]:dir(rtl)) [part='toggle'] .chevron {
-    transform: scaleX(-1);
-  }
+  ${disclosureChevron({
+    glyph: "[part='toggle'] .chevron",
+    expanded: ":host(:not([collapsed])) [part='toggle'] .chevron",
+    collapsedRtl: ":host([collapsed]:dir(rtl)) [part='toggle'] .chevron",
+  })}
   [part='filename'] {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -320,7 +309,8 @@ export const styles = css`
   [part='pre'] button.line-gutter {
     --_lr-code-block-gutter-bg: var(--lr-code-block-gutter-bg, transparent);
     --_lr-code-block-gutter-bg-hover: var(--lr-code-block-gutter-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-code-block-gutter-bg-active: var(--lr-code-block-gutter-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    --_lr-code-block-gutter-bg-active: var(--lr-code-block-gutter-active-bg, ${activeFill('var(--_lr-code-block-gutter-bg-hover)')});
+    --_lr-code-block-gutter-color: var(--lr-code-block-line-number-color, var(--lr-color-text-quiet));
     display: inline-flex;
     align-items: center;
     justify-content: end;
@@ -330,7 +320,7 @@ export const styles = css`
     padding: 0;
     border: none;
     background: var(--_lr-code-block-gutter-bg);
-    color: inherit;
+    color: var(--_lr-code-block-gutter-color);
     font: inherit;
     text-align: start;
     cursor: pointer;
@@ -343,7 +333,7 @@ export const styles = css`
      rewrite must stay at least as specific as that resting rule. */
   [part='pre'] button.line-gutter:hover {
     background: var(--_lr-code-block-gutter-bg-hover);
-    color: var(--lr-code-block-gutter-hover-color, inherit);
+    color: var(--lr-code-block-gutter-hover-color, var(--_lr-code-block-gutter-color));
   }
   [part='pre'] button.line-gutter:active {
     background: var(--_lr-code-block-gutter-bg-active);
@@ -392,8 +382,7 @@ export const styles = css`
   [data-token='selector'] { --_lr-syntax: var(--selector-color); }
   [data-token='inserted'] { --_lr-syntax: var(--inserted-color); }
   [data-token='deleted'] { --_lr-syntax: var(--deleted-color); }
-  [part='body'][data-dark-theme='true'] [part='pre'] .line-number,
-  [part='body'][data-dark-theme='true'] [part='pre'] button.line-gutter {
+  [part='body'][data-dark-theme='true'] [part='pre'] .line-number {
     color: var(--lr-code-block-line-number-color, var(--lr-color-text-quiet)) !important;
   }
   [part='body'][data-dark-theme='true'] [part='pre'] [data-highlighted] {
@@ -404,9 +393,13 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part='toggle'] .chevron {
-      transition: none !important;
+  @media (forced-colors: active) {
+    [part='toggle']:hover,
+    [part='toggle']:active,
+    [part='pre'] button.line-gutter:hover,
+    [part='pre'] button.line-gutter:active {
+      background: Highlight;
+      color: HighlightText;
     }
   }
 `;

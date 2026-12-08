@@ -1,6 +1,8 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import '../../lr-chart.js';
+import '../../lr-box-plot.js';
 import type { LyraChart } from './chart.class.js';
+import type { LyraBoxPlot } from './box-plot.class.js';
 import { loadBoxPlotAndRegister, loadBoxPlotPlugin } from './box-plot-loader.js';
 import { loadChartJs } from './chart-core-loader.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
@@ -16,6 +18,16 @@ it('retries core and box registration failures and registers once across concurr
     console.warn = (...args: unknown[]) => messages.push(args.map(String).join(' '));
     Chart.register = () => { throw new Error('Registration unavailable'); };
     expect(await loadBoxPlotPlugin()).to.equal(null);
+    const boxPlot = document.createElement('lr-box-plot') as LyraBoxPlot;
+    document.body.append(boxPlot);
+    try {
+      await boxPlot.updateComplete;
+      await (boxPlot as unknown as {
+        onBoxPlotPluginLoaded(mod: { BoxPlotController: unknown; BoxAndWiskers: unknown }): Promise<void>;
+      }).onBoxPlotPluginLoaded({ BoxPlotController: class {}, BoxAndWiskers: class {} });
+      await boxPlot.updateComplete;
+      expect(boxPlot.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    } finally { boxPlot.remove(); }
     const chart = document.createElement('lr-chart') as LyraChart;
     chart.zoomable = true;
     document.body.append(chart);

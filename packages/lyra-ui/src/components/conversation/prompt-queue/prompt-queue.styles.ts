@@ -1,4 +1,4 @@
-import { iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
@@ -12,6 +12,11 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
+  }
+  /* no-hover-state: [part='base'] is a non-interactive section that receives programmatic focus
+     only as a fallback when the last item is removed or the queue is disabled. */
+  [part='base']:focus-visible {
+    ${focusRing}
   }
 
   [part='heading'] {

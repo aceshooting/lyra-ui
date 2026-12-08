@@ -1,6 +1,6 @@
 import { activeFill, focusRing, focusRingShorthand, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { chartDataTableStyles, chartLegendButtonStyles, chartLegendPositionStyles } from './chart-surface.styles.js';
+import { chartDataTableStyles, chartLegendButtonStyles, chartLegendPositionStyles, chartNoticeText } from './chart-surface.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
@@ -291,11 +291,15 @@ export const styles = css`
   }
   [part='limit'],
   [part='data-truncation'] {
-    margin: 0;
-    padding: var(--lr-space-xs);
-    color: var(--lr-color-warning);
-    font-size: var(--lr-font-size-sm);
+    ${chartNoticeText}
+  }
+  [part='time-readout'] {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     overflow-wrap: anywhere;
+    font-size: var(--lr-font-size-xs);
+    color: var(--lr-color-text-quiet);
   }
   /* The zoom hint of a sampled resting window is guidance, not a warning. */
   [part='data-truncation']:where([data-hint]) {
@@ -329,7 +333,7 @@ export const styles = css`
       --lr-lite-chart-data-table-toggle-active-bg,
       var(
         --lr-chart-data-table-toggle-active-bg,
-        ${activeFill('var(--lr-color-brand-quiet)')}
+        ${activeFill('var(--lr-lite-chart-data-table-toggle-hover-bg, var(--lr-chart-data-table-toggle-hover-bg, var(--lr-color-brand-quiet)))')}
       )
     );
   }
@@ -393,7 +397,7 @@ export const styles = css`
   [part='reset-zoom-button']:active {
     background: var(
       --lr-chart-reset-zoom-button-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-chart-reset-zoom-button-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
   [part='reset-zoom-button']:focus-visible {
@@ -438,10 +442,10 @@ export const styles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
-  [part='overview']:hover {
+  :where([part='overview']:not([data-forced-colors])):hover {
     border-color: var(--lr-color-border-strong);
   }
-  [part='overview']:active {
+  :where([part='overview']:not([data-forced-colors])):active {
     border-color: var(--lr-color-text-quiet);
   }
   [part='overview-track'] {
@@ -459,21 +463,31 @@ export const styles = css`
     vector-effect: non-scaling-stroke;
   }
   [part='overview-window'] {
+    --_lr-lite-chart-overview-window-fill: var(
+      --lr-lite-chart-overview-window-fill,
+      color-mix(in srgb, var(--lr-color-brand) 18%, transparent)
+    );
     position: absolute;
     inset-block: 0;
     box-sizing: border-box;
     border: var(--lr-border-width-medium) solid var(--lr-lite-chart-overview-window-border-color, var(--lr-color-brand));
-    background: var(--lr-lite-chart-overview-window-fill, color-mix(in srgb, var(--lr-color-brand) 18%, transparent));
+    background: var(--_lr-lite-chart-overview-window-fill);
     cursor: grab;
+    /* no-transition-needed: the press must land in the same frame as the drag it starts */
     transition: none;
   }
-  [part='overview-window']:hover {
-    background: var(--lr-lite-chart-overview-window-fill, color-mix(in srgb, var(--lr-color-brand) 26%, transparent));
+  :where([part='overview']:not([data-forced-colors])) [part='overview-window']:hover {
+    background: ${hoverFill('var(--_lr-lite-chart-overview-window-fill)')};
   }
-  [part='overview-window']:active {
+  :where([part='overview']:not([data-forced-colors])) [part='overview-window']:active {
+    background: ${activeFill('var(--_lr-lite-chart-overview-window-fill)')};
     cursor: grabbing;
   }
   [part~='overview-handle'] {
+    --_lr-lite-chart-overview-handle-bg: var(
+      --lr-lite-chart-overview-window-border-color,
+      var(--lr-color-brand)
+    );
     position: absolute;
     inset-block-start: 50%;
     translate: -50% -50%;
@@ -485,6 +499,7 @@ export const styles = css`
     justify-content: center;
     box-sizing: border-box;
     cursor: ew-resize;
+    /* no-transition-needed: the press must land in the same frame as the drag it starts */
     transition: none;
   }
   /* The visible grip; the element around it is the full tappable target. */
@@ -494,11 +509,13 @@ export const styles = css`
     block-size: var(--lr-size-1-5rem);
     border: var(--lr-border-width-thin) solid var(--lr-color-surface);
     border-radius: var(--lr-radius-pill);
-    background: var(--lr-lite-chart-overview-window-border-color, var(--lr-color-brand));
+    background: var(--_lr-lite-chart-overview-handle-bg);
   }
-  [part~='overview-handle']:hover::before,
-  [part~='overview-handle']:active::before {
-    background: var(--lr-color-text);
+  :where([part='overview']:not([data-forced-colors])) [part~='overview-handle']:hover::before {
+    background: ${hoverFill('var(--_lr-lite-chart-overview-handle-bg)')};
+  }
+  :where([part='overview']:not([data-forced-colors])) [part~='overview-handle']:active::before {
+    background: ${activeFill('var(--_lr-lite-chart-overview-handle-bg)')};
   }
   [part='overview-window']:focus-visible,
   [part~='overview-handle']:focus-visible {
@@ -509,6 +526,12 @@ export const styles = css`
     background: Canvas;
     forced-color-adjust: none;
   }
+  :where([part='overview'][data-forced-colors]):hover {
+    border-color: Highlight;
+  }
+  :where([part='overview'][data-forced-colors]):active {
+    border-color: ButtonText;
+  }
   :where([part='overview'][data-forced-colors]) [part='overview-line'] {
     stroke: CanvasText;
   }
@@ -516,9 +539,22 @@ export const styles = css`
     border-color: Highlight;
     background: transparent;
   }
+  :where([part='overview'][data-forced-colors]) [part='overview-window']:hover {
+    border-color: ButtonText;
+  }
+  :where([part='overview'][data-forced-colors]) [part='overview-window']:active {
+    border-color: CanvasText;
+    cursor: grabbing;
+  }
   :where([part='overview'][data-forced-colors]) [part~='overview-handle']::before {
     border-color: Canvas;
     background: Highlight;
+  }
+  :where([part='overview'][data-forced-colors]) [part~='overview-handle']:hover::before {
+    background: ButtonText;
+  }
+  :where([part='overview'][data-forced-colors]) [part~='overview-handle']:active::before {
+    background: CanvasText;
   }
   [part='zoom-range'] {
     margin: 0;

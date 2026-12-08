@@ -72,14 +72,16 @@ const boxPeer = createOptionalPeerLoader({
   warning: '<lr-box-plot> requires a compatible @sgratzl/chartjs-chart-boxplot installation.',
 });
 let registered: BoxPlotModule | undefined;
+let registeredChart: ChartJsModule['Chart'] | undefined;
 
 export async function loadBoxPlotPlugin(): Promise<BoxPlotModule | null> {
   const [chart, plugin] = await Promise.all([loadChartJs(), boxPeer.get()]);
   if (!chart || !plugin) return null;
-  if (registered !== plugin) {
+  if (registered !== plugin || registeredChart !== chart.Chart) {
     try {
       chart.Chart.register(plugin.BoxPlotController, plugin.BoxAndWiskers);
       registered = plugin;
+      registeredChart = chart.Chart;
     } catch (error) {
       warnChartPeer('box-plot:register', '<lr-box-plot> could not register the box plot renderer.', error);
       return null;

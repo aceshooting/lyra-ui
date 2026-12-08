@@ -1,4 +1,5 @@
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -9,7 +10,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { finiteCount, finiteDuration, finiteMidpoint, finiteRange } from '../../../internal/numbers.js';
 import type {
   LyraVirtualList,
@@ -44,14 +45,9 @@ export interface LyraChatViewportEventMap {
   'lr-follow-change': CustomEvent<{ following: boolean }>;
 }
 
-interface OwnedAnimationFrame {
-  owner: Window;
-  handle: number;
-}
-
 const virtualCount = (list: LyraVirtualList): number => {
   const source = list.source ?? list.items;
-  return Array.isArray(source) ? source.length : finiteCount((source as LyraVirtualListIndexedSource).count);
+  return Array.isArray(source) ? source.length : finiteCount((source as LyraVirtualListIndexedSource | undefined)?.count ?? 0);
 };
 
 /** Consecutive busy settle samples tolerated before the message's text is announced anyway. */
@@ -169,6 +165,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.clearUserIntent();
     this.hostDescription.adopted();
     this.announcements.adopted();
     this.resetAnnouncementSession();
@@ -235,7 +232,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   };
   /** Owner-bound in-flight proactive expiry scheduled by `markUserIntent()` -- see that method and
    *  `cancelPendingUserIntentExpiry()`. */
-  private pendingUserIntentExpiryFrame: OwnedAnimationFrame | null = null;
+  private readonly pendingUserIntentExpiryFrame = new OwnedFrame(this);
   private scrollbarDragActive = false;
   private scrollbarDragWindow?: Window;
   private scrollbarDragRelease?: () => void;
@@ -284,7 +281,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.scrollSizeMeasured = true;
   });
   private scrollSizeMeasured = false;
-  private growthFrame: OwnedAnimationFrame | null = null;
+  private readonly growthFrame = new OwnedFrame(this);
   private listenedVirtualList?: LyraVirtualList;
   private observerWindow?: Window;
   /** Which shape `armObservers()` last actually built watchers for -- `null` after a teardown.
@@ -474,7 +471,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       return true;
     }
     const scrollEl = this.scrollEl;
-    if (!scrollEl || this.unreadDividerTop == null) return false;
+    if (!scrollEl) return false;
+    if (this.contentEl) this.updateUnreadDividerPosition();
+    if (this.unreadDividerTop == null) return false;
     this.clearKeyboardScrollIntent();
     this.clearUserIntent();
     scrollEl.scrollTo({ top: this.unreadDividerTop, behavior });
@@ -584,36 +583,21 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // event arriving soon after (e.g. the next streamed-token append, which can land far sooner
     // than any timeout long enough to be safe for a genuine gesture) would misattribute itself as
     // user-caused and release `follow`.
-    const owner = this.ownerDocument.defaultView;
-    if (!owner) {
+    if (!this.isConnected || !this.ownerDocument.defaultView) {
       this.pendingUserIntent = false;
       return;
     }
-    const firstFrame: OwnedAnimationFrame = { owner, handle: 0 };
-    firstFrame.handle = owner.requestAnimationFrame(() => {
-      if (this.pendingUserIntentExpiryFrame !== firstFrame) return;
-      if (!this.isConnected || this.ownerDocument.defaultView !== owner) {
-        this.pendingUserIntentExpiryFrame = null;
-        this.pendingUserIntent = false;
-        return;
-      }
-      const secondFrame: OwnedAnimationFrame = { owner, handle: 0 };
-      secondFrame.handle = owner.requestAnimationFrame(() => {
-        if (this.pendingUserIntentExpiryFrame !== secondFrame) return;
-        this.pendingUserIntentExpiryFrame = null;
+    this.pendingUserIntentExpiryFrame.schedule(() => {
+      this.pendingUserIntentExpiryFrame.schedule(() => {
         this.pendingUserIntent = false;
       });
-      this.pendingUserIntentExpiryFrame = secondFrame;
     });
-    this.pendingUserIntentExpiryFrame = firstFrame;
   };
 
   private readonly passiveIntent = { handleEvent: () => this.markUserIntent(), passive: true };
 
   private cancelPendingUserIntentExpiry(): void {
-    const frame = this.pendingUserIntentExpiryFrame;
-    if (frame) frame.owner.cancelAnimationFrame(frame.handle);
-    this.pendingUserIntentExpiryFrame = null;
+    this.pendingUserIntentExpiryFrame.cancel();
   }
 
   /** Clears the pending user-intent flag and cancels its proactive expiry, if one is still
@@ -632,9 +616,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    const scroll = this.scrollEl;
+    const scroll = this.listenedVirtualList?.scrollContainer ?? this.scrollEl;
     const view = this.ownerDocument.defaultView;
-    if (!scroll || !view || event.button !== 0 || event.target !== scroll) return;
+    if (!scroll || !view || event.button !== 0 || event.composedPath()[0] !== scroll) return;
     const computed = view.getComputedStyle(scroll);
     const borderLeft = Number.parseFloat(computed.borderLeftWidth) || 0;
     const borderRight = Number.parseFloat(computed.borderRightWidth) || 0;
@@ -782,19 +766,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   };
 
   private scheduleGrowthTick(): void {
-    if (this.growthFrame) return;
-    const owner = this.ownerDocument.defaultView;
-    if (!owner) return;
-    const frame: OwnedAnimationFrame = { owner, handle: 0 };
-    frame.handle = owner.requestAnimationFrame(() => {
-      if (this.growthFrame !== frame) return;
-      this.growthFrame = null;
-      if (!this.isConnected || this.ownerDocument.defaultView !== owner) return;
+    if (this.growthFrame.pending) return;
+    this.growthFrame.schedule(() => {
       this.updateUnreadDividerPosition();
       if (this.follow) this.performScrollToEnd('auto');
       this.requestUpdate();
     });
-    this.growthFrame = frame;
   }
 
   /**
@@ -828,7 +805,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       for (const node of record.addedNodes) {
         if (
           this.knownProjectedNodes.has(node) ||
-          (node instanceof Element && node.hasAttribute('data-lr-chat-viewport-unread-boundary'))
+          (isElementNode(node) && node.hasAttribute('data-lr-chat-viewport-unread-boundary'))
         ) {
           continue;
         }
@@ -863,13 +840,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private async announceAfterRender(node: Element, sink: AnnouncementSink, generation: number): Promise<void> {
-    const current = () => generation === this.announcementGeneration && this.isConnected && node.parentNode === this;
+    const current = () =>
+      generation === this.announcementGeneration &&
+      this.isConnected &&
+      (node.parentNode === this || this.messageElements.includes(node as HTMLElement));
     const registry = node.ownerDocument.defaultView?.customElements;
-    if (!node.matches(':defined') && registry && !registry.get(node.localName)) {
-      await registry.whenDefined(node.localName);
-      if (!current()) return;
-    }
     try {
+      if (!node.matches(':defined') && registry && !registry.get(node.localName)) {
+        await registry.whenDefined(node.localName);
+        if (!current()) return;
+      }
       const pending = (node as Element & { updateComplete?: unknown }).updateComplete;
       if (
         pending === null ||
@@ -991,14 +971,14 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.listenedVirtualList = list;
       list.addEventListener('lr-virtual-scroll', this.onVirtualScroll);
       // Watch the spacer's style: a ResizeObserver on it would trip the list's row-measurement delivery.
-      void list.updateComplete.then(() => {
+      void Promise.resolve(list.updateComplete).then(() => {
         const spacer = list.scrollContainer?.querySelector('[part="spacer"]');
         if (!spacer || generation !== this.armGeneration) return;
         this.contentMutationObserver.observe(spacer, { attributeFilter: ['style', 'data-item-count'] });
         // Reconnect may have missed a count change while the observer was detached.
         this.requestUpdate();
         if (this.follow) this.performScrollToEnd('auto');
-      });
+      }, () => {});
     } else {
       const content = this.contentEl;
       if (content) this.contentResizeObserver.observe(content);
@@ -1024,9 +1004,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.observerWindow = undefined;
     this.armedMode = null;
     this.armGeneration++;
-    const frame = this.growthFrame;
-    if (frame) frame.owner.cancelAnimationFrame(frame.handle);
-    this.growthFrame = null;
+    this.growthFrame.cancel();
   }
 
   override render(): TemplateResult {

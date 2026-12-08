@@ -11,8 +11,9 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sendIcon, stopIcon } from '../../../internal/icons.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 import type {
@@ -22,6 +23,7 @@ import type {
 import {
   FormAssociated,
   isBarredFromValidation,
+  isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
@@ -427,10 +429,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   @property({ attribute: 'inputmode' }) override inputMode = '';
   @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
 
-  @state() private hasToolbarSlot = false;
-  @state() private hasStartSlot = false;
-  @state() private hasChipsSlot = false;
-  @state() private hasEndSlot = false;
+  private readonly slots = new SlotPresenceController(this);
   @state() private touched = false;
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
@@ -489,7 +488,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   /** Focuses the primary textarea, matching activation of the wrapped native control. */
   override click(): void {
-    if (!this.effectiveDisabled) this.textareaEl?.focus();
+    if (!isLiveDisabled(this)) this.textareaEl?.focus();
   }
 
   /** Selects all text in the native textarea. */
@@ -537,14 +536,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
         }
       }
     }
-    // A server render sees no light-DOM children, so a hydrating composer reproduces the server's
-    // slot-less rendering first and adopts the real adornment slots on the next update.
-    this.seedFirstRenderState(() => {
-      this.syncToolbarSlot();
-      this.syncStartSlot();
-      this.hasChipsSlot = hasSlotContent(this, 'chips');
-      this.syncEndSlot();
-    });
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -595,17 +586,23 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       changed.has('maxLength') ||
       changed.has('readOnly')
     ) {
+      const wasValid = this.internals.validity.valid;
       this.updateValidity();
+      if (this.touched && this.internals.validity.valid !== wasValid) {
+        this.textareaEl?.setAttribute('aria-invalid', this.internals.validity.valid ? 'false' : 'true');
+      }
     }
   }
 
+  protected isBarredFromValidation(): boolean {
+    return isBarredFromValidation(
+      { effectiveDisabled: this.effectiveDisabled, readonly: this.readOnly },
+      this.internals
+    );
+  }
+
   protected updateValidity(): void {
-    if (
-      isBarredFromValidation(
-        { effectiveDisabled: this.effectiveDisabled, readonly: this.readOnly },
-        this.internals
-      )
-    ) {
+    if (this.isBarredFromValidation()) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
     }
@@ -646,14 +643,17 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
    */
   private resizeTextarea(): void {
     const ta = this.textareaEl;
-    if (!ta) return;
-    const cs = this.ownerDocument.defaultView?.getComputedStyle(ta) ?? ta.style;
+    if (!ta || !this.isConnected) return;
+    const view = this.ownerDocument.defaultView;
+    if (!view) return;
+    const cs = view.getComputedStyle(ta);
     const lineHeight =
       parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    if (!Number.isFinite(lineHeight) || lineHeight <= 0) return;
     const paddingBlock =
-      parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const borderBlock =
-      parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+      (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
     const minRows = this.effectiveMinRows;
     const maxRows = this.effectiveMaxRows;
     const minHeight = lineHeight * minRows + paddingBlock + borderBlock;
@@ -724,25 +724,9 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.emit('lr-submit', { value: this.value });
   }
 
-  private syncToolbarSlot = (): void => {
-    this.hasToolbarSlot = hasSlotContent(this, 'toolbar');
-  };
-
-  private syncStartSlot = (): void => {
-    this.hasStartSlot = hasSlotContent(this, 'start');
-  };
-
-  private onChipsSlotChange = (): void => {
-    this.hasChipsSlot = hasSlotContent(this, 'chips');
-  };
-
-  private syncEndSlot = (): void => {
-    this.hasEndSlot = hasSlotContent(this, 'end');
-  };
-
   private onTextareaBlur = (event: FocusEvent): void => {
     // Disabling a focused textarea can trigger blur synchronously during the update.
-    if (!this.effectiveDisabled) this.touched = true;
+    if (!isLiveDisabled(this)) this.touched = true;
     relayNativeEvent(this, event);
   };
 
@@ -776,14 +760,14 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   private renderToolbar(): TemplateResult {
-    return html`<div part="toolbar" ?hidden=${!this.hasToolbarSlot}>
-      <slot name="toolbar" @slotchange=${this.syncToolbarSlot}></slot>
+    return html`<div part="toolbar" ?hidden=${!this.slots.has('toolbar')}>
+      <slot name="toolbar"></slot>
     </div>`;
   }
 
   private renderStart(): TemplateResult {
-    return html`<span part="start" ?hidden=${!this.hasStartSlot}>
-      <slot name="start" @slotchange=${this.syncStartSlot}></slot>
+    return html`<span part="start" ?hidden=${!this.slots.has('start')}>
+      <slot name="start"></slot>
     </span>`;
   }
 
@@ -791,8 +775,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     return html`
       <div part="base">
         ${this.toolbarInActions ? nothing : this.renderToolbar()}
-        <div part="chips" ?hidden=${!this.hasChipsSlot}>
-          <slot name="chips" @slotchange=${this.onChipsSlotChange}></slot>
+        <div part="chips" ?hidden=${!this.slots.has('chips')}>
+          <slot name="chips"></slot>
         </div>
         <div part="row">
           ${this.toolbarInActions ? nothing : this.renderStart()}
@@ -801,9 +785,11 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             aria-label=${this.accessibleLabel === '' ? '' :
               normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.placeholder) ?? this.localize('composerLabel')}
             aria-required=${this.required ? 'true' : 'false'}
-            aria-invalid=${this.touched && !this.internals.validity.valid
-              ? 'true'
-              : 'false'}
+            aria-invalid=${live(
+              this.touched && !this.internals.validity.valid
+                ? 'true'
+                : 'false'
+            )}
             spellcheck=${this.spellcheck}
             autocapitalize=${this.autocapitalize || nothing}
             autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
@@ -814,7 +800,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             minlength=${normalizeLengthLimit(this.minLength) ?? nothing}
             maxlength=${normalizeLengthLimit(this.maxLength) ?? nothing}
             dir=${this.value ? 'auto' : nothing}
-            .value=${this.value}
+            .value=${live(this.value)}
             placeholder=${this.placeholder}
             rows=${this.effectiveMinRows}
             ?required=${this.required}
@@ -829,8 +815,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
           ${this.toolbarInActions ? this.renderStart() : nothing}
           ${this.toolbarInActions ? this.renderToolbar() : nothing}
           <span part="end">
-            <slot name="end" @slotchange=${this.syncEndSlot}></slot>
-            ${this.hasEndSlot ? nothing : this.renderActionButton()}
+            <slot name="end"></slot>
+            ${this.slots.hasResolved('end') ? nothing : this.renderActionButton()}
           </span>
         </div>
       </div>

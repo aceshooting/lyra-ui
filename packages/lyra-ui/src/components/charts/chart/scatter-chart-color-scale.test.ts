@@ -202,4 +202,93 @@ describe('lr-scatter-chart color scale', () => {
     const radius = chart.getDatasetMeta(0).data[0]!.options.radius;
     expect(rings).to.deep.equal([radius + 2 + 1.5]);
   });
+
+  it('omits the color legend when preparedData, raw config.data.datasets, or a non-scatter type is active', async () => {
+    const el = await scatter('color-scale="sequential" color-label="Score"');
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') !== null).to.equal(true);
+
+    el.type = 'bar';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') === null).to.equal(true);
+
+    el.type = 'scatter';
+    el.config = { type: 'line' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') === null).to.equal(true);
+
+    el.config = { data: { datasets: [{ label: 'Raw', data: [{ x: 1, y: 2 }] }] } };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') === null).to.equal(true);
+
+    el.config = undefined;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') !== null).to.equal(true);
+
+    el.preparedData = {
+      kind: 'categories',
+      revision: 1,
+      counts: { sourceCount: 1, validCount: 1, invalidCount: 0 },
+      categories: [{ id: 'a', label: 'A' }],
+      categoryCounts: [1],
+      series: [{ id: 's', label: 'S', values: [1] }],
+      aggregation: 'sum',
+    };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="color-legend"]') === null).to.equal(true);
+  });
+
+  it('computes a finite diverging midpoint stop for extreme finite bounds without NaN', async () => {
+    const el = await scatter('color-scale="diverging" color-label="Delta"', (chart) => {
+      chart.colorMin = -1e308;
+      chart.colorMax = 1e308;
+      chart.colorMidpoint = 0;
+    });
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="color-legend-bar"]')!;
+    expect(bar.style.backgroundImage).to.include('50%');
+    expect(bar.style.backgroundImage).not.to.include('NaN');
+  });
+
+  it('isolates color-legend label and ticks for bidi and allows long ticks to wrap', async () => {
+    const el = await scatter('color-scale="sequential" color-label="Temp (°C)" dir="rtl"');
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="color-legend-label"]')!;
+    const ticksRow = el.shadowRoot!.querySelector<HTMLElement>('[part="color-legend-ticks"]')!;
+    const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="color-legend-tick"]')];
+    expect(label.classList.contains('bidi')).to.equal(true);
+    expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
+    expect(ticks.length).to.equal(2);
+    for (const tick of ticks) {
+      expect(tick.classList.contains('bidi')).to.equal(true);
+      expect(getComputedStyle(tick).unicodeBidi).to.equal('plaintext');
+      expect(getComputedStyle(tick).overflowWrap).to.equal('anywhere');
+      expect(getComputedStyle(tick).minInlineSize).to.equal('0px');
+    }
+    expect(getComputedStyle(ticksRow).flexWrap).to.equal('wrap');
+  });
+
+  it('memoizes colorDomain across NaN explicit bounds using Object.is', async () => {
+    const el = await scatter('color-scale="sequential"', (chart) => {
+      chart.colorMin = Number.NaN;
+      chart.colorMax = Number.NaN;
+      chart.colorMidpoint = Number.NaN;
+    });
+    const internals = el as unknown as { colorDomain(): unknown };
+    const first = internals.colorDomain();
+    const second = internals.colorDomain();
+    expect(first !== undefined).to.equal(true);
+    expect(first === second).to.equal(true);
+  });
+
+  it('ignores non-array dataset.data objects while drawing selection rings', async () => {
+    const el = await scatter('');
+    el.selectedPoints = ['a'];
+    await el.updateComplete;
+    const chart = runtime(el) as ScatterRuntime & { ctx: CanvasRenderingContext2D };
+    const fakeChart = {
+      ctx: chart.ctx,
+      data: { datasets: [{ data: { a: 1 } as unknown as readonly unknown[] }] },
+      getDatasetMeta: () => ({ data: [] }),
+      isDatasetVisible: () => true,
+    };
+    expect(() => (el as unknown as { drawRings(target: unknown): void }).drawRings(fakeChart)).not.to.throw();
+  });
 });

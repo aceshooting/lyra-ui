@@ -864,4 +864,62 @@ describe('lr-chart-3d optional renderer', () => {
       });
     }
   });
+
+  it('tracks live row counts in hover and pick callbacks after in-place data growth and shrink', async () => {
+    const el = await chart('engine=webgl');
+    await ready(el);
+    expect(peer.creates).to.equal(1);
+
+    el.data = columns(6);
+    await el.updateComplete;
+    expect(peer.creates).to.equal(1);
+
+    const picked: string[] = [];
+    el.addEventListener('lr-chart-row-select', (event) => picked.push((event as CustomEvent<{ id: string }>).detail.id));
+    peer.host!.hover(5);
+    expect(peer.states.at(-1)!.hover).to.equal(5);
+    peer.host!.pick(5, PICK);
+    expect(picked).to.deep.equal(['row-5']);
+    expect(el.selectedId).to.equal('row-5');
+
+    el.data = columns(2);
+    await el.updateComplete;
+    expect(peer.creates).to.equal(1);
+    peer.host!.hover(4);
+    expect(peer.states.at(-1)!.hover).to.equal(-1);
+    peer.host!.pick(4, PICK);
+    expect(picked).to.deep.equal(['row-5']);
+  });
+
+  it('updates camera from WebGL gestures without triggering a Lit re-render or redundant setState', async () => {
+    const el = await chart('engine=webgl');
+    await ready(el);
+    const statesBefore = peer.states.length;
+    const events: unknown[] = [];
+    el.addEventListener('lr-camera-change', (event) => events.push((event as CustomEvent).detail));
+    peer.host!.camera({ yaw: 1.5, pitch: 0.2, distance: 6, target: { x: 0, y: 0, z: 0 } });
+    expect(el.camera!.yaw).to.equal(1.5);
+    expect(events.length).to.equal(1);
+    expect(el.isUpdatePending).to.equal(false);
+    await aTimeout(0);
+    expect(peer.states.length).to.equal(statesBefore);
+  });
+
+  it('clears WebGL cursor focus highlight when a same-task DOM move drops focus', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><div class="a"></div><div class="b"></div></div>`);
+    const el = document.createElement('lr-chart-3d') as LyraChart3d;
+    el.engine = 'webgl';
+    el.data = columns(3);
+    wrapper.querySelector('.a')!.append(el);
+    await ready(el);
+    const cursor = part(el, 'cursor')!;
+    cursor.focus();
+    await el.updateComplete;
+    expect(peer.states.at(-1)!.focus).to.equal(0);
+
+    wrapper.querySelector('.b')!.append(el);
+    await el.updateComplete;
+    expect(peer.creates).to.equal(1);
+    expect(peer.states.at(-1)!.focus).to.equal(-1);
+  });
 });

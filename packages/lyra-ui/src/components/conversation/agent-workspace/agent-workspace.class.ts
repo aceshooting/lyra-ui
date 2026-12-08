@@ -2,7 +2,6 @@ import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
@@ -15,7 +14,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeChatComposerStatus } from '../../../internal/chat-composer-status.js';
 import type { ChatComposerStatus, ChatComposerWrap } from '../chat-composer/chat-composer.class.js';
 import type { AgentRunCancelDetail, AgentRunMetric } from '../../agent-tools/agent-run/agent-run.class.js';
@@ -188,10 +187,13 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   };
   // GENERATED DEFAULT-STRING SLICE: END
   private regionLabel?: ResolvedAriaRelationshipLease;
-  private readonly labelRegion = (target?: Element): void => {
-    this.regionLabel?.release();
-    this.regionLabel = target ? acquireResolvedAriaRelationship(this, target as HTMLElement, 'aria-labelledby') : undefined;
-  };
+
+  private syncRegionLabel(): void {
+    if (!this.isConnected) return;
+    const target = this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
+    if (this.regionLabel) this.regionLabel.update(target);
+    else this.regionLabel = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
+  }
   private readonly hostDescription = new HostDescriptionController(this, () => this.shadowRoot?.querySelector('[part="base"]') ?? null);
   protected static override collectionSupport = collectionSupport;
 
@@ -342,7 +344,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     this.composerAutocorrectValue = normalizeAutocorrect(next);
     this.requestUpdate('composerAutocorrect', previous);
   }
-  /** Native textarea `wrap` mode (`soft` or `hard`) for the built-in composer. */
+  /** Native textarea `wrap` mode (`soft`, `hard`, or `off`) for the built-in composer. */
   @property({ attribute: 'composer-wrap' }) composerWrap: ChatComposerWrap = 'soft';
   /** Native `autocomplete` value forwarded to the built-in composer's textarea; empty leaves it unset. */
   @property({ attribute: 'composer-autocomplete' }) composerAutocomplete = '';
@@ -357,31 +359,38 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.requestUpdate();
+    if (this.hasUpdated) {
+      this.syncRegionLabel();
+      this.requestUpdate();
+    }
   }
 
   override disconnectedCallback(): void {
+    this.regionLabel?.release();
+    this.regionLabel = undefined;
     super.disconnectedCallback();
     this.inputNoticeMounted = false;
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.regionLabel?.release();
+    this.regionLabel = undefined;
+    this.syncRegionLabel();
     this.hostDescription.adopted();
     this.inputAnnouncements.adopted();
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('agent-workspace', this.renderRoot) ?? this.childRegistration;
+    this.syncRegionLabel();
+    if (!this.withoutDetails && !this.hasSlotted('details') && this.hasBuiltInDetails) {
+      ensureLazyChildren(this, 'agent-workspace');
+    }
     const notice = this.inputLimitMessages().join(' ');
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
     this.lastInputNotice = notice;
@@ -658,7 +667,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     const inputLimits = this.inputLimitMessages();
     const hasHeaderActions = this.hasSlotted('header-actions');
     return html`
-      <div ${ref(this.labelRegion)} part="base" role="region" aria-label=${label}>
+      <div part="base" role="region" aria-label=${label}>
         <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions}>
           ${heading ? this.renderHeading(heading) : nothing}
           ${inputLimits.map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}

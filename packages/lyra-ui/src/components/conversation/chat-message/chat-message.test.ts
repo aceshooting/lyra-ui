@@ -2057,3 +2057,61 @@ it("falls back to the default time when formatTimestamp throws", async () => {
   expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
   expect(expected!.trim().length).to.be.greaterThan(0);
 });
+
+it("rescues focus from the failure slot across a multi-step same-tick status transition", async () => {
+  const el = await fixture<LyraChatMessage>(html`
+    <lr-chat-message status="failed">
+      Body
+      <div slot="failure"><button id="custom-retry" type="button">Try again</button></div>
+    </lr-chat-message>
+  `);
+  const customRetry = el.querySelector<HTMLButtonElement>("#custom-retry")!;
+  customRetry.focus();
+  expect(document.activeElement === customRetry).to.equal(true);
+
+  el.status = "sending";
+  el.status = "streaming";
+  await el.updateComplete;
+  const bubble = el.shadowRoot!.querySelector<HTMLElement>('[part="bubble"]')!;
+  expect(el.shadowRoot!.activeElement === bubble).to.equal(true);
+});
+
+it("rescues focus from the built-in retry button when status leaves failed asynchronously or a failure slot is added", async () => {
+  const el = await fixture<LyraChatMessage>(html`<lr-chat-message status="failed">Body</lr-chat-message>`);
+  const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+  retry.focus();
+  expect(el.shadowRoot!.activeElement === retry).to.equal(true);
+
+  el.status = "sending";
+  await el.updateComplete;
+  const bubble = el.shadowRoot!.querySelector<HTMLElement>('[part="bubble"]')!;
+  expect(el.shadowRoot!.activeElement === bubble).to.equal(true);
+
+  el.status = "failed";
+  await el.updateComplete;
+  const retryAgain = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+  retryAgain.focus();
+  expect(el.shadowRoot!.activeElement === retryAgain).to.equal(true);
+
+  const customFailure = document.createElement("div");
+  customFailure.slot = "failure";
+  customFailure.textContent = "Custom error";
+  el.append(customFailure);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="retry-button"]') === null);
+  expect(el.shadowRoot!.activeElement === bubble).to.equal(true);
+});
+
+it("keeps built-in failed UI visible while slot presence is unresolved", async () => {
+  const el = await fixture<LyraChatMessage>(html`<lr-chat-message status="failed">Body</lr-chat-message>`);
+  const slots = (el as unknown as { slots: { has(name?: string): boolean; hasResolved(name?: string): boolean } }).slots;
+  const originalHas = slots.has.bind(slots);
+  slots.has = (name?: string) => (name === "failure" ? true : originalHas(name));
+  try {
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="retry-button"]') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="status-text"]') !== null).to.equal(true);
+  } finally {
+    slots.has = originalHas;
+  }
+});

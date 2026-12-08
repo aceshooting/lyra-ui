@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
 import type { LyraChart } from './chart.class.js';
@@ -245,5 +246,34 @@ it('preserves distinct forced-color textures for same-color swatches in exported
   } finally {
     CanvasRenderingContext2D.prototype.roundRect = roundRect;
     window.matchMedia = matchMedia;
+  }
+});
+
+it('uses effectiveLocale rather than only host.lang when segmenting wrapped snapshot legend labels', async () => {
+  const original = Object.getOwnPropertyDescriptor(Intl, 'Segmenter');
+  const OriginalSegmenter = Intl.Segmenter;
+  const locales: string[] = [];
+  Object.defineProperty(Intl, 'Segmenter', {
+    configurable: true,
+    writable: true,
+    value: class extends OriginalSegmenter {
+      constructor(locale?: Intl.LocalesArgument, options?: Intl.SegmenterOptions) {
+        if (typeof locale === 'string') locales.push(locale);
+        super(locale, options);
+      }
+    },
+  });
+  // The fixture only needs a non-English locale tag to reach the segmenter; it keeps English text.
+  expectLocaleFallback('de-DE', [
+    'chart', 'chartCategory', 'chartData', 'chartLegend', 'chartPointLabel', 'chartSummary', 'chartSummaryEmpty',
+    'chartSummarySeparator', 'chartSummaryWithData', 'chartTrendFlat', 'chartTrendIncreasing', 'chartTypeBar', 'loading',
+  ]);
+  try {
+    const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation locale="de-DE" legend-display="label"
+      .labels=${['Q1']} .datasets=${[{ label: 'Supercalifragilisticexpialidocious', data: [4] }]}></lr-bar-chart>`);
+    await el.snapshotPng({ width: 95, height: 100, includeLegend: true });
+    expect(locales).to.include('de-DE');
+  } finally {
+    if (original) Object.defineProperty(Intl, 'Segmenter', original);
   }
 });

@@ -2275,3 +2275,97 @@ it('keeps slotted toolbar focus rings inside the scrolling actions-row toolbar',
     expectOutlineInsideClip(base, toolbar);
   }
 });
+
+it('bars validity custom states when readOnly is true and restores them when cleared', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer required value="hello"></lr-chat-composer>`);
+  el.reportValidity();
+  await el.updateComplete;
+  expect(el.matches(':state(valid)')).to.equal(true);
+  expect(el.matches(':state(user-valid)')).to.equal(true);
+
+  el.readOnly = true;
+  await el.updateComplete;
+  expect(el.matches(':state(valid)')).to.equal(false);
+  expect(el.matches(':state(invalid)')).to.equal(false);
+  expect(el.matches(':state(user-valid)')).to.equal(false);
+  expect(el.matches(':state(user-invalid)')).to.equal(false);
+
+  el.readOnly = false;
+  await el.updateComplete;
+  expect(el.matches(':state(valid)')).to.equal(true);
+  expect(el.matches(':state(user-valid)')).to.equal(true);
+});
+
+it('updates textarea aria-invalid when minLength, maxLength, or readOnly flips validity on a touched composer', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer value="hi"></lr-chat-composer>`);
+  const ta = textareaOf(el);
+  ta.focus();
+  ta.blur();
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('false');
+
+  el.minLength = 5;
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('true');
+
+  el.readOnly = true;
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('false');
+
+  el.readOnly = false;
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('true');
+
+  el.value = 'hello world';
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('false');
+
+  el.maxLength = 4;
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('true');
+});
+
+it('re-synchronizes native textarea value when an lr-input listener reverts the edit', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer value="locked"></lr-chat-composer>`);
+  el.addEventListener('lr-input', () => {
+    el.value = 'locked';
+  });
+  typeInto(el, 'locked!');
+  await el.updateComplete;
+  expect(el.value).to.equal('locked');
+  expect(textareaOf(el).value).to.equal('locked');
+});
+
+it('does not clobber textarea height when resizeTextarea runs while detached', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer value="hello"></lr-chat-composer>`);
+  await el.updateComplete;
+  const ta = textareaOf(el);
+  const initialHeight = ta.style.height;
+  el.remove();
+  (el as unknown as { resizeTextarea(): void }).resizeTextarea();
+  expect(ta.style.height).to.equal(initialHeight);
+  expect(ta.style.height).to.not.equal('auto');
+  expect(ta.style.height).to.not.contain('NaN');
+});
+
+it('ignores synchronous blur and click when disabled via an ancestor fieldset', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div>
+    <fieldset><lr-chat-composer required></lr-chat-composer></fieldset>
+    <button type="button">Outside</button>
+  </div>`);
+  const fieldset = host.querySelector('fieldset')!;
+  const outside = host.querySelector('button')!;
+  const el = fieldset.querySelector<LyraChatComposer>('lr-chat-composer')!;
+  await el.updateComplete;
+  const ta = textareaOf(el);
+  await focusByKeyboard(ta);
+  fieldset.disabled = true;
+  ta.dispatchEvent(new FocusEvent('blur', { bubbles: false, composed: false }));
+  await el.updateComplete;
+  expect(ta.getAttribute('aria-invalid')).to.equal('false');
+  // Engines differ on whether a control keeps focus once it is disabled, so start the click check
+  // from focus outside the composer: the click must not pull it back in.
+  await focusByKeyboard(outside);
+  el.click();
+  expect(document.activeElement === outside).to.equal(true);
+});

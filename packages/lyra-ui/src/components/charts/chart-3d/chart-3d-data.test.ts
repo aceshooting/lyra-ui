@@ -217,7 +217,13 @@ describe('chart-3d hostile input shapes', () => {
         return Reflect.getOwnPropertyDescriptor(target, key);
       },
     });
-    expect(issueOf({ ...columns(), ids })).to.deep.equal({ code: 'not-an-object', column: '' });
+    expect(issueOf({ ...columns(), ids })).to.deep.equal({ code: 'wrong-type', column: 'ids' });
+  });
+
+  it('preserves offending column name and index for non-string entries in string columns', () => {
+    expect(issueOf({ ...columns(), ids: ['a', 42, 'c'] })).to.deep.equal({ code: 'wrong-type', column: 'ids', index: 1 });
+    expect(issueOf({ ...columns(), labels: ['A', null, 'C'] })).to.deep.equal({ code: 'wrong-type', column: 'labels', index: 1 });
+    expect(issueOf({ ...columns(), categories: ['ok', 99] })).to.deep.equal({ code: 'wrong-type', column: 'categories', index: 1 });
   });
 
   it('falls back to the default camera when reading the camera input throws', () => {

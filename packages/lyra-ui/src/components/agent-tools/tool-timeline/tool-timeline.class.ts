@@ -565,14 +565,15 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       const entry = canonical.get(key);
       if (entry && !projectedIndex.has(key)) displacedReserved.set(key, entry);
     }
+    let replacement = 0;
     for (const [key, entry] of displacedReserved) {
       if (projectedIndex.has(key)) continue;
-      let replacement = 0;
       while (replacement < projected.length && reservedKeys.has(entryIdentity(projected[replacement]!))) replacement++;
       if (replacement === projected.length) break;
       projectedIndex.delete(entryIdentity(projected[replacement]!));
       projected[replacement] = entry;
       projectedIndex.set(key, replacement);
+      replacement++;
     }
     this.projectedEntriesCache = projected;
     this.projectionTruncated = canonical.size > projected.length;
@@ -837,7 +838,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       @lr-hide=${this.stopOwnedEvent} @lr-after-hide=${this.stopOwnedEvent}
       @lr-toggle=${this.stopOwnedEvent}
     ><span slot="summary" part="group-summary" data-status=${status}
-      >${toolStatusIcon(status)}${this.groupSummary || this.slotPresence.has('summary')
+      >${toolStatusIcon(status)}${this.groupSummary || this.slotPresence.hasResolved('summary')
         ? html`<span class="sr-only">${this.localize(TOOL_STATUS_LABEL_KEY[status])} </span>`
         : nothing}<slot name="summary">${label}</slot></span
     >${list}</lr-details>`;

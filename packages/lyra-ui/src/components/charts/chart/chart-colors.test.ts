@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { createSeriesColorScale, seriesPalette, translucentAreaColor } from './chart-colors.js';
 
 describe('chart theme color resolution', () => {
@@ -57,5 +58,27 @@ it('shares a ranked color across filters and reads the current token in each the
     }
   } finally {
     swatch.remove();
+  }
+});
+
+it('resolves seriesPalette and translucentAreaColor against the target element owner window across realms', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    const target = doc.createElement('div');
+    target.setAttribute('data-lr-theme-scope', '');
+    target.style.setProperty('--lr-color-chart-1', 'rgb(77, 88, 99)');
+    doc.body.append(target);
+    const palette = seriesPalette(target);
+    expect(palette[0]).to.equal('rgb(77, 88, 99)');
+    const area = translucentAreaColor(target, 'rgb(77, 88, 99)');
+    expect(area).to.not.equal('rgb(77, 88, 99)');
+    // Engines serialize the mixed fill as rgba() or color(srgb ...); compare the painted pixel.
+    const [r, g, b, a] = readCanvasRgba(document, area) ?? [0, 0, 0, 0];
+    expect([r, g, b].map((channel, index) => Math.abs(channel - [77, 88, 99][index]!) <= 3)).to.deep.equal([true, true, true]);
+    expect(a).to.be.closeTo(0.28, 0.02);
+  } finally {
+    frame.remove();
   }
 });

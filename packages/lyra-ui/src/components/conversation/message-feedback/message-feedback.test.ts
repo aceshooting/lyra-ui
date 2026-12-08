@@ -1650,6 +1650,9 @@ it("stops the submit button reacting to a real hover the moment it becomes disab
   const submit = el.shadowRoot!.querySelector(
     '[part="submit-button"]'
   ) as HTMLButtonElement;
+  // The fill transitions between states; without this the reads below could sample an in-flight
+  // interpolation rather than the fill each state resolves to.
+  submit.style.setProperty('transition', 'none');
   const resting = getComputedStyle(submit).backgroundColor;
 
   try {
@@ -1756,3 +1759,49 @@ for (const rating of ['up', 'down'] as const) {
     }
   });
 }
+
+it('keeps the panel open and lets Escape propagate while pending or disabled', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback .detail=${{ reasons, commentable: true }}></lr-message-feedback>
+  `);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+
+  let hostSawEscape = 0;
+  el.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hostSawEscape++;
+  });
+
+  el.pending = true;
+  await el.updateComplete;
+  panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  expect(hostSawEscape).to.equal(1);
+
+  el.pending = false;
+  el.disabled = true;
+  await el.updateComplete;
+  panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  expect(hostSawEscape).to.equal(2);
+});
+
+it('applies --lr-icon-button-size as the minimum hit target on the panel submit button and preserves idle updateComplete identity', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback
+      style="--lr-icon-button-size: 44px"
+      .detail=${{ commentable: true }}
+    ></lr-message-feedback>
+  `);
+  expect(el.updateComplete === el.updateComplete).to.equal(true);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+  const submit = el.shadowRoot!.querySelector<HTMLElement>('[part="submit-button"]')!;
+  const style = getComputedStyle(submit);
+  expect(style.minBlockSize).to.equal('44px');
+  expect(style.minInlineSize).to.equal('44px');
+});

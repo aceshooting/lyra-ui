@@ -1964,3 +1964,115 @@ it('drops the img role while the accessible name is empty and restores it when a
   expect(el.getAttribute('role')).to.equal('img');
   expect(el.getAttribute('aria-label')).to.equal('Mic level');
 });
+
+it('paints the first reduced-motion ambient frame immediately even when nowMs < 500', async () => {
+  await withForcedReducedMotion(async () => {
+    const el = (await fixture(html`<lr-audio-visualizer state="idle"></lr-audio-visualizer>`)) as LyraAudioVisualizer;
+    await waitUntil(() => visibilityOf(el).visible);
+    cancelCurrentFrame(el);
+    const priv = el as unknown as { lastAmbientDrawMs: number };
+    priv.lastAmbientDrawMs = Number.NEGATIVE_INFINITY;
+    invokeDrawFrame(el, 12);
+    expect(priv.lastAmbientDrawMs).to.equal(12);
+    // Subsequent draw within 500ms is throttled.
+    cancelCurrentFrame(el);
+    invokeDrawFrame(el, 200);
+    expect(priv.lastAmbientDrawMs).to.equal(12);
+  });
+});
+
+it('wires stream once on mount, updates fftSize in place on mode change, and disconnects prior source on failure', async () => {
+  let sourceConstructions = 0;
+  let priorDisconnects = 0;
+  let shouldThrow = false;
+  let createdAnalyser: { fftSize: number; frequencyBinCount: number; getByteTimeDomainData: () => void } | undefined;
+
+  class TrackingAudioContext extends EventTarget {
+    state: 'suspended' | 'running' | 'closed' = 'running';
+    createMediaStreamSource(_stream: unknown): { connect: () => void; disconnect: () => void } {
+      if (shouldThrow) throw new DOMException('Broken stream', 'InvalidStateError');
+      sourceConstructions += 1;
+      const isFirst = sourceConstructions === 1;
+      return {
+        connect: () => {},
+        disconnect: () => {
+          if (isFirst) priorDisconnects += 1;
+        },
+      };
+    }
+    createAnalyser(): { fftSize: number; frequencyBinCount: number; getByteTimeDomainData: () => void } {
+      createdAnalyser = {
+        fftSize: 256,
+        get frequencyBinCount() {
+          return this.fftSize / 2;
+        },
+        getByteTimeDomainData: () => {},
+      };
+      return createdAnalyser;
+    }
+    resume(): Promise<void> {
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    suspend(): Promise<void> {
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+    close(): Promise<void> {
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+  }
+
+  const restoreAudioContext = replaceOwnProperty(window, 'AudioContext', TrackingAudioContext);
+  try {
+    const streamA = usableAudioStream();
+    const el = document.createElement('lr-audio-visualizer') as LyraAudioVisualizer;
+    el.stream = streamA;
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(sourceConstructions).to.equal(1);
+      expect(createdAnalyser?.fftSize).to.equal(256);
+
+      el.mode = 'waveform';
+      await el.updateComplete;
+      expect(sourceConstructions).to.equal(1);
+      expect(createdAnalyser?.fftSize).to.equal(2048);
+
+      shouldThrow = true;
+      el.stream = usableAudioStream();
+      await el.updateComplete;
+      expect(priorDisconnects).to.equal(1);
+    } finally {
+      el.remove();
+    }
+  } finally {
+    restoreAudioContext();
+  }
+});
+
+it('clamps extreme devicePixelRatio and keeps backing store dimensions at least 1px', async () => {
+  const el = (await fixture(html`<lr-audio-visualizer></lr-audio-visualizer>`)) as LyraAudioVisualizer;
+  const original = window.devicePixelRatio;
+  const priv = el as unknown as {
+    hostSize?: { width: number; height: number };
+    draw: (nowMs: number) => void;
+  };
+  const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+  try {
+    (window as unknown as { devicePixelRatio: number }).devicePixelRatio = 0.5;
+    priv.hostSize = { width: 1, height: 1 };
+    priv.draw(0);
+    expect(canvas.width).to.equal(1);
+    expect(canvas.height).to.equal(1);
+
+    (window as unknown as { devicePixelRatio: number }).devicePixelRatio = 10;
+    priv.hostSize = { width: 10, height: 10 };
+    priv.draw(0);
+    expect(canvas.width).to.equal(40);
+    expect(canvas.height).to.equal(40);
+  } finally {
+    (window as unknown as { devicePixelRatio: number }).devicePixelRatio = original;
+  }
+});

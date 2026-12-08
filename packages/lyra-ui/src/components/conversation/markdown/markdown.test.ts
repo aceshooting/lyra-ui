@@ -3501,3 +3501,66 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['tabSize'].map((key) => props[key])).to.deep.equal([4]);
 });
+
+it('applies the tokenized focus ring to rendered markdown links on keyboard focus', async () => {
+  await loadMarkdownDeps();
+  const el = await fixture<LyraMarkdown>(html`
+    <lr-markdown data-lr-theme-scope
+      content="Read the [guide](https://example.com)."
+      style="--lr-focus-ring-width: 3px; --lr-focus-ring-offset: 2px"
+    ></lr-markdown>
+  `);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="link"]') !== null);
+  const link = el.shadowRoot!.querySelector<HTMLElement>('[part="link"]')!;
+  await focusByKeyboard(link);
+  expect(el.shadowRoot!.activeElement === link).to.equal(true);
+  const computed = getComputedStyle(link);
+  expect(computed.outlineStyle).to.equal('solid');
+  expect(computed.outlineWidth).to.equal('3px');
+  expect(computed.outlineOffset).to.equal('2px');
+});
+
+it('does not treat Object.prototype keys as authored grammars in languages', async () => {
+  const el = await fixture<LyraMarkdown>(html`<lr-markdown></lr-markdown>`);
+  el.languages = {};
+  const seam = el as unknown as { grammarCacheKey(key: string): string };
+  expect(seam.grammarCacheKey('constructor:abc')).to.not.include('authored:');
+  expect(seam.grammarCacheKey('toString:abc')).to.not.include('authored:');
+  el.content = '```constructor\nplain\n```';
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="code-block"]') !== null);
+  expect(el.shadowRoot!.querySelector('[part="code-block"]')?.textContent?.trim()).to.equal('plain');
+});
+
+it('preserves CSS Custom Highlights across non-visual streaming appends and text-quote jumps', async function () {
+  if (!supportsCustomHighlights(document)) this.skip();
+  await loadMarkdownDeps();
+  const el = await fixture<LyraMarkdown>(html`
+    <lr-markdown streaming streaming-render="progressive" content="Alpha paragraph.\n\nBeta tail"></lr-markdown>
+  `);
+  await waitUntil(() => el.shadowRoot!.textContent?.includes('Alpha paragraph.') === true);
+  el.highlights = [{ id: 'h1', anchor: { kind: 'text-quote', quote: 'Alpha' } }];
+  await waitUntil(() => highlightPainted(el, 'accent'));
+  // Non-visual trailing update marks mappingDirty without changing rendered blocks.
+  el.content = 'Alpha paragraph.\n\nBeta tail ';
+  await el.updateComplete;
+  const jumped = await el.scrollToAnchor({ kind: 'text-quote', quote: 'Alpha' });
+  expect(jumped).to.equal(true);
+  expect(highlightPainted(el, 'accent')).to.equal(true);
+});
+
+it('releases detached highlight state and avoids detached streaming renders on adoption', async () => {
+  await loadMarkdownDeps();
+  const el = await fixture<LyraMarkdown>(html`
+    <lr-markdown streaming streaming-render="progressive" content="Alpha paragraph.\n\nTail"></lr-markdown>
+  `);
+  await waitUntil(() => el.shadowRoot!.textContent?.includes('Alpha paragraph.') === true);
+  el.highlights = [{ id: 'h1', anchor: { kind: 'text-quote', quote: 'Alpha' } }];
+  await waitUntil(() => highlightPainted(el, 'accent'));
+  el.remove();
+  await aTimeout(0);
+  const other = document.implementation.createHTMLDocument('adopted');
+  other.adoptNode(el);
+  const seam = el as unknown as { highlightHandle?: unknown; streamingRenderRaf?: number };
+  expect(seam.highlightHandle === undefined).to.equal(true);
+  expect(seam.streamingRenderRaf === undefined).to.equal(true);
+});

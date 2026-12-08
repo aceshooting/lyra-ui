@@ -66,9 +66,9 @@ function validId(value: unknown, what: string): string {
 }
 
 function notify(keys: ReadonlySet<string>): void {
+  if (keys.size === 0) return;
   codeGrammarState.version += 1;
   codeGrammarState.snapshot = undefined;
-  if (keys.size === 0) return;
   // A throwing listener must not strand the rest of the subscribers mid-notification.
   for (const listener of [...listeners]) {
     try {

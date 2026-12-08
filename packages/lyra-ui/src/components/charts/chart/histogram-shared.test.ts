@@ -4,7 +4,7 @@ import type { LyraHistogram } from './histogram.class.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import type { LyraChartSeries } from './chart-types.js';
 import {
-  histogramBinActivation, histogramBuiltinSeries, histogramDistributionSummary, histogramLegendPlacement,
+  histogramBinActivation, histogramBuiltinFormatters, histogramBuiltinSeries, histogramDistributionSummary, histogramLegendPlacement,
 } from './histogram-shared.js';
 
 const text = {
@@ -78,5 +78,17 @@ describe('histogram shared helpers', () => {
     const plot = el.shadowRoot!.querySelector('lr-lite-chart')!;
     expect(plot.datasets.map(series => series.label)).to.deep.equal(['A', 'C']);
     expect(plot.datasets.map(series => [...series.data])).to.deep.equal([[1, 0], [0, 1]]);
+  });
+
+  it('returns undefined from builtin point formatter when valueFormatter returns nullish', () => {
+    const calls: string[] = [];
+    const adapter = histogramBuiltinFormatters(
+      undefined,
+      ((value: number) => (value > 0 ? `${value}x` : undefined)) as unknown as NonNullable<LyraHistogram['valueFormatter']>,
+      (label, value) => { calls.push(`${label}:${value}`); return `${label}:${value}`; },
+    )!;
+    expect(adapter.point('Bin 0', 0, 0)).to.equal(undefined);
+    expect(calls).to.deep.equal([]);
+    expect(adapter.point('Bin 1', 5, 0)).to.equal('Bin 1:5x');
   });
 });

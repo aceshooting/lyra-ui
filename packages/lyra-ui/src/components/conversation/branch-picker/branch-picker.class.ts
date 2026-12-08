@@ -4,15 +4,13 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './branch-picker.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -27,7 +25,7 @@ export interface LyraBranchPickerEventMap {
 }
 
 /**
- * `<lr-branch-picker>` — the "‹ 2 / 5 ›" navigator across regenerated/edited variants of one
+ * `<lr-branch-picker>` — the "‹ Version 2 of 5 ›" navigator across regenerated/edited variants of one
  * message. Pure controlled: it never mutates its own `index` — the same contract `<lr-pagination>`
  * already establishes for `page`. The host listens for `lr-branch-change`, swaps the displayed
  * branch content, and applies the new `index` back.
@@ -46,7 +44,7 @@ export interface LyraBranchPickerEventMap {
  * @csspart previous-glyph - The chevron glyph wrapper inside `previous-button`.
  * @csspart next-button - The next-branch chevron button.
  * @csspart next-glyph - The chevron glyph wrapper inside `next-button`.
- * @csspart position - The visible "2 / 5" text.
+ * @csspart position - The visible "Version 2 of 5" text.
  * @cssprop --lr-icon-button-bg - Resting background of the previous and next buttons.
  * @cssprop --lr-icon-button-active-bg - Pressed background of the previous and next buttons.
  * @cssprop --lr-icon-button-hover-bg - Hover background of the previous and next buttons.
@@ -77,7 +75,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
   /** Disables both branch navigation buttons. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** 0-based current branch, rendered 1-based ("2 / 5"). Controlled -- this component never writes
+  /** 0-based current branch, rendered 1-based ("Version 2 of 5"). Controlled -- this component never writes
    *  to it itself. */
   @property({ converter: blankNumberConverter(0), reflect: true }) index = 0;
 
@@ -93,11 +91,16 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
   @query('[part="next-button"]') private nextButtonEl?: HTMLButtonElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
-  private readonly groupId = nextId('branch-picker');
   /** Gates the position announcement so a freshly-mounted picker never announces its own initial
    *  position -- mirrors `<lr-chat-message>`'s identical `isMounting` gate for status-change
    *  announcements. */
   private isMounting = true;
+  private lastNormalizedIndex?: number;
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this);
+  }
 
   private readonly previousToolbarAction = this.createToolbarAction('previous');
   private readonly nextToolbarAction = this.createToolbarAction('next');
@@ -173,25 +176,19 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     (target ?? this.previousButtonEl ?? this.nextButtonEl)?.click();
   }
 
-  private focusedChevron?: HTMLButtonElement;
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    if (changed.has('index') || changed.has('count') || changed.has('disabled')) {
-      const active = shadowFocusTarget(this);
-      if (active === this.previousButtonEl) this.focusedChevron = this.previousButtonEl;
-      else if (active === this.nextButtonEl) this.focusedChevron = this.nextButtonEl;
-    }
-  }
-
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const focused = this.focusedChevron;
-    this.focusedChevron = undefined;
-    if (focused) repairUnavailableControlFocus(focused, [this.previousButtonEl, this.nextButtonEl]);
     const wasMounting = this.isMounting;
     this.isMounting = false;
-    if (changed.has('index') && !wasMounting) {
+    const normalizedIndex = this.normalizedIndex;
+    const previousNormalizedIndex = this.lastNormalizedIndex;
+    this.lastNormalizedIndex = normalizedIndex;
+    if (
+      changed.has('index') &&
+      !wasMounting &&
+      previousNormalizedIndex !== undefined &&
+      normalizedIndex !== previousNormalizedIndex
+    ) {
       // `force: true` bypasses the live region's default 500ms coalescing window -- a discrete
       // navigation like this one is a single, deliberate event, not a burst of streaming updates
       // to throttle, and a delayed/dropped announcement here would read as the control silently
@@ -210,7 +207,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     // A reparent that changed nothing must not silence the next genuine navigation; only an index
     // change queued while detached is a mount-time update to swallow.
     if (this.indexAtDisconnect !== undefined) {
-      this.isMounting = this.index !== this.indexAtDisconnect && this.isUpdatePending;
+      this.isMounting = !Object.is(this.index, this.indexAtDisconnect) && this.isUpdatePending;
       this.indexAtDisconnect = undefined;
     }
   }
@@ -258,7 +255,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     const ariaLabel = label === '' ? '' : normalizeLabel(label) ?? this.localize('branchPickerLabel');
     const formatter = getNumberFormat(this.effectiveLocale);
     return html`
-      <div part="base" id=${this.groupId} role="group" aria-label=${ariaLabel}>
+      <div part="base" role="group" aria-label=${ariaLabel}>
         <button
           part="previous-button"
           type="button"

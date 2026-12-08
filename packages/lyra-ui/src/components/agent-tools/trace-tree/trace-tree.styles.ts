@@ -10,6 +10,10 @@ export const styles = css`
   [part~='source-row'] {
     --_source-row-hover-fill: var(--lr-trace-tree-row-hover-bg);
     --_source-row-active-fill: var(--lr-trace-tree-row-pressed-bg, ${activeFill('var(--lr-trace-tree-row-hover-bg)')});
+    padding-inline-start: min(
+      calc(var(--source-depth) * var(--lr-space-m)),
+      var(--lr-trace-tree-max-indent, var(--lr-size-12rem))
+    );
   }
   [part~='source-label'] { flex: 1; }
   [part~='source-row']:where([data-active]) {
@@ -51,7 +55,8 @@ export const styles = css`
   }
 
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='row'],
-  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='header'] { padding-block: var(--lr-space-2xs); }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='header'],
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .source-span { padding-block: var(--lr-space-2xs); }
 
   [part='base'] {
     display: grid;
@@ -139,9 +144,10 @@ export const styles = css`
      active, as lr-conversation-item does. --lr-color-text flips with the color scheme, so contrast
      rises in both. [data-status='pending'] is included because its color *is*
      --lr-color-text-quiet; the other statuses keep their semantic hue -- see the mix below. */
-  [part='row'][data-active]
+  :is([part='row'], [part~='source-row'])[data-active]
     :is([part='detail'], [part='duration'], [part='tokens-in'], [part='tokens-out'], [part='cost']),
-  [part='row'][data-active] [part='status-text']:is([data-status='pending'], [data-status='incomplete']) {
+  :is([part='row'], [part~='source-row'])[data-active]
+    [part='status-text']:is([data-status='pending'], [data-status='incomplete'], [data-status='unknown']) {
     color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
   }
 
@@ -156,28 +162,28 @@ export const styles = css`
      scheme, so one declaration darkens in light mode and lightens in dark. Scoped to
      [part='status-text'] rather than redefining the tokens inside the active row, which would
      re-point a consumer's own token override and drag [part='bar'] along with it. */
-  [part='row'][data-active] [part='status-text'][data-status='success'] {
+  :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='success'] {
     color: color-mix(
       in srgb,
       var(--lr-trace-tree-success-color, var(--lr-color-success)) 75%,
       var(--lr-trace-tree-row-active-color, var(--lr-color-text))
     );
   }
-  [part='row'][data-active] [part='status-text'][data-status='error'] {
+  :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='error'] {
     color: color-mix(
       in srgb,
       var(--lr-trace-tree-error-color, var(--lr-color-danger)) 75%,
       var(--lr-trace-tree-row-active-color, var(--lr-color-text))
     );
   }
-  [part='row'][data-active] [part='status-text'][data-status='denied'] {
+  :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='denied'] {
     color: color-mix(
       in srgb,
       var(--lr-trace-tree-denied-color, var(--lr-color-warning)) 75%,
       var(--lr-trace-tree-row-active-color, var(--lr-color-text))
     );
   }
-  [part='row'][data-active] [part='status-text'][data-status='running'] {
+  :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='running'] {
     color: color-mix(
       in srgb,
       var(--lr-trace-tree-running-color, var(--lr-color-brand)) 75%,

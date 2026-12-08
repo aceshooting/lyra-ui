@@ -16,7 +16,11 @@ import {
 } from './code-loader.js';
 import { styles } from './code-block.styles.js';
 import { LyraCodeBlockBase, type LyraCodeBlockBaseEventMap } from './code-block-base.class.js';
-import { codeBlockPreSuppliedGrammar, codeBlockShowsSkeleton } from './code-block-shared.js';
+import {
+  codeBlockPreSuppliedGrammar,
+  codeBlockShowsSkeleton,
+  resolveCodeBlockPreSuppliedGrammar,
+} from './code-block-shared.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeBlockHighlightLimit, LYRA_DEFAULT_codeBlockToggle, LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_copyCode } from '../../../internal/default-strings/conversation.generated.js';
@@ -209,10 +213,6 @@ export interface LyraCodeBlockEventMap extends LyraCodeBlockBaseEventMap {}
  * @cssprop [--lr-code-block-font=var(--lr-font-mono)] - Monospace family for the rendered `pre`
  *   and `code`.
  * @cssprop [--lr-code-block-tab-size=2] - Tab width for the rendered code, applied to `pre`.
- * @cssprop [--lr-code-block-language-bg=var(--lr-color-brand-quiet)] - Background of the
- *   `language` badge in `[part="header"]`.
- * @cssprop [--lr-code-block-language-color=var(--lr-color-brand)] - Text color of the `language`
- *   badge.
  *   Same default as `--lr-code-editor-tab-size`, so the editable and read-only code surfaces
  *   agree; `lr-markdown`/`lr-markdown-core` declare the same token for their own
  *   `code-block` part (they are sibling elements, so they cannot inherit this one). Read as a
@@ -220,6 +220,10 @@ export interface LyraCodeBlockEventMap extends LyraCodeBlockBaseEventMap {}
  *   the highlighted `pre`. The default is a `var()` fallback at the point of use rather than a
  *   `:host` declaration, so it inherits: set it on the element, a container, or `:root` and it
  *   reaches every code surface below. All Markdown and standalone code blocks preserve lines and scroll horizontally.
+ * @cssprop [--lr-code-block-language-bg=var(--lr-color-brand-quiet)] - Background of the
+ *   `language` badge in `[part="header"]`.
+ * @cssprop [--lr-code-block-language-color=var(--lr-color-brand)] - Text color of the `language`
+ *   badge.
  * @cssprop [--lr-code-block-active-line-outline-color=var(--lr-color-brand)] - Outline color of
  *   the line marked active by `active-highlight-id`. Retints just that outline, leaving every
  *   other `--lr-color-brand` surface in the component (header pill, hover states, focus ring)
@@ -319,7 +323,9 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
       if (!this.isConnected) return;
       this.highlighter = hl;
       this.shikiReady = true;
-      this.syncHighlight();
+      if (!this.hasPreSuppliedGrammar() && this.language && !this.highlightLimited) {
+        this.syncHighlight();
+      }
     });
   }
 
@@ -379,15 +385,15 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     }
 
     const languages = this.effectiveLanguages();
-    const source = languages?.[lang] ?? languages?.[this.language];
-    if (languages && source) {
+    const resolved = resolveCodeBlockPreSuppliedGrammar(languages, this.language ?? '');
+    if (languages && resolved) {
       // Fine-grained opt-in path -- entirely separate from `this.highlighter`
       // below, see `loadShikiHighlighterCore()`'s doc comment for why.
       this.highlightedHtml = null;
       const current = () => token === this.highlightToken && this.isConnected && languages === this.effectiveLanguages();
-      void acquireMappedShikiHighlighter(languages, lang, source, current).then((hl) => {
+      void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, current).then((hl) => {
         if (hl === undefined || !current()) return;
-        this.highlightedHtml = hl ? this.tokenize(hl, lang) : null;
+        this.highlightedHtml = hl ? this.tokenize(hl, resolved.key) : null;
         this.grammarUnavailable = this.highlightedHtml === null;
       });
       return;

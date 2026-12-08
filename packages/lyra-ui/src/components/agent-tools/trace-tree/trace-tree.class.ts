@@ -9,7 +9,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { formatShortDuration } from '../../../internal/duration.js';
-import { isRtl } from '../../../internal/rtl.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
@@ -338,12 +337,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
+    super.requestUpdate(name, oldValue);
     if (this._treeSource !== undefined && (name === undefined || name === 'hiddenKinds')) {
       this.sourceVersion++;
       this.sourceReveal = undefined;
       this.syncSource(true);
     }
-    super.requestUpdate(name, oldValue);
   }
 
   override disconnectedCallback(): void {
@@ -387,18 +386,37 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.sourceReveal = revealActiveHierarchyKey(control, snapshot, () => this.activeSpanId, this.sourceReveal);
   }
 
-  private sourceSpanLabel(span: LyraSpan): string {
-    const fragments = [span.name, span.detail ?? '', this.localize(KIND_LABEL_KEY[span.kind]),
+  private spanAccessibleLabel(
+    span: LyraSpan,
+    durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined),
+  ): string {
+    const fragments = [
+      span.name,
+      span.detail ?? '',
+      this.localize(KIND_LABEL_KEY[span.kind]),
       this.localize(STATUS_LABEL_KEY[span.status]),
-      this.formatDuration(span.endMs === undefined ? undefined : span.endMs - span.startMs)];
+      durationLabel,
+    ];
     if (this.withTokens) {
-      if (this.validTokenMetric(span.tokensIn)) fragments.push(this.localize('traceTreeMetricLabel', undefined,
-        { label: this.localize('tokensIn'), value: this.formatLocaleNumber(finiteCount(span.tokensIn)) }));
-      if (this.validTokenMetric(span.tokensOut)) fragments.push(this.localize('traceTreeMetricLabel', undefined,
-        { label: this.localize('tokensOut'), value: this.formatLocaleNumber(finiteCount(span.tokensOut)) }));
+      if (this.validTokenMetric(span.tokensIn)) {
+        fragments.push(this.localize('traceTreeMetricLabel', undefined, {
+          label: this.localize('tokensIn'),
+          value: this.formatLocaleNumber(finiteCount(span.tokensIn)),
+        }));
+      }
+      if (this.validTokenMetric(span.tokensOut)) {
+        fragments.push(this.localize('traceTreeMetricLabel', undefined, {
+          label: this.localize('tokensOut'),
+          value: this.formatLocaleNumber(finiteCount(span.tokensOut)),
+        }));
+      }
     }
-    if (this.withCost && span.costText) fragments.push(this.localize('traceTreeMetricLabel', undefined,
-      { label: this.localize('cost'), value: span.costText }));
+    if (this.withCost && span.costText) {
+      fragments.push(this.localize('traceTreeMetricLabel', undefined, {
+        label: this.localize('cost'),
+        value: span.costText,
+      }));
+    }
     return fragments.filter(Boolean).join(this.localize('accessibleLabelSeparator'));
   }
 
@@ -512,15 +530,27 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const parentOf = new Map<string, string>();
     const roots: LyraSpan[] = [];
 
+    const cycleState = new Map<string, 0 | 1 | 2>();
     const hasCyclicParentChain = (span: LyraSpan): boolean => {
-      const visited = new Set<string>([span.id]);
+      const existing = cycleState.get(span.id);
+      if (existing !== undefined) return existing === 2;
+      const path = [span.id];
+      cycleState.set(span.id, 0);
       let parentId = span.parentId;
+      let cyclic = false;
       while (parentId != null) {
-        if (visited.has(parentId)) return true;
-        visited.add(parentId);
+        const state = cycleState.get(parentId);
+        if (state !== undefined) {
+          cyclic = state !== 1;
+          break;
+        }
+        cycleState.set(parentId, 0);
+        path.push(parentId);
         parentId = byId.get(parentId)?.parentId;
       }
-      return false;
+      const resolved: 1 | 2 = cyclic ? 2 : 1;
+      for (const id of path) cycleState.set(id, resolved);
+      return cyclic;
     };
 
     for (const span of spans) {
@@ -698,9 +728,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const rows = this.buildRows();
     if (rows.length === 0) return;
     const currentIndex = rows.findIndex((r) => r.span.id === this.focusedId);
-    const current = currentIndex >= 0 ? rows[currentIndex] : rows[0];
+    const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+    const current = rows[safeIndex];
     if (!current) return; // rows is non-empty (checked above), so this never fires; narrows for the switch below
-    const rtl = isRtl(this);
+    const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = rtl ? 'ArrowRight' : 'ArrowLeft';
 
@@ -719,7 +750,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         if (this.collapsedIds.has(current.span.id)) {
           this.toggleSpan(current.span.id);
         } else {
-          const child = rows[currentIndex + 1];
+          const child = rows[safeIndex + 1];
           if (child && child.depth > current.depth) this.focusRow(child);
         }
         break;
@@ -728,7 +759,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         if (current.hasChildren && !this.collapsedIds.has(current.span.id)) {
           this.toggleSpan(current.span.id);
         } else {
-          for (let i = currentIndex - 1; i >= 0; i--) {
+          for (let i = safeIndex - 1; i >= 0; i--) {
             const row = rows[i];
             if (row && row.depth < current.depth) {
               this.focusRow(row);
@@ -763,7 +794,13 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       this.sourceReveal = undefined;
       changed.set('spans', undefined);
     }
-    if (changed.has('spans') || changed.has('hiddenKinds') || changed.has('activeSpanId') || changed.has('collapsedIds')) {
+    if (
+      changed.has('spans') ||
+      changed.has('hiddenKinds') ||
+      changed.has('activeSpanId') ||
+      changed.has('collapsedIds') ||
+      changed.has('maxNodes')
+    ) {
       const hierarchy = this.hierarchy();
       const ids = new Set(hierarchy.byId.keys());
       let pruned: Set<string> | null = null;
@@ -900,31 +937,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const endMs = span.endMs ?? (span.status === 'running' ? extent : span.startMs);
     const widthPct = Math.max(span.status === 'running' ? 1 : 0, ((endMs - span.startMs) / extent) * 100);
     const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined);
-    const fragments = [
-      span.name,
-      span.detail ?? '',
-      this.localize(KIND_LABEL_KEY[span.kind]),
-      this.localize(STATUS_LABEL_KEY[span.status]),
-      durationLabel,
-      this.withTokens && this.validTokenMetric(span.tokensIn)
-        ? this.localize('traceTreeMetricLabel', undefined, {
-            label: this.localize('tokensIn'),
-            value: this.formatLocaleNumber(finiteCount(span.tokensIn)),
-          })
-        : '',
-      this.withTokens && this.validTokenMetric(span.tokensOut)
-        ? this.localize('traceTreeMetricLabel', undefined, {
-            label: this.localize('tokensOut'),
-            value: this.formatLocaleNumber(finiteCount(span.tokensOut)),
-          })
-        : '',
-      this.withCost && span.costText
-        ? this.localize('traceTreeMetricLabel', undefined, {
-            label: this.localize('cost'),
-            value: span.costText,
-          })
-        : '',
-    ].filter(Boolean);
 
     return html`
       <div
@@ -937,7 +949,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         aria-setsize=${setSize}
         aria-expanded=${hasChildren ? String(expanded) : nothing}
         aria-current=${String(isActive)}
-        aria-label=${fragments.join(this.localize('accessibleLabelSeparator'))}
+        aria-label=${this.spanAccessibleLabel(span, durationLabel)}
         ?data-active=${isActive}
         style=${styleMap({ '--_lr-trace-tree-depth': `${depth}` })}
         @click=${() => { if (current()) this.selectRow(span.id); }}
@@ -980,7 +992,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       label: hostAriaLabel(this) ?? this.label ?? this.localize('traceTree'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-      summary: this.sourceSummary(), content: span => this.renderSourceSpan(span), name: span => this.sourceSpanLabel(span),
+      summary: this.sourceSummary(), content: span => this.renderSourceSpan(span), name: span => this.spanAccessibleLabel(span),
       select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
     });
     const hierarchy = this.hierarchy();

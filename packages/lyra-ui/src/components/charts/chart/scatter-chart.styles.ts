@@ -36,8 +36,19 @@ export const styles = css`
   }
   [part='color-legend-ticks'] {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--lr-space-2xs);
     font-variant-numeric: tabular-nums;
+  }
+  [part='color-legend-tick'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (forced-colors: active) {
+    [part='color-legend-bar'] {
+      box-sizing: border-box;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
 `;

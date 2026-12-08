@@ -82,19 +82,23 @@ export function seriesPalette(element?: Element | null): string[] {
     element === undefined && typeof document !== 'undefined'
       ? document.documentElement
       : element;
-  if (!target || typeof getComputedStyle !== 'function') {
+  const view = target?.ownerDocument?.defaultView;
+  if (!target || !view || typeof view.getComputedStyle !== 'function') {
     return [...FALLBACK_SERIES_PALETTE];
   }
 
-  const cs = getComputedStyle(target);
-  return FALLBACK_SERIES_PALETTE.map((fallback, index) => {
+  const cs = view.getComputedStyle(target);
+  const rawColors = FALLBACK_SERIES_PALETTE.map((fallback, index) => {
     const number = index + 1;
-    const color =
+    return (
       cs.getPropertyValue(`--lr-color-chart-${number}`).trim() ||
       cs.getPropertyValue(`--lr-theme-color-chart-${number}`).trim() ||
-      fallback;
-    return resolveCanvasColor(target, color, fallback);
+      fallback
+    );
   });
+  return FALLBACK_SERIES_PALETTE.map((fallback, index) =>
+    resolveCanvasColor(target, rawColors[index]!, fallback)
+  );
 }
 
 /**
@@ -103,7 +107,8 @@ export function seriesPalette(element?: Element | null): string[] {
  * `var()`/unsupported color expressions.
  */
 export function translucentAreaColor(scope: Element, color: string): string {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return color;
+  const view = scope.ownerDocument?.defaultView;
+  if (!view || typeof view.getComputedStyle !== 'function') return color;
   const concrete = resolveCanvasColor(scope, color, color);
   return resolveCanvasColor(
     scope,

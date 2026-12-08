@@ -1,5 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
+import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { focusByKeyboard } from "../../../../test/wtr-focus.js";
 import { ownedTimerPending } from "../../../../test/timer-probe.js";
 import "../../lr-generation-metrics.js";
 import type { LyraGenerationMetrics } from "../../lr-generation-metrics.js";
@@ -794,4 +796,82 @@ it('keeps the decorative separator with the preceding metric on a wrapped line',
   expect(getComputedStyle(first, '::after').content).to.include('·');
   expect(getComputedStyle(second, '::before').content).to.equal('none');
   expect(getComputedStyle(second, '::after').content).to.equal('none');
+});
+
+it('re-reflects normalized status attribute even when the normalized property value is unchanged', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics></lr-generation-metrics>`);
+  expect(el.status).to.equal('idle');
+  el.setAttribute('status', 'bogus');
+  await el.updateComplete;
+  expect(el.status).to.equal('idle');
+  expect(el.getAttribute('status')).to.equal('idle');
+
+  el.status = 'complete';
+  await el.updateComplete;
+  el.setAttribute('status', 'done');
+  await el.updateComplete;
+  expect(el.status).to.equal('complete');
+  expect(el.getAttribute('status')).to.equal('complete');
+});
+
+it('chains hover background and border tokens into the pressed Stop button state', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`
+    <lr-generation-metrics
+      status="running"
+      style="--lr-icon-button-hover-bg: rgb(10, 120, 220); --lr-icon-button-hover-border: 2px dashed rgb(200, 30, 40); --lr-transition-fast: 0s; --lr-transition-interactive: none"
+    ></lr-generation-metrics>
+  `);
+  const baseline = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics
+    status="running"
+    style="--lr-transition-fast: 0s; --lr-transition-interactive: none"
+  ></lr-generation-metrics>`);
+  const press = async (host: LyraGenerationMetrics) => {
+    const btn = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="stop-button"]')!;
+    await hoverUntilMatched(btn, 'stop button hovered');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => btn.matches(':active'), 'stop button pressed');
+    const style = getComputedStyle(btn);
+    const snapshot = {
+      bg: style.backgroundColor,
+      borderWidth: style.borderTopWidth,
+      borderStyle: style.borderTopStyle,
+      borderColor: style.borderTopColor,
+    };
+    await sendMouse({ type: 'up' });
+    return snapshot;
+  };
+  try {
+    const custom = await press(el);
+    const base = await press(baseline);
+    expect(custom.bg).to.not.equal(base.bg);
+    expect(custom.bg).to.not.equal('rgb(10, 120, 220)');
+    expect([custom.borderWidth, custom.borderStyle, custom.borderColor]).to.deep.equal([
+      '2px',
+      'dashed',
+      'rgb(200, 30, 40)',
+    ]);
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('renders the themed focus ring on [part="base"] when focus falls back after Stop unmounts', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`
+    <lr-generation-metrics
+      status="running"
+      data-lr-theme-scope
+      style="--lr-focus-ring-width: 3px; --lr-focus-ring-color: rgb(11, 22, 33)"
+    ></lr-generation-metrics>
+  `);
+  const stop = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="stop-button"]')!;
+  await focusByKeyboard(stop);
+  expect(el.shadowRoot!.activeElement === stop).to.equal(true);
+  el.status = 'complete';
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(el.shadowRoot!.activeElement === base).to.equal(true);
+  const style = getComputedStyle(base);
+  expect(style.outlineStyle).to.equal('solid');
+  expect(style.outlineWidth).to.equal('3px');
+  expect(style.outlineColor).to.equal('rgb(11, 22, 33)');
 });

@@ -13,7 +13,11 @@ import {
 import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
 import { styles } from './code-block.styles.js';
 import { LyraCodeBlockBase, type LyraCodeBlockBaseEventMap } from './code-block-base.class.js';
-import { codeBlockPreSuppliedGrammar, codeBlockShowsSkeleton } from './code-block-shared.js';
+import {
+  codeBlockPreSuppliedGrammar,
+  codeBlockShowsSkeleton,
+  resolveCodeBlockPreSuppliedGrammar,
+} from './code-block-shared.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeBlockHighlightLimit, LYRA_DEFAULT_codeBlockToggle, LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_copyCode } from '../../../internal/default-strings/conversation.generated.js';
@@ -277,8 +281,8 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
     if (this.resumedMove) return;
     const languages = this.effectiveLanguages();
     const generation = this.activateLanguages(languages);
-    if (!languages || Object.keys(languages).length === 0) return;
-    void loadShikiHighlighterCore(resolvedShikiLanguages(languages)).then(() => {
+    if (!this.language || this.highlightLimited || !this.preSuppliedGrammar()) return;
+    void loadShikiHighlighterCore(resolvedShikiLanguages(languages)).then((hl) => {
       // loadShikiHighlighterCore() is a shared, cached-by-languages promise --
       // it can resolve well after this element has disconnected (or been torn
       // down for good). Bail out rather than mutate @state on a dead instance
@@ -291,6 +295,12 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
         languages !== this.effectiveLanguages()
       )
         return;
+      if (!hl) {
+        this.shikiReady = true;
+        this.highlightedHtml = null;
+        this.grammarUnavailable = true;
+        return;
+      }
       this.shikiReady = true;
       this.syncHighlight();
     });
@@ -361,8 +371,8 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
       return;
     }
 
-    const source = languages?.[lang] ?? languages?.[this.language];
-    if (source === undefined) {
+    const resolved = resolveCodeBlockPreSuppliedGrammar(languages, this.language ?? '');
+    if (!resolved) {
       // Not in the supplied languages map -- there is no default
       // highlighter to fall back to in this variant, so this always
       // renders the plain-text fallback, unlike <lr-code-block>'s
@@ -375,10 +385,10 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
     this.highlightedHtml = null;
     const current = () => this.isConnected && token === this.highlightToken &&
       generation === this.highlighterGeneration && languages === this.effectiveLanguages();
-    void acquireMappedShikiHighlighter(languages, lang, source, current).then((hl) => {
+    void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, current).then((hl) => {
       if (hl === undefined || !current()) return;
       this.shikiReady = true;
-      this.highlightedHtml = hl ? this.tokenize(hl, lang) : null;
+      this.highlightedHtml = hl ? this.tokenize(hl, resolved.key) : null;
       this.grammarUnavailable = this.highlightedHtml === null;
     });
   }

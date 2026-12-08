@@ -950,18 +950,20 @@ const SHIKI_DATA_TO_STYLE: Readonly<Record<string, string>> = {
  */
 function encodeMarkdownHighlightStyles(markup: string): string {
   // Hex-escaped quotes: check:source-policy reads a literal quote inside a regex as a string.
-  return markup.replace(/\sstyle=([\x22\x27])(.*?)\1/gi, (_attribute, _quote: string, value: string) => {
-    const attributes: string[] = [];
-    for (const declaration of value.split(';')) {
-      const separator = declaration.indexOf(':');
-      if (separator < 0) continue;
-      const property = declaration.slice(0, separator).trim().toLowerCase();
-      const color = declaration.slice(separator + 1).trim();
-      const dataAttribute = SHIKI_STYLE_TO_DATA[property];
-      if (dataAttribute && SHIKI_COLOR.test(color)) attributes.push(`${dataAttribute}="${color}"`);
-    }
-    return attributes.length > 0 ? ` ${attributes.join(' ')}` : '';
-  });
+  return markup.replace(/<[a-z][^<>]*>/gi, (openingTag) =>
+    openingTag.replace(/\sstyle=([\x22\x27])(.*?)\1/gi, (_attribute, _quote: string, value: string) => {
+      const attributes: string[] = [];
+      for (const declaration of value.split(';')) {
+        const separator = declaration.indexOf(':');
+        if (separator < 0) continue;
+        const property = declaration.slice(0, separator).trim().toLowerCase();
+        const color = declaration.slice(separator + 1).trim();
+        const dataAttribute = SHIKI_STYLE_TO_DATA[property];
+        if (dataAttribute && SHIKI_COLOR.test(color)) attributes.push(`${dataAttribute}="${color}"`);
+      }
+      return attributes.length > 0 ? ` ${attributes.join(' ')}` : '';
+    }),
+  );
 }
 
 /** Rehydrates only the inert, strict-color Shiki palette after DOMPurify has removed every style

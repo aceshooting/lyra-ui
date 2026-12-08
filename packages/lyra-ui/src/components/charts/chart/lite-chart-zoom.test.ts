@@ -355,4 +355,101 @@ describe('lr-lite-chart x zoom', () => {
     await waitUntil(() => root(chart).querySelectorAll('[part="slice"]').length === 3);
     expect(root(chart).querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
   });
+
+  it('keeps valid ARIA slider bounds, prevents out-of-range zoom and does not widen 1-category windows on +', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:420px"
+      .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 0, endIndex: 0 }}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part~="overview-handle-start"]') !== null);
+    const events: LyraLiteChartZoomDetail[] = [];
+    chart.addEventListener('lr-zoom', (event) => events.push(event.detail));
+
+    const checkSliderBounds = () => {
+      for (const partName of ['overview-handle-start', 'overview-window', 'overview-handle-end']) {
+        const slider = root(chart).querySelector<HTMLElement>(`[part~="${partName}"]`)!;
+        const min = Number(slider.getAttribute('aria-valuemin'));
+        const now = Number(slider.getAttribute('aria-valuenow'));
+        const max = Number(slider.getAttribute('aria-valuemax'));
+        expect(min <= now && now <= max, `${partName}: ${min} <= ${now} <= ${max}`).to.equal(true);
+      }
+    };
+
+    checkSliderBounds();
+    const startHandle = root(chart).querySelector<HTMLElement>('[part~="overview-handle-start"]')!;
+    startHandle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    startHandle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    root(chart).querySelector('[part="base"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+    expect(events.every((detail) => !detail.range || (detail.range.startIndex >= 0 && detail.range.endIndex < labels.length))).to.equal(true);
+    expect(chart.xRange).to.deep.equal({ startIndex: 0, endIndex: 0 });
+
+    chart.xRange = { startIndex: labels.length - 1, endIndex: labels.length - 1 };
+    await chart.updateComplete;
+    checkSliderBounds();
+    chart.xRange = { startIndex: 4, endIndex: 4 };
+    await chart.updateComplete;
+    checkSliderBounds();
+  });
+
+  it('clears active drags when zoom disables, ignores zoom keys in slotted inputs, and respects vetoed zoom refocus', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview with-data-table type="line" style="width:420px"
+      .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}>
+      <div slot="data-table"><input type="text" value="" /></div>
+    </lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part="reset-zoom-button"]') !== null);
+
+    const input = chart.querySelector('input')!;
+    const minusEvent = new KeyboardEvent('keydown', { key: '-', bubbles: true, composed: true, cancelable: true });
+    input.dispatchEvent(minusEvent);
+    expect(minusEvent.defaultPrevented).to.equal(false);
+    expect(chart.xRange).to.deep.equal({ startIndex: 2, endIndex: 5 });
+
+    const resetBtn = root(chart).querySelector<HTMLButtonElement>('[part="reset-zoom-button"]')!;
+    await focusByKeyboard(resetBtn);
+    chart.addEventListener('lr-zoom', (event) => event.preventDefault(), { once: true });
+    resetBtn.click();
+    await chart.updateComplete;
+    const external = document.createElement('button');
+    document.body.append(external);
+    try {
+      await focusByKeyboard(external);
+      chart.description = 'Unrelated refresh';
+      await chart.updateComplete;
+      expect(document.activeElement === external).to.equal(true);
+    } finally {
+      external.remove();
+    }
+
+    const svg = root(chart).querySelector('svg')!;
+    const originalCtm = svg.getScreenCTM.bind(svg);
+    svg.getScreenCTM = () => new DOMMatrix([0, 0, 0, 0, 0, 0]);
+    try {
+      svg.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, button: 0, isPrimary: true, clientX: 50, clientY: 50, bubbles: true }));
+    } finally {
+      svg.getScreenCTM = originalCtm;
+    }
+
+    chart.zoomable = false;
+    chart.withOverview = false;
+    await chart.updateComplete;
+    chart.zoomable = true;
+    await chart.updateComplete;
+    svg.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 120, clientY: 50, bubbles: true }));
+    expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+  });
+
+  it('mixes custom overview window fill on hover without bleeding author colors under forced colors', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line"
+      style="width:420px; --lr-lite-chart-overview-window-fill: rgb(40, 80, 120)"
+      .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 6 }}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part="overview-window"]') !== null);
+    const band = root(chart).querySelector<HTMLElement>('[part="overview-window"]')!;
+    const resting = getComputedStyle(band).backgroundColor;
+    expect(resting).to.equal('rgb(40, 80, 120)');
+    try {
+      const rect = band.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      await waitUntil(() => getComputedStyle(band).backgroundColor !== resting, 'themed overview window should change on hover');
+    } finally {
+      await resetMouse();
+    }
+  });
 });

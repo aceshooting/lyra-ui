@@ -2056,3 +2056,116 @@ it('patches highlighted line parts on engines without Element.part', async () =>
     el.remove();
   }
 });
+
+describe('code-block-core grammar lookup, loader lifecycle, and stale-token guards', () => {
+  it('ignores Object.prototype keys like constructor/toString and skips eager loading when unmapped', async () => {
+    let loaderCalls = 0;
+    __setShikiHighlighterCoreLoaderForTesting(async () => {
+      loaderCalls += 1;
+      return null;
+    });
+    const el = document.createElement('lr-code-block-core') as LyraCodeBlockCore;
+    el.language = 'constructor';
+    el.code = 'const a = 1;';
+    el.languages = {};
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      await aTimeout(0);
+      expect(loaderCalls).to.equal(0);
+      expect(el.matches(':state(error)')).to.equal(true);
+      expect(el.matches(':state(loading)')).to.equal(false);
+    } finally {
+      el.remove();
+      __setShikiHighlighterCoreLoaderForTesting(undefined);
+    }
+  });
+
+  it('highlights concrete grammars registered under a non-normalized key', async () => {
+    const el = await fixture<LyraCodeBlockCore>(html`
+      <lr-code-block-core language="MyJson" code='{"ok": true}' .languages=${{ MyJson: jsonGrammar }}></lr-code-block-core>
+    `);
+    await waitUntil(() => el.shadowRoot!.querySelector('.shiki') !== null, 'non-normalized concrete key highlighted', {
+      timeout: 15_000,
+    });
+    expect(el.matches(':state(highlighted)')).to.equal(true);
+  });
+
+  it('skips eager core loading without a language and avoids a duplicate failing load when core resolves null', async () => {
+    let loaderCalls = 0;
+    __setShikiHighlighterCoreLoaderForTesting(async () => {
+      loaderCalls += 1;
+      return null;
+    });
+    const el = document.createElement('lr-code-block-core') as LyraCodeBlockCore;
+    el.languages = { json: jsonGrammar };
+    el.code = '{"a":1}';
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      await aTimeout(0);
+      expect(loaderCalls, 'no language set: skip eager load').to.equal(0);
+
+      el.language = 'json';
+      await waitUntil(() => el.matches(':state(error)'), 'error state reached');
+      // Disconnect past DeferredTeardown, then reconnect without changing reactive props so only
+      // connectedCallback() triggers the load; a null core must not call syncHighlight() a second time.
+      el.remove();
+      await aTimeout(0);
+      loaderCalls = 0;
+      document.body.append(el);
+      await waitUntil(
+        () => (el as unknown as { shikiReady: boolean }).shikiReady,
+        'shikiReady settled after reconnect',
+      );
+      await aTimeout(20);
+      expect(el.matches(':state(error)')).to.equal(true);
+      expect(loaderCalls).to.equal(1);
+    } finally {
+      el.remove();
+      __setShikiHighlighterCoreLoaderForTesting(undefined);
+    }
+  });
+
+  it('emits lr-load { highlighted: false } again when switching between two unavailable languages', async () => {
+    const el = await fixture<LyraCodeBlockCore>(html`<lr-code-block-core code="x"></lr-code-block-core>`);
+    const loads: boolean[] = [];
+    el.addEventListener('lr-load', (event) => loads.push(event.detail.highlighted));
+
+    el.language = 'missing-a';
+    await el.updateComplete;
+    el.language = 'missing-b';
+    await el.updateComplete;
+    expect(loads).to.deep.equal([false, false]);
+  });
+
+  it('invalidates an in-flight mapped loader when language is cleared before shikiReady settles', async () => {
+    let resolveCore!: (value: import('./shiki-types.js').ShikiHighlighterCore | null) => void;
+    const pending = new Promise<import('./shiki-types.js').ShikiHighlighterCore | null>((resolve) => {
+      resolveCore = resolve;
+    });
+    __setShikiHighlighterCoreLoaderForTesting(() => pending);
+    const el = document.createElement('lr-code-block-core') as LyraCodeBlockCore;
+    el.language = 'json';
+    el.languages = { json: jsonGrammar };
+    el.code = '{"stale":true}';
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      el.language = '';
+      await el.updateComplete;
+      resolveCore({
+        codeToHtml: (code: string) => `<pre class="shiki"><code>${code}</code></pre>`,
+        getLoadedLanguages: () => ['json'],
+        loadLanguage: async () => undefined,
+      } as unknown as import('./shiki-types.js').ShikiHighlighterCore);
+      await aTimeout(20);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('.shiki') === null).to.equal(true);
+      expect(el.matches(':state(highlighted)')).to.equal(false);
+    } finally {
+      el.remove();
+      __setShikiHighlighterCoreLoaderForTesting(undefined);
+    }
+  });
+});

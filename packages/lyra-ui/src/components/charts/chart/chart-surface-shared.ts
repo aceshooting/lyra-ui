@@ -60,3 +60,25 @@ export function createCanvasChart(
 export function hostWindow(host: Element): (Window & typeof globalThis) | undefined {
   return (host.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined) ?? undefined;
 }
+
+/** Grid column or row a chart's DOM legend occupies. */
+export type ChartLegendGridPlacement = 'top' | 'bottom' | 'inline-start' | 'inline-end';
+
+/**
+ * Resolves a normalized chart legend position to its CSS Grid placement. CSS Grid numbers
+ * two-column templates along the inline axis and already mirrors them under RTL, so logical
+ * `start`/`end` map directly while physical `left`/`right` are pre-compensated under RTL.
+ */
+export function resolveLegendGridPlacement(
+  position: string | Record<string, number> | undefined,
+  auto: 'right' | 'bottom',
+  rtl: boolean,
+): ChartLegendGridPlacement {
+  if (position === 'auto') return auto === 'right' ? 'inline-end' : 'bottom';
+  if (position === 'start') return 'inline-start';
+  if (position === 'end') return 'inline-end';
+  if (position === 'top') return 'top';
+  if (position === 'left') return rtl ? 'inline-end' : 'inline-start';
+  if (position === 'right') return rtl ? 'inline-start' : 'inline-end';
+  return 'bottom';
+}

@@ -82,7 +82,7 @@ export const styles = css`
      inherits this component's existing requirement of a height-bounded parent, exactly as slotted
      mode's own [part='scroll'] already does. A document-tree declaration on the list (a consumer's
      own rule or inline style) still wins over this. */
-  [part='base'][data-virtual] ::slotted(lr-virtual-list) {
+  [part='base'][data-virtual] ::slotted(*) {
     block-size: 100%;
     --lr-virtual-list-height: 100%;
   }

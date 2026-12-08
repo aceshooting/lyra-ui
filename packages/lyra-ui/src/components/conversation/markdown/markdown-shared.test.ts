@@ -264,6 +264,22 @@ describe('Markdown rendering edge guards', () => {
     expect(highlighted).to.equal('<pre><code>x</code></pre>\n');
   });
 
+  it('preserves style attributes written inside highlighted code text nodes', () => {
+    const highlighted = tokenizeMarkdownHighlight(
+      {
+        codeToHtml: () =>
+          '<pre class="shiki" style="color:#111111;background-color:#ffffff"><code><span class="line"><span style="color:#222222;--shiki-dark:#eeeeee">&#x3C;div style="display:flex;color:#ff0000">hi&#x3C;/div> &#x3C;p style=\'color:#00ff00\'>ok&#x3C;/p></span></span></code></pre>',
+      } as never,
+      { key: 'html:style', lang: 'html', code: '<div style="display:flex;color:#ff0000">hi</div>' },
+    );
+
+    expect(highlighted).to.include('data-lr-shiki-light="#111111"');
+    expect(highlighted).to.include('data-lr-shiki-light="#222222"');
+    expect(highlighted).to.include('data-lr-shiki-dark="#eeeeee"');
+    expect(highlighted).to.include('&#x3C;div style="display:flex;color:#ff0000">hi&#x3C;/div>');
+    expect(highlighted).to.include("&#x3C;p style='color:#00ff00'>ok&#x3C;/p>");
+  });
+
   it('returns false when heading metadata has no rendered fragment target', () => {
     const root = document.createElement('div');
     root.innerHTML = '<p>No headings rendered</p>';

@@ -286,3 +286,35 @@ it('releases transient normalized input after EOF while preserving resume identi
   expect(value.blocks[0] === first).equal(true);
   expect(value.blocks.map(block => block.html).join('')).equal(parseMarkdownDocument(options(source + '\n\n# Next\n')).html);
 });
+
+it('preserves reference definitions matching Object.prototype keys during progressive streaming and resume', () => {
+  const part1 = 'Use [ctor][constructor] and [proto][__proto__].\n\n[constructor]: https://example.com/ctor\n\n';
+  const part2 = '[__proto__]: https://example.com/proto\n\nDone.\n';
+  const full = part1 + part2;
+  const expected = parseMarkdownDocument(options(full)).html;
+
+  const value = session();
+  value.update(part1);
+  drain(value);
+  value.step(true, true);
+  value.resume();
+  value.update(full);
+  drain(value);
+  value.step(true, true);
+
+  const rendered = value.blocks.map((block) => block.html).join('');
+  expect(rendered).to.equal(expected);
+  expect(rendered).to.include('https://example.com/ctor');
+  expect(rendered).to.include('https://example.com/proto');
+});
+
+it('checks HTML balance across void tags, raw-text elements, SVG self-closing, and large markup', () => {
+  expect(markdownHtmlBalanced('<div><br><img src="a" alt="b"><svg><path d="M0 0"/></svg></div>')).to.equal(true);
+  expect(markdownHtmlBalanced('<style>.a > .b { content: "<div>"; }</style><p>ok</p>')).to.equal(true);
+  expect(markdownHtmlBalanced('<textarea><div>unclosed</textarea>')).to.equal(true);
+  expect(markdownHtmlBalanced('<textarea>unterminated')).to.equal(false);
+  expect(markdownHtmlBalanced('<!-- comment --><div><!DOCTYPE html><p>ok</p></div>')).to.equal(true);
+  expect(markdownHtmlBalanced('<div><p>unclosed</div>')).to.equal(false);
+  const largeTable = `<table><tbody>${'<tr><td>a</td><td>b</td></tr>'.repeat(400)}</tbody></table>`;
+  expect(markdownHtmlBalanced(largeTable)).to.equal(true);
+});

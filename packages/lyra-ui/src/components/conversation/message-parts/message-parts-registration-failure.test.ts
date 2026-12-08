@@ -65,3 +65,40 @@ it('loads the shared resume button when the first interrupted part arrives', asy
   button!.click();
   expect((await resumed).detail.part.id).to.equal('draft');
 });
+
+it('suppresses detached lr-render-error when disconnected while a lazy renderer load fails and retries on reconnect', async () => {
+  const original = customElements.define;
+  const failure = new Error('Detached load failure');
+  let attempts = 0;
+  customElements.define = function (name, constructor, options) {
+    if (name === 'lr-attachment-chip') {
+      attempts++;
+      throw failure;
+    }
+    original.call(this, name, constructor, options);
+  };
+  const errors: unknown[] = [];
+  try {
+    const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain"
+      @lr-render-error=${(event: CustomEvent<{ error: unknown }>) => errors.push(event.detail.error)}
+    ></lr-message-parts>`);
+    const parent = el.parentNode!;
+    el.parts = [{ id: 'doc', type: 'attachment', document: { id: 'f1', name: 'notes.txt' } }];
+    (el as unknown as { performUpdate(): void }).performUpdate();
+    el.remove();
+    const loads = (el as unknown as { rendererLoads: Map<string, Promise<void>> }).rendererLoads;
+    await loads.get('attachment-chip');
+    expect(errors.length).to.equal(0);
+    expect(attempts).to.equal(1);
+
+    const retried = oneEvent(el, 'lr-render-error');
+    parent.append(el);
+    // A failed module evaluation is cached by the module map, so the retried import rejects with
+    // the same error without evaluating the registration again.
+    expect((await retried).detail.error).to.equal(failure);
+    expect(errors.length).to.equal(1);
+    expect(attempts).to.equal(1);
+  } finally {
+    customElements.define = original;
+  }
+});

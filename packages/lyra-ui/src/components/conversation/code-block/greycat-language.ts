@@ -6,16 +6,14 @@ import type { ShikiLanguageInput } from './shiki-types.js';
 // the only ones that mean anything.
 const NUMBER_UNIT = '(?:us|ms|min|hour|day|time|s|[fF])';
 // One magnitude: digits (with GCL's `_` visual grouping), an optional decimal
-// part, an optional scientific exponent, then an optional unit suffix of its
-// own (itself preceded by an optional `_`, e.g. `42_time` / `42time`). The
-// leading optional `_` lets this same pattern also match a later segment of
-// a compound duration, where `_` separates parts (`3day_4hour`) but is
-// otherwise fully optional formatting (`2hour42s` is the same value as
-// `2hour_42s`).
-const NUMBER_SEGMENT = `_?\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?_?${NUMBER_UNIT}?`;
-// Compound durations chain several magnitude+unit segments back to back with
-// no operator between them (`3day_4hour_5min_6s`) -- GCL has no hex literal.
-const NUMBER_PATTERN = `\\b(?:${NUMBER_SEGMENT})+\\b`;
+// part, and an optional scientific exponent.
+const DIGITS = '\\d+(?:_+\\d+)*';
+const NUMBER_MAGNITUDE = `${DIGITS}(?:\\.${DIGITS})?(?:[eE][+-]?\\d+)?`;
+// Compound durations chain magnitude+unit segments back to back with no
+// operator between them (`3day_4hour_5min_6s`, `2hour42s`, `42_time`) -- GCL
+// has no hex literal. Strict alternation between magnitude and unit avoids
+// nested digit quantifiers and guarantees linear-time matching.
+const NUMBER_PATTERN = `\\b${NUMBER_MAGNITUDE}(?:_?${NUMBER_UNIT}_?${NUMBER_MAGNITUDE})*(?:_?${NUMBER_UNIT})?\\b`;
 
 /**
  * A compact TextMate grammar for GreyCat's GCL language.

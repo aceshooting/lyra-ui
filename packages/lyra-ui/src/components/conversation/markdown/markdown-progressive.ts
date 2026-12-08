@@ -133,14 +133,21 @@ function hasFenceClose(source: string, completeEnd = source.length): boolean {
   return pattern.test(source.slice(opening.end, completeEnd).replace(/[^\n]*$/, ''));
 }
 
+const HTML_VOID_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|basefont|bgsound|frame|keygen|param)$/;
+const HTML_RAW_TEXT_TAGS = /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/;
+const HTML_TAG_OPEN_RE = /<\/?([a-z][\w:-]*)/iy;
+
+function cloneDefinitions(source: Definitions): Definitions {
+  return Object.assign(Object.create(null) as Definitions, source);
+}
+
 /** A conservative HTML tokenizer used before sanitizing independently-rendered groups. */
 export function markdownHtmlBalanced(html: string): boolean {
   const stack: string[] = [];
-  const voids = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|basefont|bgsound|frame|keygen|param)$/;
   let cursor = 0;
   while (cursor < html.length) {
     const raw = stack.at(-1);
-    if (raw && /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/.test(raw)) {
+    if (raw && HTML_RAW_TEXT_TAGS.test(raw)) {
       if (raw === 'plaintext') return false;
       const closing = new RegExp(`</${raw}(?=[\\s>])`, 'ig');
       closing.lastIndex = cursor;
@@ -157,13 +164,15 @@ export function markdownHtmlBalanced(html: string): boolean {
       cursor = end + 3;
       continue;
     }
-    if (/^[!?]/.test(html[cursor + 1] ?? '')) {
+    const next = html[cursor + 1];
+    if (next === '!' || next === '?') {
       const end = html.indexOf('>', cursor + 2);
       if (end < 0) return false;
       cursor = end + 1;
       continue;
     }
-    const tag = /^<\/?([a-z][\w:-]*)/i.exec(html.slice(cursor));
+    HTML_TAG_OPEN_RE.lastIndex = cursor;
+    const tag = HTML_TAG_OPEN_RE.exec(html);
     if (!tag) { cursor++; continue; }
     const name = tag[1]!.toLowerCase();
     let quote = '', end = cursor + tag[0].length;
@@ -177,7 +186,7 @@ export function markdownHtmlBalanced(html: string): boolean {
     if (html[cursor + 1] === '/') {
       const index = stack.lastIndexOf(name);
       if (index >= 0) stack.splice(index, 1);
-    } else if (!voids.test(name) && !(html[end - 1] === '/' && (stack.includes('svg') || stack.includes('math') || name === 'svg' || name === 'math'))) stack.push(name);
+    } else if (!HTML_VOID_TAGS.test(name) && !(html[end - 1] === '/' && (stack.includes('svg') || stack.includes('math') || name === 'svg' || name === 'math'))) stack.push(name);
     cursor = end + 1;
   }
   return stack.length === 0;
@@ -297,7 +306,7 @@ export class MarkdownProgressiveSession {
       this.lastLexEnd = this.lastCompleteEnd = -1;
       this.normalized.append(source);
       for (const block of this.blocks) for (const [label, value] of Object.entries(block.definitions)) {
-        if (!(label in this.definitions)) this.definitions[label] = value;
+        if (!Object.hasOwn(this.definitions, label)) this.definitions[label] = value;
       }
       Object.assign(this.committedDefinitions, this.definitions);
       if (previousDefinitions !== JSON.stringify(this.definitions)) {
@@ -321,8 +330,8 @@ export class MarkdownProgressiveSession {
       const previousDefinitions = JSON.stringify(this.definitions);
       const lexer = this.lexer();
       lexer.blockTokens(this.normalized.text.slice(0, this.committedEnd), lexer.tokens);
-      this.committedDefinitions = { ...lexer.tokens.links };
-      this.definitions = { ...this.committedDefinitions };
+      this.committedDefinitions = cloneDefinitions(lexer.tokens.links);
+      this.definitions = cloneDefinitions(this.committedDefinitions);
       if (previousDefinitions !== JSON.stringify(this.definitions)) {
         this.blocks.forEach((block, index) => { if (block.source.includes('[')) this.invalidate(index); });
       }
@@ -450,14 +459,14 @@ export class MarkdownProgressiveSession {
     if (eof && groupStart < source.length) plan.push({ start: groupStart, end: source.length, evidenceEnd: source.length, eofOnly: true });
     // Definitions in the unsettled suffix are provisional: a title may begin on its next line.
     // Only a definition inside a committed group wins permanently over later duplicates.
-    const nextLinks = { ...this.committedDefinitions };
+    const nextLinks = cloneDefinitions(this.committedDefinitions);
     let links = tokens.links;
     if (definitionBoundary !== undefined && !eof) {
       const prefixLexer = this.lexer();
       prefixLexer.blockTokens(tail.slice(0, definitionBoundary), prefixLexer.tokens);
       links = prefixLexer.tokens.links;
     }
-    for (const [label, value] of Object.entries(links)) if (!(label in nextLinks)) nextLinks[label] = value;
+    for (const [label, value] of Object.entries(links)) if (!Object.hasOwn(nextLinks, label)) nextLinks[label] = value;
     if (JSON.stringify(nextLinks) !== JSON.stringify(this.definitions)) {
       this.definitions = nextLinks;
       this.memo.clear();
@@ -568,9 +577,9 @@ export class MarkdownProgressiveSession {
           const definitionLexer = this.lexer();
           definitionLexer.blockTokens(source, definitionLexer.tokens);
           this.stats.lexedUnits += source.length;
-          block.definitions = { ...definitionLexer.tokens.links };
+          block.definitions = cloneDefinitions(definitionLexer.tokens.links);
           for (const [label, value] of Object.entries(definitionLexer.tokens.links)) {
-            if (!(label in this.committedDefinitions)) this.committedDefinitions[label] = value;
+            if (!Object.hasOwn(this.committedDefinitions, label)) this.committedDefinitions[label] = value;
           }
           this.committedEnd = last.end;
           committed += source.length;
