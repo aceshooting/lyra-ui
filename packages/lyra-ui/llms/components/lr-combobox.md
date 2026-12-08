@@ -150,6 +150,9 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   inherited or direct `--lr-combobox-radius` remains authoritative
 - `placeholder: string = ''`
 - `disabled: boolean = false` (reflected)
+- `readonly: boolean = false` (reflected) — the committed value stays fixed and still submits; the
+  control stays focusable, selectable and copyable, but no popup opens and no typed text, pick,
+  tag removal or clear can change it. Bars constraint validation like `disabled`.
 - `required: boolean = false` (reflected — enforced via `internals.setValidity()`; also reflected as
   `aria-required` on `<input part="combobox-input">` immediately. That semantic input exposes
   `aria-invalid="true"` whenever visible error chrome is present, or after interaction while
@@ -707,8 +710,9 @@ With no label text the part is hidden and no glyph is painted.
 `--hide-duration`, and `--lr-combobox-expand-size` (the decorative icon box; each
 standard size supplies an aligned default), plus shared tokens. `--lr-combobox-gap` (default
 `--lr-space-xs`, the gap inside `[part='combobox']`) and `--lr-combobox-radius` (default
-`--lr-radius`, its corner radius) are both retunable without a `::part(combobox)` rule but, unlike
-the properties above, do not vary by `size` — the same `--lr-button-gap`/`-radius` pattern.
+`var(--lr-form-control-radius)`, its corner radius) are both retunable without a `::part(combobox)`
+rule. The gap does not vary by `size`; the radius follows the shared form-control radius, which the
+`2xs`/`xs` tiers tighten — the same `--lr-button-gap`/`-radius` pattern.
 `--lr-combobox-tag-bg` (default `var(--lr-color-brand-quiet)`), `--lr-combobox-tag-color` (default
 `var(--lr-color-text)`) and `--lr-combobox-tag-radius` (default `var(--lr-radius)`) retint a
 selected tag's background, text color and corner radius without a `::part(tag)` rule; `-tag-bg` is
@@ -753,7 +757,7 @@ can retheme the selected row without hijacking `--lr-color-brand` library-wide.
 
 The listbox popup itself is a floating surface and paints from the **shared overlay-surface family**
 (16.0.0), not from the page surface every card and input reads: `--lr-overlay-surface` (default
-`var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default `var(--lr-color-border)`),
+`var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default `var(--lr-color-border)`),
 `--lr-overlay-radius` (default `var(--lr-radius-container)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
 ancestor, to scope it — retints this popup together with every other floating surface, and none of
@@ -779,8 +783,8 @@ box visibly (nothing is clipped or made unreachable), so leave it unset there.
 More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
 height of the field label.
 
-**CSS custom states:** `blank`, `disabled`, `required`, `optional`, `valid`, `invalid`,
-`user-valid`, and `user-invalid`.
+**CSS custom states:** `blank`, `disabled`, `loading`, `showing-loading-row`, `required`,
+`optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`.
 
 **Optional peer deps:** none.
 

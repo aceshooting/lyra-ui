@@ -66,10 +66,12 @@ author; it renders as a column until measured (server-rendered markup included).
 `effectiveOrientation: 'vertical' | 'horizontal'` reports the axis in effect, and while `auto` the
 host carries a matching `data-effective-orientation` attribute. RTL mirrors the row like
 `horizontal`.
-`accessibleLabel?: string` (attribute `aria-label`) overrides the localized `"Timeline"` name —
-omitting it reads back `undefined` and falls back to that default, while an explicitly empty
-`aria-label` stays empty
-(the `role="list"` element is in the shadow root and never inherits a host attribute). Read-only
+`accessibleLabel: string | null = null` (attribute `aria-label`) overrides the localized `"Timeline"`
+name — omitting it reads back `null` and falls back to `label`, then that default, while an
+explicitly empty `aria-label` stays empty
+(the `role="list"` element is in the shadow root and never inherits a host attribute).
+`label: string = ''` (attribute `label`) is the accessible name used when no host `aria-label` is
+set. Read-only
 `itemCount: number` is the live count of default-slot `<lr-timeline-item>` assignments (including
 flattened forwarding slots); unrelated slotted elements and text nodes are ignored.
 `scale: 'flow' | 'time' = 'flow'` (attribute `scale`, type `LyraTimelineScale`) chooses how items
@@ -158,14 +160,17 @@ non-composed `slotchange` event is not a host-level public signal.
 
 **Slots:** `lr-timeline`'s default slot holds the items, in display order. On an item the **default
 slot is the title** (there is no `title` slot), plus `marker-icon` (marker glyph override; an empty
-slot falls back to a color-coded dot), `timestamp` (wins outright over the
+slot falls back to a color-coded dot), `icon` (alias of `marker-icon`; both render, in that order),
+`opposite` (content on the far side of the rail, usually a date; hidden while empty unless
+`with-opposite` is set), `timestamp` (wins outright over the
 `timestamp` property whenever it has assigned content), and `description` (its part is hidden
 entirely when empty).
 
 **CSS parts:** timeline `base` — the `role="list"` flex container (no separate `list` part; an
 `<ol>` while `ordered`). Item:
 `cluster` — the native count button rendered while that item represents a cluster, with a 40px
-minimum action surface; `cluster-count` — its painted count pill; `base`, `track`
+minimum action surface; `cluster-count` — its painted count pill; `base`, `opposite` (wrapper
+around the `opposite` slot, sized by `--lr-timeline-opposite-size`, default `30%`), `track`
 (marker + rail spine, always the opposite axis from `base`), `marker`
 (`aria-hidden="true"`, decorative — except inside an `ordered` timeline, where it is the exposed
 ring around the number), `marker-number` (the step number text, only inside an `ordered`

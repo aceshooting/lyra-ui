@@ -102,9 +102,9 @@ These adapters expose exploration and selection, with no component source search
   the declarative model has none of those. `<lr-tree>` creates and reconciles the
   `<lr-tree-item>` children by `id`, and each item renders its own subtree into its own shadow root.
   Every reachable `LyraTreeNodeData.id` must be nonblank and globally unique. Malformed rows and
-  later duplicates are omitted before rendering; the first valid depth-first occurrence wins
-  and cannot receive focus, selection, expansion, or reorder requests. Supplying unique refreshed
-  data releases that fail-closed state.
+  later duplicates are omitted before rendering, so they never receive focus, selection, expansion,
+  or reorder requests; the first valid depth-first occurrence wins. Supplying unique refreshed
+  data renders every row again.
 
 A tree containing any author-written `<lr-tree-item>` child is read purely as the declarative model
 and `data` is ignored. The empty state renders only when neither model has any items.

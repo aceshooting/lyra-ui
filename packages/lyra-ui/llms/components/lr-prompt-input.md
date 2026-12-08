@@ -120,7 +120,7 @@ exception is the built-in voice picker's preview pair: its cancelable `lr-previe
 host can play its own TTS preview (call `preventDefault()`) for catalog entries without a
 `previewUrl`, including plain-string catalogs.
 
-**Slots:** `controls`; `start` (attachment-control content before the textarea); `chips`; `end`
+**Slots:** `controls`; `toolbar` (forwarded to the composer's `toolbar` slot); `start` (attachment-control content before the textarea); `chips`; `end`
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
 

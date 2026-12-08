@@ -23,7 +23,7 @@ import {
 } from '../../../internal/number-input-locale.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_numberInputDecrease, LYRA_DEFAULT_numberInputIncrease, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_numberInputDecrease, LYRA_DEFAULT_numberInputIncrease, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -107,7 +107,6 @@ export class LyraNumberInput extends LyraInput {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
-    inputLabel: LYRA_DEFAULT_inputLabel,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
     numberInputDecrease: LYRA_DEFAULT_numberInputDecrease,
     numberInputIncrease: LYRA_DEFAULT_numberInputIncrease,

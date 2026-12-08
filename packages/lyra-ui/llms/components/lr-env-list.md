@@ -42,10 +42,13 @@ in the owning document's shared polite live region; copy intent is never announc
 
 **CSS parts:** `base` (the `<dl>` root), `name` (the `<dt>` text), `value-cell` (the `<dd>` wrapping
 an entry's value text and buttons), `value` (carries `data-masked`), `reveal-button`,
-`copy-button`, and `limit` (a localized note shown when `entries` exceeds the 10,000-entry ceiling).
+`copy-button`, and `limit` (a localized note shown when more entries exist than the first 500
+rendered rows, counting both retained entries past that render cap and input beyond the
+10,000-entry ceiling).
 
 **Themeable custom properties:** `--lr-env-list-button-hover-bg` (default `var(--lr-color-brand-quiet)`)
-and `--lr-env-list-button-active-bg` (reveal/copy button hover and pressed fills),
+and `--lr-env-list-button-active-bg` (reveal/copy button hover and pressed fills; when set they also
+apply to a revealed entry's reveal button),
 `--lr-env-list-reveal-active-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-env-list-reveal-active-border-color` (default
 `var(--lr-color-brand)`) — the background and border color of a revealed entry's reveal button. The background is also the

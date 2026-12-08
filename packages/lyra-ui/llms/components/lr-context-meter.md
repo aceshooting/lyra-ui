@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 21 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-context-meter-segment-color`; `segment`: `--lr-context-meter-segment-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -46,9 +46,10 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   painted from that segment's resolved `color`/`tone`. Without it a segment's own label is exposed
   only through a hover `title` (desktop-only, undiscoverable) and the visually-hidden breakdown
   list, so a meter split across more than two or three categories reads as unlabeled colour to a
-  sighted user. Non-interactive: it toggles nothing and emits nothing, mirroring
-  `lr-sequence-strip`'s `withLegend` rather than the interactive `lr-graph-legend`. The whole
-  subtree is `aria-hidden`, since `segment-list` already exposes the same names. Under
+  sighted user. By default it is presentational: it toggles nothing and emits nothing, mirroring
+  `lr-sequence-strip`'s `withLegend`, and the whole subtree is `aria-hidden`, since `segment-list`
+  already exposes the same names. While `interactive` is set its rows become the same filter
+  buttons as the bands and the legend stays in the accessibility tree. Under
   `shape="ring"` the host stops being a fixed square so the key flows below the ring instead of
   being clipped.
 - `legendDisplay: ContextMeterLegendDisplay = 'label'` (attribute `legend-display`) — what each
@@ -147,7 +148,8 @@ empty pair is DERIVED and carries no built-in treatment — it is the hook for y
 this bucket" styling, and a zero band stays actionable. The disabled pair is DECLARED: that control
 renders genuinely disabled (no tab stop, no hover or press affordance) and activating it emits no
 `lr-segment-activate-request`. Inertness is never inferred from a zero value, because a zero band is
-legitimately clickable in a budget meter. Also `limit` (the notice showing how many segments were admitted when input exceeded the limit).
+legitimately clickable in a budget meter. All of these state tokens render only while `interactive`
+is set; a presentational meter carries the bare `segment` and `legend-item` parts. Also `limit` (the notice showing how many segments were admitted when input exceeded the limit).
 
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
@@ -160,8 +162,10 @@ absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,
-`--lr-context-meter-legend-item-selected-bg` (a colour; unset leaves it unfilled) and
-`--lr-context-meter-legend-item-selected-color` (rest only; hover and press keep their own), instead of
+`--lr-context-meter-legend-item-selected-bg` (a colour that the row's hover and press fills are mixed
+from; unset leaves it unfilled) and
+`--lr-context-meter-legend-item-selected-color` (held through hover and press; unset, those keep their
+own), instead of
 styling `::part(legend-item)` / `::part(legend-item-selected)`. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default
@@ -199,11 +203,12 @@ tone stay in sync. Otherwise the component consumes shared tokens
 <lr-context-meter shape="ring" total="128000"></lr-context-meter>
 <script type="module">
   const [meter, ringMeter] = document.querySelectorAll("lr-context-meter");
-  meter.segments = [
+  const segments = [
     { label: "System prompt", value: 2200, tone: "neutral" },
     { label: "Conversation history", value: 61000, tone: "brand" },
     { label: "Retrieved context", value: 30800, tone: "warning" },
   ];
+  meter.segments = segments;
   ringMeter.segments = segments;
 </script>
 ```

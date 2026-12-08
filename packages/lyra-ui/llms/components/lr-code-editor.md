@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 38 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `editor`: `--lr-code-editor-radius`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -65,9 +65,10 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   `placeholder: string = ''`
 - `readonly: boolean = false` (reflected) — also disables Tab indentation
 - `rows: number = 4`, `cols: number = 20`, `minlength?: number`, `maxlength?: number` — native
-  textarea geometry and code-unit length constraints. Programmatic/restored values receive the
+  textarea geometry and code-unit length constraints. `rows` and `cols` are sanitized to finite
+  integers of at least `1`; a `cols` change re-serializes a `wrap="hard"` submission immediately. Programmatic/restored values receive the
   same supplemental length validity as user edits.
-- `resize: 'none' | 'both' | 'horizontal' | 'vertical' | 'auto' = 'both'` — written as the
+- `resize: 'none' | 'both' | 'horizontal' | 'vertical' | 'auto' = 'both'` (reflected) — written as the
   textarea's inline `resize`; `auto` grows the owned surface to its content without a manual drag
   handle. A consumer `max-block-size` on the `textarea` part caps that growth and restores vertical
   scrolling; changing away from `auto` clears its inline block-size and overflow state. An invalid
@@ -98,14 +99,16 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 
 **Methods:** `focus(options?)`, `blur()`, `select()`, `setSelectionRange(start, end, direction?)`,
 `setRangeText(replacement, start?, end?, selectMode?)` (writes the result back into `value` without
-emitting an event), and `scrollPosition()` / `scrollPosition({top?,left?})`. The `input` getter
+emitting an event; omitting `start` or `end` replaces the current selection, like the native
+one-argument form), and `scrollPosition()` / `scrollPosition({top?,left?})`. The `input` getter
 returns the owned native textarea after render. `selectionStart`, `selectionEnd`, and
 `selectionDirection` use native nullable sentinels before that surface exists.
 `scrollPosition()` reads or writes `[part="editor"]`'s top/left offsets: the gutter and caret share
 that single scroll owner rather than a private textarea scroll position.
 The native textarea receives the actual `required` state. Its `aria-invalid` is true whenever
-visible property/slotted error chrome exists, or after interaction while native validity fails;
-showing error chrome alone does not mutate `ElementInternals` validity.
+visible property/slotted error chrome exists, or after interaction (an edit, a blur,
+`reportValidity()` or a submission attempt) while validity fails and the editor is neither disabled
+nor readonly; showing error chrome alone does not mutate `ElementInternals` validity.
 
 **Events:** exactly one realm-correct native `input`, `change`, `focus`, and `blur` is relayed from
 the internal textarea; native payload such as `InputEvent.inputType` and
@@ -144,8 +147,8 @@ stay aligned with their lines).
 `--lr-code-editor-tab-size` (default `2`) is read by the `textarea` part's rule and drives both the
 rendered tab stops and the number of spaces Tab inserts. Precedence, highest first: an explicitly
 assigned `tabSize` (property or `tab-size` attribute) > a host-level `--lr-code-editor-tab-size` >
-the `:host` default of `2`. The component writes the token inline on the `textarea` part only while
-`tabSize` has been assigned, so an untouched `tabSize` leaves your override in charge; removing the
+the `:host` default of `2`. The component writes the token inline on the wrapper shared by the
+`textarea` part and its text measurement only while `tabSize` has been assigned, so an untouched `tabSize` leaves your override in charge; removing the
 `tab-size` attribute hands control back to the token. A length-valued override (`40px`, `2ch`, …)
 still sets the visual tab stops for literal tab characters, but is not reinterpreted as a count of
 spaces — the Tab key keeps inserting `tabSize` spaces in that case.
@@ -158,8 +161,8 @@ colors the line-number gutter during scrolling.
 `--lr-code-editor-hover-border-color` (default `var(--lr-color-brand)`) and
 `--lr-code-editor-invalid-border-color` retint those frame states. The invalid border falls back to
 `--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
-`--lr-code-editor-radius` (default `var(--lr-radius)`) retunes the editor frame's corner radius
-without a `::part(editor)` rule.
+`--lr-code-editor-radius` (default `var(--lr-form-control-radius)`, from the active `size` tier)
+retunes the editor frame's corner radius without a `::part(editor)` rule.
 The shared field halo `--lr-form-control-focus-shadow` (default `none`) paints a `box-shadow` on
 the editor frame once its textarea is focused — one name for every field-shaped control in the
 library, so a halo is configured once instead of per component. It is additive: the focus outline
@@ -171,18 +174,17 @@ of them on `:root` or any ancestor for one declaration to retheme every internal
 the library, including `lr-table`,
 `lr-virtual-list`, `lr-scroller`, `lr-carousel`, and `lr-code-block`.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Known gotchas:**
 
 - Keyboard contract (no keyboard trap, WCAG 2.1.2): Tab inserts one indent unit of spaces at the
   caret (see the tab-width precedence above);
-  Shift+Tab is never captured, so reverse focus traversal always works; pressing Escape releases
+  Shift+Tab and Alt/Ctrl/Meta+Tab are never captured, so reverse focus traversal and browser or
+  system shortcuts always work; pressing a bare Escape releases
   the _next_ Tab for forward traversal instead, and any other keypress (or focus leaving the
   editor) re-arms Tab indentation.
-- The host gets a `data-invalid` attribute once the field has been blurred at least once and
-  validity fails; the styles hang the danger border off it.
+- The host gets a `data-invalid` attribute once the field has been interacted with (an edit, a
+  blur, `reportValidity()` or a submission attempt) and validity fails while it is neither disabled
+  nor readonly, in step with `:state(user-invalid)`; the styles hang the danger border off it.
 - Public/default/restored CR and CRLF sequences normalize once to LF, matching the native
   textarea's value, gutter line count, selection offsets and ordinary FormData state.
 

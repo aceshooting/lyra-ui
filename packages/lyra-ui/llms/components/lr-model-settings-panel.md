@@ -56,6 +56,8 @@ of `catalog`/`allowCustom` and `temperatureMin`/`temperatureMax`/`temperatureSte
   internal `lr-model-select` and `lr-slider`; a wrapping `<fieldset disabled>` alone would not
   reach either, since a form-associated control's own `disabled` IDL property/attribute is never
   mutated by fieldset cascading.
+- `readonly: boolean = false` (reflected) — makes both internal controls read-only.
+- `size: LyraSize = 'm'` (reflected) — shared size tier forwarded to both internal controls.
 
 The panel snapshots `catalog` before forwarding it to the model picker. Its own deep input budget
 can omit rows before the child reaches its catalog ceiling. A localized `catalogPickerInputLimit`
@@ -79,7 +81,10 @@ popup lifecycle remain contained at that child boundary; the panel does not decl
 selector label), `temperature-row`, `temperature-label`, `temperature-value`, `limit` (outer catalog
 input-loss notice)
 
-**Themeable custom properties:** `--lr-model-settings-panel-max-inline-size` — the card's own width
+**Themeable custom properties:** `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`,
+`--lr-model-settings-panel-radius`, and `--lr-model-settings-panel-padding` style the panel frame
+(inheriting the surface, subtle border, radius, and medium spacing fallbacks when unset);
+`--lr-model-settings-panel-max-inline-size` — the card's own width
 ceiling (default `var(--lr-size-28rem)`). Set a length to retune it, or `none` for a full-width
 card. `layout="compact"` uncaps the card by default and reads the same name, so a length narrows a
 compact card too. The panel also sets `--lr-model-select-max-inline-size: none` on its own

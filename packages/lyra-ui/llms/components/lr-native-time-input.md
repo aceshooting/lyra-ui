@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -48,19 +48,21 @@ implementation. `LyraNativeTimeInput` is not a subclass of the public `LyraInput
 `nativeTime instanceof LyraInput` is false. `LyraNumberInput` remains a `LyraInput` subclass.
 
 **Inherited attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
-`autocorrect`, `autofocus`, `clearable`, `enterkeyhint`, `error-text`, `filled`, `help-text`,
-`inputmode`, `match`, `maxlength`, `minlength`, `password-toggle`, `password-visible`, `pattern`,
-`pill`, `placeholder`, `size`, `spellcheck`, `title`, `with-clear`, `with-hint`, and `with-label`.
+`autocorrect`, `autofocus`, `clearable`, `debounce`, `enterkeyhint`, `error-text`, `filled`,
+`help-text`, `inputmode`, `label`, `label-display`, `label-placement`, `match`, `maxlength`,
+`minlength`, `password-toggle`, `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`,
+`size`, `spellcheck`, `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`.
 They keep their `lr-input` meanings where applicable to a native time field; text constraints and
-password controls do not change its forced `type="time"` behavior.
+password controls do not change its forced `type="time"` behavior. One default differs:
+`appearance` is `'filled-outlined'` here (the Lyra 7 look), not `lr-input`'s `'outlined'`.
 
 **Inherited slots:** `clear-icon`, `help-text`, `hide-password-icon`, `prefix`,
 `show-password-icon`, and `suffix`, alongside the label/hint/error/start/end slots.
 Password icon slots do not render a password action on a time field.
 
 **Inherited CSS parts:** `clear-button`, `form-control`, `form-control-help-text`,
-`form-control-input`, `form-control-label`, `password-toggle`, `password-toggle-button`, `prefix`,
-and `suffix`. Conditional parts appear only when their associated content or action is rendered.
+`form-control-input`, `form-control-label`, `label`, `password-toggle`, `password-toggle-button`,
+`prefix`, and `suffix`. Conditional parts appear only when their associated content or action is rendered.
 
 **Inherited theme properties:** `--lr-form-control-focus-shadow`,
 `--lr-form-control-required-color`, `--lr-form-control-required-content`,
@@ -91,7 +93,7 @@ unchanged.
 **Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 native-style `input` and `change`; bubbling, composed `focus` and `blur` bridges; the
 `lr-input` / `lr-change` aliases with `{ value }`;
-`lr-clear` after the inherited clear action; and `lr-invalid` when a validity check fails. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
+`lr-clear` (inherited, never fired here: the clear action renders only for `text` and `search`); and `lr-invalid` when a validity check fails. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`
 entry for the flush and cancellation rules.
 
@@ -122,4 +124,5 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
-- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout. Set `tabular-nums` so digits share one width and a column of values lines up; `lr-number-input` shares the same field styles and honours it too.
+- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion always disables it.

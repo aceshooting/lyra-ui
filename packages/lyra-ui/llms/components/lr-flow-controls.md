@@ -53,7 +53,8 @@ page gives it.
 `frame="plain"`), `zoom-in`, `zoom-out`, `fit`, `lock` (omitted while `without-lock` is set).
 
 **Themeable custom properties:** `--lr-flow-controls-lock-active-color` (default
-`var(--lr-color-brand)`, pressed lock-button foreground). `--lr-flow-controls-hover-bg` and
+`var(--lr-color-brand)`, pressed lock-button foreground; a resting `--lr-icon-button-color` never
+replaces it, while the hover and pressed color overrides still apply). `--lr-flow-controls-hover-bg` and
 `--lr-flow-controls-active-bg` set the hover and pressed fills of enabled toolbar and slotted
 buttons. The buttons accept the shared
 `--lr-icon-button-bg` (default `transparent`), `--lr-icon-button-border` (default `0`),

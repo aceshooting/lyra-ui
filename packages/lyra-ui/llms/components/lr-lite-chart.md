@@ -616,7 +616,7 @@ target received the click.
 - `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
   `hiddenDatasets`. Programmatic assignments are silent.
 
-**Methods:** `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
+**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the full x range; `revealSourcePoint(ref)` locates and activates a prepared source observation; `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
 markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
@@ -657,7 +657,7 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,
@@ -794,12 +794,12 @@ boundaries to fit its width and respects a numeric `max-labels` ceiling.
 Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
 source order. Sort timestamped observations before preparing them for a chronological line.
 
-All prepared series share one fixed rendering budget, which also bounds the SVG marks and the
-accessible table: the longest series' displayed entries (gap separators included) plus two, times
-the series count, must stay within 1,000, and all entries together within `max-records`. The chart
-does not thin a prepared summary; one over budget shows the unavailable state. For N series, pass
-`maxPointsPerSeries: Math.floor(1000 / N) - 2` (fewer when a series has null gaps) to
-`prepareLyraSeriesData`, for example 81 points each for 12 series. The default of 500 points per
+All prepared series share one aggregate rendering budget, which also bounds the SVG marks and the
+accessible table: all displayed entries across every series (gap separators included) plus two must
+stay within `max-records` (up to 1,000 by default). The chart
+does not thin a prepared summary; one over budget shows the unavailable state. For N equal-length
+gap-free series, pass `maxPointsPerSeries: Math.floor((maxRecords - 2) / N)` (fewer when a series
+has null gaps) to `prepareLyraSeriesData`. The default of 500 points per
 series fits one series. For many dense series, aggregate before preparing or use `lr-chart`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each

@@ -130,11 +130,11 @@ still `valueMissing`. The custom error survives every intrinsic recomputation in
 `getForm()` returns the browser-resolved owning form.
 
 **Methods:** `click()` (override) — closed-dropdown mode forwards a real `.click()` to the trigger
-`<button>`, whose own `@click` handler opens it; free-text mode calls `.focus()` on the combobox
-`<input>`, since a synthetic `.click()` on a text input never dispatches `focus` the way a real
-click's `mousedown` default action does, and this mode's open behavior is wired to the input's
-native `focus` event, not a `click` handler on the input itself. Mirrors `<lr-button>`'s host
-`click()` forwarding while retaining voice-picker's focus-only free-text behavior.
+`<button>`, whose own `@click` handler opens it; free-text mode forwards `.click()` to the combobox
+`<input>` (so `click` listeners observe it) and then calls `.focus()` on it, since a synthetic
+`.click()` on a text input never dispatches `focus` the way a real click's `mousedown` default
+action does, and this mode's open behavior is wired to the input's native `focus` event, not a
+`click` handler on the input itself. Mirrors `<lr-button>`'s host `click()` forwarding.
 `focus(options?)` and `blur()` forward to whichever internal control the active mode renders.
 In free-text mode, `input: HTMLInputElement | null`, `selectionStart: number | null`,
 `selectionEnd: number | null`, and `selectionDirection: LyraVoicePickerSelectionDirection | null`
@@ -232,7 +232,7 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
 - `--lr-voice-picker-radius` — Trigger, combobox, listbox, option, and preview-action corner radius.
   Default: `var(--lr-form-control-radius)`.
 - `--lr-overlay-surface` — Shared floating-surface fill, on the listbox. Default:
-  `var(--lr-color-surface-overlay)`.
+  `var(--lr-color-surface-container-high)`.
 - `--lr-overlay-border` — Shared floating-surface edge colour, on the listbox. Default:
   `var(--lr-color-border)` — the control tier, not the decorative `var(--lr-color-border-subtle)`
   floating panels default to, because the listbox belongs to the form control it opens from.

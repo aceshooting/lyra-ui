@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 13 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `circle`: `--lr-radio-bg`, `--lr-radio-border-color`, `--lr-radio-checked-border-color`, `--lr-radio-circle-size`; `dot`: `--lr-radio-checked-dot-color`, `--lr-radio-dot-size`; `label`: `--lr-radio-label-font-size`, `--lr-radio-label-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -19,8 +19,9 @@
 
 A form-associated single-choice control. Use it alone or inside `lr-radio-group`.
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 An explicit live `checked` assignment marks the state dirty even if its boolean value is unchanged.
 For example, assigning `checked = false` to an already-unchecked radio prevents a later
@@ -119,7 +120,10 @@ an empty-label control; the visible density can still grow with the shared size 
   see `llms/components/lr-checkbox.md` for the formula to align a sibling hint element.
 
 `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`) and `--lr-radio-label-color`
-(default `var(--lr-color-text)`) set `[part='label']`'s text size and colour.
+(default `var(--lr-color-text)`) set `[part='label']`'s text size and colour. In
+`appearance="button"` an unset label size follows the `size` tier's `--lr-form-control-font-size`,
+matching `lr-radio-button`, and the `--lr-radio-button-*` paint hooks listed under `lr-radio-button`
+apply.
 
 `--lr-radio-bg` (default `var(--lr-color-surface)`) and `--lr-radio-border-color` (default
 `var(--lr-color-border)`) paint the unchecked `[part='circle']` at rest.
@@ -134,9 +138,11 @@ The pointer states are independently themeable with `--lr-radio-hover-border-col
 `var(--lr-color-brand)`), `--lr-radio-active-border-color` (defaulting through the hover border),
 and `--lr-radio-active-ring-color` (default `var(--lr-color-brand-quiet)`). While checked, an unset
 hover or active border falls back to `--lr-radio-checked-border-color`, so a themed checked border
-survives the pointer. `--lr-radio-invalid-border-color` (default `var(--lr-color-danger)`) is the
-indicator border while the radio matches `:state(user-invalid)`; `lr-radio-button` and
-`appearance="button"` apply it to the button border.
+survives the pointer. `--lr-radio-invalid-border-color` (default `var(--lr-color-danger)`, through
+the shared `--lr-form-control-invalid-border-color` when that is set) is the indicator border while
+the radio matches `:state(user-invalid)`; `lr-radio-button` and `appearance="button"` apply it to
+the button border, including while a checked button is hovered or pressed. Under forced colors the
+checked dot and a checked button's fill and border use `Highlight`.
 WA's `--checked-icon-color` and `--checked-icon-scale` aliases feed the selected indicator's color
 and scale.
 

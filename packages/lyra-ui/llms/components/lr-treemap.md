@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -42,7 +42,8 @@ remains, and shows a notice when it reaches a data or rendering limit. A value t
 stays in the table, with its own notice. A node with a missing, blank or repeated `id`, or a leaf
 whose `value` is negative, non-finite or not a number, is omitted with a localized `valueInvalid`
 notice ("The value is invalid."); when no node remains, that text is the error status instead. A
-zero-valued leaf is omitted silently. A node with an invalid value or no valid children does
+zero-valued leaf, or a branch with an empty `children` array and no `value`, is omitted
+silently. A node with an invalid value or no valid children does
 not reserve its ID, so a later valid node can use it. If `valueFormatter` throws, the value uses
 the default formatting.
 
@@ -62,7 +63,7 @@ A nested tile's accessible name and table row include its level and parent path.
 **CSS custom properties:** `--lr-treemap-height`.
 **CSS parts:** `base`, `plot`, `description`, `tile`, `tile-label`, `tooltip`, `legend`,
 `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`, `empty`, `loading`,
-and `limit`.
+`error` (every supplied node is invalid), and `limit`.
 
 ```html
 <lr-treemap id="usage" label="Infrastructure usage" data-table-toggle></lr-treemap>

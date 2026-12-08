@@ -48,8 +48,8 @@ Everything else is inherited verbatim from `lr-chart`; each name below has the s
 and behavior there. **See `llms/components/lr-chart.md` for the details, code example, and gotchas
 of every entry in these lists.**
 
-**Properties:** `description`, `grid`, `axes`, `size`, `indexAxis` (`index-axis`), `label`, `hiddenDatasets`, `legendPosition`
-(`legend-position`), `hiddenDatums`, `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`),
+**Properties:** `description`, `grid`, `axes`, `size`, `indexAxis` (`index-axis`), `label`, `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `legendPosition`
+(`legend-position`), `hiddenDatums`, `datumKeys`, `hiddenDatumKeys`, `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`),
 `max`, `min`, `plugins`, `scaleType` (`scale-type`), `annotations`,
 `stacked`, `stackedAxes`, `withoutAnimation` (`without-animation`),
 `withoutLegend` (`without-legend`), `withoutTooltip` (`without-tooltip`), `xLabel` (`x-label`),
@@ -63,14 +63,14 @@ of every entry in these lists.**
 `1000`, range 2–1,000), `chartArea` (readonly), and `chart`.
 `type` differs only in its initial value.
 
-**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `renderChart()`, `resetZoom()`,
+**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `renderChart()`, `resetZoom()`,
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
 **Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
 index, label, value }`), `lr-legend-visibility-change-request` (cancelable), and
-`lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, and the
-complete `hiddenDatasets` snapshot).
+`lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, the
+complete `hiddenDatasets` snapshot, and optional `datasetKey`/`hiddenDatasetKeys`).
 Prepared activation additionally emits `lr-source-point-select` or `lr-source-category-select`
 with the core chart's immutable original-reference details. Spatial activation uses
 `lr-spatial-point-select`/`lr-spatial-bin-select` with the exact core source semantics;
@@ -79,7 +79,8 @@ plotted indices. The typed component entries re-export `LyraChartPreparedData`,
 `LyraChartSourcePointSelectDetail`, `LyraChartSourceCategorySelectDetail`, `LyraPreparedSeriesData`,
 `LyraPreparedCategoryData` and `LyraSeriesPointRef`.
 Radial category legends additionally emit `lr-datum-visibility-change-request` (cancelable) and
-`lr-datum-visibility-change`, carrying `index`, `visible` and the frozen `hiddenDatums` snapshot.
+`lr-datum-visibility-change`, carrying `index`, `visible`, the frozen `hiddenDatums` snapshot,
+and optional `datumKey`/`hiddenDatumKeys`.
 
 
 **Slots:** default JSON configuration script, `data-table`, `center`.
@@ -92,8 +93,8 @@ rendered in place of `canvas` when the optional `chart.js` peer dependency fails
 failure transition is announced through the shared document-level light-DOM assertive sink — see
 `llms/components/lr-chart.md`). `lr-scatter-chart` alone adds its color bar parts `color-legend`,
 `color-legend-label`, `color-legend-bar`, `color-legend-step`, `color-legend-ticks` and
-`color-legend-tick`, rendered only while `color-scale` is set and a point carries a finite
-`colorValue` (see "`lr-scatter-chart` color scale and point emphasis" below).
+`color-legend-tick`, rendered only while `color-scale` is set and a finite domain exists (from a point
+`colorValue` or explicit `color-min`/`color-max`; see "`lr-scatter-chart` color scale and point emphasis" below).
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,
 `--lr-chart-sync-crosshair-color`, `--lr-chart-sync-crosshair-width`,

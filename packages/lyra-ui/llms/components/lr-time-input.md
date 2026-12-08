@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 50 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `column`: `--lr-theme-scrollbar-color`
+- **Themeable via** 23 parts, 51 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `column`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -29,10 +29,12 @@ value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when second
 Locale changes segment order, separators, digits, and day-period labels — never the wire value.
 Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
-An incomplete draft remains visible for editing but submits `''` and raises `badInput`.
+An incomplete draft remains visible for editing but submits `''` and raises `badInput`. When a
+locale, `hour-format` or `step` change hides the only blank segment, the displayed complete time
+becomes the value silently, like any other programmatic change.
 Arrow keys, Home and End reveal wheel options within their own column as focus moves.
 The clear/expand actions sit directly in the shared outer height ladder: compact tiers grow only
-enough for their hit targets, while `l` and `xl` retain the shared 48px and 56px heights rather
+enough for their hit targets, while `l` and `xl` retain the shared 40px and 56px heights rather
 than adding outer padding around the buttons.
 
 Removing `label` or `hint` safely omits that content while retaining native `null` property

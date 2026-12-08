@@ -55,7 +55,7 @@ is mirrored into the trigger description. Details without a visible summary rema
 describable), `summary`, `tokens-in`, `tokens-out`, `cost`, `latency`, `tooltip`.
 
 The anchored breakdown tooltip is a floating surface and paints from the **shared overlay-surface
-family** (16.0.0): `--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`),
+family** (16.0.0): `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`),
 `--lr-overlay-border` (default `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
 ancestor, to scope it — retints this surface together with every other floating surface in the

@@ -42,8 +42,9 @@ replaces positional identity, so reordering the same records does not transfer D
 state to another row.
 
 Pagination exposes the same page-local ARIA row model in client and server modes. The header is row
-one; current-page display rows and expanded detail rows begin at two; and `aria-rowcount` covers
-only that page plus the header. In server mode, `total` still drives `pageCount` and the pager, but
+one; current-page display rows and expanded detail rows begin at two; a footer row, when any
+column declares `footer`, is the last row; and `aria-rowcount` covers only that page plus the
+header and footer. In server mode, `total` still drives `pageCount` and the pager, but
 does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page. Treat these
 ARIA values as page-local positions rather than as the dataset-wide total.
 
@@ -127,7 +128,8 @@ changing borrowed row content or callback-dependent external state in place.
   maps them to `selectedRowKeys`; detached rows are ignored and single-selection mode keeps the first.
 - `selectionMode: 'none' | 'single' | 'multiple'` (`selection-mode`) — `<lr-table>` spelling
   for `selectable`; both names read and write the same state, so they cannot drift. `selectable`
-  remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here.
+  remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here. A
+  removed or unrecognized `selection-mode` value reads as `'none'`.
 - `server: boolean = false` (`server`, reflected).
 - `size: 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (`size`, reflected).
 - `sort: readonly Array<{ readonly id: string; readonly desc: boolean }> = []` (JS-only).
@@ -197,7 +199,8 @@ are `text`, `equals`, `number-range`, `date-range`, `set`, `includes-any`, and `
 - `handleColumnsChange()`, `handlePageChange()`, and `handleSearchTermChange()` are public handler
   seams used by the built-in controls.
 - `reload()` forces the current server request.
-- `scrollToIndex(index, options?: DataGridScrollOptions)` addresses a processed row, maps it through
+- `scrollToIndex(index, options?: DataGridScrollOptions)` addresses a row of `getVisibleRows()` (the
+  current page when `paginate` is set, otherwise every processed row), maps it through
   group/tree/detail display rows, and scrolls with `align: 'start' | 'center' | 'end'`. A row hidden
   in a collapsed branch is a no-op.
 
@@ -303,8 +306,9 @@ available pager control.
 
 Each per-column disclosure opens an honestly named native-control `group`, not a false ARIA menu:
 its buttons have localized pin-to-start, pin-to-end, and unpin names; its visibility toggle has one
-native checkbox semantic owner; and `aria-controls` links trigger and group. The per-column group,
-column-filter panel, and all-columns visibility group are mutually exclusive and use the shared
+native checkbox semantic owner; and, while it is open, `aria-controls` links trigger and group (the
+column-filter trigger likewise names its open panel). The per-column group, column-filter panel, and
+all-columns visibility menu (the composed `lr-dropdown` of `columns-menu`) are mutually exclusive and use the shared
 topmost overlay router, so Escape closes only the active disclosure and returns focus to its own
 trigger. Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
 `aria-valuenow`; inverted bounds collapse to the minimum. Revoking resize/reorder capability during
@@ -380,10 +384,12 @@ overridden independently.
 **Known gotchas:** selection and expansion are only stable across sort/filter/server page changes
 when `rowKey` names a unique string/number field. CSV/copy uses a formatter only when it returns a
 string; templates and Nodes fall back to the raw value. A `formatter` or `aggregatedFormatter` that
-throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid.
+throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid;
+a throwing `footer(rows)`, `cellTitle`, `rowClass` or `rowDetail` likewise renders nothing for that
+footer cell, title, class or detail panel.
 Server export/copy includes currently loaded rows because the browser does not possess unloaded
 pages.
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---

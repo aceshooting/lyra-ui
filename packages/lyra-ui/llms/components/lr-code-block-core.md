@@ -107,7 +107,7 @@ The collapse control keeps the constant `codeBlockToggle` name (`Toggle code`) i
 reports its state through `aria-expanded`.
 A synchronous write to `collapsed` in an `lr-toggle-request` listener owns the state change.
 
-More properties: `without-copy`: see the component JSDoc. `without-dedent`: see the component JSDoc.
+More properties: `label` (accessible name alias, identical to `<lr-code-block>`), `without-copy`: see the component JSDoc. `without-dedent`: see the component JSDoc.
 `wrap`: see the component JSDoc.
 
 **Methods:** `scrollToAnchor(target)` — resolves a `line-range` anchor (or a `highlights` id string
@@ -122,7 +122,7 @@ Identical behavior to `<lr-code-block>`'s own method.
 current `language`); `lr-text-select` (`detail: { text, anchor, rects }` — a text selection inside
 the code body ended; `anchor` is a `line-range` anchor covering the selected lines).
 
-**Slots:** `header-actions` — identical to `<lr-code-block>`'s own slot.
+**Slots:** default (light-DOM code fallback when `.code` is unset) and `header-actions` — identical to `<lr-code-block>`'s own slots.
 
 **CSS parts:** `base`, `header`, `filename`, `language`, `copy-button`, `copy-button-text`,
 `copy-button-icon`, `copy-button-control`, `header-actions`, `toggle`, `body`, `pre`, `code`, `line-highlight`, `line-button`, `limit` —

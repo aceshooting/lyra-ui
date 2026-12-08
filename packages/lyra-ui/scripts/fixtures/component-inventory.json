@@ -34609,7 +34609,7 @@
             "name": "--lr-code-editor-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           },
           {
             "name": "--lr-code-editor-tab-size",
@@ -34667,12 +34667,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
-          },
-          {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
           },
           {
             "name": "--lr-form-control-label-line-height",
@@ -34795,15 +34789,6 @@
                     "hasDefault": false
                   }
                 ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formResetCallback",
-            "overloads": [
-              {
-                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -35944,6 +35929,10 @@
             "deprecated": null
           },
           {
+            "name": "swatch-icon",
+            "deprecated": null
+          },
+          {
             "name": "swatch-selected",
             "deprecated": null
           },
@@ -36149,12 +36138,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
-          },
-          {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
           },
           {
             "name": "--lr-form-control-label-line-height",
@@ -38257,7 +38240,7 @@
             "name": "--lr-combobox-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           },
           {
             "name": "--lr-combobox-tag-bg",
@@ -40563,6 +40546,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "operator-select",
             "deprecated": null
           },
@@ -42809,6 +42796,10 @@
             "deprecated": null
           },
           {
+            "name": "legend-item-selected",
+            "deprecated": null
+          },
+          {
             "name": "legend-label",
             "deprecated": null
           },
@@ -42846,6 +42837,10 @@
           },
           {
             "name": "segment-list",
+            "deprecated": null
+          },
+          {
+            "name": "segment-selected",
             "deprecated": null
           },
           {
@@ -45446,6 +45441,29 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-positioning-strategy",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [
@@ -46970,6 +46988,29 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-positioning-strategy",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [
@@ -51891,12 +51932,6 @@
             "default": "inherit"
           },
           {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
-          },
-          {
             "name": "--lr-form-control-label-text-align",
             "deprecated": null,
             "hasDefault": true,
@@ -54243,6 +54278,12 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
           {
             "name": "--lr-form-control-label-color",
             "deprecated": null,
@@ -65060,6 +65101,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-input-number-direction",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "ltr"
+          },
+          {
             "name": "--lr-input-padding-block",
             "deprecated": null,
             "hasDefault": false
@@ -65080,7 +65127,32 @@
             "hasDefault": false
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "invalid",
+            "deprecated": null
+          },
+          {
+            "name": "optional",
+            "deprecated": null
+          },
+          {
+            "name": "required",
+            "deprecated": null
+          },
+          {
+            "name": "user-invalid",
+            "deprecated": null
+          },
+          {
+            "name": "user-valid",
+            "deprecated": null
+          },
+          {
+            "name": "valid",
+            "deprecated": null
+          }
+        ],
         "methods": [
           {
             "name": "blur",
@@ -65121,15 +65193,6 @@
                     "hasDefault": false
                   }
                 ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formResetCallback",
-            "overloads": [
-              {
-                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -67433,12 +67496,6 @@
             "default": "inherit"
           },
           {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
-          },
-          {
             "name": "--lr-form-control-label-text-align",
             "deprecated": null,
             "hasDefault": true,
@@ -67476,6 +67533,18 @@
           },
           {
             "name": "--lr-theme-scrollbar-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-theme-scrollbar-gutter",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "stable"
+          },
+          {
+            "name": "--lr-theme-scrollbar-width",
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
@@ -72847,6 +72916,10 @@
           },
           {
             "name": "source-toggle",
+            "deprecated": null
+          },
+          {
+            "name": "tree",
             "deprecated": null
           }
         ],
@@ -90439,6 +90512,12 @@
             "default": "16px"
           },
           {
+            "name": "--lr-form-control-transition",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
             "name": "--lr-input-action-active-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -100024,7 +100103,7 @@
             "name": "--lr-locale-picker-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           },
           {
             "name": "--lr-locale-picker-trigger-border-color",
@@ -115001,6 +115080,12 @@
             "default": "16px"
           },
           {
+            "name": "--lr-form-control-transition",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
             "name": "--lr-input-action-active-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -119261,6 +119346,12 @@
             "default": "16px"
           },
           {
+            "name": "--lr-form-control-transition",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
             "name": "--lr-input-action-active-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -121562,12 +121653,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
-          },
-          {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
           },
           {
             "name": "--lr-form-control-label-line-height",
@@ -125756,6 +125841,12 @@
             "default": "var(--lr-radius-container)"
           },
           {
+            "name": "--lr-overlay-shadow-anchored",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-shadow-m)"
+          },
+          {
             "name": "--lr-overlay-surface",
             "deprecated": null,
             "hasDefault": true,
@@ -125832,6 +125923,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-8rem)"
+          },
+          {
+            "name": "--lr-positioning-strategy",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [
@@ -127607,12 +127703,6 @@
             "default": "inherit"
           },
           {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
-          },
-          {
             "name": "--lr-form-control-label-text-align",
             "deprecated": null,
             "hasDefault": true,
@@ -127725,7 +127815,7 @@
             "name": "--lr-phone-input-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           }
         ],
         "cssStates": [
@@ -138681,10 +138771,88 @@
             "default": "var(--lr-color-border)"
           },
           {
+            "name": "--lr-radio-button-active-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(...)"
+          },
+          {
+            "name": "--lr-radio-button-active-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radio-button-hover-border-color)"
+          },
+          {
+            "name": "--lr-radio-button-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-radio-button-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-radio-button-checked-active-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(...)"
+          },
+          {
+            "name": "--lr-radio-button-checked-active-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radio-button-checked-hover-border-color)"
+          },
+          {
+            "name": "--lr-radio-button-checked-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-radio-button-checked-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-radio-button-checked-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-on-brand)"
+          },
+          {
+            "name": "--lr-radio-button-checked-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(...)"
+          },
+          {
+            "name": "--lr-radio-button-checked-hover-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radio-button-checked-border-color)"
+          },
+          {
             "name": "--lr-radio-button-gap",
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-radio-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-radio-button-hover-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
           },
           {
             "name": "--lr-radio-checked-border-color",
@@ -144492,6 +144660,12 @@
             "default": "16px"
           },
           {
+            "name": "--lr-form-control-transition",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
             "name": "--lr-input-action-active-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -148556,7 +148730,7 @@
             "name": "has-next",
             "property": "hasNext",
             "type": "boolean",
-            "reflects": false,
+            "reflects": true,
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
@@ -148710,7 +148884,7 @@
             "attribute": "has-next",
             "type": "boolean",
             "readonly": false,
-            "reflects": false,
+            "reflects": true,
             "deprecated": null,
             "hasDefault": false
           },
@@ -159464,7 +159638,12 @@
             "hasDefault": false
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "unavailable",
+            "deprecated": null
+          }
+        ],
         "methods": [],
         "staticProperties": [],
         "staticMethods": [],
@@ -170059,7 +170238,7 @@
             "name": "--lr-table-bar-min-inline-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "2rem"
+            "default": "var(--lr-space-2xl)"
           },
           {
             "name": "--lr-table-bar-radius",
@@ -170071,7 +170250,7 @@
             "name": "--lr-table-bar-thickness",
             "deprecated": null,
             "hasDefault": true,
-            "default": "0.5rem"
+            "default": "var(--lr-space-s)"
           },
           {
             "name": "--lr-table-bar-track-color",
@@ -170321,7 +170500,7 @@
             "name": "--lr-table-header-sorted-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-surface)"
+            "default": "var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))"
           },
           {
             "name": "--lr-table-header-sorted-color",
@@ -176068,6 +176247,10 @@
             "deprecated": null
           },
           {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
             "name": "legend",
             "deprecated": null
           },
@@ -177111,12 +177294,6 @@
             "default": "inherit"
           },
           {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
-          },
-          {
             "name": "--lr-form-control-label-text-align",
             "deprecated": null,
             "hasDefault": true,
@@ -177180,6 +177357,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
+          },
+          {
+            "name": "--lr-theme-scrollbar-gutter",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-theme-scrollbar-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "thin"
           },
           {
             "name": "--lr-time-input-action-active-bg",
@@ -180450,6 +180639,12 @@
             "default": "var(--lr-color-warning)"
           },
           {
+            "name": "--lr-timeline-opposite-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "30%"
+          },
+          {
             "name": "--lr-timeline-ordered-marker-size",
             "deprecated": null,
             "hasDefault": false
@@ -181328,6 +181523,10 @@
           },
           {
             "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -191209,6 +191408,10 @@
           },
           {
             "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "error",
             "deprecated": null
           },
           {

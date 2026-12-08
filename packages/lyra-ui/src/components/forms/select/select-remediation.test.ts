@@ -189,7 +189,7 @@ it('paints no pointer feedback on disabled chip-remove and clear buttons', async
 });
 
 it('mixes the accent hover from the themed trigger fill', async () => {
-  const wrap = await fixture<HTMLDivElement>(html`<div style="--lr-color-brand: rgb(0, 0, 200); --lr-transition-fast: 0s; --lr-transition-interactive: none">
+  const wrap = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style="--lr-color-brand: rgb(0, 0, 200); --lr-transition-fast: 0s; --lr-transition-interactive: none">
     <lr-select label="Themed" appearance="accent" style="--lr-select-trigger-fill: rgb(200, 0, 0)"><lr-option value="a">A</lr-option></lr-select>
     <lr-select label="Brand" appearance="accent"><lr-option value="a">A</lr-option></lr-select>
   </div>`);

@@ -10,7 +10,7 @@
 - **Deprecations** none
 - **Optional peers** none
 - **Themeable via** 36 parts, 62 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-select-option-badge-bg`; `tag__remove-button`: `--lr-select-tag-remove-hover-bg`; `unknown-value`: `--lr-select-unknown-value-border-style`
+- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-select-option-badge-bg`; `tag`: `--lr-select-unknown-value-border-style`; `tag__remove-button`: `--lr-select-tag-remove-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -118,7 +118,8 @@ consumer that read it as a plain string needs a narrowing step —
 **Single-option auto-commit.** Opt-in via `autoCommitSingleOption` (default `false` — a select always
 renders the normal combobox/listbox/chevron trigger unless enabled, matching pre-1.3.0 behavior).
 When exactly one option is available, the trigger commits it directly on click, Enter, Space,
-ArrowDown or ArrowUp. Disabled, hidden, inert and `aria-disabled="true"` options are excluded.
+ArrowDown or ArrowUp. Disabled, hidden, inert and `aria-disabled="true"` options are excluded, and
+only authored options count: a `with-unknown-option` row or a `max-render` cap never changes it.
 The trigger renders as a plain `role="button"` with no
 chevron/`aria-haspopup`/`aria-expanded`/`aria-controls`/`aria-activedescendant` rather than a
 combobox with a permanently inert popup state — opening a one-row list to pick the only available
@@ -426,7 +427,8 @@ Mapped hooks `--tag-max-size` (default `var(--lr-size-12rem)`), `--show-duration
 `--hide-duration` cap one tag and independently retime the two popup directions.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`, which falls back to
+`--lr-color-surface-overlay`), `--lr-overlay-border` (default
 `var(--lr-color-border)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is declared on `:host`, so one
 declaration on `:root` — or on any ancestor, to scope it — retints this listbox together with every
@@ -460,7 +462,8 @@ The trigger's pointer/open states have component-scoped hooks too:
 `--lr-select-trigger-hover-bg` (default `var(--lr-color-brand-quiet)` for the quiet appearances),
 `--lr-select-trigger-active-bg` (default a deeper mix from the hover background), and
 `--lr-select-open-border-color` (default `var(--lr-color-brand)`). Accent keeps its louder mixed
-hover fallback when the hook is unset. These inline fallbacks let one select be rethemed without
+hover and pressed fallbacks when the hooks are unset, mixed from its own resting fill
+(`--lr-select-trigger-fill`, else `--lr-color-brand`). These inline fallbacks let one select be rethemed without
 changing the shared brand tokens used by other controls.
 
 `--lr-select-trigger-min-height` is live at **every** tier, the default `m` included, where it is
@@ -495,8 +498,10 @@ spec forbids an attribute selector after `::part()` — `::part(option)[aria-sel
 invalid CSS and never matches — which is exactly why these tokens exist.
 
 `--lr-select-unknown-value-border-style` (default `dashed`) and
-`--lr-select-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the
-`[part='unknown-value']` badge described above under "Unknown committed values".
+`--lr-select-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the dashed border
+of an unknown-value chip (a `tag` part whose committed value matches no option) and of the synthetic
+`with-unknown-option` listbox row described above under "Unknown committed values"; the
+`[part='unknown-value']` note inside them has no border of its own.
 `--lr-select-option-badge-bg` (default `var(--lr-color-brand-quiet)`) retints the
 `[part='option-badge']` "not in catalog" badge `with-unknown-option` renders on the synthetic
 listbox row, independent of the unknown-value chip's border above.

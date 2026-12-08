@@ -216,10 +216,12 @@ button, while a host or provider load error is shown.
 **CSS parts:** `base`, `toolbar`, `search`, `tag-filter`, `selection-bar`, `selection-count`,
 `clear-selection`, `table`, `row`, `cell`, `header-cell`, `document-name`, `error-row`, `error-cell`,
 `error` (the nested table's built-in `lr-empty` host), `error-base`, `error-icon`, `error-heading`,
-`error-description`, `error-actions`, `retry-button`, `limit` (the count of distinct tags omitted
-from the facet), `selection-status` (counted-source selection loading/error), `selection-retry`,
+`error-description`, `error-actions`, `retry-button`, `limit` (a note counting what was left out:
+the local documents omitted past `maxDocuments`, or the distinct tags omitted from the facet; each
+renders as its own note), `selection-status` (counted-source selection loading/error), `selection-retry`,
 `cursor-navigation` (the named navigation region), `cursor-previous`, `cursor-next`,
-`cursor-restart`, and `cursor-status` (end/history-boundary text).
+`cursor-restart`, and `cursor-status` (end/history-boundary text; each message is its own child
+element).
 
 `selection-bar` is visible ordinary content, not a shadow live region. `selectedDocumentIds`
 assignments stay silent; each selection change the user makes (row or select-all checkbox, "Clear

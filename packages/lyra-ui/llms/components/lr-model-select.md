@@ -102,6 +102,8 @@ focus move.
   option rows after their exit transition; trigger labels and free-text behavior remain available.
 - `allowCustom: boolean = false` (attribute `allow-custom`, reflected) — let the user type/commit a
   value that isn't in `catalog`, even when `catalog` is non-empty.
+- `searchable: boolean = false` (reflected) — opens the filterable combobox input while still
+  committing only enabled `catalog` choices when `allowCustom` is `false`.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-select>`'s
   `top-layer`: shows the open listbox in the browser top layer, placed `fixed`, so it paints above a
   sibling surface stacked higher than a `z-index`ed fixed or sticky header, toolbar or rail it sits
@@ -189,8 +191,9 @@ no value stays `valueMissing` — and the custom error survives every intrinsic 
 between (each `value`/`required` change) and a `form.reset()`, matching a native control. The
 message is caller-supplied content, used verbatim and never localized.
 
-**Mode switching:** `closedMode` (private) is `true` whenever `normalizedCatalog.length > 0 &&
-!allowCustom` — a non-empty `catalog` with `allowCustom` left `false` renders the closed dropdown
+**Mode switching:** `closedMode` (private) is `true` whenever `!searchable &&
+normalizedCatalog.length > 0 && !allowCustom` — a non-empty `catalog` with `allowCustom` and
+`searchable` left `false` renders the closed dropdown
 trigger-button UI (`[part="trigger"]`, `role="combobox"` on a `<button>`, no typing). Any other
 combination (`catalog` empty/unset, or `allowCustom` true) renders the free-text `<input>` UI
 (`[part="combobox"]`/`[part="combobox-input"]`) with live substring filtering against the catalog (id or
@@ -314,7 +317,7 @@ literal: set a length to retune it, or `none` to let the control fill its contai
 `--lr-transition-fast`, `--lr-opacity-disabled`.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` reaches it only as the middle arm of
@@ -327,9 +330,6 @@ override documented on `<lr-popover>` each time it is positioned, falling back t
 `fixed` default when no recognized value is set. `<lr-model-select>` has no per-instance
 `positioning-strategy` property; set the token on `:root`, a theme, or an ancestor to retune its
 listbox along with the other floating surfaces.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
 
 **Optional peer deps:** none.
 

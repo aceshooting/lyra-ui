@@ -4383,7 +4383,11 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-label-font-size'
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
-      | '--lr-form-control-label-inline-size';
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraCountryPicker['accessibleLabel'];
       'custom-error'?: LyraCountryPicker['customError'];
@@ -4504,7 +4508,11 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-label-font-size'
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
-      | '--lr-form-control-label-inline-size';
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraCurrencyPicker['accessibleLabel'];
       'custom-error'?: LyraCurrencyPicker['customError'];
@@ -5063,7 +5071,8 @@ export interface LyraComponentTypeMap {
       | 'lr-change'
       | 'lr-input'
       | 'lr-invalid';
-    cssNames:       | '--lr-form-control-label-color'
+    cssNames:       | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-color'
       | '--lr-form-control-label-font-size'
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
@@ -6122,6 +6131,7 @@ export interface LyraComponentTypeMap {
       | '--lr-input-font-size'
       | '--lr-input-font-variant-numeric'
       | '--lr-input-line-height'
+      | '--lr-input-number-direction'
       | '--lr-input-padding-block'
       | '--lr-input-padding-inline'
       | '--lr-input-placeholder-color'
@@ -6341,7 +6351,9 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
-      | '--lr-theme-scrollbar-color';
+      | '--lr-theme-scrollbar-color'
+      | '--lr-theme-scrollbar-gutter'
+      | '--lr-theme-scrollbar-width';
     attributeAliases: {
       'aria-label'?: LyraEmojiPicker['accessibleLabel'];
       'custom-error'?: LyraEmojiPicker['customError'];
@@ -8447,6 +8459,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
       | '--lr-input-action-active-bg'
       | '--lr-input-action-active-color'
       | '--lr-input-action-color'
@@ -10734,6 +10747,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
       | '--lr-input-action-active-bg'
       | '--lr-input-action-active-color'
       | '--lr-input-action-color'
@@ -11092,6 +11106,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
       | '--lr-input-action-active-bg'
       | '--lr-input-action-active-color'
       | '--lr-input-action-color'
@@ -11635,6 +11650,7 @@ export interface LyraComponentTypeMap {
       | 'lr-change-request';
     cssNames:       | '--lr-overlay-border'
       | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-anchored'
       | '--lr-overlay-surface'
       | '--lr-period-picker-control-min-block-size'
       | '--lr-period-picker-gap'
@@ -11647,7 +11663,8 @@ export interface LyraComponentTypeMap {
       | '--lr-period-picker-radius'
       | '--lr-period-picker-trigger-font-size'
       | '--lr-period-picker-trigger-font-weight'
-      | '--lr-period-picker-trigger-min-inline-size';
+      | '--lr-period-picker-trigger-min-inline-size'
+      | '--lr-positioning-strategy';
     attributeAliases: {
       'first-day-of-week'?: LyraPeriodPicker['firstDayOfWeek'];
       'time-zone'?: LyraPeriodPicker['timeZone'];
@@ -12860,7 +12877,20 @@ export interface LyraComponentTypeMap {
       | '--lr-radio-active-ring-color'
       | '--lr-radio-bg'
       | '--lr-radio-border-color'
+      | '--lr-radio-button-active-bg'
+      | '--lr-radio-button-active-border-color'
+      | '--lr-radio-button-bg'
+      | '--lr-radio-button-border-color'
+      | '--lr-radio-button-checked-active-bg'
+      | '--lr-radio-button-checked-active-border-color'
+      | '--lr-radio-button-checked-bg'
+      | '--lr-radio-button-checked-border-color'
+      | '--lr-radio-button-checked-color'
+      | '--lr-radio-button-checked-hover-bg'
+      | '--lr-radio-button-checked-hover-border-color'
       | '--lr-radio-button-gap'
+      | '--lr-radio-button-hover-bg'
+      | '--lr-radio-button-hover-border-color'
       | '--lr-radio-checked-border-color'
       | '--lr-radio-checked-dot-color'
       | '--lr-radio-circle-size'
@@ -13301,6 +13331,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
       | '--lr-input-action-active-bg'
       | '--lr-input-action-active-color'
       | '--lr-input-action-color'
@@ -16279,6 +16310,8 @@ export interface LyraComponentTypeMap {
       | '--lr-overlay-surface'
       | '--lr-positioning-strategy'
       | '--lr-theme-scrollbar-color'
+      | '--lr-theme-scrollbar-gutter'
+      | '--lr-theme-scrollbar-width'
       | '--lr-time-input-action-active-bg'
       | '--lr-time-input-action-color'
       | '--lr-time-input-action-hover-bg'
@@ -16561,6 +16594,7 @@ export interface LyraComponentTypeMap {
       | '--lr-timeline-marker-size'
       | '--lr-timeline-marker-success-color'
       | '--lr-timeline-marker-warning-color'
+      | '--lr-timeline-opposite-size'
       | '--lr-timeline-ordered-marker-size'
       | '--lr-timeline-rail-color'
       | '--lr-timeline-rail-width'

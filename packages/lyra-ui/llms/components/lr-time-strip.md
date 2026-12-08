@@ -17,7 +17,7 @@
 ## `lr-time-strip`
 
 Use a numeric axis to display intervals. Choose the units and origin for
-`min`, `max`, and all positions. For a day measured in elapsed minutes, set `max`
+`min` (default `0`), `max` (default `100`), and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
 Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
 axis contains no intervals. The legend appears when there are categories or bands to explain.
@@ -170,6 +170,7 @@ to change the height of each row. `--lr-time-strip-band-color` (default
   `TimeStripPositionFormatter` takes a numeric position and an optional `TimeStripPositionRole`.
   `TimeStripPositionRole` accepts `'start' | 'end' | 'tick' | 'mark'`.
   `TimeStripTable` accepts `'disclosure' | 'hidden' | 'none'`.
+  `TimeStripStyle` accepts `'solid' | 'outline' | 'pattern'`; only a `solid` kind paints a hatch.
 
   `TimeStripHatch {
     readonly label: string;

@@ -9,12 +9,12 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 6 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
-## `<lr-tile-map>`
+## `lr-tile-map`
 
 Import `@aceshooting/lyra-ui/components/lr-tile-map.js` to compare regional totals on an equal-square grid. The component draws its own SVG and needs no geometry, tile service or map renderer.
 
@@ -32,10 +32,25 @@ The `regions` property accepts rows with the following shape.
   readonly label?: string;
 }`
 
-The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. Coordinates are zero-based integers up to 63. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
+The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. Coordinates are zero-based integers up to 63. Every placed code draws a square, with no-data squares for codes without a value, and custom codes take locale names rather than US state names whatever `layout` says. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
+
+**Properties:**
+
+- `regions: readonly TileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
+  case-insensitive code; the first valid duplicate wins
+- `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
+  arrangement; ignored while `tiles` is set
+- `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
+  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`
+- `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
+  takes precedence for the plot and table names
+- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column
+- `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
+  titles and table values
 
 The legend uses the minimum and maximum plotted values, including negative values. `valueLabel` (`value-label`) labels the legend and the table's value column. `valueFormatter` formats values across the plot, legend and table. The ranked native table is available to screen readers by default. Set `withDataTable` (`with-data-table`) to show it visually. Forced-colors mode always displays the numeric alternative.
 
 ### CSS parts
 
-`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values.
+`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.

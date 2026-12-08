@@ -197,7 +197,10 @@ composed `lr-chat-viewport`), `messages`, `messages-empty`, `details`, `details-
 `composer-input` (the composed `lr-chat-composer`), `message`, `input-limit` (original collection
 admission-loss notes).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-agent-workspace-radius`, `--lr-agent-workspace-bg`,
+`--lr-agent-workspace-border-color`, and `--lr-agent-workspace-padding` style the workspace frame
+(inheriting the radius, surface, subtle border, and zero padding fallbacks when unset), plus shared
+tokens.
 
 **Optional peer deps:** none of its own; the composed `lr-markdown` keeps its `marked`/`dompurify`
 optional-peer fallback.

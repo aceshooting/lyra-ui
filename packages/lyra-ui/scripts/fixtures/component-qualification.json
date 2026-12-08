@@ -5265,7 +5265,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5824,7 +5824,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6934,7 +6934,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7909,8 +7909,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/calendar/calendar-year.test.ts",
-              "test": "reflows the compact months from two columns to one without horizontal overflow",
+              "file": "src/components/data/calendar/calendar-remediation.test.ts",
+              "test": "keeps month-view day cells inside their columns at 320px with week numbers",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9649,7 +9649,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -10501,7 +10501,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -10584,9 +10583,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/chat-viewport/chat-viewport.test.ts",
+              "test": "sizes any duck-typed virtual list to 100% regardless of tag prefix",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -10646,7 +10650,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 866,
+              "line": 844,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -10670,7 +10674,6 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -11088,6 +11091,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/checkbox-group/checkbox-group-late-definition.test.ts",
           "src/components/forms/checkbox-group/checkbox-group-pending-value.test.ts",
           "src/components/forms/checkbox-group/checkbox-group-selection-cost.test.ts",
           "src/components/forms/checkbox-group/checkbox-group.test.ts"
@@ -12656,7 +12660,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -12738,10 +12741,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -12830,7 +12833,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/code-block/code-block-core.class.ts",
-              "line": 290,
+              "line": 294,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12854,7 +12857,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -12902,7 +12905,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -12967,10 +12969,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -13047,7 +13049,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/code-block/code-block-core.class.ts",
-              "line": 290,
+              "line": 294,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13071,7 +13073,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -13469,7 +13471,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1331,
+              "line": 1318,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15930,6 +15932,7 @@
           "src/components/data/context-meter/context-meter-legend-item-tokens.test.ts",
           "src/components/data/context-meter/context-meter-proportion.test.ts",
           "src/components/data/context-meter/context-meter-remediation-b09.test.ts",
+          "src/components/data/context-meter/context-meter-remediation.test.ts",
           "src/components/data/context-meter/context-meter-requests.test.ts",
           "src/components/data/context-meter/context-meter-ring-label.test.ts",
           "src/components/data/context-meter/context-meter.test.ts",
@@ -16283,7 +16286,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 445,
+              "line": 442,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17696,7 +17699,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2469,
+              "line": 2335,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17741,6 +17744,8 @@
           "src/components/data/data-grid/data-grid-data-lifecycle.test.ts",
           "src/components/data/data-grid/data-grid-export.test.ts",
           "src/components/data/data-grid/data-grid-fit-virtual-columns.test.ts",
+          "src/components/data/data-grid/data-grid-focus-integrity.test.ts",
+          "src/components/data/data-grid/data-grid-hardening.test.ts",
           "src/components/data/data-grid/data-grid-input-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-interaction.test.ts",
           "src/components/data/data-grid/data-grid-keyboard.test.ts",
@@ -21026,7 +21031,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22340,8 +22345,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -22421,7 +22426,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22466,6 +22471,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -22476,6 +22482,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -22491,6 +22498,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -24313,7 +24321,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 215,
+              "line": 244,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25545,6 +25553,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/file-tree/file-tree-source-values.test.ts",
+              "test": "names a source row from its visible name, diff summary and status",
+              "target": "element",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/file-tree/file-tree.test.ts",
               "test": "is accessible with a nested, git-status-decorated tree",
               "target": "el",
@@ -25645,10 +25659,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/file-tree/file-tree.class.ts",
+              "line": 805,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -25673,7 +25693,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -26247,16 +26267,10 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/data/flow-canvas/flow-companion-controller.ts",
-              "line": 89,
-              "kind": "remote-content or trust-boundary source signal"
-            }
-          ],
-          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -26280,7 +26294,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -26304,8 +26318,6 @@
           "src/components/data/flow-canvas/flow-canvas-viewport-boundaries.test.ts",
           "src/components/data/flow-canvas/flow-canvas-viewport.test.ts",
           "src/components/data/flow-canvas/flow-canvas.test.ts",
-          "src/components/data/flow-canvas/flow-companion-controller.test.ts",
-          "src/components/data/flow-canvas/flow-model.test.ts",
           "src/components/data/flow-canvas/flow-source.test.ts",
           "src/components/data/flow-canvas/flow-viewport-index.test.ts"
         ],
@@ -26325,7 +26337,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -26378,10 +26389,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -26466,7 +26477,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -26634,7 +26645,7 @@
           "evidence": [
             {
               "file": "src/components/data/flow-minimap/flow-minimap.class.ts",
-              "line": 313,
+              "line": 318,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26692,7 +26703,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -26711,6 +26721,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/data/flow-node/flow-node-remediation.test.ts",
+              "test": "does not expose a blank heading as a heading",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/data/flow-node/flow-node.test.ts",
               "test": "exposes the heading at the requested level and drops it again for none",
@@ -26768,9 +26784,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/flow-node/flow-node-remediation.test.ts",
+              "test": "wraps a long status detail and body text inside a narrow allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -26849,7 +26870,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -27808,8 +27828,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/funnel/funnel-remediation.test.ts",
-              "test": "fills main and comparison tracks for finite division overflow in ${direction}",
+              "file": "src/components/data/funnel/funnel-remediation-b09.test.ts",
+              "test": "aligns the comparison line with the host direction, isolates its label and wraps long text",
               "kind": "320px allocation test signal"
             }
           ]
@@ -29057,7 +29077,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -29115,9 +29134,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/graph-query-builder/graph-query-builder-remediation.test.ts",
+              "test": "wraps long label, hint, error and saved-query text inside a narrow allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -29177,7 +29201,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 968,
+              "line": 981,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29202,7 +29226,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -29845,7 +29868,7 @@
           "evidence": [
             {
               "file": "src/components/data/heatmap/heatmap-source-view.ts",
-              "line": 138,
+              "line": 139,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30461,7 +30484,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30786,7 +30809,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32642,8 +32665,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -32737,7 +32760,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32782,6 +32805,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -32792,6 +32816,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -32807,6 +32832,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -34902,7 +34928,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35357,7 +35383,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35938,7 +35964,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1057,
+              "line": 1064,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39547,7 +39573,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 781,
+              "line": 792,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41301,8 +41327,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -41393,7 +41419,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41438,6 +41464,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -41448,6 +41475,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -41463,6 +41491,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -42765,8 +42794,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -42846,7 +42875,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -42891,6 +42920,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -42901,6 +42931,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -42916,6 +42947,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -43658,7 +43690,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 393,
+              "line": 399,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43698,6 +43730,7 @@
           "src/components/forms/otp-input/otp-input-completion-lifecycle.test.ts",
           "src/components/forms/otp-input/otp-input-host-delegation.test.ts",
           "src/components/forms/otp-input/otp-input-rejected-edit-boundaries.test.ts",
+          "src/components/forms/otp-input/otp-input-remediation.test.ts",
           "src/components/forms/otp-input/otp-input.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -45105,6 +45138,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/period-picker/period-picker-remediation.test.ts",
           "src/components/forms/period-picker/period-picker-value.property.test.ts",
           "src/components/forms/period-picker/period-picker-value.test.ts",
           "src/components/forms/period-picker/period-picker.test.ts"
@@ -45466,7 +45500,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "keyboard",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -45501,9 +45534,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/phone-input/phone-input-remediation.test.ts",
+              "test": "clears a finished composition at the next keystroke so an unchanged edit still reports lr-input",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -45620,7 +45658,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -45804,7 +45841,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46158,7 +46195,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47891,7 +47928,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 629,
+              "line": 656,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48637,7 +48674,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/push-to-talk/push-to-talk.class.ts",
-              "line": 404,
+              "line": 406,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49041,7 +49078,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49411,7 +49448,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -49492,10 +49528,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -49584,7 +49620,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -49621,7 +49657,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -49677,10 +49712,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -49780,7 +49815,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -49817,7 +49852,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -49873,10 +49907,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -49976,7 +50010,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -50977,8 +51011,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -51058,7 +51092,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51103,6 +51137,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -51113,6 +51148,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -51128,6 +51164,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -53478,7 +53515,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -53523,8 +53559,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/rubric-form/rubric-form.test.ts",
-              "test": "honors a nested comment control canceling the submit shortcut",
+              "file": "src/components/forms/rubric-form/rubric-form-remediation.test.ts",
+              "test": "leaves Ctrl+Enter alone while disabled or without fields",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -53541,10 +53577,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -53633,7 +53669,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -53645,6 +53681,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/rubric-form/rubric-form-lazy-focus.test.ts",
           "src/components/forms/rubric-form/rubric-form-nullish-schema.test.ts",
           "src/components/forms/rubric-form/rubric-form-registration.test.ts",
           "src/components/forms/rubric-form/rubric-form-remediation.test.ts",
@@ -54002,7 +54039,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 514,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55077,6 +55114,7 @@
           "src/components/forms/select/select-live-option-writes.test.ts",
           "src/components/forms/select/select-occurrence-cost.test.ts",
           "src/components/forms/select/select-refresh.test.ts",
+          "src/components/forms/select/select-remediation.test.ts",
           "src/components/forms/select/select-rendering-a11y.test.ts",
           "src/components/forms/select/select-scale.test.ts",
           "src/components/forms/select/select-slot-observation.test.ts",
@@ -55222,7 +55260,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/selection-toolbar/selection-toolbar.class.ts",
-              "line": 397,
+              "line": 399,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55674,7 +55712,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 597,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58146,8 +58184,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/stat/stat.test.ts",
-              "test": "contains long unbroken content inside a 320px allocation",
+              "file": "src/components/data/stat/stat-align-truncate-border.test.ts",
+              "test": "keeps the actions row, breakdown rows and spark full width under a centred alignment",
               "kind": "320px allocation test signal"
             }
           ]
@@ -59763,7 +59801,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
-              "line": 238,
+              "line": 249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61545,7 +61583,7 @@
           "evidence": [
             {
               "file": "src/components/data/table/listener-focus-destination.test.ts",
-              "test": "conversation rename keeps a destination chosen by lr-rename",
+              "test": "table cell edit keeps a destination chosen by lr-cell-edit",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -63124,7 +63162,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 924,
+              "line": 927,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63195,7 +63233,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -63243,9 +63280,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/tile-map/tile-map.test.ts",
+              "test": "contains the hidden table in the figure and wraps long names at 320px",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -63326,7 +63368,6 @@
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -63418,8 +63459,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/editable-direction.test.ts",
-              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "keeps the duration text left to right in a right-to-left layout",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -63499,7 +63540,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 968,
+              "line": 1031,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63544,6 +63585,7 @@
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
@@ -63554,6 +63596,7 @@
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-integrity.test.ts",
           "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
@@ -63569,6 +63612,7 @@
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-remediation.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -64329,7 +64373,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1187,
+              "line": 1177,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64548,7 +64592,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1187,
+              "line": 1177,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65000,7 +65044,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -65023,6 +65066,18 @@
               "test": "renders caller overrides and the empty slot for invalid data",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/data/todo-list/todo-list.test.ts",
+              "test": "names the disclosure group from the host label while the control keeps its visible counts",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/todo-list/todo-list.test.ts",
+              "test": "names the disclosure group from the host label while the control keeps its visible counts",
+              "target": "el",
+              "state": "populated"
             },
             {
               "file": "src/components/data/todo-list/todo-list.test.ts",
@@ -65056,10 +65111,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -65159,7 +65214,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -66976,8 +67031,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/tool-select-dialog/tool-select-dialog.test.ts",
-              "test": "contains unbroken public label, category, and tool content inside a 320px dialog",
+              "file": "src/components/agent-tools/tool-select-dialog/tool-select-dialog-remediation.test.ts",
+              "test": "wraps an unbroken empty-state query without horizontal overflow at 320px",
               "kind": "320px allocation test signal"
             }
           ]
@@ -68508,7 +68563,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 723,
+              "line": 729,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68764,7 +68819,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 723,
+              "line": 729,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69043,7 +69098,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -69108,9 +69162,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/typing-indicator/typing-indicator-remediation.test.ts",
+              "test": "wraps a long visible label inside a narrow allocation with a readable line height",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -69190,7 +69249,6 @@
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
         "No component-local rendered RTL assertion is recorded.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -70556,7 +70614,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 594,
+              "line": 606,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71196,7 +71254,7 @@
           "evidence": [
             {
               "file": "src/components/data/word-cloud/word-cloud.class.ts",
-              "line": 418,
+              "line": 421,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

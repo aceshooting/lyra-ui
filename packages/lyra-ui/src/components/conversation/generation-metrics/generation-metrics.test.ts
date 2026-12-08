@@ -816,12 +816,12 @@ it('re-reflects normalized status attribute even when the normalized property va
 
 it('chains hover background and border tokens into the pressed Stop button state', async () => {
   const el = await fixture<LyraGenerationMetrics>(html`
-    <lr-generation-metrics
+    <lr-generation-metrics data-lr-theme-scope
       status="running"
       style="--lr-icon-button-hover-bg: rgb(10, 120, 220); --lr-icon-button-hover-border: 2px dashed rgb(200, 30, 40); --lr-transition-fast: 0s; --lr-transition-interactive: none"
     ></lr-generation-metrics>
   `);
-  const baseline = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics
+  const baseline = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics data-lr-theme-scope
     status="running"
     style="--lr-transition-fast: 0s; --lr-transition-interactive: none"
   ></lr-generation-metrics>`);

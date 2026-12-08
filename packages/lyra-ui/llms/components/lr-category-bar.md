@@ -32,8 +32,10 @@ localized generic chart name). Its visually hidden `description` text names the 
 range (`categoryBarRange` joined with the locale's list format). The drawing, marker and boundary
 labels are `aria-hidden`. With `withLabels` each range's start value and the scale's end show under
 the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
-locale. `values` and `variants` are owned collections. When no range has a positive width, the
-`empty` part renders instead.
+locale. The scale's end value keeps its own space at the inline end, so a narrow trailing range's
+start value truncates before it instead of under it. `values`, `variants` and `markers` are owned
+collections. When no range has a positive width, the `empty` part renders inside the same named
+group instead.
 
 **Properties:**
 

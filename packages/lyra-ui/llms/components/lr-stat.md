@@ -29,12 +29,9 @@ Removing `caption` or `sub` omits the attribute fallback without hiding assigned
 Removal retains `null` property readback; explicit empty strings remain empty and later supplied
 values render normally.
 
-`loading: boolean = false` (reflected) replaces the value and unit with a size-stable, decorative skeleton
-(`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets `aria-busy="true"` on the host and
-holds still under reduced motion, so the tile does not jump when the real value arrives. `truncate: boolean = false` (reflected) keeps the value on one line and ellipsizes what does not
-fit; unset, a long value wraps. `--lr-stat-align` (default `normal`) aligns the vertical tile's
+`--lr-stat-align` (default `normal`) aligns the vertical tile's
 stacked content: `center` centres the label, value row, icon and trend chips and their text, and
-`start`/`end` work too. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or
+`start`/`end` work too; the actions row, breakdown rows and spark keep the full tile width. `--lr-stat-border-color` (default `var(--lr-color-border-subtle)`, or
 `var(--lr-color-border)` on a linked tile) is the resting edge colour; hover and press keep their
 `--lr-stat-link-*` tokens. `--lr-stat-label-line-height` (default `inherit`) sets the label's line
 height.
@@ -117,6 +114,13 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   parent (a grid track, flex item or sized cell) and, in the vertical orientation, the caption and
   anything after it are pushed to the block end, so a row of KPI tiles shares one height and one
   caption line. It also stretches a `frame="plain"` stat
+- `truncate: boolean = false` (reflected) — keeps the value on one line and ellipsizes what does not
+  fit; unset, a long value wraps
+- `loading: boolean = false` (reflected) — replaces the value and unit with a size-stable, decorative
+  skeleton (`[part="value-skeleton"]`, `--lr-stat-skeleton-width`, default `5ch`), sets
+  `aria-busy="true"` on the host and holds still under reduced motion, so the tile does not jump
+  when the real value arrives. While it is set, the unit and `exactValue` are neither exposed to
+  assistive technology nor focusable, and a linked stat's name omits the pending value
 
 **Events:** none.
 

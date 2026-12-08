@@ -9,14 +9,14 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 11 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -44,7 +44,8 @@ builder's public option type and first-value-wins behavior.
 aliases to `lr-condition-builder` / `LyraConditionBuilder` / `ConditionBuilder*`. Update the tag,
 granular import path, class/type imports, selectors, and framework bindings together.
 
-**Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, and `disabled`.
+**Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, `disabled`,
+`fixedCombinator` and `maxConditions` (both described above).
 Structured inputs are bounded (200 fields and conditions, 500 options per field, 256 characters
 per string), malformed records and blank field names/option values/condition ids are skipped,
 duplicates use the first valid record, and unknown closed-vocabulary values normalize to their
@@ -58,18 +59,22 @@ assignment boundary. Create and reassign a new `fields` array or `value` record 
 `field-unavailable`, `operator-not-allowed`, `operator-arity`, or `value-type`.
 `invalidConditionIds` projects their ids in model order, `checkValidity()` tests the current model,
 and `reportValidity()` additionally focuses the first affected field/operator/value control. The
-root group and every condition render explicit `aria-invalid="true"|"false"`. A non-finite
-controlled number is therefore preserved and reported as `value-type`; numeric text entered through
+root group renders explicit `aria-invalid="true"|"false"`; within a row, the control that owns the
+issue carries the invalid state and its error text (an `operator-arity` issue on a row with no
+value control shows on the operator control), since a `listitem` row cannot. A non-finite
+controlled number is therefore preserved and reported as `value-type`, with its number control left
+blank rather than showing `NaN` or `Infinity`; numeric text entered through
 the UI still becomes unset when parsing overflows. Check validity before sending restored data to a
 backend, particularly because JSON serializes non-finite numbers as `null`.
 
 `ConditionBuilderField.min`/`max` accept finite numbers for `type: 'number'` and bounded strings for
 `type: 'date'`; `step` accepts a positive finite number for numeric fields. These constraints are
-forwarded to the composed `lr-input`/`lr-date-input`. They are omitted for other field types, and
+forwarded to the composed `lr-number-input`/`lr-date-input`. They are omitted for other field types, and
 leaving all three unset preserves the previous unconstrained controls.
 
 **Methods:** `addCondition()` appends a condition using the first available field and emits a frozen
-`lr-add-condition`; it is a no-op while disabled or when there are no fields. `checkValidity()` and
+`lr-add-condition`; it is a no-op while disabled, when there are no fields, or once `maxConditions`
+(at most 200) rows exist. `checkValidity()` and
 `reportValidity()` validate without changing `value`.
 `removeCondition(id)` removes the matching condition and emits `lr-remove-condition`
 (`detail: { conditionId }`); it is a
@@ -81,7 +86,7 @@ The form-associated graph query builder also emits `lr-change` for a committed q
 **Events:** `lr-input`, `lr-add-condition`, `lr-remove-condition`; all details and nested model
 snapshots are readonly and frozen. **CSS parts:** `base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `add-button`,
-`remove-button`, `empty`.
+`remove-button`, `limit`, `empty`.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove

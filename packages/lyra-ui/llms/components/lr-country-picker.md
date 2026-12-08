@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -79,7 +79,8 @@ browser globals. Country flag emoji need no asset loader. Interactive selection 
 catalog require hydration; use the same explicit catalog and locale on server and client.
 
 `label=''`, `hint=''`, `errorText=''` (`error-text`) and the `label`, `hint`, `error` slots supply
-field chrome. `accessibleLabel=null` (attribute `aria-label`) overrides the actual control's name;
+field chrome; a slot replaces the matching property. The `start` and `end` slots carry trigger
+adornments. `accessibleLabel=null` (attribute `aria-label`) overrides the actual control's name;
 otherwise labels or the localized Country, Time zone or Unit name apply. External
 `aria-labelledby` and `aria-describedby` relationships are forwarded to the control.
 `placeholder` defaults to localized Select; an explicit empty string stays empty.
@@ -130,7 +131,7 @@ and `blur` relay once; canceling `lr-invalid` suppresses native validation UI.
 
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit` (original catalog
 input-loss notice), `select-trigger`,
-`select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`
+`select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`; country additionally exposes `flag`.
 Supply options through the catalog property. Shared form-control and surface tokens apply,
 including RTL and dark themes. `--lr-form-control-invalid-border-color` themes the resting invalid border.

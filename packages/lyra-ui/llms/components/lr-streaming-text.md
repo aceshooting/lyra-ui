@@ -194,15 +194,10 @@ happens to end with.
   flush.
 - `content-mode="plain"` forces plain text even if the text obviously contains Markdown syntax;
   `content-mode="markdown"` forces the Markdown path.
-- Purely presentational: no events, and it does not announce anything to assistive tech itself — a
-  host that needs streamed text announced needs `<lr-live-region>` for that (e.g. composed inside
-  `<lr-chat-message>`).
+- It does not announce anything to assistive tech itself — a host that needs streamed text
+  announced needs `<lr-live-region>` for that (e.g. composed inside `<lr-chat-message>`).
+- Removing the `content` attribute, or assigning `null`/`undefined`, renders empty text; the
+  property keeps the assigned value. Content assigned while the element is detached renders when
+  it reconnects.
 
 ---
-
-The Markdown part set also includes `task-list`, `task-item`, `task-item-checked`,
-`task-checkbox`, `table-wrapper`, `code-block-frame`, `code-block-copy-success`,
-`code-block-copy-error` and `streaming-tail`. `codeBlockHeader: boolean = false`
-(attribute `code-block-header`) enables the code-block header. Successful and
-failed writes pass through as `lr-copy` and `lr-copy-error`, carrying the immutable clipboard
-outcome, bubbling and composed.

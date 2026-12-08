@@ -21,8 +21,11 @@ A semantic `dl` for label/value facts in a detail panel. Use property-only
 `LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string }`. Number
 values use the effective locale, align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
+Items are read from own data fields when assigned (reassign a new array to change them; an item
+whose fields are getters is skipped), and at most the first 10,000 render.
 An item `icon` (an `<lr-icon>` name, from the optional `icon-library` attribute, property `iconLibrary`) or `swatch` (any CSS
-color; an invalid one is ignored) adds a decorative `aria-hidden` lead before the label, which
+color; an invalid one, or one that could load a resource such as `url()` or `image-set()`, is
+ignored) adds a decorative `aria-hidden` lead before the label, which
 follows the writing direction; `swatch` wins when both are set. In slotted markup, put your own
 `<lr-icon aria-hidden="true">` or colored element inside the `dt`.
 

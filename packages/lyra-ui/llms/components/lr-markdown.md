@@ -51,9 +51,11 @@ uses, on unless `without-syntax-highlighting` is set. This is a pure upgrade, no
 already transparently gated by whether `shiki` is installed at all, so an app that never installs the
 peer sees plain output. The very first render of any content
 is always plain text/code; highlighting arrives as an asynchronous
-upgrade one render later once shiki resolves and the block's language is tokenized. No highlighting
-is attempted while `streaming` is `true` — it applies once a stream settles, adding no per-chunk cost
-while content is still arriving.
+upgrade one render later once shiki resolves and the block's language is tokenized. In plain
+streaming mode (`streaming-render="plain"`), no highlighting is attempted while `streaming` is
+`true` — it applies once the stream settles, adding no per-chunk cost while content arrives; in
+`streaming-render="progressive"`, settled blocks can be highlighted while the mutable tail stays
+unhighlighted.
 
 Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
 `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -221,6 +223,7 @@ defers highlighting until completion; progressive streaming highlights settled b
 - `renderMarkdown(): void` — immediately reruns the current content through the parse, selected
   HTML-mode, and fallback pipeline. Use it to refresh existing content after changing `marked` configuration;
   it safely no-ops while the optional parser is unresolved.
+- `refreshTheme(): void` — re-reads the resolved light/dark theme for syntax highlighting.
 - `getHeadingTree(): MarkdownHeadingItem[]` — returns the document-ordered heading outline
   (`{ id, label, level }[]`)
   computed on every parse, regardless of `headingAnchors`.
@@ -298,8 +301,9 @@ and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-b
 `var(--lr-color-text-quiet)`) and `--lr-markdown-list-indent` (default `var(--lr-size-2-5rem)`).
 `--lr-markdown-paragraph-gap` and `--lr-markdown-list-gap` (both default `--lr-markdown-block-gap`)
 split the space after paragraphs and after lists from the shared rhythm, and
-`--lr-markdown-font-size`, `--lr-markdown-line-height` and `--lr-markdown-color` (all default
-`inherit`) set the rendered prose's body type and colour without a host rule.
+`--lr-markdown-font-size` and `--lr-markdown-color` (default `inherit`), together with
+`--lr-markdown-line-height` (default `var(--lr-line-height-loose)`), set the rendered prose's body
+type and colour without a host rule.
 The `code-block` and `inline-code` surfaces have `--lr-markdown-code-block-padding`,
 `--lr-markdown-code-block-radius`, `--lr-markdown-code-block-bg`, `--lr-markdown-code-padding`,
 `--lr-markdown-code-radius` and `--lr-markdown-code-bg` (all listed below);
@@ -461,10 +465,10 @@ can cover the other. Both surfaces use `white-space: pre` and scroll horizontall
   already are), so sanitization is called with `ADD_ATTR: ['target']` — without that, every rendered
   link's `target` would be silently stripped by sanitization even though the anchor itself survives.
 - a fresh internal `marked.Marked()` instance (with a fresh renderer) is built on every parse so
-  the renderer's `link()` override always closes over the _current_ `linkTarget`. The public
-  `marked` parser is still shared: its current configured defaults are copied into that fresh
-  instance on each pass, avoiding a stale closure while preserving `marked.use(...)` hooks and
-  extensions.
+  the renderer's `link()` override always closes over the _current_ `linkTarget`. Each element's
+  `el.marked` parser is isolated to that instance (seeded from `LyraMarkdown.getMarked()`'s shared
+  defaults), and its current configured defaults are copied into that fresh instance on each pass,
+  avoiding a stale closure while preserving `marked.use(...)` hooks and extensions.
 - `internal-link-prefix` matching compares against the raw `href` _attribute_, not the resolved
   `.href` IDL property (always an absolute URL in the browser) — a prefix like `/docs/` matches a
   relative markdown link but would never match against the resolved property.

@@ -19,10 +19,6 @@
 
 Call `focus(options?)` to focus the enabled roving chip or the first enabled chip.
 
-Set `disabled` to disable the entire row. Re-enabling it restores the availability of each suggestion.
-
-Customize the appearance with `--lr-suggestion-chips-gap`, `--lr-suggestion-chips-chip-bg`, `--lr-suggestion-chips-chip-color`, `--lr-suggestion-chips-chip-border-color`, `--lr-suggestion-chips-chip-radius` and `--lr-suggestion-chips-chip-padding-inline`.
-
 Starter prompts (empty thread) and follow-up suggestions (after a response) as a horizontally
 scrollable chip row; activation hands the prompt to the host, which decides whether to compose it
 into an input or send it directly. Never writes into a composer or sends anything itself.
@@ -48,7 +44,9 @@ it emits nothing, and arrow-key/Home/End roving navigation steps past it. Empty 
 all. `wrap: boolean = false`
 (reflected) — wraps into multiple rows instead of a single horizontally scrollable line. `label?:
 string` — accessible name for the group. Omitting it uses the localized `suggestionsLabel`; an
-explicit empty string intentionally leaves the group unnamed.
+explicit empty string intentionally leaves the group unnamed. `disabled: boolean = false`
+(reflected) — disables the entire row; re-enabling it restores the availability of each
+suggestion. A non-array `suggestions` assignment renders nothing.
 
 **Events:** `lr-suggestion-select` — `detail: { suggestionId, label }`.
 
@@ -74,7 +72,13 @@ suggestion sets `disabled`. `--lr-suggestion-chips-label-lines` (default `1`; `3
 set) — how many lines a `chip-label` shows before it is clamped with an ellipsis, so full-question
 starter prompts stay readable in a narrow chat column. `--lr-suggestion-chips-chip-max-inline-size`
 (default `var(--lr-size-16rem)`) — each chip's maximum inline size; in a `wrap` row it is further
-clamped to the row's inline size, so a chip never overflows its container. Plus shared tokens `--lr-space-xs/-m/-2xs`,
+clamped to the row's inline size, so a chip never overflows its container. `--lr-suggestion-chips-gap`
+(default `var(--lr-space-xs)`) — gap between chips. `--lr-suggestion-chips-chip-bg` (default
+`var(--lr-color-surface)`), `--lr-suggestion-chips-chip-color` (default `var(--lr-color-text)`) and
+`--lr-suggestion-chips-chip-border-color` (default `var(--lr-color-border)`) — a `chip`'s resting
+background, text and border colors. `--lr-suggestion-chips-chip-radius` (default
+`var(--lr-radius-pill)`) — corner radius. `--lr-suggestion-chips-chip-padding-inline` (default
+`var(--lr-space-m)`) — inline padding. Plus shared tokens `--lr-space-xs/-m/-2xs`,
 `--lr-color-border/-surface/-text/-text-quiet`, `--lr-radius-pill`, `--lr-font-size-xs`,
 `--lr-focus-ring-width/-color/-offset`.
 

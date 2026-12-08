@@ -56,8 +56,9 @@ readonly slot?: string; readonly actionId?: string; readonly payload?: unknown }
 - `createWidgetDocument(root: LyraWidgetNode): LyraWidgetDocument` — creates an immediate frozen
   version-two snapshot for former unversioned tree assignments. Traversal uses the renderer's depth,
   node, per-node prop, and per-string length ceilings; malformed, cyclic, duplicate-id, or hostile
-  structure throws `TypeError`. Node records, child arrays, and prop records are copied and frozen,
-  while opaque prop values and action payloads intentionally retain caller identity.
+  structure throws `TypeError`. Node records, child arrays, prop records, and `{ $bind, fallback }`
+  binding records (a string `fallback` bounded like any string prop) are copied and frozen, while
+  opaque prop values and action payloads intentionally retain caller identity.
 
 The `widget-renderer.class.js` class entry and stable `components/lr-widget-renderer.js` registration
 entry expose `LyraWidgetRenderer`; its event-map type and stable authoring contracts remain available from
@@ -119,7 +120,8 @@ frozen built-in snapshot; there are no module-global register/clear/get mutation
 `value`, `unit`, `variant`, `caption`, `sub`), `result-card` → `lr-result-card` (`title`),
 `result-field` → `lr-result-field` (`label`, `value`), `markdown` → `lr-markdown` (`content`),
 `image` → `lr-media-card` (`src`, `alt`, `filename`; forced `{ kind: 'image' }`). The registration
-entry defines those eight mapped custom elements and `lr-widget-renderer`; it installs no mutable
+entry defines seven of those mapped custom elements and `lr-widget-renderer`, and loads
+`lr-markdown` the first time a rendered document contains a `markdown` node; it installs no mutable
 module-global registry state.
 
 **Events:** `lr-widget-action` — `detail: { actionId, payload, nodeId, nodeKey, nodePath }`, the single bubbling action
@@ -128,7 +130,9 @@ structurally unusable (including a non-object node, invalid `props`/`children` s
 depth/size caps made empty). The rejected update clears prior rendered content and emits this event
 once rather than throwing. `lr-widget-state-change` —
 `detail: { path, value, nodeId, nodeKey, nodePath, prop }`, emitted when a bound mapped control
-requests a controlled update. The renderer never mutates caller data; assign a new `bindingState`
+requests a controlled update; `value` is the control event detail's own field named after the bound
+prop (so a `checked` binding reads `checked` from `{ checked, value }`), else its `value` field,
+else the control's current property. The renderer never mutates caller data; assign a new `bindingState`
 value to complete the update.
 
 **CSS parts:** `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
@@ -209,7 +213,8 @@ renderer.addEventListener("lr-widget-state-change", (event) => {
 });
 ```
 
-**Optional peer deps:** none new — the normal registration entry directly imports the eight mapped
-components (`markdown` keeps its own `marked`/`dompurify` optional-peer fallback). The manual class
+**Optional peer deps:** none new — the normal registration entry directly imports seven of the
+mapped components and loads `lr-markdown` on first use (`markdown` keeps its own
+`marked`/`dompurify` optional-peer fallback). The manual class
 route supplies the same default type mappings while leaving component registration under the
 consumer's control.

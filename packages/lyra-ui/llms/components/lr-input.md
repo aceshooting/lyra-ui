@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -71,9 +71,11 @@ disabled state.
 
 Public `--lr-input-*` theme inputs stay undeclared on the host, so an ancestor theme wrapper can
 override size, appearance, and pill fallbacks; a value set directly on the element still wins.
-When a clear or password action is present, `2xs` through `m` grow only enough to contain its
-shared hit target (42px including the row border at the default theme); `l` and `xl` retain their
-48px and 56px shared control heights.
+A clear action keeps every tier at its exact shared control height (20, 24, 32, 36, 40 and 56px
+for `2xs` through `xl` at the default theme): its hit target overhangs the row instead of growing
+it. A password action's hit target is capped at the tier height, never below 24px, so it grows the
+`2xs` through `m` rows only by the row border around it (26px at `2xs` and `xs`, 34px at `s`, 38px
+at `m`); `l` and `xl` keep their 40px and 56px heights.
 
 **Properties:**
 
@@ -111,7 +113,8 @@ shared hit target (42px including the row border at the default theme); `l` and 
   either one shows the same action. Inherited by `lr-number-input` and `lr-native-time-input`,
   where it is inert because their native types render no clear action. The separate segmented
   `lr-time-input` implements its own `with-clear` action
-- `readonly: boolean = false` (reflected) — forwarded to the native input and disables clearing
+- `readonly: boolean = false` (reflected) — forwarded to the native input and disables clearing;
+  the clear action then shows a `not-allowed` cursor and `--lr-opacity-disabled`
 - `label: string = ''`
 - `hint: string = ''`
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins when both
@@ -144,8 +147,8 @@ shared hit target (42px including the row border at the default theme); `l` and 
   other types
 - `minlength?: number` / `maxlength?: number` (attributes `minlength`/`maxlength`) — text-length
   bounds forwarded to the native input and reported as `validity.tooShort`/`validity.tooLong`.
-  Apply to the text-bearing types (`text`, `search`, `email`, `password`); the platform ignores
-  both on `type="number"`/`type="time"`, and so does this component
+  Apply to the text-bearing types (`text`, `search`, `email`, `password`, `tel`, `url`); the
+  platform ignores both on `type="number"`/`type="time"`, and so does this component
 - `pattern?: string` (attribute `pattern`) — a regular expression the value must match in full,
   forwarded to the native input and reported as `validity.patternMismatch`. Anchored to the whole
   value by the platform, so no `^`/`$` is needed; an empty value never violates it
@@ -193,7 +196,7 @@ shared hit target (42px including the row border at the default theme); `l` and 
 access), `focus(options?: FocusOptions)`, `blur()`, `select()`. Also forwards the full native
 selection/editing surface, mirroring `lr-textarea`'s identical passthrough: `selectionStart: number
 | null` and `selectionEnd: number | null` (readable/writable; `null` both before the internal input
-has rendered and whenever `type` doesn't support selection — only `text`/`search`/`password` do,
+has rendered and whenever `type` doesn't support selection — only `text`/`search`/`tel`/`url`/`password` do,
 matching the native `<input>`'s own contract), `selectionDirection: 'forward' | 'backward' | 'none'
 | null` (same `null` rule, and assigning `null` sets `'none'`),
 `setSelectionRange(start, end, direction?)`
@@ -522,3 +525,6 @@ Further custom properties:
 - `--lr-form-control-label-gap` also spaces a label above the field.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's
+  border, fill and focus halo (for example `border-color 150ms, box-shadow 150ms`); reduced motion
+  always disables it. `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input` share it.

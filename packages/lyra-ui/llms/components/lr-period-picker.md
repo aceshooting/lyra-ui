@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -119,6 +119,9 @@ granularities in menu order.
 - `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`: the shared floating-surface
   fill (default `var(--lr-color-surface-container-high)`), edge (default `var(--lr-color-border)`,
   the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
+- `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`): elevation of the anchored dialog
+- `--lr-positioning-strategy`: cascading `absolute`/`fixed` override for the dialog's `fixed`
+  default, read from computed style each time it opens; an unrecognized value falls back to `fixed`
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; below a 20rem container the trigger shrinks to fit
 - `--lr-period-picker-trigger-font-size` (default `inherit`) and

@@ -26,8 +26,9 @@ CSS parts), mirroring `<lr-select>`'s pattern for those two pieces — left unse
 Deliberately no separate top-of-field `label` prop/slot/part: the default slot already is this
 control's visible, clickable label (same as `<lr-checkbox>`).
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 Host `aria-describedby` references resolve onto the internal `role="switch"` before its local
 error/hint guidance. The relationship tracks missing IDs, target replacement/removal/reinsertion,

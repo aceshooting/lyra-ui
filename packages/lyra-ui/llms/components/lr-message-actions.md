@@ -55,7 +55,8 @@ the bar until the closest `lr-chat-message` ancestor is hovered, or the toolbar 
 also stays revealed while an `lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`) opened
 from a slotted control is open, since that menu sits in the browser top layer, where focus inside it does not
 count as focus within the toolbar in Chromium and WebKit.
-`label?: string` — accessible name override for the toolbar. Omitting it localizes the default
+`disabled: boolean = false` (reflected) — disables all built-in controls and marks slotted actions
+inert. `label?: string` — accessible name override for the toolbar. Omitting it localizes the default
 `messageActionsLabel` message; an explicit empty string suppresses that default and renders no
 label. `accessibleLabel: string | null =
 null` (attribute `aria-label`) — overrides the toolbar's computed accessible name, winning over
@@ -96,7 +97,7 @@ embedded `lr-message-feedback`).
 
 The toolbar has no `size`/`compact` property: every built-in's hit area is `<lr-icon-button>`'s
 shared `--lr-icon-button-size` floor (2.25rem/36px), same as everywhere else in the library. For a
-dense action row, lower `--lr-theme-icon-button-size` (not `--lr-icon-button-size`, which every
+dense action row, lower `--lr-icon-button-size-scope` or `--lr-theme-icon-button-size` (not `--lr-icon-button-size`, which every
 `LyraElement` re-declares on its own `:host` and so never reaches a composed child) on this element
 or an ancestor, or reach a built-in's composed native control directly through
 `::part(regenerate-button-control)` / `::part(edit-button-control)`. A coarse-pointer/no-hover

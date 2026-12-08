@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -58,7 +58,8 @@ is reconciled again after source replacement, rebind or refresh. Invalid empty/b
 controlled paths are not forwarded. This adapter has no source search/copy controls.
 
 Source rows display the file name, diff summary and Git status when supplied. The accessible name
-includes those same details.
+includes those same details; a blank `name` displays the path, and each status letter is an image
+named by its localized status.
 
 With `treeSource` undefined, the following snapshot and lazy-directory route applies.
 
@@ -86,7 +87,8 @@ updates only the affected ancestor paths. An explicit `requestUpdate()` refreshe
 
 **Read-only getters:** `dataTruncated: boolean` — `true` when normalization omitted a malformed,
 duplicate, cyclic, over-depth or over-budget entry, or when the directories currently expanded hold
-more rows than the composed tree's configured row budget.
+more rows than the composed tree's configured row budget. Entries `setChildren()` omits count too,
+and earlier omissions stay reported until `nodes` is reassigned.
 When source normalization reaches its 10,000-node cap, the host shows a localized `limit` part;
 the composed tree shows its own notice when its configured valid-node cap is reached.
 
@@ -101,7 +103,8 @@ children; an empty result ends the busy state without expanding. No placeholder 
 `revealSourceKey(key: string): Promise<boolean>`, which requests a provider reveal and focuses its
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
 valid `focusIndex` for successful reveal. `expandAll()` and `collapseAll()` forward to the underlying
-`<lr-tree>` only in legacy mode and are no-ops in source mode. `setChildren()` updates the legacy
+`<lr-tree>` only in legacy mode and are no-ops in source mode; `collapseAll()` also collapses
+directories beyond the row budget and supersedes a pending `expandAll()`. `setChildren()` updates the legacy
 `nodes` input; it does not mutate the provider. Source branch toggles use `project(toggle)` rather
 than `lr-load-children`.
 

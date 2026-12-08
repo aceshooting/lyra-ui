@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -126,8 +126,9 @@ be vetoed during an ordinary close. `lr-after-show` and `lr-after-hide` report c
 that the clear action emptied the selection. `lr-load-error` reports a failure to load the optional
 searchable picker. The compact control remains available.
 
-**Slots:** `label`, `hint`, `error` — custom field copy. There is no option/default content slot;
-bind `currencies` to supply rows.
+**Slots:** `label`, `hint`, `error` — custom field copy, each replacing the matching property;
+`start` and `end` — trigger adornments. There is no option/default content slot; bind `currencies`
+to supply rows.
 
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit` (original catalog
 input-loss notice);
