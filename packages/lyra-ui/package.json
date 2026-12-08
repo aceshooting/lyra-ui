@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-ui",
-  "version": "35.4.0",
+  "version": "36.0.0",
   "description": "Free, independent Lit web components: an open-source alternative to Shoelace and Web Awesome with accessible forms, dashboards, charts, and agent UI.",
   "keywords": [
     "web-components",
@@ -2440,8 +2440,8 @@
     "tslib": "^2.9.1"
   },
   "peerDependencies": {
-    "@aceshooting/lyra-3d": "workspace:^1.2.0",
-    "@aceshooting/lyra-flags": "workspace:^2.4.0",
+    "@aceshooting/lyra-3d": "workspace:^2.0.0",
+    "@aceshooting/lyra-flags": "workspace:^3.0.0",
     "@aceshooting/lyra-map": "workspace:^1.5.2 || ^2.0.0",
     "@aceshooting/lyra-translations": "workspace:^",
     "@aiden0z/pptx-renderer": "^1.4.0",

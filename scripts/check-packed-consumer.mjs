@@ -198,9 +198,11 @@ const coreRawBudget = {
   // 64-byte boundary is 6,623,872.
   // RTL BiDi, chart, layout, dialog, accordion and Shiki lazy-loader fixes bring the complete
   // graph to 6,629,891 raw bytes; the next 64-byte boundary is 6,629,952.
-  reviewedCoreMeasurementBytes: 6_629_891,
+  // The 36.0.0 version stamp and the source-viewer column-label reuse bring the same 18-file
+  // graph to 6,630,000 raw bytes; the next 64-byte boundary is 6,630,016.
+  reviewedCoreMeasurementBytes: 6_630_000,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 61,
+  selectedRegressionHeadroomBytes: 16,
 };
 
 /**

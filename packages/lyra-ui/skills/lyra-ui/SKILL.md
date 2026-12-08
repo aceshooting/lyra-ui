@@ -94,9 +94,9 @@ The built-in profile is Shadcn look, Glass surface, Emerald accent, System mode,
 density. Preserve saved style/locale choices and project branding; restyle an existing app only
 inside an authorized migration or redesign. App defaults go in the shared profile's `defaults`
 (`accent: null` clears; `resetLyraStyle()` restores them). Read the
-[Lyra signature starter](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@35.4.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter) before
+[Lyra signature starter](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@36.0.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter) before
 changing startup or persistence. No font files ship
-([fonts](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@35.4.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#fonts-are-not-bundled)).
+([fonts](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@36.0.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#fonts-are-not-bundled)).
 
 ## Companion packages
 

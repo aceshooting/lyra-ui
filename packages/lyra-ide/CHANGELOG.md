@@ -1,5 +1,25 @@
 # @aceshooting/lyra-ide
 
+## 36.0.0
+
+### Patch Changes
+
+- Updated dependencies [29b4d16]
+- Updated dependencies [9768ad4]
+- Updated dependencies [40a1e33]
+- Updated dependencies [28c4cce]
+- Updated dependencies [dc71eab]
+- Updated dependencies [12a84ef]
+- Updated dependencies [d760f85]
+- Updated dependencies [d760f85]
+- Updated dependencies [54a5606]
+- Updated dependencies [9ef6b88]
+- Updated dependencies [bd9cec1]
+- Updated dependencies [58641bb]
+- Updated dependencies [3fd5b6f]
+- Updated dependencies [9a4acc3]
+  - @aceshooting/lyra-ui@36.0.0
+
 ## 35.4.0
 
 No changes in this release.

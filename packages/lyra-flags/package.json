@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-flags",
-  "version": "2.4.0",
+  "version": "3.0.0",
   "description": "Waving country/territory flag SVGs \u2014 optional companion asset package for <lr-flag> in lyra-ui.",
   "keywords": [
     "flag-icons",
