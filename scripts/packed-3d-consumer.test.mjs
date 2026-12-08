@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { packed3dGraphFindings, validatePacked3dPreparation, installPacked3dFixture, PACKED_3D_ENTRIES } from './packed-3d-consumer.mjs';
+import { packed3dGraphFindings, validatePacked3dPreparation, installPacked3dFixture, PACKED_3D_ENTRIES, PEERED_3D_MAJOR } from './packed-3d-consumer.mjs';
 
 const companionRoot = '/consumer/node_modules/@aceshooting/lyra-3d';
 const three = '/consumer/node_modules/three/build/three.core.js';
@@ -62,8 +62,8 @@ test('packed 3D root-only import permits parsed-unused engines and rejects emitt
 test('packed 3D preparation validates engine exports and keeps the unpublished accommodation narrow', () => {
   const manifest = { name: '@aceshooting/lyra-3d', version: '0.0.0', dependencies: { three: '^0.186.1' }, exports: Object.fromEntries(Object.keys(PACKED_3D_ENTRIES).map(engine => [`./${engine}`, { default: `./dist/${engine}/index.js` }])) };
   assert.doesNotThrow(() => validatePacked3dPreparation(manifest));
-  assert.doesNotThrow(() => validatePacked3dPreparation({ ...manifest, version: '1.0.0' }));
-  for (const version of ['0.0.1', '2.0.0', '1.0.0-beta.1']) assert.throws(() => validatePacked3dPreparation({ ...manifest, version }));
+  assert.doesNotThrow(() => validatePacked3dPreparation({ ...manifest, version: `${PEERED_3D_MAJOR}.0.0` }));
+  for (const version of ['0.0.1', `${PEERED_3D_MAJOR + 1}.0.0`, `${PEERED_3D_MAJOR - 1}.9.9`, `${PEERED_3D_MAJOR}.0.0-beta.1`]) assert.throws(() => validatePacked3dPreparation({ ...manifest, version }));
   assert.throws(() => validatePacked3dPreparation({ ...manifest, dependencies: { three: 'workspace:*' } }));
   assert.throws(() => validatePacked3dPreparation({ ...manifest, exports: {} }));
 });

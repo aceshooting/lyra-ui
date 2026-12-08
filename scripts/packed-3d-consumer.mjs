@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { packedManifest } from './packed-tarball-input.mjs';
@@ -9,10 +10,21 @@ export const PACKED_3D_ENTRIES = Object.freeze({
   panorama: 'components/lr-image-viewer.js',
 });
 
-/** Local 0.0.0 preparation is deliberately not evidence for the published ^1 peer range. */
+/** The lyra-3d major the UI package's optional peer range admits (`workspace:^<major>.x.y`). */
+export const PEERED_3D_MAJOR = (() => {
+  const ui = JSON.parse(readFileSync(new URL('../packages/lyra-ui/package.json', import.meta.url), 'utf8'));
+  const range = ui.peerDependencies?.['@aceshooting/lyra-3d'];
+  const match = typeof range === 'string' ? /^(?:workspace:)?\^(\d+)\.\d+\.\d+$/u.exec(range) : null;
+  if (!match) throw new Error('The UI package must declare a single-major ^x.y.z peer range for @aceshooting/lyra-3d.');
+  return Number(match[1]);
+})();
+
+/** Local 0.0.0 preparation is deliberately not evidence for the published peer range. */
 export function validatePacked3dPreparation(manifest) {
   assert.equal(manifest.name, '@aceshooting/lyra-3d');
-  assert.match(manifest.version, /^(?:0\.0\.0|1\.\d+\.\d+)$/u);
+  const release = /^(\d+)\.\d+\.\d+$/u.exec(manifest.version);
+  assert.ok(manifest.version === '0.0.0' || Number(release?.[1]) === PEERED_3D_MAJOR,
+    `@aceshooting/lyra-3d ${manifest.version} is outside the UI peer range's major ${PEERED_3D_MAJOR}`);
   for (const engine of Object.keys(PACKED_3D_ENTRIES)) {
     assert.equal(manifest.exports?.[`./${engine}`]?.default, `./dist/${engine}/index.js`);
   }
