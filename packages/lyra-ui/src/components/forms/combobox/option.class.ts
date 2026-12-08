@@ -14,6 +14,7 @@ import {
   isAccessibilityVisibilityHidden,
 } from '../../../internal/a11y.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+import { isClosedDetailsBranchBounded } from '../../../internal/dom-guards.js';
 import {
   markOptionSelectedDirty,
   notifyOptionSelectedWrite,
@@ -25,6 +26,13 @@ import { styles } from './option.styles.js';
 export interface LyraOptionEventMap {
   'lr-option-change': CustomEvent<null>;
 }
+
+/** Non-reflected properties only the owning picker reads; this option's own render ignores them. */
+const PICKER_METADATA_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
+  'label', 'group', 'title', 'searchText', 'sub', 'dotColor', 'data',
+]);
+/** Source-label visibility walks are not budgeted. */
+const unboundedNodeWork = (): boolean => true;
 
 /**
  * `<lr-option>` — a selectable option for `<lr-combobox>` and `<lr-select>`.
@@ -280,14 +288,6 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     return 'host' in root && root.host.nodeType === 1 ? root.host : null;
   }
 
-  private isClosedSourceDetailsBranch(details: Element, branch: Element | null): boolean {
-    if (details.localName !== 'details' || details.hasAttribute('open') || branch === null) {
-      return false;
-    }
-    const summary = Array.from(details.children).find((child) => child.localName === 'summary');
-    return branch !== summary;
-  }
-
   /** Whether a forwarded root is exposed in its authored/source tree. Computed visibility on the
    * root already includes inherited `visibility` (and any descendant restoration); hard-hidden
    * ancestors and closed-details branches are then walked without following picker-owned slots. */
@@ -306,7 +306,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     while (ancestor) {
       if (
         isAccessibilitySubtreeExcluded(ancestor) ||
-        this.isClosedSourceDetailsBranch(ancestor, branch)
+        isClosedDetailsBranchBounded(ancestor, branch, unboundedNodeWork)
       ) {
         return false;
       }
@@ -402,9 +402,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   /** @internal */
   protected override shouldUpdate(changed: PropertyValues): boolean {
-    // An explicit label is picker metadata. Once mounted, this option's own markup, ARIA state,
-    // and observed fallback content do not change, but its owner still needs a notification.
-    if (this.hasUpdated && changed.size === 1 && changed.has('label') &&
+    // Picker metadata (an explicit label, grouping, filter text, secondary line, dot colour,
+    // payload). Once mounted, this option's own markup, ARIA state, and observed fallback content
+    // do not change for it, but its owner still needs a notification.
+    if (this.hasUpdated && changed.size > 0 &&
+        [...changed.keys()].every((key) => PICKER_METADATA_PROPERTIES.has(key)) &&
         !this.labelTextObserver.hasDrainedRecords()) {
       // Lit clears the pending change set after shouldUpdate(). Defer the event until then so
       // a direct listener can safely request another update on this option.

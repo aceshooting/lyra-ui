@@ -4,13 +4,23 @@ import { normalizeLocaleDigits, stripBidiFormattingMarks } from '../../../intern
 export type LyraDurationInputUnit = 'minutes' | 'seconds';
 export type LyraDurationInputFormat = 'h:mm' | 'hh:mm:ss';
 
+// Bounded like `intl-cache.ts`: a locale string is caller data, so the set of keys is open.
+const SEPARATOR_CACHE_LIMIT = 64;
+const separators = new Map<string, string>();
+
+/** The locale's own hour-minute separator, memoized per locale. */
 function separator(locale: string): string {
+  const cached = separators.get(locale);
+  if (cached !== undefined) return cached;
   const parts = getDateTimeFormat(locale, {
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
   }).formatToParts(0);
   const hour = parts.findIndex(part => part.type === 'hour');
   const minute = parts.findIndex(part => part.type === 'minute');
-  return stripBidiFormattingMarks(parts.slice(hour + 1, minute).map(part => part.value).join('')) || ':';
+  const text = stripBidiFormattingMarks(parts.slice(hour + 1, minute).map(part => part.value).join('')) || ':';
+  if (separators.size >= SEPARATOR_CACHE_LIMIT) separators.delete(separators.keys().next().value!);
+  separators.set(locale, text);
+  return text;
 }
 
 /** Whole hours, hours and minutes, or an exact seconds field. Hours never wrap at midnight. */
@@ -25,11 +35,15 @@ export function parseDurationDraft(text: string, unit: LyraDurationInputUnit, fo
 
 export function formatDurationDraft(value: number | null, unit: LyraDurationInputUnit, format: LyraDurationInputFormat, locale: string): string {
   if (value === null) return '';
-  const seconds = Math.round(value * (unit === 'seconds' ? 1 : 60));
+  // `+ 0` turns a negative zero into zero, which would otherwise format as `-0`.
+  const seconds = Math.round(value * (unit === 'seconds' ? 1 : 60)) + 0;
   if (!Number.isSafeInteger(seconds) || seconds < 0) return '';
   const padded = getNumberFormat(locale, { useGrouping: false, minimumIntegerDigits: 2 });
   const hourFormat = format === 'hh:mm:ss' ? padded : getNumberFormat(locale, { useGrouping: false });
   const fields = [hourFormat.format(Math.floor(seconds / 3600)), padded.format(Math.floor(seconds / 60) % 60)];
   if (format === 'hh:mm:ss' || seconds % 60) fields.push(padded.format(seconds % 60));
-  return fields.join(separator(locale));
+  // A separator that is a word (`fr-CA` writes `1 h 30`) names the hour field, so a third field
+  // takes the colon every locale's parser also accepts instead of repeating it.
+  const between = separator(locale);
+  return fields.join(fields.length > 2 && /\p{L}/u.test(between) ? ':' : between);
 }

@@ -4,7 +4,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { html, svg, nothing, type TemplateResult, type SVGTemplateResult, type PropertyValues } from 'lit';
+import { html, svg, nothing, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
@@ -12,7 +12,7 @@ import { CheckedControlLabelController } from '../../../internal/checked-control
 import { tag } from '../../../internal/prefix.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './checkbox.styles.js';
@@ -243,7 +243,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   private readonly labelController = new CheckedControlLabelController(this, {
     changed: present => { this.hasLabelSlot = present; },
   });
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
+  private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
   // Tracked separately from `_fieldsetDisabled` -- driven by an owning
   // `<lr-checkbox-group>` propagating its own effective (explicit-or-
   // inherited) disabled state, rather than by this checkbox's own direct
@@ -345,39 +345,10 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     return this.renderRoot?.querySelector('.checkbox-owner') ?? null;
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) this.syncExternalDescription();
-  }
-
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.labelController.adopted();
-    this.releaseExternalDescription();
-    if (this.hasUpdated) this.syncExternalDescription();
-  }
-
-  override disconnectedCallback(): void {
-    this.releaseExternalDescription();
-    super.disconnectedCallback();
-  }
-
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    this.syncExternalDescription();
-  }
-
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const target = this[VALIDITY_ANCHOR]();
-    if (!target) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(target);
-    else this.externalDescriptionLease = acquireResolvedAriaRelationship(this, target, 'aria-describedby');
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
+    this.description.adopted();
   }
 
   /** @internal Lets `<lr-checkbox-group>` restore all child defaults before one aggregate sync. */
@@ -492,10 +463,19 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     ].filter(Boolean).join(' ');
     const describedBy = supporting.describedBy;
     const hostName = hostAriaLabel(this);
-    const invalid = supporting.hasError || (this.hasInteracted && !this.internals.validity.valid);
+    // Barred exactly like publishCustomStates(): a disabled checkbox keeps a retained custom error
+    // in its validity, but neither styling hook nor aria-invalid reports it.
+    const invalid = supporting.hasError ||
+      (!this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid);
+    const hasLabel = this.renderSlotPresence(this.hasLabelSlot);
     return html`
       <div part="form-control">
-        <span class="checkbox-layout" part="row" @click=${this.onClick}>
+        <span
+          class="checkbox-layout"
+          part="row"
+          ?data-disabled=${this.effectiveDisabled}
+          @click=${this.onClick}
+        >
           <span
             class="checkbox-owner"
             part="base checkbox"
@@ -516,7 +496,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
               ${mixed ? indeterminateGlyph() : this.checked ? checkmarkGlyph() : nothing}
             </span>
           </span>
-          <span id="checkbox-label" part="label" ?hidden=${!this.renderSlotPresence(this.hasLabelSlot)}>
+          <span id="checkbox-label" part="label" ?hidden=${!hasLabel}>
             <slot @slotchange=${this.labelController.onSlotChange}></slot>
           </span>
         </span>

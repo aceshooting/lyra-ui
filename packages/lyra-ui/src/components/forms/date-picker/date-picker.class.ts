@@ -8,6 +8,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { observeReactivePropertyWrites } from '../../../internal/reactive-property-writes.js';
+import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import {
   html,
   nothing,
@@ -85,8 +86,10 @@ interface ViewPeriod {
   end: Date;
 }
 
-/** Per-render week-granularity facts shared by every day cell. */
+/** Per-render facts shared by every day cell. */
 interface WeekRenderContext {
+  /** The locale's digits for day and week numbers, resolved once per render. */
+  readonly numberFormat: Intl.NumberFormat;
   readonly week: boolean;
   /** The selected start day, which holds the roving stop without a focused date. */
   readonly anchor: Date | null;
@@ -96,6 +99,19 @@ interface WeekRenderContext {
 
 // A decade is the widest selectable period; ten 366-day years safely bounds the scan.
 const MAX_VIEW_PERIOD_DAYS = 366 * 10;
+
+// Hover previews, roving focus and the shown month never change which days are selectable, so an
+// update that touches only these keeps the per-period availability answers.
+const AVAILABILITY_NEUTRAL_KEYS: ReadonlySet<PropertyKey> = new Set(['rangePreview', 'focusedDate', 'viewDate']);
+
+/** ISO 8601 week number of the week containing `date`. */
+function isoWeekNumber(date: Date): number {
+  const utc = utcDate(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - day);
+  const yearStart = utcDate(utc.getUTCFullYear(), 0, 1);
+  return Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
 
 export type LyraDatePickerPageBy = 'months' | 'single';
 export type LyraDatePickerView = 'days' | 'months' | 'years' | 'decades';
@@ -795,6 +811,24 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     );
   }
 
+  /** The caption selects and time fields are internal; their own events never pose as the picker's. */
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, BUILDER_CHILD_EVENTS);
+    return root;
+  }
+
+  override disconnectedCallback(): void {
+    // A hover preview, a queued focus repair and a pending page announcement belong to this
+    // connection; a reattached picker starts from its committed state.
+    if (this.rangePreview) this.rangePreview = null;
+    this.focusPending = false;
+    this.viewFocusPending = false;
+    this.announcePage = false;
+    this.constraintFocusOwner = undefined;
+    super.disconnectedCallback();
+  }
+
   private get effectiveGranularity(): LyraDatePickerGranularity {
     return normalizeGranularity(this.granularity);
   }
@@ -927,7 +961,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // willUpdate() layered under this class must still run.
-    this.viewPeriodAvailabilityCache.clear();
+    if (changed.size === 0 || [...changed.keys()].some((key) => !AVAILABILITY_NEUTRAL_KEYS.has(key)))
+      this.viewPeriodAvailabilityCache.clear();
     if ((changed.has('timeZone') || changed.has('today')) && !this.value && !this.focusedDate) {
       const today = this.resolvedToday();
       this.viewDate = localDate(today.getFullYear(), today.getMonth(), 1);
@@ -1903,9 +1938,7 @@ const active = shadowFocusTarget(this);
     if (inRange) parts.push('day-range-inner');
     if (inRangePreview) parts.push('day-range-preview');
 
-    let content: unknown = getNumberFormat(this.effectiveLocale).format(
-      date.getDate()
-    );
+    let content: unknown = weekContext.numberFormat.format(date.getDate());
     let customContent = false;
     try {
       const rendered = this.dayContent?.(new Date(date.getTime()));
@@ -1969,16 +2002,6 @@ const active = shadowFocusTarget(this);
     const isLast = offset === this.visibleMonths - 1;
     const titleId = this.titleIds[offset];
 
-    const weekNumber = (date: Date): number => {
-      const utc = utcDate(date.getFullYear(), date.getMonth(), date.getDate());
-      const day = utc.getUTCDay() || 7;
-      utc.setUTCDate(utc.getUTCDate() + 4 - day);
-      const yearStart = utcDate(utc.getUTCFullYear(), 0, 1);
-      return Math.ceil(
-        ((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7
-      );
-    };
-
     return html`<div part="month">
       <div part="header">
         <slot name="header">
@@ -2031,9 +2054,7 @@ const active = shadowFocusTarget(this);
                       @pointerleave=${() => {
                         if (this.rangePreview) this.rangePreview = null;
                       }}
-                      >${getNumberFormat(this.effectiveLocale).format(
-                        weekNumber(week[0]!)
-                      )}</span
+                      >${weekContext.numberFormat.format(isoWeekNumber(week[0]!))}</span
                     >`
                 )}
               </div>`
@@ -2166,6 +2187,18 @@ const active = shadowFocusTarget(this);
     // Past/future limits bound the scan too, so a long run of unavailable periods stays cheap.
     if (this.disablePast && today > first) first = today;
     if (this.disableFuture && today < last) last = today;
+    // A pending range start admits only days within maxRange of it, so the scan stays in that window.
+    const maximum = finiteCount(this.maxRange, 0);
+    const pending = maximum > 0 && this.effectiveMode === 'range' && this.effectiveGranularity === 'day'
+      ? this.selection
+      : null;
+    if (pending?.from && !pending.to) {
+      const { from } = pending;
+      const earliest = localDate(from.getFullYear(), from.getMonth(), from.getDate() - (maximum - 1));
+      const latest = localDate(from.getFullYear(), from.getMonth(), from.getDate() + (maximum - 1));
+      if (earliest > first) first = earliest;
+      if (latest < last) last = latest;
+    }
     if (first > last) {
       this.viewPeriodAvailabilityCache.set(key, false);
       return false;
@@ -2415,7 +2448,7 @@ const active = shadowFocusTarget(this);
     if (preset.resolve) {
       try {
         const anchor = calendarAnchor(new Date(), this.timeZone);
-        const override = this.timeZone ? parseISO(this.today) : null;
+        const override = parseISO(this.today);
         if (override) anchor.setFullYear(override.getFullYear(), override.getMonth(), override.getDate());
         const resolved = preset.resolve(anchor);
         bounds = isSafeNonArrayObject(resolved) ? projectPresetBounds(resolved) : undefined;
@@ -2453,9 +2486,8 @@ const active = shadowFocusTarget(this);
   private renderTimes(selection: DateRange): TemplateResult | typeof nothing {
     if (!this.timeEnabled) return nothing;
     const { startTime, endTime } = this.rangeTimes;
-    const stop = (event: Event): void => event.stopPropagation();
     const disabled = this.disabled || !selection.from;
-    return html`<div part="times" @input=${stop} @change=${stop} @lr-input=${stop} @lr-clear=${stop}>
+    return html`<div part="times">
       <lr-time-input part="start-time" .value=${startTime} .label=${this.localize('rangeStart')}
         .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
         ?disabled=${disabled} ?readonly=${this.readonly}
@@ -2497,6 +2529,7 @@ const active = shadowFocusTarget(this);
         : this.firstEnabledDate(min, max, today);
     const week = this.effectiveGranularity === 'week';
     const weekContext: WeekRenderContext = {
+      numberFormat: getNumberFormat(this.effectiveLocale),
       week,
       anchor: selection.from,
       preview: week ? this.weekPreviewSpan(selection) : null,

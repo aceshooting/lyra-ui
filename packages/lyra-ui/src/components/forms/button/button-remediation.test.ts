@@ -299,3 +299,105 @@ for (const tag of ['lr-button', 'lr-icon-button', 'lr-color-picker'] as const) {
     }
   });
 }
+
+describe('lr-button alias, label and mode consistency', () => {
+  const baseOf = (el: LyraButton): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  const settle = async () => {
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it('paints the Shoelace default and text variant spellings exactly like neutral', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-button variant="default" appearance="outlined">A</lr-button>
+      <lr-button variant="neutral" appearance="outlined">B</lr-button>
+      <lr-button variant="text">C</lr-button>
+      <lr-button variant="neutral" appearance="plain">D</lr-button>
+    </div>`);
+    const buttons = [...wrapper.querySelectorAll<LyraButton>('lr-button')];
+    await Promise.all(buttons.map((button) => button.updateComplete));
+    const paint = (el: LyraButton): string => {
+      const host = getComputedStyle(el);
+      return [
+        getComputedStyle(baseOf(el)).color,
+        host.getPropertyValue('--_lr-button-hover-color').trim(),
+        host.getPropertyValue('--_lr-button-active-color').trim(),
+      ].join(' | ');
+    };
+    const [defaultOutlined, neutralOutlined, text, neutralPlain] = buttons as [LyraButton, LyraButton, LyraButton, LyraButton];
+    // The neutral-only selectors rely on the host attribute settling on the canonical token.
+    expect(buttons.map((button) => button.getAttribute('variant'))).to.deep.equal(['neutral', 'neutral', 'neutral', 'neutral']);
+    expect(paint(defaultOutlined), 'default spelling').to.equal(paint(neutralOutlined));
+    expect(paint(text), 'text spelling').to.equal(paint(neutralPlain));
+  });
+
+  it('keeps an author aria-label that repeats the external label text', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><label for="same-name-button">Save</label><lr-button id="same-name-button">Go</lr-button></div>`);
+    const el = wrapper.querySelector<LyraButton>('lr-button')!;
+    await el.updateComplete;
+    expect(baseOf(el).getAttribute('aria-label')).to.equal('Save');
+    el.setAttribute('aria-label', 'Save');
+    await el.updateComplete;
+    expect(baseOf(el).getAttribute('aria-label'), 'author name survives').to.equal('Save');
+    el.removeAttribute('aria-label');
+    await el.updateComplete;
+    expect(baseOf(el).getAttribute('aria-label'), 'external name returns').to.equal('Save');
+  });
+
+  it('ignores a click on interactive content inside its label', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <label for="nested-action-button">Save <button type="button">details</button></label>
+      <lr-button id="nested-action-button">Go</lr-button>
+    </div>`);
+    const el = wrapper.querySelector<LyraButton>('lr-button')!;
+    await el.updateComplete;
+    let activations = 0;
+    el.addEventListener('click', (event) => { if (event.composedPath()[0] !== el) activations += 1; });
+    wrapper.querySelector<HTMLButtonElement>('label button')!.click();
+    await settle();
+    expect(activations, 'nested interactive content').to.equal(0);
+    wrapper.querySelector('label')!.click();
+    await settle();
+    expect(activations, 'the label text itself').to.equal(1);
+  });
+
+  it('treats a safe href as link mode before its first render', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form></form>`);
+    const el = document.createElement('lr-button') as LyraButton;
+    el.href = 'https://example.com/';
+    el.required = true;
+    form.append(el);
+    expect(form.checkValidity(), 'a link is never a form action').to.equal(true);
+    expect(el.matches(':state(link)')).to.equal(true);
+    await el.updateComplete;
+    expect(baseOf(el).localName).to.equal('a');
+    el.href = undefined;
+    expect(form.checkValidity(), 'button mode restores the requirement').to.equal(false);
+    await el.updateComplete;
+    expect(el.matches(':state(link)')).to.equal(false);
+  });
+
+  it('drops the caret alias attribute once withCaret is cleared', async () => {
+    const el = await fixture<LyraButton>(html`<lr-button caret>Menu</lr-button>`);
+    el.withCaret = false;
+    await el.updateComplete;
+    expect(el.caret).to.equal(false);
+    expect(el.hasAttribute('caret')).to.equal(false);
+    expect(el.shadowRoot!.querySelectorAll('[part="caret"]').length).to.equal(0);
+  });
+
+  it('classifies a forwarded adornment slot by its flattened content', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<lr-button><slot name="icon" slot="start"></slot>Go</lr-button>';
+    const el = root.querySelector<LyraButton>('lr-button')!;
+    await el.updateComplete;
+    const start = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="start"]')!;
+    expect(start().hidden, 'an empty forwarded slot collapses').to.equal(true);
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('slot', 'icon');
+    host.append(icon);
+    await waitUntil(() => !start().hidden, 'forwarded content never revealed the wrapper');
+    expect(start().hasAttribute('data-graphic'), 'a single forwarded glyph is a graphic').to.equal(true);
+  });
+});

@@ -1,6 +1,7 @@
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { resolveValidityAnchor } from '../../../internal/anchored-validity.js';
 import '../../lr-date-time-input.js';
 import '../../../translations/fr/forms.js';
 import '../../../translations/fr/shared.js';
@@ -289,4 +290,50 @@ it('compares instant bounds on the browser wall clock and enforces their inclusi
   el.min = '';
   await el.updateComplete;
   expect(date.min).to.equal('');
+});
+
+it('anchors native validation in the date editor and projects a host description onto the group', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><p id="date-time-note">Office time</p>
+    <lr-date-time-input required label="Meeting" aria-describedby="date-time-note"></lr-date-time-input></div>`);
+  const el = wrapper.querySelector('lr-date-time-input')!;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  expect(resolveValidityAnchor(el) === date.input).to.equal(true);
+  const group = el.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
+  const note = wrapper.querySelector('#date-time-note')!;
+  const described = (): boolean => group.ariaDescribedByElements?.includes(note) === true ||
+    (group.getAttribute('aria-describedby')?.split(/\s+/).includes(note.id) ?? false);
+  expect(described()).to.equal(true);
+  el.removeAttribute('aria-describedby');
+  await waitUntil(() => !described());
+});
+
+it('keeps the nested calendar lifecycle events inside the field', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" value="2025-01-02T10:30"></lr-date-time-input>`);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  const seen: string[] = [];
+  for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-clear'])
+    el.addEventListener(type, () => seen.push(type));
+  await date.show();
+  await date.hide();
+  date.clear();
+  expect(seen).to.deep.equal([]);
+});
+
+it('paints both editors with the invalid border while the combined field is user-invalid', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input required label="When" style="--lr-form-control-invalid-border-color: rgb(1, 2, 3)"></lr-date-time-input>`);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  const borders = (): boolean[] => [
+    date.shadowRoot!.querySelector('[part="input-wrapper"]')!,
+    time.shadowRoot!.querySelector('[part~="time-input"]')!,
+  ].map((row) => getComputedStyle(row).borderTopColor === 'rgb(1, 2, 3)');
+  expect(borders()).to.deep.equal([false, false]);
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(borders()).to.deep.equal([true, true]);
 });

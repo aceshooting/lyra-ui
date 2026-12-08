@@ -1,5 +1,5 @@
 import { expect, fixture, html, nextFrame } from '@open-wc/testing';
-import { LyraEmojiPicker } from '../../lr-emoji-picker.js';
+import { LyraEmojiPicker, type EmojiPickerGroup } from '../../lr-emoji-picker.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 const groups = [{key:'test',label:'Test',emojis:Array.from({length:1000}, (_, i) => ({emoji:'😀',name:`Smile ${i}`}))}];
@@ -39,4 +39,16 @@ it('discloses every emoji admission ceiling and clears it after replacement', as
   }
   el.groups = []; await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});
+
+it('discloses a limit only for unexamined input, not for a skipped malformed group', async () => {
+  const el = await fixture<LyraEmojiPicker>(html`<lr-emoji-picker .groups=${[]}></lr-emoji-picker>`);
+  const full = { key: 'x', label: 'X', emojis: Array.from({ length: 20000 }, () => ({ emoji: '😀', name: 'Smile' })) };
+  const limit = () => el.shadowRoot!.querySelector('[part="limit"]') !== null;
+  el.groups = [{ key: 1 } as unknown as EmojiPickerGroup, full];
+  await el.updateComplete;
+  expect(limit(), 'a skipped group before an exactly full catalog').to.equal(false);
+  el.groups = [full, { key: 'y', label: 'Y', emojis: [{ emoji: '🐶', name: 'Dog' }] }];
+  await el.updateComplete;
+  expect(limit(), 'a group after the full catalog').to.equal(true);
 });

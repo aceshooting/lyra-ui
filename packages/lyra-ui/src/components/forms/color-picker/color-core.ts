@@ -302,6 +302,9 @@ function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva |
   const cached = cssomCache.get(text);
   if (cached !== undefined) return cached;
   const resolved = resolveViaCssom(text, view);
+  // A document with no element to host the probe could not answer; that says nothing about the
+  // text, so it is not remembered as "not a colour" for every other document.
+  if (resolved === undefined) return null;
   // Bounded so a component fed a long stream of distinct colour names cannot grow this without
   // limit; the eviction order does not matter for correctness, only for hit rate.
   if (cssomCache.size >= CSSOM_CACHE_LIMIT) cssomCache.clear();
@@ -312,13 +315,13 @@ function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva |
 const CSSOM_CACHE_LIMIT = 64;
 const cssomCache = new Map<string, LyraColorHsva | null>();
 
-function resolveViaCssom(text: string, view: Window): LyraColorHsva | null {
+function resolveViaCssom(text: string, view: Window): LyraColorHsva | null | undefined {
   const doc = view.document;
   const probe = doc.createElement('span');
   probe.style.color = text;
   if (probe.style.color === '') return null;
   const parent = doc.body ?? doc.documentElement;
-  if (!parent) return null;
+  if (!parent) return undefined;
   probe.style.position = 'absolute';
   probe.style.visibility = 'hidden';
   probe.style.pointerEvents = 'none';

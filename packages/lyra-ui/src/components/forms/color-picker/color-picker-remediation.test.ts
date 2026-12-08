@@ -358,3 +358,85 @@ describe('color picker panel rendering and palette paint', () => {
     expect(getComputedStyle(green).opacity).to.equal('0.3');
   });
 });
+
+describe('color picker readonly, reset and naming boundaries', () => {
+  it('tracks runtime readonly changes on the palette swatches', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00"></lr-color-picker>`);
+    const disabledStates = (): boolean[] => [...picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="swatch"]')].map((swatch) => swatch.disabled);
+    expect(disabledStates()).to.deep.equal([false, false]);
+    picker.readonly = true;
+    await picker.updateComplete;
+    expect(disabledStates()).to.deep.equal([true, true]);
+    picker.readonly = false;
+    await picker.updateComplete;
+    expect(disabledStates()).to.deep.equal([false, false]);
+  });
+
+  it('revalidates silently when readonly is removed from an empty required picker', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker required readonly label="Accent"></lr-color-picker>`);
+    const events: string[] = [];
+    for (const name of ['invalid', 'lr-invalid']) picker.addEventListener(name, () => events.push(name));
+    expect(picker.validity.valueMissing).to.equal(false);
+    picker.readonly = false;
+    await picker.updateComplete;
+    expect(picker.validity.valueMissing).to.equal(true);
+    expect(picker.matches(':state(invalid)')).to.equal(true);
+    expect(events).to.deep.equal([]);
+  });
+
+  it('keeps the format toggle inert while readonly', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline readonly value="#ff0000"></lr-color-picker>`);
+    const toggle = part<HTMLButtonElement>(picker, 'format-button');
+    expect(toggle.disabled).to.equal(true);
+    toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await picker.updateComplete;
+    expect(picker.format).to.equal('hex');
+    expect(picker.value).to.equal('#ff0000');
+    picker.readonly = false;
+    await picker.updateComplete;
+    expect(toggle.disabled).to.equal(false);
+    toggle.click();
+    await picker.updateComplete;
+    expect(picker.format).to.equal('rgb');
+  });
+
+  it('returns the working colour to black when a form resets it to an empty default', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-color-picker name="accent"></lr-color-picker></form>`);
+    const picker = form.querySelector('lr-color-picker')!;
+    picker.value = '#ff0000';
+    await picker.updateComplete;
+    expect(picker.getFormattedValue()).to.equal('#ff0000');
+    form.reset();
+    await picker.updateComplete;
+    expect(picker.value).to.equal('');
+    expect(picker.getFormattedValue()).to.equal('#000000');
+    picker.value = 'not-a-colour';
+    await picker.updateComplete;
+    expect(picker.getFormattedValue(), 'a non-colour sentinel keeps the working colour').to.equal('#000000');
+  });
+
+  it('keeps the visible label as the panel name under a whitespace-only aria-label', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" aria-label="   "></lr-color-picker>`);
+    const label = part(picker, 'form-control-label');
+    const panel = part(picker, 'panel');
+    expect(panel.hasAttribute('aria-label')).to.equal(false);
+    expect(panel.getAttribute('aria-labelledby')).to.equal(label.id);
+    picker.setAttribute('aria-label', 'Brand colour');
+    await picker.updateComplete;
+    expect(panel.getAttribute('aria-label')).to.equal('Brand colour');
+    expect(panel.hasAttribute('aria-labelledby')).to.equal(false);
+  });
+
+  it('does not commit a held slider key after a programmatic value write', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#336699"></lr-color-picker>`);
+    const hue = part(picker, 'hue-slider-handle');
+    const events = changes(picker);
+    hue.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true, cancelable: true }));
+    expect(events).to.deep.equal(['input', 'lr-input']);
+    picker.value = '#00ff00';
+    hue.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', bubbles: true, composed: true }));
+    await picker.updateComplete;
+    expect(events).to.deep.equal(['input', 'lr-input']);
+    expect(picker.value).to.equal('#00ff00');
+  });
+});

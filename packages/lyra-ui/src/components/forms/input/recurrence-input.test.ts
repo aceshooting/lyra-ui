@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { describeRecurrence, type LyraRecurrenceInput } from '../../lr-recurrence-input.js';
 import { nextRecurrences } from './recurrence.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 describe('lr-recurrence-input', () => {
   it('describes named ranges in the chosen locale', () => {
@@ -83,4 +84,72 @@ it('bounds preview work for oversized and nonfinite programmatic counts', async 
   field.previewCount = Infinity;
   await field.updateComplete;
   expect(field.shadowRoot!.querySelectorAll('time').length).to.equal(0);
+});
+
+it('finds wall times after an evening transition in a negative-offset zone', () => {
+  const wall = (instant: Date): string => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(instant).map(part => [part.type, part.value]));
+    return `${parts['year']}-${parts['month']}-${parts['day']} ${parts['hour']}:${parts['minute']}`;
+  };
+  const after = new Date('2024-04-06T12:00:00Z');
+  expect(nextRecurrences('30 23 * * *', 'Pacific/Easter', after, 1).map(wall)).to.deep.equal(['2024-04-06 23:30']);
+  const repeated = nextRecurrences('30 21 * * *', 'Pacific/Easter', after, 2);
+  expect(repeated.map(wall)).to.deep.equal(['2024-04-06 21:30', '2024-04-06 21:30']);
+  expect(repeated[1]!.getTime() - repeated[0]!.getTime()).to.equal(3_600_000);
+});
+
+describe('lr-recurrence-input presets', () => {
+  const pick = (el: LyraRecurrenceInput, value: string): void => {
+    const select = el.shadowRoot!.querySelector('select')!;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+
+  it('routes preset picks through the cancelable change request', async () => {
+    const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input with-presets label="Schedule"
+      value="5 4 * * *" preview-count="0"></lr-recurrence-input>`);
+    const commits: string[] = [];
+    el.addEventListener('change', () => commits.push('change'));
+    el.addEventListener('lr-change-request', event => event.preventDefault(), { once: true });
+    pick(el, '0 0 1 * *');
+    expect(el.value).to.equal('5 4 * * *');
+    expect(commits).to.deep.equal([]);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('select')!.selectedIndex).to.equal(0);
+    pick(el, '0 * * * *');
+    expect(el.value).to.equal('0 * * * *');
+    expect(commits).to.deep.equal(['change']);
+  });
+
+  it('paints the selector as a pointer target and dims it while read-only', async () => {
+    const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input with-presets label="Schedule"></lr-recurrence-input>`);
+    const select = el.shadowRoot!.querySelector('select')!;
+    expect(getComputedStyle(select).cursor).to.equal('pointer');
+    expect(getComputedStyle(select).transitionProperty.split(',').map(name => name.trim())).to.include('border-color');
+    el.readonly = true;
+    await el.updateComplete;
+    expect(getComputedStyle(select).cursor).to.equal('not-allowed');
+    expect(Number(getComputedStyle(select).opacity)).to.be.lessThan(1);
+  });
+});
+
+it('restores UTC when time-zone is removed and refreshes the invalid presentation on a zone change', async () => {
+  const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input label="Schedule" value="0 9 * * *"
+    time-zone="Europe/Paris" preview-count="0"></lr-recurrence-input>`);
+  el.removeAttribute('time-zone');
+  await el.updateComplete;
+  expect(el.timeZone).to.equal('UTC');
+  expect(el.validity.valid).to.equal(true);
+  await focusByKeyboard(el.input!);
+  el.blur();
+  await el.updateComplete;
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('false');
+  el.timeZone = 'Invalid/Zone';
+  await el.updateComplete;
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('true');
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
 });

@@ -1,9 +1,14 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-rubric-form.js';
 import type { LyraRubricForm, RubricKey } from '../../lr-rubric-form.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
 import type { LyraCheckboxGroup } from '../../lr-checkbox-group.js';
+import type { LyraSelect } from '../../lr-select.js';
+import type { LyraSlider } from '../../lr-slider.js';
+import type { LyraTextarea } from '../../lr-textarea.js';
+import type { LyraSegmented } from '../../lr-segmented.js';
 import '../../../translations/fr/forms.js';
 import '../../../translations/fr/shared.js';
 
@@ -181,5 +186,189 @@ describe('rubric submit pointer paint', () => {
     const viaAccent = await hoverBg('--lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-button-accent-fill: rgb(10, 120, 30)');
     const viaOwn = await hoverBg('--lr-transition-fast: 0s; --lr-color-brand: rgb(0, 0, 200); --lr-rubric-form-submit-bg: rgb(10, 120, 30)');
     expect(viaAccent).to.equal(viaOwn);
+  });
+});
+
+describe('rubric validation copy', () => {
+  it('re-localizes field errors and the validation message when strings or lang change', async () => {
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form lang="en"
+      .keys=${[{ key: 'note', type: 'comment', required: true }]}></lr-rubric-form>`);
+    field.reportValidity();
+    await field.updateComplete;
+    const copy = (): unknown[] => [field.validationMessage, field.errors['note'],
+      field.shadowRoot!.querySelector('[part="error"]')?.textContent];
+    field.strings = { fieldRequired: 'Add a note' };
+    await field.updateComplete;
+    expect(copy()).to.deep.equal(['Add a note', 'Add a note', 'Add a note']);
+    field.strings = {};
+    field.lang = 'fr';
+    await field.updateComplete;
+    expect(copy()).to.deep.equal(Array(3).fill('Ce champ est obligatoire.'));
+  });
+});
+
+describe('rubric owned control events', () => {
+  it('keeps request, popup and validity events of its own controls inside the rubric', async () => {
+    const schema: RubricKey[] = [
+      { key: 'tone', type: 'category', options: [{ value: 'calm' }] },
+      { key: 'tags', type: 'category', multiple: true, options: [{ value: 'a' }] },
+      { key: 'note', type: 'comment' },
+    ];
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-rubric-form .keys=${schema}
+      ><button slot="actions">Flag</button></lr-rubric-form></div>`);
+    const field = wrapper.querySelector('lr-rubric-form')!;
+    await field.updateComplete;
+    const types = ['lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-invalid',
+      'lr-checkbox-group-toggle-request', 'lr-input-settled'];
+    const leaked: string[] = [];
+    for (const type of types) wrapper.addEventListener(type, () => leaked.push(type));
+    const select = field.shadowRoot!.querySelector<LyraSelect>('lr-select')!;
+    await select.show();
+    await select.hide();
+    for (const control of field.shadowRoot!.querySelectorAll('.control')) {
+      for (const type of types) control.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, cancelable: true }));
+    }
+    expect(leaked).to.deep.equal([]);
+    field.querySelector('button')!.dispatchEvent(new CustomEvent('lr-show', { bubbles: true, composed: true }));
+    expect(leaked).to.deep.equal(['lr-show']);
+  });
+});
+
+describe('rubric controlled child values', () => {
+  it('rewrites each child control a listener rolled back in the same task', async () => {
+    const schema: RubricKey[] = [
+      { key: 'tone', type: 'category', options: [{ value: 'calm' }, { value: 'tense' }] },
+      { key: 'note', type: 'comment' },
+      { key: 'grade', type: 'score', min: 1, max: 3 },
+      { key: 'wide', type: 'score', min: 0, max: 100 },
+    ];
+    const saved = { tone: 'calm', note: 'Saved', grade: 1, wide: 50 };
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${schema} .value=${saved}></lr-rubric-form>`);
+    await field.updateComplete;
+    const root = field.shadowRoot!;
+    const select = root.querySelector<LyraSelect>('lr-select')!;
+    const textarea = root.querySelector<LyraTextarea>('lr-textarea')!;
+    const segmented = root.querySelector<LyraSegmented>('lr-segmented')!;
+    const slider = root.querySelector<LyraSlider>('lr-slider')!;
+    field.addEventListener('lr-input', () => { field.value = { ...saved }; });
+    const send = (target: Element, type: string, value: unknown): void => {
+      target.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { value } }));
+    };
+    select.value = 'tense';
+    send(select, 'change', 'tense');
+    textarea.value = 'Edited';
+    send(textarea, 'lr-input', 'Edited');
+    segmented.value = '3';
+    send(segmented, 'lr-change', '3');
+    slider.value = 70;
+    send(slider, 'lr-change', 70);
+    await field.updateComplete;
+    expect([select.value, textarea.value, segmented.value, slider.value]).to.deep.equal(['calm', 'Saved', '1', 50]);
+  });
+});
+
+describe('rubric reflected attributes', () => {
+  it('omits empty name and item-id attributes after mount and after clearing', async () => {
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${keys}></lr-rubric-form>`);
+    await field.updateComplete;
+    const attributes = (): unknown[] => [field.getAttribute('name'), field.getAttribute('item-id'), field.hasAttribute('has-next')];
+    expect(attributes()).to.deep.equal([null, null, false]);
+    field.name = 'review';
+    field.itemId = 'item-1';
+    field.hasNext = true;
+    await field.updateComplete;
+    expect(attributes()).to.deep.equal(['review', 'item-1', true]);
+    field.name = '';
+    field.itemId = '';
+    field.hasNext = false;
+    await field.updateComplete;
+    expect(attributes()).to.deep.equal([null, null, false]);
+  });
+});
+
+describe('rubric item-transition focus', () => {
+  it('waits for a newly rendered score control before focusing it', async () => {
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${[{ key: 'note', type: 'comment' }]}></lr-rubric-form>`);
+    field.keys = [{ key: 'grade', type: 'score', min: 1, max: 3 }];
+    field.itemId = 'next';
+    await field.updateComplete;
+    await waitUntil(() => field.shadowRoot!.activeElement?.localName === 'lr-segmented', 'the new score never took focus');
+  });
+
+  it('skips leading fields with nothing to focus', async () => {
+    const schema = [
+      { key: 'odd', type: 'bogus' },
+      { key: 'tags', type: 'category', multiple: true, options: [] },
+      { key: 'note', type: 'comment' },
+    ] as unknown as RubricKey[];
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${schema}></lr-rubric-form>`);
+    field.itemId = 'next';
+    await field.updateComplete;
+    await waitUntil(() => field.shadowRoot!.activeElement?.localName === 'lr-textarea', 'focus never reached the comment');
+  });
+});
+
+describe('rubric disabled interaction', () => {
+  it('leaves Ctrl+Enter alone while disabled or without fields', async () => {
+    const shortcut = (target: Element): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, composed: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const disabled = await fixture<LyraRubricForm>(html`<lr-rubric-form disabled .keys=${keys}></lr-rubric-form>`);
+    const empty = await fixture<LyraRubricForm>(html`<lr-rubric-form></lr-rubric-form>`);
+    let submits = 0;
+    for (const target of [disabled, empty]) target.addEventListener('lr-submit', () => submits++);
+    expect([shortcut(disabled), shortcut(empty), submits]).to.deep.equal([false, false, 0]);
+  });
+
+  it('does not reveal a focused field when an ancestor fieldset disables the rubric', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-rubric-form
+      .keys=${[{ key: 'note', type: 'comment', required: true }]}></lr-rubric-form></fieldset>`);
+    const field = fieldset.querySelector('lr-rubric-form')!;
+    await field.updateComplete;
+    await focusByKeyboard(field);
+    fieldset.disabled = true;
+    await field.updateComplete;
+    fieldset.disabled = false;
+    await field.updateComplete;
+    expect([field.matches(':state(user-invalid)'), Object.keys(field.errors)]).to.deep.equal([false, ['note']]);
+  });
+});
+
+describe('rubric field labels and layout', () => {
+  it('uses a native label only for the labelable slider', async () => {
+    const schema = [
+      { key: 'grade', type: 'score', min: 1, max: 3 },
+      { key: 'wide', type: 'score', min: 0, max: 100 },
+      { key: 'odd', type: 'bogus' },
+    ] as unknown as RubricKey[];
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${schema}></lr-rubric-form>`);
+    const root = field.shadowRoot!;
+    expect(Array.from(root.querySelectorAll('[part="field"] > [part="label"]'), label => label.localName))
+      .to.deep.equal(['span', 'label', 'span']);
+    expect(root.querySelector<HTMLLabelElement>('label[part="label"]')!.control === root.querySelector('lr-slider')).to.equal(true);
+  });
+
+  it('wraps aggregate copy and drops the limit notice paragraph margins', async () => {
+    const schema = Array.from({ length: 501 }, (_, index) => ({ key: `k${index}`, type: 'bogus' })) as unknown as RubricKey[];
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${schema} label="Label" hint="Hint"
+      error-text="Error"></lr-rubric-form>`);
+    const root = field.shadowRoot!;
+    const wraps = ['aggregate-label', 'aggregate-hint', 'aggregate-error', 'limit'].map(part =>
+      getComputedStyle(root.querySelector(`[part~="${part}"]`)!).overflowWrap);
+    const limit = getComputedStyle(root.querySelector('[part="limit"]')!);
+    expect([...wraps, limit.marginBlockStart, limit.marginBlockEnd]).to.deep.equal([...Array(4).fill('anywhere'), '0px', '0px']);
+  });
+
+  it('treats assigning the keys snapshot back as a no-op during a comment edit', async () => {
+    const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${[{ key: 'note', type: 'comment' }]}
+      .value=${{ note: 'Saved' }}></lr-rubric-form>`);
+    const editor = field.shadowRoot!.querySelector('lr-textarea')!;
+    editor.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Edited' } }));
+    field.keys = field.keys;
+    const committed = oneEvent(field, 'lr-change');
+    editor.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'Edited' } }));
+    expect((await committed).detail.previousValue).to.deep.equal({ note: 'Saved' });
   });
 });

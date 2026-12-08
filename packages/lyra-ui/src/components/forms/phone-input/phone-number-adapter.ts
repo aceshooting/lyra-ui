@@ -142,8 +142,15 @@ export function normalizeCountry(country: string): string {
   return country.trim().toUpperCase();
 }
 
+/** Whether more typing could still complete the text as a telephone number: dialling characters
+ *  only, at most one plus and only in front, no `+0` country code, and no more than the 15 digits
+ *  E.164 allows. */
 function isDialLike(value: string): boolean {
-  return DIAL_LIKE_RE.test(value.trim());
+  const raw = value.trim();
+  if (!DIAL_LIKE_RE.test(raw)) return false;
+  const compact = raw.replace(/[\s().-]/g, '');
+  if (compact.lastIndexOf('+') > 0 || compact.startsWith('+0')) return false;
+  return compact.replace(/\D/g, '').length <= 15;
 }
 
 /** Digits (not the punctuation/spacing an adapter's formatting inserts) among

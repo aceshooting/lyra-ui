@@ -18,6 +18,7 @@ import {
   anchoredPopupOpen,
   anchoredPopupReveal,
 } from '../../../internal/overlay-surface.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   ${formControlTextDirection}
@@ -30,7 +31,7 @@ export const styles = css`
   }
 
   :host {
-    display: block;
+    ${blockHost}
     --_lr-locale-picker-trigger-padding-default: var(--lr-space-xs) var(--lr-space-s);
     /* Height and text size come from the ONE shared form-control ladder
        (internal/sizes.styles.ts), not a private copy. It matches both spellings of every tier, so
@@ -103,14 +104,11 @@ export const styles = css`
     font-size: var(--lr-locale-picker-font-size, var(--_lr-locale-picker-font-size-default));
     text-align: start;
     cursor: pointer;
-    /* Hover/active below repaint the fill, and hover now also moves the edge whenever
-       --lr-locale-picker-trigger-hover-border-color is set, so both channels ease; without this the
-       trigger snaps while lr-button/lr-copy-button/lr-icon-button ease. No local reduced-motion
-       override needed -- tokens.styles.ts's shared reduced-motion block already flattens
-       --lr-transition-fast to 0.001ms under prefers-reduced-motion. */
-    transition:
-      background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    /* Hover/active below repaint the fill, and hover also moves the edge whenever
+       --lr-locale-picker-trigger-hover-border-color is set, so both channels ease. No local
+       reduced-motion override needed -- tokens.styles.ts's shared reduced-motion block already
+       flattens --lr-transition-fast under prefers-reduced-motion. */
+    ${interactiveTransition}
   }
   [part='trigger']:focus-visible {
     ${focusRing}
@@ -276,8 +274,8 @@ export const styles = css`
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
     box-sizing: border-box;
     max-block-size: min(var(--lr-size-18rem), var(--lr-positioner-available-block-size, var(--lr-size-18rem)));
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow-block: auto;
+    overflow-inline: hidden;
     inline-size: max-content;
     min-inline-size: min(var(--lr-locale-picker-listbox-min-inline-size, var(--lr-size-12rem)), var(--lr-popover-viewport-clamp), var(--lr-positioner-available-inline-size, var(--lr-size-28rem)), var(--lr-size-28rem));
     max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-positioner-available-inline-size, var(--lr-size-28rem)), var(--lr-size-28rem));
@@ -321,7 +319,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     text-align: start;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   /* no-pressed-state: pressing this text filter places a caret or selects text; it does not
      activate an option. Keyboard engagement is shown by the focus ring below. */
@@ -437,7 +435,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
-    transition: background var(--lr-transition-fast), box-shadow var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part='load-retry']:where(:hover:not(:disabled)) {
     background: ${hoverFillTowardText('var(--lr-color-surface)')};
@@ -448,9 +446,8 @@ export const styles = css`
   [part='load-retry']:focus-visible {
     ${focusRing}
   }
-  [part='load-retry']:where(:disabled) { cursor: default; opacity: var(--lr-opacity-disabled); }
-  @media (prefers-reduced-motion: reduce) {
-    [part='load-retry'] { transition: none; }
+  [part='load-retry']:where(:disabled) {
+    ${disabledControl}
   }
 
   [part='form-control'],

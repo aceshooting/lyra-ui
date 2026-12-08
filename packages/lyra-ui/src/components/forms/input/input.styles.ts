@@ -129,5 +129,15 @@ export const styles = css`
   [part='clear-button']:focus-visible {
     ${focusRing}
   }
+  /* readonly disables the clear action while the host stays enabled, so the button carries the
+     disabled affordance itself. A disabled host already dims the whole row; dimming the button too
+     would compound the two opacities. */
+  [part='password-toggle']:disabled,
+  [part='clear-button']:disabled {
+    cursor: not-allowed;
+  }
+  :host(:not(:disabled)) [part='clear-button']:disabled {
+    opacity: var(--lr-opacity-disabled);
+  }
 
 `;

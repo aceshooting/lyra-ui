@@ -1314,11 +1314,16 @@ describe("lr-radio-group branch-coverage edge cases", () => {
     const radio = (await fixture(
       html`<lr-radio name="choice" value="custom" checked>Choice</lr-radio>`
     )) as LyraRadio;
-    (radio as unknown as { value: string | null }).value = null;
+    radio.value = null;
     expect(radio.value).to.equal("on");
     expect(radio.hasAttribute("value")).to.equal(false);
     await radio.updateComplete;
-    expect(radio.getAttribute("value")).to.equal("on");
+    expect(radio.hasAttribute("value"), "no queued reflection re-adds the default").to.equal(false);
+
+    radio.setAttribute("value", "on");
+    expect(radio.value).to.equal("on");
+    radio.value = null;
+    expect(radio.hasAttribute("value"), "null clears an explicit on").to.equal(false);
   });
 
   it("does not move focus when a fieldset disables the radio group in the same task", async () => {

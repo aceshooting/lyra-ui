@@ -406,6 +406,7 @@ describe('parseColor document scoping', () => {
     try {
       bare.contentDocument!.documentElement.remove();
       expect(parseColor('lightsalmon', bare.contentDocument!)).to.equal(null);
+      expect(parseColor('lightsalmon') === null, 'a document that cannot answer is not remembered').to.equal(false);
       const bodyless = bare.contentDocument!;
       bodyless.append(bodyless.createElement('html'));
       expect(parseColor('darkkhaki', bodyless) === null).to.equal(false);

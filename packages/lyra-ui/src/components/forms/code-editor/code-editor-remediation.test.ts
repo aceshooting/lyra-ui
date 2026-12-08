@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-code-editor.js';
 import type { LyraCodeEditor } from '../../lr-code-editor.js';
 
@@ -452,4 +453,133 @@ it('retints the gutter from its own tokens while it keeps following the frame fi
   expect(style.backgroundColor).to.equal('rgb(1, 2, 3)');
   expect(style.color).to.equal('rgb(4, 5, 6)');
   expect(style.borderInlineEndColor).to.equal('rgb(7, 8, 9)');
+});
+
+const keydown = (key: string, init: KeyboardEventInit = {}): KeyboardEvent =>
+  new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+
+it('repaints the tab width when tabSize is pinned or released at an unchanged number', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor style="--lr-code-editor-tab-size: 8"></lr-code-editor>`);
+  const tabSize = (): string => getComputedStyle(el.input!).tabSize;
+  expect(tabSize()).to.equal('8');
+  el.tabSize = 2;
+  await el.updateComplete;
+  expect(tabSize()).to.equal('2');
+  el.setAttribute('tab-size', '2');
+  await el.updateComplete;
+  el.removeAttribute('tab-size');
+  await el.updateComplete;
+  expect(tabSize()).to.equal('8');
+});
+
+it('removes the value attribute instead of re-adding it empty', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor value="one"></lr-code-editor>`);
+  el.removeAttribute('value');
+  expect(el.hasAttribute('value')).to.equal(false);
+  expect(el.defaultValue).to.equal('');
+  expect(el.value).to.equal('');
+});
+
+it('leaves Alt/Ctrl/Meta Tab chords to the platform and only a bare Escape releases Tab', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor value="one"></lr-code-editor>`);
+  const textarea = el.input!;
+  await focusByKeyboard(textarea);
+  textarea.setSelectionRange(0, 0);
+  for (const chord of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+    const tab = keydown('Tab', chord);
+    textarea.dispatchEvent(tab);
+    expect(tab.defaultPrevented, JSON.stringify(chord)).to.equal(false);
+  }
+  expect(el.value).to.equal('one');
+  textarea.dispatchEvent(keydown('Escape', { ctrlKey: true }));
+  const tab = keydown('Tab');
+  textarea.dispatchEvent(tab);
+  expect(tab.defaultPrevented).to.equal(true);
+  expect(el.value).to.equal('  one');
+});
+
+it('exposes aria-invalid from the first edit, in step with user-invalid, and never while barred', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor minlength="3"></lr-code-editor>`);
+  const textarea = el.input!;
+  textarea.value = 'a';
+  textarea.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: 'a' }));
+  await el.updateComplete;
+  expect(el.matches(':state(user-invalid)')).to.equal(true);
+  expect(textarea.getAttribute('aria-invalid')).to.equal('true');
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+  el.value = 'abc';
+  el.setCustomValidity('Custom problem');
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid')).to.equal('true');
+  for (const barred of ['disabled', 'readonly'] as const) {
+    el[barred] = true;
+    await el.updateComplete;
+    expect(el.validity.customError, barred).to.equal(true);
+    expect(textarea.getAttribute('aria-invalid'), barred).to.equal('false');
+    expect(el.hasAttribute('data-invalid'), barred).to.equal(false);
+    el[barred] = false;
+    await el.updateComplete;
+  }
+  expect(textarea.getAttribute('aria-invalid')).to.equal('true');
+});
+
+it('keeps a usable editor width in shrink-to-fit allocations without outgrowing a narrow one', async () => {
+  const wide = await fixture<HTMLElement>(html`<div style="display: grid; place-items: center; inline-size: 600px">
+    <lr-code-editor></lr-code-editor>
+  </div>`);
+  const roomy = wide.querySelector('lr-code-editor')!;
+  const frame = roomy.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
+  expect(frame.getBoundingClientRect().width).to.be.greaterThan(200);
+  const narrow = await fixture<HTMLElement>(html`<div style="display: grid; place-items: center; inline-size: 200px">
+    <lr-code-editor></lr-code-editor>
+  </div>`);
+  expect(narrow.querySelector('lr-code-editor')!.getBoundingClientRect().width).to.be.at.most(200.5);
+  expect(narrow.scrollWidth).to.be.at.most(narrow.clientWidth);
+});
+
+it('snapshots the fallback indent for lr-input and syncs the caret before listeners run', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor value="one"></lr-code-editor>`);
+  const textarea = el.input!;
+  textarea.setSelectionRange(3, 3);
+  const typed: string[] = [];
+  el.addEventListener('input', () => { el.value = 'rewritten'; }, { once: true });
+  el.addEventListener('lr-input', (event) => typed.push((event as CustomEvent<{ value: string }>).detail.value));
+  const tab = keydown('Tab');
+  textarea.dispatchEvent(tab);
+  expect(tab.defaultPrevented).to.equal(true);
+  expect(typed).to.deep.equal(['one  ']);
+  expect(textarea.selectionEnd).to.be.greaterThan(0);
+  expect((el as unknown as { caretOffset: number }).caretOffset).to.equal(textarea.selectionEnd);
+});
+
+it('sanitizes cols and re-serializes a hard-wrapped submission in the same tick', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-code-editor name="code" wrap="hard" cols="20" value="aaa bbb ccc ddd"></lr-code-editor>
+  </form>`);
+  const el = form.querySelector('lr-code-editor')!;
+  const native = document.createElement('form');
+  native.innerHTML = '<textarea name="code" wrap="hard" cols="4"></textarea>';
+  native.querySelector('textarea')!.value = 'aaa bbb ccc ddd';
+  document.body.append(native);
+  try {
+    const wrapped = new FormData(native).get('code');
+    expect(wrapped).to.not.equal('aaa bbb ccc ddd');
+    el.cols = 4;
+    expect(new FormData(form).get('code')).to.equal(wrapped);
+  } finally {
+    native.remove();
+  }
+  for (const authored of ['NaN', 'Infinity', '-5']) {
+    el.setAttribute('cols', authored);
+    await el.updateComplete;
+    expect(el.input!.getAttribute('cols'), authored).to.equal(authored === '-5' ? '1' : '20');
+  }
+});
+
+it('replaces the current selection when setRangeText() omits an endpoint', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor value="abcdef"></lr-code-editor>`);
+  el.setSelectionRange(1, 3);
+  el.setRangeText('X', 0);
+  expect(el.value).to.equal('aXdef');
 });

@@ -87,5 +87,8 @@ export const styles = css`
     [part~="button"]:not(:disabled, [aria-disabled="true"]):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
     }
+    /* The brand fill is replaced by the page background, so an edge keeps the count readable as
+       an indicator over the glyph it overlaps. */
+    [part='badge'] { border: var(--lr-border-width-thin) solid CanvasText; }
   }
 `;

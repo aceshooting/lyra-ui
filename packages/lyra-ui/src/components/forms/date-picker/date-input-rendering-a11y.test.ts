@@ -5,7 +5,7 @@ import "../../lr-button.js";
 import type { LyraDateInput } from "../../lr-date-input.js";
 import type { LyraDatePicker } from "../../lr-date-picker.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
-import { setReducedMotion } from "../../../../test/wtr-media.js";
+import { setForcedColors, setReducedMotion } from "../../../../test/wtr-media.js";
 import "../../../translations/ar/forms.js";
 import "../../../translations/ar/shared.js";
 import "../../../translations/fr/forms.js";
@@ -86,8 +86,10 @@ it("renders inherited action hover/pressed hooks while direct host values still 
 
   try {
     await sendMouse({ type: "move", position });
+    // The fill and the colour transition together; wait for both to settle.
     await waitUntil(
-      () => getComputedStyle(action).backgroundColor === "rgb(4, 5, 6)"
+      () => getComputedStyle(action).backgroundColor === "rgb(4, 5, 6)" &&
+        getComputedStyle(action).color === "rgb(1, 2, 3)"
     );
     expect(getComputedStyle(action).color).to.equal("rgb(1, 2, 3)");
     expect(getComputedStyle(action).borderRadius).to.equal("11px");
@@ -99,7 +101,8 @@ it("renders inherited action hover/pressed hooks while direct host values still 
 
     await sendMouse({ type: "down" });
     await waitUntil(
-      () => getComputedStyle(action).backgroundColor === "rgb(10, 11, 12)"
+      () => getComputedStyle(action).backgroundColor === "rgb(10, 11, 12)" &&
+        getComputedStyle(action).color === "rgb(7, 8, 9)"
     );
     expect(getComputedStyle(action).color).to.equal("rgb(7, 8, 9)");
     expect(getComputedStyle(action).borderRadius).to.equal("13px");
@@ -2382,5 +2385,29 @@ describe("--lr-date-input-color and its deprecated --lr-date-input-text-color al
       const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part="input-wrapper"]')!;
       expect(getComputedStyle(wrapper).color === "rgb(1, 2, 3)").to.equal(!name.startsWith('deprecated'));
     });
+  }
+});
+
+it('transitions the inline actions and paints their hover with system colours under forced colors', async () => {
+  const el = await fixture<LyraDateInput>(html`<lr-date-input value="2026-07-15" with-clear></lr-date-input>`);
+  const actions = ['clear-button', 'expand-button'].map((part) => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!);
+  expect(actions.map((action) => getComputedStyle(action).transitionDuration === '0s')).to.deep.equal([false, false]);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    for (const action of actions) {
+      const resting = getComputedStyle(action).backgroundColor;
+      await hoverUntilMatched(action, `the ${action.getAttribute('part')} must receive hover`);
+      expect(getComputedStyle(action).outlineStyle).to.equal('solid');
+      // The fill eases in through the interaction transition.
+      await waitUntil(() => getComputedStyle(action).backgroundColor !== resting, 'hover paints a system fill');
+    }
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
   }
 });

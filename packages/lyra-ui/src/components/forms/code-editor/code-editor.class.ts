@@ -1,9 +1,8 @@
-import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { AutocorrectState, installNativeInputModeAliases } from '../../../internal/native-text-control.js';
+import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -16,10 +15,7 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import {
-  acquireResolvedAriaRelationship,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { countLines } from '../../../internal/text-lines.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
@@ -56,6 +52,10 @@ export type LyraCodeEditorResize = LyraTextResize;
 export type LyraCodeEditorWrap = LyraTextWrap;
 class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
 
+/** Unwrapped block offset of a zero-based logical line in the gutter. */
+const gutterLineOffset = (index: number): string =>
+  `calc(var(--lr-code-editor-line-height, var(--_lr-code-editor-line-height)) * ${index}em)`;
+
 /** `<lr-code-editor>` — dependency-free multiline code editing surface with optional line numbers.
  *
  * Keyboard contract (no keyboard trap, WCAG 2.1.2): Tab inserts one indent unit of spaces at the
@@ -69,7 +69,8 @@ class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
  * host stays content-sized above its active `--lr-code-editor-min-block-size` floor, even inside
  * a stretched grid or flex item.
  * The native textarea receives `required` and explicit stateful `aria-invalid`: visible error
- * chrome wins immediately, while intrinsic/custom invalidity is exposed only after interaction.
+ * chrome wins immediately, while intrinsic/custom invalidity is exposed only after interaction (an
+ * edit, a blur, `reportValidity()` or a submission attempt) and never while disabled or readonly.
  * Form reset restores the default and pristine interaction feedback while required and custom
  * validity constraints remain. Removed label/hint/error attributes render as absent chrome.
  * Host `aria-describedby` references resolve onto the native textarea before local error/hint
@@ -140,8 +141,8 @@ class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
  * enabled surface is hovered.
  * @cssprop [--lr-code-editor-invalid-border-color=var(--lr-color-danger)] - Editor-frame border while
  * invalid chrome is visible.
- * @cssprop [--lr-code-editor-radius=var(--lr-radius)] - Corner radius of the editor frame. Retune
- * it without a `::part(editor)` rule.
+ * @cssprop [--lr-code-editor-radius=var(--lr-form-control-radius)] - Corner radius of the editor
+ * frame, from the active `size` tier of the shared ladder. Retune it without a `::part(editor)` rule.
  * @cssprop [--lr-form-control-focus-shadow=none] - The shared field focus halo, painted as a
  * `box-shadow` on the editor frame once its textarea is focused. One name for every field-shaped
  * control in the library, so a halo is configured once rather than per component. Additive: the
@@ -160,7 +161,6 @@ class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
  * `editor` scroll frame; see `--lr-theme-scrollbar-width`.
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  * track) honored by the `editor` scroll frame; see `--lr-theme-scrollbar-width`.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-code-editor:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -210,11 +210,14 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   set tabSize(value: number) {
     const old = this._tabSize;
+    const wasAssigned = this.tabSizeAssigned;
     // Removing (or blanking) the `tab-size` attribute hands the setter a `null`: treat that as "back
     // to unset" so the token regains control rather than staying pinned to the sanitized fallback.
     this.tabSizeAssigned = (value as number | null) != null;
     this._tabSize = finiteInteger(value, 2, 1, 16);
     this.requestUpdate('tabSize', old);
+    // Pinning or releasing the width at an unchanged number still changes the inline token.
+    if (this.tabSizeAssigned !== wasAssigned) this.requestUpdate();
   }
   /** Spaces a Tab press inserts, resolved with the documented precedence: an explicitly assigned
    *  `tabSize`, else the rendered `--lr-code-editor-tab-size` when it is a plain number, else the
@@ -264,8 +267,19 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this._rows = finiteInteger(next, 4, 1);
     this.requestUpdate('rows', previous);
   }
-  /** Visible native column count. It also supplies the platform's hard-wrap submission width. */
-  @property({ converter: blankNumberConverter(20), useDefault: true }) cols = 20;
+  private _cols = 20;
+  /** Visible native column count. It also supplies the platform's hard-wrap submission width.
+   * @default 20 */
+  @property({ converter: blankNumberConverter(20), useDefault: true })
+  get cols(): number {
+    return this._cols;
+  }
+  set cols(next: number) {
+    const previous = this._cols;
+    this._cols = finiteInteger(next, 20, 1, 1_000_000);
+    if (this._cols !== previous) this.syncSubmissionValue();
+    this.requestUpdate('cols', previous);
+  }
   /** Native minimum and maximum code-unit length constraints. */
   private _minlength?: number;
   /** Minimum value length in UTF-16 code units, enforced by validation; unset or invalid means no minimum.
@@ -350,7 +364,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   declare enterkeyhint: string;
   /** An empty aria-label attribute clears the name. Whitespace alone uses the visible label or localized editor name. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
-  @state() private touched = false;
+  /** The shared interaction flag behind `:state(user-*)`: an edit, a blur, a report or a submission attempt. */
+  private get touched(): boolean {
+    return this.hasInteracted;
+  }
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
   @query('textarea') private textarea?: HTMLTextAreaElement;
@@ -359,63 +376,38 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   @query('.editor-caret-measure') private caretMeasure?: HTMLElement;
   @state() private gutterWindowStart = 0;
   @state() private caretOffset = 0;
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
+  private readonly description = new HostDescriptionController(this, () => this.textarea ?? null);
+  /** Whether gutter rows carry measured wrapped positions the unwrapped template must replace. */
+  private gutterRowsMeasured = false;
   private textGeometryObserver?: OwnedResizeObserver;
   private textareaStyle?: CSSStyleDeclaration;
   private logicalLineCount?: { value: string; count: number };
   private wrappedLineStarts?: { value: string; offsets: number[] };
 
-  constructor() {
-    super();
-    // A native submit fires `invalid` without the JS `reportValidity()`; mark the field
-    // interacted so its own invalid chrome and `aria-invalid` match `:state(user-invalid)`.
-    installInteractionOnInvalid(this, () => { this.touched = true; });
-  }
-
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) {
-      this.syncExternalDescription();
-      this.observeTextGeometry();
-    }
+    if (this.hasUpdated) this.observeTextGeometry();
   }
 
   override disconnectedCallback(): void {
     this.textareaStyle = undefined;
     this.textGeometryObserver?.disconnect();
     this.textGeometryObserver = undefined;
-    this.releaseExternalDescription();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     this.textareaStyle = undefined;
     super.adoptedCallback();
-    this.releaseExternalDescription();
+    this.description.adopted();
     this.textGeometryObserver?.disconnect();
     this.textGeometryObserver = undefined;
-    if (this.isConnected && this.hasUpdated) {
-      this.syncExternalDescription();
-      this.observeTextGeometry();
-    }
+    if (this.isConnected && this.hasUpdated) this.observeTextGeometry();
   }
 
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const owner = this.textarea;
-    if (!owner) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(owner);
-    else this.externalDescriptionLease = acquireResolvedAriaRelationship(this, owner, 'aria-describedby');
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
-  }
-
-  override formResetCallback(): void {
-    super.formResetCallback();
-    this.touched = false;
+  protected override interactionChanged(): void {
+    super.interactionChanged();
+    this.requestUpdate();
   }
   /** The normalized live value. Native textarea line endings are always LF; the host, form state,
    * gutter and selection APIs use that same representation. */
@@ -424,45 +416,48 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   override set value(next: string | null) {
     super.value = this.normalizeLineEndings(next);
-    this.syncSubmissionValue();
   }
   override get defaultValue(): string {
     return super.defaultValue;
   }
   override set defaultValue(next: string | null) {
-    super.defaultValue = this.normalizeLineEndings(next);
-    this.syncSubmissionValue();
+    // `null` is the removed-attribute signal; normalizing it to '' would re-add `value=""`.
+    super.defaultValue = next == null ? null : this.normalizeLineEndings(next);
+  }
+  /** One form-value write per change: the submitted entry follows `wrap`, the restore state stays the live value. */
+  protected override commitFormValue(value: string): void {
+    this.internals.setFormValue(this.submissionValue(value), value);
   }
   private normalizeLineEndings(value: string | null | undefined): string {
     return String(value ?? '').replace(/\r\n?/g, '\n');
   }
   /** Uses the owner realm's native textarea serializer for `wrap="hard"`; the live value and
    * restoration state remain unwrapped, exactly like a native textarea's IDL value. */
-  private submissionValue(): string {
-    if (this.wrap !== 'hard') return this.value;
+  private submissionValue(value = this.value): string {
+    if (this.wrap !== 'hard') return value;
     const view = this.ownerDocument?.defaultView;
-    if (!view?.FormData) return this.value;
+    if (!view?.FormData) return value;
     const form = this.ownerDocument.createElement('form');
     const textarea = this.ownerDocument.createElement('textarea');
     textarea.name = 'value';
     textarea.wrap = 'hard';
-    textarea.cols = finiteInteger(this.cols, 20, 1, 1_000_000);
-    textarea.value = this.value;
+    textarea.cols = this.cols;
+    textarea.value = value;
     form.append(textarea);
     const mount = this.isConnected ? this.ownerDocument.body : null;
     mount?.append(form);
     try {
       const serialized = new view.FormData(form).get('value');
-      return typeof serialized === 'string' ? serialized : this.value;
+      return typeof serialized === 'string' ? serialized : value;
     } catch {
-      return this.value;
+      return value;
     } finally {
       form.remove();
     }
   }
   private syncSubmissionValue(): void {
     if (!this.internals) return;
-    this.internals.setFormValue(this.submissionValue(), this.value);
+    this.commitFormValue(this.value);
   }
   /** Direct access to the owned native textarea. */
   get input(): HTMLTextAreaElement | null {
@@ -525,12 +520,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   ): void {
     const textarea = this.textarea;
     if (!textarea) return;
-    textarea.setRangeText(
-      replacement,
-      start ?? textarea.selectionStart,
-      end ?? textarea.selectionEnd,
-      selectionMode,
-    );
+    setNativeRangeText(textarea, replacement, start, end, selectionMode);
     this.value = textarea.value;
     this.syncCaretOffset();
     this.fitToContent();
@@ -593,19 +583,21 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   };
   // A native blur caused by disabling the field does not count as a user interaction.
   private onBlur = (event: FocusEvent): void => {
-    if (!isLiveDisabled(this)) this.touched = true;
+    if (!isLiveDisabled(this)) this.setInteracted(true);
     this.tabBypassArmed = false;
     relayNativeEvent(this, event);
   };
   private tabBypassArmed = false;
   private onKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || isHandledOrComposingKey(event)) return;
-    if (event.key === 'Escape') {
+    // Alt/Ctrl/Meta chords (Ctrl+Tab, Alt+Tab, ...) belong to the browser or the system.
+    const chord = event.altKey || event.ctrlKey || event.metaKey;
+    if (event.key === 'Escape' && !chord) {
       this.tabBypassArmed = true;
       return;
     }
     if (event.key === 'Tab') {
-      if (event.shiftKey) return;
+      if (event.shiftKey || chord) return;
       if (this.tabBypassArmed) {
         this.tabBypassArmed = false;
         return;
@@ -642,10 +634,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     if (shadowFocusTarget(this) !== target || !target.ownerDocument.execCommand?.('insertText', false, replacement)) {
       target.setRangeText(replacement, from, end, 'end');
       this.value = target.value;
+      // Snapshot before relaying, so a native listener's rewrite never reaches the library event.
+      const emitted = this.value;
       dispatchNativeInputEvent(this, { data: replacement, inputType: 'insertText' });
-      this.emit('lr-input', { value: this.value });
+      this.emit('lr-input', { value: emitted });
     }
     if (selectionAfter) target.setSelectionRange(...selectionAfter, selectionDirection);
+    this.syncCaretOffset();
   }
   private onCaretChange = (): void => {
     this.syncCaretOffset();
@@ -705,11 +700,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncExternalDescription();
     if (this.textarea && this.textarea.value !== this.value)
       this.textarea.value = this.value;
     if (
-      changed.has('touched') ||
       changed.has('required') ||
       changed.has('value') ||
       changed.has('minlength') ||
@@ -831,10 +824,14 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       : undefined;
     const height = this.renderRoot.querySelector<HTMLElement>('.editor-measure')?.getBoundingClientRect().height;
     if (height !== undefined) this.gutter?.style.setProperty('block-size', `${height}px`);
+    // Unwrapped rows already carry their template position; rewrite them only to replace the
+    // measured offsets a wrapped pass left behind, which the template's unchanged binding keeps.
+    if (!positions && !this.gutterRowsMeasured) return;
+    this.gutterRowsMeasured = Boolean(positions);
     lines.forEach((line, index) => {
       line.style.insetBlockStart = positions
         ? `${positions[index]}px`
-        : `calc(var(--lr-code-editor-line-height, var(--_lr-code-editor-line-height)) * ${start + index}em)`;
+        : gutterLineOffset(start + index);
     });
   }
 
@@ -902,9 +899,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       const index = start + offset;
       return html`<span
         class="gutter-line"
-        style=${styleMap({
-          insetBlockStart: `calc(var(--lr-code-editor-line-height, var(--_lr-code-editor-line-height)) * ${index}em)`,
-        })}
+        style=${styleMap({ insetBlockStart: gutterLineOffset(index) })}
         >${index + 1}</span
       >`;
     });
@@ -967,7 +962,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
     const label = hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
     const invalid =
-      hasError || (this.touched && !this.internals.validity.valid);
+      hasError ||
+      // Read the live properties: Lit reflects `readonly` to the attribute the platform's
+      // willValidate reads only after render() returns.
+      (!isBarredFromValidation(this) && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control">
       <label part="label form-control-label" for="textarea" ?hidden=${!hasLabel}
         >${this.label}<slot

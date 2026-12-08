@@ -18,12 +18,8 @@ import {
 } from '../../../internal/anchored-validity.js';
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
-import {
-  acquireAriaDescription,
-  acquireResolvedAriaRelationship,
-  type AriaDescriptionLease,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
@@ -52,6 +48,16 @@ installFormControlLabelSupport();
 const DUPLICATE_VALUE_WARNING_KEY = 'lyra-checkbox-group-duplicate-child-values';
 const DUPLICATE_VALUE_WARNING =
   '<lr-checkbox-group>: duplicate child values make submitted FormData ambiguous; give each child a distinct value.';
+
+/** Whether an owned option has upgraded; before that it has no reactive surface to drive. */
+function isUpgradedOption(box: LyraCheckbox): boolean {
+  return typeof (box as Partial<LyraCheckbox>).addController === 'function';
+}
+
+/** An option's submitted value; its content attribute stands in until the option upgrades. */
+function optionValue(box: LyraCheckbox): string {
+  return box.value ?? (box as Element).getAttribute('value') ?? 'on';
+}
 
 /** The group-level proposal one owned checkbox's pending toggle translates into. */
 export interface LyraCheckboxGroupToggleRequestDetail {
@@ -134,7 +140,8 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * @cssprop [--lr-form-control-label-font-size=var(--lr-form-control-font-size)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=var(--lr-color-text)] - Text color of the field label.
- * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of a taller field.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the
+ * first line of a taller field, and the base unit of the default row and option gaps.
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
@@ -170,7 +177,6 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * themeable independently of error text and invalid borders.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * required marker.
- * @cssprop --lr-form-control-height - Base unit of the default row and option gaps.
  * @status stable
  * @since 4.0.0
  */
@@ -191,6 +197,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-checkbox-group-toggle-request',
+    'lr-input',
     'lr-change',
   ]);
   protected static override readonly identityEventDetailProperties = Object.freeze({
@@ -266,9 +273,21 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   private labelId = nextId('checkbox-group-label');
   private readonly supportingId = nextId('checkbox-group');
   private requiredDescriptionId = nextId('checkbox-group-required');
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
-  private requiredDescriptionLease?: AriaDescriptionLease;
-  private requiredDescriptionTarget?: HTMLElement;
+  /** Host `aria-describedby` ahead of the fieldset's own descriptions, plus the required text. */
+  private readonly descriptions = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('fieldset'),
+    () => {
+      const description = this.required
+        ? this.renderRoot.querySelector(`#${this.requiredDescriptionId}`)
+        : null;
+      return description ? [description] : [];
+    },
+  );
+  /** Re-reconciles once options that were still undefined when first seen upgrade. */
+  private readonly optionUpgrades = new CustomElementUpgradeObserver(() => {
+    if (this.isConnected) this.onSlotChange();
+  });
   // Inherited from an ancestor `<fieldset disabled>` via `formDisabledCallback()`.
   // Tracked separately from the consumer's own `disabled` (see `effectiveDisabled`)
   // so a consumer's explicit `disabled` survives the fieldset re-enabling instead
@@ -445,6 +464,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   private propagateSize(): void {
     for (const box of this.boxes) {
+      // An option that has not upgraded has no authored size to capture yet, and a size written now
+      // would shadow it; the reconciliation that follows its upgrade sizes it.
+      if (!isUpgradedOption(box)) continue;
       if (!this.authoredChildSizes.has(box)) this.authoredChildSizes.set(box, box.size);
       if (this.size === undefined || this.size === null) {
         const authored = this.authoredChildSizes.get(box);
@@ -464,7 +486,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     // still counts.
     const seen = new Set<string>();
     for (const box of this.syncBoxes()) {
-      const value = box.value ?? (box as unknown as Element).getAttribute('value') ?? 'on';
+      const value = optionValue(box);
       if (seen.has(value)) devWarnOnce(DUPLICATE_VALUE_WARNING_KEY, DUPLICATE_VALUE_WARNING);
       seen.add(value);
       if (box.checked) {
@@ -473,8 +495,12 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       }
     }
     const old = this._value;
-    this._value = next;
-    this.requestUpdate('value', old);
+    // A reconciliation that leaves the selection as it was (a child render, a blur) keeps the same
+    // array and skips the render; validity changes that matter re-render through their own setters.
+    if (next.length !== old.length || next.some((value, index) => value !== old[index])) {
+      this._value = next;
+      this.requestUpdate('value', old);
+    }
     this.internals.setFormValue(
       this.name ? data : null,
       createStringArrayFormDataState(this.name, next),
@@ -513,7 +539,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     if (this.pendingValues !== undefined) {
       const applied = this.appliedOptionStates.get(checkbox);
       // A box gaining (or changing) its value may now carry a pending entry.
-      if (!applied || applied.value !== (checkbox.value ?? 'on')) {
+      if (!applied || applied.value !== optionValue(checkbox)) {
         this.applyPendingValues();
         return;
       }
@@ -572,7 +598,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     return Object.freeze(
       this.boxes
         .filter((box) => (box === option ? proposed : box.checked))
-        .map((box) => box.value ?? 'on'),
+        .map(optionValue),
     );
   }
 
@@ -634,7 +660,11 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       if (!nextOwner || nextOwner === this) box.setGroupDisabled?.(false);
     }
     for (const box of current) {
-      if (this.childControllers.has(box) || typeof box.addController !== 'function') continue;
+      if (this.childControllers.has(box)) continue;
+      if (!isUpgradedOption(box)) {
+        this.optionUpgrades.observeElement(box);
+        continue;
+      }
       const controller: ReactiveController = {
         hostUpdated: () => {
           if (this.isConnected && this.ownsCheckbox(box)) this.scheduleSync();
@@ -686,7 +716,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.suppressCheckboxSync = true;
     try {
       for (const box of this.boxes) {
-        const value = box.value ?? 'on';
+        const value = optionValue(box);
         const count = remaining.get(value) ?? 0;
         box.checked = count > 0;
         this.appliedOptionStates.set(box, { value, checked: count > 0 });
@@ -753,15 +783,10 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       this.propagateDisabled();
       this.propagateSize();
     }
-    if (this.hasUpdated) {
-      this.syncRequiredDescription();
-      this.syncExternalDescription();
-    }
   }
 
   override disconnectedCallback(): void {
-    this.releaseExternalDescription();
-    this.releaseRequiredDescription();
+    this.optionUpgrades.disconnect();
     this.cachedBoxes = undefined;
     this.removeEventListener('input', this.onChildEvent, { capture: true });
     this.removeEventListener('lr-input', this.onChildEvent, { capture: true });
@@ -783,12 +808,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.releaseExternalDescription();
-    this.releaseRequiredDescription();
-    if (this.isConnected && this.hasUpdated) {
-      this.syncRequiredDescription();
-      this.syncExternalDescription();
-    }
+    this.descriptions.adopted();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -810,65 +830,19 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       // updates `effectiveDisabled`) runs; at exactly this moment `effectiveDisabled` would still
       // read `false`. `:disabled` has no such lag, and also covers a single child disabled directly
       // (independently of the group). Supplementary controls have independent interaction and validation lifecycles.
+      // The native blur and the relayed host blur of one focus change both arrive here, so the
+      // aggregate re-check is coalesced; the interaction states themselves publish immediately.
       if (!this.isOwnedCheckbox(event.target)) return;
       if (!event.target.matches(':disabled') && !this.matches(':disabled') && !this.effectiveDisabled) {
-        this.hasInteracted = true;
+        this.markInteracted();
       }
-      this.sync();
+      this.scheduleSync();
     }, true);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('size')) this.propagateSize();
-    this.syncRequiredDescription();
-    this.syncExternalDescription();
-  }
-
-  /** Resolves host-owned descriptions ahead of the fieldset's own form-control descriptions. */
-  private syncExternalDescription(): void {
-    const target = this.isConnected ? this.renderRoot.querySelector<HTMLElement>('fieldset') : null;
-    if (!target) {
-      this.releaseExternalDescription();
-      return;
-    }
-    if (!this.externalDescriptionLease) {
-      this.externalDescriptionLease = acquireResolvedAriaRelationship(
-        this,
-        target,
-        'aria-describedby',
-      );
-      return;
-    }
-    this.externalDescriptionLease.update(target);
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
-  }
-
-  /** Owns only the aggregate requiredness text; hint and error remain Lit's baseline relationship. */
-  private syncRequiredDescription(): void {
-    const target = this.isConnected ? this.renderRoot.querySelector<HTMLElement>('fieldset') : null;
-    const description = this.renderRoot.querySelector<HTMLElement>(`#${this.requiredDescriptionId}`);
-    if (!this.required || !target || !description) {
-      this.releaseRequiredDescription();
-      return;
-    }
-    if (this.requiredDescriptionTarget !== target) {
-      this.releaseRequiredDescription();
-      this.requiredDescriptionTarget = target;
-      this.requiredDescriptionLease = acquireAriaDescription(target, [description]);
-      return;
-    }
-    this.requiredDescriptionLease?.update([description]);
-  }
-
-  private releaseRequiredDescription(): void {
-    this.requiredDescriptionLease?.release();
-    this.requiredDescriptionLease = undefined;
-    this.requiredDescriptionTarget = undefined;
   }
 
   /** @internal Aggregate validation targets the first enabled checkbox's focusable semantic owner. */
@@ -977,7 +951,10 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       errorText: this.errorText, withHint: this.withHint, helpText: this.helpText,
     });
     const describedBy = supporting.describedBy;
-    const invalid = supporting.hasError || (this.hasInteracted && !this.internals.validity.valid);
+    // Barred exactly like reflectValidityStates(): a disabled group keeps a retained custom error in
+    // its validity, but neither data-invalid nor aria-invalid reports it.
+    const invalid = supporting.hasError ||
+      (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid);
     return html`<fieldset
       part="form-control"
       ?disabled=${this.effectiveDisabled}
@@ -987,9 +964,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       aria-invalid=${invalid ? 'true' : 'false'}
     >
       ${start
-        ? html`<div part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label" @slotchange=${this.onSlotChange}></slot></div>`
-        : html`<legend part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label" @slotchange=${this.onSlotChange}></slot></legend>`}
-      <div part="toolbar" ?hidden=${!this.slotPresence.has('toolbar')}><slot name="toolbar"></slot></div>
+        ? html`<div part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label"></slot></div>`
+        : html`<legend part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label"></slot></legend>`}
+      <div part="toolbar" data-form-control-row ?hidden=${!this.slotPresence.has('toolbar')}><slot name="toolbar"></slot></div>
       <div part="options form-control-input">
         <slot @slotchange=${this.onSlotChange}></slot>
       </div>

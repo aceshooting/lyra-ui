@@ -57,7 +57,8 @@ export function isoDayFromNumber(days: number): string | null {
   if (!Number.isFinite(days)) return null;
   const date = new Date(days * DAY_MS);
   const year = date.getUTCFullYear();
-  if (year < 0 || year > 9999) return null;
+  // Beyond the Date range the instant is invalid and every field reads NaN.
+  if (!Number.isInteger(year) || year < 0 || year > 9999) return null;
   return formatIsoDate(year, date.getUTCMonth() + 1, date.getUTCDate());
 }
 

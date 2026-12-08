@@ -27,6 +27,7 @@ import {
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -226,7 +227,6 @@ class LyraOtpInputBase extends LyraElement<LyraOtpInputEventMap> {
  * retunable without touching any other danger-coloured surface.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * marker.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 8.0.0
  */
@@ -243,7 +243,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   /** Public WA-compatible intrinsic validator catalog. */
   static get validators(): LyraFormValidator<LyraOtpInput>[] {
-    return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'length', 'pattern')];
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'length', 'format', 'type')];
   }
   /** Visible label text, rendered before any `label`-slot content. */
   @property() label = '';
@@ -355,6 +355,12 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   private segmentEditPendingChange = false;
   /** Invalidates a deferred autosubmission whose completion has since been superseded. */
   private autosubmitToken = 0;
+  /** The deferred autosubmission, scheduled on the host's current window and dropped on removal. */
+  private readonly autosubmitTimer = new OwnedTimeout(this);
+  /** The compact caret `setActiveSegment()` last wrote. A keyup that finds the native selection
+   *  unchanged must not re-derive the active cell from it: an empty cell has no compact offset of
+   *  its own, so that mapping would snap the active cell back to the first empty one. */
+  private writtenCaret?: number;
   private parsedFormatSource?: string;
   private parsedFormatCells?: Cell[] | null;
 
@@ -393,6 +399,9 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const normalized = this.sanitize(this.rawValue);
     this.packSegmentValues(normalized);
     super.value = normalized;
+    // A write that restores the last rendered value (a listener rejecting an edit) is invisible to
+    // the template binding, so the native text follows here rather than on the next render.
+    if (this.control && this.control.value !== normalized) this.control.value = normalized;
   }
 
   /** The reset default uses the same sanitizer when it becomes live; changing it also retires a
@@ -478,6 +487,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const count = this.renderedSegmentCount;
     this.segmentValues = Array.from({ length: count }, (_, index) => value[index] ?? '');
     this.activeSegmentIndex = Math.min(value.length, count - 1);
+    this.writtenCaret = undefined;
   }
 
   private get filledSegmentCount(): number {
@@ -494,6 +504,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.activeSegmentIndex = next;
     const caret = this.normalizedSegmentValues().slice(0, next).filter(Boolean).length;
     this.control?.setSelectionRange(caret, caret);
+    this.writtenCaret = this.control ? caret : undefined;
     this.revealActiveSegment();
   }
 
@@ -521,15 +532,17 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     // decides asynchronously (checking the code before letting the form go) has to be able to call
     // `preventDefault()` after its own `await`. The captured generation/value plus connectivity and
     // completeness re-checks make a code that changed again in that window drop the stale submit.
-    setTimeout(() => {
+    this.autosubmitTimer.schedule(0, () => {
       if (token !== this.autosubmitToken || completeEvent.defaultPrevented) return;
-      if (!this.isConnected || !this.autosubmit || this.effectiveDisabled || this.readonly) return;
+      if (!this.isConnected || !this.autosubmit || isLiveDisabled(this) || this.readonly) return;
       if (this.value !== completionValue || this.filledSegmentCount !== this.renderedSegmentCount) return;
       this.submitOwningForm();
     });
   }
 
-  private commitSegmentEdit(values: string[], inputType: string, data: string | null = null): void {
+  /** Commits a fixed-cell edit and places the active cell before any event is dispatched, so a
+   *  listener that rewrites the value or selection keeps the last word. */
+  private commitSegmentEdit(values: string[], inputType: string, data: string | null, nextActive: number): void {
     this.autosubmitToken += 1;
     const previousFilled = this.filledSegmentCount;
     this.segmentValues = this.normalizedSegmentValues(values);
@@ -537,6 +550,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.rawValue = nextValue;
     super.value = nextValue;
     if (this.control) this.control.value = nextValue;
+    this.setActiveSegment(nextActive);
     this.touched = true;
     this.segmentEditPendingChange = true;
     dispatchNativeInputEvent(this, { data, inputType });
@@ -573,10 +587,20 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     return Math.max(0, values.length - 1);
   }
 
+  /** Follows a native caret move (Home, End, a held Shift selection) on keyup, but leaves the
+   *  active cell alone when the caret is still where `setActiveSegment()` put it. */
+  private onKeyUp = (): void => {
+    const control = this.control;
+    if (control && this.writtenCaret !== undefined &&
+        control.selectionStart === this.writtenCaret && control.selectionEnd === this.writtenCaret) return;
+    this.syncActiveSegmentFromSelection();
+  };
+
   /** Keeps fixed-cell keyboard editing aligned with a public compact-string selection write. */
   private syncActiveSegmentFromSelection(): void {
     const control = this.control;
     if (!control || control.selectionStart === null) return;
+    this.writtenCaret = undefined;
     const selected = this.selectedSegmentRange;
     this.activeSegmentIndex = selected?.first ?? this.segmentIndexAtCompactOffset(control.selectionStart);
   }
@@ -712,6 +736,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.autosubmitToken += 1;
+    this.autosubmitTimer.cancel();
   }
 
   override reportValidity(): boolean {
@@ -730,6 +755,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.autosubmitToken += 1;
+    this.autosubmitTimer.cancel();
     this.hostDescription.adopted();
   }
 
@@ -851,18 +878,17 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
       const values = this.normalizedSegmentValues();
+      const inputType = event.key === 'Backspace' ? 'deleteContentBackward' : 'deleteContentForward';
       if (selection) {
         for (const index of selection.indices) values[index] = '';
-        this.commitSegmentEdit(values, event.key === 'Backspace' ? 'deleteContentBackward' : 'deleteContentForward');
-        this.setActiveSegment(selection.first);
+        this.commitSegmentEdit(values, inputType, null, selection.first);
         return;
       }
       const changed = Boolean(values[this.activeSegmentIndex]);
       values[this.activeSegmentIndex] = '';
-      if (changed) {
-        this.commitSegmentEdit(values, event.key === 'Backspace' ? 'deleteContentBackward' : 'deleteContentForward');
-      }
-      if (event.key === 'Backspace') this.setActiveSegment(this.activeSegmentIndex - 1);
+      const nextActive = event.key === 'Backspace' ? this.activeSegmentIndex - 1 : this.activeSegmentIndex;
+      if (changed) this.commitSegmentEdit(values, inputType, null, nextActive);
+      else if (event.key === 'Backspace') this.setActiveSegment(nextActive);
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
@@ -875,8 +901,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       for (const index of selection.indices) values[index] = '';
     }
     values[targetIndex] = accepted;
-    this.commitSegmentEdit(values, 'insertText', accepted);
-    this.setActiveSegment(targetIndex + 1);
+    this.commitSegmentEdit(values, 'insertText', accepted, targetIndex + 1);
   };
 
   private onPaste = (event: ClipboardEvent): void => {
@@ -885,8 +910,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     event.preventDefault();
     if (!pasted) return;
     const values = Array.from({ length: this.renderedSegmentCount }, (_, index) => pasted[index] ?? '');
-    this.commitSegmentEdit(values, 'insertFromPaste', pasted);
-    this.setActiveSegment(Math.min(pasted.length, this.renderedSegmentCount - 1));
+    this.commitSegmentEdit(values, 'insertFromPaste', pasted, Math.min(pasted.length, this.renderedSegmentCount - 1));
   };
 
   private onChange = (event: Event): void => {
@@ -911,8 +935,9 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.focused = false;
     // Disabling a focused native control blurs it as plain platform
     // behaviour (nothing custom-element-specific) — that forced blur is not a real user
-    // interaction and must not flip `touched`, which could reenter an in-flight Lit update.
-    if (!this.effectiveDisabled) this.touched = true;
+    // interaction and must not flip `touched`, which could reenter an in-flight Lit update. The live
+    // check also covers a fieldset cascade that blurs before formDisabledCallback() runs.
+    if (!isLiveDisabled(this)) this.touched = true;
     this.flushPendingChange();
     relayNativeEvent(this, event);
   };
@@ -939,14 +964,15 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const hasNamedLabel = Boolean(normalizeLabel(this.label)) || this.hasLabelSlot;
     const hasLabel = hasNamedLabel || this.withLabel;
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slotPresence.has(name) },
+      presence: this.slotPresence,
+      helpTextSlot: false,
       idPrefix: this.supportingId,
       hint: this.hint,
       errorText: this.errorText,
       withHint: this.withHint,
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const intrinsicInvalid = this.touched && !this.validity.valid;
+    const intrinsicInvalid = !isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid;
     const ariaInvalid = hasError || intrinsicInvalid;
     const hostLabel = hostAriaLabel(this);
     const labelledBy = hasNamedLabel && !hostLabel ? this.labelId : nothing;
@@ -987,7 +1013,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
             @change=${this.onChange}
             @keydown=${this.onKeyDown}
             @click=${this.syncActiveSegmentFromSelection}
-            @keyup=${this.syncActiveSegmentFromSelection}
+            @keyup=${this.onKeyUp}
             @select=${this.syncActiveSegmentFromSelection}
             @paste=${this.onPaste}
             @focus=${this.onFocus}

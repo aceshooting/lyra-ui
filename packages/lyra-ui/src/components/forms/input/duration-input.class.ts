@@ -5,7 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { autocorrectConverter, blankNumberConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -27,10 +27,12 @@ import { LYRA_DEFAULT_duration, LYRA_DEFAULT_fieldRequired } from '../../../inte
 
 export type { LyraDurationInputFormat, LyraDurationInputUnit } from './duration-value.js';
 
-const fromAttribute = (attribute: string): number | null => {
-  const number = attribute.trim() ? Number(attribute) : NaN;
-  return Number.isFinite(number) && number >= 0 ? number : null;
-};
+/** A finite nonnegative amount, with negative zero read as zero so it never formats as `-0`. */
+const durationAmount = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value + 0 : null;
+const fromAttribute = (attribute: string): number | null => durationAmount(attribute.trim() ? Number(attribute) : NaN);
+const DURATION_UNIT = literalSetConverter<LyraDurationInputUnit>(['minutes', 'seconds'], 'minutes');
+const DURATION_FORMAT = literalSetConverter<LyraDurationInputFormat>(['h:mm', 'hh:mm:ss'], 'h:mm');
 const adapter: FormValueAdapter<number | null> = {
   empty: null,
   isEmpty: value => value === null,
@@ -55,6 +57,7 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
 /**
  * Edits elapsed time in hours, minutes and optional seconds. A named field submits a numeric
  * duration in the chosen unit. An empty or malformed draft has a null value and no form entry.
+ * The duration text renders left to right in every layout, like `lr-input`'s numeric content.
  * @customElement lr-duration-input
  * @attr value - Numeric reset default in the selected unit.
  * @slot label - Field caption.
@@ -102,6 +105,17 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * @cssprop --lr-input-focus-border-color - Focused field border color.
  * @cssprop --lr-input-placeholder-color - Placeholder text color.
  * @cssprop --lr-input-action-color - Fallback placeholder text color when the placeholder color is unset.
+ * @cssprop [--lr-input-number-direction=ltr] - Inline direction of the duration text, which renders
+ *   left to right so hours, separators and minutes keep their order. Set `rtl` to start the text at
+ *   the right edge in a right-to-left layout.
+ * @cssstate required - Matches while `required` is set.
+ * @cssstate optional - Matches while `required` is not set.
+ * @cssstate valid - Matches while the field satisfies its constraints. Never matches while
+ *   disabled or readonly.
+ * @cssstate invalid - Matches while it does not, before any interaction. Never matches while
+ *   disabled or readonly.
+ * @cssstate user-valid - `valid` after the user has edited, blurred, reported or submitted.
+ * @cssstate user-invalid - `invalid` after that same interaction.
  * @event input - Native input relayed after parsing the current draft.
  * @event change - Native change relayed after committing the draft.
  * @event focus - Native input focus.
@@ -128,10 +142,31 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
 
   static override styles = [LyraElement.styles, sizes, styles];
 
-  /** Unit of the value, form entry and constraints. */
-  @property({ reflect: true }) unit: LyraDurationInputUnit = 'minutes';
-  /** Display format. A nonzero seconds remainder is preserved in either mode. */
-  @property({ reflect: true }) format: LyraDurationInputFormat = 'h:mm';
+  private _unit: LyraDurationInputUnit = 'minutes';
+  /** Unit of the value, form entry and constraints. Unsupported values, and a removed attribute,
+   *  read as `'minutes'`. */
+  @property({ reflect: true, converter: DURATION_UNIT })
+  get unit(): LyraDurationInputUnit { return this._unit; }
+  set unit(next: LyraDurationInputUnit) {
+    const normalized = DURATION_UNIT.normalizeReflected(this, 'unit', next);
+    const old = this._unit;
+    if (old === normalized) return;
+    this._unit = normalized;
+    this.requestUpdate('unit', old);
+  }
+
+  private _format: LyraDurationInputFormat = 'h:mm';
+  /** Display format. A nonzero seconds remainder is preserved in either mode. Unsupported values,
+   *  and a removed attribute, read as `'h:mm'`. */
+  @property({ reflect: true, converter: DURATION_FORMAT })
+  get format(): LyraDurationInputFormat { return this._format; }
+  set format(next: LyraDurationInputFormat) {
+    const normalized = DURATION_FORMAT.normalizeReflected(this, 'format', next);
+    const old = this._format;
+    if (old === normalized) return;
+    this._format = normalized;
+    this.requestUpdate('format', old);
+  }
   /** Minimum duration, inclusive. */
   @property({ converter: blankNumberConverter(null) }) min: number | null = null;
   /** Maximum duration, inclusive. */
@@ -174,7 +209,8 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   private draft: string | undefined;
-  private edited = false;
+  // The locale the shown text was last rendered in, so a draft is re-formatted when it changes.
+  private draftLocale?: string;
   private readonly slots = new SlotPresenceController(this);
   private externalLabel?: ResolvedAriaRelationshipLease;
   private readonly descriptions = new HostDescriptionController(this, () => this.input);
@@ -183,7 +219,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   override get value(): number | null { return super.value; }
   override set value(next: number | null) {
     this.draft = undefined;
-    super.value = typeof next === 'number' && Number.isFinite(next) && next >= 0 ? next : null;
+    super.value = durationAmount(next);
     this.requestUpdate();
   }
 
@@ -230,11 +266,6 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     if (this.isConnected) this.projectExternalLabel();
   }
 
-  override formResetCallback(): void {
-    this.edited = false;
-    super.formResetCallback();
-  }
-
   private quantity(value: number): string {
     return getNumberFormat(this.effectiveLocale, {
       style: 'unit', unit: this.unit === 'seconds' ? 'second' : 'minute', unitDisplay: 'long',
@@ -271,16 +302,20 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('unit') || changed.has('format') || (changed.has('locale') && this.value !== null)) this.draft = undefined;
+    // The effective locale also follows an inherited `lang`, which `changed` never names.
+    const locale = this.effectiveLocale;
+    const relocalized = this.draftLocale !== undefined && locale !== this.draftLocale;
+    this.draftLocale = locale;
+    if (changed.has('unit') || changed.has('format') || (relocalized && this.value !== null)) this.draft = undefined;
     this.updateValidity();
   }
 
   private onEdit = (event: Event): void => {
     if (isLiveDisabled(this) || this.readonly) return;
-    this.edited = true;
     const draft = (event.currentTarget as HTMLInputElement).value;
     const value = parseDurationDraft(draft, this.unit, this.format, this.effectiveLocale);
-    this.draft = event.type === 'change' && value !== null ? undefined : draft;
+    // A commit re-formats a parsed draft and drops a blank one, so its placeholder shows again.
+    this.draft = event.type === 'change' && (value !== null || !draft.trim()) ? undefined : draft;
     super.value = value;
     this.requestUpdate();
     relayNativeEvent(this, event);
@@ -289,9 +324,10 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   };
 
   override render(): TemplateResult {
-    const caption = Boolean(this.label || this.slots.has('label'));
+    const caption = Boolean(normalizeLabel(this.label) || this.slots.has('label'));
     const barred = isBarredFromValidation(this, this.internals);
-    const surfacedError = !barred && (this.edited || this.hasInteracted) ? this.validationMessage : '';
+    // Slotted error content is the author's replacement for the built-in validation message.
+    const surfacedError = !barred && this.hasInteracted && !this.slots.has('error') ? this.validationMessage : '';
     const supporting = { presence: this.slots, idPrefix: 'duration', hint: this.hint, helpTextSlot: false,
       errorText: this.errorText || surfacedError };
     const state = formControlSupportingState(supporting);
@@ -300,7 +336,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
       <label part="form-control-label" for="duration" ?hidden=${!caption}>
         <span part="label">${this.label}<slot name="label"></slot></span>
       </label>
-      <div part="base input-wrapper"><input id="duration" part="input" type="text"
+      <div part="base input-wrapper"><input id="duration" part="input" type="text" dir="ltr"
         placeholder=${this.placeholder} ?disabled=${this.effectiveDisabled}
         ?readonly=${this.readonly} ?required=${this.required}
         aria-label=${this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? (caption ? nothing : this.localize('duration'))}

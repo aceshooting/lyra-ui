@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { bdi } from '../../../internal/bidi.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -102,10 +103,18 @@ const localeSpellcheckConverter = {
     value === null ? undefined : spellcheckConverter.fromAttribute?.(value, type),
 };
 
-function snapshotLocaleCatalog(source: unknown): LyraLocaleCatalog {
-  if (!isRuntimeArray(source)) return Object.freeze([]);
+function snapshotLocaleCatalog(source: unknown): { rows: LyraLocaleCatalog; limited: boolean } {
   const rows: Array<string | LyraLocaleEntry> = [];
-  for (let index = 0; index < Math.min(source.length, MAX_LOCALE_ENTRIES); index += 1) {
+  if (!isRuntimeArray(source)) return { rows: Object.freeze(rows) as LyraLocaleCatalog, limited: false };
+  let length: number;
+  try {
+    length = Number(source.length);
+  } catch {
+    // A hostile length getter leaves no readable entry; the catalog admits nothing.
+    return { rows: Object.freeze(rows) as LyraLocaleCatalog, limited: false };
+  }
+  const count = Number.isFinite(length) ? Math.min(length, MAX_LOCALE_ENTRIES) : 0;
+  for (let index = 0; index < count; index += 1) {
     try {
       const raw = source[index];
       if (typeof raw === 'string') {
@@ -131,7 +140,7 @@ function snapshotLocaleCatalog(source: unknown): LyraLocaleCatalog {
       // A hostile getter invalidates only that row; later valid locales remain reachable.
     }
   }
-  return Object.freeze(rows) as LyraLocaleCatalog;
+  return { rows: Object.freeze(rows) as LyraLocaleCatalog, limited: length > MAX_LOCALE_ENTRIES };
 }
 
 interface NormalizedLocaleEntry {
@@ -293,8 +302,8 @@ export interface LyraLocalePickerEventMap {
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
- * @csspart form-control-label - The `<label>` element (only rendered — and only contributes to
- *   the accessible name — once `label` is non-empty).
+ * @csspart form-control-label - The `<label>` element. It stays in the tree but is hidden, and
+ *   contributes no accessible name, until `label` is non-empty or the `label` slot has content.
  * @csspart trigger - The trigger button (positioning anchor).
  * @csspart trigger-flag - The trigger's leading `<lr-flag>` for the current value (present only
  *   while `withoutFlags` is off and `triggerDisplay` is not `label`).
@@ -328,7 +337,7 @@ export interface LyraLocalePickerEventMap {
  *   of the options popover, still capped by the viewport, the space beside the trigger and the
  *   popover's `28rem` maximum.
  * @cssprop [--lr-locale-picker-gap=var(--lr-space-xs)] - Trigger and option child gap.
- * @cssprop [--lr-locale-picker-radius=var(--lr-radius)] - Trigger/listbox/option corner radius.
+ * @cssprop [--lr-locale-picker-radius=var(--lr-form-control-radius)] - Trigger/listbox/option corner radius.
  * @cssprop [--lr-locale-picker-trigger-radius=var(--lr-locale-picker-radius)] - Corner radius of the trigger
  * only; the listbox and options keep `--lr-locale-picker-radius`.
  * @cssprop [--lr-locale-picker-trigger-hover-bg=var(--lr-color-brand-quiet)] - Trigger hover background.
@@ -382,7 +391,6 @@ export interface LyraLocalePickerEventMap {
  *   `fixed` default, read from computed style when it is (re)positioned. Set it once on `:root`,
  *   a theme, or one clipping ancestor to change every unset locale picker beneath it; an
  *   unrecognized value falls back to `fixed`.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 6.0.0
  */
@@ -448,8 +456,9 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   set locales(next: LyraLocaleCatalog | undefined) {
     this.cancelLocaleLoad();
     const previous = this._locales;
-    this.inputLimited = isRuntimeArray(next) && next.length > MAX_LOCALE_ENTRIES;
-    this._locales = next === undefined ? undefined : snapshotLocaleCatalog(next);
+    const snapshot = next === undefined ? undefined : snapshotLocaleCatalog(next);
+    this.inputLimited = snapshot?.limited ?? false;
+    this._locales = snapshot?.rows;
     this.requestUpdate('locales', previous);
   }
 
@@ -642,10 +651,10 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     if (this.deferFocusUntilRendered(options)) return;
     if (!isLiveDisabled(this)) this.triggerElement?.focus(options);
   }
-  /** Blur the internal trigger or the optional focused search input. */
+  /** Blur whichever internal control holds focus: the trigger, the optional search input, or Retry. */
   override blur(): void {
-    if (this.searchElement && shadowFocusTarget(this) === this.searchElement) this.searchElement.blur();
-    else this.triggerElement?.blur();
+    const active = shadowFocusTarget(this);
+    if (isHtmlElement(active)) active.blur();
   }
   /** Activates the internal trigger -- `HTMLElement.prototype.click()` on a custom element with
    *  no native click semantics is otherwise a silent no-op. Mirrors `<lr-select>`'s identical
@@ -691,7 +700,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.lastRenderedOpen = false;
     this.clearSearch();
     this.cancelLocaleLoad();
-    this.loadAnnouncements.releaseChannel('polite');
     this.listboxHidden = true;
     super.disconnectedCallback();
     this.cleanup?.();
@@ -713,7 +721,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.popupController.cancel();
     this.clearSearch();
     this.cancelLocaleLoad();
-    this.loadAnnouncements.releaseChannel('polite');
     super.adoptedCallback();
     this.description.adopted();
     this.cleanup?.();
@@ -975,7 +982,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     // `updated()`'s own `data-invalid` branch only runs for a `touched`/`required`/`value` change,
     // none of which this is, so the styling hook is written here directly; the `requestUpdate()`
     // re-renders `aria-invalid`, which reads the same freshly-moved `internals.validity`.
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute('data-invalid', !this.isBarred() && this.touched && !this.internals.validity.valid);
     this.requestUpdate();
   }
 
@@ -1222,9 +1229,12 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     super.updated(changed);
     if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.limitAnnouncements.announcePolite(this.localize('localePickerInputLimit'));
     this.limitMounted = true;
+    // The active-row marker is owned here alone: the guarded row template never binds it, so a
+    // guard re-run cannot leave a stale marker that Lit no longer tracks.
     const activeId = this.open && this.activeIndex >= 0 ? `${this.listId}-opt-${this.activeIndex}` : '';
-    const previous = this.renderRoot.querySelector('[part="option"][data-active]');
-    if (previous?.id !== activeId) previous?.removeAttribute('data-active');
+    for (const previous of this.renderRoot.querySelectorAll('[part="option"][data-active]')) {
+      if (previous.id !== activeId) previous.removeAttribute('data-active');
+    }
     if (activeId) this.renderRoot.querySelector(`[id="${activeId}"]`)?.setAttribute('data-active', '');
     const reposition =
       (changed.has('open') && !this.openVetoed) ||
@@ -1349,7 +1359,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.open ? this.hide() : this.show();
   };
   private onTriggerBlur = (event: FocusEvent): void => {
-    if (this.isSearchFocusTransfer(event)) {
+    if (this.isInternalFocusTransfer(event)) {
       event.stopPropagation();
       return;
     }
@@ -1369,7 +1379,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     relayNativeEvent(this, event);
   };
   private onTriggerFocus = (event: FocusEvent): void => {
-    if (this.isSearchFocusTransfer(event)) {
+    if (this.isInternalFocusTransfer(event)) {
       event.stopPropagation();
       return;
     }
@@ -1380,10 +1390,11 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     relayNativeEvent(this, event);
   };
 
-  private isSearchFocusTransfer(event: FocusEvent): boolean {
+  /** Focus moving between the trigger, the optional search input and Retry stays inside the
+   *  control, so it neither relays focus/blur nor counts as leaving the field. */
+  private isInternalFocusTransfer(event: FocusEvent): boolean {
     const related = event.relatedTarget;
-    return (this.searchable || event.currentTarget === this.searchElement || related === this.searchElement) &&
-      related !== null && 'nodeType' in related && this.renderRoot.contains(related as Node);
+    return isElementNode(related) && this.renderRoot.contains(related);
   }
 
   private onSearchInput = (event: Event): void => {
@@ -1547,7 +1558,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.commit(tag);
   };
 
-  private renderRows(rows: NormalizedLocaleEntry[], activeId: string): TemplateResult[] {
+  private renderRows(rows: NormalizedLocaleEntry[]): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;
       const selected = entry.tag === this._value;
@@ -1557,7 +1568,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
         role="option"
         data-value=${entry.tag}
         aria-selected=${selected ? 'true' : 'false'}
-        ?data-active=${id === activeId}
       >
         ${!this.withoutFlags
           ? entry.country
@@ -1612,11 +1622,11 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
           aria-busy=${this.loadingTag !== undefined ? 'true' : 'false'}
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls=${this.listId}
-          aria-activedescendant=${this.searchable ? nothing : activeId}
+          aria-activedescendant=${this.searchable || !activeId ? nothing : activeId}
           aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('localePickerLabel'))}
           aria-describedby=${describedBy || nothing}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-invalid=${hasError || (this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+          aria-invalid=${hasError || (!this.isBarred() && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
           ?disabled=${this.effectiveDisabled}
           @click=${this.onTriggerClick}
           @keydown=${this.onKeyDown}
@@ -1671,17 +1681,17 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
               @blur=${this.onTriggerBlur}
             >
             <div id=${`${this.listId}-matches`} role="listbox" aria-label=${this.localize('localePickerLabel')}>
-              ${this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows, activeId))}
+              ${this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))}
             </div>
             ${rows.length ? nothing : html`<div part="empty" id=${`${this.listId}-empty`}>${this.localize('localePickerEmpty')}</div>`}
-          ` : this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows, activeId))}
+          ` : this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))}
         </div>
         ${this.loadingTag !== undefined || this.loadFailureTag !== undefined ? html`
           <div id="locale-picker-load-status" part="load-status" data-form-control-row ?data-failed=${this.loadingTag === undefined}>
             ${this.loadingTag !== undefined ? this.localize('loading') : this.localize('statusError')}
             ${this.loadFailureTag !== undefined ? html`<button part="load-retry" type="button" ?disabled=${this.effectiveDisabled} @click=${this.retryLocaleLoad}
-              @focus=${this.searchable ? this.onTriggerFocus : nothing}
-              @blur=${this.searchable ? this.onTriggerBlur : nothing}>${this.localize('retry')}</button>` : nothing}
+              @focus=${this.onTriggerFocus}
+              @blur=${this.onTriggerBlur}>${this.localize('retry')}</button>` : nothing}
           </div>` : nothing}
         ${renderFormControlHintError({ idPrefix: 'locale-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}
       </div>

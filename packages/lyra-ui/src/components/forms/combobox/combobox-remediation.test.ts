@@ -1,5 +1,9 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import type { LyraCombobox } from '../../lr-combobox.js';
+import type { ComboboxSourceRow } from './combobox.class.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { LyraOption as LyraOptionClass, type LyraOption } from '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
 import '../../lr-combobox.js';
@@ -529,4 +533,139 @@ it('combobox mounts its option rows the first time the listbox opens', async () 
   expect(count(), 'a closed combobox renders no rows').to.equal(0);
   await el.show();
   expect(count()).to.equal(2);
+});
+
+describe('combobox listbox cap, validity projection, focus and supporting text', () => {
+  const inputOf = (el: LyraCombobox): HTMLInputElement =>
+    el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  const rows = (el: LyraCombobox): HTMLElement[] =>
+    Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="option"]'));
+
+  it('keeps the visible-options cap while the listbox is scrolled', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox multiple visible-options="3">${Array.from(
+      { length: 30 }, (_, index) => html`<lr-option value=${`v${index}`}>Option ${index}</lr-option>`)}</lr-combobox>`);
+    await el.show();
+    const listbox = el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => listbox.style.getPropertyValue('max-block-size') !== '', 'the cap is published');
+    const cap = listbox.style.getPropertyValue('max-block-size');
+    listbox.scrollTop = 240;
+    await waitUntil(() => listbox.scrollTop > 0);
+    el.value = ['v1'];
+    await settle(el);
+    expect(listbox.style.getPropertyValue('max-block-size')).to.equal(cap);
+  });
+
+  it('drops the touched invalid projection once the combobox is barred from validation', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick"><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+    el.addEventListener('invalid', (event) => event.preventDefault());
+    el.setCustomValidity('Choose again');
+    el.reportValidity();
+    await el.updateComplete;
+    expect(inputOf(el).getAttribute('aria-invalid')).to.equal('true');
+    for (const barrier of ['disabled', 'readonly'] as const) {
+      el[barrier] = true;
+      await el.updateComplete;
+      expect(inputOf(el).getAttribute('aria-invalid'), barrier).to.equal('false');
+      el[barrier] = false;
+      await el.updateComplete;
+      expect(inputOf(el).getAttribute('aria-invalid')).to.equal('true');
+    }
+  });
+
+  it('shows a filter listener inputValue correction in the native field', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Code"><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+    el.addEventListener('lr-filter', (event) => {
+      const clean = event.detail.value.replace(/[0-9]/g, '');
+      if (clean !== event.detail.value) el.inputValue = clean;
+    });
+    const input = inputOf(el);
+    for (const text of ['ab', 'ab1']) {
+      input.value = text;
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: text.at(-1)!, inputType: 'insertText' }));
+      await el.updateComplete;
+    }
+    expect(el.inputValue).to.equal('ab');
+    expect(input.value).to.equal('ab');
+  });
+
+  it('keeps keyboard focus in the tag row when the last tag is removed', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox multiple label="Pick" .value=${['a', 'b']}>
+      <lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option></lr-combobox>`);
+    await settle(el);
+    const removes = () => Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="tag__remove-button"]'));
+    expect(removes().length).to.equal(2);
+    await focusByKeyboard(removes()[1]!);
+    await sendKeys({ press: 'Enter' });
+    await settle(el);
+    expect(el.value).to.deep.equal(['a']);
+    await waitUntil(() => el.shadowRoot!.activeElement === removes()[0], 'focus stays on the remaining remove button');
+    await sendKeys({ press: 'Enter' });
+    await settle(el);
+    expect(el.value).to.deep.equal([]);
+    await waitUntil(() => el.shadowRoot!.activeElement === inputOf(el), 'the last removal moves focus to the input');
+  });
+
+  it('keeps the picked row among rows sharing one value through events, selectedRows and a refresh', async () => {
+    const catalog: ComboboxSourceRow[] = [{ value: 'dup', label: 'One', data: 1 }, { value: 'dup', label: 'Two', data: 2 }];
+    let calls = 0;
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick" source-delay="0"></lr-combobox>`);
+    el.source = async () => { calls += 1; return catalog; };
+    const requested: unknown[] = [];
+    const changed: unknown[] = [];
+    el.addEventListener('lr-change-request', (event) => requested.push(event.detail.data));
+    el.addEventListener('lr-change', (event) => changed.push(event.detail.data));
+    for (const [index, data] of [[1, 2], [0, 1]] as const) {
+      await el.show();
+      await waitUntil(() => rows(el).length === 2, 'both rows render');
+      const before = calls;
+      rows(el)[index]!.click();
+      await el.updateComplete;
+      expect(requested.at(-1)).to.deep.equal([data]);
+      expect(changed.at(-1)).to.deep.equal([data]);
+      expect(el.selectedRows.map((row) => row.data)).to.deep.equal([data]);
+      await waitUntil(() => calls > before, 'the pick refreshes the source');
+      await settle(el);
+      expect(el.selectedRows.map((row) => row.data), 'after the refresh').to.deep.equal([data]);
+      if (index === 1) {
+        el.value = '';
+        await el.updateComplete;
+      }
+    }
+  });
+
+  it('lets slotted error content replace errorText', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick" error-text="Property copy">
+      <span slot="error">Slotted copy</span><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+    await settle(el);
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(error.hidden).to.equal(false);
+    expect(error.textContent!.trim()).to.equal('');
+    el.querySelector('[slot="error"]')!.remove();
+    await waitUntil(() => error.textContent!.trim() === 'Property copy', 'errorText returns without slotted content');
+  });
+
+  it('paints no pointer affordance on remove and clear buttons while readonly or disabled', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox data-lr-theme-scope multiple with-clear readonly
+      style="--lr-transition-fast: 0s" .value=${['a']}><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+    await settle(el);
+    const remove = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="tag__remove-button"]')!;
+    const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    expect(remove.disabled && clear.disabled).to.equal(true);
+    try {
+      for (const [button, property] of [[remove, 'backgroundColor'], [clear, 'color']] as const) {
+        const rest = getComputedStyle(button)[property];
+        await hoverUntilMatched(button, 'the pointer never hovered the button');
+        await settlePointer();
+        expect(getComputedStyle(button)[property]).to.equal(rest);
+        expect(getComputedStyle(button).cursor).to.equal('default');
+      }
+    } finally {
+      await resetMouse();
+    }
+    el.readonly = false;
+    el.disabled = true;
+    await settle(el);
+    expect(getComputedStyle(remove).cursor).to.equal('not-allowed');
+    expect(getComputedStyle(clear).cursor).to.equal('not-allowed');
+  });
 });

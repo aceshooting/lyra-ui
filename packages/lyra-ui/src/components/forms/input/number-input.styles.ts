@@ -1,4 +1,4 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -27,7 +27,7 @@ export const styles = css`
     font-size: var(--lr-input-font-size, var(--_lr-input-font-size-default));
     /* Hover/active below repaint color, and active also fills a background, so both channels
        need to ease; without this these buttons' paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
     ${iconCentring}
   }
   [part~='stepper-down']:not(:disabled):hover,
@@ -52,6 +52,11 @@ export const styles = css`
   [part~='stepper-down']:disabled,
   [part~='stepper-up']:disabled {
     cursor: not-allowed;
+  }
+  /* readonly disables the steppers while the host stays enabled; a disabled host already dims the
+     whole row, so only that case dims the buttons themselves. */
+  :host(:not(:disabled)) [part~='stepper']:disabled {
+    opacity: var(--lr-opacity-disabled);
   }
   /* The shared chevron points inline-end, so each stepper rotates it onto the block axis -- on the
      svg, not the button, which owns the focus ring and hit area. internal/icons.ts's

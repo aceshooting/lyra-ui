@@ -4,7 +4,6 @@ import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import {
@@ -12,7 +11,6 @@ import {
 } from '../../../internal/converters.js';
 import { LyraInput } from './input.class.js';
 import type { LyraInputEventMap } from './input-shared.js';
-import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
@@ -167,7 +165,9 @@ export class LyraNumberInput extends LyraInput {
 
   private keypadSession?: { original: string; text: string };
   private keypadWriting = false;
-  private keypadAnnouncements?: AnnouncementSinkController;
+  // Registered with the host, so its polite channel follows connection and adoption; `updated()`
+  // keeps the channel mounted while `keypad` is set, ahead of the first announcement.
+  private readonly keypadAnnouncements = new AnnouncementSinkController(this);
 
   /** Hides the increment/decrement pair for a bare numeric field. */
   @property({ type: Boolean, attribute: 'without-steppers' }) withoutSteppers = false;
@@ -188,7 +188,12 @@ export class LyraNumberInput extends LyraInput {
   // formatted `value`. `pendingTextEdit` carries a parse from `valueFromNativeText()` into the
   // `value` write that immediately follows it, so only that write keeps the typed text.
   private draftText: string | null = null;
-  private pendingTextEdit?: { text: string; value: string };
+  // Whether `draftText` did not parse, judged in the locale and separator mode it was typed in, so
+  // a later locale change neither validates nor invalidates text the user has not re-entered.
+  private draftUnparsed = false;
+  private pendingTextEdit?: { text: string; value: string; unparsed: boolean };
+  // The entry mode a draft was last shown under: a parsed draft re-formats when it changes.
+  private draftMode?: string;
   private localizedProbe?: HTMLInputElement;
 
   constructor() {
@@ -208,7 +213,9 @@ export class LyraNumberInput extends LyraInput {
     if (!this.keypadWriting && (this.pendingTextEdit || next !== this.value)) this.keypadSession = undefined;
     const edit = this.pendingTextEdit;
     this.pendingTextEdit = undefined;
-    this.draftText = edit !== undefined && edit.value === (next ?? '') ? edit.text : null;
+    const keepsDraft = edit !== undefined && edit.value === (next ?? '');
+    this.draftText = keepsDraft ? edit.text : null;
+    this.draftUnparsed = keepsDraft && edit.unparsed;
     super.value = next;
   }
 
@@ -224,8 +231,9 @@ export class LyraNumberInput extends LyraInput {
 
   protected override valueFromNativeText(text: string): string {
     if (!this.textEntry) return super.valueFromNativeText(text);
-    const value = this.parseEntry(text) ?? '';
-    this.pendingTextEdit = { text, value };
+    const parsed = this.parseEntry(text);
+    const value = parsed ?? '';
+    this.pendingTextEdit = { text, value, unparsed: parsed === null };
     return value;
   }
 
@@ -234,7 +242,9 @@ export class LyraNumberInput extends LyraInput {
   protected override get constraintControl(): HTMLInputElement | null {
     const rendered = super.constraintControl;
     if (!this.textEntry || !rendered) return rendered;
-    const probe = (this.localizedProbe ??= this.ownerDocument.createElement('input'));
+    // Owned by the current document, so adoption never leaves the probe in the previous one.
+    let probe = this.localizedProbe;
+    if (probe?.ownerDocument !== this.ownerDocument) probe = this.localizedProbe = this.ownerDocument.createElement('input');
     probe.type = 'number';
     probe.min = this.min == null ? '' : String(this.min);
     probe.max = this.max == null ? '' : String(this.max);
@@ -243,9 +253,9 @@ export class LyraNumberInput extends LyraInput {
     return probe;
   }
 
-  /** Whether the localized field holds typed text that does not parse in the effective locale. */
+  /** Whether the localized field holds typed text that did not parse when it was typed. */
   private get hasUnparsedDraft(): boolean {
-    return this.textEntry && this.draftText !== null && this.parseEntry(this.draftText) === null;
+    return this.textEntry && this.draftText !== null && this.draftUnparsed;
   }
 
   protected override updateValidity(): void {
@@ -270,9 +280,24 @@ export class LyraNumberInput extends LyraInput {
     this.stepFromButton(event.key === 'ArrowUp' ? 'up' : 'down');
   };
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // A draft that parsed re-displays as its value in a new locale or separator mode; one that did
+    // not stays as typed, still reported as bad input. Leaving text entry drops either.
+    const mode = `${this.textEntry}|${this.effectiveLocale}|${this.decimalSeparator}`;
+    if (this.draftText !== null && this.draftMode !== undefined && mode !== this.draftMode) {
+      if (!this.textEntry || !this.draftUnparsed) {
+        this.draftText = null;
+        this.draftUnparsed = false;
+      }
+    }
+    this.draftMode = mode;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('localized') || changed.has('keypad') || changed.has('decimalSeparator')) this.updateValidity();
+    if (changed.has('keypad')) this.keypadAnnouncements.setExclusiveChannel(this.keypad ? 'polite' : undefined);
     if (!this.keypad || this.effectiveDisabled || this.readonly) this.keypadSession = undefined;
     this.syncSpinbuttonSemantics();
   }
@@ -282,7 +307,7 @@ export class LyraNumberInput extends LyraInput {
    *  again when the field returns to the native number input. */
   private syncSpinbuttonSemantics(): void {
     const native = this.input;
-    if (!native) return;
+    if (!native || (!this.textEntry && !native.hasAttribute('role'))) return;
     const attributes: Record<string, string | null> = { role: null, 'aria-valuenow': null, 'aria-valuetext': null, 'aria-valuemin': null, 'aria-valuemax': null };
     if (this.textEntry) {
       const number = this.valueAsNumber;
@@ -291,8 +316,9 @@ export class LyraNumberInput extends LyraInput {
       attributes['role'] = 'spinbutton';
       attributes['aria-valuenow'] = Number.isFinite(number) ? String(number) : null;
       attributes['aria-valuetext'] = native.value === '' ? null : native.value;
-      attributes['aria-valuemin'] = this.min != null && String(this.min) !== '' && Number.isFinite(min) ? String(min) : null;
-      attributes['aria-valuemax'] = this.max != null && String(this.max) !== '' && Number.isFinite(max) ? String(max) : null;
+      // A blank or whitespace-only bound is no bound natively; `Number('  ')` would publish `0`.
+      attributes['aria-valuemin'] = this.min != null && String(this.min).trim() !== '' && Number.isFinite(min) ? String(min) : null;
+      attributes['aria-valuemax'] = this.max != null && String(this.max).trim() !== '' && Number.isFinite(max) ? String(max) : null;
     }
     for (const [name, value] of Object.entries(attributes)) {
       if (value === null) native.removeAttribute(name);
@@ -301,13 +327,9 @@ export class LyraNumberInput extends LyraInput {
   }
 
   override connectedCallback(): void {
-    super.connectedCallback();
+    // Restored first: the base connection recomputes validity, which depends on the type.
     this.type = 'number';
-    this.syncMappedStates();
-  }
-
-  private syncMappedStates(): void {
-    setCustomState(this.internals, 'blank', this.value === '');
+    super.connectedCallback();
   }
 
   private onFocusWithin = (): void => {
@@ -331,8 +353,7 @@ export class LyraNumberInput extends LyraInput {
       // One snapshot for the whole gesture: a listener rewriting `value` between the native and
       // library events must not make this step's `lr-input` and `lr-change` disagree.
       const value = this.value;
-      dispatchNativeInputEvent(this, { inputType: 'insertReplacementText' });
-      this.emit('lr-input', { value });
+      this.announceUserEdit('insertReplacementText');
       this.commitUserEdit(value, checkpoint);
     }
     // The buttons are not tab stops, so a click would otherwise leave focus nowhere useful --
@@ -350,6 +371,8 @@ export class LyraNumberInput extends LyraInput {
 
   override disconnectedCallback(): void {
     this.keypadSession = undefined;
+    // Removing a focused field dispatches no `focusout` in every engine.
+    setCustomState(this.internals, 'focused', false);
     super.disconnectedCallback();
   }
 
@@ -359,12 +382,11 @@ export class LyraNumberInput extends LyraInput {
   }
 
   private keypadText(text: string): string {
-    const digits = getNumberFormat(this.effectiveLocale, { useGrouping: false });
     const symbols = localeNumberSymbols(this.effectiveLocale);
     return text.replace(/[0-9.-]/g, digit => {
       if (digit === '.') return symbols.decimal;
       if (digit === '-') return symbols.negativePrefix;
-      return digits.format(Number(digit));
+      return symbols.localDigits.get(digit) ?? digit;
     });
   }
 
@@ -372,8 +394,8 @@ export class LyraNumberInput extends LyraInput {
     this.keypadWriting = true;
     try { this.writeUserEdit(() => { this.value = value; }); } finally { this.keypadWriting = false; }
     this.requestUpdate();
-    dispatchNativeInputEvent(this, { inputType, data });
-    this.emit('lr-input', { value });
+    // Each tap feeds a `debounce`d `lr-input-settled` the way a keystroke does.
+    this.announceUserEdit(inputType, data);
   }
 
   private pressKeypad(key: string): void {
@@ -387,12 +409,13 @@ export class LyraNumberInput extends LyraInput {
       if (key === 'cancel') {
         if (this.value !== session.original) this.keypadInput(session.original, 'insertReplacementText', this.keypadText(session.original));
         this.clearEditCheckpoint();
-        this.keypadAnnouncements?.announcePolite(this.keypadText(this.value) || this.localize('timeInputEmptySegment'));
-      } else if (this.value !== session.original) {
-        this.commitUserEdit(this.value);
-      } else {
-        this.clearEditCheckpoint();
+        this.keypadAnnouncements.announcePolite(this.keypadText(this.value) || this.localize('timeInputEmptySegment'));
+        return;
       }
+      // Compared with the value the uncommitted edit started from, which includes keyboard edits
+      // made before the keypad session began.
+      if (this.value !== (this.pendingEditOrigin ?? session.original)) this.commitUserEdit(this.value);
+      else this.clearEditCheckpoint();
       return;
     }
     const original = session?.original ?? this.value;
@@ -411,13 +434,13 @@ export class LyraNumberInput extends LyraInput {
       if (fraction !== undefined && fraction.length >= fractions) return;
       next = text + key;
     }
-    if (next === '-') next = '';
+    // A lone sign, with or without a separator, is no number yet: start again from blank.
+    if (next === '-' || next === '-.') next = '';
     this.keypadSession = { original, text: next };
     const canonical = next.endsWith('.') ? next.slice(0, -1) : next;
     const inputType = key === 'backspace' ? 'deleteContentBackward' : session ? 'insertText' : 'insertReplacementText';
     this.keypadInput(canonical, inputType, key === 'backspace' ? null : this.keypadText(key));
     if (this.keypadSession?.text === next) {
-      this.keypadAnnouncements ??= new AnnouncementSinkController(this);
       this.keypadAnnouncements.announcePolite(this.keypadText(next) || this.localize('timeInputEmptySegment'));
     }
   }
@@ -428,7 +451,7 @@ export class LyraNumberInput extends LyraInput {
     const fractional = finiteInteger(this.fractionDigits, 2, 0, 150) > 0;
     const keys = [...KEYPAD_DIGIT_ROWS, '0', ...(fractional ? ['.'] : [])].map(key => ({ key, text: this.keypadText(key) }));
     return renderKeypad({
-      label: this.accessibleLabel || this.label || this.localize('inputLabel'),
+      label: this.keypadLabel,
       output: this.keypadText(this.keypadSession?.text ?? this.value),
       keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
       actions: [

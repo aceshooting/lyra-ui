@@ -7,12 +7,14 @@ import {
   formControlFocusHalo,
   formControlRequiredMarker,
   formControlLabelDisplay,
+  formControlSupportingTone,
 } from '../../../internal/form-control.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   ${formControlAppearance}
   :host {
-    display: block;
+    ${blockHost}
     --_lr-code-editor-min-block-size: var(--lr-size-8rem);
     --_lr-code-editor-line-height: 1.5;
     --_lr-code-editor-tab-size: 2;
@@ -64,6 +66,9 @@ export const styles = css`
     block-size: 100%;
     max-block-size: var(--lr-code-editor-max-block-size, none);
     contain: size;
+    /* Size containment ignores the text, so a shrink-to-fit allocation reads this width instead of
+       collapsing the frame to its border; the host never grows past its container. */
+    contain-intrinsic-inline-size: var(--lr-size-20rem);
     contain-intrinsic-block-size: var(
       --lr-code-editor-min-block-size,
       var(--_lr-code-editor-min-block-size)
@@ -249,14 +254,7 @@ export const styles = css`
   :host(:not(:disabled)) [part='editor']:hover {
     border-color: var(--lr-code-editor-hover-border-color, var(--lr-color-brand));
   }
-  [part='hint'],
-  [part='error'] {
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
-  }
-  [part='error'] {
-    color: var(--lr-color-danger);
-  }
+  ${formControlSupportingTone}
   :host(:state(user-invalid)) [part='editor'],
   :host([data-invalid]) [part='editor'] {
     border-color: var(--lr-code-editor-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));

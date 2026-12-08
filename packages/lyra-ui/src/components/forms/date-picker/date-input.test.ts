@@ -2163,3 +2163,70 @@ it('shares the date-input transition completion with lifecycle listeners', async
   await result;
   expect(el.open).to.equal(false);
 });
+
+describe('lr-date-input value assignment and accessor hardening', () => {
+  it('discards an uncommitted typed draft when the committed value is assigned again', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input value="2026-07-15"></lr-date-input>`);
+    const input = el.input!;
+    const shown = input.value;
+    input.value = 'not a date';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    const committed = el.value;
+    el.value = committed;
+    expect(input.value).to.equal(shown);
+    input.dispatchEvent(new FocusEvent('blur'));
+    expect(el.validity.badInput).to.equal(false);
+    expect(el.value).to.equal('2026-07-15');
+  });
+
+  it('reads Date setters through the native date slot, ignoring overridden instance methods', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input></lr-date-input>`);
+    const hostile = (date: Date): Date => Object.assign(date, {
+      getTime(): number { throw new Error('tampered'); },
+      getUTCFullYear(): number { throw new Error('tampered'); },
+    });
+    el.valueAsLocalDate = hostile(new Date(2026, 0, 2));
+    expect(el.value).to.equal('2026-01-02');
+    el.valueAsUTCDate = hostile(new Date(Date.UTC(2026, 0, 3)));
+    expect(el.value).to.equal('2026-01-03');
+    el.mode = 'range';
+    el.valueAsRange = { from: hostile(new Date(2026, 0, 9)), to: hostile(new Date(2026, 0, 5)) };
+    expect(el.value).to.equal('2026-01-05/2026-01-09');
+  });
+
+  it('widens the popup for side presets only when the nested calendar can render them', async () => {
+    const presets = [{ label: 'First week', start: '2026-01-01', end: '2026-01-07' }];
+    const el = await fixture<LyraDateInput>(html`<lr-date-input mode="range" presets-placement="start"
+      .presets=${presets} open></lr-date-input>`);
+    const popup = el.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
+    expect(popup.hasAttribute('data-side-presets')).to.equal(true);
+    el.granularity = 'week';
+    await el.updateComplete;
+    expect(popup.hasAttribute('data-side-presets'), 'week ranges render no preset row').to.equal(false);
+    el.granularity = 'day';
+    el.presets = { length: 1 } as unknown as typeof presets;
+    await el.updateComplete;
+    expect(popup.hasAttribute('data-side-presets'), 'a non-array assignment renders no preset row').to.equal(false);
+  });
+
+  it('treats a whitespace-only host aria-label as absent when naming the field', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input aria-label="   "></lr-date-input>`);
+    expect(el.input!.getAttribute('aria-label')).to.equal('Date');
+    el.setAttribute('aria-label', 'Due date');
+    await el.updateComplete;
+    expect(el.input!.getAttribute('aria-label')).to.equal('Due date');
+  });
+
+  it('skips the visibility revalidation render when no constraint depends on the current day', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input value="2026-07-14"></lr-date-input>`);
+    const priv = el as unknown as { validityRevision: number };
+    const before = priv.validityRevision;
+    el.ownerDocument.dispatchEvent(new Event('visibilitychange'));
+    await el.updateComplete;
+    expect(priv.validityRevision).to.equal(before);
+    el.disableFuture = true;
+    el.ownerDocument.dispatchEvent(new Event('visibilitychange'));
+    await el.updateComplete;
+    expect(priv.validityRevision).to.equal(before + 1);
+  });
+});

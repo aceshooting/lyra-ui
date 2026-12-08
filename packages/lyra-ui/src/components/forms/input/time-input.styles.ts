@@ -182,7 +182,6 @@ export const styles = css`
     color: var(--lr-time-input-action-color, var(--lr-color-text-quiet));
     cursor: pointer;
     font: inherit;
-    line-height: var(--lr-line-height-none);
     ${interactiveTransition}
     ${iconCentring}
   }
@@ -314,15 +313,6 @@ export const styles = css`
     color: var(--lr-time-input-column-selected-color, var(--lr-color-on-brand));
     font-weight: var(--lr-time-input-column-selected-font-weight, var(--lr-font-weight-semibold));
   }
-  /* Forced colours flatten the selected fill into the column; the system selection pair keeps the
-     selected option distinguishable. */
-  @media (forced-colors: active) {
-    [part~='column-item-selected'] {
-      forced-color-adjust: none;
-      background: Highlight;
-      color: HighlightText;
-    }
-  }
   :where([part~='column-item-selected']):hover {
     background: var(
       --lr-time-input-column-selected-hover-bg,
@@ -334,6 +324,18 @@ export const styles = css`
       --lr-time-input-column-selected-active-bg,
       ${activeFill('var(--lr-time-input-column-selected-bg, var(--lr-color-brand))')}
     );
+  }
+  /* Forced colours flatten the selected fill into the column; the system selection pair keeps the
+     selected option distinguishable. It follows the pointer rules above so a hovered or pressed
+     selected option keeps the pair instead of an author mix. */
+  @media (forced-colors: active) {
+    [part~='column-item-selected'],
+    [part~='column-item-selected']:hover,
+    [part~='column-item-selected']:active {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
   }
   [part='now-button'] {
     inline-size: 100%;
@@ -347,11 +349,12 @@ export const styles = css`
     color: inherit;
     cursor: pointer;
     font: inherit;
+    ${interactiveTransition}
   }
-  [part='now-button']:hover {
+  [part='now-button']:not(:disabled):hover {
     background: var(--lr-time-input-action-hover-bg, var(--lr-color-brand-quiet));
   }
-  [part='now-button']:active {
+  [part='now-button']:not(:disabled):active {
     background: var(
       --lr-time-input-action-active-bg,
       ${activeFill('var(--lr-time-input-action-hover-bg, var(--lr-color-brand-quiet))')}
@@ -359,6 +362,9 @@ export const styles = css`
   }
   [part='now-button']:focus-visible {
     ${focusRing}
+  }
+  [part='now-button']:disabled {
+    ${disabledControl}
   }
 
   ${formControlSupportingText}

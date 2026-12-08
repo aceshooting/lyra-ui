@@ -2,7 +2,9 @@ import { nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, resolveValidityAnchor } from '../../../internal/anchored-validity.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -37,6 +39,8 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * Edits one date and time with a localized calendar and segmented clock. A named zone gives
  * the form a UTC instant. Without a zone it submits a timezone-free local date and time, and an
  * assigned instant (`Z` or an explicit offset) is read on the browser's own wall clock.
+ * Host `aria-describedby` targets and `ariaDescribedByElements` describe the editor group ahead of
+ * its own hint and error. The editors' popup, clear and validity events stay inside the field.
  * @customElement lr-date-time-input
  * @attr value - Initial ISO date and time, restored on form reset.
  * @slot label - Caption for the combined field.
@@ -60,6 +64,8 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * @cssprop [--lr-form-control-required-content=' *'] - Text of the required field marker.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required marker color.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space before the required marker.
+ * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Border of both editors
+ *   while the combined field matches `:state(user-invalid)`; a focused editor keeps its focus border.
  * @event input - Native event after a user edit.
  * @event change - Native event after a changed value commits.
  * @event lr-input - A user edit with detail `{ value, previousValue }`.
@@ -108,6 +114,8 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   private readonly slots = new SlotPresenceController(this);
+  private readonly hostDescription = new HostDescriptionController(this,
+    () => this.renderRoot.querySelector<HTMLElement>('[role="group"]'));
   private displaySource = '';
   private partial = false;
   private edited = false;
@@ -117,6 +125,24 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   private get dateField() { return this.shadowRoot?.querySelector<LyraDateInput>(tag('date-input')); }
   private get timeField() { return this.shadowRoot?.querySelector<LyraTimeInput>(tag('time-input')); }
+
+  /** @internal Native validation anchors to the date editor's text field, else the clock. */
+  [VALIDITY_ANCHOR](): HTMLElement | null {
+    return resolveValidityAnchor(this.dateField) ?? resolveValidityAnchor(this.timeField) ?? null;
+  }
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    // The editors' own input, change, popup, clear and validity events never surface as this
+    // field's events; handleEdit republishes each edit once from the host.
+    containShadowChildEvents(root, BUILDER_CHILD_EVENTS);
+    return root;
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hostDescription.adopted();
+  }
 
   override get value(): string { return readDateTime(super.value, this.timeZone)?.value ?? ''; }
   override set value(next: string | null) {
@@ -187,8 +213,6 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     }
   }
 
-  private stopChildEvent(event: Event): void { event.stopPropagation(); }
-
   private handleEdit(event: CustomEvent<{ value: string; previousValue?: string }>): void {
     event.stopPropagation();
     if (this.readonly || isLiveDisabled(this)) return;
@@ -255,8 +279,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       aria-label=${hostLabel ?? nothing}
       aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
-      <div part="base" @input=${this.stopChildEvent} @change=${this.stopChildEvent}
-        @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
+      <div part="base" @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
         <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
           .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}

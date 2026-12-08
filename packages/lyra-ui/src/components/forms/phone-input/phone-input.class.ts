@@ -6,6 +6,9 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { observeReactivePropertyWrites } from '../../../internal/reactive-property-writes.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -186,7 +189,7 @@ class LyraPhoneInputBase extends LyraElement<LyraPhoneInputEventMap> {}
  * @cssprop --lr-phone-input-flag-size - Selected flag size, scaled by `size`.
  * @cssprop --lr-phone-input-glyph-size - Country selector glyph size, scaled by `size`.
  * @cssprop [--lr-phone-input-gap=var(--lr-space-xs)] - Country-trigger child gap.
- * @cssprop [--lr-phone-input-radius=var(--lr-radius)] - Input-wrapper corner radius, shared with
+ * @cssprop [--lr-phone-input-radius=var(--lr-form-control-radius)] - Input-wrapper corner radius, shared with
  *   the country trigger's leading corners. The `pill` attribute swaps it for `--lr-radius-pill`.
  * @cssprop [--lr-phone-input-focus-border-color=var(--lr-color-brand)] - Focused row border color.
  * @cssprop [--lr-phone-input-invalid-border-color=var(--lr-form-control-invalid-border-color,var(--lr-color-danger))] -
@@ -216,7 +219,6 @@ class LyraPhoneInputBase extends LyraElement<LyraPhoneInputEventMap> {}
  *   retunable without touching any other danger-coloured surface.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  *   marker.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-phone-input:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -411,8 +413,12 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   private explicitCountry = '';
   /** Composing `input` was relayed without parsing; `compositionend` still has to commit it. */
   private compositionPending = false;
-  /** `compositionend` already parsed the field's text; see `onInput()`. */
+  /** `compositionend` already parsed the field's text; see `onInput()`. Engines that send no
+   *  trailing `input` leave it set, so every later edit boundary clears it. */
   private compositionCommitted = false;
+  /** The country `editableValue` was last parsed with (including one the adapter detected in it),
+   *  so a `country` change that only reflects that parse does not parse the same text again. */
+  private parsedCountry?: string;
   private countryCodes?: { rows: readonly LyraPhoneCountry[]; codes: ReadonlySet<string> };
   private countryNames?: { rows: readonly LyraPhoneCountry[]; locale: string; names: readonly string[] };
 
@@ -459,8 +465,14 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
 
   override set value(next: string) {
     const raw = next ?? '';
+    this.compositionCommitted = false;
     const parsed = this.parse(raw);
     this.applyParsed(raw, parsed);
+    // A write that restores the last rendered text (a listener rejecting an edit) is invisible to
+    // the template binding, so the native input follows here rather than on the next render.
+    if (this.inputElement && this.inputElement.value !== this.editableValue) {
+      this.inputElement.value = this.editableValue;
+    }
   }
 
   private get availableCountries(): readonly LyraPhoneCountry[] {
@@ -498,7 +510,13 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   private applyParsed(raw: string, parsed: LyraPhoneNumberParseResult): void {
     this.editableValue = parsed.formatted ?? raw;
     this.status = parsed.status;
-    if (parsed.country) this.country = normalizeCountry(parsed.country);
+    if (parsed.country) {
+      // A detected code the catalog lacks resolves through the documented country fallback.
+      const old = this.country;
+      this.explicitCountry = normalizeCountry(parsed.country);
+      this.requestUpdate('country', old);
+    }
+    this.parsedCountry = this.country;
     super.value = parsed.status === 'valid' ? parsed.e164! : '';
     this.setAttribute('data-phone-status', parsed.status);
   }
@@ -652,10 +670,11 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     ) {
       this.reconcileCountryCatalog();
     }
+    const countryChanged = changed.has('country') && this.country !== this.parsedCountry;
     if (
       (changed.has('adapter') ||
         changed.has('countries') ||
-        changed.has('country') ||
+        countryChanged ||
         changed.has('defaultCountry')) &&
       this.editableValue
     ) {
@@ -735,6 +754,10 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     }
     this.country = normalizeCountry((event.currentTarget as HTMLSelectElement).value);
     this.applyParsed(this.editableValue, this.parse(this.editableValue));
+    // A country pick is a committed user choice, and listeners read the reformatted text from the
+    // native input before the next render reaches it.
+    this.touched = true;
+    if (this.inputElement) this.inputElement.value = this.editableValue;
     // One snapshot for the gesture, so `lr-input` and `lr-change` always agree.
     const detail = this.eventDetail;
     dispatchNativeInputEvent(this);
@@ -751,6 +774,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
    * candidate list sits on top of.
    */
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (!event.isComposing) this.compositionCommitted = false;
     if (isLiveDisabled(this)) return;
     submitOnEnter(this, event);
   };
@@ -764,6 +788,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   };
 
   private onBlur = (event: FocusEvent): void => {
+    this.compositionCommitted = false;
     if (!isLiveDisabled(this)) this.touched = true;
     relayNativeEvent(this, event);
   };
@@ -779,9 +804,10 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     if (!isLiveDisabled(this)) this.inputElement?.focus(options);
   }
 
-  /** Blur the internal telephone input. */
+  /** Blur whichever internal control holds focus: the telephone input or the country selector. */
   override blur(): void {
-    this.inputElement?.blur();
+    const active = shadowFocusTarget(this);
+    if (isHtmlElement(active)) active.blur();
   }
 
   /** Select all editable telephone text. */
@@ -815,13 +841,15 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.reconcileCountryCatalog();
     super.formResetCallback();
     this.touched = false;
+    this.compositionCommitted = false;
   }
 
   override render(): TemplateResult {
     const hasNamedLabel = Boolean(normalizeLabel(this.label)) || this.hasLabelSlot;
     const hasLabel = hasNamedLabel || this.withLabel;
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slotPresence.has(name) },
+      presence: this.slotPresence,
+      helpTextSlot: false,
       idPrefix: this.supportingId,
       hint: this.hint,
       errorText: this.errorText,
@@ -851,7 +879,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
             <select
               part="country-select"
               aria-label=${this.effectiveCountryLabel}
-              .value=${country}
+              .value=${live(country)}
               aria-readonly=${this.readonly ? 'true' : 'false'}
               ?disabled=${this.effectiveDisabled || this.readonly || rows.length === 0}
               @input=${this.onCountrySelectInput}
@@ -893,7 +921,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
             autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
             aria-label=${this.effectivePhoneLabel(hasNamedLabel)}
             aria-describedby=${describedBy || nothing}
-            aria-invalid=${hasError || (this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+            aria-invalid=${hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
             ?required=${this.required}
             ?disabled=${this.effectiveDisabled}
             ?readonly=${this.readonly}

@@ -232,3 +232,114 @@ for (const boundary of ['selectionStart', 'selectionEnd'] as const) {
     expect(el.value).to.equal(value);
   });
 }
+
+describe('phone-input country commits, native control sync and focus', () => {
+  const native = (el: LyraPhoneInput) => ({
+    input: el.shadowRoot!.querySelector<HTMLInputElement>('input[part="input"]')!,
+    select: el.shadowRoot!.querySelector<HTMLSelectElement>('[part="country-select"]')!,
+  });
+  const pickCountry = (el: LyraPhoneInput, code: string): void => {
+    const { select } = native(el);
+    select.value = code;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const type = (el: LyraPhoneInput, text: string): void => {
+    const { input } = native(el);
+    input.value = text;
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  };
+
+  it('keeps a disabled field with a custom error out of aria-invalid', async () => {
+    const el = await mount();
+    el.setCustomValidity('Rejected');
+    el.reportValidity();
+    await settle(el);
+    expect(native(el).input.getAttribute('aria-invalid')).to.equal('true');
+    el.disabled = true;
+    await settle(el);
+    expect(native(el).input.getAttribute('aria-invalid')).to.equal('false');
+  });
+
+  it('counts a country pick as interaction and shows listeners the reformatted text', async () => {
+    const formatting: LyraPhoneNumberAdapter = {
+      countries: [{ code: 'LU', callingCode: '352' }, { code: 'FR', callingCode: '33' }],
+      parse: (input, country) => {
+        const digits = input.replace(/\D/g, '');
+        if (!digits) return { status: 'empty' };
+        return { status: 'incomplete', formatted: country === 'FR' ? digits.replace(/(\d{2})(?=\d)/g, '$1 ') : digits };
+      },
+    };
+    const el = await fixture<LyraPhoneInput>(html`<lr-phone-input default-country="LU" .adapter=${formatting}></lr-phone-input>`);
+    await settle(el);
+    type(el, '0612');
+    await settle(el);
+    const seen: string[] = [];
+    el.addEventListener('lr-change', () => seen.push(el.input!.value), { once: true });
+    pickCountry(el, 'FR');
+    await settle(el);
+    expect([seen, el.inputValue, el.hasAttribute('data-invalid')]).to.deep.equal([['06 12'], '06 12', true]);
+  });
+
+  it('writes a listener-reverted country and number back to the native controls', async () => {
+    const el = await mount();
+    await settle(el);
+    el.addEventListener('lr-change', () => { el.country = 'LU'; }, { once: true });
+    pickCountry(el, 'FR');
+    await settle(el);
+    expect([el.country, native(el).select.value]).to.deep.equal(['LU', 'LU']);
+    el.addEventListener('lr-input', () => { el.value = ''; }, { once: true });
+    type(el, '12');
+    await settle(el);
+    expect([el.inputValue, native(el).input.value]).to.deep.equal(['', '']);
+  });
+
+  it('parses typed text once when the adapter detects a country, offered or not', async () => {
+    let parses = 0;
+    const detecting: LyraPhoneNumberAdapter = {
+      countries: [{ code: 'LU', callingCode: '352' }, { code: 'FR', callingCode: '33' }],
+      parse: (input) => {
+        parses += 1;
+        const country = input.startsWith('+33') ? 'FR' : input.startsWith('+1') ? 'US' : undefined;
+        return { status: 'incomplete', formatted: input, ...(country ? { country } : {}) };
+      },
+    };
+    const el = await fixture<LyraPhoneInput>(html`<lr-phone-input default-country="LU" .adapter=${detecting}></lr-phone-input>`);
+    await settle(el);
+    parses = 0;
+    type(el, '+3361');
+    await settle(el);
+    expect([el.country, parses]).to.deep.equal(['FR', 1]);
+    parses = 0;
+    type(el, '+1202');
+    await settle(el);
+    expect([el.country, parses], 'an unoffered detected country resolves to the default').to.deep.equal(['LU', 1]);
+  });
+
+  it('blurs the focused country selector through the host', async () => {
+    const el = await mount();
+    await settle(el);
+    native(el).select.focus();
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('country-select');
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('clears a finished composition at the next keystroke so an unchanged edit still reports lr-input', async () => {
+    const plain: LyraPhoneNumberAdapter = {
+      parse: (input) => (input ? { status: 'incomplete', formatted: input } : { status: 'empty' }),
+    };
+    const el = await fixture<LyraPhoneInput>(html`<lr-phone-input .adapter=${plain}></lr-phone-input>`);
+    await settle(el);
+    const { input } = native(el);
+    let lrInputs = 0;
+    el.addEventListener('lr-input', () => { lrInputs += 1; });
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, composed: true }));
+    input.value = '09';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing: true, data: '09' }));
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true, data: '09' }));
+    expect(lrInputs).to.equal(1);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, composed: true }));
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertFromPaste' }));
+    expect(lrInputs).to.equal(2);
+  });
+});

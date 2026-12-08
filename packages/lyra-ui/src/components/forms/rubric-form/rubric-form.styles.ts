@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
-import { activeFill, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, hoverFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -92,17 +92,11 @@ export const styles = css`
     background: var(--_lr-rubric-form-submit-fill);
     border-color: var(--_lr-rubric-form-submit-edge);
     color: var(--lr-rubric-form-submit-color, var(--lr-button-accent-on-fill, var(--lr-color-on-brand)));
-    /* Hover/active below repaint both background and border-color, so both channels need to
-       ease; without this this button's paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
   }
   button[part='skip'] {
     background: var(--lr-rubric-form-skip-bg, var(--lr-button-fill, var(--lr-color-surface)));
     border-color: var(--lr-rubric-form-skip-border-color, var(--lr-color-border));
     color: var(--lr-rubric-form-skip-color, var(--lr-button-on-fill, var(--lr-color-text)));
-    /* Hover/active below only repaint background, so that is all this needs; without it this
-       button's fill snaps while lr-button/lr-icon-button ease. */
-    ${interactiveTransition}
   }
   /* A colour mix, not filter: brightness(). The filter multiplied every channel, so it moved a
      mid-brand fill but did nothing to a pure white or pure black one, and applied to the whole
@@ -127,6 +121,10 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
 
+  [part='limit'] {
+    margin: 0;
+  }
+
   [part='unsupported'] {
     margin: 0;
     color: var(--lr-color-danger);
@@ -141,11 +139,19 @@ export const styles = css`
 
   [part='base'],
   [part='field'],
-  [part='scale'] {
+  [part='scale'],
+  [part~='aggregate-label'],
+  [part~='aggregate-hint'],
+  [part~='aggregate-error'],
+  [part='limit'] {
     min-inline-size: 0;
     max-inline-size: 100%;
   }
 
+  [part~='aggregate-label'],
+  [part~='aggregate-hint'],
+  [part~='aggregate-error'],
+  [part='limit'],
   [part='label'],
   [part='description'],
   [part='error'],

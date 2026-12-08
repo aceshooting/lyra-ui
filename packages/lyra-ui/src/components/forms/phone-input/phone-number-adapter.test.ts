@@ -1,9 +1,18 @@
 import { expect } from '@open-wc/testing';
 import {
+  fallbackParse,
   loadLibphonenumberAdapter,
   normalizeCountryCatalog,
   normalizeParseResult,
 } from './phone-number-adapter.js';
+
+describe('phone-number-adapter fallback classification', () => {
+  it('reports text no further digits can complete as invalid rather than incomplete', () => {
+    const statuses = ['+1234567890123456', '+0123', '++123', '+1+202', '+1', '0612', '+12025550123']
+      .map((text) => fallbackParse(text).status);
+    expect(statuses).to.deep.equal(['invalid', 'invalid', 'invalid', 'invalid', 'incomplete', 'incomplete', 'valid']);
+  });
+});
 
 describe('phone-number-adapter result normalization', () => {
   it('treats a non-object adapter result as invalid input', () => {

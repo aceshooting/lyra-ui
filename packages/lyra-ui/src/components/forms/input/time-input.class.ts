@@ -63,7 +63,7 @@ import {
   type TimePatternPart,
 } from './time-input-shared.js';
 import { styles } from './time-input.styles.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { isDateObject, isElementNode } from '../../../internal/dom-guards.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -165,14 +165,6 @@ const placementConverter: ComplexAttributeConverter<LyraTimeInputPlacement> = {
 const blankDraft = (): TimeDraft => ({ hour: null, minute: null, second: null, dayPeriod: null });
 const pad = (value: number): string => String(value).padStart(2, '0');
 
-function isElementNode(value: unknown): value is Element {
-  if (value === null || typeof value !== 'object') return false;
-  const candidate = value as Partial<Element>;
-  return candidate.nodeType === 1 &&
-    typeof candidate.getRootNode === 'function' &&
-    typeof candidate.contains === 'function';
-}
-
 function containsElement(container: Element | null, value: unknown): value is Element {
   if (!container || !isElementNode(value)) return false;
   try {
@@ -188,8 +180,9 @@ function containsElement(container: Element | null, value: unknown): value is El
  *
  * Mirrors the public `<wa-time-input>` surface under the `lr-` prefix. The submitted value is a
  * timezone-free 24-hour string (`HH:mm`, or `HH:mm:ss` when seconds are shown); an incomplete
- * draft submits the empty string. Use `<lr-native-time-input>` for the Lyra 7 browser-native
- * `input[type=time]` experience.
+ * draft submits the empty string. A locale, `hour-format` or `step` change that hides the only
+ * blank segment commits the displayed complete time silently. Use `<lr-native-time-input>` for the
+ * Lyra 7 browser-native `input[type=time]` experience.
  *
  * The outer row follows the shared control-height ladder without adding padding around its action
  * hit targets: compact tiers grow only enough for the clear/expand buttons, while `l` and `xl`
@@ -355,7 +348,10 @@ function containsElement(container: Element | null, value: unknown): value is El
  *   unrecognized value falls back to `fixed`.
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  *   track) honored by the scrolling `column` lists; set on `:root` or any ancestor to retune every internal scroll container.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-theme-scrollbar-width=thin] - Opt-in theme-level `scrollbar-width` honored by the
+ *   scrolling `column` lists.
+ * @cssprop [--lr-theme-scrollbar-gutter=auto] - Opt-in theme-level `scrollbar-gutter` honored by
+ *   the scrolling `column` lists.
  * @cssstate required - Matches while `required` is set. Style with `lr-time-input:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -519,6 +515,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private pickerGridKey = '';
   private pickerGridMilliseconds: number[] = [];
   private pickerColumnsCache?: { key: string; values: ReadonlyMap<SegmentName, (number | DayPeriod)[]> };
+  /** Each column's keyboard-roved option, recorded against the selection it roved away from so a
+   *  later selection change in that column hands the tab stop back to the selected option. */
+  private readonly rovedOptions = new Map<SegmentName, { value: number | DayPeriod; selected: number | DayPeriod | null }>();
   private inputId = nextId('time-input');
   private labelId = nextId('time-input-label');
   private readonly supportingId = nextId('time');
@@ -590,6 +589,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     // cleanly on a later coarse step instead of leaving a stale, step-injected ":00" behind.
     const committed = this.committedValue;
     if (committed !== this.value) super.value = committed;
+    // A committed time typed while seconds were hidden has no second in its draft; re-derive the
+    // draft so a newly visible seconds segment shows the committed value instead of a blank.
+    if (!this.partial) this.syncDraft(committed);
     this.updateValidity();
     this.requestUpdate('step', old);
   }
@@ -878,11 +880,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (name === 'hour') {
       if (value === null) {
         this.draft.hour = null;
+        if (!this.usesTwelveHour) this.draft.dayPeriod = null;
       } else {
         const numeric = Number(value);
-        this.draft.hour = this.usesTwelveHour
-          ? to24Hour(numeric, this.draft.dayPeriod ?? 'am')
-          : numeric;
+        if (this.usesTwelveHour) {
+          this.draft.hour = to24Hour(numeric, this.draft.dayPeriod ?? 'am');
+        } else {
+          this.draft.hour = numeric;
+          // Keep the hidden period in step with a 24-hour edit, so a later switch to a 12-hour
+          // pattern displays the same time.
+          this.draft.dayPeriod = numeric >= 12 ? 'pm' : 'am';
+        }
       }
     } else if (name === 'dayPeriod') {
       const period = value === 'pm' ? 'pm' : value === 'am' ? 'am' : null;
@@ -922,6 +930,16 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.emit('lr-change', { value });
     }
     this.requestUpdate();
+  }
+
+  private commitCompletedDraft(): void {
+    const next = this.canonicalDraftValue();
+    this.partial = false;
+    this.pendingKeyboardClear = false;
+    this.genuineValue = next;
+    super.value = next;
+    this.updateValidity();
+    this.syncComponentStates();
   }
 
   private commitUserValue(value: string, inputType = 'insertReplacementText', forceChange = false): void {
@@ -1238,22 +1256,30 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private activatePopup(): void {
     if (!this.isConnected) return;
     this.positionPopup();
+    // Closing returns focus to the segment the picker opened from. It is resolved by name at close
+    // time: a locale, hour-format or step change while open can remove or re-render that segment,
+    // and then the first surviving active segment takes focus instead.
+    const openedFrom = this.activeSegmentFor();
     this.overlayHandle = activateNonmodalOverlay({
       host: this,
       panel: () => this.renderRoot.querySelector('[part="popup"]') as HTMLElement | null,
       onEscape: () => void this.hide(),
-      restoreFocusTo: this.segmentElement(this.activeSegment),
+      restoreFocusTo: () => this.segmentElement(
+        this.segmentOrder.includes(openedFrom) ? openedFrom : this.activeSegmentFor(),
+      ),
     });
     this.popupController.bindPointer();
     void this.updateComplete.then(() => {
       if (!this.open) return;
       // Each listbox owns its scroll position. Moving the option with scrollIntoView would
-      // also scroll the page or a containing dialog.
+      // also scroll the page or a containing dialog. Every column is measured before any is
+      // scrolled, so the loop forces one layout instead of one per column.
+      const targets: [HTMLElement, number][] = [];
       for (const column of this.renderRoot.querySelectorAll<HTMLElement>('[part="column"]')) {
         const option = column.querySelector<HTMLElement>('[part~="column-item-selected"]');
-        if (!option) continue;
-        column.scrollTop = option.offsetTop - (column.clientHeight - option.offsetHeight) / 2;
+        if (option) targets.push([column, option.offsetTop - (column.clientHeight - option.offsetHeight) / 2]);
       }
+      for (const [column, scrollTop] of targets) column.scrollTop = scrollTop;
     });
   }
 
@@ -1272,6 +1298,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
     this.restoreFocusOnClose = true;
+    this.rovedOptions.clear();
   }
 
   private onDocumentPointerDown = (event: Event): void => {
@@ -1305,10 +1332,16 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   private onColumnSelect(name: SegmentName, value: number | DayPeriod): void {
     if (this.readonly || isLiveDisabled(this)) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.resetDigitBuffer();
+    this.rovedOptions.delete(name);
     this.setDraftSegment(name, value);
     this.activeSegment = name;
-    void this.updateComplete.then(() => this.segmentElement(name)?.focus());
+    // A value-event listener may have disabled the control, removed it, or deliberately moved
+    // focus elsewhere; the segment reclaims focus only when none of that happened.
+    void this.updateComplete.then(() => {
+      if (!isLiveDisabled(this) && retainsFocus()) this.segmentElement(name)?.focus();
+    });
   }
 
   private onPopupPointerDown = (event: PointerEvent): void => {
@@ -1319,10 +1352,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     const normalized = normalizeTimeValue(input.value);
+    // A synthetic plain `Event('input')` carries no `inputType` at all.
+    const inputType = typeof event.inputType === 'string' ? event.inputType : '';
     const intentionalClear = input.value === '' && (
       event.isTrusted ||
-      event.inputType.startsWith('delete') ||
-      event.inputType === 'insertReplacementText'
+      inputType.startsWith('delete') ||
+      inputType === 'insertReplacementText'
     );
     if (input.value === '' && this.value !== '' && !intentionalClear) {
       input.value = this.value;
@@ -1333,7 +1368,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const value = this.value;
     dispatchNativeInputEvent(this, {
       data: event.data,
-      inputType: event.inputType || 'insertReplacementText',
+      inputType: inputType || 'insertReplacementText',
     });
     this.emit('lr-input', { value });
   };
@@ -1410,16 +1445,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.resetDigitBuffer();
   }
 
-  override formStateRestoreCallback(
-    state: string | File | FormData | null,
-    reason: 'autocomplete' | 'restore' = 'restore',
-  ): void {
-    super.formStateRestoreCallback(state, reason);
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.open && (this.effectiveDisabled || this.readonly)) this.forceClose(false);
+    // A locale, hour-format or step change can leave every visible segment of a partial draft
+    // filled (the only blank was a period or seconds segment that is no longer shown). The
+    // displayed time then becomes the value, silently, like any other programmatic change.
+    if (this.partial && this.draftComplete) this.commitCompletedDraft();
     const order = this.segmentOrder;
     const orderKey = order.join('|');
     const orderChanged = orderKey !== this.segmentOrderKey;
@@ -1652,21 +1684,40 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       : event.key === 'End'
         ? options.length - 1
         : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-    for (const option of options) option.tabIndex = option === options[nextIndex] ? 0 : -1;
     const target = options[nextIndex]!;
+    const name = target.dataset['column'] as SegmentName;
+    const raw = target.dataset['value'] ?? '';
+    // The template owns every option's tabindex; recording the roved option (instead of writing
+    // tabIndex directly) keeps one tab stop per column through later re-renders.
+    this.rovedOptions.set(name, {
+      value: name === 'dayPeriod' ? (raw as DayPeriod) : Number(raw),
+      selected: this.columnSelection(name),
+    });
+    this.requestUpdate();
     target.focus({ preventScroll: true });
     if (column) revealRow(column, target);
   };
 
+  private columnSelection(name: SegmentName): number | DayPeriod | null {
+    return name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name);
+  }
+
   private renderColumn(name: SegmentName, values: readonly (number | DayPeriod)[]): TemplateResult {
-    const selectedValue = name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name);
+    const selectedValue = this.columnSelection(name);
     const hasSelection = selectedValue !== null && values.includes(selectedValue);
+    const roved = this.rovedOptions.get(name);
+    const rovedValue = roved && roved.selected === selectedValue && values.includes(roved.value)
+      ? roved.value
+      : undefined;
     const labels = name === 'dayPeriod' ? this.periodLabels : undefined;
     const format = this.numberFormatter(name === 'hour' && this.usesTwelveHour ? 1 : 2);
     return html`
       <div part="column" role="listbox" aria-label=${this.segmentLabel(name)}>
         ${values.map((value, index) => {
           const selected = value === selectedValue;
+          const tabStop = rovedValue !== undefined
+            ? value === rovedValue
+            : selected || (!hasSelection && index === 0);
           return html`
             <button
               type="button"
@@ -1675,7 +1726,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
               data-column=${name}
               data-value=${value}
               aria-selected=${String(selected)}
-              tabindex=${!this.effectiveDisabled && (selected || (!hasSelection && index === 0)) ? '0' : '-1'}
+              tabindex=${!this.effectiveDisabled && tabStop ? '0' : '-1'}
               ?disabled=${this.effectiveDisabled}
               @pointerdown=${this.onPopupPointerDown}
               @keydown=${this.onColumnKeyDown}
@@ -1694,7 +1745,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const hasNamedLabel = Boolean(visibleName) || this.hasLabelSlot;
     const hasLabel = hasNamedLabel || this.withLabel;
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slotPresence.has(name) },
+      presence: this.slotPresence,
+      helpTextSlot: false,
       idPrefix: this.supportingId,
       hint: this.hint,
       errorText: this.errorText,

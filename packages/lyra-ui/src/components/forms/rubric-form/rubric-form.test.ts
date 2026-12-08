@@ -1244,12 +1244,11 @@ describe("lr-rubric-form", () => {
     expect(el.hasAttribute("item-id")).to.be.true;
     el.itemId = null as unknown as string;
     expect(el.itemId).to.equal("");
-    // Asserted synchronously, before the pending update flushes: `itemId` is declared
-    // `reflect: true` in `static properties`, so Lit's own generic reflect-on-update pass
-    // would otherwise immediately re-add the attribute as `""` (any non-nullish string
-    // reflects), masking the explicit `removeAttribute` branch this test targets.
+    // Asserted both before and after the pending update flushes: the setter removes the
+    // attribute synchronously, and the reflecting converter omits an empty string.
     expect(el.hasAttribute("item-id")).to.be.false;
     await el.updateComplete;
+    expect(el.hasAttribute("item-id")).to.be.false;
   });
 
   it("toggles the name attribute on and off as the name property changes", async () => {
@@ -1261,16 +1260,11 @@ describe("lr-rubric-form", () => {
     await el.updateComplete;
     expect(el.getAttribute("name")).to.equal("rubric");
     el.name = "";
-    // Asserted synchronously, before the pending update flushes: `name` is declared
-    // `reflect: true`, so Lit's own generic reflect-on-update pass would otherwise
-    // immediately re-add the attribute as `""`, masking the explicit
-    // `removeAttribute` branch this test targets. (Not asserting attribute-absence
-    // at mount above, on purpose: `name`'s accessor is hand-written --
-    // `noAccessor: true` -- which Lit treats as a "wrapped" property and force-
-    // reflects once on the element's first update even though its value never
-    // changed, so a never-set `name` also picks up a stray `name=""` after mount.)
+    // Asserted both before and after the pending update flushes: the setter removes the
+    // attribute synchronously, and the reflecting converter omits an empty string.
     expect(el.hasAttribute("name")).to.be.false;
     await el.updateComplete;
+    expect(el.hasAttribute("name")).to.be.false;
   });
 
   it("renders a slider (not segmented) for score keys with a non-positive step, a fractional bound, a fractional step count, or a negative step count", async () => {

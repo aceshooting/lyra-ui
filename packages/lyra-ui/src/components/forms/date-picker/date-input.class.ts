@@ -40,7 +40,8 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { PopupController, emitPopupEvent } from '../../../internal/popup-controller.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { isPopupOpenShortcut } from '../../../internal/list-navigation.js';
 import {
   closeIcon,
@@ -55,7 +56,6 @@ import {
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import {
   localeDateOrder,
@@ -82,7 +82,7 @@ import type {
   LyraDatePicker, DateRange, LyraDatePickerDayContent, LyraDatePickerDisabledDates,
   LyraDatePickerFirstDayOfWeek, LyraDatePickerPageBy, LyraDatePickerPresetsPlacement, LyraDateRangePreset,
 } from './date-picker.class.js';
-import { inclusiveDayCount, parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
+import { copyNativeDate, inclusiveDayCount, isSafeArray, parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
 import {
   autocorrectConverter,
   literalSetConverter,
@@ -151,7 +151,22 @@ function compileDatePattern(parts: readonly FormatPart[]): DatePattern | null {
   return { regex: new RegExp(`^\\s*${source}\\s*$`, 'iu'), fields };
 }
 
-function localeDatePatterns(locale: string) {
+type LocaleDatePatterns = { single: DatePattern | null; ranges: DatePattern[]; letters: string };
+const localeDatePatternCache = new Map<string, LocaleDatePatterns>();
+const MAX_LOCALE_DATE_PATTERNS = 64;
+
+/** Compiled once per locale: parsing runs on every commit and, inside a combined date-time field,
+ * on every keystroke. The expressions carry no global or sticky flag, so sharing them is safe. */
+function localeDatePatterns(locale: string): LocaleDatePatterns {
+  const cached = localeDatePatternCache.get(locale);
+  if (cached) return cached;
+  const patterns = compileLocaleDatePatterns(locale);
+  if (localeDatePatternCache.size >= MAX_LOCALE_DATE_PATTERNS) localeDatePatternCache.clear();
+  localeDatePatternCache.set(locale, patterns);
+  return patterns;
+}
+
+function compileLocaleDatePatterns(locale: string): LocaleDatePatterns {
   const formatter = dateTimeFormat(locale, { year: 'numeric', month: 'numeric', day: 'numeric' });
   let letters = '';
   const compile = (parts: readonly FormatPart[]) => {
@@ -511,7 +526,7 @@ const DATE_PICKER_EXPORT_PARTS = [
  * @csspart hint - The hint message.
  * @csspart error - The validation message.
  * @cssprop [--lr-date-input-color=inherit] - Trigger text color. Defaults to the inherited text
- *   color, and to `--lr-color-on-brand` under `appearance="accent"`.
+ *   color under every appearance; `accent` paints a quiet brand tint that keeps that contrast.
  * @cssprop [--lr-date-input-padding-block=var(--lr-form-control-padding-block)] - Text input block padding, scaled by `size`.
  * @cssprop [--lr-date-input-padding-inline=var(--lr-form-control-padding-inline)] - Inline padding of the input row, scaled by `size`.
  * @cssprop [--lr-date-input-font-size=var(--lr-form-control-font-size)] - Font size of the text input, scaled by `size`.
@@ -577,7 +592,6 @@ const DATE_PICKER_EXPORT_PARTS = [
  *   popup's `fixed` default, read from computed style when it is (re)positioned. Set it once on
  *   `:root`, a theme, or one clipping ancestor to change every unset date input beneath it; an
  *   unrecognized value falls back to `fixed`.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-date-input:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -920,6 +934,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private interactionListeners = new Map<string, EventListener>();
   private daySlotObserver?: MutationObserver;
   private disabledDateKeysCache?: [unknown, ReadonlySet<string>];
+  private disabledWeekdaysCache?: [string, ReadonlySet<number>];
   private renderedDaySlots = '';
   private disposeValidatorObserver?: () => void;
   private localDescriptionIds = '';
@@ -1034,6 +1049,13 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return !this.coarsePeriod && this.mode === 'range';
   }
 
+  /** Mirrors when the nested picker renders its quick-range row at the inline start. */
+  private get hasSidePresets(): boolean {
+    const presets: unknown = this.presets;
+    return this.rangeMode && this.granularity === 'day' && this.presetsPlacement === 'start' &&
+      isSafeArray(presets) && presets.length > 0;
+  }
+
   /** Selection mode: `single` date or `range` of two dates; any other value becomes `single`. */
   get mode(): 'single' | 'range' {
     return this._mode;
@@ -1146,16 +1168,22 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       this.isIncompleteRangeValue(normalized) ? '' : normalized
     );
     this.syncCustomStates();
+    // Like a native field, any assignment replaces an uncommitted typed draft, including one that
+    // writes the committed value back; only a changed value also ends the Enter commit window.
     if (normalized !== old) this.valueReplaced();
+    else this.discardTypedDraft();
   }
 
   /** Ends the Enter commit window and shows a value that did not come from the typed text. */
   private valueReplaced(): void {
     this.enterCommittedText = null;
-    if (!this.committingTypedText) {
-      this.inputRelayedSinceCommit = false;
-      if (this.inputElement) this.inputElement.value = this.displayText;
-    }
+    this.discardTypedDraft();
+  }
+
+  private discardTypedDraft(): void {
+    if (this.committingTypedText) return;
+    this.inputRelayedSinceCommit = false;
+    if (this.inputElement) this.inputElement.value = this.displayText;
   }
 
   /** The value as a `Date` in single mode, or `null` for an empty/invalid value or in range mode; setting a valid `Date` writes its ISO date to `value`, anything else clears it. */
@@ -1179,10 +1207,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   set valueAsLocalDate(next: Date | null) {
-    this.value =
-      isDateObject(next) && Number.isFinite(next.getTime())
-        ? formatISO(next)
-        : '';
+    const date = copyNativeDate(next);
+    this.value = date ? formatISO(date) : '';
   }
 
   /** The value at UTC midnight, like a native date input's `valueAsDate`. */
@@ -1192,9 +1218,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   set valueAsUTCDate(next: Date | null) {
-    this.valueAsLocalDate = isDateObject(next)
-      ? localDate(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate())
-      : null;
+    const date = copyNativeDate(next);
+    this.valueAsLocalDate = date && localDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   }
 
   /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days silently. */
@@ -1207,14 +1232,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   set valueAsRange(next: DateRange) {
     if (this.timeZone) { this.value = calendarRangeValue(next, this.timeZone); return; }
-    let from =
-      isDateObject(next?.from) && Number.isFinite(next.from.getTime())
-        ? next.from
-        : null;
-    let to =
-      isDateObject(next?.to) && Number.isFinite(next.to.getTime())
-        ? next.to
-        : null;
+    let from = copyNativeDate(next?.from);
+    let to = copyNativeDate(next?.to);
     if (from && to && to < from) [from, to] = [to, from];
     this.value = from
       ? to
@@ -1299,6 +1318,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return dates.some((date) => date === null) ? null : (dates as Date[]);
   }
 
+  private get disabledWeekdays(): ReadonlySet<number> {
+    const source = this.disabledDaysOfWeek;
+    if (!this.disabledWeekdaysCache || this.disabledWeekdaysCache[0] !== source) {
+      this.disabledWeekdaysCache = [source, parseDisabledWeekdays(source)];
+    }
+    return this.disabledWeekdaysCache[1];
+  }
+
   private get disabledDateKeys(): ReadonlySet<string> {
     const source = this.disabledDates;
     if (!this.disabledDateKeysCache || this.disabledDateKeysCache[0] !== source) {
@@ -1365,7 +1392,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
           now.getDate()
         );
         const disabledDates = this.disabledDateKeys;
-        const disabledWeekdays = parseDisabledWeekdays(this.disabledDaysOfWeek);
+        const disabledWeekdays = this.disabledWeekdays;
         const disabled = (date: Date): boolean => {
           if (disabledDates.has(formatISO(date)) || disabledWeekdays.has(date.getDay())) return true;
           try {
@@ -1437,6 +1464,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   private onVisibilityChange = (): void => {
     if (this.ownerDocument.visibilityState !== 'visible') return;
+    // Only these constraints can read the current day; a return to the tab cannot change the rest.
+    const validators = this.validators;
+    if (!this.disablePast && !this.disableFuture && !this.isDateDisabled &&
+      !(isSafeArray(validators) && validators.length > 0)) return;
     this.updateValidity();
     this.validityRevision++;
   };
@@ -2399,7 +2430,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                     part="input"
                     type="text"
                     role="combobox"
-                    aria-label=${this.accessibleLabel ??
+                    aria-label=${hostAriaLabel(this) ??
                     (hasLabel
                       ? nothing
                       : this.placeholder || this.localize('date'))}
@@ -2468,7 +2499,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
               id=${this.popupId}
               part="popup"
               ?data-two-months=${months === 2}
-              ?data-side-presets=${this.rangeMode && this.presetsPlacement === 'start' && Boolean(this.presets?.length)}
+              ?data-side-presets=${this.hasSidePresets}
               ?hidden=${this.popupHidden}
               ?data-positioned=${this.popupPositioned}
               role="dialog"
@@ -2509,13 +2540,13 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                 .presets=${this.presets}
                 .presetsPlacement=${this.presetsPlacement}
                 exportparts=${DATE_PICKER_EXPORT_PARTS}
-                @lr-change-request=${(event: Event) => event.stopPropagation()}
-                @lr-input=${(event: Event) => event.stopPropagation()}
-                @lr-change=${(event: Event) => event.stopPropagation()}
+                @lr-change-request=${stopChildEvent}
+                @lr-input=${stopChildEvent}
+                @lr-change=${stopChildEvent}
                 @input=${this.onPickerInput}
                 @change=${this.onPickerChange}
-                @lr-focus-day=${(event: Event) => event.stopPropagation()}
-                @lr-view-change=${(event: Event) => event.stopPropagation()}
+                @lr-focus-day=${stopChildEvent}
+                @lr-view-change=${stopChildEvent}
               >
                 <slot name="previous-icon" slot="previous-icon"
                   >${chevronIcon()}</slot

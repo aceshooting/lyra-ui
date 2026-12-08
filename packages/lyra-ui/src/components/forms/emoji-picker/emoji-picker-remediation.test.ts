@@ -1,5 +1,8 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-emoji-picker.js';
 import type { LyraEmojiPicker, EmojiPickerGroup } from '../../lr-emoji-picker.js';
 
@@ -526,4 +529,127 @@ it('restarts a pending locale load on reconnect and keeps its settled result', a
   document.body.append(el);
   await el.updateComplete;
   expect(loads.length).to.equal(2);
+});
+
+function emojiRun(count: number, offset = 0): EmojiPickerGroup['emojis'] {
+  return Array.from({ length: count }, (_, index) => ({
+    emoji: String.fromCodePoint(0x1F300 + offset + index),
+    name: `emoji ${offset + index}`,
+    shortcodes: [],
+  }));
+}
+
+async function mountGroups(groups: EmojiPickerGroup[]): Promise<LyraEmojiPicker> {
+  const el = document.createElement('lr-emoji-picker');
+  el.groups = groups;
+  mounted.push(el);
+  document.body.append(el);
+  await el.updateComplete;
+  await nextFrame();
+  await el.updateComplete;
+  return el;
+}
+
+function typeQuery(el: LyraEmojiPicker, text: string): void {
+  search(el).value = text;
+  search(el).dispatchEvent(new Event('input'));
+}
+
+function pressInGrid(el: LyraEmojiPicker, key: string): void {
+  grid(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
+function activeOption(el: LyraEmojiPicker): string | undefined {
+  return grid(el).querySelector<HTMLElement>('[part="emoji"][data-active]')?.dataset['index'];
+}
+
+describe('emoji-picker windowing and row navigation', () => {
+  it('refills the windowed viewport after a below-threshold search is cleared', async () => {
+    const el = await mountGroups([{ key: 'many', label: 'Many', emojis: emojiRun(300) }]);
+    grid(el).scrollTop = grid(el).scrollHeight;
+    await waitUntil(() => grid(el).querySelector('[data-index="299"]') !== null, 'the window never followed the scroll');
+    typeQuery(el, 'emoji 1');
+    await el.updateComplete;
+    expect(grid(el).querySelector('[part="virtual-row"]') === null, 'the filtered result is not windowed').to.equal(true);
+    typeQuery(el, '');
+    await el.updateComplete;
+    await nextFrame();
+    await el.updateComplete;
+    const view = grid(el).getBoundingClientRect();
+    const tops = [...grid(el).querySelectorAll<HTMLElement>('[part="virtual-row"]')]
+      .map((row) => row.getBoundingClientRect().top)
+      .sort((a, b) => a - b);
+    const pitch = Math.min(...tops.slice(1).map((top, index) => top - tops[index]!).filter((step) => step > 0));
+    const shown = tops.filter((top) => top + pitch > view.top + 1 && top < view.bottom - 1).length;
+    expect(shown).to.be.at.least(Math.floor(view.height / pitch));
+  });
+
+  it('moves vertically by visual rows after a shorter group', async () => {
+    const el = await mountGroups([
+      { key: 'recent', label: 'Recent', emojis: emojiRun(1) },
+      { key: 'more', label: 'More', emojis: emojiRun(40, 1) },
+    ]);
+    pressInGrid(el, 'ArrowRight');
+    const start = grid(el).querySelector<HTMLElement>('[part="emoji"][data-index="1"]')!;
+    pressInGrid(el, 'ArrowDown');
+    const below = grid(el).querySelector<HTMLElement>('[part="emoji"][data-active]')!;
+    expect([below.offsetTop > start.offsetTop, below.offsetLeft === start.offsetLeft]).to.deep.equal([true, true]);
+    pressInGrid(el, 'ArrowUp');
+    expect(activeOption(el)).to.equal('1');
+  });
+
+  it('keeps the column when ArrowDown crosses into a windowed group', async () => {
+    const el = await mountGroups([
+      { key: 'recent', label: 'Recent', emojis: emojiRun(2) },
+      { key: 'more', label: 'More', emojis: emojiRun(300, 2) },
+    ]);
+    pressInGrid(el, 'ArrowRight');
+    pressInGrid(el, 'ArrowDown');
+    await el.updateComplete;
+    expect(activeOption(el)).to.equal('3');
+    pressInGrid(el, 'ArrowUp');
+    await el.updateComplete;
+    expect(activeOption(el)).to.equal('1');
+  });
+
+  it('restarts a search-owned windowed active option that a smaller collection drops', async () => {
+    const el = await mountGroups([{ key: 'many', label: 'Many', emojis: emojiRun(1000) }]);
+    pressInGrid(el, 'End');
+    await waitUntil(() => activeOption(el) === '999', 'End never reached the last windowed option');
+    await focusByKeyboard(search(el));
+    el.groups = [{ key: 'fewer', label: 'Fewer', emojis: emojiRun(300, 1000) }];
+    await el.updateComplete;
+    expect(search(el).getAttribute('aria-activedescendant')?.endsWith('-item-0')).to.equal(true);
+    expect(el.shadowRoot!.activeElement === search(el)).to.equal(true);
+  });
+});
+
+describe('emoji-picker control states', () => {
+  it('shows a disabled retry as not-allowed', async () => {
+    const el = document.createElement('lr-emoji-picker');
+    (el as unknown as { loadGroups: () => Promise<null> }).loadGroups = () => Promise.resolve(null);
+    el.disabled = true;
+    mounted.push(el);
+    document.body.append(el);
+    const retry = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="load-retry"]');
+    await waitUntil(() => retry() !== null, 'no retry control after a failed load');
+    expect(getComputedStyle(retry()!).cursor).to.equal('not-allowed');
+  });
+
+  it('outlines a hovered search clear button under forced colors', async function () {
+    try { await setForcedColors('active'); } catch { this.skip(); }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await picker();
+      typeQuery(el, 'dog');
+      await el.updateComplete;
+      const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
+      expect(getComputedStyle(clear).outlineStyle, 'resting').to.equal('none');
+      await hoverUntilMatched(clear, 'the clear button never matched :hover');
+      expect(getComputedStyle(clear).outlineStyle, 'hovered').to.not.equal('none');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

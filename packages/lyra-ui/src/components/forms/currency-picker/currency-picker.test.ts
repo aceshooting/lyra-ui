@@ -475,6 +475,8 @@ describe('lr-currency-picker composed field ownership', () => {
       const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker locale="en"
         .currencies=${['EUR', 'USD']}></lr-currency-picker>`);
       await settled(picker);
+      expect(calls, 'an unset picker resolves no rows before its options mount').to.equal(0);
+      await mountOptions(picker);
       expect(calls, 'regular and narrow symbols are each resolved once per row').to.equal(4);
       picker.label = 'Settlement';
       picker.required = true;
@@ -543,4 +545,14 @@ it('revalidates the selected value synchronously when replacing the catalog', as
   expect(el.currencies?.length).to.equal(1);
   el.currencies = undefined;
   expect(el.validity.valid).to.equal(true);
+});
+
+it('never repeats the option code, or a symbol equal to the name, in the secondary line', async () => {
+  const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker locale="en"
+    .currencies=${['ZZZ', { code: 'EUR', label: 'Euro', symbol: 'Euro' }]}></lr-currency-picker>`);
+  await settled(picker);
+  await mountOptions(picker);
+  const [custom, euro] = Array.from(select(picker).querySelectorAll('lr-option')) as Array<HTMLElement & { sub: string }>;
+  expect(custom!.sub).to.equal('');
+  expect(euro!.sub).to.equal('Euro');
 });

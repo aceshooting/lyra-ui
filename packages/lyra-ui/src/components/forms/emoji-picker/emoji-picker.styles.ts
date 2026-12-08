@@ -360,8 +360,7 @@ export const styles = css`
     ${focusRing}
   }
   [part='load-retry']:where(:disabled) {
-    cursor: default;
-    opacity: var(--lr-opacity-disabled);
+    ${disabledControl}
   }
   [part='form-control'],
   [part='form-control-label'],
@@ -391,6 +390,16 @@ export const styles = css`
       color: HighlightText;
       background: Highlight;
       outline: var(--lr-border-width-medium) double Highlight;
+    }
+    /* Forced colors flatten the clear button's hover and press fills, so both get an outline;
+       a keyboard focus ring keeps its own. */
+    [part='search-clear']:hover:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      ${focusRingOffsetInward}
+    }
+    [part='search-clear']:active:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      ${focusRingOffsetInward}
     }
   }
   ${formControlTouchFontFloor(css`[part='search']`)}

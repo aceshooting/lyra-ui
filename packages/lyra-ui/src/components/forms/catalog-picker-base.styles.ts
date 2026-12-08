@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { iconHitTarget } from '../../internal/interactive-control.styles.js';
+import { activeFillTowardText, focusRing, hoverFillTowardText, iconHitTarget } from '../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -13,7 +13,9 @@ export const styles = css`
   }
   [exportparts]::part(display-input), [exportparts]::part(combobox-input),
   [exportparts]::part(option-label), [exportparts]::part(option-sub) { unicode-bidi: isolate; }
-  [part='flag'] { display: inline-flex; align-items: center; flex-shrink: 0; font-size: var(--lr-font-size-lg); line-height: 1; }
+  /* The trigger flag lives in this tree; option rows clone theirs into the composed control's
+     shadow root, reached through its exported flag part. */
+  [part='flag'], [exportparts]::part(flag) { display: inline-flex; align-items: center; flex-shrink: 0; font-size: var(--lr-font-size-lg); line-height: 1; }
 
   [part='limit'], [part='search-error'] {
     margin: 0;
@@ -32,7 +34,29 @@ export const styles = css`
     align-items: center;
     flex-wrap: wrap;
   }
+  /* Same quiet bordered action as lr-emoji-picker's load-retry. */
   [part='search-retry'] {
     ${iconHitTarget}
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius-button);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    font: inherit;
+    cursor: pointer;
+    transition: var(--lr-transition-interactive);
+  }
+  [part='search-retry']:where(:hover:not(:disabled)) {
+    background: ${hoverFillTowardText('var(--lr-color-surface)')};
+  }
+  [part='search-retry']:where(:active:not(:disabled)) {
+    background: ${activeFillTowardText('var(--lr-color-surface)')};
+  }
+  [part='search-retry']:focus-visible {
+    ${focusRing}
+  }
+  [part='search-retry']:where(:disabled) {
+    cursor: not-allowed;
+    opacity: var(--lr-opacity-disabled);
   }
 `;

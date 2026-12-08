@@ -1,5 +1,6 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlLabelTypography, formControlRequiredMarker, formControlSupportingText, formControlLabelDisplay, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
@@ -7,7 +8,7 @@ import { formControlLabelTypography, formControlRequiredMarker, formControlSuppo
 export const styles = css`
   ${formControlAppearance}
   :host {
-    display: block;
+    ${blockHost}
     --_lr-otp-input-mask-char-default: '•';
     --_lr-otp-input-segment-fill-default: var(--_lr-form-control-fill);
     --_lr-otp-input-segment-border-color-default: var(--_lr-form-control-border-color);
@@ -60,6 +61,13 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--segment-border-radius, var(--lr-form-control-radius, var(--lr-radius)));
     background: var(--lr-color-surface-raised);
+    transition: border-color var(--lr-transition-fast);
+  }
+  /* The contained row is the only visible edge, so it is the one that steps under the pointer. */
+  /* no-pressed-state: a press focuses the overlaid native input, and the focused segment then
+     paints its own active ring, as on the segment hover rule below. */
+  :host([appearance='contained']:not(:disabled)) [part~='segments']:hover {
+    border-color: var(--lr-otp-input-hover-border-color, var(--lr-color-brand));
   }
   [part='control'] {
     position: absolute;

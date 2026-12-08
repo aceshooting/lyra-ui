@@ -8,12 +8,13 @@ import {
   iconHitTarget,
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
-import { anchoredPopupOpen, overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
+import { overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-16rem);
     --_lr-period-picker-radius: var(--lr-period-picker-radius, var(--lr-radius));
@@ -58,7 +59,6 @@ export const styles = css`
     flex: none;
     padding: var(--lr-space-xs);
     font-size: var(--lr-size-1-1rem);
-    line-height: var(--lr-line-height-none);
     ${iconCentring}
   }
 
@@ -143,7 +143,9 @@ export const styles = css`
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
-    ${anchoredPopupOpen}
+    /* No transform here: the dialog mounts only while open and never animates in, and any
+       transform would make it the containing block of the composed date picker's fixed-position
+       dropdowns. */
   }
 
   /* Reserve the available width before flex wrapping measures a narrow calendar grid. */

@@ -63,8 +63,9 @@ export class LyraNativeTimeInput extends LyraInputShared {
   }
 
   override connectedCallback(): void {
-    super.connectedCallback();
+    // Restored first: the base connection recomputes validity, which depends on the type.
     this.type = 'time';
+    super.connectedCallback();
   }
 }
 

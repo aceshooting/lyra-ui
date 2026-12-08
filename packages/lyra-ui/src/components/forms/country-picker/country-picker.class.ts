@@ -16,7 +16,8 @@ import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_
 export type { LyraCountryCatalog, LyraCountryEntry } from '../../../countries.js';
 export type LyraCountryChangeDetail = LyraCatalogPickerChangeDetail;
 export interface LyraCountryPickerEventMap extends LyraCatalogPickerEventMap {}
-const defaultEntries = Object.freeze(COUNTRY_CODES.map((code) => Object.freeze({ code })));
+// Admitted once, so resolving names never re-validates the built-in catalog.
+const defaultEntries = snapshotCountryCatalog(COUNTRY_CODES)!;
 function normalizeCountry(value: unknown): string {
   const text = typeof value === 'string' ? value.trim() : '';
   return /^[A-Za-z]{2}$/.test(text) ? text.toUpperCase() : text;
@@ -47,6 +48,12 @@ function normalizeCountry(value: unknown): string {
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
+ * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
+ * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for an unset
+ *   `positioningStrategy`, read from computed style when the list opens; an explicit
+ *   `positioning-strategy` on the instance always wins.
  * @csspart form-control-label - The field label.
  * @csspart select-trigger - The visible trigger or filter frame.
  * @csspart select-display-input - The committed name or optional filter input.

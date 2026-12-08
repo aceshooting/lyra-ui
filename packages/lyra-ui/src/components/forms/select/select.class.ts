@@ -81,6 +81,7 @@ import {
 import {
   getFormOwner,
   isBarredFromValidation,
+  isLiveDisabled,
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
@@ -435,10 +436,11 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * @cssprop [--lr-select-tag-bg=var(--lr-color-brand-quiet)] - Chip background.
  * @cssprop [--lr-select-tag-color=var(--lr-color-text)] - Chip text color.
  * @cssprop [--lr-select-tag-radius=var(--lr-radius)] - Chip corner radius.
- * @cssprop [--lr-select-unknown-value-border-style=dashed] - Border style of an `[part='unknown-value']`
- *   chip (a `multiple`-mode tag whose committed value matches no current option).
+ * @cssprop [--lr-select-unknown-value-border-style=dashed] - Border style of an unknown-value chip
+ *   (a `multiple`-mode `tag` whose committed value matches no current option) and of the synthetic
+ *   `withUnknownOption` listbox row.
  * @cssprop [--lr-select-unknown-value-border-color=var(--lr-color-border)] - Border color of the
- *   same unknown-value chip.
+ *   same unknown-value chip and row.
  * @cssprop [--lr-select-option-badge-bg=var(--lr-color-brand-quiet)] - Background of the
  *   `[part='option-badge']` "not in catalog" badge.
  * @cssprop [--lr-select-tag-remove-hover-bg=color-mix(in srgb, currentColor 16%, transparent)] - Background of a
@@ -448,7 +450,8 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * @cssprop [--show-duration=var(--lr-transition-fast)] - Listbox enter-transition timing.
  * @cssprop [--hide-duration=var(--lr-transition-fast)] - Listbox exit-transition timing.
  * @cssprop [--lr-select-trigger-hover-bg=var(--lr-color-brand-quiet)] - Trigger background while
- * hovered. Accent appearance keeps its louder mixed fallback when this hook is unset.
+ * hovered. Accent appearance keeps its louder fallback, mixed from its own resting fill
+ * (`--lr-select-trigger-fill`, else `--lr-color-brand`), when this hook is unset.
  * @cssprop [--lr-select-trigger-active-bg=color-mix(...)] - Trigger background while pressed.
  * @cssprop [--lr-select-open-border-color=var(--lr-color-brand)] - Trigger border while the
  * listbox is open.
@@ -629,7 +632,7 @@ export class LyraSelect<
   }
   set open(next: boolean) {
     const requested = Boolean(next);
-    const normalized = requested && !this.effectiveDisabled;
+    const normalized = requested && !isLiveDisabled(this);
     if (normalized === this._open) {
       // A reflected `open` attribute written while disabled must not remain as a CSS-only open
       // state after the property correctly rejected it.
@@ -644,9 +647,10 @@ export class LyraSelect<
    *  the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'`
    *  spellings of `s`/`m`/`l`; the two render identically. The listbox uses this tier for its
    *  option rows, including grouped rows. */
-  @property({ reflect: true }) size: LyraSize = 'm';
-  /** Visual treatment of the trigger surface. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
+  /** Visual treatment of the trigger surface. Removing the attribute restores `outlined`. */
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraAppearance>('outlined') })
+  appearance: LyraAppearance = 'outlined';
   /** Fully-rounded trigger corners. Changes the private radius default to `--lr-radius-pill`, so
    *  an inherited or direct `--lr-select-radius` remains authoritative. */
   @property({ type: Boolean, reflect: true }) pill = false;
@@ -830,6 +834,13 @@ export class LyraSelect<
       return { values, positions, members: new Set(this.options) };
     });
   }
+  /** The occurrence each committed value resolved to, index-aligned with `_selected` (`undefined`
+   *  where none did) -- unlike the compacted `_selectedOptions`, an unknown value never shifts the
+   *  occurrences after it onto the wrong chip. */
+  private get selectedSlots(): ReadonlyArray<LyraOption | undefined> {
+    return this.memo.get('selectedSlots', [this._selected, this._selectedOptions, this.options],
+      () => this.resolveOccurrenceSlots(this._selected, this._selectedOptions));
+  }
   private get selectedIndex() {
     return this.memo.get('selectedIndex', [this._selectedOptions, this.options], () => {
       const values = new Map<string, LyraOption>();
@@ -953,7 +964,7 @@ export class LyraSelect<
   /** Focus the internal select trigger. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!this.effectiveDisabled) this.triggerElement?.focus(options);
+    if (!isLiveDisabled(this)) this.triggerElement?.focus(options);
   }
 
   /** Blur the internal select trigger. */
@@ -966,7 +977,7 @@ export class LyraSelect<
    *  form-submit helper or automation script calling `.click()` on the host would silently do
    *  nothing without this forwarding override. Mirrors `<lr-button>`'s identical `click()`. */
   override click(): void {
-    if (!this.effectiveDisabled) this.triggerElement?.click();
+    if (!isLiveDisabled(this)) this.triggerElement?.click();
   }
 
   // Hand-written accessor (mirrors the `value` accessor below, and the
@@ -1495,9 +1506,10 @@ export class LyraSelect<
   private syncFormValue(): void {
     const selected = this.effectiveSelected;
     if (!this.multiple) {
-      // One argument, so the restorable state stays the submitted string itself -- what
-      // `formStateRestoreCallback` below reads back for a single-select.
-      this.internals.setFormValue(selected[0] ?? '');
+      // The restorable state is the submitted string itself -- what `formStateRestoreCallback`
+      // below reads back for a single-select -- or `null` with nothing selected, so a restore can
+      // never select an option whose value happens to be the empty string.
+      this.internals.setFormValue(selected[0] ?? '', selected[0] ?? null);
       return;
     }
     // A FormData form value submits under the keys baked into the FormData itself, bypassing the
@@ -1528,8 +1540,11 @@ export class LyraSelect<
     this.hasInteracted = false;
     this._restoredStateActive = false;
     this._valueDirty = false;
+    // An explicit default (attribute or property, even an empty or unmatched one) is authoritative;
+    // only an implicit one falls back to options selected before this control initialized.
+    const explicitDefault = this._defaultValueDirty || this.hasAttribute('default-value');
     const resetOptions =
-      this._defaultSelectedOptions.length > 0
+      this._defaultSelectedOptions.length > 0 || explicitDefault
         ? this._defaultSelectedOptions
         : this.options.filter((option) => wasOptionInitiallySelected(option));
     if (this._defaultSelectedOptions.length === 0 && resetOptions.length > 0) {
@@ -1667,6 +1682,9 @@ export class LyraSelect<
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
     this.typeBuffer.clear();
+    // Synthetic unknown-value rows belong to the previous document; rebuild them in this one.
+    this.unknownOptionCache.clear();
+    this.requestUpdate();
     queueMicrotask(() => this.reconnectOpenPopup());
   }
 
@@ -1867,8 +1885,9 @@ export class LyraSelect<
   /** The matched label for one committed value, or `undefined` when no live option currently
    *  declares it -- the shared lookup behind both `labelFor()` and `isUnknownValue()`. */
   private resolvedLabelFor(value: string, occurrenceIndex = 0): string | undefined {
+    const slot = this.selectedSlots[occurrenceIndex];
     const option =
-      (this._selectedOptions[occurrenceIndex]?.value === value ? this._selectedOptions[occurrenceIndex] : undefined) ??
+      (slot?.value === value ? slot : undefined) ??
       this.selectedIndex.values.get(value) ??
       this.optionIndex.values.get(value);
     return option && (option.label || option.value);
@@ -1949,7 +1968,8 @@ export class LyraSelect<
 
   private get unknownValues(): string[] {
     if (!this.withUnknownOption) return [];
-    return this._selected.filter((value, index) => this.isUnknownValue(value, index));
+    // One synthetic row per distinct value: a repeated stale value is still one listbox choice.
+    return [...new Set(this._selected.filter((value, index) => this.isUnknownValue(value, index)))];
   }
 
   private get unknownOptions(): LyraOption[] {
@@ -2028,7 +2048,7 @@ export class LyraSelect<
     let nearestIndex = 0;
     let nearestDistance = Number.POSITIVE_INFINITY;
     let nearestRawIndex = -1;
-    const rawPositions = new Map(this.listboxOptions.map((option, index) => [option, index]));
+    const rawPositions = positionIndex(this.listboxOptions);
     navigable.forEach((option, index) => {
       const rawIndex = rawPositions.get(option)!;
       const distance = Math.abs(rawIndex - pivot);
@@ -2079,12 +2099,13 @@ export class LyraSelect<
     // complete catalog once per microtask batch; live selected writes use their own batched reconciliation.
     if (this.optionRefreshPending) return;
     this.optionRefreshPending = true;
-    const previousActive = this.activeOption;
-    const previousActiveRawIndex = previousActive
-      ? this.options.indexOf(previousActive)
-      : this.activeIndex;
     queueMicrotask(() => {
       this.optionRefreshPending = false;
+      // Read the active row now, not at notification time: keyboard moves made in between stand.
+      const previousActive = this.activeOption;
+      const previousActiveRawIndex = previousActive
+        ? this.options.indexOf(previousActive)
+        : this.activeIndex;
       this.refreshOptionDefaults();
       this.reflectSelected();
       this.options = [...this.options];
@@ -2094,7 +2115,7 @@ export class LyraSelect<
 
   /** Opens the listbox and resolves after `lr-after-show`. */
   show(): Promise<void> {
-    if (this.open || this.effectiveDisabled) return Promise.resolve();
+    if (this.open || isLiveDisabled(this)) return Promise.resolve();
     const settled = this.popupController.wait(true);
     this.open = true;
     return settled;
@@ -2427,7 +2448,7 @@ export class LyraSelect<
   }
 
   private onTriggerClick = (): void => {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (this.onlyOption) return this.selectOption(this.onlyOption);
     if (this.open) void this.hide();
     else void this.show();
@@ -2439,7 +2460,8 @@ export class LyraSelect<
     // user interaction and must not mark the field touched: depending on exact timing, doing so
     // could reenter an in-flight Lit update and trip Lit's dev-mode "scheduled an update after an
     // update completed" warning. This is the same fix as `<lr-input>`'s `onBlur`.
-    if (!this.effectiveDisabled) {
+    // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
+    if (!isLiveDisabled(this)) {
       this.touched = true;
       this.hasInteracted = true;
       this.reflectValidityStates();
@@ -2601,6 +2623,8 @@ export class LyraSelect<
   ): TemplateResult[] {
     const out: TemplateResult[] = [];
     const chosen = new Set(this._selectedOptions);
+    // The same memoized availability keyboard navigation uses, instead of an ancestor walk per row.
+    const available = new Set(this.navigableOptions(options));
     let currentGroup: string | undefined;
     let groupRows: TemplateResult[] = [];
     let groupIndex = 0;
@@ -2638,7 +2662,7 @@ export class LyraSelect<
           ?data-unknown-value=${unknown}
           title=${o.title || nothing}
           aria-selected=${selected ? 'true' : 'false'}
-          aria-disabled=${isCatalogOptionAvailable(o, this) ? 'false' : 'true'}
+          aria-disabled=${available.has(o) ? 'false' : 'true'}
           ?data-active=${id === activeId}
         >
           ${adornments.start
@@ -2671,11 +2695,8 @@ export class LyraSelect<
    * markup (and re-declares parts/removal behavior if desired); a returned string renders as text,
    * never as markup. Built-in remove buttons are siblings of the trigger, never nested inside it. */
   private renderTag(value: string, index: number): unknown {
-    const option =
-      (this._selectedOptions[index]?.value === value
-        ? this._selectedOptions[index]
-        : undefined) ??
-      this.optionIndex.values.get(value);
+    const slot = this.selectedSlots[index];
+    const option = (slot?.value === value ? slot : undefined) ?? this.optionIndex.values.get(value);
     if (this.getTag && option) return this.getTag(option, index);
     const label = this.labelFor(value, index);
     const unknown = this.isUnknownValue(value, index);
@@ -2700,7 +2721,7 @@ export class LyraSelect<
 
   override render(): TemplateResult {
     const options = this.listboxOptions;
-    const navigable = this.open || this.autoCommitSingleOption || this.activeIndex >= 0
+    const navigable = this.open || this.activeIndex >= 0
       ? this.navigableOptions(options)
       : [];
     const active =
@@ -2744,8 +2765,9 @@ export class LyraSelect<
     // aria-expanded/aria-controls/aria-activedescendant (all meaningless without a popup that
     // can ever appear) and no chevron. Without the opt-in (the default), this is always
     // `false` and the normal combobox/listbox/chevron trigger renders regardless of option count.
-    const isSingleOption =
-      this.autoCommitSingleOption && navigable.length === 1;
+    // The same authored-option test the click and keyboard paths use, so the trigger's role never
+    // contradicts what activation does (synthetic unknown rows and the render cap don't count).
+    const isSingleOption = Boolean(this.onlyOption);
     const requiredTextId = `${this.triggerId}-required`;
     const describedBy = this.localDescriptionIds = [
       this.required && isSingleOption ? requiredTextId : '',
@@ -2771,7 +2793,6 @@ export class LyraSelect<
           class="control"
           part="combobox form-control-input"
           ?data-clearable=${showClear}
-          ?data-multiple=${this.multiple && hasValue}
         >
           <button
             id=${this.triggerId}
@@ -2791,7 +2812,8 @@ export class LyraSelect<
             (hasLabel ? nothing : normalizeLabel(this.placeholder) ?? this.localize('select'))}
             aria-describedby=${describedBy || nothing}
             aria-required=${isSingleOption ? nothing : this.required ? 'true' : 'false'}
-            aria-invalid=${supporting.hasError || (this.touched && !this.internals.validity.valid)
+            aria-invalid=${supporting.hasError ||
+              (!this.barredFromValidation && this.touched && !this.internals.validity.valid)
               ? 'true'
               : 'false'}
             ?disabled=${this.effectiveDisabled}
@@ -2818,7 +2840,6 @@ export class LyraSelect<
                 : 'trigger-label'}
               part="display-input"
               ?data-placeholder=${!hasValue}
-              ?data-multiple-value=${this.multiple && hasValue}
               ?data-unknown-value=${singleValueUnknown}
               >${hasValue && !this.multiple
                 ? bdi(selectedLabel)

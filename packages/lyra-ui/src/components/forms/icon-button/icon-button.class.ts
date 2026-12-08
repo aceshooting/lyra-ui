@@ -71,7 +71,13 @@ function cloneToSvgNamespace(node: Element): SVGElement | null {
   return copy;
 }
 
-/** Whether slotted nodes already carry an accessible name: visible text, `aria-label` or `alt`. */
+/** Elements whose text never renders, so it cannot name the control (an exported SVG's inline
+ *  `<style>`, a `<script>`, inert `<template>`/`<noscript>` markup, or `<defs>` resources). */
+const UNRENDERED_NAME_TAGS = new Set(['style', 'script', 'template', 'noscript', 'defs']);
+
+/** Whether slotted nodes already carry an accessible name: visible text, `aria-label` or `alt`.
+ *  A `<slot>` met inside a nested shadow root is read through its flattened assignment, so text a
+ *  slotted custom element renders from its own light DOM counts. */
 function namesControl(nodes: Iterable<Node>): boolean {
   for (const node of nodes) {
     if (node.nodeType === 3) {
@@ -79,9 +85,13 @@ function namesControl(nodes: Iterable<Node>): boolean {
       continue;
     }
     const el = node as Element;
-    if (el.nodeType !== 1 || el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') continue;
+    if (el.nodeType !== 1 || UNRENDERED_NAME_TAGS.has(el.localName) ||
+      el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') continue;
     if (el.getAttribute('aria-label')?.trim() || el.getAttribute('alt')?.trim()) return true;
-    if (namesControl((el.shadowRoot ?? el).childNodes)) return true;
+    const children = el.localName === 'slot' && 'assignedNodes' in el
+      ? (el as HTMLSlotElement).assignedNodes({ flatten: true })
+      : (el.shadowRoot ?? el).childNodes;
+    if (namesControl(children)) return true;
   }
   return false;
 }
@@ -351,9 +361,9 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   // addition to its own `@slotchange` listener; see `collectInitialSlotAssignment`'s doc.
   @query('slot') private slotEl?: HTMLSlotElement;
   @query('[part="fallback"]') private fallbackSvgEl?: SVGSVGElement;
-  /** Only ever true when `icon` is unset and at least one top-level slotted element is bare SVG
-   *  geometry with no SVG parent of its own -- see `needsSvgNamespaceFallback`. Mounts the internal
-   *  `[part="fallback"]` SVG, which `updated()` then populates via `syncFallbackGeometry()`. */
+  /** True whenever at least one top-level slotted element is bare SVG geometry with no SVG parent
+   *  of its own -- see `needsSvgNamespaceFallback` -- whether or not `icon` is also set. Mounts the
+   *  internal `[part="fallback"]` SVG, which `updated()` then populates via `syncFallbackGeometry()`. */
   @state() private hasBareGeometry = false;
   /** Whether the slotted content already names the control, which suppresses the generic fallback. */
   @state() private contentNamed = false;
@@ -448,8 +458,18 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   override disconnectedCallback(): void {
     this.toolbarActionCache?.releaseTabIndex?.();
     this.releaseExternalDescription();
+    // Reinsertion restarts a CSS animation, so a pulse still marked when the host leaves the
+    // document would replay on reconnect for a count that never changed.
+    this.endBadgePulse();
     super.disconnectedCallback();
   }
+
+  /** Clears the one-shot attention marker once its animation has run (or can no longer run). */
+  private endBadgePulse = (): void => {
+    if (!this.pulseBadge) return;
+    this.pulseBadge = false;
+    this.requestUpdate();
+  };
 
   override adoptedCallback(): void {
     this.toolbarActionCache?.releaseTabIndex?.();
@@ -492,11 +512,14 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     // buttons) can name itself from the hidden label spans it already renders.
     if (this.externalLabelLease) this.externalLabelLease.update(target);
     else this.externalLabelLease = acquireResolvedAriaRelationship(this, target, 'aria-labelledby', references => {
-      if (!this.badge) return references;
+      if (!finiteCount(this.badge)) return references;
       const count = this.shadowRoot?.getElementById('badge-count');
       if (!count) return references;
       const base = this.shadowRoot?.getElementById('badge-name');
-      return references.length && 'ariaLabelledByElements' in target ? [...references, count] : base ? [base, count] : references;
+      // Read the current control, not the one the lease was first acquired for: a button/link
+      // switch retargets the lease, and the closure must not keep the detached node alive.
+      const current = this.baseEl;
+      return references.length && current && 'ariaLabelledByElements' in current ? [...references, count] : base ? [base, count] : references;
     });
   }
 
@@ -579,7 +602,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       <span id="badge-count" hidden>${fullCount}</span>
       ${label !== nothing ? html`<span id="badge-name" hidden>${label}</span>` : nothing}
       ${keyed(count, html`<span part="badge" aria-hidden="true" ?data-pulse=${this.pulseBadge}
-        >${count > max ? this.localize('iconButtonBadgeOverflow', undefined, { max: format.format(max) }) : fullCount}</span>`)}
+        @animationend=${this.endBadgePulse}>${count > max ? this.localize('iconButtonBadgeOverflow', undefined, { max: format.format(max) }) : fullCount}</span>`)}
     ` : nothing;
     const rotate = finiteNumber(this.rotate, 0);
     // Slotted custom content (and its bare-geometry clone) sits in a wrapper that stays

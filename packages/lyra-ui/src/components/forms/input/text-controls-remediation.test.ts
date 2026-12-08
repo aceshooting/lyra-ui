@@ -255,7 +255,7 @@ describe('shared field rendering', () => {
     const key = (name: string, value: string) => part(el, `[data-segment="${name}"]`).dispatchEvent(
       new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }),
     );
-    for (const replace of [() => { el.value = ''; }, () => el.formResetCallback(), () => el.formStateRestoreCallback('')]) {
+    for (const replace of [() => { el.value = ''; }, () => el.formResetCallback(), () => el.formStateRestoreCallback('', 'restore')]) {
       el.value = '12:30';
       key('minute', 'Delete');
       replace();

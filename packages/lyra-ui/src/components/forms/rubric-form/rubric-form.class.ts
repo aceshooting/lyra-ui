@@ -3,7 +3,10 @@ export type {} from '../slider/slider.class.js';
 export type {} from '../textarea/textarea.class.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
+import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -16,7 +19,6 @@ import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { tag } from '../../../internal/prefix.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -29,6 +31,7 @@ import type { LyraSelect } from '../select/select.class.js';
 import {
   getFormOwner,
   isBarredFromValidation,
+  isLiveDisabled,
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
@@ -41,7 +44,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rubricKeysLimit, LYRA_DEFAULT_rubricSkip, LYRA_DEFAULT_rubricSubmit, LYRA_DEFAULT_rubricSubmitAndNext } from '../../../internal/default-strings/forms.generated.js';
@@ -55,6 +58,16 @@ const RUBRIC_CHILDREN = {
   checkbox: () => import('../../lr-checkbox.js'),
   'checkbox-group': () => import('../../lr-checkbox-group.js'),
 };
+
+// Value, request, popup and validity events of the rubric's own composed controls; the rubric
+// re-emits its aggregate value events from the host instead.
+const RUBRIC_CHILD_EVENTS = Object.freeze([
+  ...BUILDER_CHILD_EVENTS,
+  'lr-change-request',
+  'lr-checkbox-group-toggle-request',
+  'lr-checkbox-toggle-request',
+  'lr-input-settled',
+]);
 
 installFormControlLabelSupport();
 
@@ -501,7 +514,6 @@ export interface LyraRubricFormEventMap {
  *   form submission attempt. Not after a silent `checkValidity()` alone.
  * @cssstate user-invalid - `invalid`, but only after that same interaction — a rubric nobody has
  *   touched yet is invalid without being styled as an error.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -526,12 +538,12 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     keys: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
     defaultValue: { attribute: false, noAccessor: true },
-    itemId: { attribute: 'item-id', reflect: true, noAccessor: true },
-    hasNext: { type: Boolean, attribute: 'has-next', noAccessor: true },
+    itemId: { attribute: 'item-id', reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
+    hasNext: { type: Boolean, attribute: 'has-next', reflect: true, noAccessor: true },
     skippable: { type: Boolean, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
@@ -558,8 +570,6 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   declare customError: string | null;
   private baseId = nextId('rubric-form');
   private aggregateLabelId = `${this.baseId}-label`;
-  private aggregateHintId = `${this.baseId}-hint`;
-  private aggregateErrorId = `${this.baseId}-error`;
   private _fieldsetDisabled = false;
   private _name = '';
   private _keys: readonly RubricKey[] = EMPTY_KEYS;
@@ -616,7 +626,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     return this._keys;
   }
   set keys(next: readonly RubricKey[]) {
-    if (next === this._boundKeys) return;
+    // The getter's own snapshot is the admitted schema itself; assigning it back changes nothing.
+    if (next === this._boundKeys || next === this._keys) return;
     this._boundKeys = next;
     this.commentBaseline = undefined;
     const old = this._keys;
@@ -957,10 +968,11 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   private onFormKeyDown = (e: KeyboardEvent): void => {
-    if (!e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      if (!isRepeatedActivationKey(e)) this.submit();
-    }
+    if (isHandledOrComposingKey(e) || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+    // The shortcut belongs to the Submit action, which a disabled or field-less rubric does not offer.
+    if (isLiveDisabled(this) || this._keys.length === 0) return;
+    e.preventDefault();
+    if (!isRepeatedActivationKey(e)) this.submit();
   };
 
   private commentBaseline?: RubricValue;
@@ -986,12 +998,9 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     }
   };
 
-  private stopChildEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
-
   private markTouched(key: string): void {
-    if (this.effectiveDisabled || this.touchedFields.has(key)) return;
+    // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
+    if (isLiveDisabled(this) || this.touchedFields.has(key)) return;
     this.touchedFields = new Set(this.touchedFields).add(key);
     // The first visited field is what turns the `user-*` states on, and it has to happen
     // synchronously — `:state(user-invalid)` must be true the instant that field reports.
@@ -1011,29 +1020,38 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this.emit('lr-skip', { itemId: this.itemId });
   }
 
+  /** Focuses the first field that renders something focusable. Each composed control's own
+   *  `focus()` waits for its first render and skips its disabled parts; a category control that is
+   *  still registering is focused once defined, unless focus has moved on in the meantime. */
   private focusFirstControl(options?: FocusOptions): void {
-    const firstKey = this._keys[0];
-    if (!firstKey) return;
-    const field = this.fieldElement(firstKey.key);
-    const control = field?.querySelector('.control') as
-      | (HTMLElement & { shadowRoot?: ShadowRoot | null }) | null;
-    if (!control) return;
-    if (firstKey.type === 'score' && this.isSegmentedScore(firstKey)) {
-      (control.shadowRoot?.querySelector('[part="segment"][tabindex="0"]') as HTMLElement | null)?.focus(options);
-    } else if (firstKey.type === 'score') {
-      (control.shadowRoot?.querySelector('[part="thumb"]') as HTMLElement | null)?.focus(options);
-    } else if (firstKey.type === 'category' && firstKey.multiple) {
-      (control.querySelector(tag('checkbox')) as HTMLElement | null)?.focus(options);
-    } else {
-      control.focus(options);
+    for (const key of this._keys) {
+      // A checkbox group without options has no box to focus.
+      if (key.type === 'category' && key.multiple && (key.options ?? []).length === 0) continue;
+      const control = this.fieldElement(key.key)?.querySelector<HTMLElement>('.control');
+      if (!control) continue;
+      if (control.matches(':defined')) control.focus(options);
+      else this.focusWhenDefined(control, options);
+      return;
     }
   }
 
-  /** Moves focus to the first rendered field, matching {@link click}'s target -- the same forwarder
+  private focusWhenDefined(control: HTMLElement, options?: FocusOptions): void {
+    const ownerDocument = this.ownerDocument;
+    const registry = ownerDocument.defaultView?.customElements;
+    if (!registry) return;
+    const origin = deepActiveElementIn(ownerDocument);
+    void registry.whenDefined(control.localName).then(() => {
+      const active = deepActiveElementIn(ownerDocument);
+      if (active !== origin && active !== null && active !== ownerDocument.body) return;
+      if (control.isConnected && !isLiveDisabled(this)) control.focus(options);
+    });
+  }
+
+  /** Moves focus to the first field with a focusable control, matching {@link click}'s target -- the same forwarder
    *  every other Lyra form control uses so the global `autofocus` attribute reaches it too. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     this.focusFirstControl(options);
   }
 
@@ -1043,10 +1061,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     active?.blur();
   }
 
-  /** Forwards host clicks to the first rendered field, so programmatic and `<label>`-driven
+  /** Forwards host clicks to the first field with a focusable control, so programmatic and `<label>`-driven
    *  interactions target the active rubric field. */
   override click(): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     this.focusFirstControl();
   }
 
@@ -1058,23 +1076,39 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this.description.adopted();
   }
 
-  private childRegistration?: Promise<unknown>;
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, RUBRIC_CHILD_EVENTS);
+    return root;
+  }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  private validationLocale = '';
+  private validationCatalog = '';
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // Field errors and `validationMessage` are localized copy: re-resolve them whenever the
+    // effective locale, its registered catalog or a `strings` override changes.
+    const locale = this.renderMessageLocale;
+    const catalog = lyraLocaleCatalogVersion(locale);
+    if (locale !== this.validationLocale || catalog !== this.validationCatalog || changed.has('strings')) {
+      this.validationLocale = locale;
+      this.validationCatalog = catalog;
+      this.syncFormState();
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
     this.defaultBindingPending = false;
     this.valueBindingPending = false;
     super.updated(changed);
-    if (this._keys.some((key) => key.type === 'category')) {
-      this.childRegistration = loadLazyChildren(RUBRIC_CHILDREN, this.renderRoot) ?? this.childRegistration;
-    }
+    if (this._keys.some((key) => key.type === 'category')) ensureLazyChildren(this, RUBRIC_CHILDREN);
     this.structuredValidity.publish();
-      if (this.pendingFocusFirst) {
+    if (this.pendingFocusFirst) {
       this.pendingFocusFirst = false;
       this.focusFirstControl();
     }
@@ -1100,7 +1134,6 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       const locale = this.effectiveLocale;
       const value = typeof current === 'number' ? String(current) : '';
       return html`<lr-segmented .strings=${this.strings}
-        @lr-activate=${this.stopChildEvent}
         id=${fieldId}
         class="control"
         part="scale"
@@ -1113,10 +1146,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
             disabled,
           }));
         })}
-        .value=${value}
+        .value=${live(value)}
         label=${accessibleLabel}
-        @lr-input=${this.stopChildEvent}
-        @lr-change-request=${this.stopChildEvent}
         @lr-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
           this.setFieldValue(k.key, Number(e.detail.value));
@@ -1133,11 +1164,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       step=${step}
       with-value
       aria-label=${accessibleLabel}
-      .value=${numeric}
+      .value=${live(numeric)}
       ?disabled=${disabled}
-      @input=${this.stopChildEvent}
-      @change=${this.stopChildEvent}
-      @lr-input=${this.stopChildEvent}
       @lr-change=${(e: CustomEvent<{ value: number }>) => {
         e.stopPropagation();
         this.setFieldValue(k.key, e.detail.value);
@@ -1168,10 +1196,6 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         part="scale"
         ?disabled=${disabled}
         ?required=${Boolean(k.required)}
-        @lr-checkbox-group-toggle-request=${this.stopChildEvent}
-        @input=${this.stopChildEvent}
-        @change=${this.stopChildEvent}
-        @lr-input=${this.stopChildEvent}
         @lr-change=${(e: CustomEvent<{ value: string[] }>) => {
           e.stopPropagation();
           this.setFieldValue(k.key, e.detail.value);
@@ -1193,20 +1217,16 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     }
     const value = typeof current === 'string' ? current : '';
     return html`<lr-select .strings=${this.strings}
-      @lr-activate=${this.stopChildEvent}
       id=${fieldId}
       class="control"
       part="scale"
-      .value=${value}
+      .value=${live(value)}
       ?disabled=${disabled}
       ?required=${Boolean(k.required)}
-      @input=${this.stopChildEvent}
       @change=${(e: Event) => {
         e.stopPropagation();
         this.setFieldValue(k.key, (e.target as LyraSelect).value);
       }}
-      @lr-input=${this.stopChildEvent}
-      @lr-change=${this.stopChildEvent}
     >
       <span slot="label" part="label">${label}</span>
       ${description} ${error}
@@ -1226,11 +1246,9 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       class="control"
       part="scale"
       placeholder=${k.placeholder ?? ''}
-      .value=${value}
+      .value=${live(value)}
       ?disabled=${this.effectiveDisabled}
       ?required=${Boolean(k.required)}
-      @input=${this.stopChildEvent}
-      @change=${this.stopChildEvent}
       @lr-change=${this.onValueCommit}
       @lr-input=${(e: CustomEvent<{ value: string }>) => {
         e.stopPropagation();
@@ -1269,9 +1287,11 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         ?data-required=${ownsFieldLabel && required}
         @focusout=${() => this.markTouched(k.key)}
       >
-        ${ownsFieldLabel
-          ? html`<label part="label" for=${fieldId}>${label}</label>`
-          : nothing}
+        ${!ownsFieldLabel
+          ? nothing
+          : k.type === 'score' && !this.isSegmentedScore(k)
+            ? html`<label part="label" for=${fieldId}>${label}</label>`
+            : html`<span part="label">${label}</span>`}
         ${control} ${k.type === 'score' && k.description ? html`<p part="description">${k.description}</p>` : nothing}
         ${k.type === 'score' && hasError ? html`<p part="error" id=${errId}>${this._errors[k.key]}</p>` : nothing}
       </div>
@@ -1281,9 +1301,9 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   override render(): TemplateResult {
     const hasLabel = this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
     const aggregateError = this.errorText || this.customError || '';
-    const { hasHint, hasError } = formControlSupportingState({
+    const { hasHint, hasError, hintId, errorId, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
-      idPrefix: 'rubric-form',
+      idPrefix: this.baseId,
       hint: this.hint,
       errorText: aggregateError,
       withHint: this.withHint,
@@ -1291,17 +1311,13 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     });
     const hostLabel = hostAriaLabel(this);
     const barred = isBarredFromValidation(this, this.internals);
-    const describedBy = [
-      hasError ? this.aggregateErrorId : '',
-      hasHint ? this.aggregateHintId : '',
-    ].filter(Boolean).join(' ');
     return html`
       <div
         part="base"
         role="group"
         aria-label=${hostLabel ?? nothing}
         aria-labelledby=${hostLabel === null && hasLabel ? this.aggregateLabelId : nothing}
-        aria-describedby=${describedBy || nothing}
+        aria-describedby=${describedBy ?? nothing}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-invalid=${hasError || (!barred && this.touchedFields.size > 0 && !this.internals.validity.valid) ? 'true' : 'false'}
       >
@@ -1325,14 +1341,14 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
                 })}</p>`}
           </div>
           <div
-            id=${this.aggregateErrorId}
+            id=${errorId}
             part="aggregate-error form-control-error"
             ?hidden=${!hasError}
           >
             ${aggregateError}<slot name="error"></slot>
           </div>
           <div
-            id=${this.aggregateHintId}
+            id=${hintId}
             part="aggregate-hint form-control-help-text"
             ?hidden=${!hasHint}
           >

@@ -25,6 +25,8 @@ interface LocaleNumberSymbols {
   readonly secondaryGroup: number;
   /** Locale digit -> ASCII digit, for locales with their own numbering system. */
   readonly digits: ReadonlyMap<string, string>;
+  /** ASCII digit -> locale digit, the inverse of `digits`, for formatting. */
+  readonly localDigits: ReadonlyMap<string, string>;
   /** Text the locale writes before a negative integer (a minus sign, possibly with bidi marks). */
   readonly negativePrefix: string;
 }
@@ -37,6 +39,8 @@ const MINUS_SIGNS = new Set(['-', '−']);
 const CANONICAL_DECIMAL = /^(-?)(\d*)(?:\.(\d*))?$/;
 const ASCII_DIGIT = /^[0-9]$/;
 
+// Bounded like `intl-cache.ts`: a locale string is caller data, so the set of keys is open.
+const SYMBOL_CACHE_LIMIT = 64;
 const symbolCache = new Map<string, LocaleNumberSymbols>();
 
 function groupSizes(formatter: Intl.NumberFormat): { primary: number; secondary: number } {
@@ -53,7 +57,12 @@ function groupSizes(formatter: Intl.NumberFormat): { primary: number; secondary:
 /** Resolves (and caches) the number symbols of `locale`. */
 export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
   const cached = symbolCache.get(locale);
-  if (cached) return cached;
+  if (cached) {
+    // Re-inserted so eviction drops the least recently used locale.
+    symbolCache.delete(locale);
+    symbolCache.set(locale, cached);
+    return cached;
+  }
   const formatter = getNumberFormat(locale, { useGrouping: true });
   const decimal = formatter.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
   const group = formatter.formatToParts(1234567).find((part) => part.type === 'group')?.value ?? ',';
@@ -63,14 +72,20 @@ export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
   const { primary, secondary } = groupSizes(formatter);
   const plain = getNumberFormat(locale, { useGrouping: false });
   const digits = new Map<string, string>();
+  const localDigits = new Map<string, string>();
   for (let digit = 0; digit <= 9; digit += 1) {
     const localDigit = plain.format(digit);
-    if (localDigit !== String(digit)) digits.set(localDigit, String(digit));
+    if (localDigit === String(digit)) continue;
+    digits.set(localDigit, String(digit));
+    localDigits.set(String(digit), localDigit);
   }
   const negativeParts = formatter.formatToParts(-1);
   const integerIndex = negativeParts.findIndex((part) => part.type === 'integer');
   const negativePrefix = negativeParts.slice(0, Math.max(integerIndex, 0)).map((part) => part.value).join('') || '-';
-  const symbols: LocaleNumberSymbols = { decimal, groups, primaryGroup: primary, secondaryGroup: secondary, digits, negativePrefix };
+  const symbols: LocaleNumberSymbols = {
+    decimal, groups, primaryGroup: primary, secondaryGroup: secondary, digits, localDigits, negativePrefix,
+  };
+  if (symbolCache.size >= SYMBOL_CACHE_LIMIT) symbolCache.delete(symbolCache.keys().next().value!);
   symbolCache.set(locale, symbols);
   return symbols;
 }
@@ -146,8 +161,7 @@ export function formatLocaleNumber(value: string, locale: string): string {
   const wholeText = formatter.format(BigInt(integer || '0'));
   let fractionText = '';
   if (fraction) {
-    const localDigits = new Map(Array.from(symbols.digits, ([local, ascii]) => [ascii, local]));
-    fractionText = symbols.decimal + Array.from(fraction, (digit) => localDigits.get(digit) ?? digit).join('');
+    fractionText = symbols.decimal + Array.from(fraction, (digit) => symbols.localDigits.get(digit) ?? digit).join('');
   }
   return `${sign ? symbols.negativePrefix : ''}${wholeText}${fractionText}`;
 }
@@ -205,8 +219,7 @@ export function formatUngroupedNumber(value: string, locale: string): string {
   if (!match || (match[2] === '' && !match[3])) return value;
   const [, sign, integer, fraction] = match;
   const symbols = localeNumberSymbols(locale);
-  const localDigits = new Map(Array.from(symbols.digits, ([local, ascii]) => [ascii, local]));
-  const digits = (run: string): string => Array.from(run, (digit) => localDigits.get(digit) ?? digit).join('');
+  const digits = (run: string): string => Array.from(run, (digit) => symbols.localDigits.get(digit) ?? digit).join('');
   const fractionText = fraction ? symbols.decimal + digits(fraction) : '';
   return `${sign ? symbols.negativePrefix : ''}${digits(BigInt(integer || '0').toString())}${fractionText}`;
 }

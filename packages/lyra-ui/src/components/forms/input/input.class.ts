@@ -3,6 +3,8 @@ import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -18,7 +20,7 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  *
  * Ships the same opt-in `label`/`hint`/`errorText` form-control chrome as `<lr-textarea>`/
  * `<lr-select>` (props + matching named slots + `form-control`/`form-control-label`/`hint`/`error`
- * parts) — left unset, the chrome stays hidden. `size` uses the same `xs`–`xl` scale as
+ * parts) — left unset, the chrome stays hidden. `size` uses the same `2xs`–`xl` scale as
  * `<lr-select>`/`<lr-combobox>`, and `appearance` the shared fill/border vocabulary.
  * `type="password"` renders a `password-toggle` eye-icon button — opt-in via the
  * `password-toggle` attribute — that flips the internal native input between
@@ -72,9 +74,10 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  * the input still wins. The same theme contract applies to `<lr-number-input>` and `<lr-native-time-input>`,
  * which reuse the shared input implementation. Only `<lr-number-input>` subclasses `LyraInput`.
  *
- * When a clear or password action is rendered, compact tiers grow only enough to contain its
- * shared `--lr-icon-button-size` hit target. The `l` and `xl` tiers retain their larger shared
- * control heights.
+ * A rendered clear action keeps every tier at its exact shared control height: its hit target
+ * overhangs the row instead of growing it. A password action's hit target is capped at the tier
+ * height (never below the 24px minimum target), so it grows the `2xs` through `m` rows only by the
+ * row border around it; `l` and `xl` keep their shared control heights.
  *
  * Removing label, hint, help-text, or error-text safely omits the content while retaining
  * native null property readback. Explicit empty strings remain empty.
@@ -126,13 +129,20 @@ export class LyraInput extends LyraInputShared {
     return html`${super.render()}${this.keypad ? this.renderKeypad() : nothing}`;
   }
 
+  /** @internal The keypad group's accessible name: the field's own name sources in the order the
+   *  native input uses them, whitespace-only values skipped, then the localized input name. */
+  protected get keypadLabel(): string {
+    return normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(this.placeholder)
+      ?? this.localize('inputLabel');
+  }
+
   /** @internal The on-screen keypad shown while `keypad` is set; `<lr-number-input>` supplies its
    *  own numeric-entry pad. */
   protected renderKeypad(): TemplateResult | typeof nothing {
     if (!TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
     const keys = [...KEYPAD_DIGIT_ROWS, '0'].map(key => ({ key, text: key }));
     return renderKeypad({
-      label: this.accessibleLabel || this.label || this.localize('inputLabel'),
+      label: this.keypadLabel,
       keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
       disabled: this.effectiveDisabled || this.readonly,
       onKey: this.onTextKeypadKey,
@@ -154,8 +164,10 @@ export class LyraInput extends LyraInputShared {
       return;
     }
     if (!/^[0-9]$/.test(key)) return;
-    // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here.
-    if (this.maxlength !== undefined && text.length - (end - start) + 1 > this.maxlength) return;
+    // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here, with the
+    // native parsing (a negative or non-finite limit is no limit).
+    const max = normalizeLengthLimit(this.maxlength);
+    if (max !== undefined && text.length - (end - start) + 1 > max) return;
     this.applyUserTextEdit(key, start, end, 'insertText');
   };
 }

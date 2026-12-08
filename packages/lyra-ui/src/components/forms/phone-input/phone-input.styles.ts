@@ -12,11 +12,11 @@ import {
 } from '../../../internal/form-control.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
     --_lr-phone-input-padding-block-default: var(--lr-form-control-padding-block);
     --_lr-phone-input-font-size-default: var(--lr-theme-form-control-font-size, var(--lr-font-size-md-sm));
     --_lr-phone-input-flag-size-default: var(--lr-font-size-lg);

@@ -1,6 +1,9 @@
 import { aTimeout, expect, fixture, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 import type { LyraRadio } from '../../lr-radio.js';
 import type { LyraRadioGroup } from '../../lr-radio-group.js';
 import type { LyraSwitch } from '../../lr-switch.js';
@@ -144,7 +147,7 @@ it('exposes a standalone required radio as aria-invalid only after interaction',
 
 for (const [tag, part] of [['lr-radio', 'circle'], ['lr-radio-button', 'button']] as const) {
   it(`${tag} paints its invalid state through --lr-radio-invalid-border-color`, async () => {
-    const el = await fixture<LyraRadio>(`<${tag} required style="--lr-radio-invalid-border-color: rgb(1, 2, 3); --lr-transition-fast: 0ms">A</${tag}>`);
+    const el = await fixture<LyraRadio>(`<${tag} required style="--lr-radio-invalid-border-color: rgb(1, 2, 3); --lr-transition-interactive: none">A</${tag}>`);
     el.reportValidity();
     await el.updateComplete;
     expect(el.matches(':state(user-invalid)')).to.equal(true);
@@ -291,4 +294,167 @@ it('leaves modified arrow keys to the platform and resolves plain arrows through
   expect(press({}).defaultPrevented).to.equal(true);
   await settle(group);
   expect(b!.checked).to.equal(true);
+});
+
+const part = (el: Element, name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
+
+async function enterForcedColors(): Promise<boolean> {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return false;
+  }
+  if (matchMedia('(forced-colors: active)').matches) return true;
+  await setForcedColors('none');
+  return false;
+}
+
+it('sizes a button-appearance label with the size tier, exactly like lr-radio-button', async () => {
+  const wrap = await fixture<HTMLDivElement>(`<div>
+    <lr-radio appearance="button" size="l" value="a">A</lr-radio>
+    <lr-radio-button size="l" value="b">B</lr-radio-button>
+    <lr-radio appearance="button" size="s" value="c">C</lr-radio>
+    <lr-radio appearance="button" size="s" value="d" style="--lr-radio-label-font-size: 31px">D</lr-radio>
+  </div>`);
+  const [large, button, small, themed] = [...wrap.children] as LyraRadio[];
+  await Promise.all([large, button, small, themed].map(el => settle(el!)));
+  const fontSize = (el: LyraRadio | undefined) => getComputedStyle(part(el!, 'label')).fontSize;
+  expect(fontSize(large)).to.equal(fontSize(button));
+  expect(fontSize(small)).to.not.equal(fontSize(large));
+  expect(fontSize(themed)).to.equal('31px');
+});
+
+it('keeps the invalid edge on a checked radio button under the pointer', async () => {
+  const el = await fixture<LyraRadio>('<lr-radio-button checked value="a" style="--lr-radio-invalid-border-color: rgb(1, 2, 3); --lr-transition-interactive: none">A</lr-radio-button>');
+  el.setCustomValidity('Unavailable');
+  el.reportValidity();
+  await settle(el);
+  expect(el.matches(':state(user-invalid)')).to.equal(true);
+  const button = part(el, 'button');
+  try {
+    await hoverUntilMatched(button, 'the checked radio button never matched :hover');
+    expect(getComputedStyle(button).borderTopColor).to.equal('rgb(1, 2, 3)');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('paints checked radio indicators with system colours under forced colors', async () => {
+  const wrap = await fixture<HTMLDivElement>(`<div>
+    <lr-radio checked value="a" style="--lr-radio-checked-dot-color: rgb(250, 200, 200); --lr-transition-interactive: none">A</lr-radio>
+    <lr-radio-button checked value="b" style="--lr-radio-button-checked-border-color: rgb(250, 200, 200); --lr-transition-interactive: none">B</lr-radio-button>
+  </div>`);
+  const [radio, button] = [...wrap.children] as LyraRadio[];
+  await Promise.all([settle(radio!), settle(button!)]);
+  if (!(await enterForcedColors())) return;
+  try {
+    const dot = getComputedStyle(part(radio!, 'dot'));
+    expect(dot.backgroundColor).to.not.equal(getComputedStyle(part(radio!, 'circle')).backgroundColor);
+    const chrome = getComputedStyle(part(button!, 'button'));
+    expect(chrome.borderTopColor).to.equal(chrome.backgroundColor);
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('keeps button adornment wrappers visible while slot presence is unresolved', async () => {
+  const el = document.createElement('lr-radio-button') as LyraRadio & Record<symbol, () => boolean>;
+  el[SLOT_PRESENCE_UNRESOLVED] = () => true;
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    expect(['start', 'label', 'end'].map(name => part(el, name).hidden)).to.deep.equal([false, false, false]);
+  } finally {
+    el.remove();
+  }
+});
+
+it('clears a grouped radio custom error everywhere once the group clears it', async () => {
+  const group = await fixture<LyraRadioGroup>('<lr-radio-group label="Plan"><lr-radio value="a">A</lr-radio></lr-radio-group>');
+  const radio = group.querySelector<LyraRadio>('lr-radio')!;
+  await settle(group);
+  radio.setCustomValidity('Unavailable');
+  await settle(radio);
+  expect(group.customError).to.equal('Unavailable');
+  expect(radio.customError).to.equal('Unavailable');
+  group.setCustomValidity('');
+  await settle(radio);
+  expect(radio.customError).to.equal(null);
+  expect(radio.hasAttribute('custom-error')).to.equal(false);
+  document.body.append(radio);
+  try {
+    await settle(radio);
+    expect(radio.validity.customError, 'a cleared error is not restored on release').to.equal(false);
+  } finally {
+    radio.remove();
+  }
+});
+
+it('moves a standalone custom error into the group without leaving a stale attribute', async () => {
+  const group = await fixture<LyraRadioGroup>('<lr-radio-group label="Plan"></lr-radio-group>');
+  const radio = document.createElement('lr-radio') as LyraRadio;
+  radio.value = 'a';
+  radio.setCustomValidity('Unavailable');
+  expect(radio.getAttribute('custom-error')).to.equal('Unavailable');
+  group.append(radio);
+  await settle(group);
+  expect(group.customError).to.equal('Unavailable');
+  expect(radio.hasAttribute('custom-error')).to.equal(false);
+  group.resetValidity();
+  radio.remove();
+  document.body.append(radio);
+  try {
+    await settle(radio);
+    expect(radio.validity.customError).to.equal(false);
+  } finally {
+    radio.remove();
+  }
+});
+
+it('keeps focus on the radio, without a blur, when its appearance changes', async () => {
+  const el = await fixture<LyraRadio>('<lr-radio value="a">A</lr-radio>');
+  await settle(el);
+  await focusByKeyboard(part(el, 'base'));
+  let blurs = 0;
+  el.addEventListener('blur', () => { blurs += 1; });
+  el.appearance = 'button';
+  await settle(el);
+  expect(el.shadowRoot!.activeElement === part(el, 'button')).to.equal(true);
+  el.appearance = 'default';
+  await settle(el);
+  expect(el.shadowRoot!.activeElement === part(el, 'base')).to.equal(true);
+  expect(part(el, 'base').hasAttribute('data-run')).to.equal(false);
+  expect(blurs).to.equal(0);
+});
+
+for (const tag of ['lr-radio', 'lr-radio-group'] as const) {
+  it(`${tag} drops aria-invalid while disabled, matching its suppressed invalid states`, async () => {
+    const el = await fixture<LyraRadio | LyraRadioGroup>(tag === 'lr-radio'
+      ? '<lr-radio value="a">A</lr-radio>'
+      : '<lr-radio-group><lr-radio value="a">A</lr-radio></lr-radio-group>');
+    await settle(el);
+    el.setCustomValidity('Unavailable');
+    el.reportValidity();
+    await settle(el);
+    const semantic = el.shadowRoot!.querySelector(tag === 'lr-radio' ? '[role="radio"]' : '[role="radiogroup"]')!;
+    expect(semantic.getAttribute('aria-invalid')).to.equal('true');
+    el.disabled = true;
+    await settle(el);
+    expect(el.matches(':state(user-invalid)')).to.equal(false);
+    expect(semantic.getAttribute('aria-invalid')).to.equal('false');
+  });
+}
+
+it('drops the toolbar below the options, under the field column, with label-placement="start"', async () => {
+  const group = await fixture<LyraRadioGroup>(`<lr-radio-group label="Plan" label-placement="start" orientation="horizontal" style="inline-size: 600px">
+    <button type="button" slot="toolbar">Filter</button>
+    <lr-radio value="a">A</lr-radio>
+    <lr-radio value="b">B</lr-radio>
+  </lr-radio-group>`);
+  await settle(group);
+  const toolbar = part(group, 'toolbar').getBoundingClientRect();
+  const radios = part(group, 'radios').getBoundingClientRect();
+  expect(Math.round(toolbar.top)).to.be.at.least(Math.floor(radios.bottom));
+  const filter = group.querySelector('button')!.getBoundingClientRect();
+  expect(Math.abs(filter.left - radios.left)).to.be.lessThan(1);
 });

@@ -2,11 +2,10 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { dispatchNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { LyraInput } from './input.class.js';
 import type { LyraInputEventMap } from './input-shared.js';
 import { describeRecurrence, MAX_PREVIEW_COUNT, nextRecurrences, parseRecurrence, recurrenceZone } from './recurrence.js';
@@ -52,8 +51,8 @@ export class LyraRecurrenceInput extends LyraInput {
 
   static override styles = [...LyraInput.styles, styles];
 
-  /** IANA time zone used to interpret schedule times. */
-  @property({ attribute: 'time-zone' }) timeZone = 'UTC';
+  /** IANA time zone used to interpret schedule times. A removed attribute restores `'UTC'`. */
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('UTC') }) timeZone = 'UTC';
 
   /** Number of upcoming occurrences to show, from zero to ten. */
   @property({ attribute: 'preview-count', converter: blankNumberConverter(3) }) previewCount = 3;
@@ -63,6 +62,10 @@ export class LyraRecurrenceInput extends LyraInput {
 
   protected override get additionalDescriptionId(): string {
     return this.value ? 'recurrence-description' : '';
+  }
+
+  protected override get internalIds(): readonly string[] {
+    return [...super.internalIds, 'recurrence-description'];
   }
 
   protected override updateValidity(): void {
@@ -84,16 +87,25 @@ export class LyraRecurrenceInput extends LyraInput {
     return { value, valid: this.validity.valid };
   }
 
+  /** A preset pick is one complete user edit, like a stepper click: `input`/`lr-input`, then the
+   *  cancelable `lr-change-request` and `change`/`lr-change` for the picked expression. A veto
+   *  restores the previous expression, and the selector follows it on the next render. */
   private applyPreset = (event: Event): void => {
     event.stopPropagation();
     const value = (event.currentTarget as HTMLSelectElement).value;
-    if (isLiveDisabled(this) || this.readonly || !presets.includes(value) || this.value === value) return;
-    this.value = value;
-    const detail = this.changeDetail(value);
-    dispatchNativeInputEvent(this, { inputType: 'insertReplacementText' });
-    this.emit('lr-input', { value });
-    dispatchNativeEvent(this, 'change');
-    this.emit('lr-change', detail);
+    if (isLiveDisabled(this) || this.readonly || !presets.includes(value) || this.value === value) {
+      this.requestUpdate();
+      return;
+    }
+    const checkpoint = this.writeUserEdit(() => { this.value = value; });
+    this.announceUserEdit('insertReplacementText');
+    this.commitUserEdit(value, checkpoint);
+    // The selector already shows the pick; re-render so it follows a vetoed or replaced value.
+    this.requestUpdate();
+  };
+
+  private stopPresetInput = (event: Event): void => {
+    event.stopPropagation();
   };
 
   private recurrenceMemo?: {
@@ -142,11 +154,19 @@ export class LyraRecurrenceInput extends LyraInput {
     const locale = this.effectiveLocale;
     const { description, valid, times } = this.resolvedRecurrence(locale);
     const presetLabel = this.withPresets ? this.localize('periodPickerPlaceholder') : '';
+    const timeFormat = times.length ? getDateTimeFormat(locale, {
+      year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      timeZone: this.timeZone, timeZoneName: 'short',
+    }) : undefined;
+    // Every option's selectedness is also a live property binding: once the user has picked a
+    // preset, the placeholder's `selected` attribute (kept for server rendering) no longer selects
+    // it, and deselecting the pick alone would make the browser fall back to the first enabled preset.
     return html`${super.render()}
       ${this.withPresets ? html`<select part="presets" aria-label=${presetLabel}
         ?disabled=${this.effectiveDisabled || this.readonly} @change=${this.applyPreset}
-        @input=${(event: Event) => event.stopPropagation()}>
-        <option value="" ?selected=${!presets.includes(this.value)} disabled>${presetLabel}</option>
+        @input=${this.stopPresetInput}>
+        <option value="" ?selected=${!presets.includes(this.value)}
+          .selected=${live(!presets.includes(this.value))} disabled>${presetLabel}</option>
         ${presets.map((value, index) => html`<option value=${value} .selected=${live(this.value === value)}>
           ${index === 0 ? getNumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(1)
             : index === 1 ? this.localize('periodPickerDay') : index === 3 ? this.localize('periodPickerWeek')
@@ -155,10 +175,7 @@ export class LyraRecurrenceInput extends LyraInput {
       </select>` : nothing}
       ${this.value ? html`<div id="recurrence-description" part="description">${valid ? description : this.localize('valueInvalid')}</div>` : nothing}
       ${times.length ? html`<ol part="preview" aria-label=${this.localize('next')}>
-        ${times.map(time => html`<li><time datetime=${time.toISOString()}>${getDateTimeFormat(locale, {
-          year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-          timeZone: this.timeZone, timeZoneName: 'short',
-        }).format(time)}</time></li>`)}
+        ${times.map(time => html`<li><time datetime=${time.toISOString()}>${timeFormat?.format(time)}</time></li>`)}
       </ol>` : nothing}`;
   }
 }

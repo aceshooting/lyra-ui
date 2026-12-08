@@ -3,6 +3,26 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../internal/announcer.js';
 import '../lr-country-picker.js';
 
 describe('catalog picker filter loading', () => {
+  // Runs before any test here loads the real filter module, which would make the load succeed.
+  it('paints the retry action as a themed button', async () => {
+    const picker = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker
+      data-lr-theme-scope style="--lr-transition-fast: 0s"></lr-country-picker>`);
+    Object.assign(picker, { loadCombobox: () => Promise.reject(new Error('Unavailable module')) });
+    picker.searchable = true;
+    await waitUntil(() => picker.shadowRoot!.querySelector('[part="search-retry"]') !== null, 'the retry action renders');
+    const retry = picker.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-retry"]')!;
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--lr-color-surface)';
+    picker.shadowRoot!.append(probe);
+    const surface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(retry);
+    expect([style.cursor, style.borderTopStyle, style.backgroundColor]).to.deep.equal(['pointer', 'solid', surface]);
+    picker.disabled = true;
+    await picker.updateComplete;
+    expect(getComputedStyle(retry).cursor).to.equal('not-allowed');
+  });
+
   for (const cancel of ['disable search', 'disconnect']) {
     it(`ignores a rejected load after ${cancel}`, async () => {
       const picker = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker></lr-country-picker>`);

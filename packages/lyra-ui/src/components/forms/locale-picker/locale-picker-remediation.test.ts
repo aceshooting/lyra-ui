@@ -279,3 +279,71 @@ it('locale-picker filters its catalog once per search keystroke', async () => {
     Intl.DisplayNames.prototype.of = original;
   }
 });
+
+describe('locale-picker active row, focus ownership and barred validity', () => {
+  const pickerTrigger = (el: LyraLocalePicker): HTMLElement =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+
+  it('keeps one active option after a catalog reorder follows keyboard roving', async () => {
+    const el = await fixture<LyraLocalePicker>('<lr-locale-picker without-flags value="en"></lr-locale-picker>');
+    el.locales = ['en', 'fr', 'de', 'it'];
+    el.open = true;
+    await settle(el);
+    for (let step = 0; step < 2; step += 1) {
+      pickerTrigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+      await settle(el);
+    }
+    el.locales = ['en', 'de', 'fr', 'it'];
+    await settle(el);
+    const active = [...el.shadowRoot!.querySelectorAll('[part="option"][data-active]')].map((row) => row.getAttribute('data-value'));
+    expect(active).to.deep.equal(['de']);
+    el.open = false;
+    await settle(el);
+    expect(pickerTrigger(el).hasAttribute('aria-activedescendant'), 'a closed trigger names no active row').to.equal(false);
+  });
+
+  it('treats trigger-to-Retry focus moves as internal and blurs Retry from the host', async () => {
+    const el = await fixture<LyraLocalePicker>('<lr-locale-picker without-flags value="en"></lr-locale-picker>');
+    el.locales = ['en', 'fr'];
+    el.localeLoader = () => Promise.reject(new Error('offline'));
+    el.open = true;
+    await settle(el);
+    el.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-value="fr"]')!.click();
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="load-retry"]') !== null, 'the failed load offers Retry');
+    pickerTrigger(el).focus();
+    let blurs = 0;
+    el.addEventListener('blur', () => { blurs += 1; });
+    el.shadowRoot!.querySelector<HTMLElement>('[part="load-retry"]')!.focus();
+    await settle(el);
+    expect([blurs, el.open, el.matches(':state(user-valid)')]).to.deep.equal([0, true, false]);
+    el.blur();
+    expect([el.shadowRoot!.activeElement === null, blurs]).to.deep.equal([true, 1]);
+  });
+
+  it('keeps a disabled picker with a custom error out of the invalid presentation', async () => {
+    const el = await fixture<LyraLocalePicker>('<lr-locale-picker without-flags></lr-locale-picker>');
+    el.locales = ['en', 'fr'];
+    el.setCustomValidity('Not enabled');
+    el.reportValidity();
+    await settle(el);
+    expect(pickerTrigger(el).getAttribute('aria-invalid')).to.equal('true');
+    el.disabled = true;
+    el.setCustomValidity('Still not enabled');
+    const invalidMarker = el.hasAttribute('data-invalid');
+    await settle(el);
+    expect([invalidMarker, el.hasAttribute('data-invalid'), pickerTrigger(el).getAttribute('aria-invalid')])
+      .to.deep.equal([false, false, 'false']);
+  });
+
+  it('admits nothing from a catalog whose length getter throws', async () => {
+    const el = await fixture<LyraLocalePicker>('<lr-locale-picker without-flags></lr-locale-picker>');
+    el.locales = new Proxy(['fr'], {
+      get(target, property, receiver): unknown {
+        if (property === 'length') throw new Error('hostile length');
+        return Reflect.get(target, property, receiver) as unknown;
+      },
+    });
+    await settle(el);
+    expect([el.locales?.length, el.shadowRoot!.querySelectorAll('[part="limit"]').length]).to.deep.equal([0, 0]);
+  });
+});

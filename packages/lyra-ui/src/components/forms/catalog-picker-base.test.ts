@@ -2,7 +2,8 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../lr-country-picker.js';
 import '../lr-time-zone-picker.js';
 import '../lr-unit-picker.js';
-import type { LyraCountryPicker } from './country-picker/country-picker.class.js';
+import { LyraCountryPicker as LyraCountryPickerClass, type LyraCountryPicker } from './country-picker/country-picker.class.js';
+import { resolveValidityAnchor } from '../../internal/anchored-validity.js';
 import type { LyraTimeZonePicker } from './time-zone-picker/time-zone-picker.class.js';
 import type { LyraUnitPicker } from './unit-picker/unit-picker.class.js';
 import type { LyraSelect } from './select/select.class.js';
@@ -126,4 +127,66 @@ it('projects dynamically added unit adornments through either trigger and remove
   }
   marker.remove();
   await waitUntil(() => el.shadowRoot!.querySelectorAll('slot[name="end"]').length === 0);
+});
+
+describe('catalog picker supporting content and naming', () => {
+  const childOf = (el: LyraCountryPicker) => el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+
+  it('lets slotted label, hint and error content replace the matching properties', async () => {
+    const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Property label" hint="Property hint"
+      error-text="Property error" .countries=${['FR']}><span slot="label">Slotted label</span>
+      <span slot="hint">Slotted hint</span><span slot="error">Slotted error</span></lr-country-picker>`);
+    const child = childOf(el);
+    await child.updateComplete;
+    const ownText = (part: string) => child.shadowRoot!.querySelector<HTMLElement>(`[part~="${part}"]`)!.textContent!.trim();
+    expect([ownText('form-control-label'), ownText('hint'), ownText('error')]).to.deep.equal(['', '', '']);
+    expect(child.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!.hidden).to.equal(false);
+  });
+
+  it('forwards an error slot only while error content is supplied', async () => {
+    const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" .countries=${['FR']}></lr-country-picker>`);
+    const child = childOf(el);
+    await child.updateComplete;
+    const error = child.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(el.shadowRoot!.querySelector('slot[name="error"]') === null).to.equal(true);
+    expect(error.hidden).to.equal(true);
+    const message = document.createElement('span');
+    message.slot = 'error';
+    message.textContent = 'Pick a supported country';
+    el.append(message);
+    await waitUntil(() => !error.hidden, 'added error content is forwarded');
+    message.remove();
+    await waitUntil(() => error.hidden, 'removed error content hides the error part');
+  });
+
+  it('keeps an external aria-labelledby name under a whitespace-only aria-label', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><span id="catalog-external-name">Destination</span>
+      <lr-country-picker aria-labelledby="catalog-external-name" aria-label="   " .countries=${['FR']}></lr-country-picker></div>`);
+    const el = host.querySelector<LyraCountryPicker>('lr-country-picker')!;
+    await childOf(el).updateComplete;
+    await el.updateComplete;
+    const anchor = resolveValidityAnchor(childOf(el))!;
+    await waitUntil(() => anchor.ariaLabelledByElements?.some((element) => element.id === 'catalog-external-name') === true,
+      'the external label stays forwarded');
+  });
+
+  it('resolves no catalog rows for an unset picker until its options mount', async () => {
+    const prototype = LyraCountryPickerClass.prototype as unknown as { resolveRows(this: LyraCountryPicker): readonly unknown[] };
+    const original = prototype.resolveRows;
+    const resolvedBy: LyraCountryPicker[] = [];
+    prototype.resolveRows = function (this: LyraCountryPicker) {
+      resolvedBy.push(this);
+      return original.call(this);
+    };
+    try {
+      const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country"></lr-country-picker>`);
+      await childOf(el).updateComplete;
+      expect(resolvedBy.filter((picker) => picker === el).length).to.equal(0);
+      el.click();
+      await waitUntil(() => childOf(el).querySelectorAll('lr-option').length === COUNTRY_CODES.length, 'options mount on use');
+      expect(resolvedBy.filter((picker) => picker === el).length).to.be.greaterThan(0);
+    } finally {
+      prototype.resolveRows = original;
+    }
+  });
 });

@@ -134,8 +134,6 @@ export const styles = css`
     font-size: var(--lr-select-font-size, var(--_lr-select-font-size));
     text-align: start;
     cursor: pointer;
-  }
-  [part="trigger"] {
     ${formControlFieldTransition}
   }
   [part="trigger"]:focus-visible {
@@ -257,7 +255,7 @@ export const styles = css`
     :where([part="trigger"]):hover:where(:not(:disabled)) {
     background: var(
       --lr-select-trigger-hover-bg,
-      ${hoverFill('var(--lr-color-brand)')}
+      ${hoverFill('var(--lr-select-trigger-fill, var(--lr-color-brand))')}
     );
     border-color: var(
       --lr-select-trigger-hover-border-color,
@@ -268,7 +266,7 @@ export const styles = css`
     :where([part="trigger"]):active:where(:not(:disabled)) {
     background: var(
       --lr-select-trigger-active-bg,
-      ${activeFill('var(--lr-select-trigger-hover-bg, var(--lr-color-brand))')}
+      ${activeFill('var(--lr-select-trigger-hover-bg, var(--lr-select-trigger-fill, var(--lr-color-brand)))')}
     );
   }
   :host([open]) [part="trigger"] {
@@ -363,11 +361,11 @@ export const styles = css`
   }
   /* A currentColor-derived tint, as on lr-combobox's tag remove button: the chip itself is
      brand-quiet, so a brand-quiet hover would not show on it. */
-  [part~="tag__remove-button"]:hover {
+  [part~="tag__remove-button"]:hover:where(:not(:disabled)) {
     color: var(--lr-color-text);
     background: var(--lr-select-tag-remove-hover-bg, color-mix(in srgb, currentColor 16%, transparent));
   }
-  [part~="tag__remove-button"]:active {
+  [part~="tag__remove-button"]:active:where(:not(:disabled)) {
     background: ${activeFill('var(--lr-select-tag-remove-hover-bg, color-mix(in srgb, currentColor 16%, transparent))')};
   }
   [part~="tag__remove-button"]:focus-visible {
@@ -412,14 +410,14 @@ export const styles = css`
   }
   /* Mirrors <lr-combobox>'s own [part='clear-button']:hover -- the same quiet-to-full text token
      step, so mouse users get the feedback keyboard users get from the focus ring below. */
-  [part="clear-button"]:hover {
+  [part="clear-button"]:hover:where(:not(:disabled)) {
     color: var(--lr-color-text);
   }
   /* Pressed: the hover's quiet-to-full text step plus a fill, mixing the page surface toward
      --lr-color-mix-partner at the stronger active share -- mirrors <lr-input>'s
      clear-button/password-toggle. The button carries --lr-select-radius, so the fill lands as a
      rounded chip. */
-  [part="clear-button"]:active {
+  [part="clear-button"]:active:where(:not(:disabled)) {
     color: var(--lr-color-text);
     background: ${activeFill('var(--lr-color-surface)')};
   }

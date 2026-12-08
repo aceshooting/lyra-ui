@@ -1,4 +1,4 @@
-import { disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -81,8 +81,7 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-radio-border-color, var(--lr-color-border));
     border-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
     background: var(--lr-radio-bg, var(--lr-color-surface));
-    transition: border-color var(--lr-transition-fast),
-      background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part~="base"]:not([part~="disabled"]):hover [part~="circle"] {
     border-color: var(--lr-radio-hover-border-color, var(--lr-color-brand));
@@ -127,6 +126,14 @@ export const styles = css`
     );
     transform: scale(var(--checked-icon-scale, 1));
   }
+  /* Forced colors repaint every author background as Canvas, which would erase the dot -- the only
+     mark of the checked state -- against its Canvas circle. */
+  @media (forced-colors: active) {
+    [part~="dot"] {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
   [part="label"][hidden] {
     display: none;
   }
@@ -136,10 +143,5 @@ export const styles = css`
     overflow-wrap: break-word;
     color: var(--lr-radio-label-color, var(--lr-color-text));
     font-size: var(--lr-radio-label-font-size, var(--lr-font-size-md-sm));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part~="circle"] {
-      transition: none !important;
-    }
   }
 `;

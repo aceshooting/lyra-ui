@@ -353,7 +353,10 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   protected commitFormValue(value: TValue): void;
   protected isMissingValue(): boolean;
   protected get hasInteracted(): boolean;
+  protected setInteracted(next: boolean): void;
   protected interactionChanged(): void;
+  /** Custom states published after every validity sync; a subclass overriding it calls `super`. */
+  protected publishCustomStates(): void;
 }
 
 /**
@@ -1161,7 +1164,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
       return false;
     }
 
-    protected publishCustomStates(): void {
+    protected override publishCustomStates(): void {
       setCustomState(this.internals, 'checked', Boolean(this._checked));
       setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     }

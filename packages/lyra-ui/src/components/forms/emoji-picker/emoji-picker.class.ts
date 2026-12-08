@@ -15,10 +15,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import {
-  acquireResolvedAriaRelationship,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -76,6 +73,18 @@ interface VirtualEmojiRow {
   items: ReadonlyArray<{ item: EmojiPickerItem; index: number }>;
 }
 
+/** The windowed row holding option `index` (rows ascend and are never empty), or `-1`. */
+function findVirtualRowIndex(rows: readonly VirtualEmojiRow[], index: number): number {
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (rows[middle]!.items.at(-1)!.index < index) low = middle + 1;
+    else high = middle;
+  }
+  return low < rows.length && rows[low]!.items[0]!.index <= index ? low : -1;
+}
+
 interface EmojiProjection {
   source: readonly EmojiPickerGroup[];
   query: string;
@@ -100,7 +109,9 @@ function snapshotEmojiGroups(
   const groups: EmojiPickerGroup[] = [];
   let remaining = MAX_EMOJIS;
   let limited = source.length > MAX_EMOJI_GROUPS;
-  for (let groupIndex = 0; groupIndex < Math.min(source.length, MAX_EMOJI_GROUPS) && remaining > 0; groupIndex += 1) {
+  const groupBound = Math.min(source.length, MAX_EMOJI_GROUPS);
+  let groupIndex = 0;
+  for (; groupIndex < groupBound && remaining > 0; groupIndex += 1) {
     try {
       const rawGroup = source[groupIndex];
       if (rawGroup === null || typeof rawGroup !== 'object') continue;
@@ -151,7 +162,8 @@ function snapshotEmojiGroups(
       // A hostile getter invalidates only its own group; later valid groups remain reachable.
     }
   }
-  if (remaining === 0 && groups.length < Math.min(source.length, MAX_EMOJI_GROUPS)) limited = true;
+  // The cursor, not the admitted count: a skipped malformed group is not unexamined input.
+  if (remaining === 0 && groupIndex < groupBound) limited = true;
   groupSnapshotLimits.set(groups, limited);
   return Object.freeze(groups);
 }
@@ -373,7 +385,10 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  *   required marker.
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  *   track) honored by the `grid` scroll container; set on `:root` or any ancestor to retune every internal scroll container.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-theme-scrollbar-width=auto] - Opt-in theme-level scrollbar width honored by the
+ *   `grid` scroll container; set on `:root` or any ancestor to retune every internal scroll container.
+ * @cssprop [--lr-theme-scrollbar-gutter=stable] - Opt-in theme-level scrollbar gutter honored by the
+ *   `grid` scroll container, which otherwise keeps a stable gutter.
  * @cssprop --lr-form-control-height - Field height the `label-placement="start"` label aligns its first line with.
  * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
  *   `label-placement="start"`; `auto` sizes the column to the label text.
@@ -451,10 +466,11 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    *  was consulted and did not resolve, as opposed to "not loaded yet" or "loaded, and empty".
    *  `'missing'`: the peer is not installed (nothing to retry); `'failed'`: it did not load. */
   @state() private peerLoadFailure?: OptionalPeerFailure;
-  /** Live region for the peer-load failure. A shadow-root `role="alert"` is unreliable, so the
-   *  message goes through the document's shared light-DOM assertive sink -- the same channel
-   *  `<lr-combobox>` uses for its own `sourceFailed` announcement. */
-  private readonly peerErrorAnnouncements = new AnnouncementSinkController(this);
+  /** Live regions for the peer-load failure (assertive) and the admission-limit notice (polite).
+   *  A shadow-root `role="alert"` is unreliable, so messages go through the document's shared
+   *  light-DOM sinks -- the same channel `<lr-combobox>` uses for its own `sourceFailed`
+   *  announcement. */
+  private readonly announcements = new AnnouncementSinkController(this);
 
   /** The full, ungrouped data set to search/render. Consumer-supplied — this component ships no
    *  emoji data of its own. Leaving the property unset allows the optional convenience loader to
@@ -554,10 +570,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) {
-      this.syncGeometryProbe();
-      this.syncExternalDescription();
-    }
     // Re-arms the geometry sensor after a reconnect; the cache is deliberately kept across the
     // disconnect, so the first delivery here still re-renders if the tokens moved while detached.
     this.observeGeometryProbe();
@@ -634,7 +646,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private liveGeometryReady = false;
   private readonly geometryObserver = new OwnedResizeObserver(this, () => this.onGeometryResize());
   private geometryObserverRoot?: HTMLElement;
-  private ownerRealmGeneration = 0;
 
   @query('[part="search"]') private searchEl?: HTMLInputElement;
 
@@ -660,20 +671,11 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   }
 
   private readonly gridId = nextId('emoji-picker-grid');
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
-
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const owner = this.renderRoot.querySelector<HTMLElement>('[part="grid"]');
-    if (!owner) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(owner);
-    else this.externalDescriptionLease = acquireResolvedAriaRelationship(this, owner, 'aria-describedby');
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
-  }
+  /** Host `aria-describedby` describes the value-owning listbox. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[part="grid"]'),
+  );
 
   override formResetCallback(): void {
     super.formResetCallback();
@@ -906,33 +908,51 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     }
   }
 
-  /** Options in the first rendered row. Measured from live layout at call time because the
-   *  flex-wrap column count is fluid (container width, emoji font metrics). */
+  /** Options per windowed row, from the grid's live width and the resolved item geometry. */
   private columnsPerRow(): number {
+    const grid = this.liveGeometryReady
+      ? this.renderRoot?.querySelector<HTMLElement>('[part="grid"]')
+      : undefined;
+    const width = grid?.clientWidth ?? 0;
+    const { itemSize, gap } = this.geometry();
+    return Math.min(MAX_VIRTUAL_COLUMNS, Math.max(1, Math.floor((Math.max(width, itemSize) + gap) / (itemSize + gap))));
+  }
+
+  /** The option one visual row before (`-1`) or after (`1`) the active one, keeping its column
+   *  where that row is long enough; `undefined` on the first/last row. Each group starts its own
+   *  row, so rows differ in length: windowed rows come from the row model, the regular grid from
+   *  its live wrap layout. */
+  private rowNeighbor(step: -1 | 1): number | undefined {
     if (this.isVirtualized) {
-      const grid = this.liveGeometryReady
-        ? this.renderRoot?.querySelector<HTMLElement>('[part="grid"]')
-        : undefined;
-      const width = grid?.clientWidth ?? 0;
-      const { itemSize, gap } = this.geometry();
-      return Math.min(MAX_VIRTUAL_COLUMNS, Math.max(1, Math.floor((Math.max(width, itemSize) + gap) / (itemSize + gap))));
+      const rows = this.virtualRows();
+      const at = findVirtualRowIndex(rows, this.activeIndex);
+      const row = rows[at];
+      const next = rows[at + step];
+      if (!row || !next) return undefined;
+      return next.items[Math.min(this.activeIndex - row.items[0]!.index, next.items.length - 1)]!.index;
     }
-    const buttons = this.optionButtons();
-    if (buttons.length === 0) return 1;
-    const firstTop = buttons[0]!.offsetTop; // safe: length === 0 returned above
-    let columns = 0;
-    for (const button of buttons) {
-      if (button.offsetTop !== firstTop) break;
-      columns += 1;
-    }
-    return Math.max(1, columns);
+    const lines: number[][] = [];
+    let top: number | undefined;
+    this.optionButtons().forEach((button, index) => {
+      if (button.offsetTop !== top) {
+        top = button.offsetTop;
+        lines.push([]);
+      }
+      lines.at(-1)!.push(index);
+    });
+    const at = lines.findIndex((line) => line.includes(this.activeIndex));
+    const line = lines[at];
+    const next = lines[at + step];
+    if (!line || !next) return undefined;
+    return next[Math.min(this.activeIndex - line[0]!, next.length - 1)];
   }
 
   /** Moves the active option (clamped), updating only the affected buttons plus the combobox's
    *  `aria-activedescendant` — no re-render. `focusTarget` distinguishes the grid's roving-focus
    *  idiom (focus follows the active option) from the search input's combobox idiom (focus stays
-   *  in the input). */
-  private setActiveIndex(next: number, focusTarget: boolean): void {
+   *  in the input). `fromUpdate` defers a window re-render the reveal needs to the next frame, so
+   *  the update that called it does not schedule another one. */
+  private setActiveIndex(next: number, focusTarget: boolean, fromUpdate = false): void {
     const buttons = this.optionButtons();
     if (buttons.length === 0 && !this.isVirtualized) return;
     this.activeIndex = Math.max(0, Math.min(next, this.flatItems.length - 1));
@@ -961,14 +981,15 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     }
     const grid = this.renderRoot.querySelector<HTMLElement>('[part="grid"]');
     if (grid && this.isVirtualized) {
-      const rowIndex = this.virtualRows().findIndex((row) => row.items.some(({ index }) => index === this.activeIndex));
+      const rowIndex = findVirtualRowIndex(this.virtualRows(), this.activeIndex);
       if (rowIndex >= 0) {
         const { rowHeight } = this.geometry();
         const before = grid.scrollTop;
         revealRange(grid, rowIndex * rowHeight, rowHeight);
         if (grid.scrollTop !== before) {
           this.virtualScrollTop = grid.scrollTop;
-          this.requestUpdate();
+          if (!fromUpdate) this.requestUpdate();
+          else if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
         }
       }
     } else if (grid && target) revealRow(grid, target);
@@ -1049,8 +1070,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     // In the input, ArrowLeft/ArrowRight keep their native caret meaning, like Home/End.
     if (event.key === forwardKey && !inSearch) target = this.activeIndex + 1;
     else if (event.key === backwardKey && !inSearch) target = this.activeIndex - 1;
-    else if (event.key === 'ArrowDown') target = this.activeIndex + this.columnsPerRow();
-    else if (event.key === 'ArrowUp') target = this.activeIndex - this.columnsPerRow();
+    else if (event.key === 'ArrowDown') target = this.rowNeighbor(1) ?? items.length - 1;
+    else if (event.key === 'ArrowUp') target = this.rowNeighbor(-1) ?? 0;
     // In the input, Home/End keep their native caret meaning.
     else if (event.key === 'Home' && !inSearch) target = 0;
     else if (event.key === 'End' && !inSearch) target = items.length - 1;
@@ -1088,6 +1109,13 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (index >= 0 && index !== this.activeIndex) this.setActiveIndex(index, false);
   };
 
+  // One delegated listener for every option; `data-index` addresses the current projection.
+  private onGridClick = (event: MouseEvent): void => {
+    const option = (event.target as Partial<Element> | null)?.closest?.('[part="emoji"]') as HTMLElement | null | undefined;
+    const item = option ? this.flatItems[Number(option.dataset['index'])] : undefined;
+    if (item) this.pick(item);
+  };
+
   private onGridScroll = (event: Event): void => {
     if (!this.isVirtualized) return;
     const grid = event.currentTarget as HTMLElement;
@@ -1118,19 +1146,23 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('groups')) this.geometryCache = undefined;
+    // A collection that no longer reaches the active option restarts it, windowed or not; a
+    // focused option is instead resolved to its nearest survivor in updated().
+    if (
+      (changed.has('groups') || changed.has('queryText')) &&
+      !this.pendingGridFocus && this.activeIndex >= this.flatItems.length
+    ) this.activeIndex = 0;
     this.syncGeometryProbe();
   }
 
   @state() private inputLimited = false;
-  private readonly limitAnnouncements = new AnnouncementSinkController(this);
   private limitMounted = false;
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.limitAnnouncements.announcePolite(this.localize('emojiPickerInputLimit'));
+    if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.announcements.announcePolite(this.localize('emojiPickerInputLimit'));
     this.limitMounted = true;
     this.bindRenderedGeometryProbe();
     this.syncGridObserver();
-    this.syncExternalDescription();
     // Catches a locale change after the first mount -- effectiveLocale can change through the
     // `locale` property (in `changed`) or an inherited document/ancestor subscription (not), so
     // this runs unconditionally every cycle; loadBuiltInGroups() itself is a cheap no-op once the
@@ -1140,8 +1172,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       this.restorePendingGridFocus();
       return;
     }
-    const buttons = this.optionButtons();
-    if (buttons.length === 0) {
+    if (this.flatItems.length === 0) {
       // No options: the combobox must not reference a nonexistent descendant.
       this.searchEl?.removeAttribute('aria-activedescendant');
       if (this.pendingGridFocus) {
@@ -1161,11 +1192,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
         item: this.flatItems[this.activeIndex],
         index: this.activeIndex,
       };
-    } else if (!this.isVirtualized && this.activeIndex >= buttons.length) {
-      this.activeIndex = 0;
     }
     // The grid just re-rendered: re-assert roving focus separately from committed selection.
-    this.setActiveIndex(this.activeIndex, false);
+    this.setActiveIndex(this.activeIndex, false, true);
     this.syncSelectedProjection();
     this.restorePendingGridFocus();
   }
@@ -1181,7 +1210,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   }
 
   override disconnectedCallback(): void {
-    this.releaseExternalDescription();
     super.disconnectedCallback();
     this.resetOwnerRealmResources();
   }
@@ -1194,20 +1222,18 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   /** Announces the peer-load failure once, through the owning document's shared assertive sink. */
   private announcePeerLoadFailure(): void {
     if (!this.isConnected) return;
-    this.peerErrorAnnouncements.announceAssertive(this.peerLoadMessage());
+    this.announcements.announceAssertive(this.peerLoadMessage());
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.peerErrorAnnouncements.adopted();
-    this.releaseExternalDescription();
+    this.announcements.adopted();
     this.resetOwnerRealmResources();
-    if (this.isConnected && this.hasUpdated) this.syncExternalDescription();
+    this.hostDescription.adopted();
   }
 
   private resetOwnerRealmResources(): void {
     this.geometryFrame.cancel();
-    this.ownerRealmGeneration += 1;
     if (this.pendingGroupsLoad) {
       this.pendingGroupsLoad = undefined;
       this.builtInGroupsLocale = undefined;
@@ -1238,8 +1264,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       aria-label=${normalizeLabel(item.name) ?? nothing}
       ?data-active=${live(itemIndex === this.activeIndex)}
       ?disabled=${this.effectiveDisabled}
-      @click=${() => this.pick(item)}
-      @focusin=${this.onGridFocusIn}
     >${item.emoji}</button>`;
   }
 
@@ -1250,6 +1274,11 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       ? this.renderRoot?.querySelector<HTMLElement>('[part="grid"]')
       : undefined;
     const viewportHeight = grid?.clientHeight || 256;
+    // The scroll listener is detached while the grid is not windowed, and the browser clamps a
+    // shrinking extent only after this render commits: a laid-out grid's own offset is
+    // authoritative, held inside the extent about to render.
+    if (grid?.clientHeight) this.virtualScrollTop = grid.scrollTop;
+    this.virtualScrollTop = Math.max(0, Math.min(this.virtualScrollTop, rows.length * rowHeight - viewportHeight));
     const start = Math.max(0, Math.floor(this.virtualScrollTop / rowHeight) - 3);
     const end = Math.min(rows.length, Math.ceil((this.virtualScrollTop + viewportHeight) / rowHeight) + 3);
     const total = this.flatItems.length;
@@ -1257,14 +1286,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const visibleRows = rows.slice(start, end).map((row, offset) => ({ row, index: start + offset }));
     // Keep the active descendant and a focused option connected when scrolling moves their row
     // outside the viewport. One extra row preserves the relationship without changing the scroll.
-    let low = 0;
-    let high = rows.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (rows[middle]!.items.at(-1)!.index < this.activeIndex) low = middle + 1;
-      else high = middle;
-    }
-    const activeRow = low < rows.length && rows[low]!.items[0]!.index <= this.activeIndex ? low : -1;
+    const activeRow = findVirtualRowIndex(rows, this.activeIndex);
     if (activeRow >= 0 && activeRow < start) visibleRows.unshift({ row: rows[activeRow]!, index: activeRow });
     else if (activeRow >= end) visibleRows.push({ row: rows[activeRow]!, index: activeRow });
     return html`
@@ -1348,6 +1370,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
             aria-invalid=${invalid ? 'true' : 'false'}
             @keydown=${this.onNavigationKeyDown}
             @focusin=${this.onGridFocusIn}
+            @click=${this.onGridClick}
           >
             ${items.length === 0
               ? this.peerLoadFailure

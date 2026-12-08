@@ -117,3 +117,28 @@ it('rebinds fallback observation after a synchronous label read drains mutations
   nested.shadowRoot!.querySelector('span')!.textContent = 'Updated nested';
   await waitUntil(() => option.defaultLabel === 'Updated nested');
 });
+
+it('notifies without rendering for the other picker-metadata writes', async () => {
+  const option = await fixture<LyraOption>(html`<lr-option value="one" label="First">Fallback</lr-option>`);
+  const originalRender = option.render.bind(option);
+  let renders = 0;
+  let notifications = 0;
+  option.render = () => { renders++; return originalRender(); };
+  option.addEventListener('lr-option-change', () => { notifications++; });
+
+  option.sub = 'Secondary';
+  option.group = 'Group';
+  option.searchText = 'extra words';
+  option.dotColor = 'red';
+  option.data = { id: 1 };
+  option.title = 'Tooltip';
+  await option.updateComplete;
+  expect(renders).to.equal(0);
+  expect(notifications).to.equal(1);
+
+  option.value = 'two';
+  await option.updateComplete;
+  expect(renders, 'a reflected value still renders').to.equal(1);
+  expect(option.getAttribute('value')).to.equal('two');
+  expect(notifications).to.equal(2);
+});

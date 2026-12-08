@@ -79,7 +79,7 @@ import { styles } from './radio-button.styles.js';
  * the button row. Its private default follows the shared control radius and changes to
  * `--lr-radius-pill` for `pill`; an inherited or direct public value still wins.
  * @cssprop [--lr-radio-invalid-border-color=var(--lr-color-danger)] - Button border while the control
- * matches `:state(user-invalid)`.
+ * matches `:state(user-invalid)`. Unset, it follows the shared `--lr-form-control-invalid-border-color`.
  * @cssprop [--lr-radio-button-gap=var(--lr-space-xs)] - Gap between the start/prefix wrapper,
  * label, and end/suffix wrapper in both `<lr-radio-button>` and `<lr-radio appearance="button">`.
  * @cssprop [--lr-radio-button-hover-bg=var(--lr-color-brand-quiet)] - Unchecked button background

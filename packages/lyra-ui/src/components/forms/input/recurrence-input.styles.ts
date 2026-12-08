@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   [part='description'], [part='preview'], [part='presets'] {
@@ -15,7 +15,11 @@ export const styles = css`
     background-color: var(--lr-color-surface);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
+    cursor: pointer;
+    ${interactiveTransition}
   }
+  /* The selector sits outside the control row, so the row's disabled dimming never reaches it. */
+  [part='presets']:disabled { ${disabledControl} }
   [part='presets']:where(:hover:not(:disabled)) { border-color: var(--lr-color-text); }
   [part='presets']:where(:active:not(:disabled)) {
     background-color: ${activeFill('var(--lr-color-surface)')};

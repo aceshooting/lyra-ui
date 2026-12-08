@@ -1,6 +1,8 @@
 import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
 import '../../lr-checkbox.js';
+import '../../lr-checkbox-group.js';
 
 for (const attribute of ['error-text']) {
   it(`lr-checkbox safely removes ${attribute} with null readback and later recovery`, async () => {
@@ -75,4 +77,62 @@ it('ignores click() the moment an ancestor fieldset disables it', async () => {
   fieldset.disabled = false;
   el.click();
   expect(el.checked).to.equal(true);
+});
+
+describe('lr-checkbox owner-disabled, invalid and naming states', () => {
+  const owner = (el: LyraCheckbox): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('.checkbox-owner')!;
+
+  it('renders disabled chrome while an owning group disables it', async () => {
+    const group = await fixture<HTMLElement>('<lr-checkbox-group label="Topics" disabled><lr-checkbox>Alpha</lr-checkbox></lr-checkbox-group>');
+    const el = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+    await el.updateComplete;
+    expect(el.matches(':state(disabled)'), 'precondition: group-disabled').to.equal(true);
+    const layout = getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('.checkbox-layout')!);
+    expect(Number(layout.opacity) < 1, 'dimmed').to.equal(true);
+    expect(layout.cursor).to.equal('not-allowed');
+  });
+
+  it('stops reporting aria-invalid while disabled with a retained custom error', async () => {
+    const el = await fixture<LyraCheckbox>('<lr-checkbox>Agree</lr-checkbox>');
+    el.setCustomValidity('Rejected');
+    el.reportValidity();
+    await el.updateComplete;
+    expect(owner(el).getAttribute('aria-invalid'), 'precondition').to.equal('true');
+    el.disabled = true;
+    await el.updateComplete;
+    expect(owner(el).getAttribute('aria-invalid')).to.equal('false');
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(owner(el).getAttribute('aria-invalid'), 'restored once enabled').to.equal('true');
+  });
+
+  it('names an externally labelled box from its label and a slotted one from its content', async () => {
+    const wrapper = await fixture<HTMLElement>('<div><label for="external-only-checkbox">Accept terms</label><lr-checkbox id="external-only-checkbox"></lr-checkbox><lr-checkbox>Visible</lr-checkbox></div>');
+    const [external, labelled] = [...wrapper.querySelectorAll<LyraCheckbox>('lr-checkbox')] as [LyraCheckbox, LyraCheckbox];
+    await external.updateComplete;
+    await labelled.updateComplete;
+    expect(owner(external).getAttribute('aria-label')).to.equal('Accept terms');
+    expect(owner(labelled).getAttribute('aria-labelledby')).to.equal('checkbox-label');
+  });
+
+  it('keeps checked and mixed boxes distinct under forced colors', async () => {
+    const wrapper = await fixture<HTMLElement>('<div><lr-checkbox>Off</lr-checkbox><lr-checkbox checked>On</lr-checkbox><lr-checkbox indeterminate>Mixed</lr-checkbox></div>');
+    const boxes = [...wrapper.querySelectorAll<LyraCheckbox>('lr-checkbox')];
+    await Promise.all(boxes.map((box) => box.updateComplete));
+    const fill = (el: LyraCheckbox): string => getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part~="box"]')!).backgroundColor;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const [off, on, mixed] = boxes.map(fill);
+      expect(on, 'checked').not.to.equal(off);
+      expect(mixed, 'indeterminate').not.to.equal(off);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

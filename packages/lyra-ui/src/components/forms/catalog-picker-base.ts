@@ -60,7 +60,7 @@ const pickerSpellcheckConverter = {
 /**
  * Shared implementation for catalog selectors; not a registered custom element.
  *
- * @cssstate required - Matches while `required` is set. Style with `lr-currency-picker:state(required)`.
+ * @cssstate required - Matches while `required` is set. Style with the picker's `:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
  * `setCustomValidity()` error. Never matches while disabled or readonly.
@@ -146,7 +146,11 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** The option's visible label and secondary line. */
   protected optionDisplay(row: SelectionCatalogRow): { label: string; sub: string } {
     const parts = [row.code, row.symbol].filter((text): text is string => Boolean(text) && text !== row.label);
-    return { label: row.label, sub: getListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(parts) };
+    // A single part needs no list pattern; most catalogs only ever have the code.
+    return {
+      label: row.label,
+      sub: parts.length <= 1 ? parts[0] ?? '' : getListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(parts),
+    };
   }
   private renderStart(row: SelectionCatalogRow): TemplateResult | typeof nothing {
     const content = this.renderAdornment(row);
@@ -319,7 +323,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const anchor = this[VALIDITY_ANCHOR]();
     if (this.descriptionLease) this.descriptionLease.update(anchor);
     else this.descriptionLease = acquireResolvedAriaRelationship(this, anchor, 'aria-describedby');
-    if (this.accessibleLabel !== null) { this.labelLease?.release(); this.labelLease = undefined; }
+    if (hostAriaLabel(this) !== null) { this.labelLease?.release(); this.labelLease = undefined; }
     else if (this.labelLease) this.labelLease.update(anchor);
     else this.labelLease = acquireResolvedAriaRelationship(this, anchor, 'aria-labelledby');
     if (anchor && this.projectedAnchor !== anchor) { this.projectedAnchor = anchor; this.requestUpdate(); }
@@ -429,8 +433,10 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const controlTag = unsafeStatic(tag(this.usingCombobox ? 'combobox' : 'select'));
     const optionTag = unsafeStatic(tag('option'));
     const hasLabel = Boolean(this.label) || this.slots.has('label');
-    const current = this.rows.find((row) => row.code === this.value);
-    const optionRows = this.optionsMounted ? this.rows : current ? [current] : [];
+    // An unset picker whose options are not mounted yet needs no resolved (localized) rows at all.
+    const rows = this.optionsMounted || this.value ? this.rows : [];
+    const current = this.value ? rows.find((row) => row.code === this.value) : undefined;
+    const optionRows = this.optionsMounted ? rows : current ? [current] : [];
     const exportParts = [
       'form-control,form-control-label',
       this.usingCombobox ? 'combobox:select-trigger,combobox-input:select-display-input' : 'trigger:select-trigger,display-input:select-display-input',
@@ -445,12 +451,13 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       .positioningStrategy=${effectiveStrategy ?? noChange}
       .strings=${this.strings} .customError=${this.validity.valid ? null : this.validationMessage}
       .value=${this.usingCombobox ? this.value || null : this.value}
-      .label=${this.label} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement} .hint=${this.hint} .errorText=${this.errorText}
+      .label=${this.slots.has('label') ? '' : this.label} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}
+      .hint=${this.slots.has('hint') ? '' : this.hint} .errorText=${this.slots.has('error') ? '' : this.errorText}
       .placeholder=${this.placeholder ?? this.localize('select')}
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
       .required=${this.required} .disabled=${this.effectiveDisabled} .size=${this.size}
       .clearable=${this.clearable} .topLayer=${this.topLayer}
-      .maxRender=${Math.min(this.rows.length || 1, MAX_RENDERED_OPTION_ROWS)}
+      .maxRender=${Math.min((this.optionsMounted ? rows.length : this.entries.length) || 1, MAX_RENDERED_OPTION_ROWS)}
       .autocomplete=${this.usingCombobox ? this.autocomplete : noChange}
       .inputMode=${this.usingCombobox ? this.inputMode : noChange} .enterKeyHint=${this.usingCombobox ? this.enterKeyHint : noChange}
       .spellcheck=${this.usingCombobox ? this.spellcheck : noChange}
@@ -472,7 +479,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       ${current?.disabled ? html`<span slot="end">${this.localize('notInCatalog')}</span>` : nothing}
       ${this.slots.has('label') ? html`<slot name="label" slot="label"></slot>` : nothing}
       ${this.slots.has('hint') ? html`<slot name="hint" slot="hint"></slot>` : nothing}
-      <slot name="error" slot="error"></slot>
+      ${this.slots.has('error') ? html`<slot name="error" slot="error"></slot>` : nothing}
     </${controlTag}>
     ${this.searchable && this.comboboxFailed && !this.usingCombobox
       ? html`<div class="search-failure">

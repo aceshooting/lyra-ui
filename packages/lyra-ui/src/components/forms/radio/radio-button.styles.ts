@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 const buttonChromeStyles = css`
@@ -20,8 +20,7 @@ const buttonChromeStyles = css`
     font-size: var(--lr-form-control-font-size);
     line-height: var(--lr-line-height-snug);
     cursor: pointer;
-    transition: background var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    ${interactiveTransition}
 
     /* Standalone is the safe default. The owning group projects data-run only after measuring
        real adjacency; separated, vertical, mixed, and wrapped controls therefore keep all four
@@ -66,25 +65,16 @@ const buttonChromeStyles = css`
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
-  [part~="button"][data-run="start"] {
-    border-start-start-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
-    border-end-start-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
-  }
-  [part~="button"][data-run="end"] {
-    border-start-end-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
-    border-end-end-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
-  }
   [part~="button"][data-run="middle"],
   [part~="button"][data-run="end"] {
     margin-inline-start: calc(-1 * var(--lr-border-width-thin));
   }
 
-  /* :host(:not(:disabled)), not a bare selector -- the interactive element is a plain
+  /* Guarded by the disabled part token, not :disabled -- the interactive element is a plain
      <span role="radio"> that never matches :disabled itself, so unguarded a disabled segment still
-     tinted on hover/press against its own not-allowed cursor and reduced opacity. Being a
-     form-associated custom element (static formAssociated = true, from LyraRadio), the UA computes
-     :disabled as for a native control: the host's disabled attribute or an ancestor
-     <fieldset disabled> cascade. Matches [part~='circle']'s guard in radio.styles.ts. */
+     tinted on hover/press against its own not-allowed cursor and reduced opacity. The token tracks
+     effectiveDisabled: own, group and ancestor <fieldset disabled> disablement. Matches the
+     [part~='base'] guard on the circle in radio.styles.ts. */
   [part~="button"]:not([part~="disabled"]):hover {
     background: var(--lr-radio-button-hover-bg, var(--lr-color-brand-quiet));
     border-color: var(
@@ -104,9 +94,6 @@ const buttonChromeStyles = css`
       --lr-radio-button-active-border-color,
       var(--lr-radio-button-hover-border-color, var(--lr-color-brand))
     );
-  }
-  :host(:state(user-invalid)) [part~="button"] {
-    border-color: var(--lr-radio-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
   }
   :host(:focus-visible) [part~="button"],
   [part~="button"]:focus-visible {
@@ -156,6 +143,11 @@ const buttonChromeStyles = css`
       )
     );
   }
+  /* After every resting and pointer rule, checked ones included, so the invalid edge wins the
+     equal-specificity tie on source order in each state. */
+  :host(:state(user-invalid)) [part~="button"] {
+    border-color: var(--lr-radio-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
+  }
   [part~="button"]:where([part~="disabled"]) {
     ${disabledControl}
   }
@@ -164,6 +156,7 @@ const buttonChromeStyles = css`
     [part~="button"][part~="checked"]:not([part~="disabled"]):is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
+      border-color: Highlight;
       color: HighlightText;
     }
   }
@@ -193,6 +186,11 @@ export const appearanceStyles = css`
   }
   :host([appearance="button"][pill]) {
     --_lr-radio-radius: var(--lr-radius-pill);
+  }
+  /* The base sheet sizes a circle-radio label at a fixed type size; in button chrome the label
+     follows the size tier like <lr-radio-button>'s, while --lr-radio-label-font-size still wins. */
+  :host([appearance="button"]) [part="label"] {
+    font-size: var(--lr-radio-label-font-size, var(--lr-form-control-font-size));
   }
   ${buttonChromeStyles}
 `;

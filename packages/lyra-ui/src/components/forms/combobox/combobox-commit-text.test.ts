@@ -343,3 +343,42 @@ describe('lr-combobox commit="text" empty value', () => {
     expect(inputOf(el).placeholder).to.equal('Describe the part');
   });
 });
+
+describe('lr-combobox commit="text" row picks', () => {
+  async function pickActiveRow(el: LyraCombobox, text: string): Promise<void> {
+    const input = await typeText(el, text);
+    key(input, 'ArrowDown');
+    await el.updateComplete;
+    key(input, 'Enter');
+    await el.updateComplete;
+  }
+
+  it('reports no activation for a vetoed pick', async () => {
+    const { el } = await mount();
+    const activations: string[] = [];
+    el.addEventListener('lr-activate', (event) => activations.push(event.detail.value));
+    el.addEventListener('lr-change-request', (event) => event.preventDefault());
+    await pickActiveRow(el, 'bolt');
+    expect(el.value).to.equal('');
+    expect(activations).to.deep.equal([]);
+  });
+
+  it('rejects a pick whose option a request listener withdraws', async () => {
+    const { el } = await mount();
+    const bolt = el.querySelectorAll('lr-option')[1] as LyraOption;
+    el.addEventListener('lr-change-request', () => { bolt.disabled = true; }, { once: true });
+    await pickActiveRow(el, 'bolt');
+    expect(el.value).to.equal('');
+  });
+
+  it('appends the option an accepted create row makes', async () => {
+    const { el } = await mount();
+    el.allowCreate = true;
+    const created: string[] = [];
+    el.addEventListener('lr-create', (event) => created.push(event.detail.inputValue));
+    await pickActiveRow(el, 'Copper rivet');
+    expect(created).to.deep.equal(['Copper rivet']);
+    expect(el.value).to.equal('Copper rivet');
+    expect(el.querySelector('lr-option[value="Copper rivet"]')?.textContent).to.equal('Copper rivet');
+  });
+});

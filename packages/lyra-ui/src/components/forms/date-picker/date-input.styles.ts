@@ -1,4 +1,5 @@
-import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { anchoredPopupOpen, anchoredPopupReveal, overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
@@ -31,8 +32,8 @@ export const styles = css`
        has no outline, [part='input'] sets outline: none). No [part] rule out-ranks another. */
     --_lr-date-input-fill: var(--_lr-form-control-fill);
     --_lr-date-input-border-color: var(--_lr-form-control-border-color);
-    /* Same re-pointing pattern for the text color: only the accent tier below overrides it, so
-       every other appearance keeps the ambient inherited color exactly as before. */
+    /* Same re-pointing pattern for the text color. Every appearance, accent's quiet brand tint
+       included, keeps the ambient inherited color. */
     --_lr-date-input-text-color: inherit;
     /* The shared field focus halo (internal/form-control.styles.ts). Only this private copy is
        declared; the PUBLIC name stays undeclared, so a value set on :root or any ancestor still
@@ -184,9 +185,9 @@ export const styles = css`
        even when the smallest tier, or an exact-height override, is shorter than that target. */
     min-inline-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
     min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
-    line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
     ${iconCentring}
+    ${interactiveTransition}
   }
   [part='expand-icon'],
   [part='clear-button'] > span {
@@ -223,6 +224,14 @@ export const styles = css`
   [part="clear-button"]:focus-visible,
   [part="expand-button"]:focus-visible {
     ${focusRing}
+  }
+  /* Forced colors drop the hover and press fills, so both states take system colours instead. */
+  ${forcedColorsPart('[part="clear-button"]:hover:not(:disabled, :focus-visible), [part="expand-button"]:hover:not(:disabled, :focus-visible)')}
+  @media (forced-colors: active) {
+    [part="clear-button"]:active:not(:disabled, :focus-visible),
+    [part="expand-button"]:active:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+    }
   }
   [part="clear-button"]:disabled,
   [part="expand-button"]:disabled {

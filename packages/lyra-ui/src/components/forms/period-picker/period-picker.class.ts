@@ -5,6 +5,7 @@ import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -172,6 +173,10 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  *   dialog.
  * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius
  *   of the dialog.
+ * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored dialog.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for the dialog's
+ *   `fixed` default, read from computed style each time it opens. Set it once on `:root`, a theme,
+ *   or one clipping ancestor; an unrecognized value falls back to `fixed`.
  * @cssstate open - Matches while the dialog is open.
  * @status experimental
  * @since 34.0.0
@@ -458,7 +463,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   /** Releases focus from the currently focused control in the navigator. */
   override blur(): void {
     const active = deepActiveElementIn(this.shadowRoot);
-    if (active instanceof HTMLElement) active.blur();
+    if (isHtmlElement(active)) active.blur();
   }
 
   /** Activates the period trigger while enabled. */
@@ -608,7 +613,11 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       onBackdrop: () => this.close(false),
     });
     void placement.ready.then((positioned) => {
-      if (positioned && this.placement === placement && this.open && this.openingFocus?.()) this.overlayHandle?.focusInitial();
+      if (this.placement !== placement || !this.open) return;
+      // A failed placement leaves the dialog concealed; close it rather than strand an invisible
+      // open dialog on the overlay stack.
+      if (!positioned) this.close(false);
+      else if (this.openingFocus?.()) this.overlayHandle?.focusInitial();
     });
   }
 

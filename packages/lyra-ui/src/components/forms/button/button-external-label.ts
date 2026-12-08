@@ -5,6 +5,7 @@ import {
   resolveExternalLabels,
   resolveExternalLabelText,
 } from '../../../internal/form-control-labels.js';
+import { isActionableElement } from '../../../internal/focus-navigation.js';
 
 interface ButtonLabelHost extends HTMLElement, ReactiveControllerHost {
   readonly accessibleLabel: string | null;
@@ -50,7 +51,10 @@ class ButtonExternalLabelController implements ReactiveController {
     }
     this.associationSubscription?.update(next);
     if (this.host.accessibleLabel !== null) {
-      this.release();
+      // The host `aria-label` binding owns the attribute from here on. Forget the external name
+      // without removing it: an author name equal to it is already the attribute's value, and
+      // removing it would delete the author's name behind Lit's back.
+      this.applied = undefined;
       return;
     }
     const name = resolveExternalLabelText(this.labels, this.host);
@@ -82,6 +86,12 @@ class ButtonExternalLabelController implements ReactiveController {
   private readonly onLabelClick = (event: Event): void => {
     if (this.activating || this.barred || event.composedPath().includes(this.host)) return;
     const label = event.currentTarget as HTMLLabelElement;
+    // The native rule: a click on interactive content inside the label (a link, a nested control)
+    // belongs to that content and does not activate the labelled control.
+    for (const target of event.composedPath()) {
+      if (target === label) break;
+      if ((target as Partial<Node>).nodeType === 1 && isActionableElement(target as Element)) return;
+    }
     if (!isCurrentlyAssociatedLabel(label, this.host)) {
       this.refresh();
       return;

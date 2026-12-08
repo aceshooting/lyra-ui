@@ -20,7 +20,11 @@ function resolveSymbol(code: string, locale: string, currencyDisplay: 'symbol' |
 const presentations = new Map<string, readonly [string, string, string]>();
 let nameImplementation = Intl.DisplayNames?.prototype?.of;
 let partsImplementation = Intl.NumberFormat?.prototype?.formatToParts;
-function presentationFor(code: string, locale: string): readonly [string, string, string] {
+function presentationFor(
+  code: string,
+  locale: string,
+  displayNames: () => Intl.DisplayNames | undefined,
+): readonly [string, string, string] {
   if (nameImplementation !== Intl.DisplayNames?.prototype?.of || partsImplementation !== Intl.NumberFormat?.prototype?.formatToParts) {
     presentations.clear();
     nameImplementation = Intl.DisplayNames?.prototype?.of;
@@ -30,7 +34,7 @@ function presentationFor(code: string, locale: string): readonly [string, string
   const cached = presentations.get(key);
   if (cached) return cached;
   let name = code;
-  try { name = getDisplayNames(locale, { type: 'currency', fallback: 'code' }).of(code)?.trim() || code; }
+  try { name = displayNames()?.of(code)?.trim() || code; }
   catch { /* Custom codes retain their identifier. */ }
   const result = [name, resolveSymbol(code, locale, 'symbol'), resolveSymbol(code, locale, 'narrowSymbol')] as const;
   if (presentations.size >= 1024) presentations.delete(presentations.keys().next().value!);
@@ -43,8 +47,17 @@ export function resolveCurrencyPresentation(
   entries: readonly LyraCurrencyEntry[],
   locale: string,
 ): readonly ResolvedCurrencyEntry[] {
+  // Looked up once per resolution, and only when some code is not memoized yet.
+  let names: Intl.DisplayNames | null | undefined;
+  const displayNames = (): Intl.DisplayNames | undefined => {
+    if (names === undefined) {
+      try { names = getDisplayNames(locale, { type: 'currency', fallback: 'code' }); }
+      catch { names = null; }
+    }
+    return names ?? undefined;
+  };
   const rows = entries.map((entry): ResolvedCurrencyEntry => {
-    const [localizedName, regularSymbol, narrowSymbol] = presentationFor(entry.code, locale);
+    const [localizedName, regularSymbol, narrowSymbol] = presentationFor(entry.code, locale, displayNames);
     const label = entry.label ?? localizedName;
     const symbol = entry.symbol ?? regularSymbol;
     const searchText = [...new Set([entry.code, label, localizedName, symbol, regularSymbol, narrowSymbol])].join(' ');

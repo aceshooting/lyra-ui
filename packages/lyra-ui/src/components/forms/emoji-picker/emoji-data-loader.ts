@@ -91,7 +91,13 @@ export async function loadEmojiDataOutcome(
     }
     return { reason };
   }
-  const adapted = adaptEmojiPickerElementData(raw);
+  let adapted: EmojiPickerGroup[] | null;
+  try {
+    adapted = adaptEmojiPickerElementData(raw);
+  } catch {
+    // A module whose namespace or entries throw on access is spoofed, not merely empty.
+    adapted = null;
+  }
   if (adapted === null) {
     // Neither a bare array nor a `{ default: [...] }` namespace: a broken or spoofed peer, not a
     // legitimately-installed one with zero entries.
@@ -212,28 +218,35 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
   const entries = Array.isArray(raw) ? raw : Array.isArray(candidate) ? candidate : null;
   if (entries === null) return null;
   const byGroup = new Map<number, Omit<EmojiPickerGroup, 'emojis'> & { emojis: EmojiPickerItem[] }>();
-  for (const entry of entries as Array<{
-    emoji?: string;
-    group?: number;
-    annotation?: string;
-    shortcodes?: string[];
-  }>) {
-    if (!entry.emoji || !entry.annotation || entry.group === undefined) continue;
-    let bucket = byGroup.get(entry.group);
+  for (const value of entries as unknown[]) {
+    if (value === null || typeof value !== 'object') continue;
+    const entry = value as Record<string, unknown>;
+    const { emoji, annotation, group, shortcodes } = entry;
+    if (
+      typeof emoji !== 'string' || !emoji || typeof annotation !== 'string' || !annotation ||
+      typeof group !== 'number' || !Number.isFinite(group)
+    ) continue;
+    let bucket = byGroup.get(group);
     if (!bucket) {
       bucket = {
-        key: String(entry.group),
+        key: String(group),
         // A bare numeric fallback, deliberately NOT assembled English prose: this loader is a
         // plain module with no `localize()` in scope. `<lr-emoji-picker>`'s own `groupLabel()`
         // localizes any built-in group id it doesn't recognize (via the `emojiPickerGroupUnknown`
         // DEFAULT_STRINGS key) at render time instead of reading this field for that case; this
         // value only reaches a caller who consumes `loadEmojiData()` directly.
-        label: GROUP_LABELS[entry.group] ?? String(entry.group),
+        label: GROUP_LABELS[group] ?? String(group),
         emojis: [],
       };
-      byGroup.set(entry.group, bucket);
+      byGroup.set(group, bucket);
     }
-    bucket.emojis.push({ emoji: entry.emoji, name: entry.annotation, shortcodes: entry.shortcodes });
+    bucket.emojis.push({
+      emoji,
+      name: annotation,
+      shortcodes: Array.isArray(shortcodes)
+        ? shortcodes.filter((shortcode): shortcode is string => typeof shortcode === 'string')
+        : undefined,
+    });
   }
   return [...byGroup.entries()].sort(([a], [b]) => a - b).map(([, group]) => group);
 }

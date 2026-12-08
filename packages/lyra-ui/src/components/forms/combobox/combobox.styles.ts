@@ -1,4 +1,4 @@
-import { formControlActionRow, activeFill, activeTint, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { formControlActionRow, activeFill, activeTint, disabledControl, focusRing, formControlIconHitTarget, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
@@ -187,8 +187,6 @@ export const styles = css`
     color: var(--lr-combobox-color, var(--_lr-combobox-text-color));
     font-size: var(--lr-combobox-font-size, var(--_lr-combobox-font-size));
     cursor: text;
-  }
-  [part="combobox"] {
     ${formControlFieldTransition}
   }
   [part="combobox"]:focus-within {
@@ -345,8 +343,7 @@ export const styles = css`
   [part="clear-button"] {
     cursor: pointer;
     font: inherit;
-    min-inline-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
-    min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
+    ${formControlIconHitTarget}
     /* Again after the font shorthand above, which resets line-height. */
     ${iconCentring}
   }
@@ -378,26 +375,36 @@ export const styles = css`
   }
   /* Mirrors <lr-input>'s [part='clear-button']:hover -- the same quiet-to-full text token step, so
      mouse users get the feedback keyboard users get from the focus ring below. */
-  [part="clear-button"]:hover {
+  [part="clear-button"]:where(:not(:disabled)):hover {
     color: var(--lr-color-text);
   }
   /* Pressed adds what hover cannot: hover already spent the colour step (quiet -> full text), so
      the press is a background pad mixed off the row's own surface, stronger by construction since
      --lr-color-mix-active is the larger of the two shared knobs. */
-  [part="clear-button"]:active {
+  [part="clear-button"]:where(:not(:disabled)):active {
     background: ${activeFill('var(--lr-color-surface)')};
     border-radius: var(--lr-radius);
   }
   /* Mirrors <lr-chip>'s [part='remove-button']:hover -- a currentColor-derived tint rather than a
      fixed token, since this part's rest color is 'inherit' (the tag's text color), not a quiet
      token to darken. */
-  [part~="tag__remove-button"]:hover {
+  [part~="tag__remove-button"]:where(:not(:disabled)):hover {
     background: color-mix(in srgb, currentColor 16%, transparent);
   }
   /* Same currentColor idiom as the hover above, taken to the shared pressed strength -- 22% against
      the hover's 16%. */
-  [part~="tag__remove-button"]:active {
+  [part~="tag__remove-button"]:where(:not(:disabled)):active {
     background: ${activeTint('currentColor')};
+  }
+  /* Both buttons render natively disabled while the combobox is readonly or disabled, and a
+     disabled button still matches :hover: no pointer cursor or hover/press paint then. */
+  [part="clear-button"]:disabled,
+  [part~="tag__remove-button"]:disabled {
+    cursor: default;
+  }
+  :host(:disabled) [part="clear-button"],
+  :host(:disabled) [part~="tag__remove-button"] {
+    cursor: not-allowed;
   }
   [part="clear-button"]:focus-visible,
   [part~="tag__remove-button"]:focus-visible {

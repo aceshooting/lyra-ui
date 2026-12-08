@@ -1,8 +1,8 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { html, nothing, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
@@ -61,6 +61,10 @@ export type RadioAppearance = 'default' | 'button';
 type RadioButtonRunPosition = 'standalone' | 'start' | 'middle' | 'end';
 
 class LyraRadioBase extends LyraElement<LyraRadioEventMap> {}
+
+/** Set while one standalone set unchecks its peers: that pass already recomputes the whole set,
+ *  so each unchecked peer skips re-scanning it again. */
+let uncheckingStandalonePeers = false;
 
 /**
  * `<lr-radio>` — a form-associated single-choice control. Radios can be used
@@ -171,7 +175,7 @@ class LyraRadioBase extends LyraElement<LyraRadioEventMap> {}
  * interactive row is pressed.
  * @cssprop [--lr-radio-invalid-border-color=var(--lr-color-danger)] - Indicator border while the
  * radio matches `:state(user-invalid)`; also the border of `<lr-radio-button>` and
- * `appearance="button"`.
+ * `appearance="button"`. Unset, it follows the shared `--lr-form-control-invalid-border-color`.
  * @cssprop [--checked-icon-color=var(--lr-radio-checked-dot-color)] - WA-compatible selected-glyph
  * color alias.
  * @cssprop [--checked-icon-scale=1] - WA-compatible selected-glyph scale alias.
@@ -185,6 +189,32 @@ class LyraRadioBase extends LyraElement<LyraRadioEventMap> {}
  * the shared control radius and swaps it for a pill when `pill` is set.
  * @cssprop [--lr-radio-button-gap=var(--lr-space-xs)] - Gap between the present start/prefix,
  * label, and end/suffix wrappers in `appearance="button"`.
+ * @cssprop [--lr-radio-button-bg=var(--lr-color-surface-raised)] - `appearance="button"`: unchecked
+ * button background at rest.
+ * @cssprop [--lr-radio-button-border-color=var(--lr-color-border)] - `appearance="button"`: unchecked
+ * button border at rest.
+ * @cssprop [--lr-radio-button-hover-bg=var(--lr-color-brand-quiet)] - `appearance="button"`:
+ * unchecked button background while hovered.
+ * @cssprop [--lr-radio-button-hover-border-color=var(--lr-color-brand)] - `appearance="button"`:
+ * unchecked button border while hovered.
+ * @cssprop [--lr-radio-button-active-bg=color-mix(...)] - `appearance="button"`: unchecked button
+ * background while pressed.
+ * @cssprop [--lr-radio-button-active-border-color=var(--lr-radio-button-hover-border-color)] -
+ * `appearance="button"`: unchecked button border while pressed.
+ * @cssprop [--lr-radio-button-checked-bg=var(--lr-color-brand)] - `appearance="button"`: checked
+ * button background.
+ * @cssprop [--lr-radio-button-checked-border-color=var(--lr-color-brand)] - `appearance="button"`:
+ * checked button border.
+ * @cssprop [--lr-radio-button-checked-color=var(--lr-color-on-brand)] - `appearance="button"`:
+ * checked button text color.
+ * @cssprop [--lr-radio-button-checked-hover-bg=color-mix(...)] - `appearance="button"`: checked
+ * button background while hovered.
+ * @cssprop [--lr-radio-button-checked-hover-border-color=var(--lr-radio-button-checked-border-color)] -
+ * `appearance="button"`: checked button border while hovered.
+ * @cssprop [--lr-radio-button-checked-active-bg=color-mix(...)] - `appearance="button"`: checked
+ * button background while pressed.
+ * @cssprop [--lr-radio-button-checked-active-border-color=var(--lr-radio-button-checked-hover-border-color)] -
+ * `appearance="button"`: checked button border while pressed.
  * @status stable
  * @since 4.0.0
  */
@@ -216,9 +246,11 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
    * is a tag rename. Scales the indicator off the same `--lr-form-control-*` values
    * `<lr-input>`/`<lr-select>`/`<lr-button>` use, so controls of one `size` line up in a row. The
    * slotted label keeps the library's standard control-label type size at every tier; restyle it
-   * through `::part(label)` if you want it to track the control. An owning group exposes its
-   * projected tier through `effectiveSize` without overwriting this authored property; likewise,
-   * `effectiveName` reports aggregate name authority without rewriting `name`.
+   * through `::part(label)` if you want it to track the control. In `appearance="button"` the label
+   * follows the tier like `<lr-radio-button>`'s, unless `--lr-radio-label-font-size` is set. An
+   * owning group exposes its projected tier through `effectiveSize` without overwriting this
+   * authored property; likewise, `effectiveName` reports aggregate name authority without rewriting
+   * `name`.
    */
   size: LyraSize = 'm';
 
@@ -243,8 +275,6 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       this.recomputeButtonAdornments();
     },
   });
-  /** Set while an `appearance` change replaces the focused control; its blur is not interaction. */
-  private swappingControl = false;
   // Radio keeps its own `name`/`value` storage: unlike the other checked controls it skips a write
   // that changes nothing, which is what keeps `value="on"` from being written for the default.
   private committingCustomError = false;
@@ -287,19 +317,21 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.requestUpdate('name', old);
   }
   override get value(): string { return this._radioValue; }
-  override set value(value: string) {
+  /** `null` restores the native absent-attribute default `'on'` and removes the `value` attribute. */
+  override set value(value: string | null) {
     const old = this._radioValue;
     const next = value ?? 'on';
-    if (old === next) return;
-    this._radioValue = next;
     if (value == null) {
       if (this.hasAttribute('value')) this.removeAttribute('value');
-    } else if (this.getAttribute('value') !== next) {
+    } else if (old !== next && this.getAttribute('value') !== next) {
       this.setAttribute('value', next);
     }
+    if (old === next) return;
+    this._radioValue = next;
     this.syncFormState();
     if (this.checked) this.currentGroup()?.reconcileRadio?.(this);
-    this.requestUpdate('value', old);
+    // Reflection is synchronous above; a queued reflection would turn a null reset back into `on`.
+    this.requestUpdate('value', old, { reflect: false });
   }
   /** The consumer error: the owning group's while grouped, otherwise this radio's own. */
   private radioCustomMessage(): string {
@@ -330,7 +362,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     if (!this.isConnected) return;
     const group = this.group();
     if (group) group.radioCheckedChanged?.(this);
-    else this.syncStandaloneRadios();
+    else if (!uncheckingStandalonePeers) this.syncStandaloneRadios();
   }
 
   protected override isDisabledByOwner(): boolean {
@@ -396,35 +428,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     return this.renderRoot?.querySelector('[part~="base"]') ?? null;
   }
 
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
-
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const target = this[VALIDITY_ANCHOR]();
-    if (!target) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(target);
-    else this.externalDescriptionLease = acquireResolvedAriaRelationship(this, target, 'aria-describedby');
-  }
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    this.swappingControl = this.hasUpdated && changed.has('appearance');
-  }
-
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    this.swappingControl = false;
-    this.syncExternalDescription();
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
-  }
+  private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncExternalDescription();
     this.addEventListener('slotchange', this.onAdornmentSlotChange);
     this.updateValidity();
     this.group();
@@ -444,12 +451,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.labelController.adopted();
-    this.releaseExternalDescription();
-    if (this.hasUpdated) this.syncExternalDescription();
+    this.description.adopted();
   }
 
   override disconnectedCallback(): void {
-    this.releaseExternalDescription();
     this.removeEventListener('slotchange', this.onAdornmentSlotChange);
     this.syncStandaloneRadios();
     super.disconnectedCallback();
@@ -504,6 +509,13 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     if (standaloneCustomError && owner.setCustomValidity) {
       owner.setCustomValidity(standaloneCustomError);
       this.validityController.setCustomValidity('');
+      // The error moved to the group, which reflects it; this radio's attribute is only its own.
+      this.committingCustomError = true;
+      try {
+        this.reflectCustomError('');
+      } finally {
+        this.committingCustomError = false;
+      }
     }
     this.syncFormState();
   }
@@ -517,8 +529,6 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.setGroupSize(null);
     this.setGroupTabbable(true);
     this.setButtonRunPosition('standalone');
-    const reflectedCustomError = this.getAttribute('custom-error') ?? '';
-    if (reflectedCustomError) this.validityController.setCustomValidity(reflectedCustomError);
     this.syncFormState();
   }
 
@@ -548,11 +558,11 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.committingCustomError = true;
     try {
       this.applyCustomValidity(message ?? '');
-      this.reflectCustomError(this.radioCustomMessage());
+      this.reflectCustomError(this.ownCustomMessage());
     } finally {
       this.committingCustomError = false;
     }
-    this.requestUpdate('customError', old);
+    this.requestUpdate('customError', old, { reflect: false });
   }
 
   private applyCustomValidity(message: string): void {
@@ -566,7 +576,13 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.requestUpdate();
   }
 
-  /** Mirrors the effective message to the `custom-error` attribute. Re-entrant writes made by that
+  /** The message this radio's own `custom-error` attribute carries: none while a group owns the
+   *  error, so clearing it on the group leaves no stale attribute to resurrect on release. */
+  private ownCustomMessage(): string {
+    return this.currentGroup() ? '' : this.radioCustomMessage();
+  }
+
+  /** Mirrors a message to the `custom-error` attribute. Re-entrant writes made by that
    *  mirroring (or by a group republishing the message) are ignored while a commit is running. */
   private reflectCustomError(message: string): void {
     if (message) {
@@ -584,20 +600,21 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.resettingCustomError = true;
     try {
       this.applyCustomValidity('');
-      this.reflectCustomError(this.radioCustomMessage());
+      this.reflectCustomError(this.ownCustomMessage());
     } finally {
       this.resettingCustomError = false;
       this.committingCustomError = false;
     }
-    this.requestUpdate('customError', old);
+    this.requestUpdate('customError', old, { reflect: false });
   }
 
+  // `isLiveDisabled()`: an ancestor fieldset's `:disabled` leads `formDisabledCallback()`.
   override click(): void {
-    if (!this.effectiveDisabled) this[VALIDITY_ANCHOR]()?.click();
+    if (!isLiveDisabled(this)) this[VALIDITY_ANCHOR]()?.click();
   }
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!this.effectiveDisabled) this[VALIDITY_ANCHOR]()?.focus(options);
+    if (!isLiveDisabled(this)) this[VALIDITY_ANCHOR]()?.focus(options);
   }
   override blur(): void {
     this[VALIDITY_ANCHOR]()?.blur();
@@ -631,7 +648,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
 
   private select(): boolean {
     const group = this.group();
-    if (this.effectiveDisabled) return false;
+    if (isLiveDisabled(this)) return false;
     if (group) {
       const wasChecked = this.checked;
       const selected = group.selectRadio?.(this) ?? false;
@@ -645,7 +662,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
           this.emit('lr-radio-select-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
-          if (this.effectiveDisabled || this.checked) return;
+          if (isLiveDisabled(this) || this.checked) return;
           this.setInteracted(true);
           this.checked = true;
           const detail = { checked: true, value: this.value };
@@ -686,7 +703,13 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       if (peer.standaloneRoot === root && peer.standaloneForm === form && peer.standaloneName === name) peers.push(peer);
     }
     if (this.checked && peers.includes(this)) {
-      for (const peer of peers) if (peer !== this && peer.checked) peer.setCheckedPreservingDirty(false);
+      const nested = uncheckingStandalonePeers;
+      uncheckingStandalonePeers = true;
+      try {
+        for (const peer of peers) if (peer !== this && peer.checked) peer.setCheckedPreservingDirty(false);
+      } finally {
+        uncheckingStandalonePeers = nested;
+      }
     }
     const missing = peers.some(peer => peer.required) && !peers.some(peer => peer.checked);
     for (const peer of peers) {
@@ -728,7 +751,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       event.stopPropagation();
       return;
     }
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (event.key === ' ' || event.key === 'Spacebar') {
       event.preventDefault();
       this.select();
@@ -739,7 +762,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   };
   protected onBlur = (event: FocusEvent): void => {
     // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
-    if (!isLiveDisabled(this) && !this.swappingControl) {
+    if (!isLiveDisabled(this)) {
       this.setInteracted(true);
     }
     relayNativeEvent(this, event);
@@ -773,14 +796,16 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** @internal Shared button-slot projection for `<lr-radio>` and `<lr-radio-button>`. */
   protected renderButtonContent(): TemplateResult {
     return html`
-      <span part="start prefix" ?hidden=${!this.startAdornment} ?data-textless=${this.startAdornment === 2}>
+      <span part="start prefix" ?hidden=${!this.renderSlotPresence(this.startAdornment > 0)}
+        ?data-textless=${this.startAdornment === 2}>
         <slot name="start" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="prefix" @slotchange=${this.onAdornmentSlotChange}></slot>
       </span>
       <span part="label" ?hidden=${!this.renderSlotPresence(this.hasLabel)}
         ><slot @slotchange=${this.labelController.onSlotChange}></slot
       ></span>
-      <span part="end suffix" ?hidden=${!this.endAdornment} ?data-textless=${this.endAdornment === 2}>
+      <span part="end suffix" ?hidden=${!this.renderSlotPresence(this.endAdornment > 0)}
+        ?data-textless=${this.endAdornment === 2}>
         <slot name="end" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="suffix" @slotchange=${this.onAdornmentSlotChange}></slot>
       </span>
@@ -789,50 +814,45 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
 
   /** @internal The button chrome `<lr-radio appearance="button">` and `<lr-radio-button>` share. */
   protected renderButtonControl(): TemplateResult {
-    const parts = [
-      'base',
-      'button',
-      'control',
-      this.checked ? 'checked button--checked' : '',
-      this.effectiveDisabled ? 'disabled' : '',
-    ].filter(Boolean).join(' ');
+    return this.renderControl(true);
+  }
+
+  private get invalid(): boolean {
+    return !this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid;
+  }
+
+  override render(): TemplateResult {
+    return this.renderControl(this.appearance === 'button');
+  }
+
+  /** One interactive node for both appearances: an `appearance` change patches it in place, so a
+   *  focused radio keeps focus and emits no `blur`. Only its parts and children differ. */
+  private renderControl(button: boolean): TemplateResult {
+    const disabled = this.effectiveDisabled;
+    const parts = (button
+      ? ['base', 'button', 'control', this.checked ? 'checked button--checked' : '', disabled ? 'disabled' : '']
+      : ['base', disabled ? 'disabled' : '']
+    ).filter(Boolean).join(' ');
     return html`
-      <span part=${parts} data-run=${this.buttonRunPosition} role="radio"
-        tabindex=${this.effectiveDisabled || !this._tabbable ? '-1' : '0'}
+      <span part=${parts} data-run=${button ? this.buttonRunPosition : nothing} role="radio"
+        tabindex=${disabled || !this._tabbable ? '-1' : '0'}
         aria-checked=${this.checked ? 'true' : 'false'}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
+        aria-disabled=${disabled ? 'true' : 'false'}
         aria-required=${this.effectiveRequired ? 'true' : 'false'}
         aria-invalid=${this.invalid ? 'true' : 'false'}
         aria-label=${hostAriaLabel(this) ?? nothing}
         @click=${this.onClick} @keydown=${this.onKeyDown} @focus=${this.onFocus} @blur=${this.onBlur}>
-        ${this.renderButtonContent()}
+        ${button ? this.renderButtonContent() : this.renderIndicatorContent()}
       </span>
     `;
   }
 
-  private get invalid(): boolean {
-    return this.hasInteracted && !this.internals.validity.valid;
-  }
-
-  override render(): TemplateResult {
-    if (this.appearance === 'button') return this.renderButtonControl();
-    const controlParts = [
-      'circle',
-      'control',
-      this.checked ? 'checked control--checked' : '',
-    ].filter(Boolean).join(' ');
-    const baseParts = ['base', this.effectiveDisabled ? 'disabled' : ''].filter(Boolean).join(' ');
+  private renderIndicatorContent(): TemplateResult {
+    const controlParts = ['circle', 'control', this.checked ? 'checked control--checked' : '']
+      .filter(Boolean).join(' ');
     return html`
-      <span part=${baseParts} role="radio" tabindex=${this.effectiveDisabled || !this._tabbable ? '-1' : '0'}
-        aria-checked=${this.checked ? 'true' : 'false'}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-required=${this.effectiveRequired ? 'true' : 'false'}
-        aria-invalid=${this.invalid ? 'true' : 'false'}
-        aria-label=${hostAriaLabel(this) ?? nothing}
-        @click=${this.onClick} @keydown=${this.onKeyDown} @focus=${this.onFocus} @blur=${this.onBlur}>
-        <span part=${controlParts}>${this.checked ? html`<span part="dot checked-icon"></span>` : nothing}</span>
-        <span part="label" ?hidden=${!this.renderSlotPresence(this.hasLabel)}><slot @slotchange=${this.labelController.onSlotChange}></slot></span>
-      </span>
+      <span part=${controlParts}>${this.checked ? html`<span part="dot checked-icon"></span>` : nothing}</span>
+      <span part="label" ?hidden=${!this.renderSlotPresence(this.hasLabel)}><slot @slotchange=${this.labelController.onSlotChange}></slot></span>
     `;
   }
 }

@@ -376,7 +376,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private validityController: FormControlController;
   /** Consumer validity retained while a non-action mode is barred from validation. */
   private customValidityMessage = '';
-  private reflectingCustomError = false;
   /** Consumer-supplied validation message reflected through `custom-error`.
    * @default null */
   declare customError: string | null;
@@ -610,7 +609,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `type` (submit/reset) has no effect while the anchor renders — an anchor has no submit/reset
    *  concept, and native navigation is its own activation. While the button is disabled the anchor
    *  renders with no `href` (see the class doc comment), so a disabled link button cannot navigate. */
-  @property({ reflect: true }) href?: string;
+  @property({ reflect: true })
+  get href(): string | undefined {
+    return this._href;
+  }
+  set href(next: string | undefined) {
+    this._href = next;
+    this.syncLinkMode();
+  }
+  private _href?: string;
   /** Native anchor `target`, used only while `href` resolves to a link. Setting this to `'_blank'`
    *  (or any other target) always contributes `noopener noreferrer` to the rendered anchor's `rel`
    *  — matching `lr-card`'s/`lr-stat`'s identical pattern. Author `rel` tokens are merged rather
@@ -634,6 +641,23 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  link -- a real behavior change well beyond parity. */
   @property() rel?: string;
 
+  private linkHrefCache?: { href: string | undefined; download: boolean; resolved: string | null };
+
+  /** The safe URL the root renders as a link, or `null` for `<button>` mode. Derived from the
+   *  properties rather than the rendered root, so every mode check agrees before the first render
+   *  and in the same task as an `href`/`download` change. `download` turns the anchor from a
+   *  navigation sink into a resource sink, and the two carry different allowlists --
+   *  `mailto:`/`tel:`/`sms:` are legitimate destinations but name no retrievable bytes. Presence is
+   *  deliberate: native `download=""` still selects the stricter resource URL policy. */
+  private get resolvedHref(): string | null {
+    const download = this.download !== undefined;
+    const cached = this.linkHrefCache;
+    if (cached && cached.href === this.href && cached.download === download) return cached.resolved;
+    const resolved = download ? safeDownloadHref(this.href) : safeActionLinkHref(this.href);
+    this.linkHrefCache = { href: this.href, download, resolved };
+    return resolved;
+  }
+
   /** Resolved `rel` for the rendered anchor: author tokens minus `opener`, plus the
    *  `noopener noreferrer` guard whenever `target` is set. `undefined` when nothing remains, so the
    *  attribute is omitted rather than rendered empty. */
@@ -642,7 +666,22 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
   /** Native anchor `download` attribute, used only while `href` resolves to a link. Ignored in
    *  `<button>` mode. */
-  @property() download?: string;
+  @property()
+  get download(): string | undefined {
+    return this._download;
+  }
+  set download(next: string | undefined) {
+    this._download = next;
+    this.syncLinkMode();
+  }
+  private _download?: string;
+
+  /** Link mode follows `href`/`download` (see `resolvedHref`), so validation and `:state(link)`
+   *  change in the same task as either property, not one render later. */
+  private syncLinkMode(): void {
+    this.updateValidity();
+    this.syncButtonStates();
+  }
 
   /** The content in each pair of leading/trailing slots. Drives `?hidden` on the adornment
    *  wrappers so an unslotted wrapper collapses to `display: none` instead of contributing a dead
@@ -712,24 +751,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     return this.internals.reportValidity();
   }
 
-  /** Sets or clears a consumer-supplied validation error without disturbing `required`. */
+  /** Sets or clears a consumer-supplied validation error without disturbing `required`. The
+   *  `custom-error` reflection and its update are owned by the form-control controller, which wraps
+   *  this method together with the `customError` property. */
   setCustomValidity(message: string): void {
-    const old = this.customValidityMessage || null;
     const next = message ?? '';
     this.customValidityMessage = next;
     this.validityController.setCustomValidity(
       this.isValidationBarred ? '' : next
     );
-    if (!this.reflectingCustomError) {
-      this.reflectingCustomError = true;
-      try {
-        if (next) this.setAttribute('custom-error', next);
-        else this.removeAttribute('custom-error');
-      } finally {
-        this.reflectingCustomError = false;
-      }
-    }
-    this.requestUpdate('customError', old);
   }
 
   /** Clears consumer custom validity and republishes the current intrinsic constraint. */
@@ -771,7 +801,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       !isImplicitSubmission(event) ||
       !isImplicitSubmissionInput(field) ||
       field.form !== form ||
-      this.baseEl?.localName === 'a' ||
+      this.resolvedHref !== null ||
       findDefaultButton(form) !== this
     ) return;
     event.preventDefault();
@@ -922,6 +952,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // `caret` reflects only through its own setter, so clearing `withCaret` (property or
+    // `with-caret` attribute) would leave an authored `caret` attribute claiming the chevron.
+    if (changed.has('withCaret') && !this.withCaret && this.hasAttribute('caret')) {
+      this.requestUpdate('caret', true);
+    }
     // Rendering `loading` disables the focused native button, and the platform would then drop
     // focus to <body>; park it on the host until the button is enabled again.
     // `null` (no focused control, or no DOM at all during SSR) must not match a missing base element.
@@ -948,14 +983,22 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private syncAdornmentSlots(): void {
-    // Nested Lit SSR shims implement the reactive host surface without necessarily exposing the
-    // browser's Element.children collection. Treat that pre-hydration shape as empty light DOM;
-    // real slotchange reconciliation fills the flags after hydration.
+    // A forwarded `<slot>` child contributes whatever reaches it (nothing, or a single glyph), not
+    // itself, so it is flattened exactly as the adornment slot will flatten it. Nested Lit SSR shims
+    // implement the reactive host surface without necessarily exposing the browser's
+    // Element.children collection; treat that pre-hydration shape as empty light DOM, and
+    // slotchange reconciliation fills the flags after hydration.
     const collection = (this as unknown as { children?: HTMLCollection })
       .children;
     const children = collection ? Array.from(collection) : [];
+    const flattened = (child: Element): Element[] =>
+      child.localName === 'slot' && typeof (child as HTMLSlotElement).assignedElements === 'function'
+        ? (child as HTMLSlotElement).assignedElements({ flatten: true })
+        : [child];
     const kind = (name: string, alias: string) => {
-      const assigned = children.filter(child => child.slot === name || child.slot === alias);
+      const assigned = children
+        .filter(child => child.slot === name || child.slot === alias)
+        .flatMap(flattened);
       if (!assigned.length) return undefined;
       const graphic = assigned.length === 1 && [tag('icon'), 'svg', 'img'].includes(assigned[0]!.localName);
       return graphic ? 'graphic' : 'content';
@@ -1026,9 +1069,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   /** Disabled/loading controls and a link-rendering button are not form actions. */
   private get isValidationBarred(): boolean {
-    return (
-      this.effectiveDisabled || this.loading || this.baseEl?.localName === 'a'
-    );
+    return this.effectiveDisabled || this.loading || Boolean(this.resolvedHref);
   }
 
   private syncButtonStates(): void {
@@ -1039,7 +1080,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       this.effectiveDisabled || this.loading
     );
     setCustomState(this.internals, 'icon-button', this.isIconButton);
-    setCustomState(this.internals, 'link', this.baseEl?.localName === 'a');
+    setCustomState(this.internals, 'link', Boolean(this.resolvedHref));
     setCustomState(this.internals, 'loading', this.loading);
   }
 
@@ -1095,15 +1136,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         : ''}
     `;
 
-    // `download` turns the anchor from a navigation sink into a resource sink, and the two carry
-    // different allowlists -- `mailto:`/`tel:`/`sms:` are legitimate destinations but name no
-    // retrievable bytes.
-    // Presence is deliberate: native `download=""` is meaningful and still selects the stricter
-    // resource URL policy even though it supplies no filename.
     const hasDownload = this.download !== undefined;
-    const href = hasDownload
-      ? safeDownloadHref(this.href)
-      : safeActionLinkHref(this.href);
+    const href = this.resolvedHref;
     if (href) {
       const disabled = this.effectiveDisabled || this.loading;
       // A disabled link button omits `href` entirely. An anchor with no `href` is

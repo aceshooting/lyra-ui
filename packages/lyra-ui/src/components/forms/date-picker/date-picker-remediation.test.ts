@@ -6,6 +6,7 @@ import type { LyraDatePicker, LyraDateRangePreset } from '../../lr-date-picker.j
 import type { LyraDateInput } from '../../lr-date-input.js';
 import { parseISO, formatISO } from './calendar-core.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 function button(el: LyraDatePicker | LyraDateInput, selector: string): HTMLButtonElement {
   const result = el.shadowRoot!.querySelector<HTMLButtonElement>(selector);
@@ -618,3 +619,95 @@ for (const direction of ['past', 'future'] as const) {
     expect(el.value).to.equal(direction === 'past' ? '2026-07-15' : '2026-07-17');
   });
 }
+
+it('points the title caret down in both directions', async () => {
+  const tips: string[] = [];
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker dir=${dir} today="2026-07-10"></lr-date-picker>`);
+    const style = getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part="title"] .caret')!);
+    const [a = 1, b = 0, c = 0, d = 1] = (/matrix\(([^)]+)\)/.exec(style.transform)?.[1] ?? '').split(',').map(Number);
+    // The chevron tip is the corner where its two painted borders meet.
+    const x = Number.parseFloat(style.borderRightWidth) > 0 ? 1 : -1;
+    const y = Number.parseFloat(style.borderBottomWidth) > 0 ? 1 : -1;
+    const tipX = a * x + c * y;
+    const tipY = b * x + d * y;
+    tips.push(`${dir}:${Math.abs(tipX) < 0.01 && tipY > 1 ? 'down' : `${tipX.toFixed(2)},${tipY.toFixed(2)}`}`);
+  }
+  expect(tips).to.deep.equal(['ltr:down', 'rtl:down']);
+});
+
+it('anchors a relative preset on the configured today without a reporting zone', async () => {
+  const anchors: string[] = [];
+  const preset: LyraDateRangePreset = {
+    label: 'Anchored',
+    resolve(now) {
+      anchors.push(formatISO(now));
+      return { start: formatISO(now), end: formatISO(now) };
+    },
+  };
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" today="2020-02-14" .presets=${[preset]}></lr-date-picker>`);
+  button(el, '[part="preset-button"]').click();
+  expect(anchors).to.deep.equal(['2020-02-14']);
+  expect(el.value).to.equal('2020-02-14/2020-02-14');
+});
+
+it('drops a hover preview when the picker is detached and reattached', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" value="2026-07-10"></lr-date-picker>`);
+  const previews = () => el.shadowRoot!.querySelectorAll('[part~="day-range-preview"]').length;
+  button(el, '[data-date="2026-07-13"]').dispatchEvent(new PointerEvent('pointerenter'));
+  await settle(el);
+  expect(previews()).to.equal(3);
+  const parent = el.parentNode!;
+  el.remove();
+  parent.appendChild(el);
+  await settle(el);
+  expect(previews()).to.equal(0);
+});
+
+it('keeps nested time-field and caption-select events inside the picker', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" with-time caption-layout="dropdown"
+    value="2026-07-10/2026-07-12"></lr-date-picker>`);
+  await settle(el);
+  const types = ['input', 'change', 'lr-input', 'lr-clear', 'lr-invalid', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+  const leaked: string[] = [];
+  for (const type of types) el.addEventListener(type, () => leaked.push(type));
+  const time = el.shadowRoot!.querySelector<HTMLElement>('[part="start-time"]')!;
+  for (const type of types) time.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
+  el.shadowRoot!.querySelector('[part="month-select"]')!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  expect(leaked).to.deep.equal([]);
+});
+
+it('keeps dropdown caption availability scans off the hover path and inside a pending maximum range', async () => {
+  let calls = 0;
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" caption-layout="dropdown" value="2026-07-10"
+    .isDateDisabled=${(date: Date) => { calls++; return date.getFullYear() !== 2026; }}></lr-date-picker>`);
+  await settle(el);
+  calls = 0;
+  button(el, '[data-date="2026-07-13"]').dispatchEvent(new PointerEvent('pointerenter'));
+  await settle(el);
+  expect(el.shadowRoot!.querySelectorAll('[part~="day-range-preview"]').length).to.equal(3);
+  expect(calls, 'a hover preview reuses period availability').to.be.below(500);
+  calls = 0;
+  el.maxRange = 7;
+  el.isDateDisabled = () => { calls++; return false; };
+  await settle(el);
+  expect(calls, 'periods outside the pending window are not scanned').to.be.below(1000);
+  const years = [...el.shadowRoot!.querySelectorAll<HTMLOptionElement>('[part="year-select"] option')];
+  expect(years.filter((option) => !option.disabled).map((option) => option.value)).to.deep.equal(['2026']);
+});
+
+it('frames range interiors and hover previews in forced colors', async () => {
+  const range = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" value="2026-07-10/2026-07-14"></lr-date-picker>`);
+  const pending = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" value="2026-07-10"></lr-date-picker>`);
+  button(pending, '[data-date="2026-07-13"]').dispatchEvent(new PointerEvent('pointerenter'));
+  await settle(pending);
+  const outline = (el: LyraDatePicker, date: string) => getComputedStyle(button(el, `[data-date="${date}"]`)).outlineStyle;
+  try {
+    await setForcedColors('active');
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    expect([outline(range, '2026-07-12'), outline(pending, '2026-07-12'), outline(range, '2026-07-20')])
+      .to.deep.equal(['solid', 'dashed', 'none']);
+  } finally {
+    await setForcedColors('none');
+  }
+});

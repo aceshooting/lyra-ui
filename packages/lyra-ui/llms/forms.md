@@ -355,6 +355,9 @@ zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-fo
   inherited or direct `--lr-combobox-radius` remains authoritative
 - `placeholder: string = ''`
 - `disabled: boolean = false` (reflected)
+- `readonly: boolean = false` (reflected) — the committed value stays fixed and still submits; the
+  control stays focusable, selectable and copyable, but no popup opens and no typed text, pick,
+  tag removal or clear can change it. Bars constraint validation like `disabled`.
 - `required: boolean = false` (reflected — enforced via `internals.setValidity()`; also reflected as
   `aria-required` on `<input part="combobox-input">` immediately. That semantic input exposes
   `aria-invalid="true"` whenever visible error chrome is present, or after interaction while
@@ -912,8 +915,9 @@ With no label text the part is hidden and no glyph is painted.
 `--hide-duration`, and `--lr-combobox-expand-size` (the decorative icon box; each
 standard size supplies an aligned default), plus shared tokens. `--lr-combobox-gap` (default
 `--lr-space-xs`, the gap inside `[part='combobox']`) and `--lr-combobox-radius` (default
-`--lr-radius`, its corner radius) are both retunable without a `::part(combobox)` rule but, unlike
-the properties above, do not vary by `size` — the same `--lr-button-gap`/`-radius` pattern.
+`var(--lr-form-control-radius)`, its corner radius) are both retunable without a `::part(combobox)`
+rule. The gap does not vary by `size`; the radius follows the shared form-control radius, which the
+`2xs`/`xs` tiers tighten — the same `--lr-button-gap`/`-radius` pattern.
 `--lr-combobox-tag-bg` (default `var(--lr-color-brand-quiet)`), `--lr-combobox-tag-color` (default
 `var(--lr-color-text)`) and `--lr-combobox-tag-radius` (default `var(--lr-radius)`) retint a
 selected tag's background, text color and corner radius without a `::part(tag)` rule; `-tag-bg` is
@@ -958,7 +962,7 @@ can retheme the selected row without hijacking `--lr-color-brand` library-wide.
 
 The listbox popup itself is a floating surface and paints from the **shared overlay-surface family**
 (16.0.0), not from the page surface every card and input reads: `--lr-overlay-surface` (default
-`var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default `var(--lr-color-border)`),
+`var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default `var(--lr-color-border)`),
 `--lr-overlay-radius` (default `var(--lr-radius-container)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
 ancestor, to scope it — retints this popup together with every other floating surface, and none of
@@ -984,8 +988,8 @@ box visibly (nothing is clipped or made unreachable), so leave it unset there.
 More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
 height of the field label.
 
-**CSS custom states:** `blank`, `disabled`, `required`, `optional`, `valid`, `invalid`,
-`user-valid`, and `user-invalid`.
+**CSS custom states:** `blank`, `disabled`, `loading`, `showing-loading-row`, `required`,
+`optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`.
 
 **Optional peer deps:** none.
 
@@ -1262,7 +1266,8 @@ consumer that read it as a plain string needs a narrowing step —
 **Single-option auto-commit.** Opt-in via `autoCommitSingleOption` (default `false` — a select always
 renders the normal combobox/listbox/chevron trigger unless enabled, matching pre-1.3.0 behavior).
 When exactly one option is available, the trigger commits it directly on click, Enter, Space,
-ArrowDown or ArrowUp. Disabled, hidden, inert and `aria-disabled="true"` options are excluded.
+ArrowDown or ArrowUp. Disabled, hidden, inert and `aria-disabled="true"` options are excluded, and
+only authored options count: a `with-unknown-option` row or a `max-render` cap never changes it.
 The trigger renders as a plain `role="button"` with no
 chevron/`aria-haspopup`/`aria-expanded`/`aria-controls`/`aria-activedescendant` rather than a
 combobox with a permanently inert popup state — opening a one-row list to pick the only available
@@ -1570,7 +1575,8 @@ Mapped hooks `--tag-max-size` (default `var(--lr-size-12rem)`), `--show-duration
 `--hide-duration` cap one tag and independently retime the two popup directions.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`, which falls back to
+`--lr-color-surface-overlay`), `--lr-overlay-border` (default
 `var(--lr-color-border)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is declared on `:host`, so one
 declaration on `:root` — or on any ancestor, to scope it — retints this listbox together with every
@@ -1604,7 +1610,8 @@ The trigger's pointer/open states have component-scoped hooks too:
 `--lr-select-trigger-hover-bg` (default `var(--lr-color-brand-quiet)` for the quiet appearances),
 `--lr-select-trigger-active-bg` (default a deeper mix from the hover background), and
 `--lr-select-open-border-color` (default `var(--lr-color-brand)`). Accent keeps its louder mixed
-hover fallback when the hook is unset. These inline fallbacks let one select be rethemed without
+hover and pressed fallbacks when the hooks are unset, mixed from its own resting fill
+(`--lr-select-trigger-fill`, else `--lr-color-brand`). These inline fallbacks let one select be rethemed without
 changing the shared brand tokens used by other controls.
 
 `--lr-select-trigger-min-height` is live at **every** tier, the default `m` included, where it is
@@ -1639,8 +1646,10 @@ spec forbids an attribute selector after `::part()` — `::part(option)[aria-sel
 invalid CSS and never matches — which is exactly why these tokens exist.
 
 `--lr-select-unknown-value-border-style` (default `dashed`) and
-`--lr-select-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the
-`[part='unknown-value']` badge described above under "Unknown committed values".
+`--lr-select-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the dashed border
+of an unknown-value chip (a `tag` part whose committed value matches no option) and of the synthetic
+`with-unknown-option` listbox row described above under "Unknown committed values"; the
+`[part='unknown-value']` note inside them has no border of its own.
 `--lr-select-option-badge-bg` (default `var(--lr-color-brand-quiet)`) retints the
 `[part='option-badge']` "not in catalog" badge `with-unknown-option` renders on the synthetic
 listbox row, independent of the unknown-value chip's border above.
@@ -1838,7 +1847,7 @@ The granular date-input entry loads its calendar when opened. Await `show()` or 
 Inline month-grid calendar, not form-associated (used standalone or embedded inside
 `lr-date-input`'s popover).
 
-**Properties (30):**
+**Properties:**
 
 - `captionLayout: LyraDatePickerCaptionLayout = 'label'` (`'label'|'dropdown'|'dropdown-months'|
   'dropdown-years'`; attribute `caption-layout`, not reflected; unknown values become `label`) — a
@@ -1908,7 +1917,7 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   of numbers; unlike the time range, a bound may be left open. `appliedPreset` is the caller's own
   entry object on both. Assign a new array to update; mutating an array and assigning it again does not.
 - A preset may supply `resolve(now: Date)`, which is called on each activation with the current
-  instant. Return `LyraDateRangePresetBounds` with local ISO `start` / `end` dates and optional
+  instant, moved to the `today` date when `today` is set. Return `LyraDateRangePresetBounds` with local ISO `start` / `end` dates and optional
   `startTime` / `endTime`, or return `null` to leave the selection alone. The returned dates
   follow the same bounds and range constraints as static presets. Relative presets indicate
   selection by the identity of `appliedPreset`. They do not resolve during render.
@@ -1961,7 +1970,10 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `aria-readonly="true"`.
 - `size: LyraSize = 'm'` (reflected; the shared `2xs`–`xl` ladder plus
   `small`/`medium`/`large` aliases)
-- `today: string = ''` (reflected ISO override for deterministic today styling/constraints)
+- `timeZone: string = ''` (attribute `time-zone`, not reflected) — IANA reporting zone for the
+  instant accessors, today and relative-preset anchors; empty uses the browser zone
+- `today: string = ''` (reflected ISO override for deterministic today styling, constraints and
+  relative-preset anchors)
 - `value: string = ''` (reflected)
 - `valueAsDate: Date | null` and `valueAsRange: { from: Date|null; to: Date|null }` (JS-only
   accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
@@ -2045,9 +2057,6 @@ day-cell/grid-column size; its private default follows the `size` tier — `2xs`
 (default `var(--lr-color-border)`) style the `[part="base"]` calendar surface; `frame="plain"`
 paints neither the background nor the border.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer deps:** none.
 
 ### `lr-date-input`
@@ -2064,7 +2073,7 @@ zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-fo
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (45):**
+**Properties (52):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -2105,6 +2114,9 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `distance: number = 0` (reflected; finite offset from the anchor)
 - `firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto'` (reflected)
 - `form: HTMLFormElement | null` (JS-only FACE owner)
+- `granularity: LyraDatePickerGranularity = 'day'` — select one day, a whole week, a month
+  (`YYYY-MM`) or a year (`YYYY`). Week granularity submits a day range; month and year select one
+  period in either `mode`
 - `hint: string = ''`
 - `isDateDisabled?: (date: Date) => boolean` (JS only)
 - `label: string = ''`
@@ -2125,8 +2137,13 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   picker lives in this component's shadow root, so a consumer has no route to it. The row's parts
   are re-exported as `presets`/`preset-button`, and `appliedPreset` above reports which entry
   produced the current value
+- `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
+  places the nested range calendar's preset list above the calendar (`top`) or at its inline
+  start (`start`), which widens the popup to fit both
 - `readonly: boolean = false` and `required: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected; `2xs`–`xl` and aliases)
+- `timeZone: string = ''` (attribute `time-zone`) — IANA reporting zone for the instant
+  accessors, today and preset anchors; empty uses the browser zone
 - `today: string = ''` (reflected ISO override)
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open calendar popover in the
   browser top layer where the native Popover API exists, so it paints above a sibling stacked over
@@ -2268,9 +2285,9 @@ With no label text the part is hidden and no glyph is painted.
 `small`/`medium`/`large` aliases and inherited `--lr-theme-form-control-height-*` overrides.
 Inherited or direct public values win. `pill` changes the private radius default to
 `--lr-radius-pill`; a public `--lr-date-input-radius` still wins. `--lr-date-input-color`
-(default `inherit`) recolors the row's own text; `appearance="accent"` defaults it instead to
-`var(--lr-color-on-brand)`, keeping the placeholder and clear/calendar actions readable on the loud
-brand fill.
+(default `inherit`) recolors the row's own text. Every appearance keeps that inherited default:
+`appearance="accent"` paints the quiet `--lr-color-brand-quiet` tint, on which the typed date
+keeps its normal contrast.
 
 Calendar and clear actions fit inside the selected row height while retaining at least 24×24
 CSS-pixel targets. At the default root size, rows measure 30/40/48/56px for s/m/l/xl; 2xs and xs
@@ -2446,7 +2463,8 @@ host, and its calendar and time editor render when the browser upgrades the elem
 **Properties:**
 
 - `value: string = ''` — live ISO value. Without a zone it carries a local date and time
-  (`YYYY-MM-DDTHH:mm[:ss]`). With a zone it carries an ISO instant in UTC with a `Z` suffix.
+  (`YYYY-MM-DDTHH:mm[:ss[.sss]]`; fractional seconds a fine `step` allows are kept). With a zone
+  it carries an ISO instant in UTC with a `Z` suffix.
 - `defaultValue: string = ''` — reset value, supplied by the markup's `value` attribute.
 - `timeZone: string = ''` (attribute `time-zone`) — IANA zone for displaying and editing an
   instant. Local times in a daylight-saving gap are invalid. New entries that fall in a
@@ -2471,7 +2489,13 @@ host, and its calendar and time editor render when the browser upgrades the elem
 **Events:** native `input` and `change` notifications and their typed aliases `lr-input`
 and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
 submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
-`reportValidity()`, and `setCustomValidity()`) for constraint feedback.
+`reportValidity()`, and `setCustomValidity()`) for constraint feedback. The browser's validation
+bubble anchors to the date editor. The editors' own popup, clear and validity events
+(`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field.
+
+A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
+hint and error (see [External descriptions](#external-descriptions)). While the field matches
+`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 
@@ -3241,9 +3265,11 @@ unreachable sanitizer chunk. To use `icon`, `path` or `src` with the lean entry,
 - `disabled: boolean = false` (reflected)
 - `href?: string`, `target?: string`, `download?: string` — a safe `href` (the same
   `http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative allowlist as `<lr-button>`) renders a native anchor;
-  `target` derives `rel="noopener noreferrer"`, and download presence (including `download=""`)
+  `target` force-adds the non-removable `noopener noreferrer` guard, and download presence (including `download=""`)
   selects the stricter downloadable-URL allowlist. A disabled link keeps the anchor but removes
   `href`
+- `rel?: string` — author relationship tokens for the anchor (no default), e.g. `nofollow me`.
+  `opener` is always stripped; with `target` set the `noopener noreferrer` guard is merged in
 
 The accessible name is the host `aria-label` (forwarded by presence, so an explicitly empty value
 stays empty; whitespace-only is ignored), then `label`, then a name the slotted content already carries — visible text, an
@@ -3251,7 +3277,9 @@ stays empty; whitespace-only is ignored), then `label`, then a name the slotted 
 Only when none of them supplies one does it fall back to the localized `iconButtonLabel` string
 rather than being empty — override it per instance with `.strings` or app-wide with
 `registerLyraLocale()` (see `llms/shared.md`); don't rely on the fallback for a button whose purpose
-isn't generic. Slotted content is re-checked on `slotchange`, not on text edits inside it.
+isn't generic. Text that never renders (an exported SVG's inline `<style>`, `<script>`, `<template>`,
+`<noscript>`, `<defs>`) does not count, while text a slotted custom element renders through its own
+`<slot>` does. Slotted content is re-checked on `slotchange`, not on text edits inside it.
 
 For icon-only toggles (mute, favorite, pin), assign the non-reflected `pressed` property (`true`,
 `false`, `'mixed'` or `null`), as on `lr-button`; it renders `aria-pressed` on the internal
@@ -3292,8 +3320,8 @@ it is `null` before the first render, mirroring `<lr-virtual-list>`'s `scrollCon
 `focus` and `blur` are re-dispatched from the host as bubbling, composed events.
 
 **Slots:** (default) — custom icon content. It is rendered **beside** the `icon` glyph, as a
-sibling of it, not piped through `<lr-icon>`: the internal `<lr-icon>` mounts only when `icon` is
-set, so with `icon` left empty your content is the button's only child. That is what lets a
+sibling of it, not piped through `<lr-icon>`: the internal `<lr-icon>` mounts only when `icon` (or
+`name`), `path` or `src` is set, so with all of them empty your content is the button's only child. That is what lets a
 complete element — an `<svg>`, an `<img>`, an `<lr-flag>` — render at its own natural aspect ratio
 instead of being forced into a 1:1 box. Setting both `icon` and slotted content renders both, side
 by side. The native control allows overflow. A glow painted around slotted content
@@ -3301,8 +3329,8 @@ therefore keeps its full silhouette instead of being cut to the glyph's box. The
 `gemstoneAccentPicker` trigger's `gemstoneSelectedGlyphStyles` halo relies on this.
 
 **Bare SVG geometry fallback:** slotted bare SVG _geometry_ (`path`, `circle`, `rect`, `line`,
-`polygon`, `polyline`, `ellipse`, `g`, `use`) with no `icon` set and no enclosing `<svg>` of its
-own has no real SVG parent as parsed, and is detected and cloned into an internal
+`polygon`, `polyline`, `ellipse`, `g`, `use`) with no enclosing `<svg>` of its own (whether or not
+`icon` is also set) has no real SVG parent as parsed, and is detected and cloned into an internal
 `[part="fallback"]` SVG-namespaced element so it still paints — the same fallback `<lr-icon>`'s own
 custom-content slot uses. The `[part="fallback"]` svg carries the same `fill="none"
 stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"` defaults
@@ -3475,9 +3503,11 @@ disabled state.
 
 Public `--lr-input-*` theme inputs stay undeclared on the host, so an ancestor theme wrapper can
 override size, appearance, and pill fallbacks; a value set directly on the element still wins.
-When a clear or password action is present, `2xs` through `m` grow only enough to contain its
-shared hit target (42px including the row border at the default theme); `l` and `xl` retain their
-48px and 56px shared control heights.
+A clear action keeps every tier at its exact shared control height (20, 24, 32, 36, 40 and 56px
+for `2xs` through `xl` at the default theme): its hit target overhangs the row instead of growing
+it. A password action's hit target is capped at the tier height, never below 24px, so it grows the
+`2xs` through `m` rows only by the row border around it (26px at `2xs` and `xs`, 34px at `s`, 38px
+at `m`); `l` and `xl` keep their 40px and 56px heights.
 
 **Properties:**
 
@@ -3515,7 +3545,8 @@ shared hit target (42px including the row border at the default theme); `l` and 
   either one shows the same action. Inherited by `lr-number-input` and `lr-native-time-input`,
   where it is inert because their native types render no clear action. The separate segmented
   `lr-time-input` implements its own `with-clear` action
-- `readonly: boolean = false` (reflected) — forwarded to the native input and disables clearing
+- `readonly: boolean = false` (reflected) — forwarded to the native input and disables clearing;
+  the clear action then shows a `not-allowed` cursor and `--lr-opacity-disabled`
 - `label: string = ''`
 - `hint: string = ''`
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins when both
@@ -3548,8 +3579,8 @@ shared hit target (42px including the row border at the default theme); `l` and 
   other types
 - `minlength?: number` / `maxlength?: number` (attributes `minlength`/`maxlength`) — text-length
   bounds forwarded to the native input and reported as `validity.tooShort`/`validity.tooLong`.
-  Apply to the text-bearing types (`text`, `search`, `email`, `password`); the platform ignores
-  both on `type="number"`/`type="time"`, and so does this component
+  Apply to the text-bearing types (`text`, `search`, `email`, `password`, `tel`, `url`); the
+  platform ignores both on `type="number"`/`type="time"`, and so does this component
 - `pattern?: string` (attribute `pattern`) — a regular expression the value must match in full,
   forwarded to the native input and reported as `validity.patternMismatch`. Anchored to the whole
   value by the platform, so no `^`/`$` is needed; an empty value never violates it
@@ -3597,7 +3628,7 @@ shared hit target (42px including the row border at the default theme); `l` and 
 access), `focus(options?: FocusOptions)`, `blur()`, `select()`. Also forwards the full native
 selection/editing surface, mirroring `lr-textarea`'s identical passthrough: `selectionStart: number
 | null` and `selectionEnd: number | null` (readable/writable; `null` both before the internal input
-has rendered and whenever `type` doesn't support selection — only `text`/`search`/`password` do,
+has rendered and whenever `type` doesn't support selection — only `text`/`search`/`tel`/`url`/`password` do,
 matching the native `<input>`'s own contract), `selectionDirection: 'forward' | 'backward' | 'none'
 | null` (same `null` rule, and assigning `null` sets `'none'`),
 `setSelectionRange(start, end, direction?)`
@@ -3926,6 +3957,9 @@ Further custom properties:
 - `--lr-form-control-label-gap` also spaces a label above the field.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's
+  border, fill and focus halo (for example `border-color 150ms, box-shadow 150ms`); reduced motion
+  always disables it. `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input` share it.
 
 ## `lr-number-input`
 
@@ -3937,7 +3971,9 @@ arbitrary fractions. `inputmode="none"` suppresses the software keyboard on supp
 
 The first digit starts a replacement. Backspace edits the current value. Each accepted keypad edit
 updates the field and its canonical form value and emits `input` and `lr-input`. Apply validates
-the native constraints and emits `change` and `lr-change` once for a changed value. Cancel restores
+the native constraints and emits `change` and `lr-change` once when the value differs from the last
+committed one, keyboard edits made before the pad was used included. A backspace that would leave
+only a sign clears the entry. Cancel restores
 the starting value and emits input when restoration changes it. Physical text entry keeps its normal
 editing behavior.
 
@@ -3974,7 +4010,8 @@ is checked rather than ignored: text the locale would not write (`10.24` in `de`
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
 (`ar-EG`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
 stepping and programmatic writes re-format immediately, and a locale change re-formats the shown
-value. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
+value, including typed text that parsed; text that did not parse stays as typed and keeps reporting
+`badInput`. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
 `aria-valuetext` and `aria-valuemin`/`aria-valuemax`, and ArrowUp/ArrowDown step the value with
 the same `input`/`lr-input`/`change`/`lr-change` sequence as a stepper click. The default
 `inputmode="numeric"` is unchanged; set `inputmode="decimal"` when fractions are expected so touch
@@ -4077,7 +4114,7 @@ they stand in for: a keyboard user steps the value with ArrowUp/ArrowDown on the
 the native `<input type="number">` already handles, so making them tab stops would add two stops per
 field for no new capability. Each carries a localized accessible name and the shared
 `--lr-icon-button-size` hit-area floor in both axes, and both are disabled while the field is
-`disabled` or `readonly`.
+`disabled` or `readonly`; a read-only field's steppers are also dimmed with `--lr-opacity-disabled`.
 
 **Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 `input`/`change` (native-style, composed), `lr-input`/`lr-change`
@@ -4087,18 +4124,25 @@ input), and `lr-clear`
 finds the input invalid. The internal native `beforeinput` is cancelable, bubbles, and composes;
 calling `preventDefault()` on the host vetoes the edit before `value` changes. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`
-entry for the flush and cancellation rules.
+entry for the flush and cancellation rules. A stepper click and a keypad key each feed it like a
+keystroke, so it settles with the value they produced.
+
+**Custom states:** `:state(blank)` while the value is empty (from the first render), and
+`:state(focused)` while focus is within the field; removing a focused field clears it. The shared
+`required`, `optional`, `valid`, `invalid`, `user-valid` and `user-invalid` states keep their
+`lr-input` meanings.
 
 **Slots:** `label`, `hint`, `error`, `start`, `end`, `decrement-icon`, and `increment-icon`.
 
-**CSS parts:** `keypad` (touch pad), `keypad-key` (individual keys), `keypad-output` (localized entry), `form-control`, `form-control-label`, `base` (compatibility name for the
+**CSS parts:** `keypad` (touch pad), `keypad-key` (individual keys), `keypad-output` (localized entry), `form-control`, `form-control-label`, `label` (the visible label content), `base` (compatibility name for the
 control row; use `number-input`), `number-input` (the numeric control row; it is the same node as
 `base` and the inherited `input-wrapper` part), `input-wrapper`, `input`, shared `stepper`, mapped
 `stepper-decrement` / `stepper-increment`, and compatibility `stepper-down` / `stepper-up` (the two
 stepper buttons, rendered only while both switches permit them; they sit side by side
 between the built-in clear/password actions and the `end` adornment, and each one rotates the shared
-chevron glyph — `[part="stepper-up"] > svg` a quarter turn one way, `[part="stepper-down"] > svg` the
-other — so a consumer replacing the button chrome keeps the same up/down orientation), `start`, `end`,
+chevron glyph inside its icon slot — a quarter turn one way in `stepper-up`, the other way in
+`stepper-down`; a replacement `increment-icon`/`decrement-icon` is not rotated — so a consumer
+replacing the button chrome keeps the same up/down orientation), `start`, `end`,
 `hint`, `error`, plus the inherited `clear-button` and `password-toggle`, neither of which this
 component ever renders.
 
@@ -4164,7 +4208,8 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
-- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout. Set `tabular-nums` so digits share one width and a column of values lines up; `lr-number-input` shares the same field styles and honours it too.
+- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion always disables it.
 
 ## `lr-time-input`
 
@@ -4180,10 +4225,12 @@ value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when second
 Locale changes segment order, separators, digits, and day-period labels — never the wire value.
 Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
-An incomplete draft remains visible for editing but submits `''` and raises `badInput`.
+An incomplete draft remains visible for editing but submits `''` and raises `badInput`. When a
+locale, `hour-format` or `step` change hides the only blank segment, the displayed complete time
+becomes the value silently, like any other programmatic change.
 Arrow keys, Home and End reveal wheel options within their own column as focus moves.
 The clear/expand actions sit directly in the shared outer height ladder: compact tiers grow only
-enough for their hit targets, while `l` and `xl` retain the shared 48px and 56px heights rather
+enough for their hit targets, while `l` and `xl` retain the shared 40px and 56px heights rather
 than adding outer padding around the buttons.
 
 Removing `label` or `hint` safely omits that content while retaining native `null` property
@@ -4420,19 +4467,21 @@ implementation. `LyraNativeTimeInput` is not a subclass of the public `LyraInput
 `nativeTime instanceof LyraInput` is false. `LyraNumberInput` remains a `LyraInput` subclass.
 
 **Inherited attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
-`autocorrect`, `autofocus`, `clearable`, `enterkeyhint`, `error-text`, `filled`, `help-text`,
-`inputmode`, `match`, `maxlength`, `minlength`, `password-toggle`, `password-visible`, `pattern`,
-`pill`, `placeholder`, `size`, `spellcheck`, `title`, `with-clear`, `with-hint`, and `with-label`.
+`autocorrect`, `autofocus`, `clearable`, `debounce`, `enterkeyhint`, `error-text`, `filled`,
+`help-text`, `inputmode`, `label`, `label-display`, `label-placement`, `match`, `maxlength`,
+`minlength`, `password-toggle`, `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`,
+`size`, `spellcheck`, `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`.
 They keep their `lr-input` meanings where applicable to a native time field; text constraints and
-password controls do not change its forced `type="time"` behavior.
+password controls do not change its forced `type="time"` behavior. One default differs:
+`appearance` is `'filled-outlined'` here (the Lyra 7 look), not `lr-input`'s `'outlined'`.
 
 **Inherited slots:** `clear-icon`, `help-text`, `hide-password-icon`, `prefix`,
 `show-password-icon`, and `suffix`, alongside the label/hint/error/start/end slots.
 Password icon slots do not render a password action on a time field.
 
 **Inherited CSS parts:** `clear-button`, `form-control`, `form-control-help-text`,
-`form-control-input`, `form-control-label`, `password-toggle`, `password-toggle-button`, `prefix`,
-and `suffix`. Conditional parts appear only when their associated content or action is rendered.
+`form-control-input`, `form-control-label`, `label`, `password-toggle`, `password-toggle-button`,
+`prefix`, and `suffix`. Conditional parts appear only when their associated content or action is rendered.
 
 **Inherited theme properties:** `--lr-form-control-focus-shadow`,
 `--lr-form-control-required-color`, `--lr-form-control-required-content`,
@@ -4463,7 +4512,7 @@ unchanged.
 **Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 native-style `input` and `change`; bubbling, composed `focus` and `blur` bridges; the
 `lr-input` / `lr-change` aliases with `{ value }`;
-`lr-clear` after the inherited clear action; and `lr-invalid` when a validity check fails. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
+`lr-clear` (inherited, never fired here: the clear action renders only for `text` and `search`); and `lr-invalid` when a validity check fails. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`
 entry for the flush and cancellation rules.
 
@@ -4494,7 +4543,8 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
-- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout. Set `tabular-nums` so digits share one width and a column of values lines up; `lr-number-input` shares the same field styles and honours it too.
+- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion always disables it.
 
 ## `lr-phone-input`
 
@@ -4515,12 +4565,14 @@ A form-associated, country-aware telephone field. The submitted `value` is eithe
 Numbering-plan metadata and national formatting stay outside Lyra's base bundle: supply a
 synchronous `LyraPhoneNumberAdapter`, or lazily create one from a `libphonenumber-js`-compatible module
 with `loadLibphonenumberAdapter()`. Without an adapter, already-international E.164 input still
-normalizes and validates; national input remains editable with `incomplete` validity. The loader
+normalizes and validates; national input remains editable with `incomplete` validity. Text that
+no further digits can complete (more than 15 digits, a plus anywhere but in front, or a `+0`
+country code) is `invalid` rather than `incomplete`. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
 For `default-country`, removing the attribute safely uses the existing country fallback while
-leaving property   readback at native `null`; an existing selected country remains selected.
-Explicit empty   strings remain empty, and later valid default-country values work normally.
+leaving property readback at native `null`; an existing selected country remains selected.
+Explicit empty strings remain empty, and later valid default-country values work normally.
 
 Host `aria-describedby` references resolve onto the telephone input before its local hint/error
 guidance. References track missing IDs, target replacement, removal/reinsertion, reconnect, and
@@ -4737,9 +4789,6 @@ The native country selector's hover and press backgrounds are supplemented in fo
 with dashed/solid `Highlight` outlines, so those states do not collapse when the UA flattens the
 background tint to `Canvas`.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer deps:** `libphonenumber-js` is declared optional but never imported by Lyra itself.
 For full national parsing/formatting, install it in the consuming app and pass it through the
 consumer-supplied lazy loader below. Because the import expression lives in consumer code, no
@@ -4804,7 +4853,7 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - `--lr-phone-input-flag-size` — Selected flag size, scaled by `size`.
 - `--lr-phone-input-glyph-size` — Country selector glyph size, scaled by `size`.
 - `--lr-phone-input-gap` — Country-trigger child gap. Default: `var(--lr-space-xs)`.
-- `--lr-phone-input-radius` — Input-wrapper corner radius. Default: `var(--lr-radius)`.
+- `--lr-phone-input-radius` — Input-wrapper corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-phone-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
 - `--lr-phone-input-fill` — Resting input-row background, public since 16.0.0. Default:
   `var(--lr-color-surface)`.
@@ -4817,10 +4866,6 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - `--lr-phone-input-invalid-border-color` overrides the shared invalid border color for the telephone row.
 - `--lr-phone-input-country-hover-bg` — Country trigger hover background. Default: `var(--lr-color-brand-quiet)`.
 
----
-
-<a id="time-range-controls"></a>
-
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 
 Further custom properties:
@@ -4829,6 +4874,10 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-form-control-label-gap` also spaces a label above the field.
+
+---
+
+<a id="time-range-controls"></a>
 
 ## `lr-time-range`
 
@@ -5439,8 +5488,9 @@ A boolean form control. `role="checkbox"` with an `aria-checked` that can also b
 visual box/checkmark. Structurally the same idea as `<lr-switch>` (form-associated via
 `ElementInternals`, click and Space toggle) but with checkbox semantics.
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 Removing `error-text` safely omits the message while preserving native `null` property readback.
 Explicit empty text stays empty; later supplied text renders normally.
@@ -5662,8 +5712,9 @@ CSS parts), mirroring `<lr-select>`'s pattern for those two pieces — left unse
 Deliberately no separate top-of-field `label` prop/slot/part: the default slot already is this
 control's visible, clickable label (same as `<lr-checkbox>`).
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 Host `aria-describedby` references resolve onto the internal `role="switch"` before its local
 error/hint guidance. The relationship tracks missing IDs, target replacement/removal/reinsertion,
@@ -6200,8 +6251,9 @@ Further custom properties:
 
 A form-associated single-choice control. Use it alone or inside `lr-radio-group`.
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 An explicit live `checked` assignment marks the state dirty even if its boolean value is unchanged.
 For example, assigning `checked = false` to an already-unchecked radio prevents a later
@@ -6300,7 +6352,10 @@ an empty-label control; the visible density can still grow with the shared size 
   see `llms/components/lr-checkbox.md` for the formula to align a sibling hint element.
 
 `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`) and `--lr-radio-label-color`
-(default `var(--lr-color-text)`) set `[part='label']`'s text size and colour.
+(default `var(--lr-color-text)`) set `[part='label']`'s text size and colour. In
+`appearance="button"` an unset label size follows the `size` tier's `--lr-form-control-font-size`,
+matching `lr-radio-button`, and the `--lr-radio-button-*` paint hooks listed under `lr-radio-button`
+apply.
 
 `--lr-radio-bg` (default `var(--lr-color-surface)`) and `--lr-radio-border-color` (default
 `var(--lr-color-border)`) paint the unchecked `[part='circle']` at rest.
@@ -6315,9 +6370,11 @@ The pointer states are independently themeable with `--lr-radio-hover-border-col
 `var(--lr-color-brand)`), `--lr-radio-active-border-color` (defaulting through the hover border),
 and `--lr-radio-active-ring-color` (default `var(--lr-color-brand-quiet)`). While checked, an unset
 hover or active border falls back to `--lr-radio-checked-border-color`, so a themed checked border
-survives the pointer. `--lr-radio-invalid-border-color` (default `var(--lr-color-danger)`) is the
-indicator border while the radio matches `:state(user-invalid)`; `lr-radio-button` and
-`appearance="button"` apply it to the button border.
+survives the pointer. `--lr-radio-invalid-border-color` (default `var(--lr-color-danger)`, through
+the shared `--lr-form-control-invalid-border-color` when that is set) is the indicator border while
+the radio matches `:state(user-invalid)`; `lr-radio-button` and `appearance="button"` apply it to
+the button border, including while a checked button is hovered or pressed. Under forced colors the
+checked dot and a checked button's fill and border use `Highlight`.
 WA's `--checked-icon-color` and `--checked-icon-scale` aliases feed the selected indicator's color
 and scale.
 
@@ -6326,9 +6383,6 @@ and scale.
 ```
 
 ## `lr-radio-button`
-
-Shares `lr-radio`'s label tokens: `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`)
-and `--lr-radio-label-color` (default `var(--lr-color-text)`).
 
 The same single-choice control as `lr-radio`, rendered as a button instead of a circle. Mirrors
 `sl-radio-button`.
@@ -6423,8 +6477,10 @@ control checked pointer states. `--lr-radio-invalid-border-color` (default `var(
 is the button border while it matches `:state(user-invalid)`. The inherited `--lr-radio-bg`,
 `--lr-radio-border-color`, `--lr-radio-hover-border-color`,
 `--lr-radio-active-border-color`, and `--lr-radio-active-ring-color` remain visible in generated
-metadata but apply only to the base radio's circular chrome. All fallbacks preserve the existing
-brand, on-brand, quiet, and color-mix treatments.
+metadata but apply only to the base radio's circular chrome. So do `lr-radio`'s label tokens,
+`--lr-radio-label-font-size` and `--lr-radio-label-color`: this tag's label inherits the button's
+size-tier font size and text colour, so restyle it through `::part(label)`. All fallbacks preserve
+the existing brand, on-brand, quiet, and color-mix treatments.
 
 Because this is a subclass, the manifest also lists `lr-radio`'s own `circle` and `dot` parts and
 its `--lr-radio-circle-size`, `--lr-radio-dot-size`, `--lr-radio-label-indent`,
@@ -6451,8 +6507,6 @@ Under a coarse pointer the editable text is floored at `--lr-form-control-touch-
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
-
-Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
@@ -6631,10 +6685,7 @@ Active and invalid states are independently themeable through
 `--lr-otp-input-invalid-border-color`, with the shared focus color and the shared invalid border
 (`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks.
 
-`--lr-otp-input-hover-border-color` (default `var(--lr-color-brand)`) is the border of a hovered segment that is neither active nor invalid.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
+`--lr-otp-input-hover-border-color` (default `var(--lr-color-brand)`) is the border of a hovered segment that is neither active nor invalid; under `contained` it steps the single row border instead.
 
 **CSS custom states:** `blank` (the empty-value state every other Lyra text and date control
 publishes), `--blank` (the same, kept for compatibility), `--filled`, `disabled`, and `readonly`,
@@ -6673,10 +6724,6 @@ control cannot be edited and restores the current intrinsic result when editing 
 </form>
 ```
 
----
-
-<a id="radio-group-controls"></a>
-
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 
 Further custom properties:
@@ -6686,9 +6733,13 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
+---
+
+<a id="radio-group-controls"></a>
+
 ## `lr-radio-group`
 
-`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options.
+`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options on its own row, aligned under them.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The default label size follows `--lr-form-control-font-size`.
@@ -6745,7 +6796,9 @@ error is projected only after interaction (a selection, or focus leaving the gro
 validity check (`reportValidity()`, or form-level validation), while explicit error chrome is
 immediate. While the group matches `:state(user-invalid)` the option collection is outlined with
 `--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`), and a disabled group dims its
-label, hint and error to `--lr-opacity-disabled` like `lr-checkbox-group`.
+label, hint and error to `--lr-opacity-disabled` like `lr-checkbox-group`. A disabled group (own or
+fieldset) is barred from validation, so it exposes `aria-invalid="false"` unless `errorText` or the
+`error` slot supplies explicit error chrome.
 
 **Events:** per owned selection — including keyboard activation — the group emits, in order,
 a bubbling/composed `Event` named `input`, `lr-input`, a bubbling/composed `Event` named
@@ -6776,7 +6829,8 @@ mutation-observer turn. `lr-invalid` (no detail) is group-owned and fires when t
 check fails; a consumer listening above the group does not receive a second prefixed alias from the
 child validity owner.
 
-**Slots:** default radios, `label`, `hint`, `help-text` (Shoelace hint alias), `error`.
+**Slots:** default radios, `label`, `toolbar` (supplementary controls, independent of selection),
+`hint`, `help-text` (Shoelace hint alias), `error`.
 
 **CSS parts:** `base`, `form-control`, `label` / `form-control-label`, `toolbar`, `radios` /
 `form-control-input` / `button-group` / `button-group__base`, `hint` /
@@ -6795,8 +6849,9 @@ hidden and no glyph is painted.
 options and its messages, scaled by `size` through the shared control ladder —
 `--lr-radio-group-option-gap` (default `calc(var(--lr-form-control-height) * 0.2)`), the gap
 between adjacent options (the same split as `lr-checkbox-group`), and
-`--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`), the border around the options
-while the group is `:state(user-invalid)`.
+`--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`, through the shared
+`--lr-form-control-invalid-border-color` when that is set), the border around the options while the
+group is `:state(user-invalid)`.
 
 **Methods:** `setCustomValidity(message = '')` sets or clears a group-level consumer error. A
 non-empty message raises `customError` and blocks submission; `setCustomValidity('')` and
@@ -7277,9 +7332,10 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   `placeholder: string = ''`
 - `readonly: boolean = false` (reflected) — also disables Tab indentation
 - `rows: number = 4`, `cols: number = 20`, `minlength?: number`, `maxlength?: number` — native
-  textarea geometry and code-unit length constraints. Programmatic/restored values receive the
+  textarea geometry and code-unit length constraints. `rows` and `cols` are sanitized to finite
+  integers of at least `1`; a `cols` change re-serializes a `wrap="hard"` submission immediately. Programmatic/restored values receive the
   same supplemental length validity as user edits.
-- `resize: 'none' | 'both' | 'horizontal' | 'vertical' | 'auto' = 'both'` — written as the
+- `resize: 'none' | 'both' | 'horizontal' | 'vertical' | 'auto' = 'both'` (reflected) — written as the
   textarea's inline `resize`; `auto` grows the owned surface to its content without a manual drag
   handle. A consumer `max-block-size` on the `textarea` part caps that growth and restores vertical
   scrolling; changing away from `auto` clears its inline block-size and overflow state. An invalid
@@ -7310,14 +7366,16 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 
 **Methods:** `focus(options?)`, `blur()`, `select()`, `setSelectionRange(start, end, direction?)`,
 `setRangeText(replacement, start?, end?, selectMode?)` (writes the result back into `value` without
-emitting an event), and `scrollPosition()` / `scrollPosition({top?,left?})`. The `input` getter
+emitting an event; omitting `start` or `end` replaces the current selection, like the native
+one-argument form), and `scrollPosition()` / `scrollPosition({top?,left?})`. The `input` getter
 returns the owned native textarea after render. `selectionStart`, `selectionEnd`, and
 `selectionDirection` use native nullable sentinels before that surface exists.
 `scrollPosition()` reads or writes `[part="editor"]`'s top/left offsets: the gutter and caret share
 that single scroll owner rather than a private textarea scroll position.
 The native textarea receives the actual `required` state. Its `aria-invalid` is true whenever
-visible property/slotted error chrome exists, or after interaction while native validity fails;
-showing error chrome alone does not mutate `ElementInternals` validity.
+visible property/slotted error chrome exists, or after interaction (an edit, a blur,
+`reportValidity()` or a submission attempt) while validity fails and the editor is neither disabled
+nor readonly; showing error chrome alone does not mutate `ElementInternals` validity.
 
 **Events:** exactly one realm-correct native `input`, `change`, `focus`, and `blur` is relayed from
 the internal textarea; native payload such as `InputEvent.inputType` and
@@ -7356,8 +7414,8 @@ stay aligned with their lines).
 `--lr-code-editor-tab-size` (default `2`) is read by the `textarea` part's rule and drives both the
 rendered tab stops and the number of spaces Tab inserts. Precedence, highest first: an explicitly
 assigned `tabSize` (property or `tab-size` attribute) > a host-level `--lr-code-editor-tab-size` >
-the `:host` default of `2`. The component writes the token inline on the `textarea` part only while
-`tabSize` has been assigned, so an untouched `tabSize` leaves your override in charge; removing the
+the `:host` default of `2`. The component writes the token inline on the wrapper shared by the
+`textarea` part and its text measurement only while `tabSize` has been assigned, so an untouched `tabSize` leaves your override in charge; removing the
 `tab-size` attribute hands control back to the token. A length-valued override (`40px`, `2ch`, …)
 still sets the visual tab stops for literal tab characters, but is not reinterpreted as a count of
 spaces — the Tab key keeps inserting `tabSize` spaces in that case.
@@ -7370,8 +7428,8 @@ colors the line-number gutter during scrolling.
 `--lr-code-editor-hover-border-color` (default `var(--lr-color-brand)`) and
 `--lr-code-editor-invalid-border-color` retint those frame states. The invalid border falls back to
 `--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
-`--lr-code-editor-radius` (default `var(--lr-radius)`) retunes the editor frame's corner radius
-without a `::part(editor)` rule.
+`--lr-code-editor-radius` (default `var(--lr-form-control-radius)`, from the active `size` tier)
+retunes the editor frame's corner radius without a `::part(editor)` rule.
 The shared field halo `--lr-form-control-focus-shadow` (default `none`) paints a `box-shadow` on
 the editor frame once its textarea is focused — one name for every field-shaped control in the
 library, so a halo is configured once instead of per component. It is additive: the focus outline
@@ -7383,18 +7441,17 @@ of them on `:root` or any ancestor for one declaration to retheme every internal
 the library, including `lr-table`,
 `lr-virtual-list`, `lr-scroller`, `lr-carousel`, and `lr-code-block`.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Known gotchas:**
 
 - Keyboard contract (no keyboard trap, WCAG 2.1.2): Tab inserts one indent unit of spaces at the
   caret (see the tab-width precedence above);
-  Shift+Tab is never captured, so reverse focus traversal always works; pressing Escape releases
+  Shift+Tab and Alt/Ctrl/Meta+Tab are never captured, so reverse focus traversal and browser or
+  system shortcuts always work; pressing a bare Escape releases
   the _next_ Tab for forward traversal instead, and any other keypress (or focus leaving the
   editor) re-arms Tab indentation.
-- The host gets a `data-invalid` attribute once the field has been blurred at least once and
-  validity fails; the styles hang the danger border off it.
+- The host gets a `data-invalid` attribute once the field has been interacted with (an edit, a
+  blur, `reportValidity()` or a submission attempt) and validity fails while it is neither disabled
+  nor readonly, in step with `:state(user-invalid)`; the styles hang the danger border off it.
 - Public/default/restored CR and CRLF sequences normalize once to LF, matching the native
   textarea's value, gutter line count, selection offsets and ordinary FormData state.
 
@@ -7482,8 +7539,9 @@ form properties `name`, `value`, `defaultValue` (canonical content attribute `va
 `required`,
 `readonly: boolean = false` (reflected — forwards native read-only behavior to the panel's value
 field and blocks every other value-committing affordance: the popup panel opening, the
-saturation/hue/opacity handles, palette swatches, the eyedropper, and Enter/blur-driven text
-commits; the trigger, value field and palette stay focusable, and the current value still submits
+saturation/hue/opacity handles, palette swatches, the format toggle (cycling it re-serializes
+`value`), the eyedropper, and Enter/blur-driven text commits; the trigger and value field stay
+focusable while the swatch and format buttons are natively disabled, and the current value still submits
 with the form -- only `disabled` excludes it. Toggling it on while the panel is open closes it, and
 cancels an in-flight drag without committing, mirroring `disabled`'s own mid-interaction handling),
 plus `label`, `hint`, `errorText`
@@ -7710,7 +7768,7 @@ colour painted on the trigger, preview, slider handles and palette swatches),
 the current colour and text direction). Read them if you need the resolved colour; don't assign them.
 
 The popup panel is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` reaches it only as the middle arm of
@@ -7724,9 +7782,6 @@ panel is (re)positioned. An explicit `positioning-strategy`/`hoist` on the insta
 over it; otherwise it wins over this control's own mirrored `absolute` default. One declaration on
 `:root`, a theme, or a single clipping ancestor changes every unset color picker beneath it instead
 of authoring `positioning-strategy`/`hoist` on each instance.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
 
 **Additional API surface:**
 
@@ -7785,7 +7840,8 @@ height of the field label.
   cancellation, not an error — nothing is surfaced and nothing changes.
 - A non-colour `value` is preserved verbatim, so `value` is not guaranteed to be parseable as a
   colour just because the element accepted it. `getFormattedValue()` always reports the picker's
-  own working colour, which in that case is whatever was last understood.
+  own working colour, which in that case is whatever was last understood. An empty `value` (a
+  cleared field, or `form.reset()` to an empty default) returns it to black.
 - A disconnect/reconnect cycle (a drag-and-drop reparent, a virtualized list reordering) closes the
   panel rather than leaving it rendered at a stale, frozen position, and an abandoned half-typed
   entry in the text field is discarded rather than reappearing on the next open.
@@ -7985,9 +8041,6 @@ The `grid` scroll container also honors the opt-in theme-level
 (defaults `auto`/`stable`/`auto`, matching its previous unconditional `scrollbar-gutter: stable`) — set any of them on `:root` or any ancestor for
 one declaration to retheme every internal scroll container in the library.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer dependency:** install `emoji-picker-element-data` with
 `pnpm add emoji-picker-element-data` for the built-in auto-loaded default emoji set — omit it and
 supply `groups` directly instead. The loader never throws; it leaves `groups` empty and logs one
@@ -8080,12 +8133,15 @@ positions): `keys` reads back that admitted schema, values for discarded fields 
 undeclared field, and a localized `limit` notice follows the fields. `value: RubricValue = {}` is a defensive readonly snapshot and
 `defaultValue: RubricValue = {}` is its explicit form-reset baseline (both attribute: false).
 `itemId: string = ''`
-(attribute `item-id`, reflected), `hasNext: boolean = false` (attribute `has-next`), `skippable:
+(attribute `item-id`, reflected; an empty id and an empty `name` leave no attribute),
+`hasNext: boolean = false` (attribute `has-next`, reflected), `skippable:
 boolean = false`, aggregate `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute
 `error-text`), SSR presence hints `withLabel: boolean = false` / `withHint: boolean = false`
 (attributes `with-label` / `with-hint`), and the shared form properties `name` and `disabled`.
 `errors: Readonly<Record<string, string>>` is a frozen effective validation-message snapshot:
 intrinsic messages use their rubric key and a consumer-owned whole-form rejection uses `base`.
+Intrinsic messages, `validationMessage` and the rendered field errors follow `locale`/`lang`,
+registered catalog and `strings` changes.
 `customError: string | null` reflects through `custom-error` for that rejection.
 
 Every value path — direct writes, child edits, schema changes, state restoration, reset, events,
@@ -8114,9 +8170,11 @@ errors and own/fieldset validation barring), `lr-submit` (`detail: { value, item
 (`detail: { itemId }`, `skippable` only). `lr-invalid` (no detail) is the one bubbling/composed,
 cancelable alias emitted when the complete rubric fails a native validity check; preventing it also
 suppresses the native event's default validation UI.
-Native and prefixed input/change events from the composed child controls are contained, as is a
-multiple-category checkbox group's `lr-checkbox-group-toggle-request` proposal; consumers above the
-rubric receive only the rubric-owned aggregate event shape.
+Native and prefixed input/change events from the composed child controls are contained, as are their
+`lr-change-request` and `lr-checkbox-group-toggle-request` proposals, the category select's popup
+`lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide` lifecycle and child `lr-invalid` events; consumers
+above the rubric receive only the rubric-owned aggregate event shape. Ctrl/Cmd+Enter submits only
+while the rubric is enabled and has fields, and is otherwise left to other listeners.
 
 **Methods:** `getForm()` returns the owning form. `setCustomValidity(message)` sets or clears a
 form-level error no per-key rule can
@@ -8127,8 +8185,11 @@ state exposed as `errors.base`, rather than being attributed to one rubric key. 
 `value`/`keys` write and a form reset. When
 `errorText` is empty, the current custom-validity message is rendered in the aggregate error region;
 clearing it hides that region unless the `error` slot supplies other content.
-`click()` forwards to the active field (the same one a submit-and-next transition auto-focuses),
-so the host behaves like a single control under both a `<label>`-driven and a programmatic click.
+`click()` forwards to the active field (the same one a submit-and-next transition auto-focuses):
+the first field that renders something focusable, skipping unsupported fields and an option-less
+multiple category, and waiting for a newly rendered or still-registering control before focusing it
+unless focus moved elsewhere meanwhile. The host therefore behaves like a single control under both
+a `<label>`-driven and a programmatic click.
 `focus(options?)` moves focus to that same active field, matching `click()`'s target; this is also
 what lets the native `autofocus` attribute reach the rubric. Call `blur()` to release focus from
 the currently focused editor.
@@ -8436,7 +8497,7 @@ floor-only escape hatch — set a length to both floor and cap the trigger),
 quiet-brand, and semibold semantic tokens.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`), none of
 them declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints
 this listbox together with every other floating surface. `--lr-overlay-radius` reaches the listbox
@@ -8510,7 +8571,7 @@ only once it has registered the requested messages; it must not change the activ
 **Additional API surface:**
 
 - `--lr-locale-picker-gap` — Trigger and option child gap. Default: `var(--lr-space-xs)`.
-- `--lr-locale-picker-radius` — Trigger/listbox/option corner radius. Default: `var(--lr-radius)`.
+- `--lr-locale-picker-radius` — Trigger/listbox/option corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-locale-picker-trigger-hover-bg` — Trigger hover background. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-locale-picker-open-border-color` — Open trigger border color. Default: `var(--lr-color-brand)`.
 - `--lr-locale-picker-trigger-fill` — Resting trigger background. Default: `var(--lr-color-surface)`.
@@ -9209,8 +9270,9 @@ be vetoed during an ordinary close. `lr-after-show` and `lr-after-hide` report c
 that the clear action emptied the selection. `lr-load-error` reports a failure to load the optional
 searchable picker. The compact control remains available.
 
-**Slots:** `label`, `hint`, `error` — custom field copy. There is no option/default content slot;
-bind `currencies` to supply rows.
+**Slots:** `label`, `hint`, `error` — custom field copy, each replacing the matching property;
+`start` and `end` — trigger adornments. There is no option/default content slot; bind `currencies`
+to supply rows.
 
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit` (original catalog
 input-loss notice);
@@ -9361,7 +9423,8 @@ browser globals. Country flag emoji need no asset loader. Interactive selection 
 catalog require hydration; use the same explicit catalog and locale on server and client.
 
 `label=''`, `hint=''`, `errorText=''` (`error-text`) and the `label`, `hint`, `error` slots supply
-field chrome. `accessibleLabel=null` (attribute `aria-label`) overrides the actual control's name;
+field chrome; a slot replaces the matching property. The `start` and `end` slots carry trigger
+adornments. `accessibleLabel=null` (attribute `aria-label`) overrides the actual control's name;
 otherwise labels or the localized Country, Time zone or Unit name apply. External
 `aria-labelledby` and `aria-describedby` relationships are forwarded to the control.
 `placeholder` defaults to localized Select; an explicit empty string stays empty.
@@ -9412,7 +9475,7 @@ and `blur` relay once; canceling `lr-invalid` suppresses native validation UI.
 
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit` (original catalog
 input-loss notice), `select-trigger`,
-`select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`
+`select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`; country additionally exposes `flag`.
 Supply options through the catalog property. Shared form-control and surface tokens apply,
 including RTL and dark themes. `--lr-form-control-invalid-border-color` themes the resting invalid border.
@@ -9846,6 +9909,9 @@ granularities in menu order.
 - `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`: the shared floating-surface
   fill (default `var(--lr-color-surface-container-high)`), edge (default `var(--lr-color-border)`,
   the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
+- `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`): elevation of the anchored dialog
+- `--lr-positioning-strategy`: cascading `absolute`/`fixed` override for the dialog's `fixed`
+  default, read from computed style each time it opens; an unrecognized value falls back to `fixed`
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; below a 20rem container the trigger shrinks to fit
 - `--lr-period-picker-trigger-font-size` (default `inherit`) and
@@ -9886,11 +9952,11 @@ granularities in menu order.
 </form>
 ```
 
-This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule.
+This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule; as in crontab, a day field is restricted when it does not start with `*`, so `*/2` in day of month still requires the weekday too.
 
 The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones report a localized validation error. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
 
-`part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
+`part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC, and removing the attribute restores UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
 
 The JavaScript properties are `timeZone`, `previewCount`, and `withPresets`. The preset selector is
 hidden by default. Expressions are limited to 512 characters. The control inherits `defaultValue`, `getForm()`, `customError`,
@@ -9900,7 +9966,9 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 - The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 - Native `input` and `lr-input` fire during user edits. The alias carries `{ value }`.
 - Native `change` and `lr-change` report committed text and preset edits. The alias carries
-  `{ value, valid }`, where `valid` is the current form validity when the edit is committed.
+  `{ value, valid }`, where `valid` is the current form validity when the edit is committed. A
+  preset pick passes through the same cancelable `lr-change-request` as a typed commit; a veto
+  restores the previous expression and the selector follows it.
 - `lr-clear` reports use of the built-in clear button after the edit and commit events.
 - `lr-input-settled` reports a debounced text edit with `{ value }` when `debounce` is enabled.
 - `focus` and `blur` relay the native text input's focus changes.
@@ -9910,7 +9978,7 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
 `enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `keypad`, `label-display`,
-`label-placement`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
+`label-placement`, `match`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
 `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
 base input and its type-specific applicability. Cron validation uses the schedule's five fields.
@@ -9919,14 +9987,15 @@ base input and its type-specific applicability. Cron validation uses the schedul
 `end`, `prefix`, `suffix`, `clear-icon`, `show-password-icon`, and `hide-password-icon` slots.
 
 **CSS parts:** `description`, `preview`, and `presets` expose the localized schedule, upcoming
-times, and optional preset selector. The inherited parts are `base`, `form-control`,
-`form-control-label`, `form-control-input`, `form-control-help-text`, `input-wrapper`,
-`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
+times, and optional preset selector; the selector is dimmed while the field is disabled or
+read-only. The inherited parts are `base`, `form-control`, `form-control-label`, `label`,
+`form-control-input`, `form-control-help-text`, `input-wrapper`, `input`, `hint`, `error`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
 `password-toggle-button`, and, with `keypad`, `keypad` and `keypad-key`.
 
 **Inherited CSS properties:** The control uses the `lr-input` and shared form-control tokens:
 
 - `--lr-form-control-focus-shadow`, `--lr-form-control-font-size`, `--lr-form-control-invalid-border-color`,
+  `--lr-form-control-transition`,
   `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-label-color`,
   `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-gap`,
   `--lr-form-control-label-inline-size`, `--lr-form-control-label-line-height`,
@@ -9950,7 +10019,8 @@ const label = describeRecurrence('0 9 * * MON-FRI', 'fr-FR');
 
 ## `lr-duration-input`
 
-`LyraDurationInputEventMap {
+```ts
+interface LyraDurationInputEventMap {
   input: InputEvent;
   change: Event;
   focus: FocusEvent;
@@ -9958,7 +10028,8 @@ const label = describeRecurrence('0 9 * * MON-FRI', 'fr-FR');
   'lr-input': CustomEvent<{ value: number | null }>;
   'lr-change': CustomEvent<{ value: number | null }>;
   'lr-invalid': CustomEvent<null>;
-}`
+}
+```
 
 
 Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can exceed 24. A bare integer means hours. The editor accepts ASCII or localized digits and either a colon or the locale’s time separator. A nonzero seconds remainder is preserved even in the shorter format.
@@ -9968,12 +10039,24 @@ Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can excee
   min="0" max="2880" step="5" unit="minutes" required></lr-duration-input>
 ```
 
-The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero.
+The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero.
 
 Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText` properties
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
 name the native editor. Set `labelPlacement` to `start` (attribute `label-placement="start"`)
-for an inline caption. The field supports `readonly`, `disabled`, `size` and `placeholder`.
+for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
+localized `Duration` name. The field supports `readonly`, `disabled`, `size` and `placeholder`.
+Once the user has interacted, an invalid field shows its localized validation message in the
+`error` part, unless `errorText` or slotted `error` content replaces it.
+
+The duration text renders left to right in every layout, so hours, separators and minutes keep their
+order under `dir="rtl"`; `--lr-input-number-direction` (default `ltr`) changes that inline
+direction, as on `lr-input`. A locale whose time separator is a word (`fr-CA` writes `1 h 30`) uses
+a colon between three fields. A typed draft that parsed is re-formatted when the effective locale
+changes, including an inherited `lang`.
+
+**Custom states:** the shared `:state(required)`, `:state(optional)`, `:state(valid)`,
+`:state(invalid)`, `:state(user-valid)` and `:state(user-invalid)`, with their `lr-input` meanings.
 
 The native `input` is available after rendering. Host `focus()`, `blur()` and `click()`
 forward to it. Native editing preferences include `inputMode` (`inputmode`), `enterKeyHint`

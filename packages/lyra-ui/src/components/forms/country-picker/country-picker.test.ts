@@ -216,3 +216,18 @@ it('revalidates the selected value synchronously when replacing the catalog', as
   el.countries = undefined;
   expect(el.validity.valid).to.equal(true);
 });
+
+it('sizes popup flags like the trigger flag without a consumer part rule', async () => {
+  const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" value="LU"
+    .countries=${['LU', 'FR']}></lr-country-picker>`);
+  const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+  await child.updateComplete;
+  child.open = true;
+  await child.updateComplete;
+  const flags = () => [...child.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"] [part="flag"]')];
+  await waitUntil(() => flags().length === 2, 'both popup flags render');
+  const trigger = getComputedStyle(child.querySelector<HTMLElement>(':scope > span[slot="start"] > [part="flag"]')!);
+  expect(flags().map((flag) => getComputedStyle(flag).fontSize)).to.deep.equal([trigger.fontSize, trigger.fontSize]);
+  expect(flags().map((flag) => getComputedStyle(flag).display)).to.deep.equal(['inline-flex', 'inline-flex']);
+  child.open = false;
+});

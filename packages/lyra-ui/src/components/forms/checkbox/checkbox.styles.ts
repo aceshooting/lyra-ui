@@ -48,7 +48,11 @@ export const styles = css`
   :where(.checkbox-owner:focus-visible) [part~="box"] {
     ${focusRing}
   }
-  :host(:disabled) .checkbox-layout {
+  /* :host(:disabled) covers the control's own disabled and an ancestor fieldset; data-disabled also
+     covers an owning lr-checkbox-group, whose shadow fieldset never cascades :disabled onto its
+     slotted options. */
+  :host(:disabled) .checkbox-layout,
+  .checkbox-layout[data-disabled] {
     ${disabledControl}
   }
 
@@ -77,22 +81,22 @@ export const styles = css`
     color: var(--lr-color-on-brand);
     transition: var(--lr-transition-interactive), box-shadow var(--lr-transition-fast);
   }
-  :host(:not(:disabled)) .checkbox-layout:hover [part~="box"] {
+  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"] {
     border-color: var(--lr-checkbox-hover-border-color, var(--lr-color-brand));
   }
   /* Pressed as a ring, not a fill: the box's own fill is the state readout (page surface unchecked,
      brand checked), and tinting it under the thumb would wash out the checkmark or read as a
      half-toggled box. A ring is unambiguous in both states and visibly more than the hover's
      border-colour step -- the soft-ring pressed vocabulary <lr-slider>'s thumb uses. */
-  :host(:not(:disabled)) .checkbox-layout:active [part~="box"] {
+  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active [part~="box"] {
     border-color: var(--lr-checkbox-active-border-color, var(--lr-color-brand));
     box-shadow: 0 0 0 var(--lr-border-width-medium)
       var(--lr-checkbox-active-ring-color, var(--lr-color-brand-quiet));
   }
-  :host(:not(:disabled)) .checkbox-layout:hover [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
     border-color: var(--lr-checkbox-hover-border-color, var(--lr-checkbox-checked-border-color, var(--lr-color-brand)));
   }
-  :host(:not(:disabled)) .checkbox-layout:active [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
     border-color: var(--lr-checkbox-active-border-color, var(--lr-checkbox-checked-border-color, var(--lr-color-brand)));
   }
   [part~="checked"],
@@ -161,6 +165,29 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: break-word;
+  }
+
+  /* Forced colors repaint every author fill as Canvas, so the checked and mixed states would read
+     only from the glyph. Paint them with the system selection pair, as a native checkbox does, and
+     grey a disabled box out with GrayText rather than opacity alone. */
+  @media (forced-colors: active) {
+    [part~="box"]:is([part~="checked"], [part~="indeterminate"]),
+    :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):is(:hover, :active)
+      [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    :host(:disabled) [part~="box"],
+    .checkbox-layout[data-disabled] [part~="box"] {
+      border-color: GrayText;
+    }
+    :host(:disabled) [part~="box"]:is([part~="checked"], [part~="indeterminate"]),
+    .checkbox-layout[data-disabled] [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+      background: GrayText;
+      color: Canvas;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

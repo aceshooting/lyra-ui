@@ -53,6 +53,12 @@ export interface LyraCurrencyPickerEventMap extends LyraCatalogPickerEventMap {}
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
+ * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
+ * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for an unset
+ *   `positioningStrategy`, read from computed style when the list opens; an explicit
+ *   `positioning-strategy` on the instance always wins.
  * @csspart form-control-label - The field label.
  * @csspart select-trigger - The select trigger or searchable input container.
  * @csspart select-display-input - The selected code or editable filter input.
@@ -122,8 +128,14 @@ export class LyraCurrencyPicker extends LyraCatalogPickerBase {
   protected override normalizeValue(value: unknown): string { return normalizeCurrencyValue(value); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveCurrencyPresentation(this.entries, this.effectiveLocale); }
   protected override optionDisplay(row: SelectionCatalogRow): { label: string; sub: string } {
-    const parts = [row.label, row.symbol].filter((text): text is string => Boolean(text));
-    return { label: row.code, sub: getListFormat(this.effectiveLocale, { type: 'unit', style: 'narrow' }).format(parts) };
+    // The code is the option label already: a name or symbol that fell back to it (a custom code)
+    // repeats nothing new, nor does a symbol equal to the name.
+    const parts = [...new Set([row.label, row.symbol])]
+      .filter((text): text is string => Boolean(text) && text !== row.code);
+    return {
+      label: row.code,
+      sub: parts.length <= 1 ? parts[0] ?? '' : getListFormat(this.effectiveLocale, { type: 'unit', style: 'narrow' }).format(parts),
+    };
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-currency-picker': LyraCurrencyPicker; } }

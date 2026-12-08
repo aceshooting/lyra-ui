@@ -12,6 +12,12 @@ const MON = 1;
 const SUN = 0;
 
 describe('period-picker value helpers', () => {
+  it('returns null rather than an unparseable date for steps beyond the Date range', () => {
+    const day = parsePeriodValue('day:2026-01-01');
+    const custom = parsePeriodValue('custom:2026-01-01/2026-01-10');
+    expect([shiftPeriod(day, 1e9), shiftPeriod(day, -1e9), shiftPeriod(custom, 1e9)]).to.deep.equal([null, null, null]);
+  });
+
   it('parses every canonical form', () => {
     expect(parsePeriodValue('all')).to.deep.equal({ granularity: 'all', start: null, end: null });
     expect(parsePeriodValue('year:2026')).to.deep.equal({ granularity: 'year', start: '2026-01-01', end: '2026-12-31' });

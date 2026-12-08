@@ -46,22 +46,10 @@ export const groupStyles = css`
   }
   ${formControlSupportingTone}
   ${formControlLabelPlacement}
-  /* label-placement="start": the toolbar leaves the label row and follows the options. */
-  :host([label-placement='start']) [part='toolbar'] {
-    order: 1;
-    flex: 0 0 100%;
-    box-sizing: border-box;
-  }
+  /* label-placement="start": the toolbar is a full-width data-form-control-row (aligned under the
+     field by the shared placement sheet) that follows the options, ahead of the hint and error. */
+  :host([label-placement='start']) [part='toolbar'] { order: 1; }
   :host([label-placement='start']) [part='form-control'] > :is([part~='hint'], [part='error']) { order: 2; }
-  :host([label-placement='start']:not([label-display='hidden']))
-    [part='form-control']:has(> [part~='label']:not([hidden]))
-    > [part='toolbar'] {
-    padding-inline-start: clamp(
-      0px,
-      (100% - var(--_lr-label-collapse)) * 9999,
-      var(--_lr-label-column) + var(--_lr-label-gap)
-    );
-  }
   :host(:state(user-invalid)) [part~="radios"] {
     outline: var(--lr-border-width-thin) solid
       var(--lr-radio-group-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
@@ -75,6 +63,7 @@ export const groupStyles = css`
   [part="base"],
   [part="form-control"],
   [part~="label"],
+  [part="toolbar"],
   [part~="radios"],
   [part~="hint"],
   [part="error"] {

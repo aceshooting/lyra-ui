@@ -158,6 +158,10 @@ export const styles = css`
     border-block-end: var(--lr-border-width-medium) solid currentColor;
     transform: rotate(45deg);
   }
+  /* The inline-end border sits on the left under RTL, so the turn reverses to keep the caret down. */
+  :host(:dir(rtl)) [part="title"] .caret {
+    transform: rotate(-45deg);
+  }
   .caption {
     display: flex;
     flex-wrap: wrap;
@@ -205,7 +209,6 @@ export const styles = css`
     cursor: pointer;
     color: var(--lr-color-text);
     font-size: var(--lr-size-1-1rem);
-    line-height: var(--lr-line-height-none);
     padding: var(--lr-space-xs);
     border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
     /* Hover/active below only repaint background, so that is all this needs; without it these
@@ -565,6 +568,15 @@ export const styles = css`
         [part~="view-item"]
       ):active:not(:disabled) {
       outline: var(--lr-border-width-medium) double Highlight;
+    }
+    /* Forced colors drop the range fills, so a frame marks the interior and a dashed one the preview. */
+    [part~="day-range-inner"],
+    [part~="day-range-preview"] {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: var(--lr-size-neg-1px);
+    }
+    [part~="day-range-preview"] {
+      outline-style: dashed;
     }
     [part~="day-selected"],
     [part~="view-item-selected"] {

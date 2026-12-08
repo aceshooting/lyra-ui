@@ -51,9 +51,12 @@ export function snapshotCountryCatalog(source: unknown): readonly SelectionCatal
 /** Display-only localization; explicit caller names and ordering remain authoritative. */
 export function resolveCountryNames(countries: LyraCountryCatalog, locale: string): readonly SelectionCatalogRow[] {
   const entries = snapshotCountryCatalog(countries) ?? [];
+  let names: Intl.DisplayNames | undefined;
+  try { names = getDisplayNames(locale, { type: 'region', fallback: 'code' }); }
+  catch { /* Without display names every code is its own name. */ }
   return Object.freeze(entries.map((entry) => {
     let name = entry.code;
-    try { name = getDisplayNames(locale, { type: 'region', fallback: 'code' }).of(entry.code) ?? entry.code; }
+    try { name = names?.of(entry.code) ?? entry.code; }
     catch { /* Unsupported custom codes retain their identifier. */ }
     const label = entry.label ?? name;
     return Object.freeze({ ...entry, label, searchText: [entry.code, name, label].join(' ') });

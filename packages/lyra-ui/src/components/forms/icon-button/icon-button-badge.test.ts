@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { accessibleName } from '../../../../test/accessible-name.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../../translations/ar/forms.js';
 import '../../lr-icon-button.js';
 import type { LyraIconButton } from './icon-button.class.js';
@@ -83,4 +83,36 @@ it('restarts attention only for count updates and respects reduced motion', asyn
     await setReducedMotion('no-preference');
     expect(getComputedStyle(indicator(el)!).animationName).to.equal('none');
   } finally { await setReducedMotion('no-preference'); }
+});
+
+it('ends the attention pulse when it finishes or the host moves, so it never replays', async () => {
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button label="Cart" badge="2" badge-attention></lr-icon-button>`);
+  el.badge = 3;
+  await el.updateComplete;
+  expect(indicator(el)!.hasAttribute('data-pulse')).to.equal(true);
+  indicator(el)!.dispatchEvent(new AnimationEvent('animationend', { animationName: 'lr-icon-button-badge-pulse' }));
+  await el.updateComplete;
+  expect(indicator(el)!.hasAttribute('data-pulse')).to.equal(false);
+  el.badge = 4;
+  await el.updateComplete;
+  expect(indicator(el)!.hasAttribute('data-pulse')).to.equal(true);
+  const parent = el.parentNode!;
+  el.remove();
+  parent.append(el);
+  await el.updateComplete;
+  expect(indicator(el)!.hasAttribute('data-pulse')).to.equal(false);
+});
+
+it('edges the count indicator under forced colors', async function () {
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button label="Cart" badge="2"></lr-icon-button>`);
+  expect(getComputedStyle(indicator(el)!).borderTopStyle).to.equal('none');
+  try {
+    await setForcedColors('active');
+  } catch {
+    this.skip();
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    expect(getComputedStyle(indicator(el)!).borderTopStyle).to.equal('solid');
+  } finally { await setForcedColors('none'); }
 });

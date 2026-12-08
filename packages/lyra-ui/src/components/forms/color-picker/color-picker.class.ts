@@ -219,17 +219,6 @@ function eyeDropperConstructor(ownerWindow: Window | null): EyeDropperConstructo
   return (ownerWindow as (Window & { EyeDropper?: EyeDropperConstructor }) | null)?.EyeDropper;
 }
 
-function isNodeValue(value: unknown): value is Node {
-  if (value === null || typeof value !== 'object') return false;
-  const candidate = value as Partial<Node> & { nodeType?: number };
-  return typeof candidate.nodeType === 'number' && typeof candidate.getRootNode === 'function';
-}
-
-function isElementValue(value: unknown): value is Element {
-  if (!isNodeValue(value) || value.nodeType !== 1) return false;
-  return typeof (value as Partial<Element>).matches === 'function';
-}
-
 export interface LyraColorPickerEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-input': CustomEvent<{ value: string; previousValue?: string }>;
@@ -388,6 +377,7 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   a genuine `disabled` `<button>` while that swatch's own entry sets `disabled`.
  * @csspart swatch-selected - Token added to the swatch matching the current value.
  * @csspart swatch-check - The check-mark icon rendered inside the selected swatch.
+ * @csspart swatch-icon - A palette entry's optional decorative icon, inert and `aria-hidden`.
  * @csspart hint - Supporting text.
  * @csspart error - The validation message.
  * @cssprop [--lr-color-picker-swatch-size=var(--lr-form-control-height,var(--lr-size-2-5rem))] -
@@ -456,7 +446,6 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   (re)positioned. Set it once on `:root`, a theme, or one clipping ancestor to change every
  *   unset color picker beneath it instead of authoring `positioning-strategy`/`hoist` on each
  *   instance; an explicit value on the instance always wins over it.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-color-picker:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -518,9 +507,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private _readonly = false;
   /** Forwards native read-only behavior to the internal value field and blocks every other
    *  value-committing affordance (the popup panel opening, the saturation/hue/opacity handles,
-   *  palette swatches, the eyedropper, and Enter/blur-driven text commits) while leaving the
-   *  control focusable, its value selectable/copyable, and its current value submitted with the
-   *  form -- mirroring `lr-input`'s `readonly`.
+   *  palette swatches, the format toggle, the eyedropper, and Enter/blur-driven text commits)
+   *  while leaving the trigger and value field focusable, its value selectable/copyable, and its
+   *  current value submitted with the form -- mirroring `lr-input`'s `readonly`.
    *  @default false */
   @property({ type: Boolean, reflect: true })
   get readonly(): boolean {
@@ -787,6 +776,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // its older checkpoint, or a later capture-loss event could overwrite the assigned value.
     this.endDrag();
     this.cancelEyeDropper();
+    // Likewise a held slider key: its keyup must not commit a value the consumer replaced.
+    this.keyboardStartValue = undefined;
     super.value = next ?? '';
     markVetoGuardWrite(this.changeGuard);
     this.valueNeedsParse = true;
@@ -839,6 +830,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         this.writeSerializedValue();
         return;
       }
+      // An empty value (a cleared field, or a reset to an empty default) returns the working
+      // colour to the black every empty picker starts at; a non-colour sentinel keeps it.
+      if (super.value === '') this.color = hsva(0, 0, 0, 1);
     }
     // A value that is not a colour keeps whatever string the consumer supplied; only a format
     // change on an already-understood colour re-serializes.
@@ -846,17 +840,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   protected override updated(changed: PropertyValues): void {
+    // The mixin's own `updated()` recomputes validity after a `readonly` change. Re-checking it
+    // here through `checkValidity()` would dispatch a spurious `invalid`/`lr-invalid` pair.
     super.updated(changed);
     this.syncExternalDescription();
-    // `readonly` is a plain subclass property, not one of the mixin's own accessor setters
-    // (`required`/`disabled`/`value`), so nothing else re-runs the mixin's own `updateValidity()`/
-    // `syncValidityStates()` for it -- `isBarredFromValidation()` already reads `this.readonly`
-    // generically, this just re-triggers the recomputation it feeds. `checkValidity()` is the
-    // public surface that reaches those two mixin-internal steps (its own `updateValidity()` call
-    // ends in `[SET_ANCHORED_VALIDITY]`, which republishes the six validity custom states);
-    // `withStaticValidityCheck` inside it keeps this silent re-check from ever being mistaken for
-    // user interaction.
-    if (changed.has('readonly')) this.checkValidity();
     if (changed.has('open')) {
       const suppressClose = !this.open && this.suppressDisconnectedClose;
       this.suppressDisconnectedClose = false;
@@ -926,7 +913,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.open = false;
   }
 
-  /** The current colour in any supported format, independent of `format`/`opacity`/`uppercase`. */
+  /** The current colour in any supported format, independent of `format`/`opacity`; honours `uppercase`. */
   getFormattedValue(
     format: 'hex' | 'hexa' | 'rgb' | 'rgba' | 'hsl' | 'hsla' | 'hsv' | 'hsva' = 'hex',
   ): string {
@@ -1143,7 +1130,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private onDocumentPointerDown = (event: Event): void => {
     const target = event.composedPath()[0];
-    if (isElementValue(target) && composedContains(this, target)) return;
+    if (isElementNode(target) && composedContains(this, target)) return;
     if (this.overlayHandle?.isActive()) {
       this.overlayHandle.dismissBackdrop();
       return;
@@ -1338,6 +1325,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const previousValue = this.keyboardStartValue;
     if (previousValue === undefined) return;
     this.keyboardStartValue = undefined;
+    if (isLiveDisabled(this) || this.readonly) return;
     this.emitCommit(previousValue);
   };
 
@@ -1398,7 +1386,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   private onFormatClick = (): void => {
-    if (isLiveDisabled(this)) return;
+    // Cycling the format re-serializes `value`, so it is a value change `readonly` blocks.
+    if (isLiveDisabled(this) || this.readonly) return;
     const index = FORMAT_CYCLE.indexOf(this.format);
     this.format = FORMAT_CYCLE[(index + 1) % FORMAT_CYCLE.length]!;
   };
@@ -1442,14 +1431,14 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private onControlFocus = (event: FocusEvent): void => {
     event.stopPropagation();
     const previous = event.relatedTarget;
-    if (isNodeValue(previous) && this.renderRoot.contains(previous)) return;
+    if (isElementNode(previous) && this.renderRoot.contains(previous)) return;
     relayNativeEvent(this, event);
   };
 
   private onControlBlur = (event: FocusEvent): void => {
     event.stopPropagation();
     const next = event.relatedTarget;
-    if (isNodeValue(next) && this.renderRoot.contains(next)) return;
+    if (isElementNode(next) && this.renderRoot.contains(next)) return;
     relayNativeEvent(this, event);
   };
 
@@ -1602,7 +1591,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       @keydown=${this.onSwatchKeyDown}
       @click=${this.onSwatchesClick}
     >
-      ${guard([entries, selected, tabbable, this.effectiveDisabled, this.effectiveLocale, this.strings], () =>
+      ${guard([entries, selected, tabbable, this.effectiveDisabled, this.readonly, this.effectiveLocale, this.strings], () =>
         entries.map((entry, index) => {
           const name = entry.label ?? this.localize('colorPickerSwatch', undefined, { color: entry.color });
           return html`
@@ -1690,7 +1679,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
               type="button"
               part="format-button format-button__base format-button__button"
               aria-description=${this.localize('colorPickerToggleFormat')}
-              ?disabled=${this.effectiveDisabled}
+              ?disabled=${this.effectiveDisabled || this.readonly}
               @click=${this.onFormatClick}
             ><span part="format-button__start format-button__prefix"></span
               ><span part="format-button__label">${this.activeFormat().toUpperCase()}</span
@@ -1725,8 +1714,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       helpTextSlot: false,
     });
     const { hasHint, hasError } = supporting;
-    const name = hostAriaLabel(this) ?? (!hasLabel ? this.localize('colorPicker') : '');
-    const labelledBy = !this.accessibleLabel && hasLabel ? this.labelId : '';
+    const explicitLabel = hostAriaLabel(this);
+    const name = explicitLabel ?? (!hasLabel ? this.localize('colorPicker') : '');
+    const labelledBy = !explicitLabel && hasLabel ? this.labelId : '';
     const userInvalid = hasCustomState(this.internals, 'user-invalid');
     const invalid = hasError || userInvalid;
     const describedBy = [supporting.describedBy, this.valueTextId].filter(Boolean).join(' ');

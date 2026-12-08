@@ -4,7 +4,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   html,
   nothing,
@@ -148,7 +148,8 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
  * @cssprop [--lr-form-control-label-font-size=var(--lr-form-control-font-size)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=var(--lr-color-text)] - Text color of the field label.
- * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of a taller field.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first
+ *   line of a taller field. Also the base unit of the default row and option gaps.
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
@@ -173,7 +174,8 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
  * @cssprop [--lr-radio-group-option-gap=calc(var(--lr-form-control-height) * 0.2)] - Gap between
  * adjacent options, scaled by `size`.
  * @cssprop [--lr-radio-group-invalid-border-color=var(--lr-color-danger)] - Border around the option
- * collection while the group matches `:state(user-invalid)`.
+ * collection while the group matches `:state(user-invalid)`. Unset, it follows the shared
+ * `--lr-form-control-invalid-border-color`.
  * @cssprop [--lr-form-control-required-content=' *'] - The required marker appended to
  * `form-control-label` while `required` is set. Set it to `''` to suppress the marker, or to any
  * other quoted string (`' (required)'`, a localized word) to replace it.
@@ -181,7 +183,6 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
  * themeable independently of error text and invalid borders.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * required marker.
- * @cssprop --lr-form-control-height - Base unit of the default row and option gaps.
  * @status stable
  * @since 4.0.0
  */
@@ -282,7 +283,6 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   private _defaultValue = '';
   private _valueDirty = false;
   private reflectingDefaultValue = false;
-  private reflectingCustomError = false;
   private _required = false;
   private _disabled = false;
   private _fieldsetDisabled = false;
@@ -337,13 +337,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   }
 
   /** Consumer-supplied validation message reflected through `custom-error`. */
-  get customError(): string | null {
-    return this.validityController?.customValidityMessage || null;
-  }
-  set customError(next: string | null) {
-    if (this.reflectingCustomError) return;
-    this.commitCustomValidity(next);
-  }
+  declare customError: string | null;
 
   get required(): boolean { return this._required; }
   set required(next: boolean) {
@@ -376,7 +370,9 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this);
+    this.validityController = new FormControlController(this, {
+      customError: () => this.validityController.customValidityMessage,
+    });
     this.internals = this.validityController.formInternals;
     // `invalid` does not bubble, but its capture phase reaches the light-DOM group. Listening here
     // lets the group own the public alias while one of its radios temporarily owns native validity;
@@ -412,26 +408,12 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     if (alias.defaultPrevented) event.preventDefault();
   };
 
-  private externalDescriptionLease?: ResolvedAriaRelationshipLease;
-
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const target = this.renderRoot?.querySelector<HTMLElement>('[role="radiogroup"]') ?? null;
-    if (!target) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(target);
-    else this.externalDescriptionLease = acquireResolvedAriaRelationship(this, target, 'aria-describedby');
-  }
-
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
-  }
+  private readonly description = new HostDescriptionController(
+    this, () => this.renderRoot?.querySelector<HTMLElement>('[role="radiogroup"]') ?? null,
+  );
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) {
-      this.syncExternalDescription();
-    }
     this.syncRadios();
     this.armMembershipObserver();
     this.runs.schedule();
@@ -488,7 +470,6 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     });
   }
   override disconnectedCallback(): void {
-    this.releaseExternalDescription();
     this.resetMembershipObserver();
     this.runs.dispose();
     this.releaseRadios(this.managedRadios);
@@ -498,8 +479,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.releaseExternalDescription();
-    if (this.hasUpdated) this.syncExternalDescription();
+    this.description.adopted();
     this.resetMembershipObserver();
   }
 
@@ -520,7 +500,6 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncExternalDescription();
     if (changed.has('size') || changed.has('orientation')) this.syncRadios();
   }
 
@@ -739,9 +718,13 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     if (event.defaultPrevented) return;
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     if (this.effectiveDisabled) return;
-    const radios = this.radios().filter((radio) => this.isRadioAvailable(radio));
-    const current = event.target as LyraRadio;
-    if (!this.isRadioAvailable(current)) return;
+    // Toolbar controls share this keydown path; only an owned option moves the selection.
+    const target = event.target as Partial<Node> | null;
+    if (target?.nodeType !== 1 || !this.ownsRadio(target as Element)) return;
+    const current = target as LyraRadio;
+    const availability = new Map<Element, boolean>();
+    if (!this.isRadioAvailable(current, availability)) return;
+    const radios = this.radios().filter((radio) => this.isRadioAvailable(radio, availability));
     const index = radios.indexOf(current);
     if (index < 0 || radios.length === 0) return;
     const nextIndex = resolveListMove(event, {
@@ -786,8 +769,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     if (isLiveDisabled(this)) return;
-    const enabled = this.radios().filter((radio) => this.isRadioAvailable(radio));
-    (enabled.find((radio) => radio.checked) ?? enabled[0])?.focus(options);
+    this.firstAvailableRadio()?.focus(options);
   }
 
   /** Removes focus from whichever owned option currently contains the deep active element. */
@@ -799,8 +781,14 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    *  radio collection rather than leaving `<lr-radio-group>` a no-op. */
   override click(): void {
     if (isLiveDisabled(this)) return;
-    const enabled = this.radios().filter((radio) => this.isRadioAvailable(radio));
-    (enabled.find((radio) => radio.checked) ?? enabled[0])?.click();
+    this.firstAvailableRadio()?.click();
+  }
+
+  /** The selected available option, else the first available one. */
+  private firstAvailableRadio(): LyraRadio | undefined {
+    const availability = new Map<Element, boolean>();
+    const enabled = this.radios().filter((radio) => this.isRadioAvailable(radio, availability));
+    return enabled.find((radio) => radio.checked) ?? enabled[0];
   }
 
   /** @internal Native validation is anchored to the owned radiogroup, not an individual option. */
@@ -847,26 +835,13 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.requestUpdate();
     return this.internals.reportValidity();
   }
-  private commitCustomValidity(message: string | null | undefined): void {
-    const old = this.customError;
-    const normalized = message ?? '';
-    this.validityController.setCustomValidity(normalized);
-    this.reflectValidityStates();
-    this.reflectingCustomError = true;
-    try {
-      if (normalized) this.setAttribute('custom-error', normalized);
-      else this.removeAttribute('custom-error');
-    } finally {
-      this.reflectingCustomError = false;
-    }
-    this.requestUpdate('customError', old);
-  }
   setCustomValidity(message: string = ''): void {
-    this.commitCustomValidity(message);
+    this.validityController.setCustomValidity(message ?? '');
+    this.reflectValidityStates();
   }
   /** Clears consumer-supplied validity and restores the current required/value constraint. */
   resetValidity(): void {
-    this.commitCustomValidity('');
+    this.setCustomValidity('');
     this.updateValidity();
   }
   formResetCallback(): void {
@@ -921,12 +896,13 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         aria-required=${this.required ? 'true' : 'false'}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-orientation=${ariaOrientation}
-        aria-invalid=${supporting.hasError || (this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
+        aria-invalid=${supporting.hasError ||
+          (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
         @keydown=${this.onKeyDown}
         @focusout=${this.onFocusOut}>
         <div part="form-control">
           <div part="label form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label"></slot></div>
-          <div part="toolbar" ?hidden=${!this.slotPresence.has('toolbar')}><slot name="toolbar"></slot></div>
+          <div part="toolbar" data-form-control-row ?hidden=${!this.slotPresence.has('toolbar')}><slot name="toolbar"></slot></div>
           <div part="radios form-control-input button-group button-group__base">
             <slot @slotchange=${this.onRadioSlotChange}></slot>
           </div>

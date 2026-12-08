@@ -274,6 +274,34 @@ describe('peer missing vs. peer failed', () => {
     expect(warnings[0]).to.contain('could not be loaded or validated');
   });
 
+  it('skips malformed entries and fails closed, never rejecting, on a hostile module', async () => {
+    const groups = await loadEmojiDataOutcome('en', () => Promise.resolve([
+      null, 7, 'entry',
+      { emoji: 5, group: 0, annotation: 'numeric glyph' },
+      { emoji: '😀', group: '0', annotation: 'string group' },
+      { emoji: '😀', group: Number.NaN, annotation: 'unfinite group' },
+      { emoji: '😀', group: 0, annotation: 9 },
+      { emoji: '✅', group: 8, annotation: 'valid entry', shortcodes: ['check', 4] },
+      { emoji: '🐶', group: 3, annotation: 'dog face', shortcodes: 'dog' },
+    ]));
+    expect(groups).to.deep.equal([
+      { key: '3', label: 'Animals & Nature', emojis: [{ emoji: '🐶', name: 'dog face', shortcodes: undefined }] },
+      { key: '8', label: 'Symbols', emojis: [{ emoji: '✅', name: 'valid entry', shortcodes: ['check'] }] },
+    ]);
+    const hostile = new Proxy({}, {
+      get(_target, key) {
+        if (key === 'default') throw new Error('hostile module');
+        return undefined;
+      },
+    });
+    let outcome: unknown;
+    const warnings = await captureWarnings(async () => {
+      outcome = await loadEmojiDataOutcome('en', () => Promise.resolve(hostile));
+    });
+    expect(outcome).to.deep.equal({ reason: 'failed' });
+    expect(warnings.length).to.equal(1);
+  });
+
   it('keeps loadEmojiData() resolving null for either failure', async () => {
     await captureWarnings(async () => {
       expect(await loadEmojiData('en', notInstalled)).to.equal(null);

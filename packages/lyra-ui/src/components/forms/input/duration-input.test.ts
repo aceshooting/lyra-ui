@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -166,4 +166,58 @@ it('submits the current duration on Enter and respects invalid drafts and readon
   await field.updateComplete;
   await sendKeys({ press: 'Enter' });
   expect(submissions).to.deep.equal(['90']);
+});
+
+it('normalizes negative zero and the closed unit and format vocabularies', async () => {
+  const field = await fixture<LyraDurationInput>(html`<lr-duration-input value="-0" label="Effort" locale="en"></lr-duration-input>`);
+  expect(Object.is(field.value, 0)).to.equal(true);
+  expect(field.input!.value).to.equal('0:00');
+  field.value = -0;
+  expect(Object.is(field.value, 0)).to.equal(true);
+  field.setAttribute('format', 'bogus');
+  field.setAttribute('unit', 'hours');
+  expect(field.format).to.equal('h:mm');
+  expect(field.unit).to.equal('minutes');
+  field.removeAttribute('format');
+  field.removeAttribute('unit');
+  expect(field.format).to.equal('h:mm');
+  expect(field.unit).to.equal('minutes');
+  edit(field, '1:');
+  expect(field.validationMessage).to.include('h:mm');
+  expect(field.validationMessage).not.to.include('null');
+});
+
+it('names a whitespace-captioned field and lets slotted error content replace the surfaced message', async () => {
+  const blank = await fixture<LyraDurationInput>(html`<lr-duration-input label="   " locale="en"></lr-duration-input>`);
+  expect(accessibleName(blank.input!)).to.equal('Duration');
+  const errorText = (field: LyraDurationInput) => field.shadowRoot!.querySelector('[part="error"]')!.textContent!.trim();
+  const plain = await fixture<LyraDurationInput>(html`<lr-duration-input label="Effort" locale="en"></lr-duration-input>`);
+  edit(plain, '1:', 'change');
+  await plain.updateComplete;
+  expect(errorText(plain)).to.equal(plain.validationMessage);
+  const slotted = await fixture<LyraDurationInput>(html`<lr-duration-input label="Effort" locale="en"
+    ><span slot="error">Enter the effort as hours and minutes</span></lr-duration-input>`);
+  edit(slotted, '1:', 'change');
+  await slotted.updateComplete;
+  expect(slotted.validity.badInput).to.equal(true);
+  expect(errorText(slotted)).to.equal('');
+});
+
+it('drops a blank committed draft and re-formats a valid draft when the inherited locale changes', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div lang="ar-u-nu-arab"><lr-duration-input label="Effort"></lr-duration-input></div>`);
+  const field = wrapper.querySelector('lr-duration-input')!;
+  edit(field, '   ', 'change');
+  await field.updateComplete;
+  expect(field.input!.value).to.equal('');
+  edit(field, '٢:٣٠');
+  expect(field.value).to.equal(150);
+  wrapper.setAttribute('lang', 'en');
+  await waitUntil(() => field.input!.value === '2:30');
+});
+
+it('keeps the duration text left to right in a right-to-left layout', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl"><lr-duration-input label="Effort" value="90" locale="en"></lr-duration-input></div>`);
+  const field = wrapper.querySelector('lr-duration-input')!;
+  expect(field.input!.getAttribute('dir')).to.equal('ltr');
+  expect(getComputedStyle(field.input!).direction).to.equal('ltr');
 });

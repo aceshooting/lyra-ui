@@ -18,6 +18,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
 import {
   LyraElement,
@@ -304,15 +305,6 @@ export type ComboboxDataSource = (
 
 const MAX_DATA_SOURCE_MARKUP_UNITS = MAX_SOURCE_TEXT_UNITS * 4;
 
-function isElementLike(value: unknown): value is Element {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { nodeType?: unknown }).nodeType === 1 &&
-    typeof (value as { getAttribute?: unknown }).getAttribute === 'function'
-  );
-}
-
 /** Reads an option element as a plain row: its `value` attribute, a string `label` property or
  *  attribute, else its trimmed text, and its `disabled` attribute. Nothing else is retained. */
 function rowFromOptionElement(element: Element): ComboboxOption {
@@ -343,7 +335,7 @@ function dataSourceResultToRows(result: unknown, owner: Window & typeof globalTh
       .map(rowFromOptionElement);
   }
   if (Array.isArray(result))
-    return result.map((item: unknown) => (isElementLike(item) ? rowFromOptionElement(item) : item));
+    return result.map((item: unknown) => (isElementNode(item) ? rowFromOptionElement(item) : item));
   return result;
 }
 
@@ -796,9 +788,9 @@ export type LyraComboboxSourceErrorEvent =
  * @cssprop [--lr-combobox-gap=var(--lr-space-xs)] - Gap between the start/end adornments, tags,
  *   and filter input inside the trigger row. Unlike the size knobs above it does not vary by
  *   `size` tier. Override it to retune without a `::part(combobox)` rule.
- * @cssprop [--lr-combobox-radius=var(--lr-radius)] - Corner radius of the trigger row
- *   (`[part='combobox']`). Does not vary by `size` tier; the `pill` attribute swaps it for
- *   `--lr-radius-pill`.
+ * @cssprop [--lr-combobox-radius=var(--lr-form-control-radius)] - Corner radius of the trigger row
+ *   (`[part='combobox']`). Defaults to the shared form-control radius, which the `2xs`/`xs`
+ *   tiers tighten; the `pill` attribute swaps it for `--lr-radius-pill`.
  * @cssprop [--lr-combobox-option-active-bg=var(--lr-color-brand-quiet)] - Background of a hovered
  *   or keyboard-active option row.
  * @cssprop [--lr-combobox-option-selected-bg=transparent] - Background of the currently-selected
@@ -875,7 +867,6 @@ export type LyraComboboxSourceErrorEvent =
  *   scrolling `listbox`; see `--lr-theme-scrollbar-width`.
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  *   track) honored by the scrolling `listbox`; see `--lr-theme-scrollbar-width`.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -1316,6 +1307,12 @@ export class LyraCombobox<
   set inputValue(next: string) {
     this.explicitInputValue = true;
     this.query = next ?? '';
+    // A user edit can leave the native field away from the text Lit last committed, and Lit skips
+    // a binding whose value is unchanged since that commit (a filter listener restoring the
+    // previous text, say). The programmatic write is authoritative for the field, like
+    // `setRangeText()`.
+    const input = this.inputEl;
+    if (input && input.value !== this.query) input.value = this.query;
     this.activeIndex = -1;
     if (this.source || this.serverRequests) this.runSource(this.query);
     this.requestUpdate();
@@ -1795,6 +1792,8 @@ export class LyraCombobox<
       this.sourceEverSettled = false;
       this.sourceResult = undefined;
       this.asyncRows = [];
+      this.rowHtml = new Map();
+      this.rowHtmlUnavailable = false;
       if (!this.multiple) {
         this._selectedRowCache.delete('');
         this._selectedLabelCache.delete('');
@@ -1985,6 +1984,7 @@ export class LyraCombobox<
     dirty: boolean,
     preferred?: LyraOption,
     multiplePreferences: readonly (ComboboxOccurrence | undefined)[] = [],
+    pickedRow?: ComboboxSourceRow,
   ): void {
     markVetoGuardWrite(this.selectionGuard);
     this.selectedWrites.clear();
@@ -2004,7 +2004,8 @@ export class LyraCombobox<
     if (selected.size > 0) {
       const rows = this.rowsByValue(selected);
       for (const value of selected) {
-        const row = rows.get(value);
+        // A picked row stays authoritative over the first row sharing its value.
+        const row = pickedRow?.value === value ? pickedRow : rows.get(value);
         if (row) this._selectedRowCache.set(value, row);
       }
     }
@@ -2118,6 +2119,7 @@ export class LyraCombobox<
     this.sourceFailed = false;
     this.sourceResult = undefined;
     if (this.asyncRows.length) this.asyncRows = [];
+    if (this.rowHtml.size) this.rowHtml = new Map();
     this._sourceTotal = 0;
     this._sourceTruncated = false;
     this.activeIndex = -1;
@@ -3063,6 +3065,7 @@ export class LyraCombobox<
       if (queryChanged && this.source) {
         this.sourceResult = undefined;
         this.asyncRows = [];
+        if (this.rowHtml.size) this.rowHtml = new Map();
         this.sourceFailed = false;
         this._sourceTotal = 0;
         this._sourceTruncated = false;
@@ -3217,7 +3220,9 @@ export class LyraCombobox<
     if (rows.length <= requested) return clear();
     const boundary = rows[requested];
     if (!boundary) return clear();
-    const cap = boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top;
+    // Measured in the listbox's unscrolled coordinates: a scrolled list moves its rows up.
+    const cap =
+      boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top + listbox.scrollTop;
     if (!Number.isFinite(cap) || cap <= 0) return clear();
     listbox.style.setProperty(
       'max-block-size',
@@ -3403,11 +3408,16 @@ export class LyraCombobox<
     if (selectionChanged) this.emitValueEvents();
   }
 
-  /** `commit="text"`: commits `text` as the value, reporting a picked row's `data` when given. */
-  private commitText(text: string, row?: ComboboxSourceRow): void {
+  /** `commit="text"`: commits `text` as the value, reporting a picked row's `data` when given.
+   *  Returns whether the commit went ahead (a vetoed or withdrawn pick returns false). */
+  private commitText(text: string, row?: ComboboxSourceRow, createdOption?: LyraOption): boolean {
     const changed = (this._selected[0] ?? '') !== text;
     const values = text ? [text] : [];
-    if (changed && !this.acceptsSelection(values, undefined, row && [row])) return;
+    if (changed && !this.acceptsSelection(values, row, row && [row])) return false;
+    if (createdOption) {
+      if (!this.allowCreate) return false;
+      this.append(createdOption);
+    }
     this.touched = true;
     this.assignValue(values);
     this.query = '';
@@ -3415,6 +3425,7 @@ export class LyraCombobox<
     this.textEdited = false;
     void this.hide();
     if (changed) this.emitValueEvents(row && [row.data]);
+    return true;
   }
 
   private pickRow(row: ComboboxSourceRow, createdOption?: LyraOption): void {
@@ -3445,8 +3456,7 @@ export class LyraCombobox<
       return;
     }
     if (this.commitsText) {
-      this.commitText(row.label, row);
-      this.emit('lr-activate', { value: row.value });
+      if (this.commitText(row.label, row, createdOption)) this.emit('lr-activate', { value: row.value });
       return;
     }
     const values = this.multiple ? [...new Set(this._selected)] : [row.value];
@@ -3481,7 +3491,8 @@ export class LyraCombobox<
       if (!this.multiple) this._selectedRowCache.clear();
       this._selectedRowCache.set(row.value, row);
     }
-    this.setValue(values, true, sourceOption, occurrences);
+    this.setValue(values, true, sourceOption, occurrences,
+      index < 0 && row.unknownValue === undefined ? row : undefined);
     this.query = '';
     this.explicitInputValue = false;
     if (!this.multiple) void this.hide();
@@ -3678,9 +3689,17 @@ export class LyraCombobox<
         this.sourceEverSettled = true;
         this.applyPendingSelectedRows(true);
         const selected = new Set(this._selected);
+        // Rows can share a value: refresh a selection with the row that still matches its cached
+        // label and data, else with the first row carrying that value.
+        const prior = new Map(this._selectedRowCache);
+        const refreshed = new Set<string>();
         for (const row of normalized.rows) {
-          if (selected.has(row.value))
-            this._selectedRowCache.set(row.value, row);
+          if (!selected.has(row.value)) continue;
+          const cached = prior.get(row.value);
+          if (refreshed.has(row.value) &&
+              !(cached && cached.label === row.label && Object.is(cached.data, row.data))) continue;
+          this._selectedRowCache.set(row.value, row);
+          refreshed.add(row.value);
         }
       })
       .catch((err) => {
@@ -3689,6 +3708,7 @@ export class LyraCombobox<
         this.sourceResult = { query, source };
         // Either outcome retires the previous query's rows: they never answered this one.
         this.asyncRows = [];
+        if (this.rowHtml.size) this.rowHtml = new Map();
         this._sourceTotal = 0;
         this._sourceTruncated = false;
         this.activeIndex = -1;
@@ -4019,9 +4039,13 @@ export class LyraCombobox<
           const button = event.currentTarget as HTMLButtonElement;
           const retainsFocus = button.matches(':focus') ? captureFocusContinuity(this) : undefined;
           this.removeValueAt(index);
-          if (retainsFocus && !this._selected.length) {
+          if (retainsFocus) {
+            // The tag row renders by position, so removing the last chip removes the focused
+            // button itself: move focus to the chip now at its place, else to the input.
             void this.updateComplete.then(() => {
-              if (!this._selected.length && retainsFocus()) this.inputEl?.focus();
+              if (!retainsFocus() || (button.isConnected && shadowFocusTarget(this) === button)) return;
+              const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[part~="tag__remove-button"]');
+              (buttons[Math.min(index, buttons.length - 1)] ?? this.inputEl)?.focus();
             });
           }
         }}
@@ -4084,7 +4108,8 @@ export class LyraCombobox<
       .filter(Boolean)
       .join(' ');
     const invalid =
-      supporting.hasError || (this.touched && !this.internals.validity.valid);
+      supporting.hasError ||
+      (!this.barredFromValidation && this.touched && !this.internals.validity.valid);
     const pending = this.pending;
     const sourceErrorShown = this.sourceErrorShown;
     const showLoadingRow = pending && rows.length === 0;
@@ -4270,7 +4295,7 @@ export class LyraCombobox<
         </div>
         ${renderFormControlHintError({
           ...supporting, idPrefix: 'combobox', hint: this.hint || this.helpText,
-          errorText: this.errorText, helpTextSlot: true,
+          errorText: this.slotPresence.has('error') ? '' : this.errorText, helpTextSlot: true,
         })}
       </div>
       <slot

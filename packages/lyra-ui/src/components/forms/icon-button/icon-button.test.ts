@@ -1030,6 +1030,23 @@ it('lets slotted content that carries a name name the button, falling back only 
   await waitUntil(() => !late.control!.hasAttribute('aria-label'), 'slotted text never named the button');
 });
 
+it('ignores unrendered style text and reads text a slotted shadow host renders when naming from content', async () => {
+  if (!customElements.get('icon-button-name-chip')) {
+    customElements.define('icon-button-name-chip', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML = '<span><slot></slot></span><span aria-hidden="true"><slot name="hidden"></slot></span>';
+      }
+    });
+  }
+  const styled = await fixture<LyraIconButton>(html`<lr-icon-button><svg viewBox="0 0 24 24"><style>.a { fill: currentColor; }</style><path class="a" d="M4 4h16v16H4z"></path></svg></lr-icon-button>`);
+  expect(styled.control!.getAttribute('aria-label')).to.equal('Button');
+  const chip = await fixture<LyraIconButton>(html`<lr-icon-button><icon-button-name-chip>New</icon-button-name-chip></lr-icon-button>`);
+  expect(chip.control!.hasAttribute('aria-label')).to.equal(false);
+  const hiddenChip = await fixture<LyraIconButton>(html`<lr-icon-button><icon-button-name-chip><span slot="hidden">New</span></icon-button-name-chip></lr-icon-button>`);
+  expect(hiddenChip.control!.getAttribute('aria-label')).to.equal('Button');
+});
+
 it('keeps an explicitly empty host aria-label rather than replacing it with the fallback', async () => {
   const el = await fixture<LyraIconButton>(html`<lr-icon-button aria-label="" label="Close"><span>Close dialog</span></lr-icon-button>`);
   expect(el.control!.getAttribute('aria-label')).to.equal('');

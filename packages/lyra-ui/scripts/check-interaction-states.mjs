@@ -836,8 +836,6 @@ const PRE_TOKEN_TRANSITION_GAPS = new Set([
   'src/components/forms/color-picker/color-picker.styles.ts:slider',
   'src/components/forms/combobox/combobox.styles.ts:clear-button',
   'src/components/forms/combobox/combobox.styles.ts:option',
-  'src/components/forms/date-picker/date-input.styles.ts:clear-button',
-  'src/components/forms/date-picker/date-input.styles.ts:expand-button',
   'src/components/forms/select/select.styles.ts:trigger',
   'src/components/forms/select/select.styles.ts:option',
   'src/components/utility/mention-popover/mention-popover.styles.ts:option',
@@ -852,7 +850,6 @@ const PRE_TOKEN_TRANSITION_GAPS = new Set([
   // to the block above: a fill that jumps in one frame. They are listed rather than repaired for
   // the same reason, and they discharge the same way.
   'src/components/data/calendar/calendar.styles.ts:event',
-  'src/components/forms/input/time-input.styles.ts:now-button',
 ]);
 /**
  * The list may only shrink. A new part with no transition is a finding, never a new entry.

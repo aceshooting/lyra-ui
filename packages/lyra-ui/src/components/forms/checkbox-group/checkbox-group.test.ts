@@ -2388,3 +2388,64 @@ it('submits only enabled checked options while preserving checked values', async
   fieldset.disabled = false;
   expect(submitted()).to.deep.equal(['a', 'b']);
 });
+
+describe('aggregate state consistency', () => {
+  const fieldsetOf = (group: LyraCheckboxGroup): HTMLFieldSetElement =>
+    group.shadowRoot!.querySelector('fieldset')!;
+
+  it('stops reporting aria-invalid while disabled with a retained custom error', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group label="Topics">
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group>`);
+    group.setCustomValidity('Rejected');
+    group.reportValidity();
+    await group.updateComplete;
+    expect(fieldsetOf(group).getAttribute('aria-invalid'), 'precondition').to.equal('true');
+    group.disabled = true;
+    await group.updateComplete;
+    expect(fieldsetOf(group).getAttribute('aria-invalid')).to.equal('false');
+    expect(group.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('freezes the lr-input detail like the other aggregate events', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group label="Topics">
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group>`);
+    const box = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+    await box.updateComplete;
+    const input = oneEvent(group, 'lr-input');
+    box.click();
+    const { detail } = await input;
+    expect(Object.isFrozen(detail)).to.equal(true);
+    expect([...detail.value]).to.deep.equal(['a']);
+  });
+
+  it('does not schedule a render for a reconciliation that leaves the selection unchanged', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group label="Topics">
+      <lr-checkbox value="a" checked>A</lr-checkbox>
+    </lr-checkbox-group>`);
+    const box = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+    await box.updateComplete;
+    await group.updateComplete;
+    group.notifyCheckboxStateChange(box);
+    expect(group.isUpdatePending).to.equal(false);
+    box.checked = false;
+    expect(group.isUpdatePending, 'a real change still renders').to.equal(true);
+  });
+
+  it('lays a start-placed toolbar out as a full row aligned with the hint', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group
+      label="Topics" hint="Pick any" label-placement="start" style="inline-size: 640px">
+      <button type="button" slot="toolbar">Filter</button>
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group>`);
+    await group.updateComplete;
+    const style = (part: string): CSSStyleDeclaration =>
+      getComputedStyle(group.shadowRoot!.querySelector<HTMLElement>(`[part~="${part}"]`)!);
+    const toolbar = style('toolbar');
+    const hint = style('hint');
+    expect([toolbar.order, hint.order, toolbar.flexGrow, toolbar.flexBasis]).to.deep.equal(['1', '2', '0', '100%']);
+    expect(Number.parseFloat(toolbar.paddingInlineStart) > 0, 'aligned under the field column').to.equal(true);
+    expect(toolbar.paddingInlineStart).to.equal(hint.paddingInlineStart);
+  });
+});

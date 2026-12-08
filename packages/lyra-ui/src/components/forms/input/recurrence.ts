@@ -120,7 +120,10 @@ export function nextRecurrences(expression: string, timeZone: string, after: Dat
     const dom = day.values.includes(date.getUTCDate());
     const dow = weekday.values.includes(date.getUTCDay());
     if (!(day.wildcard || weekday.wildcard ? dom && dow : dom || dow)) continue;
-    const offsets = new Set([zone(midnight - DAY), zone(midnight), zone(midnight + DAY)]);
+    // A local day spans UTC instants from `midnight - 14h` to `midnight + 36h` (UTC-12): sampling
+    // through `midnight + 2 * DAY` catches an evening transition in a negative-offset zone, which
+    // happens after `midnight + DAY`. Every candidate is verified against its own instant below.
+    const offsets = new Set([zone(midnight - DAY), zone(midnight), zone(midnight + DAY), zone(midnight + 2 * DAY)]);
     const matches: number[] = [];
     for (const offset of offsets) {
       let found = 0;
