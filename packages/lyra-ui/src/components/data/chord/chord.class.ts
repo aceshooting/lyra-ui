@@ -4,6 +4,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { ChartLabelHeight } from '../../../internal/chart-label-height.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
@@ -36,6 +37,7 @@ const ARC_BAND = 13;
 const LABEL_GAP = 7;
 const EDGE_GAP = 4;
 const MIN_LABELLED_RADIUS = 48;
+/** Label box height at the default type scale; a taller rendered label line replaces it. */
 const LABEL_HEIGHT = 18;
 const LABEL_WIDTH = 52;
 
@@ -94,7 +96,8 @@ function ribbonMarkId(source: string, target: string): string {
  * announced.
  *
  * The plot fills the host's inline size, and its coordinate system follows the rendered size, so
- * entity labels keep their token font size at any width. Labels are omitted when the circle would
+ * entity labels keep their token font size at any width. Label boxes grow with the rendered label
+ * line, such as under an enlarged root font size. Labels are omitted when the circle would
  * otherwise become too small; the legend and data table still name every entity.
  *
  * @customElement lr-chord
@@ -185,6 +188,7 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
     measure: FALLBACK_SIZE,
     announcer: new AnnouncementSinkController(this, { eager: ['assertive'] }),
   });
+  private readonly labelHeight = new ChartLabelHeight(this, '[part="entity-label"]', LABEL_HEIGHT);
   private ribbonOwnerId?: string;
   private memo?: {
     entities: readonly LyraChordEntity[];
@@ -247,16 +251,17 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
     const halfWidth = this.chart.plotSize.width / 2 - EDGE_GAP;
     const width = side === 'center' ? 2 * (halfWidth - Math.abs(x)) : halfWidth - Math.abs(x);
     const left = x - (side === 'before' ? width : side === 'center' ? width / 2 : 0);
-    const top = y - LABEL_HEIGHT / 2;
+    const height = this.labelHeight.value;
+    const top = y - height / 2;
     const fits = label && radii.label !== null && endAngle - startAngle >= 0.15 && !labels.some(box =>
-      box.x < left + width && left < box.x + box.width && Math.abs(box.y - top) < LABEL_HEIGHT
+      box.x < left + width && left < box.x + box.width && Math.abs(box.y - top) < height
     );
     if (fits) labels.push({ x: left, y: top, width });
     const align = side === 'center' ? 'center' : (side === 'after') !== rtl ? 'start' : 'end';
     return svg`<path class="arc-shape" d=${path} aria-hidden="true"
       style=${styleMap({ '--_lr-chord-mark-color': svgChartColor(index) })}></path>${fits
       ? svg`<foreignObject class="entity-label-box" x=${left} y=${top} width=${width}
-          height=${LABEL_HEIGHT} aria-hidden="true"><div part="entity-label" data-align=${align}>${label}</div></foreignObject>`
+          height=${height} aria-hidden="true"><div part="entity-label" data-align=${align}>${label}</div></foreignObject>`
       : nothing}`;
   }
 

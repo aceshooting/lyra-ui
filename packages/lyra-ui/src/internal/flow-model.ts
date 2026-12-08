@@ -1,13 +1,14 @@
-import type { LyraToolStatus } from '../../../internal/shared-unions.js';
-import type { LyraVariant } from '../../../internal/variants.js';
-import { isPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
+import type { LyraToolStatus } from './shared-unions.js';
+import type { LyraVariant } from './variants.js';
+import { isCrossRealmPlainRecord, isRuntimeArray } from './object-guards.js';
+import { getOwnDataDescriptor, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR, MISSING_OWN_DATA_DESCRIPTOR } from './data-descriptors.js';
 import type {
   FlowEdge,
   FlowHandle,
   FlowNode,
   FlowRunDecoration,
   FlowRunDecorations,
-} from './flow-types.js';
+} from '../components/data/flow-canvas/flow-types.js';
 
 const FLOW_STATUSES = new Set<LyraToolStatus>([
   'pending',
@@ -29,9 +30,26 @@ export const DEFAULT_FLOW_OUTPUTS: readonly FlowHandle[] = Object.freeze([Object
 const MAX_FLOW_COLLECTION_NODES = 50_000;
 const MAX_FLOW_COLLECTION_DEPTH = 16;
 
+/**
+ * Visits at most `limit` leading entries of a caller collection through own data descriptors, so
+ * no element getter or `get` trap runs. A collection whose length cannot be inspected yields no
+ * entries; an entry that cannot be inspected is skipped. Returns the inspected length, or -1.
+ */
+function forEachFlowEntry(value: readonly unknown[], limit: number, visit: (entry: unknown) => void): number {
+  let length: number | undefined;
+  try { length = readOwnArrayLength(value); } catch { length = undefined; }
+  if (length === undefined) return -1;
+  for (let index = 0; index < Math.min(length, limit); index++) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    visit(descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value);
+  }
+  return length;
+}
+
 /** Retain every finite canvas coordinate; the canvas plane permits negative positions. */
 function snapshotFlowPosition(value: unknown): Readonly<{ x: number; y: number }> | undefined {
-  if (!isPlainRecord(value)) return undefined;
+  if (!isCrossRealmPlainRecord(value)) return undefined;
   const x = value['x'];
   const y = value['y'];
   if (
@@ -102,7 +120,7 @@ function snapshotFlowData(value: Record<string, unknown>, budget: FlowDataBudget
         let structured: boolean;
         try {
           itemIsArray = Array.isArray(item);
-          structured = itemIsArray || isPlainRecord(item);
+          structured = itemIsArray || isCrossRealmPlainRecord(item);
         } catch { continue; }
         if (structured) {
           const sourceItem = item as Record<string, unknown> | unknown[];
@@ -145,11 +163,11 @@ export function snapshotFlowHandles(
   if (!isRuntimeArray(value)) return undefined;
   const result: FlowHandle[] = [];
   const seen = new Set<string>();
-  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  forEachFlowEntry(value, MAX_FLOW_COLLECTION_ENTRIES, (item) => {
     try {
       const handle = item as FlowHandle | null | undefined;
       const id = handle?.id;
-      if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) continue;
+      if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) return;
       const label = handle?.label;
       result.push(
         Object.freeze({
@@ -161,22 +179,21 @@ export function snapshotFlowHandles(
     } catch {
       // A malformed handle cannot reserve its id or suppress a later valid occurrence.
     }
-  }
+  });
   return Object.freeze(result);
 }
 
 export function snapshotFlowNodes(value: unknown, onTruncate?: () => void): readonly FlowNode[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
-  if (value.length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   const budget: FlowDataBudget = { remaining: MAX_FLOW_COLLECTION_NODES, truncated: false, seen: new WeakMap(), onTruncate };
   const nodes: FlowNode[] = [];
   const seen = new Set<string>();
-  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  const length = forEachFlowEntry(value, MAX_FLOW_COLLECTION_ENTRIES, (item) => {
     try {
       const node = item as FlowNode | null | undefined;
       const id = node?.id;
-      if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
-      const data = isPlainRecord(node?.data) ? snapshotFlowData(node.data, budget) : undefined;
+      if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) return;
+      const data = isCrossRealmPlainRecord(node?.data) ? snapshotFlowData(node.data, budget) : undefined;
       const position = snapshotFlowPosition(node?.position);
       const inputs = snapshotFlowHandles(node?.inputs);
       const outputs = snapshotFlowHandles(node?.outputs);
@@ -197,20 +214,20 @@ export function snapshotFlowNodes(value: unknown, onTruncate?: () => void): read
     } catch {
       // A malformed record cannot reserve its id or suppress a later valid occurrence.
     }
-  }
+  });
+  if (length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   return Object.freeze(nodes);
 }
 
 export function snapshotFlowEdges(value: unknown, onTruncate?: () => void): readonly FlowEdge[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
-  if (value.length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   const edges: FlowEdge[] = [];
   const seen = new Set<string>();
-  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  const length = forEachFlowEntry(value, MAX_FLOW_COLLECTION_ENTRIES, (item) => {
     try {
       const edge = item as FlowEdge | null | undefined;
       const id = edge?.id;
-      if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
+      if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) return;
       const tone = normalizeFlowVariant(edge?.tone);
       const snapshot = Object.freeze({
         id,
@@ -226,12 +243,13 @@ export function snapshotFlowEdges(value: unknown, onTruncate?: () => void): read
     } catch {
       // A malformed record cannot reserve its id or suppress a later valid occurrence.
     }
-  }
+  });
+  if (length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   return Object.freeze(edges);
 }
 
 export function snapshotFlowDecorations(value: unknown): FlowRunDecorations {
-  if (!isPlainRecord(value)) return Object.freeze({});
+  if (!isCrossRealmPlainRecord(value)) return Object.freeze({});
   const entries: [string, Readonly<FlowRunDecoration>][] = [];
   let keys: (string | symbol)[];
   try {
@@ -250,7 +268,7 @@ export function snapshotFlowDecorations(value: unknown): FlowRunDecorations {
     if (!descriptor?.enumerable || !('value' in descriptor)) continue;
     const candidate: unknown = descriptor.value;
     try {
-      if (!isPlainRecord(candidate)) continue;
+      if (!isCrossRealmPlainRecord(candidate)) continue;
       const status = normalizeFlowStatus(candidate['status']);
       if (!status) continue;
       const progress = candidate['progress'];

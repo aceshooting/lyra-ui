@@ -9,7 +9,6 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { type PropertyValues, html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
 import { styles } from './file-tree.styles.js';
@@ -17,9 +16,7 @@ import { GIT_STATUS_KEY, GIT_STATUS_LETTER, GIT_STATUSES, type GitStatus } from 
 export { GIT_STATUSES } from '../../../internal/git-status.js';
 export type { GitStatus } from '../../../internal/git-status.js';
 import type { LyraTree, LyraTreeNodeData, TreeBadge } from '../tree/tree.class.js';
-// Value import (not `import type`) -- revealPath() below needs the real constructor at runtime
-// for its `instanceof` check.
-import { LyraTreeItem } from '../tree/tree-item.class.js';
+import type { LyraTreeItem } from '../tree/tree-item.class.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -68,10 +65,6 @@ function boundedArrayShape(value: unknown): {
   } catch {
     return { isArray: false, length: 0, truncated: true };
   }
-}
-
-function normalizeFileTreeNodes(value: unknown): readonly FileTreeNode[] {
-  return normalizeFileTreeSnapshot(value).nodes;
 }
 
 /** Normalizes a node listing and reports whether any supplied entry was omitted (malformed,
@@ -246,6 +239,7 @@ export interface LyraFileTreeEventMap {
  *
  * Provider mode uses treeSource's immutable preorder and ignores nested value.children.
  * Legacy DOM selection/lazy events and bulk expand/collapse remain legacy-only; source reordering is unavailable.
+ * @csspart tree - The semantic tree root in provider mode, alongside `base`.
  * @csspart source-list - The bounded source viewport.
  * @csspart source-row - A mounted semantic tree row.
  * @csspart source-toggle - A source branch or retry button.
@@ -474,6 +468,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   /** Directories the inner tree reports expanded. Only consulted when the whole listing exceeds
    *  the inner tree's row budget: then just these directories project their children. */
   private expandedPaths = new Set<string>();
+  /** Advanced by each bulk expand/collapse, so a later call supersedes a pending over-budget expand. */
+  private bulkToggleGeneration = 0;
 
   /** Whether every normalized node fits the composed tree's row budget at once. */
   private get projectsAllNodes(): boolean {
@@ -494,6 +490,10 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
           stack.push({ node: node.children[index]!, parentPath: node.path });
         }
       }
+    }
+    // A directory the new listing dropped must not come back expanded-projected if it reappears.
+    for (const path of this.expandedPaths) {
+      if (!this.nodesByPath.has(path)) this.expandedPaths.delete(path);
     }
   }
 
@@ -548,14 +548,23 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       children,
       badges: badges.length > 0 ? badges : undefined,
       description,
-      icon: isDirectory(node)
-        ? undefined
-        : html`<lr-file-icon
-            mime-type=${node.mimeType ?? ''}
-            name=${node.name ?? baseName(node.path)}
-            decorative
-          ></lr-file-icon>`,
+      icon: isDirectory(node) ? undefined : this.fileIcon(node, node.name ?? baseName(node.path)),
     };
+  }
+
+  private fileIcon(node: FileTreeNode, name: string): TemplateResult {
+    return html`<lr-file-icon mime-type=${node.mimeType ?? ''} name=${name} decorative></lr-file-icon>`;
+  }
+
+  /** Source-row display: the same name, diff summary and status labels `rowName()` announces, as
+   *  separate flex items, with each status letter named as an image by its localized label. */
+  private sourceRowContent(node: FileTreeNode): TemplateResult {
+    const name = node.name || node.path;
+    const description = this.rowDescription(node);
+    return html`${isDirectory(node) ? nothing : this.fileIcon(node, name)}<span>${name}</span>${description ? html` <span>${description}</span>` : nothing}${this.rowBadges(node).map(badge => {
+      const label = normalizeLabel(badge.label);
+      return html` <span role=${label ? 'img' : nothing} aria-label=${label ?? nothing}>${badge.text}</span>`;
+    })}`;
   }
 
   private sourceSelectedWrite: string | null | undefined;
@@ -689,12 +698,16 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   };
 
   /** Fulfills a lazy directory's children in place. Expansion state survives because `<lr-tree>`
-   *  reconciles top-level items by id and each `<lr-tree-item>` keeps its own `expanded` state. */
+   *  reconciles top-level items by id and each `<lr-tree-item>` keeps its own `expanded` state.
+   *  `children` is normalized with the whole listing, so its omitted entries (malformed, duplicate,
+   *  cyclic, over-depth or over-budget) are reported by `dataTruncated`, which keeps reporting
+   *  earlier omissions until `nodes` is reassigned. */
   setChildren(path: string, children: readonly FileTreeNode[]): void {
     const target = this.nodesByPath.get(path);
     if (!target) return;
+    const { nodesTruncated, nodesLimitReached } = this;
     let currentPath = path;
-    let replacement: FileTreeNode = { ...target, children: normalizeFileTreeNodes(children) };
+    let replacement: FileTreeNode = { ...target, children: boundedArrayShape(children).isArray ? children : [] };
     for (;;) {
       const parentPath = this.parentPathByPath.get(currentPath);
       if (parentPath === undefined) break;
@@ -706,6 +719,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       currentPath = parentPath;
     }
     this.nodes = this.nodes.map((node) => node.path === currentPath ? replacement : node);
+    this.nodesTruncated ||= nodesTruncated;
+    this.nodesLimitReached ||= nodesLimitReached;
   }
 
   private ancestorChain(path: string): string[] {
@@ -753,7 +768,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       let node: LyraTreeItem | null = null;
       for (const id of chain) {
         const candidates = (
-          container instanceof LyraTreeItem
+          container !== treeEl
             ? [...(container.shadowRoot?.querySelectorAll(tag('tree-item')) ?? [])]
             : [...container.querySelectorAll(tag('tree-item'))]
         ) as LyraTreeItem[];
@@ -777,6 +792,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   /** Expands every directory; resolves once the expansion has rendered. Does nothing when `treeSource` is set. */
   expandAll(): Promise<void> | void {
     if (this.treeSource !== undefined) return;
+    const generation = ++this.bulkToggleGeneration;
     const expandTree = (): Promise<void> | undefined =>
       this.renderRoot?.querySelector<LyraTree>(tag('tree'))?.expandAll();
     if (this.projectsAllNodes) return expandTree();
@@ -786,12 +802,18 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       if (node.children?.length) this.expandedPaths.add(path);
     }
     this.requestUpdate();
-    return this.updateComplete.then(() => expandTree());
+    return this.updateComplete.then(() => generation === this.bulkToggleGeneration ? expandTree() : undefined);
   }
 
-  /** Collapses every directory. Does nothing when `treeSource` is set. */
+  /** Collapses every directory, including any not yet rendered, and supersedes a pending
+   *  `expandAll()`. Does nothing when `treeSource` is set. */
   collapseAll(): void {
     if (this.treeSource !== undefined) return;
+    this.bulkToggleGeneration++;
+    if (this.expandedPaths.size > 0) {
+      this.expandedPaths.clear();
+      if (!this.projectsAllNodes) this.requestUpdate();
+    }
     void this.renderRoot?.querySelector<LyraTree>(tag('tree'))?.collapseAll();
   }
 
@@ -814,7 +836,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         label: this.treeLabel(), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceSummary(),
-        name: value => this.rowName(value), content: value => { const display = this.toTreeItem(value); return html`${display.icon ?? nothing}${display.label}${display.description}${display.badges?.map(badge => html`<span aria-label=${normalizeLabel(badge.label) ?? nothing}>${badge.text}</span>`)}`; },
+        name: value => this.rowName(value), content: value => this.sourceRowContent(value),
         select: (row: LyraHierarchyRow<FileTreeNode>) => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
       }) : html``;
     }
@@ -840,7 +862,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         ></lr-tree>
         ${this.nodesLimitReached
           ? html`<div part="limit">${this.localize('treeLimit', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(MAX_FILE_TREE_NODES),
+              count: this.formatLocaleNumber(MAX_FILE_TREE_NODES),
             })}</div>`
           : nothing}
       </div>

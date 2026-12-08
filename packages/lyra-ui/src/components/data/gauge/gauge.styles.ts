@@ -81,7 +81,6 @@ export const styles = css`
     font-weight: var(--lr-font-weight-bold);
     text-anchor: middle;
     fill: var(--lr-color-text);
-    font-family: var(--lr-font);
   }
   [part='value']:where([data-compact]) {
     font-size: calc(var(--lr-size-1em) * 0.7);
@@ -90,7 +89,6 @@ export const styles = css`
     font-size: calc(var(--lr-size-1em) * 0.625);
     text-anchor: middle;
     fill: var(--lr-color-text-quiet);
-    font-family: var(--lr-font);
     text-transform: uppercase;
   }
   /* Use first-strong direction within captions so units stay in order under RTL. */

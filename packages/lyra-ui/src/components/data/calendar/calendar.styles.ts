@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { activeFill, focusRingInwardOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { inlineSizeContainer, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
+import { inlineSizeContainer, limitNote, noticeText, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host {
     display: block;
@@ -13,6 +13,10 @@ export const styles = css`
   [part~='header'] { display: flex; align-items: center; justify-content: space-between; gap: var(--lr-space-s); margin-block-end: var(--lr-space-s); }
   [part='title']:only-child { margin-inline: auto; text-align: center; overflow-wrap: anywhere; }
   [part='title'] { font-weight: var(--lr-font-weight-semibold); }
+  /* The title takes focus when the navigation buttons are removed while one of them is focused. */
+  [part='title']:focus-visible { ${focusRingInwardOffset} }
+  [part='limit'] { ${noticeText} }
+  [part='empty'] { margin: 0; color: var(--lr-color-text-quiet); }
   /* justify-content on both axes: the nav buttons carry one icon-only glyph (nav-glyph), far
      narrower than the min-inline-size hit-area floor below, and the default (normal =>
      flex-start) dumped that slack on the trailing side, leaving the chevron off-centre. Only
@@ -77,7 +81,9 @@ export const styles = css`
   [part='week-number']:active { background: ${activeFill('var(--lr-color-brand-quiet)')}; }
   [part='week-number']:focus-visible { ${focusRingInwardOffset} }
   [part='week'] { display: contents; }
-  [part~='day'] { display: flex; flex-direction: column; align-items: stretch; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-space-xs); border-block-start: 0; border-inline-start: 0; text-align: start; }
+  /* border-box keeps the hit-area floor, padding and border inside the grid column, so a narrow
+     grid (320px with week numbers, or the coarse-pointer floor) never overlaps neighbouring days. */
+  [part~='day'] { display: flex; flex-direction: column; align-items: stretch; box-sizing: border-box; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-space-xs); border-block-start: 0; border-inline-start: 0; text-align: start; }
   [part='date'] { font-weight: var(--lr-font-weight-semibold); }
   [part='event'] { overflow: hidden; box-sizing: border-box; inline-size: 100%; min-inline-size: var(--lr-size-1-5rem); min-block-size: var(--lr-size-1-5rem); margin-block-start: var(--lr-space-2xs); padding: var(--lr-space-2xs); border: 0; border-radius: var(--lr-radius); background: var(--lr-calendar-event-bg, var(--lr-color-brand)); color: var(--lr-calendar-event-color, var(--lr-color-on-brand)); font: inherit; font-size: var(--lr-font-size-sm); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   [part='day-content'] { min-inline-size: 0; margin-block-start: var(--lr-space-2xs); font-size: var(--lr-font-size-xs); overflow-wrap: anywhere; }
@@ -190,6 +196,8 @@ export const styles = css`
     [part~='day']:hover,
     button[part~='nav']:hover,
     [part='month-select']:hover,
+    [part='week-number']:hover,
+    [part='event']:hover,
     [part='agenda-event']:hover {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(var(--lr-border-width-thin) * -1);
@@ -203,9 +211,5 @@ export const styles = css`
     }
   }
 
-  [part='agenda-limit'] {
-    margin: var(--lr-space-s);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-xs);
-  }
+  [part='agenda-limit'] { ${limitNote} }
 `;

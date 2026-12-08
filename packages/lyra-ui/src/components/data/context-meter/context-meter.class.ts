@@ -12,7 +12,7 @@ import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import {
   getOwnDataDescriptor,
@@ -51,19 +51,11 @@ export type ContextMeterLegendDisplay =
   | 'label-percent'
   | 'label-value-percent';
 
-const CONTEXT_METER_LEGEND_DISPLAYS: readonly ContextMeterLegendDisplay[] = Object.freeze([
-  'label',
-  'label-value',
-  'label-percent',
-  'label-value-percent',
-]);
-
 /** Foreign attribute values normalize to the label-only default, as `shape` does. */
-function normalizeContextMeterLegendDisplay(value: unknown): ContextMeterLegendDisplay {
-  return CONTEXT_METER_LEGEND_DISPLAYS.includes(value as ContextMeterLegendDisplay)
-    ? (value as ContextMeterLegendDisplay)
-    : 'label';
-}
+const CONTEXT_METER_LEGEND_DISPLAY = literalSetConverter<ContextMeterLegendDisplay>(
+  ['label', 'label-value', 'label-percent', 'label-value-percent'],
+  'label',
+);
 
 /** Detail of `lr-segment-activate-request`: which band the user picked, and what it stands for. */
 export interface LyraContextMeterSegmentActivateDetail {
@@ -123,6 +115,38 @@ const CAPTION_HALF = Math.floor((RADIUS - STROKE / 2) / Math.SQRT2);
 const CAPTION_ORIGIN = CENTER - CAPTION_HALF;
 const CAPTION_SIZE = CAPTION_HALF * 2;
 const MAX_CONTEXT_METER_SEGMENTS = 10_000;
+/** Forced-colours dash patterns (viewBox units) that tell the status tones apart once every arc
+ *  paints in the same system colour. Bar bands carry the same distinction as border styles. */
+function forcedColorsArcPattern(tone: unknown): readonly number[] | undefined {
+  switch (tone) {
+    case 'success': return [8, 3];
+    case 'warning': return [2, 3];
+    case 'danger': return [8, 2, 2, 2];
+    default: return undefined;
+  }
+}
+const ARC_DASH_EPSILON = 1e-6;
+
+/**
+ * One arc's forced-colours `stroke-dasharray`: the tone's pattern repeated along exactly `length`,
+ * then a single gap for the rest of the circle. The arc's own length lives in its dash array, so a
+ * bare stylesheet pattern would replace it and wrap the dashes around the whole ring.
+ */
+function forcedColorsArcDash(pattern: readonly number[], length: number): string {
+  if (!(length > ARC_DASH_EPSILON)) return `0 ${CIRCUMFERENCE}`;
+  const steps: number[] = [];
+  let drawn = 0;
+  // Every step but the last is a whole pattern entry (at least 2), so this ends within ~130 steps.
+  for (let index = 0; length - drawn > ARC_DASH_EPSILON; index = (index + 1) % pattern.length) {
+    const step = Math.min(pattern[index]!, length - drawn);
+    steps.push(step);
+    drawn += step;
+  }
+  // Every pattern alternates dash/gap with an even count, so an odd-length list ended on a dash.
+  if (steps.length % 2 === 1) steps.push(CIRCUMFERENCE - length);
+  else steps[steps.length - 1] = steps[steps.length - 1]! + CIRCUMFERENCE - length;
+  return steps.join(' ');
+}
 const EMPTY_CONTEXT_METER_SEGMENTS: readonly Readonly<ContextMeterSegment>[] = Object.freeze([]);
 
 function projectContextMeterSegments(value: unknown): readonly Readonly<ContextMeterSegment>[] {
@@ -205,11 +229,15 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  *   `--lr-context-meter-segment-color` when `color` is set. While `interactive` is set it is a
  *   `<button>` (bar) or a `role="button"` arc (ring) carrying `aria-pressed`, and a second
  *   `segment-selected` part token while its index is in `selectedIndices`.
+ * @csspart segment-selected - An interactive band whose index is in `selectedIndices`. Rendered
+ *   only while `interactive` is set, beside `segment`.
  * @csspart segment-empty - A band whose `value` is 0. Derived, not declared, and carries no
  *   built-in treatment: it is the hook for a consumer's own "nothing in this bucket" styling. A
- *   zero band stays actionable unless its entry also sets `disabled`.
+ *   zero band stays actionable unless its entry also sets `disabled`. Rendered only while
+ *   `interactive` is set.
  * @csspart segment-disabled - A band whose `segments` entry sets `disabled`. The control is
  *   genuinely disabled: no tab stop, no hover/press affordance, and activating it emits nothing.
+ *   Rendered only while `interactive` is set.
  * @csspart label - The visible caption, when `label` is set.
  * @csspart summary - The visible observed total and optional unit in proportion mode.
  * @csspart semantic - The visually-hidden meter/group in capacity mode or the containing group in proportion mode.
@@ -219,9 +247,12 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  *   `aria-hidden` in the default presentational mode, because `segment-list` already exposes the
  *   same names to assistive technology; reachable while `interactive` is set, where its rows are
  *   the filter controls themselves.
+ * @csspart legend-item-selected - An interactive legend row whose index is in `selectedIndices`.
+ *   Rendered only while `interactive` is set, beside `legend-item`.
  * @csspart legend-item-empty - The legend row of a band whose `value` is 0. Derived; no built-in
- *   treatment, exactly like `segment-empty`.
- * @csspart legend-item-disabled - The legend row of a band whose entry sets `disabled`.
+ *   treatment, exactly like `segment-empty`. Rendered only while `interactive` is set.
+ * @csspart legend-item-disabled - The legend row of a band whose entry sets `disabled`. Rendered
+ *   only while `interactive` is set.
  * @csspart legend-item - One swatch + label pair in the legend, one per `segments` entry. A
  *   `<button>` carrying `aria-pressed` while `interactive` is set, a plain `<span>` otherwise.
  * @csspart legend-value - One legend row's absolute count, rendered by `legendDisplay`'s
@@ -242,8 +273,8 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  * @cssprop [--lr-context-meter-legend-swatch-radius=var(--lr-radius-xs)] - Legend swatch radius.
  * @cssprop [--lr-context-meter-legend-item-padding=0] - Padding of a legend row (`var(--lr-space-2xs)` when interactive).
  * @cssprop [--lr-context-meter-legend-item-radius=0] - Corner radius of a legend row (`var(--lr-radius-xs)` when interactive).
- * @cssprop --lr-context-meter-legend-item-selected-bg - Background of a selected interactive legend row (a colour; unset leaves the row unfilled).
- * @cssprop --lr-context-meter-legend-item-selected-color - Text colour of a selected interactive legend row at rest (hover and press keep their own).
+ * @cssprop --lr-context-meter-legend-item-selected-bg - Background of a selected interactive legend row (a colour; unset leaves the row unfilled). Its hover and press fills are mixed from it.
+ * @cssprop --lr-context-meter-legend-item-selected-color - Text colour of a selected interactive legend row, held through hover and press (unset, those keep their own).
  * @cssprop [--lr-context-meter-legend-value-font-weight=inherit] - Legend count font weight.
  * @cssprop [--lr-context-meter-legend-swatch-size=var(--lr-size-0-625rem)] - Inline and block size of a legend swatch.
  * @cssprop [--lr-context-meter-track-size=var(--lr-size-0-5rem)] - Block size (thickness) of the `bar`-shape track, and therefore of its filled segments.
@@ -335,9 +366,9 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  Without it, the only place a segment's own label is exposed is a hover `title` (desktop-only,
    *  undiscoverable) and the visually-hidden breakdown list — so a meter split across more than two
    *  or three categories is legible to a screen-reader user but not to a sighted one, who has to
-   *  hand-roll swatch+label markup outside the component. Non-interactive: it toggles nothing and
-   *  emits nothing, mirroring `<lr-sequence-strip>`'s `withLegend` rather than the interactive
-   *  `<lr-graph-legend>`. */
+   *  hand-roll swatch+label markup outside the component. By default it is presentational and
+   *  `aria-hidden`: it toggles nothing and emits nothing, mirroring `<lr-sequence-strip>`'s
+   *  `withLegend`. While `interactive` is set its rows become the same filter buttons as the bands. */
   @property({ type: Boolean, reflect: true, attribute: 'with-legend' }) withLegend = false;
 
   /** Formats every token count this component prints: the used/total summary, each segment's
@@ -366,7 +397,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    */
   @property({
     attribute: 'legend-display',
-    converter: { fromAttribute: normalizeContextMeterLegendDisplay },
+    converter: CONTEXT_METER_LEGEND_DISPLAY,
   })
   legendDisplay: ContextMeterLegendDisplay = 'label';
 
@@ -419,14 +450,23 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
 
   private projectedSegmentsSource: unknown;
   private projectedSegments: readonly Readonly<ContextMeterSegment>[] = EMPTY_CONTEXT_METER_SEGMENTS;
+  private projectedUsedTotal = 0;
+
+  /** Projects `segments` once per assigned collection, with the sum every render reads. */
+  private syncProjectedSegments(): void {
+    const source = this.segments;
+    if (source === this.projectedSegmentsSource) return;
+    this.projectedSegmentsSource = source;
+    this.projectedSegments = projectContextMeterSegments(source);
+    this.projectedUsedTotal = this.projectedSegments.reduce(
+      (sum, segment) => sum + this.normalizedSegmentValue(segment),
+      0,
+    );
+  }
 
   /** Later rendering only reads this once-projected, bounded data-descriptor view. */
   private get effectiveSegments(): readonly Readonly<ContextMeterSegment>[] {
-    const source = this.segments;
-    if (source !== this.projectedSegmentsSource) {
-      this.projectedSegmentsSource = source;
-      this.projectedSegments = projectContextMeterSegments(source);
-    }
+    this.syncProjectedSegments();
     return this.projectedSegments;
   }
 
@@ -434,9 +474,10 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return Math.max(0, finiteNumber(segment.value, 0));
   }
 
-  /** Sum of the normalized nonnegative segment values. */
+  /** Sum of the normalized nonnegative segment values, computed once per projected collection. */
   private get usedTotal(): number {
-    return this.effectiveSegments.reduce((sum, segment) => sum + this.normalizedSegmentValue(segment), 0);
+    this.syncProjectedSegments();
+    return this.projectedUsedTotal;
   }
 
   /** Per-segment ratio of `value` to `total`, clamped to [0,1] and capped so the
@@ -515,12 +556,15 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return segment.color ? sanitizeCssColor(segment.color) : undefined;
   }
 
-  /** The in-range integer entries of `selectedIndices`, deduplicated and ordered. */
+  /** The in-range integer entries of `selectedIndices`, deduplicated and ordered. A non-array
+   *  assignment (an untyped `null`, say) selects nothing rather than failing the render. */
   private canonicalSelectedIndices(): number[] {
     const count = this.effectiveSegments.length;
+    const source: unknown = this.selectedIndices;
+    if (!isRuntimeArray(source)) return [];
     return [
       ...new Set(
-        this.selectedIndices.filter(
+        source.filter(
           (candidate): candidate is number =>
             typeof candidate === 'number' &&
             Number.isInteger(candidate) &&
@@ -596,7 +640,13 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     });
   }
 
-  private renderSemantics(): TemplateResult {
+  /** Whether interactive mode rendered any control (a band, an arc or a legend row) that carries
+   *  the segment names itself. Without one the hidden breakdown stays the only way to reach them. */
+  private rendersSegmentControls(ratios: readonly RatioSegment[]): boolean {
+    return this.interactive && (ratios.length > 0 || this.withLegend);
+  }
+
+  private renderSemantics(ratios: RatioSegment[]): TemplateResult {
     const { used, total } = this.clampedUsedTotal;
     const summary = this.summary;
     const name = normalizeLabel(this.hostAccessibleLabel) ?? normalizeLabel(this.label) ?? summary;
@@ -611,7 +661,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
         aria-valuemin=${total > 0 ? '0' : nothing}
         aria-valuemax=${total > 0 ? String(total) : nothing}
       ></div>
-      ${this.interactive ? nothing : this.renderSegmentList()}
+      ${this.rendersSegmentControls(ratios) ? nothing : this.renderSegmentList()}
     `;
   }
 
@@ -674,6 +724,11 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       const title = this.segmentTitle(segment, value, ratio);
       const selected = this.isSelected(index);
       const color = this.segmentColor(segment);
+      const pattern = forcedColorsArcPattern(segment.tone);
+      const arcStyle: StyleInfo = {
+        ...(color ? { '--lr-context-meter-segment-color': color } : {}),
+        ...(pattern ? { '--_lr-context-meter-forced-dash': forcedColorsArcDash(pattern, segLen) } : {}),
+      };
       // An SVG shape cannot be a native `<button>`, so an interactive arc carries the role, its own
       // tab stop and its own Enter/Space handling -- the same shape `<lr-lite-chart>`'s marks use.
       return svg`
@@ -691,7 +746,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
           @keydown=${this.interactive && !segment.disabled
             ? (event: KeyboardEvent) => this.onArcKeyDown(event, index, segment)
             : nothing}
-          style=${styleMap(color ? { '--lr-context-meter-segment-color': color } : {})}
+          style=${styleMap(arcStyle)}
           cx=${CENTER}
           cy=${CENTER}
           r=${RADIUS}
@@ -723,7 +778,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   private renderLegend(ratios: RatioSegment[]): TemplateResult {
     const display = this.mode === 'proportion'
       ? 'label-value-percent'
-      : normalizeContextMeterLegendDisplay(this.legendDisplay);
+      : CONTEXT_METER_LEGEND_DISPLAY.normalize(this.legendDisplay);
     const showsValue = display === 'label-value' || display === 'label-value-percent';
     const showsPercent = display === 'label-percent' || display === 'label-value-percent';
     return html`
@@ -810,12 +865,12 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       >
         <div part="summary" id="proportion-summary" aria-hidden="true">${summary}</div>
         ${content}
-        ${this.interactive && (ratios.length > 0 || this.withLegend) ? nothing : this.renderSegmentList(ratios)}
+        ${this.rendersSegmentControls(ratios) ? nothing : this.renderSegmentList(ratios)}
       </div>`;
     }
     return html`
       ${content}
-      ${this.renderSemantics()}
+      ${this.renderSemantics(ratios)}
     `;
   }
 }

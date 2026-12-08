@@ -143,24 +143,40 @@ function interior(polygon: Polygon): [number, number, number] | undefined {
   return point;
 }
 
-/** Fit decoded geographic polygons into SVG coordinates with one scale for both projected axes. */
-export function layoutChoropleth(
-  regions: readonly ChoroplethRegion[], width = 1, height = 1,
+interface ProjectedRegion {
+  readonly region: ChoroplethRegion;
+  readonly polygons: readonly Polygon[];
+  /** The widest filled horizontal span of the largest polygon, as `[x, y, width]` projected units. */
+  readonly label: readonly [number, number, number] | undefined;
+}
+
+/** Projected geometry, which depends on neither the plot size nor the palette. */
+export interface ChoroplethProjection {
+  readonly entries: readonly ProjectedRegion[];
+  /** Decoded regions left out of the plot because none of their polygons has drawable area. */
+  readonly omitted: readonly ChoroplethRegion[];
+  /** True when decoded regions exist but no polygon has area or the projected bounds are degenerate. */
+  readonly invalid: boolean;
+  readonly bounds: { readonly minX: number; readonly minY: number; readonly dx: number; readonly dy: number } | null;
+}
+
+/**
+ * Projects decoded geographic polygons once: projection trigonometry, seam alignment, areas,
+ * bounds and label spans are independent of the plot size and palette, so resizing the plot or
+ * switching palettes only re-runs `fitChoropleth()`.
+ */
+export function projectChoropleth(
+  regions: readonly ChoroplethRegion[],
   projection: LyraChoroplethProjection = 'equirectangular',
-  palette: LyraChoroplethPalette = 'sequential',
-): ChoroplethLayoutResult {
-  const result: ChoroplethLayoutResult = { regions: [], invalid: false, omitted: [], domain: null, stops: [] };
-  if (finiteNumber(width, 0) <= 0 || finiteNumber(height, 0) <= 0) return result;
-  const entries = [];
+): ChoroplethProjection {
+  const entries: { region: ChoroplethRegion; polygons: Polygon[] }[] = [];
+  const omitted: ChoroplethRegion[] = [];
   for (const region of regions) {
     const polygons = region.polygons.map(p => project(p, projection === 'mercator')).filter((p): p is Polygon => !!p);
     if (polygons.length) entries.push({ region, polygons });
-    else result.omitted.push(region);
+    else omitted.push(region);
   }
-  if (!entries.length) {
-    result.invalid = regions.length > 0;
-    return result;
-  }
+  if (!entries.length) return { entries: [], omitted, invalid: regions.length > 0, bounds: null };
   const polygons = entries.flatMap(entry => entry.polygons);
   alignPolygons(polygons);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -172,10 +188,33 @@ export function layoutChoropleth(
   }
   const dx = maxX - minX;
   const dy = maxY - minY;
-  if (!(dx > 0 && dy > 0)) {
-    result.invalid = true;
+  if (!(dx > 0 && dy > 0)) return { entries: [], omitted, invalid: true, bounds: null };
+  return {
+    entries: entries.map(({ region, polygons: parts }) => ({
+      region,
+      polygons: parts,
+      label: interior(parts.reduce((a, b) => a.area >= b.area ? a : b)),
+    })),
+    omitted,
+    invalid: false,
+    bounds: { minX, minY, dx, dy },
+  };
+}
+
+/** Fit projected polygons into SVG coordinates with one scale for both projected axes. */
+export function fitChoropleth(
+  projected: ChoroplethProjection, width = 1, height = 1,
+  palette: LyraChoroplethPalette = 'sequential',
+): ChoroplethLayoutResult {
+  const result: ChoroplethLayoutResult = { regions: [], invalid: false, omitted: [], domain: null, stops: [] };
+  if (finiteNumber(width, 0) <= 0 || finiteNumber(height, 0) <= 0) return result;
+  result.omitted = [...projected.omitted];
+  const { entries, bounds } = projected;
+  if (!bounds) {
+    result.invalid = projected.invalid;
     return result;
   }
+  const { minX, minY, dx, dy } = bounds;
   const ratio = dx / dy;
   const w = Math.min(width, height * ratio);
   const h = Math.min(height, width / ratio);
@@ -194,12 +233,10 @@ export function layoutChoropleth(
       { offset: 1, value: max },
     ];
   }
-  for (const { region, polygons: parts } of entries) {
+  for (const { region, polygons: parts, label } of entries) {
     const path = parts.flatMap(p => p.rings.map(ring =>
       ring.map(([x, y], i) => `${i ? 'L' : 'M'}${px(x)},${py(y)}`).join('') + 'Z'
     )).join('');
-    const biggest = parts.reduce((a, b) => a.area >= b.area ? a : b);
-    const label = interior(biggest);
     const value = region.value !== null && Number.isFinite(region.value) ? region.value : null;
     const position = value !== null && result.domain ? finiteRatio(value, result.domain[0], result.domain[1], 0.5) : null;
     result.regions.push({ id: region.id, label: region.label, value, position, path,
@@ -207,4 +244,13 @@ export function layoutChoropleth(
       labelX: label ? px(label[0]) : null, labelY: label ? py(label[1]) : null });
   }
   return result;
+}
+
+/** Project and fit in one step. */
+export function layoutChoropleth(
+  regions: readonly ChoroplethRegion[], width = 1, height = 1,
+  projection: LyraChoroplethProjection = 'equirectangular',
+  palette: LyraChoroplethPalette = 'sequential',
+): ChoroplethLayoutResult {
+  return fitChoropleth(projectChoropleth(regions, projection), width, height, palette);
 }

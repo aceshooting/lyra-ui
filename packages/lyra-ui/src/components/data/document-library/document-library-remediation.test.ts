@@ -1,6 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-document-library.js';
-import type { LibraryDocument, LyraDocumentLibrary } from '../../lr-document-library.js';
+import type { DocumentLibrarySource, LibraryDocument, LyraDocumentLibrary } from '../../lr-document-library.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraTable } from '../../lr-table.js';
 
 const documents: LibraryDocument[] = [{ id: 'alpha', name: 'Alpha' }, { id: 'beta', name: 'Beta' }];
@@ -113,4 +115,88 @@ it('names the open button and selection checkbox from the id when a document nam
   const boxes = [...element.shadowRoot!.querySelector('lr-table')!.shadowRoot!.querySelectorAll('lr-checkbox[aria-label]')];
   const rowBoxes = boxes.map((box) => box.getAttribute('aria-label')!).filter((name) => /alpha|beta/.test(name));
   expect(rowBoxes.length).to.equal(2);
+});
+
+it('snapshots only string ids and bounds the positions it inspects', async () => {
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${documents}></lr-document-library>`);
+  element.tagFilter = [7, 'alpha', null, 'alpha'] as unknown as string[];
+  expect([...element.tagFilter]).to.deep.equal(['alpha']);
+  const sparse = new Array<string>(2 ** 32 - 1);
+  sparse[1] = 'beta';
+  const started = performance.now();
+  element.selectedDocumentIds = sparse;
+  expect(performance.now() - started < 1000).to.equal(true);
+  expect([...element.selectedDocumentIds]).to.deep.equal(['beta']);
+});
+
+it('sorts only by documented keys and reports a cleared search term as empty text', async () => {
+  const tagged: LibraryDocument[] = [{ id: 'z', name: 'Zed', tags: ['zeta'] }, { id: 'a', name: 'Ann', tags: ['alpha'] }];
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library sort-key="tags" search-term="e" .documents=${tagged}></lr-document-library>`);
+  await waitUntil(() => nameButtons(element).length === 1);
+  element.removeAttribute('search-term');
+  await element.updateComplete;
+  await waitUntil(() => nameButtons(element).length === 2);
+  expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Zed', 'Ann']);
+  const input = element.shadowRoot!.querySelector<HTMLElement & { value: unknown }>('[part="search"]')!;
+  expect(input.value).to.equal('');
+  const reported: unknown[] = [];
+  element.addEventListener('lr-filter-change', (event) => reported.push((event as CustomEvent<{ searchTerm: unknown }>).detail.searchTerm));
+  const facet = element.shadowRoot!.querySelector<HTMLElement & { value: unknown }>('[part="tag-filter"]')!;
+  facet.value = ['alpha'];
+  facet.dispatchEvent(new Event('change'));
+  expect(reported).to.deep.equal(['']);
+});
+
+it('withdraws pointer affordances from blocked source controls', async () => {
+  let calls = 0;
+  const pending = new Promise<never>(() => {});
+  const record: LibraryDocument = { id: 'd0', name: 'Document' };
+  const provider: DocumentLibrarySource = {
+    revision: 1,
+    query: async () => {
+      calls += 1;
+      if (calls > 1) return pending;
+      return { total: 1, rows: [{ key: 'd0', order: 0, value: record }], tags: { total: 0, values: [], unavailableSelected: [] } };
+    },
+    lookup: async () => [{ key: 'd0', order: 0, value: record }],
+    locate: async () => null,
+  };
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider} .selectedDocumentIds=${['d0']}></lr-document-library>`);
+  await waitUntil(() => nameButtons(element).length === 1 && !nameButtons(element)[0]!.disabled, 'the source page never rendered');
+  element.searchTerm = 'Doc';
+  const clear = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-selection"]');
+  await waitUntil(() => clear()?.disabled === true, 'a pending query never blocked the selection bar');
+  expect(getComputedStyle(clear()!).cursor).to.equal('not-allowed');
+  try {
+    await hoverUntilMatched(clear()!, 'the blocked clear-selection never registered :hover');
+    expect(getComputedStyle(clear()!).textDecorationLine).to.equal('none');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('greys unavailable cursor navigation with the system disabled colour in forced colours', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const source = {
+      revision: 'r1', scope: 'documents',
+      query: async () => ({ rows: [{ key: 'a', value: { id: 'a', name: 'A' } }], nextCursor: 'next' }),
+    };
+    const host = await fixture<HTMLElement>(html`<div><span style="color: GrayText">probe</span>
+      <lr-document-library .cursorSource=${source}></lr-document-library></div>`);
+    const element = host.querySelector<LyraDocumentLibrary>('lr-document-library')!;
+    const grayText = getComputedStyle(host.querySelector('span')!).color;
+    const control = (part: string) => element.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`);
+    await waitUntil(() => control('cursor-previous')?.getAttribute('aria-disabled') === 'true' &&
+      control('cursor-next')?.getAttribute('aria-disabled') === 'false', 'the first cursor batch never settled');
+    expect(getComputedStyle(control('cursor-previous')!).color).to.equal(grayText);
+    expect(getComputedStyle(control('cursor-previous')!).borderTopColor).to.equal(grayText);
+  } finally {
+    await setForcedColors('none');
+  }
 });

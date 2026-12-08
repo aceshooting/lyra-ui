@@ -3,13 +3,12 @@ import { fitIcon, lockClosedIcon, lockOpenIcon, minusIcon, plusIcon } from '../.
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
-import { FlowCanvasCompanionController } from '../flow-canvas/flow-companion-controller.js';
+import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { styles } from './flow-controls.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -62,7 +61,8 @@ function isFlowCanvasLike(element: HTMLElement): element is FlowCanvasLike {
  * @event lr-readonly-change - `detail: { readonly }`. The lock button changed the canvas's
  *   `readonly`; bubbles through a canvas this cluster is slotted into.
  * @cssprop [--lr-flow-controls-lock-active-color=var(--lr-color-brand)] - Pressed lock-button
- *   foreground.
+ *   foreground. A resting `--lr-icon-button-color` does not replace it; the hover and pressed
+ *   color overrides still apply.
  * @cssprop [--lr-icon-button-bg=transparent] - Control background in the resting state.
  * @cssprop --lr-flow-controls-hover-bg - Hover background for enabled built-in and slotted buttons.
  * @cssprop --lr-flow-controls-active-bg - Pressed background for enabled built-in and slotted buttons.
@@ -127,12 +127,18 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   @state() private canvasReadonly = false;
   private canvasEl?: FlowCanvasLike;
   private unsubscribe?: () => void;
-  private focusedButton?: HTMLButtonElement;
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
     isFlowCanvasLike,
     (next) => this.attachCanvas(next),
   );
+
+  constructor() {
+    super();
+    // A zoom button that disables at its limit, or every viewport button once the canvas locks,
+    // hands focus to the next available control in the cluster.
+    repairControlFocusOnUpdate(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -159,17 +165,6 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
     if (this.hasUpdated && changed.has('for')) {
       this.companionController.targetIdChanged();
     }
-    const active = shadowFocusTarget(this);
-    if (active?.localName === 'button') this.focusedButton = active as HTMLButtonElement;
-  }
-
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    const focused = this.focusedButton;
-    this.focusedButton = undefined;
-    if (focused) repairUnavailableControlFocus(focused, [
-      ...this.renderRoot.querySelectorAll<HTMLButtonElement>('button'),
-    ]);
   }
 
   private attachCanvas(canvas: FlowCanvasLike | null): void {
@@ -190,13 +185,15 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   }
 
   private toggleLock = (): void => {
-    if (!this.canvasEl) return;
-    const nextReadonly = !this.canvasEl.readonly;
-    this.canvasEl.readonly = nextReadonly;
+    const canvas = this.canvasEl;
+    if (!canvas) return;
+    const nextReadonly = !canvas.readonly;
+    canvas.readonly = nextReadonly;
     this.emit('lr-readonly-change', Object.freeze({ readonly: nextReadonly }));
-    // The authoritative snapshot follows on the canvas's next coalesced frame. Reflect this
-    // control's own committed action immediately so aria-pressed never lags a click by a frame.
-    this.canvasReadonly = nextReadonly;
+    // The authoritative snapshot follows on the canvas's next coalesced frame. Reflect the
+    // canvas's state now so aria-pressed never lags a click by a frame, including a listener that
+    // reverted the lock; a listener that retargeted this cluster already reset it.
+    if (this.canvasEl === canvas) this.canvasReadonly = canvas.readonly;
   };
 
   override render(): TemplateResult {

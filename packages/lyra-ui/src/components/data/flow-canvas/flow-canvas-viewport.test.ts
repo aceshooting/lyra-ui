@@ -166,3 +166,18 @@ it('accepts a focus call before the first viewport renders and can recenter the 
   await waitUntil(() => canvas.viewport.zoom === 1 && focused() && centered(),
     'A second focus request recenters the already-focused node');
 });
+
+for (const orientation of ['vertical', 'horizontal'] as const) {
+  it(`centers a focused node under ${orientation} RTL`, async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas dir="rtl" orientation=${orientation}
+      style="width:300px;height:300px" .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 40, y: 20 } }]}></lr-flow-canvas>`);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    canvas.setViewport({ x: 0, y: 0, zoom: 1 });
+    await canvas.updateComplete;
+    canvas.focusNode('b');
+    await canvas.updateComplete;
+    const body = canvas.shadowRoot!.querySelector('[part="viewport"]')!.getBoundingClientRect();
+    const node = canvas.shadowRoot!.querySelector('[data-node-id="b"]')!.getBoundingClientRect();
+    expect(Math.round(node.x + node.width / 2 - body.x - body.width / 2)).to.equal(0);
+  });
+}

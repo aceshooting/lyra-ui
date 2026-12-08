@@ -1,5 +1,6 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
@@ -69,8 +70,9 @@ export interface LyraEnvListEventMap {
  *   entry's reveal button. Restyling that state otherwise requires overriding the library-wide
  *   brand tokens, since an attribute selector cannot follow `::part()`.
  * @cssprop [--lr-env-list-button-hover-bg=var(--lr-color-brand-quiet)] - Reveal/copy button fill while
- *   hovered; the pressed fill mixes from it.
- * @cssprop [--lr-env-list-button-active-bg] - Reveal/copy button fill while pressed.
+ *   hovered, in every state (a revealed button's hover mixes from its revealed fill only while this
+ *   is unset); the pressed fill mixes from it.
+ * @cssprop [--lr-env-list-button-active-bg] - Reveal/copy button fill while pressed, in every state.
  * @status stable
  * @since 4.0.0
  */
@@ -109,25 +111,34 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   private snapshotEntries(value: unknown): readonly EnvEntry[] {
     const next: EnvEntry[] = [];
     const seen = new Set<string>();
-    this.omittedEntryCount = isRuntimeArray(value) ? Math.max(0, value.length - MAX_ENV_ENTRIES) : 0;
-    if (isRuntimeArray(value)) {
-      for (const item of value.slice(0, MAX_ENV_ENTRIES)) {
-        try {
-          const candidate = item as EnvEntry | null | undefined;
-          if (!candidate || typeof candidate.name !== 'string' || typeof candidate.value !== 'string') continue;
-          const name = candidate.name;
-          if (name.trim().length === 0 || seen.has(name)) continue;
-          next.push(Object.freeze({
-            name,
-            value: candidate.value,
-            ...(candidate.secret === undefined ? {} : { secret: Boolean(candidate.secret) }),
-          }));
-          seen.add(name);
-        } catch {
-          // Retain later valid entries when a hostile record getter fails.
-        }
+    this.omittedEntryCount = 0;
+    let length = 0;
+    try {
+      // Read once and bounded: a hostile array (a throwing length trap, a huge sparse length) is
+      // empty or scanned only up to the ceiling, never copied whole.
+      const sourceLength: unknown = isRuntimeArray(value) ? value.length : 0;
+      if (typeof sourceLength === 'number' && Number.isSafeInteger(sourceLength) && sourceLength > 0) length = sourceLength;
+    } catch {
+      length = 0;
+    }
+    const source = value as readonly unknown[];
+    for (let index = 0; index < Math.min(length, MAX_ENV_ENTRIES); index += 1) {
+      try {
+        const candidate = source[index] as EnvEntry | null | undefined;
+        if (!candidate || typeof candidate.name !== 'string' || typeof candidate.value !== 'string') continue;
+        const name = candidate.name;
+        if (name.trim().length === 0 || seen.has(name)) continue;
+        next.push(Object.freeze({
+          name,
+          value: candidate.value,
+          ...(candidate.secret === undefined ? {} : { secret: Boolean(candidate.secret) }),
+        }));
+        seen.add(name);
+      } catch {
+        // Retain later valid entries when a hostile record or index getter fails.
       }
     }
+    this.omittedEntryCount = Math.max(0, length - MAX_ENV_ENTRIES);
     return Object.freeze(next);
   }
 
@@ -173,11 +184,20 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
       const previous = (changed.get('entries') as readonly EnvEntry[] | undefined) ?? [];
       const next = new Map<string, boolean>();
       this.entries.forEach((entry, index) => {
-        if (previous[index]?.name !== entry.name) return;
+        // A row that stops being secret drops its reveal too, so turning it secret again (a
+        // rotated credential, say) starts masked instead of resurfacing an old reveal.
+        if (previous[index]?.name !== entry.name || !(entry.secret ?? true)) return;
         const wasRevealed = this.revealed.get(entry.name);
         if (wasRevealed !== undefined) next.set(entry.name, wasRevealed);
       });
       this.dropReveals(next);
+      // Copy feedback describes one value; once that row is gone or holds another value it is stale.
+      const feedback = this.copyFeedback.state;
+      if (feedback) {
+        const before = previous.find((entry) => entry.name === feedback.key);
+        const after = this.entries.find((entry) => entry.name === feedback.key);
+        if (!after || after.value !== before?.value) this.copyFeedback.clear();
+      }
     }
   }
 
@@ -188,12 +208,21 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     this.revealed = next;
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.entries.length === 0) ensureLazyChildren(this, 'env-list');
     const dropped = this.droppedReveals;
     if (dropped.length === 0) return;
     this.droppedReveals = [];
-    for (const envName of dropped) this.emit('lr-reveal-change', Object.freeze({ envName, revealed: false }));
+    for (const envName of dropped) {
+      // A listener may remove the list; a detached list reports nothing further.
+      if (!this.isConnected) break;
+      this.emit('lr-reveal-change', Object.freeze({ envName, revealed: false }));
+    }
   }
 
   private toggleReveal(envName: string): void {
@@ -253,6 +282,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
         <div part="base" data-empty role="group" aria-label=${this.accessibleLabel}>
           <lr-empty heading=${this.localize('noData')}></lr-empty>
         </div>
+        ${this.renderLimit()}
       `;
     }
     return html`

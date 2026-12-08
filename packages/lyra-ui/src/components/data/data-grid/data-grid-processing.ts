@@ -118,36 +118,59 @@ function matchesRange(value: unknown, filter: unknown, date: boolean): boolean {
   return true;
 }
 
+/**
+ * One column filter as a row predicate. Everything that depends only on the filter -- the resolved
+ * locale, the collator, the needle list and the folded needle -- is prepared once here rather than
+ * once per row.
+ */
+function filterPredicate<Row>(
+  column: DataGridColumn<Row>,
+  filter: unknown,
+  locale: string,
+): (row: Row) => boolean {
+  const { filterFn } = column;
+  if (filterFn) return (row) => {
+    const value = columnValue(column, row);
+    return Boolean(filterFn(value, filter, row));
+  };
+  const type: DataGridFilterType = column.filterType ?? 'text';
+  if (type === 'number-range') return (row) => matchesRange(columnValue(column, row), filter, false);
+  if (type === 'date-range') return (row) => matchesRange(columnValue(column, row), filter, true);
+  const intlLocale = resolveIntlLocale(locale);
+  let collator: Intl.Collator | undefined;
+  const comparison = (): Intl.Collator =>
+    collator ??= getCollator(intlLocale, { sensitivity: 'base', numeric: true });
+  if (type === 'equals') {
+    const filterText = comparableText(filter);
+    return (row) => comparison().compare(comparableText(columnValue(column, row)), filterText) === 0;
+  }
+
+  const needles = valuesFromFilter(filter);
+  if (needles.length === 0) return () => true;
+  if (type === 'set' || type === 'includes-any') {
+    return (row) => {
+      const values = valuesFromCell(columnValue(column, row));
+      return needles.some((needle) => values.some((candidate) => sameValue(candidate, needle, comparison)));
+    };
+  }
+  if (type === 'includes-all') {
+    return (row) => {
+      const values = valuesFromCell(columnValue(column, row));
+      return needles.every((needle) => values.some((candidate) => sameValue(candidate, needle, comparison)));
+    };
+  }
+
+  const needle = foldSearchText(comparableText(filter), intlLocale);
+  return (row) => foldSearchText(comparableText(columnValue(column, row)), intlLocale).includes(needle);
+}
+
 export function matchesFilter<Row>(
   row: Row,
   column: DataGridColumn<Row>,
   filter: unknown,
   locale: string,
 ): boolean {
-  const intlLocale = resolveIntlLocale(locale);
-  const value = columnValue(column, row);
-  if (column.filterFn) return Boolean(column.filterFn(value, filter, row));
-  const type: DataGridFilterType = column.filterType ?? 'text';
-  if (type === 'number-range') return matchesRange(value, filter, false);
-  if (type === 'date-range') return matchesRange(value, filter, true);
-  let collator: Intl.Collator | undefined;
-  const comparison = (): Intl.Collator =>
-    collator ??= getCollator(intlLocale, { sensitivity: 'base', numeric: true });
-  if (type === 'equals') return comparison().compare(comparableText(value), comparableText(filter)) === 0;
-
-  const needles = valuesFromFilter(filter);
-  if (needles.length === 0) return true;
-  const values = valuesFromCell(value);
-  if (type === 'set' || type === 'includes-any') {
-    return needles.some((needle) => values.some((candidate) => sameValue(candidate, needle, comparison)));
-  }
-  if (type === 'includes-all') {
-    return needles.every((needle) => values.some((candidate) => sameValue(candidate, needle, comparison)));
-  }
-
-  return foldSearchText(comparableText(value), intlLocale).includes(
-    foldSearchText(comparableText(filter), intlLocale),
-  );
+  return filterPredicate(column, filter, locale)(row);
 }
 
 /** A lazy folded cell corpus; callers replace it when canonical rows or locale change. */
@@ -197,7 +220,7 @@ export function filterRows<Row>(
         return value !== undefined && (start === undefined || value >= start) && (end === undefined || value <= end);
       }];
     }
-    return [(row: Row) => matchesFilter(row, column, filter.value, locale)];
+    return [filterPredicate(column, filter.value, locale)];
   });
   return rows.filter(row => predicates.every(predicate => predicate(row)));
 }

@@ -10,10 +10,10 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import type { LyraFrame } from '../../../internal/variants.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
-import { FlowCanvasCompanionController } from '../flow-canvas/flow-companion-controller.js';
+import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { styles } from './flow-minimap.styles.js';
 import { WHEEL_NOTCH_PX, wheelZoomDelta } from '../../../internal/wheel-zoom.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -60,6 +60,18 @@ function sameSourceBounds(left: FlowStructureSnapshot | null | undefined, right:
   const a = left?.source?.worldBounds;
   const b = right?.source?.worldBounds;
   return a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+}
+
+/** The inverse of a screen transform, or null when it is absent, singular (a zero-area map) or
+ *  unreadable: a singular `DOMMatrix` inverts to NaN and a singular `SVGMatrix` throws. */
+function invertScreenTransform(ctm: DOMMatrix | null | undefined): DOMMatrix | null {
+  if (!ctm) return null;
+  try {
+    const inverse = ctm.inverse();
+    return [inverse.a, inverse.b, inverse.c, inverse.d, inverse.e, inverse.f].every(Number.isFinite) ? inverse : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Lyra's fallback interaction floor when the live shared hit-area token cannot be resolved. */
@@ -138,7 +150,8 @@ export class LyraFlowMinimap extends LyraElement {
   /** Id of the target `lr-flow-canvas`. When empty, the nearest ancestor is used (the
    *  slotted-into-a-corner-slot case, the primary wiring). */
   @property() for = '';
-  /** Accessible name for the map region; falls back to a host `aria-label`, then `flowMinimapLabel`. */
+  /** Accessible name for the map region when the host has no `aria-label`; falls back to
+   *  `flowMinimapLabel`. */
   @property() label = '';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled corner surface. `'plain'` removes the border, background and corner radius,
@@ -171,10 +184,10 @@ export class LyraFlowMinimap extends LyraElement {
   /** Window that owns the active viewport drag's global pointer listeners. */
   private dragEventWindow?: Window;
   private releaseViewportPointer?: () => void;
-  private geometryObserver?: ResizeObserver;
   private invalidateDragGeometry = (): void => {
     if (this.dragState) this.dragState.geometryDirty = true;
   };
+  private readonly geometryObserver = new OwnedResizeObserver(this, () => this.invalidateDragGeometry());
   /** Set once an in-progress viewport drag actually moves. A completed pointer drag makes the
    *  browser synthesize a `click` on the captured element afterward, which bubbles up into the
    *  map's own `@click` (click-to-center) handler -- without this, releasing the viewport rect
@@ -198,9 +211,7 @@ export class LyraFlowMinimap extends LyraElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.companionController.connect();
-    const Observer = this.ownerDocument.defaultView?.ResizeObserver;
-    this.geometryObserver = Observer ? new Observer(this.invalidateDragGeometry) : undefined;
-    this.geometryObserver?.observe(this);
+    this.geometryObserver.observe(this);
   }
 
   /** Re-reads the live token values the viewport-rect floor depends on. */
@@ -241,8 +252,7 @@ export class LyraFlowMinimap extends LyraElement {
     this.liveText = '';
     this.clearClickSuppression();
     this.companionController.disconnect();
-    this.geometryObserver?.disconnect();
-    this.geometryObserver = undefined;
+    this.geometryObserver.disconnect();
   }
 
   override adoptedCallback(): void {
@@ -254,15 +264,10 @@ export class LyraFlowMinimap extends LyraElement {
   private announceViewport(
     viewport: Pick<FlowStructureSnapshot['viewport'], 'x' | 'y' | 'zoom'>,
   ): void {
-    const number = getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 });
-    const percent = getNumberFormat(this.effectiveLocale, {
-      style: 'percent',
-      maximumFractionDigits: 1,
-    });
     const text = this.localize('flowMinimapViewportChanged', undefined, {
-      x: number.format(viewport.x),
-      y: number.format(viewport.y),
-      zoom: percent.format(viewport.zoom),
+      x: this.formatLocaleNumber(viewport.x, { maximumFractionDigits: 0 }),
+      y: this.formatLocaleNumber(viewport.y, { maximumFractionDigits: 0 }),
+      zoom: this.formatLocaleNumber(viewport.zoom, { style: 'percent', maximumFractionDigits: 1 }),
     });
     this.liveText = text;
     this.announcements.announcePolite(text);
@@ -363,7 +368,8 @@ export class LyraFlowMinimap extends LyraElement {
    *  (`box-sizing: border-box` is inherited library-wide) -- so this stays exact without measuring
    *  an element that does not exist yet on the first frame that renders the SVG. */
   private mapSizePx(): { width: number; height: number } {
-    const inset = 2 * this.baseBorderPx;
+    // frame="plain" removes the wrapper border, so nothing insets the map.
+    const inset = this.frame === 'plain' ? 0 : 2 * this.baseBorderPx;
     return {
       width: Math.max(0, this.clientWidth - inset),
       height: Math.max(0, this.clientHeight - inset),
@@ -414,12 +420,12 @@ export class LyraFlowMinimap extends LyraElement {
   }
 
   private clientToContentPoint(svgEl: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } | null {
-    const ctm = svgEl.getScreenCTM();
-    if (!ctm) return null;
+    const inverse = invertScreenTransform(svgEl.getScreenCTM());
+    if (!inverse) return null;
     const pt = svgEl.createSVGPoint();
     pt.x = clientX;
     pt.y = clientY;
-    const transformed = pt.matrixTransform(ctm.inverse());
+    const transformed = pt.matrixTransform(inverse);
     return { x: transformed.x, y: transformed.y };
   }
 
@@ -497,10 +503,8 @@ export class LyraFlowMinimap extends LyraElement {
     if (!dragEventWindow) return;
     const svgEl = (e.currentTarget as SVGElement | null)?.ownerSVGElement ??
       this.renderRoot.querySelector<SVGSVGElement>('[part="map"]');
-    const ctm = svgEl?.getScreenCTM();
-    if (!ctm || !svgEl || !action.current()) return;
-    const inverse = ctm.inverse();
-    if (!action.current()) return;
+    const inverse = invertScreenTransform(svgEl?.getScreenCTM());
+    if (!inverse || !svgEl || !action.current()) return;
     this.dragState = undefined;
     this.detachViewportDragListeners();
     this.clearClickSuppression();
@@ -546,10 +550,8 @@ export class LyraFlowMinimap extends LyraElement {
       return;
     }
     if (drag.geometryDirty) {
-      const ctm = drag.svg.getScreenCTM();
-      if (!ctm || !action.current() || this.dragState !== drag) return;
-      const inverse = ctm.inverse();
-      if (!action.current() || this.dragState !== drag) return;
+      const inverse = invertScreenTransform(drag.svg.getScreenCTM());
+      if (!inverse || !action.current() || this.dragState !== drag) return;
       drag.inverse = inverse;
       drag.geometryDirty = false;
     }

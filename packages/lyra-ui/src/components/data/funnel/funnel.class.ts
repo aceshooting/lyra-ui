@@ -13,6 +13,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './funnel.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_funnelComparisonShare, LYRA_DEFAULT_funnelDropoffDecreased, LYRA_DEFAULT_funnelDropoffIncreased, LYRA_DEFAULT_funnelStagesInputLimit, LYRA_DEFAULT_funnelStagesLimit, LYRA_DEFAULT_trendUnchanged } from '../../../internal/default-strings/data.generated.js';
@@ -23,7 +24,8 @@ import { LYRA_DEFAULT_chart, LYRA_DEFAULT_comparePanel, LYRA_DEFAULT_noData } fr
 export interface LyraFunnelStage {
   /** Stage name, rendered beside the bar and read as the row's own text. Caller-owned copy. */
   readonly label: string;
-  /** Absolute count or measure for the stage. Non-finite input is treated as 0. */
+  /** Absolute count or measure for the stage. A missing or non-finite value renders the localized
+   *  no-data text with no share, drop-off or bar length; it is never read as a measured zero. */
   readonly value: number;
   /** CSS color for this stage's bar. Unparseable values fall back to the shared bar color. */
   readonly color?: string;
@@ -255,11 +257,22 @@ export class LyraFunnel extends LyraElement {
     });
   }
 
-  private renderStage(resolved: ResolvedStage): TemplateResult {
+  /** The comparison share line, with the caller's series name isolated so its own direction
+   *  cannot reorder the surrounding translated text or the percentage. */
+  private renderComparisonText(comparisonName: string, comparisonShare: number): TemplateResult {
+    const value = this.formatShare(comparisonShare);
+    const pieces = resolveLocalizedParts(this.localize('funnelComparisonShare'), (marker) =>
+      this.localize('funnelComparisonShare', undefined, { label: marker, value }),
+    );
+    return html`${pieces.map((piece, index) =>
+      index < pieces.length - 1 ? html`${piece}${bdi(comparisonName)}` : piece,
+    )}`;
+  }
+
+  private renderStage(resolved: ResolvedStage, comparisonName: string): TemplateResult {
     const { stage, value, share, change, comparisonShare } = resolved;
     const barColor = sanitizeCssColor(stage.color);
     const barPart = share !== null && share > 1 ? 'bar bar-overflow' : 'bar';
-    const comparisonName = normalizeLabel(this.comparisonLabel) ?? this.localize('comparePanel');
     return html`<li part="stage">
       ${!this.withoutDropoff && change !== null
         ? html`<span part="dropoff">${this.changeText(change)}</span>`
@@ -273,10 +286,7 @@ export class LyraFunnel extends LyraElement {
         ${comparisonShare === null
           ? nothing
           : html`<span part="comparison-value"
-              >${this.localize('funnelComparisonShare', undefined, {
-                label: comparisonName,
-                value: this.formatShare(comparisonShare),
-              })}</span
+              >${this.renderComparisonText(comparisonName, comparisonShare)}</span
             >`}
       </span>
       <span part="track">
@@ -290,7 +300,9 @@ export class LyraFunnel extends LyraElement {
           part=${barPart}
           style=${styleMap({
             inlineSize: this.barLength(share),
-            ...(barColor === undefined ? {} : { backgroundColor: barColor }),
+            // A private custom property rather than an inline background, so the forced-colors
+            // rule can still replace the author color with a system color.
+            ...(barColor === undefined ? {} : { '--_lr-funnel-stage-color': barColor }),
           })}
         ></span>
       </span>
@@ -308,9 +320,12 @@ export class LyraFunnel extends LyraElement {
     const truncated = resolved.length > MAX_RENDERED_STAGES;
     const admission = publicCollectionTruncation(this, 'stages');
     const name = hostAriaLabel(this) ?? (normalizeLabel(this.label) ?? this.localize('chart'));
+    const comparisonName = renderedStages.some((entry) => entry.comparisonShare !== null)
+      ? normalizeLabel(this.comparisonLabel) ?? this.localize('comparePanel')
+      : '';
     return html`<div part="base">
       <ol part="stages" aria-label=${name}>
-        ${renderedStages.map((entry) => this.renderStage(entry))}
+        ${renderedStages.map((entry) => this.renderStage(entry, comparisonName))}
       </ol>
       ${truncated
         ? html`<p part="limit" role="note">${this.localize('funnelStagesLimit', undefined, {

@@ -1,12 +1,10 @@
-import { limitNote } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     block-size: var(--_lr-fill-block-size, auto);
-    font-family: var(--lr-font);
-    color: var(--lr-color-text);
   }
 
   [part='base'] {
@@ -20,7 +18,6 @@ export const styles = css`
     /* Fill a CSS-Grid/flex-stretched host (default align-items: stretch) instead of shrink-wrapping
        to the stage content and leaving blank space in the tile's own allocated row height. */
     block-size: 100%;
-    box-sizing: border-box;
   }
 
   [part='stages'] {
@@ -43,6 +40,16 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
     align-self: flex-start;
+  }
+
+  /* Caller-formatted values and comparison names can be one unbreakable run; each shrinks and
+     wraps inside its allocation instead of widening the row past a narrow container. */
+  [part='dropoff'],
+  [part='stage-value'],
+  [part='comparison-value'] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   [part='stage-header'] {
@@ -74,11 +81,12 @@ export const styles = css`
   }
 
   [part='stage-value'],
-  [part='stage-share'],
-  [part='comparison-value'] {
+  [part='stage-share'] {
     unicode-bidi: plaintext;
   }
 
+  /* No plaintext here: the translated sentence follows the host direction (and its alignment),
+     while the caller's series name is isolated in its own bdi element. */
   [part='comparison-value'] {
     flex-basis: 100%;
     font-size: var(--lr-font-size-xs);
@@ -117,7 +125,7 @@ export const styles = css`
 
   [part~='bar'] {
     inset-block: 0;
-    background: var(--lr-funnel-bar-color, var(--lr-color-brand));
+    background: var(--_lr-funnel-stage-color, var(--lr-funnel-bar-color, var(--lr-color-brand)));
   }
 
   /* Only inset the value bar when a comparison outline sits behind it, so the outline's own edges
@@ -154,6 +162,9 @@ export const styles = css`
     [part~='bar'] {
       forced-color-adjust: none;
       background: Highlight;
+    }
+    [part~='bar-overflow'] {
+      border-inline-end-color: CanvasText;
     }
     [part='comparison-bar'] {
       border-color: GrayText;

@@ -1,5 +1,5 @@
 import type { FlowEdge, FlowHandle, FlowNode } from '../components/data/flow-canvas/flow-types.js';
-import { normalizeFlowVariant } from '../components/data/flow-canvas/flow-model.js';
+import { normalizeFlowVariant } from './flow-model.js';
 import type { SceneDomain, SceneReader } from './graph-scene-controller.js';
 
 const MAX_ENTRIES = 10_000;

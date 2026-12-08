@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraHierarchyQuery, LyraHierarchySource } from '../../../data-sources.js';
 import type { FileTreeNode, LyraFileTree } from './file-tree.class.js';
+import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 import '../../lr-file-tree.js';
 
 function provider(value: FileTreeNode): LyraHierarchySource<FileTreeNode, LyraHierarchyQuery> {
@@ -56,7 +57,9 @@ describe('file tree source display values', () => {
     const element = await fixture<LyraFileTree>(html`<lr-file-tree label="Files"
       .treeSource=${provider({ path: 'src/file.ts', name, kind: 'directory' })}></lr-file-tree>`);
     await waitUntil(() => row(element) !== null);
-    expect(row(element)?.getAttribute('aria-label')).to.equal(name === undefined ? 'file.ts' : 'src/file.ts');
+    const expected = name === undefined ? 'file.ts' : 'src/file.ts';
+    expect(row(element)?.getAttribute('aria-label')).to.equal(expected);
+    expect(row(element)?.querySelector('[part~="source-label"]')?.textContent?.trim()).to.equal(expected);
     await expect(element).to.be.accessible();
   });
 
@@ -76,6 +79,14 @@ describe('file tree source display values', () => {
       .treeSource=${provider({ path: 'src/file.ts', name: 'file.ts', gitStatus: 'modified', additions: 3, deletions: 1 })}></lr-file-tree>`);
     await waitUntil(() => row(element) !== null);
     expect(row(element)?.getAttribute('aria-label')).to.equal('file.ts +3 -1 Modified');
+    const label = row(element)!.querySelector('[part~="source-label"]')!;
+    const spans = [...label.querySelectorAll('span')];
+    expect(spans.map(span => [span.textContent?.trim(), span.getAttribute('role'), span.getAttribute('aria-label')]))
+      .to.deep.equal([['file.ts', null, null], ['+3 -1', null, null], ['M', 'img', 'Modified']]);
+    expect(label.textContent?.replace(/\s+/g, ' ').trim()).to.equal('file.ts +3 -1 M');
+    await expect(element).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+    await expectLabelInName(element, [{ target: row(element)!, label: spans.slice(0, 2),
+      reason: 'The status letter is symbolic; its image name is part of the row name.' }]);
   });
 });
 

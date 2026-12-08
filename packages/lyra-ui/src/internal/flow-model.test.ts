@@ -8,7 +8,7 @@ import {
   snapshotFlowHandles,
   snapshotFlowNodes,
 } from './flow-model.js';
-import type { FlowEdge, FlowHandle, FlowNode } from './flow-types.js';
+import type { FlowEdge, FlowHandle, FlowNode } from '../components/data/flow-canvas/flow-types.js';
 
 describe('normalizeFlowStatus', () => {
   it('accepts every known status and rejects unknown strings and non-strings', () => {
@@ -467,5 +467,53 @@ describe('flow snapshot hostile keys', () => {
     const decorations = snapshotFlowDecorations({ [Symbol('hidden')]: { status: 'success' }, a: { status: 'running' } });
     expect(Object.keys(decorations)).to.deep.equal(['a']);
     expect(Object.getOwnPropertySymbols(decorations)).to.have.length(0);
+  });
+});
+
+describe('flow snapshot hostile and foreign collections', () => {
+  const trapped = (items: unknown[], key: string): unknown[] => new Proxy(items, {
+    getOwnPropertyDescriptor(target, property) {
+      if (property === key) throw new Error('descriptor trap');
+      return Reflect.getOwnPropertyDescriptor(target, property);
+    },
+    get(target, property, receiver) {
+      if (property === 'length' || property === 'slice' || property === '0') throw new Error('get trap');
+      return Reflect.get(target, property, receiver) as unknown;
+    },
+  });
+  const entries = (): unknown[] => [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  it('fails closed on a collection whose length cannot be inspected', () => {
+    expect(snapshotFlowNodes(trapped(entries(), 'length')).length).to.equal(0);
+    expect(snapshotFlowEdges(trapped(entries(), 'length')).length).to.equal(0);
+    expect(snapshotFlowHandles(trapped(entries(), 'length'))?.length).to.equal(0);
+  });
+
+  it('skips only the entry that cannot be inspected and never runs element getters', () => {
+    expect(snapshotFlowNodes(trapped(entries(), '1')).map((node) => node.id)).to.deep.equal(['a', 'c']);
+    expect(snapshotFlowEdges(trapped(entries(), '1')).map((edge) => edge.id)).to.deep.equal(['a', 'c']);
+    expect(snapshotFlowHandles(trapped(entries(), '1'))!.map((handle) => handle.id)).to.deep.equal(['a', 'c']);
+    let reads = 0;
+    const accessor = entries();
+    Object.defineProperty(accessor, '0', { get: () => { reads++; return { id: 'x' }; } });
+    expect(snapshotFlowNodes(accessor).map((node) => node.id)).to.deep.equal(['b', 'c']);
+    expect(reads).to.equal(0);
+  });
+
+  it('retains position, data and decoration records created in another realm', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const foreign = frame.contentWindow!.JSON.parse(
+        '{"node":{"id":"n","position":{"x":4,"y":5},"data":{"nested":{"value":1}}},"decorations":{"n":{"status":"running","progress":40}}}',
+      ) as { node: FlowNode; decorations: Record<string, unknown> };
+      const [node] = snapshotFlowNodes([foreign.node]);
+      expect(node!.position).to.deep.equal({ x: 4, y: 5 });
+      expect((node!.data!['nested'] as Record<string, unknown>)['value']).to.equal(1);
+      expect(Object.isFrozen(node!.data!['nested'])).to.equal(true);
+      expect(snapshotFlowDecorations(foreign.decorations)['n']).to.deep.equal({ status: 'running', progress: 40 });
+    } finally {
+      frame.remove();
+    }
   });
 });

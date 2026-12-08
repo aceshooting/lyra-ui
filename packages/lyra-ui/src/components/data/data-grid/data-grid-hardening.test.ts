@@ -1,0 +1,252 @@
+import { expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import '../../lr-data-grid.js';
+import type { LyraDataGrid } from '../../lr-data-grid.js';
+import type { DataGridColumn, DataGridState } from './data-grid-types.js';
+import { type Person, columns, dataGrid, header, rows } from '../../../../test/data-grid.js';
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
+import { alignmentKeyword } from '../../../../test/computed-alignment.js';
+
+const checkboxCount = (element: LyraDataGrid<Person>): number =>
+  element.shadowRoot!.querySelectorAll('[part~="row"] input').length;
+
+/** An array whose every reflective read throws. */
+function hostileArray(): unknown[] {
+  const fail = (): never => {
+    throw new Error('hostile read');
+  };
+  return new Proxy([], { get: fail, getOwnPropertyDescriptor: fail, has: fail, ownKeys: fail });
+}
+
+describe('data-grid selection-mode normalization', () => {
+  it('turns selection off when the selection-mode attribute is removed or foreign', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" selection-mode="multiple" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    expect(checkboxCount(element)).to.equal(3);
+    element.removeAttribute('selection-mode');
+    await element.updateComplete;
+    expect(element.selectionMode).to.equal('none');
+    expect(checkboxCount(element)).to.equal(0);
+    element.setAttribute('selection-mode', 'bogus');
+    await element.updateComplete;
+    expect(element.selectionMode).to.equal('none');
+    expect(checkboxCount(element)).to.equal(0);
+    element.setAttribute('selection-mode', 'single');
+    await element.updateComplete;
+    expect(element.selectionMode).to.equal('single');
+    (element as unknown as { selectable: string }).selectable = 'bogus';
+    await element.updateComplete;
+    expect(element.selectionMode).to.equal('none');
+    expect(checkboxCount(element)).to.equal(0);
+  });
+});
+
+describe('data-grid compact toolbar', () => {
+  it('keeps the search field its own height and its clear button inside it in a narrow grid', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid style="inline-size: 240px" label="People" with-search .searchTerm=${'Ada'}
+        .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    const wrapper = element.shadowRoot!.querySelector<HTMLElement>('[part="search-wrapper"]')!;
+    const clear = element.shadowRoot!.querySelector<HTMLElement>('[part="search-clear"]')!;
+    const wrapperBox = wrapper.getBoundingClientRect();
+    const clearBox = clear.getBoundingClientRect();
+    // Stretched to the 12rem flex basis it measured 192px tall; one control row is far below half that.
+    expect(wrapperBox.height).to.be.below(96);
+    expect(clearBox.right).to.be.at.most(wrapperBox.right + 0.5);
+    expect(clearBox.left).to.be.at.least(wrapperBox.left - 0.5);
+  });
+});
+
+describe('data-grid untrusted collection input', () => {
+  it('admits nothing from a hostile array without throwing from any collection setter', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const writable = element as unknown as Record<string, unknown>;
+    for (const property of ['columnOrder', 'filters', 'groupBy', 'pageSizeOptions', 'sort']) {
+      expect(() => { writable[property] = hostileArray(); }, property).not.to.throw();
+    }
+    await element.updateComplete;
+    expect(element.columnOrder.length).to.equal(0);
+    expect(element.filters.length).to.equal(0);
+    expect(element.sort.length).to.equal(0);
+    expect(element.pageSizeOptions.length).to.equal(0);
+    expect(element.getVisibleRows().length).to.equal(3);
+  });
+
+  it('bounds the positions a collection setter inspects', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const huge: string[] = ['score'];
+    huge.length = 2 ** 32 - 1;
+    element.columnOrder = huge;
+    element.groupBy = huge;
+    element.sort = huge as never;
+    element.filters = huge as never;
+    element.pageSizeOptions = huge as never;
+    await element.updateComplete;
+    expect([...element.columnOrder]).to.deep.equal(['score']);
+  });
+
+  it('ignores malformed restored state instead of throwing', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const malformed = [null, 5, 'state', { order: 5, sort: 'name', filters: {}, widths: 7 }, { order: hostileArray(), sort: hostileArray() }];
+    malformed.forEach((state, index) => {
+      expect(() => element.setState(state as unknown as DataGridState), `state ${index}`).not.to.throw();
+    });
+    element.setState({ order: ['score'], sort: [{ id: 'name', desc: true }], filters: [{ id: 'team', value: 'Compiler' }] });
+    await element.updateComplete;
+    expect([...element.columnOrder]).to.deep.equal(['score']);
+    expect(element.sort.map((item) => `${item.id}:${String(item.desc)}`)).to.deep.equal(['name:true']);
+    expect(element.getVisibleRows().map((row) => row.name)).to.deep.equal(['Grace', 'Ada']);
+  });
+});
+
+describe('data-grid columns menu event containment', () => {
+  it('keeps the composed dropdown lifecycle events inside the grid', async () => {
+    await loadAnchoredOverlayRuntime();
+    const element = await dataGrid(html`<lr-data-grid label="People" with-columns-menu .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const leaked: string[] = [];
+    for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-select'])
+      element.addEventListener(type, () => leaked.push(type));
+    const dropdown = element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[part="columns-menu"]')!;
+    const shown = oneEvent(dropdown, 'lr-after-show');
+    dropdown.open = true;
+    await shown;
+    const hidden = oneEvent(dropdown, 'lr-after-hide');
+    dropdown.open = false;
+    await hidden;
+    expect(leaked).to.deep.equal([]);
+  });
+});
+
+describe('data-grid resize request ownership', () => {
+  const sized: DataGridColumn<Person>[] = [
+    { id: 'name', field: 'name', label: 'Name', width: 200, minWidth: 40, maxWidth: 400 },
+    { field: 'score', label: 'Score' },
+  ];
+  const key = (code: string) => new KeyboardEvent('keydown', { key: code, bubbles: true, composed: true, cancelable: true });
+  const pointer = (type: string, pointerId: number, clientX: number) =>
+    new PointerEvent(type, { pointerId, clientX, bubbles: true, composed: true, cancelable: true });
+
+  it('lets a request listener that writes widths own the keyboard step', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${sized} .data=${rows}></lr-data-grid>`);
+    element.addEventListener('lr-column-resize-request', () => element.setState({ widths: { name: 222 } }));
+    let commits = 0;
+    element.addEventListener('lr-column-resize', () => { commits += 1; });
+    header(element, 'name').querySelector<HTMLElement>('[part="resize-handle"]')!.dispatchEvent(key('ArrowRight'));
+    await element.updateComplete;
+    expect(commits).to.equal(0);
+    expect(element.getState().widths?.['name']).to.equal(222);
+  });
+
+  it('commits nothing once a request listener disconnects the grid mid-drag', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${sized} .data=${rows}></lr-data-grid>`);
+    element.addEventListener('lr-column-resize-request', () => element.remove());
+    const finished: boolean[] = [];
+    element.addEventListener('lr-column-resize', (event) => finished.push((event as CustomEvent<{ finished: boolean }>).detail.finished));
+    const handle = header(element, 'name').querySelector<HTMLElement>('[part="resize-handle"]')!;
+    handle.dispatchEvent(pointer('pointerdown', 9, 100));
+    handle.dispatchEvent(pointer('pointermove', 9, 160));
+    handle.dispatchEvent(pointer('pointerup', 9, 160));
+    expect(finished).to.not.include(true);
+  });
+});
+
+describe('data-grid footer row', () => {
+  const footed: DataGridColumn<Person>[] = [
+    { field: 'name', label: 'Name', footer: 'Total' },
+    { field: 'score', label: 'Score', align: 'end', footer: (items) => String(items.reduce((sum, row) => sum + row.score, 0)) },
+  ];
+
+  it('aligns, indexes and groups the footer like the rows above it', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" row-key="id" .columns=${footed} .data=${rows}></lr-data-grid>`);
+    const root = element.shadowRoot!;
+    const footer = root.querySelector<HTMLElement>('[part="footer"]')!;
+    const footerRow = root.querySelector<HTMLElement>('[part="footer-row"]')!;
+    const cells = [...root.querySelectorAll<HTMLElement>('[part~="footer-cell"]')];
+    expect(footer.getAttribute('role')).to.equal('rowgroup');
+    expect(root.querySelector('[part="header"]')!.getAttribute('aria-rowindex')).to.equal('1');
+    const rowCount = root.querySelector('[part="table"]')!.getAttribute('aria-rowcount');
+    expect(rowCount).to.equal('5');
+    expect(footerRow.getAttribute('aria-rowindex')).to.equal('5');
+    expect(cells.map((cell) => cell.getAttribute('aria-colindex'))).to.deep.equal(['1', '2']);
+    expect(cells.map((cell) => cell.getAttribute('data-align'))).to.deep.equal(['start', 'end']);
+    expect(alignmentKeyword(getComputedStyle(cells[1]!).justifyContent)).to.equal('flex-end');
+  });
+
+  it('renders the grid when a footer, title, class or detail callback throws', async () => {
+    const fail = (): never => {
+      throw new Error('callback failed');
+    };
+    const failing: DataGridColumn<Person>[] = [
+      { field: 'name', label: 'Name', footer: fail, cellTitle: fail },
+      { field: 'score', label: 'Score' },
+    ];
+    const element = await dataGrid(html`<lr-data-grid label="People" row-key="id"
+      .columns=${failing} .rowClass=${fail} .rowDetail=${fail} .data=${rows}></lr-data-grid>`);
+    element.expandAllRows();
+    await element.updateComplete;
+    const root = element.shadowRoot!;
+    expect(root.querySelectorAll('[part~="row"]').length).to.equal(3);
+    expect(root.querySelectorAll('[part="row-detail"]').length).to.equal(3);
+    expect(root.querySelector('[part~="footer-cell"]')!.textContent!.trim()).to.equal('');
+  });
+});
+
+describe('data-grid controlled text inputs', () => {
+  it('rewrites the search and filter inputs when a listener rejects the edit', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" with-search .columns=${columns} .data=${rows}></lr-data-grid>`);
+    element.addEventListener('lr-search-change', () => { element.searchTerm = ''; });
+    element.addEventListener('lr-filter-change', () => { element.filters = []; });
+    const search = element.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
+    search.value = 'Ada';
+    search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    expect(search.value).to.equal('');
+    header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    const filter = element.shadowRoot!.querySelector<HTMLInputElement>('[part="filter-panel"] input')!;
+    filter.value = 'Comp';
+    filter.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    expect(filter.value).to.equal('');
+  });
+});
+
+describe('data-grid shift range anchor', () => {
+  it('anchors a shift range on the last clicked row after the view is re-sorted', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" selectable="multiple" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    const checkbox = (name: string) => {
+      const row = [...element.shadowRoot!.querySelectorAll<HTMLElement>('[part~="row"]')]
+        .find((candidate) => candidate.textContent!.includes(name))!;
+      return row.querySelector<HTMLInputElement>('input')!;
+    };
+    checkbox('Ada').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await element.updateComplete;
+    element.sort = [{ id: 'name', desc: true }];
+    await element.updateComplete;
+    checkbox('Grace').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await element.updateComplete;
+    expect([...element.selectedKeys].sort()).to.deep.equal([1, 3]);
+  });
+});
+
+describe('data-grid disclosure relationships', () => {
+  it('points column-menu and filter triggers at their panels only while open', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" with-column-menu .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const menuButton = header(element, 'name').querySelector<HTMLButtonElement>('[part="column-menu-button"]')!;
+    const filterButton = header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!;
+    expect(menuButton.hasAttribute('aria-controls')).to.equal(false);
+    expect(filterButton.hasAttribute('aria-controls')).to.equal(false);
+    menuButton.click();
+    await element.updateComplete;
+    const menuId = menuButton.getAttribute('aria-controls');
+    expect(menuId !== null && element.shadowRoot!.getElementById(menuId) !== null).to.equal(true);
+    filterButton.click();
+    await element.updateComplete;
+    const panelId = filterButton.getAttribute('aria-controls');
+    expect(panelId !== null && element.shadowRoot!.getElementById(panelId)?.getAttribute('part')).to.equal('filter-panel');
+    await waitUntil(() => !menuButton.hasAttribute('aria-controls'));
+  });
+});

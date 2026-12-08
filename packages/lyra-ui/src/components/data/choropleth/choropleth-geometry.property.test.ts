@@ -78,4 +78,12 @@ describe('decodeChoroplethGeometry', () => {
       expect(decodeChoroplethGeometry({ ...triangle, coordinates }).regions[0]?.polygons).to.deep.equal([coordinates]);
     }), propertyRuns());
   });
+
+  it('limits a selected TopoJSON object name like every other object name', () => {
+    const name = 'x'.repeat(1025);
+    const input = { type: 'Topology', arcs: [ring], objects: { [name]: { type: 'Polygon', arcs: [[0]] } } };
+    expect(decodeChoroplethGeometry(input).status).to.equal('limit');
+    expect(decodeChoroplethGeometry(input, 'value', 'name', name).status).to.equal('limit');
+    expect(decodeChoroplethGeometry(input, 'value', 'name', 'x'.repeat(1024)).status).to.equal('empty');
+  });
 });

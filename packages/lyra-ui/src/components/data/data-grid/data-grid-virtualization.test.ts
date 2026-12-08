@@ -995,7 +995,7 @@ it("evaluates the expanded-detail-row offset per pre-window item once virtualize
   await element.updateComplete;
 
   const renderedRows = [
-    ...element.shadowRoot!.querySelectorAll<HTMLElement>('[role="row"][aria-rowindex]'),
+    ...element.shadowRoot!.querySelectorAll<HTMLElement>('[part="body"] [role="row"][aria-rowindex]'),
   ];
   expect(renderedRows.length).to.be.lessThan(100);
   const ariaRowIndex = Number(renderedRows[0]!.getAttribute("aria-rowindex"));

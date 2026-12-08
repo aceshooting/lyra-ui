@@ -199,3 +199,120 @@ it('removes the drawn focus ring on blur and redraws it on refocus', async () =>
   await focusByKeyboard(canvas);
   await waitUntil(() => el.exportData('png') === focused);
 });
+
+describe('heatmap input, focus and matrix-source edges', () => {
+  const exactSource = (rows: number, columns: number, failing = false): LyraHeatmapMatrixSource => ({
+    revision: 1, rowCount: rows, columnCount: columns, domain: { min: 0, max: rows * columns },
+    query(request) {
+      if (failing) throw new Error('unavailable');
+      const { rowStart, rowEnd, columnStart, columnEnd } = request;
+      const count = (rowEnd - rowStart) * (columnEnd - columnStart);
+      return [{ rowStart, rowEnd, columnStart, columnEnd, count, validCount: count, min: 0, max: count, sum: count }];
+    },
+    getCell: (row, column) => ({ value: row * columns + column, rowLabel: `R${row}`, columnLabel: `C${column}` }),
+  });
+  const settled = (el: LyraHeatmap) => waitUntil(() => el.shadowRoot?.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'source settled');
+
+  it('recolors calendar quartiles when domain switches negative days to data', async () => {
+    const days = [-5, -4, -3, 1, 2, 3].map((value, index) => ({ date: `2026-03-0${index + 1}`, value }));
+    const data = { kind: 'calendar' as const, days };
+    const pinned = await fixture<LyraHeatmap>(html`<lr-heatmap .domain=${[-5, 3]} .data=${data}></lr-heatmap>`);
+    const late = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${data}></lr-heatmap>`);
+    await waitUntil(() => pinned.exportData('png') !== '' && late.exportData('png') !== '');
+    late.domain = [-5, 3];
+    await late.updateComplete;
+    await waitUntil(() => late.exportData('png') === pinned.exportData('png'), 'late domain paints like a pinned one');
+  });
+
+  it('reads blank, hole and nullish matrix labels as empty text', async () => {
+    const colLabels = new Array<string>(2);
+    colLabels[1] = 'Y';
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells row-label-width="12"
+      .data=${{ kind: 'matrix', rowLabels: [null, 'B'] as unknown as string[], colLabels, values: [[1, 2], [3, 4]] }}></lr-heatmap>`);
+    await waitUntil(() => el.matrixGeometry !== undefined);
+    const names = [...el.shadowRoot!.querySelectorAll('[part="cell"]')].map((cell) => cell.getAttribute('aria-label') ?? '');
+    expect(names.length).to.equal(4);
+    expect(names.filter((name) => /null|undefined/.test(name))).to.deep.equal([]);
+  });
+
+  it('exports CSV from malformed records without throwing and keeps first-valid calendar dates', () => {
+    const el = document.createElement('lr-heatmap') as LyraHeatmap;
+    el.data = { kind: 'calendar', days: [null, { date: '2026-01-01', value: 1 }, { date: '2026-01-01', value: 9 }] } as never;
+    expect(el.exportData('csv')).to.equal('date,value\r\n2026-01-01,1');
+    el.data = { kind: 'matrix', rowLabels: ['A', 'B'], colLabels: ['X'], values: [null, [2]] } as never;
+    expect(el.exportData('csv')).to.equal('row,column,value\r\nB,X,2');
+  });
+
+  it('does not take focus back after it moved elsewhere during an arrow-key cell move', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-heatmap accessible-cells .data=${matrix}></lr-heatmap><button type="button">Away</button></div>`);
+    const el = wrapper.querySelector('lr-heatmap')!;
+    const away = wrapper.querySelector('button')!;
+    const cell = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="cell"]')!;
+    await focusByKeyboard(cell);
+    key(cell, { key: 'ArrowRight' });
+    away.focus();
+    await el.updateComplete;
+    await aTimeout(0);
+    expect(document.activeElement === away).to.equal(true);
+  });
+
+  it('names its internal role owner when the host aria-label is only whitespace', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap aria-label="   " .data=${matrix}></lr-heatmap>`);
+    expect(canvasOf(el).getAttribute('aria-label')!.trim()).to.not.equal('');
+    el.accessibleCells = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="cells"]')!.getAttribute('aria-label')!.trim()).to.not.equal('');
+  });
+
+  it('stops arrow navigation at a non-interactive matrix-source edge instead of retrying it', async () => {
+    let edgeProbes = 0;
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="inline-size: 320px" .matrixSource=${exactSource(1, 4)}
+      .cellInteractive=${(pos: { col?: number }) => { if (pos.col === 3) edgeProbes++; return (pos.col ?? 0) < 2; }}></lr-heatmap>`);
+    await settled(el);
+    await focusByKeyboard(canvasOf(el));
+    key(canvasOf(el), { key: 'ArrowRight' });
+    await waitUntil(() => el.matrixController?.cursor?.col === 1, 'first move lands on the last interactive cell');
+    key(canvasOf(el), { key: 'ArrowRight' });
+    await waitUntil(() => edgeProbes > 0, 'edge cell probed');
+    await aTimeout(200);
+    expect(edgeProbes).to.equal(1);
+  });
+
+  it('describes a failed exact window without claiming it is loading', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells style="inline-size: 320px" .matrixSource=${exactSource(2, 2, true)}></lr-heatmap>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-error"]') !== null, 'source failed');
+    expect(el.shadowRoot!.querySelector('[part="source-exact-window"]')!.getAttribute('aria-label')).to.not.equal('Loading…');
+  });
+
+  it('gives the source tooltip the host direction', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap dir="rtl" style="inline-size: 320px" .matrixSource=${exactSource(4, 4)}></lr-heatmap>`);
+    await settled(el);
+    const bounds = canvasOf(el).getBoundingClientRect();
+    canvasOf(el).dispatchEvent(new MouseEvent('mousemove', { clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 }));
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="tooltip"]') !== null);
+    const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    expect([tip.localName, tip.getAttribute('dir')]).to.deep.equal(['div', 'rtl']);
+  });
+
+  it('styles disabled and selected exact-window cells and frames the tooltip in forced colors', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells style="inline-size: 320px"
+      .matrixSource=${exactSource(2, 2)} .selectedCell=${{ row: 0, col: 0 }}
+      .cellInteractive=${(pos: { col?: number }) => pos.col !== 1}></lr-heatmap>`);
+    await settled(el);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="source-exact-window"] [part="cell"]').length === 4, 'exact window rendered');
+    const cellAt = (row: number, col: number) => el.shadowRoot!.querySelector<HTMLElement>(`[data-source-row="${row}"][data-source-col="${col}"]`)!;
+    expect(getComputedStyle(cellAt(0, 1)).cursor).to.equal('default');
+    expect(getComputedStyle(cellAt(0, 0)).borderTopColor).to.not.equal(getComputedStyle(cellAt(1, 0)).borderTopColor);
+
+    const plain = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${matrix}></lr-heatmap>`);
+    (plain as unknown as { hoverCell: { row: number; col: number } | null }).hoverCell = { row: 0, col: 0 };
+    await plain.updateComplete;
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      expect(getComputedStyle(plain.shadowRoot!.querySelector('[part="tooltip"]')!).borderTopStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+});

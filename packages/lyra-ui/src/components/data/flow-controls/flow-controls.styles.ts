@@ -1,5 +1,6 @@
 import { iconAction, iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -27,10 +28,7 @@ export const styles = css`
     flex-wrap: nowrap;
   }
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
     box-shadow: none;
   }
   ${iconActionStyles(":is([part='zoom-in'], [part='zoom-out'], [part='fit'], [part='lock'])", {
@@ -40,12 +38,6 @@ export const styles = css`
     hoverBackground: 'var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))',
     activeBackground: `var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-color-neutral-fill-quiet)').cssText})`,
   })}
-  [part='zoom-in'],
-  [part='zoom-out'],
-  [part='fit'],
-  [part='lock'] {
-    transition: background-color var(--lr-transition-fast);
-  }
   ::slotted(button) {
     --_lr-icon-button-color-default: var(--lr-color-text);
     --_lr-flow-controls-hover-bg: var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet));
@@ -53,25 +45,28 @@ export const styles = css`
     ${iconHitTarget}
     ${iconAction}
     ${interactiveTransition}
-  }
-  [part='lock'][aria-pressed='true'] {
-    --_lr-icon-button-color-default: var(--lr-flow-controls-lock-active-color, var(--lr-color-brand));
-    --_lr-icon-button-color-hover-default: var(--lr-flow-controls-lock-active-color, var(--lr-color-brand));
-    --_lr-icon-button-color-active-default: var(--lr-flow-controls-lock-active-color, var(--lr-color-brand));
-  }
-  ::slotted(button) {
     max-inline-size: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* The pressed lock paints from its own token, so a resting --lr-icon-button-color never hides
+     the locked state; the pointer tokens still apply on top of it. */
+  [part='lock'][aria-pressed='true'] {
+    --_lr-flow-controls-lock-color: var(--lr-flow-controls-lock-active-color, var(--lr-color-brand));
+    --_lr-icon-button-color-hover-default: var(--_lr-flow-controls-lock-color);
+    --_lr-icon-button-color-active-default: var(--_lr-flow-controls-lock-color);
+    color: var(--_lr-flow-controls-lock-color);
   }
   ::slotted([hidden]:not([hidden='until-found' i])) {
     display: none;
   }
   ::slotted(button:hover:not(:disabled)) {
     background: var(--_lr-flow-controls-hover-bg);
+    @media (forced-colors: active) { background: Highlight; color: HighlightText; }
   }
   ::slotted(button:active:not(:disabled)) {
     background: var(--_lr-flow-controls-active-bg);
+    @media (forced-colors: active) { background: Highlight; color: HighlightText; }
   }
   ::slotted(button:disabled) {
     ${disabledControl}

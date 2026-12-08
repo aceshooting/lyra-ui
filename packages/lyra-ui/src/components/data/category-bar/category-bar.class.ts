@@ -70,6 +70,8 @@ interface ResolvedRange {
  *
  * `markers` adds named comparison points beside the single `marker`. A legend displays their
  * names and values. Each one contributes its named range to the accessible description.
+ * With `withLabels`, the scale's end value keeps its own space at the inline end: a narrow
+ * trailing range's start value is truncated before it rather than painted underneath.
  * `values`, `variants` and `markers` are owned collections: each assignment is detached into a frozen
  * snapshot, so later caller mutation has no effect until a new array is assigned.
  *
@@ -212,14 +214,14 @@ export class LyraCategoryBar extends LyraElement {
     const ranges = this.resolveRanges(min);
     const last = ranges[ranges.length - 1];
     const total = last ? last.offset + last.width : 0;
+    const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
     if (!(total > 0) || !Number.isFinite(total) || !Number.isFinite(min + total)) {
-      return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base" role="group" aria-label=${name}><p part="empty">${this.localize('noData')}</p></div>`;
     }
     const drawn = ranges.filter((range) => range.width > 0);
     // Unset stays unset; any other value must be finite to draw a marker.
     const markerInput = this.marker == null ? Number.NaN : Number(this.marker);
     const marker = Number.isFinite(markerInput) ? finiteNumber(markerInput, 0) : null;
-    const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
     const comparisons = this.comparisonMarkers(drawn);
     const descriptions = comparisons.map(point => point.description);
     if (marker !== null) descriptions.unshift(this.markerDescription(drawn, marker, this.formatValue(marker, 'marker')));
@@ -256,7 +258,9 @@ export class LyraCategoryBar extends LyraElement {
                 >${this.formatValue(range.start, 'tick')}</span
               >`,
             )}
-            <span part="range-label" data-end>${this.formatValue(min + total, 'tick')}</span>
+            <span part="range-label" data-end style=${styleMap({
+              '--_lr-category-bar-end-label-max-size': this.percent(drawn[drawn.length - 1]!.width, total),
+            })}>${this.formatValue(min + total, 'tick')}</span>
           </div>`
         : nothing}
       ${comparisons.length ? html`<div part="marker-legend" aria-hidden="true">

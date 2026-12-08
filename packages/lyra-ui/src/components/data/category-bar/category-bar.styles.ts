@@ -1,9 +1,10 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     font-family: var(--lr-font);
     color: var(--lr-color-text);
   }
@@ -104,9 +105,15 @@ export const styles = css`
     text-align: start;
   }
 
+  /* The end value follows the last range's start value in flow and is never wider than that
+     range, so only that start value gives way: it truncates before the end value instead of under
+     it, and earlier boundary values keep their positions. */
+  [part='range-label']:nth-last-child(2) {
+    flex: 0 1 var(--_lr-category-bar-label-inline-size, auto);
+  }
+
   [part='range-label'][data-end] {
-    position: absolute;
-    inset-inline-end: 0;
+    max-inline-size: var(--_lr-category-bar-end-label-max-size, none);
   }
 
   [part='empty'] {
@@ -135,6 +142,7 @@ export const styles = css`
       text-overflow: ellipsis;
     }
     [part='range-label'][data-end] {
+      max-inline-size: none;
       text-align: end;
     }
   }

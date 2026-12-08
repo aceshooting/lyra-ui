@@ -1,6 +1,6 @@
 import { css } from 'lit';
-import { flowStatusPaint } from '../flow-canvas/flow-status.styles.js';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
+import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   ${flowStatusPaint}
@@ -28,12 +28,12 @@ export const styles = css`
   /* Chrome-less escape, mirroring the shared LyraFrame vocabulary's frame="plain" (and
      lr-callout's [inline]): the strip often sits inside a host toolbar that already draws its own
      border/background, where this floating-surface chrome doubles the frame. Only the box
-     decoration goes -- the flex layout, gap and per-status count dots stay. */
-  :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+     decoration goes -- the flex layout, gap and per-status count dots stay. The same reset
+     collapses the base when the summary is omitted and nothing is slotted, so no empty pill
+     paints. */
+  :host([frame='plain']) [part='base'],
+  [part='base'].bare {
+    ${plainFrameBase}
     box-shadow: none;
   }
   [part='summary'] {

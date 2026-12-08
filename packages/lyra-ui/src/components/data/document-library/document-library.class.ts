@@ -1,7 +1,7 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { compareNullable } from '../../../internal/sort-compare.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import type { LyraPageResult, LyraSourceRecord, LyraCursorNavigationState } from '../../../data-sources.js';
 import { SourceCursorController } from '../../../internal/source-cursor-controller.js';
@@ -154,7 +154,9 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * @csspart search - The `<lr-input>` search field.
  * @csspart tag-filter - The `<lr-combobox>` tag facet filter. Only rendered while at least one
  *   document declares a `tags` entry.
- * @csspart limit - The count of distinct tags omitted from the facet.
+ * @csspart limit - A note counting what was left out: the documents omitted from a local
+ *   inventory past `maxDocuments` (see `documentsTruncated`), or the distinct tags omitted from
+ *   the facet. Each renders as its own `limit` note.
  * @csspart selection-bar - The ordinary, non-live "N selected" / "Clear selection" bar. Only
  *   rendered while `selectedDocumentIds` is non-empty; selection announcements use the shared light-DOM
  *   polite sink.
@@ -450,7 +452,11 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
         @click=${() => { void this.nextCursorPage(); }}>${this.localize('next')}</button>
       <button type="button" part="cursor-restart" aria-disabled=${String(blocked)}
         @click=${() => { void this.restartCursorSource(); }}>${this.localize('documentLibraryCursorRestart')}</button>
-      <span part="cursor-status">${navigation.atEnd ? this.localize('documentLibraryCursorEnd') : ''}${navigation.historyTruncated ? this.localize('documentLibraryCursorHistoryLimit') : ''}</span>
+      <span part="cursor-status">${navigation.atEnd
+        ? html`<span>${this.localize('documentLibraryCursorEnd')}</span>`
+        : nothing}${navigation.historyTruncated
+        ? html`<span>${this.localize('documentLibraryCursorHistoryLimit')}</span>`
+        : nothing}</span>
     </nav>`;
   }
 
@@ -598,7 +604,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (this.sourceFilterEvent) {
       this.sourceFilterEvent = false;
       this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: result.total }));
-      this.emit('lr-filter-change', Object.freeze({ searchTerm: this.searchTerm, tags: Object.freeze([...this.tagFilter]), matchCount: result.total }));
+      this.emit('lr-filter-change', Object.freeze({ searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]), matchCount: result.total }));
     }
   }
 
@@ -693,7 +699,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.sourceSelectionEvent = undefined;
     this.selectionSource = value;
     const previous = this._selectedDocumentIds;
-    this._selectedDocumentIds = this.snapshotIds(isRuntimeArray(value) ? value : []);
+    this._selectedDocumentIds = this.snapshotIds(value);
     this.requestUpdate('selectedDocumentIds', previous);
   }
 
@@ -724,7 +730,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     }
     this.tagFilterSource = value;
     const previous = this._tagFilter;
-    this._tagFilter = this.snapshotIds(isRuntimeArray(value) ? value : []);
+    this._tagFilter = this.snapshotIds(value);
     this.requestUpdate('tagFilter', previous);
   }
 
@@ -851,17 +857,16 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
 
   private sourceAnnouncementInitialized = false;
-  private childRegistration?: Promise<unknown>;
+  /** Whether the latest render produced the tag facet, the one child whose registration is deferred. */
+  private rendersTagFilter = false;
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('document-library', this.renderRoot) ?? this.childRegistration;
+    if (this.rendersTagFilter) ensureLazyChildren(this, 'document-library');
     if (this.sourceAnnouncementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
       (changed.has('documents') || changed.has('maxDocuments'))) {
       this.announcements.announcePolite(this.localize('documentLibraryOmitted', undefined, { count: this.documentsTruncated }));
@@ -902,12 +907,17 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     return { rows: Object.freeze(rows), omitted: length - rows.length };
   }
 
-  private snapshotIds(ids: Iterable<string>): readonly string[] {
+  /** At most the first 10,000 unique string ids. Inspected entries are bounded too, so a huge
+   *  sparse or duplicate-heavy array cannot stall the page; non-string entries are skipped. */
+  private snapshotIds(ids: unknown): readonly string[] {
     const snapshot: string[] = [];
     const seen = new Set<string>();
+    if (!isRuntimeArray(ids)) return Object.freeze(snapshot);
+    let inspected = 0;
     try {
       for (const id of ids) {
-        if (seen.has(id)) continue;
+        if (++inspected > MAX_LIBRARY_COLLECTION_ENTRIES * 2) break;
+        if (typeof id !== 'string' || seen.has(id)) continue;
         seen.add(id);
         snapshot.push(id);
         if (snapshot.length >= MAX_LIBRARY_COLLECTION_ENTRIES) break;
@@ -1003,11 +1013,16 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     return this.documentDates.get(document);
   }
 
+  /** Only the documented sort keys read a field; any other (an untyped attribute value) sorts
+   *  nothing, so it can never index an arbitrary or inherited property of a document. */
   private sortValue(document: LibraryDocument): string | number {
     switch (this.sortKey) {
       case 'freshness': return document.freshness ? FRESHNESS_RANK[document.freshness] : 3;
       case 'updatedAt': return this.documentDate(document)?.getTime() ?? 0;
-      default: return document[this.sortKey] ?? '';
+      case 'name': return document.name;
+      case 'version': return document.version ?? '';
+      case 'owner': return document.owner ?? '';
+      default: return '';
     }
   }
 
@@ -1066,7 +1081,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private emitFilterChange(): void {
     if (this.cursorMode) {
-      this.emit('lr-query-change', Object.freeze({ searchTerm: this.searchTerm, tags: Object.freeze([...this.tagFilter]) }));
+      this.emit('lr-query-change', Object.freeze({ searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]) }));
       return;
     }
     if (this.sourceMode) { this.sourceFilterEvent = true; return; }
@@ -1074,7 +1089,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.matchingDocuments.length }));
     this.emit(
       'lr-filter-change',
-      Object.freeze({ searchTerm: this.searchTerm, tags, matchCount: this.matchingDocuments.length })
+      Object.freeze({ searchTerm: this.searchTerm ?? '', tags, matchCount: this.matchingDocuments.length })
     );
   }
 
@@ -1408,6 +1423,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
         : this.localize('documentLibraryNoMatchesHeading');
 
     const omittedTags = this.sourceMode ? facetTotal - tags.length : tags.length - MAX_TAG_FACETS;
+    this.rendersTagFilter = tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0);
     return html`
       <div part="base" role="region" aria-label=${label}>
         <div part="toolbar">
@@ -1415,7 +1431,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             part="search"
             type="search"
             .size=${this.size ?? 'm'}
-            .value=${this.searchTerm}
+            .value=${this.searchTerm ?? ''}
             placeholder=${this.localize('documentLibrarySearchPlaceholder')}
             aria-label=${this.localize('documentLibrarySearchPlaceholder')}
             @input=${this.stopOwnedEvent}
@@ -1423,7 +1439,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             @lr-input=${this.onSearchInput}
             @lr-change=${this.stopOwnedEvent}
           ></lr-input>
-          ${tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0)
+          ${this.rendersTagFilter
             ? html`<lr-combobox .strings=${this.strings}
                 part="tag-filter"
                 multiple

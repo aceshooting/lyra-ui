@@ -5,7 +5,10 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { bdi } from '../../../internal/bidi.js';
-import { isCrossRealmPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
+import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
+import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './description-list.styles.js';
@@ -21,6 +24,34 @@ export interface LyraDescriptionListItem {
   readonly icon?: string;
   /** Decorative leading color swatch, any CSS color. An invalid color is ignored. */
   readonly swatch?: string;
+}
+
+/** One validated item, read once from own data properties so no caller getter runs at render. */
+interface ProjectedDescriptionListItem {
+  readonly label: string;
+  readonly value: string | number;
+  readonly align: unknown;
+  readonly icon: string | undefined;
+  readonly swatch: string | undefined;
+}
+
+const EMPTY_ITEMS: readonly ProjectedDescriptionListItem[] = Object.freeze([]);
+
+function projectDescriptionListItem(item: unknown): ProjectedDescriptionListItem | undefined {
+  if (!isCrossRealmPlainRecord(item)) return undefined;
+  const label = readOwnDataValue(item, 'label');
+  const value = readOwnDataValue(item, 'value');
+  if (typeof label !== 'string') return undefined;
+  if (typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value))) return undefined;
+  const icon = readOwnDataValue(item, 'icon');
+  const swatch = readOwnDataValue(item, 'swatch');
+  return Object.freeze({
+    label,
+    value,
+    align: readOwnDataValue(item, 'align'),
+    icon: typeof icon === 'string' && icon.trim() ? icon.trim() : undefined,
+    swatch: typeof swatch === 'string' ? sanitizeCssColor(swatch.trim()) : undefined,
+  });
 }
 
 /**
@@ -51,7 +82,8 @@ export interface LyraDescriptionListItem {
 export class LyraDescriptionList extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
-  /** Plain label/value pairs shown when the default slot is empty. */
+  /** Plain label/value pairs shown when the default slot is empty. Read when assigned: reassign a
+   *  new array to change them. At most the first 10,000 entries render. */
   @property({ attribute: false }) items: readonly LyraDescriptionListItem[] = [];
 
   /** One column stacks each term above its description. Two columns place them side by side.
@@ -65,17 +97,29 @@ export class LyraDescriptionList extends LyraElement {
   @property({ attribute: 'icon-library' }) iconLibrary?: string;
 
   private readonly slots = new SlotPresenceController(this);
+  private projectedSource: unknown = EMPTY_ITEMS;
+  private projectedItems: readonly ProjectedDescriptionListItem[] = EMPTY_ITEMS;
+  /** Whether the latest render produced a generated lead icon, whose registration may be deferred. */
+  private rendersIcon = false;
 
-  private renderItem(item: unknown): TemplateResult | typeof nothing {
-    if (!isCrossRealmPlainRecord(item) || typeof item['label'] !== 'string') return nothing;
-    const { label, value, align, icon, swatch } = item;
-    if (typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value))) return nothing;
+  /** A bounded, descriptor-only view of `items`, projected once per assigned collection. */
+  private get effectiveItems(): readonly ProjectedDescriptionListItem[] {
+    const source: unknown = this.items;
+    if (source !== this.projectedSource) {
+      this.projectedSource = source;
+      this.projectedItems = projectFrozenRows(source, projectDescriptionListItem, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_ITEMS);
+    }
+    return this.projectedItems;
+  }
+
+  private renderItem({ label, value, align, icon, swatch }: ProjectedDescriptionListItem): TemplateResult {
     const numeric = typeof value === 'number';
     const endAligned = align === 'end' || (align !== 'start' && numeric);
     const text = numeric ? getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(value) : value;
-    const chip = typeof swatch === 'string' && swatch.trim() && CSS.supports('color', swatch.trim())
-      ? html`<span part="lead swatch" aria-hidden="true" style=${styleMap({ '--_lr-description-list-swatch': swatch.trim() })}></span>`
-      : typeof icon === 'string' && icon
+    if (!swatch && icon) this.rendersIcon = true;
+    const chip = swatch
+      ? html`<span part="lead swatch" data-fill aria-hidden="true" style=${styleMap({ '--_lr-description-list-swatch': swatch })}></span>`
+      : icon
         ? html`<lr-icon part="lead" name=${icon} library=${this.iconLibrary ?? nothing} aria-hidden="true"></lr-icon>`
         : nothing;
     return html`<dt part="label" data-lead=${chip === nothing ? nothing : ''}>${chip}${bdi(label)}</dt><dd part="value" data-align=${endAligned ? 'end' : nothing}>${bdi(text)}</dd>`;
@@ -87,11 +131,12 @@ export class LyraDescriptionList extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'description-list');
+    if (this.rendersIcon) ensureLazyChildren(this, 'description-list');
   }
 
   override render(): TemplateResult {
-    const items = !this.slots.hasResolved() && isRuntimeArray(this.items) ? this.items : [];
+    this.rendersIcon = false;
+    const items = this.slots.hasResolved() ? EMPTY_ITEMS : this.effectiveItems;
     return html`<dl part="base"><slot></slot>${items.map((item) => this.renderItem(item))}</dl>`;
   }
 }

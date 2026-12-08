@@ -1,0 +1,5 @@
+---
+"@aceshooting/lyra-ui": patch
+---
+
+Harden data components: `lr-calendar`, `lr-category-bar`, `lr-chord`, `lr-choropleth` and `lr-condition-builder` keep keyboard focus when controls are disabled or removed, normalize selected dates, stop clipping labels under enlarged text and overflowing narrow layouts, and the condition builder shows every validation issue and adds a styleable `limit` part; `lr-context-meter`, `lr-data-grid`, `lr-description-list`, `lr-document-library` and `lr-env-list` handle hostile or oversized input safely, keep a correct grid tab stop, ARIA row model, selection-mode fallback and contained child events, and stop swatches from loading remote resources; `lr-file-tree` and the flow components fix RTL focus centering and empty state, companion placement, source-mode card state, cross-document interaction and hostile data handling; `lr-flow-run-status`, `lr-funnel`, `lr-gauge`, `lr-graph-query-builder` and `lr-heatmap` harden labels, validation, focus, forced colors, RTL and malformed input, and do less redundant rendering work.

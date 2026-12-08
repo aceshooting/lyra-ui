@@ -1,6 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-file-tree.js';
 import type { FileTreeNode, LyraFileTree } from '../../lr-file-tree.js';
+import type { LyraTree } from '../../lr-tree.js';
+import type { LyraTreeItem } from '../../lr-tree-item.js';
 
 for (const field of ['name', 'kind', 'mimeType', 'gitStatus', 'additions', 'deletions', 'hasChildren', 'children']) {
   it(`admits the next valid same-path node after a rejected ${field} getter`, async () => {
@@ -72,4 +74,62 @@ it('forwards size to the composed tree', async () => {
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('lr-tree')!.size).to.equal('l');
   expect(el.getAttribute('size')).to.equal('l');
+});
+
+it('reports entries setChildren() omits and keeps earlier omissions reported', async () => {
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree .nodes=${[
+    { path: 'a', kind: 'directory', hasChildren: true },
+    { path: 'b', kind: 'directory', hasChildren: true },
+  ]}></lr-file-tree>`);
+  expect(el.dataTruncated).to.equal(false);
+  el.setChildren('a', [{ path: 'a/x' }, { path: 'a/x' }, { path: ' ' }]);
+  await el.updateComplete;
+  expect(el.nodes[0]!.children!.map(node => node.path)).to.deep.equal(['a/x']);
+  expect(el.dataTruncated).to.equal(true);
+  el.setChildren('b', [{ path: 'b/y' }]);
+  await el.updateComplete;
+  expect(el.nodes[1]!.children!.map(node => node.path)).to.deep.equal(['b/y']);
+  expect(el.dataTruncated, 'the omitted duplicate and blank entries are still omitted').to.equal(true);
+});
+
+describe('over-budget expansion state', () => {
+  const listing = (): FileTreeNode[] => [
+    { path: 'src', kind: 'directory', children: [{ path: 'src/app.ts' }] },
+    { path: 'vendor', kind: 'directory', children: Array.from({ length: 1_001 }, (_, index) => ({ path: `vendor/${index}.ts` })) },
+  ];
+  const settle = async (el: LyraFileTree): Promise<LyraTree> => {
+    await el.updateComplete;
+    const tree = el.shadowRoot!.querySelector<LyraTree>('lr-tree')!;
+    await tree.updateComplete;
+    return tree;
+  };
+
+  it('collapseAll() wins over an expandAll() that has not rendered yet', async () => {
+    const el = await fixture<LyraFileTree>(html`<lr-file-tree .nodes=${listing()}></lr-file-tree>`);
+    const pending = el.expandAll();
+    el.collapseAll();
+    await pending;
+    const tree = await settle(el);
+    expect([...tree.querySelectorAll<LyraTreeItem>('lr-tree-item')].map(item => item.expanded)).to.deep.equal([false, false]);
+    expect(tree.data.map(item => item.children === undefined)).to.deep.equal([true, true]);
+    expect(el.dataTruncated).to.equal(false);
+  });
+
+  it('forgets the expansion of a directory the listing dropped', async () => {
+    const el = await fixture<LyraFileTree>(html`<lr-file-tree .nodes=${listing()}></lr-file-tree>`);
+    await el.expandAll();
+    expect(el.dataTruncated).to.equal(true);
+    el.nodes = [listing()[0]!];
+    await settle(el);
+    el.nodes = listing();
+    const tree = await settle(el);
+    expect(tree.data.find(item => item.id === 'vendor')?.children).to.equal(undefined);
+    expect(el.dataTruncated).to.equal(false);
+  });
+});
+
+it('lets the host shrink inside flex and grid parents', async () => {
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree></lr-file-tree>`);
+  const style = getComputedStyle(el);
+  expect([style.minInlineSize, style.maxInlineSize]).to.deep.equal(['0px', '100%']);
 });

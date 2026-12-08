@@ -25,6 +25,7 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { bdi } from '../../../internal/bidi.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { styles } from './graph-query-builder.styles.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
@@ -192,6 +193,14 @@ function normalizeGraphQuery(value: unknown): GraphQuery {
 function normalizeTypeOptions(value: unknown): readonly GraphQueryTypeOption[] {
   if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
   return normalizeLabeledOptions(value, MAX_TYPES, MAX_TEXT);
+}
+
+/** The saved-query row actions that can own focus when their row is removed. */
+type SavedQueryAction = 'saved-load-button' | 'saved-delete-button';
+
+function sameMessages(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }
 
 function normalizeSavedQueries(value: unknown): readonly GraphQuerySavedItem[] {
@@ -371,7 +380,7 @@ export interface LyraGraphQueryBuilderEventMap {
  * @cssprop [--lr-graph-query-builder-save-color=var(--lr-color-text)] - Save button resting foreground.
  * @cssprop [--lr-graph-query-builder-save-hover-bg=var(--lr-color-brand-quiet)] - Save button hover background.
  * @cssprop --lr-graph-query-builder-save-active-bg - Save button pressed background; defaults to
- *   the current quiet-brand active mix.
+ *   the active mix of the Save hover background.
  * @cssprop [--lr-graph-query-builder-saved-load-color=var(--lr-color-text)] - Saved-query Load button foreground.
  * @cssprop --lr-graph-query-builder-saved-load-active-bg - Saved-query Load button pressed
  *   background; defaults to the current surface active mix.
@@ -405,7 +414,6 @@ export interface LyraGraphQueryBuilderEventMap {
  * @cssprop --lr-icon-button-active-border - Pressed border of the icon-only saved-query delete buttons.
  * @cssprop --lr-icon-button-hover-color - Hover foreground of the icon-only saved-query delete buttons.
  * @cssprop --lr-icon-button-active-color - Pressed foreground of the icon-only saved-query delete buttons.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.1.0
  */
@@ -548,7 +556,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         group: 'relationship' | 'node-type';
         targetValue?: string;
       }
-    | { kind: 'saved'; targetId?: string; retainsFocus: () => boolean };
+    | { kind: 'saved'; action: SavedQueryAction; targetId?: string; retainsFocus: () => boolean };
   private removalFocusGeneration = 0;
   private readonly description = new HostDescriptionController(this, () => this.renderRoot.querySelector('[part="base"]'));
 
@@ -754,11 +762,13 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   formResetCallback(): void {
-    // Cleared before the `value` assignment below, whose setter is what republishes the custom
-    // states — a reset control is pristine again, so user-valid/user-invalid must drop off it.
+    // A reset control is pristine again, so user-valid/user-invalid must drop off it. Republished
+    // explicitly: a repeat reset reassigns the same default source, which the value setter treats
+    // as no change and would otherwise leave the previous interaction states in place.
     this.hasInteracted = false;
     this.captureDefaultValue();
     this.value = this.defaultValue;
+    this.syncFormState();
     this.touchedFields = new Set();
     this.saveName = '';
   }
@@ -916,19 +926,17 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private loadQuery(item: GraphQuerySavedItem): void {
     if (this.effectiveDisabled) return;
-    const detail = (): GraphQueryLoadDetail =>
-      Object.freeze({
-      queryId: item.id,
-      query: normalizeGraphQuery(item.query),
-    });
+    // `savedQueries` already holds each query as a normalized, frozen snapshot, so the request and
+    // its accepted notification share one frozen payload.
+    const detail: GraphQueryLoadDetail = Object.freeze({ queryId: item.id, query: item.query });
     requestThenCommit({
-      requestDetail: detail(),
+      requestDetail: detail,
       emitRequest: (requestDetail, init: { cancelable: true }) => this.emit('lr-query-load-request', requestDetail, init),
       guard: this.valueGuard,
       commit: () => {
         if (this.effectiveDisabled || !this.isConnected || !this.savedQueries.includes(item)) return;
         this.setValue({ ...EMPTY_VALUE, ...item.query });
-        this.emit('lr-query-load', detail());
+        this.emit('lr-query-load', detail);
       },
     });
   }
@@ -944,16 +952,21 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.hasUpdated) this.captureDefaultValue();
+    // Validation messages are localized. The first computation runs in the constructor, before
+    // `locale`, `.strings` or an inherited language exist, and a later locale or catalog change
+    // edits no value, so republish whenever the current wording differs from the published one.
+    if (!sameMessages(this.computeValidation().errors, this._errors)) this.syncFormState();
     if (!changed.has('savedQueries')) return;
     const active = shadowFocusTarget(this) as HTMLElement | null;
-    if (active?.getAttribute('part') !== 'saved-delete-button') return;
-    const focusedId = active.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'];
+    const action = active?.getAttribute('part');
+    if (action !== 'saved-delete-button' && action !== 'saved-load-button') return;
+    const focusedId = active!.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'];
     if (!focusedId || this.savedQueries.some((item) => item.id === focusedId)) return;
     const previous = (changed.get('savedQueries') as
         | readonly GraphQuerySavedItem[] | undefined) ?? [];
     const index = previous.findIndex((item) => item.id === focusedId);
     const target = this.savedQueries[Math.min(Math.max(index, 0), this.savedQueries.length - 1)];
-    this.pendingRemovalFocus = { kind: 'saved', targetId: target?.id, retainsFocus: captureFocusContinuity(this) };
+    this.pendingRemovalFocus = { kind: 'saved', action, targetId: target?.id, retainsFocus: captureFocusContinuity(this) };
     this.removalFocusGeneration++;
   }
 
@@ -985,7 +998,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         const item = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-query-id]') ?? [])].find(
           (candidate) => candidate.dataset['queryId'] === pending.targetId
         );
-        const action = item?.querySelector<HTMLElement>('[part="saved-delete-button"]');
+        const action = item?.querySelector<HTMLElement>(`[part="${pending.action}"]`);
         if (action) {
           action.focus();
           return;
@@ -1074,11 +1087,12 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         >
           ${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}
         </lr-select>
-        <lr-chip-group part=${chipsPart}>
+        <lr-chip-group .strings=${this.strings} part=${chipsPart}>
           ${repeat(
             selectedValues,
             (t) => t,
             (t) => html`<lr-chip
+              .strings=${this.strings}
               ?removable=${!disabled}
               value=${t}
               @lr-remove=${(event: Event) => {
@@ -1097,8 +1111,10 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     const disabled = this.effectiveDisabled;
     const hops = this.hopOptions();
     const value = this._value;
-    const hasStartError = this.touchedFields.has('start-input') && Boolean(this._errors['start-input']);
-    const hasHopError = this.touchedFields.has('max-hops') && Boolean(this._errors['max-hops']);
+    // A barred (disabled) builder reports no failure, so its fields show no inline error either.
+    const barred = this.barredFromValidation;
+    const hasStartError = !barred && this.touchedFields.has('start-input') && Boolean(this._errors['start-input']);
+    const hasHopError = !barred && this.touchedFields.has('max-hops') && Boolean(this._errors['max-hops']);
     const rawHostLabel = this.getAttribute('aria-label');
     const hostLabel = rawHostLabel === '' ? '' : normalizeLabel(rawHostLabel) ?? null;
     const supporting = { idPrefix: this.supportingId, presence: this.slotPresence, hint: this.hint, errorText: this.errorText };
@@ -1113,7 +1129,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         aria-label=${hostLabel ?? nothing}
         aria-labelledby=${hostLabel === null ? this.labelId : nothing}
         aria-describedby=${describedBy || nothing}
-        aria-invalid=${this.internals.validity.valid ? 'false' : 'true'}
+        aria-invalid=${barred || this.internals.validity.valid ? 'false' : 'true'}
       >
         <div part="form-control-label label" id=${this.labelId}>
           <slot name="label"
@@ -1161,6 +1177,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                 ...this._value,
                 minHops: Number((e.target as LyraSelect).value),
               });
+              // The range error lives on max-hops; a committed minimum is enough to reveal it.
+              this.markTouched('max-hops');
             }}
           >
             ${hops.map((n) => html`<lr-option value=${String(n)}>${hopNumber.format(n)}</lr-option>`)}
@@ -1178,7 +1196,9 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                 ...this._value,
                 maxHops: Number((e.target as LyraSelect).value),
               });
+              this.markTouched('max-hops');
             }}
+            @blur=${() => this.markTouched('max-hops')}
           >
             ${hops.map((n) => html`<lr-option value=${String(n)}>${hopNumber.format(n)}</lr-option>`)}
           </lr-select>
@@ -1260,26 +1280,28 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                 ${repeat(
                   this.savedQueries,
                   (item) => item.id,
-                  (item) => html`<li part="saved-item" data-query-id=${item.id}>
+                  (item) => {
+                  // A blank saved name would leave an empty button and a dangling contextual name.
+                  const name = normalizeLabel(item.name) ?? item.id;
+                  return html`<li part="saved-item" data-query-id=${item.id}>
                     <button
                       part="saved-load-button"
                       type="button"
                       ?disabled=${disabled}
-                      aria-label=${this.localize('graphQueryLoadWithContext', undefined, { name: item.name })}
+                      aria-label=${this.localize('graphQueryLoadWithContext', undefined, { name })}
                       @click=${() => this.loadQuery(item)}
-                    >
-                      ${item.name}
-                    </button>
+                    >${bdi(name)}</button>
                     <button
                       part="saved-delete-button"
                       type="button"
                       ?disabled=${disabled}
-                      aria-label=${this.localize('graphQueryDeleteWithContext', undefined, { name: item.name })}
+                      aria-label=${this.localize('graphQueryDeleteWithContext', undefined, { name })}
                       @click=${() => this.deleteQuery(item)}
                     >
                       ${closeIcon()}
                     </button>
-                  </li>`
+                  </li>`;
+                }
                 )}
               </ul>`}
         </div>

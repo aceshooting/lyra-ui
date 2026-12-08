@@ -11,7 +11,7 @@ import {
   DEFAULT_FLOW_OUTPUTS,
   normalizeFlowStatus,
   snapshotFlowHandles,
-} from '../flow-canvas/flow-model.js';
+} from '../../../internal/flow-model.js';
 import { omittedEmptyStringConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import {
@@ -22,7 +22,7 @@ import {
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
 import { styles } from './flow-node.styles.js';
@@ -133,7 +133,8 @@ export class LyraFlowNode extends LyraElement {
   @property() heading = '';
   /** Semantic level of the visible `heading`. `none` (the default) keeps it plain text, as cards
    *  inside a canvas usually are; `1`-`6` expose it as a heading at that level, for a standalone
-   *  card in a document outline. Invalid untyped values resolve to the default `none`. */
+   *  card in a document outline. Invalid untyped values resolve to the default `none`. A blank or
+   *  whitespace-only `heading` is never exposed as a heading. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
   private _status: LyraToolStatus | null = null;
   /** Canonical tool lifecycle status. Invalid runtime/attribute values normalize to null. */
@@ -152,6 +153,7 @@ export class LyraFlowNode extends LyraElement {
   /** Text appended to the status line. */
   @property({ attribute: 'status-detail' }) statusDetail = '';
   /** Elapsed run time in milliseconds, formatted into the status line. */
+  // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.
   @property({ converter: blankNumberConverter(null), attribute: 'duration-ms' }) durationMs: number | null = null;
   /** Selected state; paints the card's selected ring outside a canvas. */
   @property({ type: Boolean, reflect: true }) selected = false;
@@ -272,14 +274,6 @@ export class LyraFlowNode extends LyraElement {
     return this.progress != null && Number.isFinite(this.progress) ? finiteRange(this.progress, 0, 0, 100) : null;
   }
 
-  /** `durationMs` normalized to a finite, non-negative value, or `null` -- same "omitted when
-   *  unset/non-finite" contract and clamp-to-`0` shape as `safeProgress` above (and as
-   *  `tool-call-chip`'s/`thinking-panel`'s own `safeDurationMs` getters); this is a purely
-   *  displayed value here (formatted by `formattedDuration()`), never fed to a timer. */
-  private get safeDurationMs(): number | null {
-    return this.durationMs != null && Number.isFinite(this.durationMs) ? finiteRange(this.durationMs, 0, 0) : null;
-  }
-
   private statusLabel(): string {
     switch (this.status) {
       case 'pending':
@@ -322,12 +316,14 @@ export class LyraFlowNode extends LyraElement {
     const clampedProgress = this.safeProgress;
     // A removed `heading-level` attribute arrives as null; it restores the plain-text default
     // rather than falling through to the invalid-value level.
-    const headingLevel = this.heading ? resolveHeadingLevel(this.headingLevel, 'none') : undefined;
+    // A blank heading renders no heading semantics: an empty role="heading" names nothing.
+    const hasHeading = normalizeLabel(this.heading) !== undefined;
+    const headingLevel = hasHeading ? resolveHeadingLevel(this.headingLevel, 'none') : undefined;
     return html`<div part="base">
       <div class="handles handles-input" ?hidden=${this.inputs.length === 0}>${this.inputs.map((h) => this.handleTemplate('input', h))}</div>
       <div part="card" class="card" ?data-pulse=${this.pulsesRing}>
         <slot name="header"></slot>
-        <div part="header" ?hidden=${(this.slotPresence.has('header') && !this.renderSlotPresence(false)) || (!this.heading && !this.slotPresence.has('start'))}>
+        <div part="header" ?hidden=${this.slotPresence.hasResolved('header') || (!hasHeading && !this.slotPresence.has('start'))}>
           <slot name="start" part="icon"></slot>
           <span
             part="heading"
@@ -367,19 +363,11 @@ export class LyraFlowNode extends LyraElement {
     </div>`;
   }
 
+  /** The displayed duration only; a negative value clamps to 0 and an unset or non-finite one
+   *  renders nothing. */
   private formattedDuration(): string {
-    const durationMs = this.safeDurationMs;
-    if (durationMs == null) return '';
-    const formatter = getNumberFormat(this.effectiveLocale, {
-      maximumFractionDigits: 1,
-    });
-    return durationMs < 1000
-      ? this.localize('durationMilliseconds', undefined, {
-          value: formatter.format(Math.round(durationMs)),
-        })
-      : this.localize('durationSeconds', undefined, {
-          value: formatter.format(Math.round(durationMs / 100) / 10),
-        });
+    const durationMs = safeDurationMs(this.durationMs);
+    return durationMs == null ? '' : formatShortDuration(this.localize.bind(this), this.effectiveLocale, durationMs);
   }
 
   private statusText(): string {

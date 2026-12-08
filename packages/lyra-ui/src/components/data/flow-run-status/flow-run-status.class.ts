@@ -6,14 +6,12 @@ import type { LyraFrame } from '../../../internal/variants.js';
 import type { LyraToolStatus } from '../../../internal/shared-unions.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
-import {
-  Announcer,
-  AnnouncementSinkController,
-} from '../../../internal/announcer.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import type { FlowRunDecorations } from '../flow-canvas/flow-types.js';
-import { snapshotFlowDecorations } from '../flow-canvas/flow-model.js';
-import { FlowCanvasCompanionController } from '../flow-canvas/flow-companion-controller.js';
+import { snapshotFlowDecorations } from '../../../internal/flow-model.js';
+import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { styles } from './flow-run-status.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -117,16 +115,15 @@ export class LyraFlowRunStatus extends LyraElement {
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
   @state() private liveText = '';
-  private readonly announcer = new Announcer({
-    onFlush: (text) => {
-      this.announcementController.announcePolite(text);
-      this.liveText = text;
-    },
-  });
-  /** Handle on the shared light-DOM live region every flush actually announces through -- a region
+  /** Handle on the shared light-DOM live region every announcement goes through -- a region
    *  rendered inside this shadow root is not reliably announced (JAWS with Firefox ignores one
    *  outright), so `[part="live-region"]` is only an `aria-hidden` mirror. */
   private readonly announcementController = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly slots = new SlotPresenceController(this);
+  /** The `for` value the companion controller last resolved against. A `for` written before the
+   *  first update (pre-upgrade property, or a synchronous write right after `append()`) differs
+   *  from the value `connectedCallback()` resolved, so the first update re-targets only then. */
+  private resolvedFor: string | null = null;
   private canvasEl?: FlowCanvasLike;
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
@@ -140,24 +137,19 @@ export class LyraFlowRunStatus extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
-    // Acquired on connect, not on the first announcement: assistive tech has to have been
-    // observing a live region *before* text arrives for the change to be announced at all.
+    this.resolvedFor = this.for;
     this.companionController.connect();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.companionController.disconnect();
-    this.announcer.cancel();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
     this.announcementController.adopted();
+    this.resolvedFor = this.for;
     this.companionController.adopt();
   }
 
@@ -175,7 +167,10 @@ export class LyraFlowRunStatus extends LyraElement {
   // update completed" warning.
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && changed.has('for')) this.companionController.targetIdChanged();
+    if (changed.has('for') && this.for !== this.resolvedFor) {
+      this.resolvedFor = this.for;
+      this.companionController.targetIdChanged();
+    }
     if (changed.has('decorations')) {
       this.announceTransitions(changed.get('decorations') as FlowRunDecorations | undefined);
     }
@@ -217,32 +212,53 @@ export class LyraFlowRunStatus extends LyraElement {
     return this.localize('statusDenied');
   }
 
+  /** Announces through the shared sink and mirrors the text into `[part="live-region"]`. A
+   *  disconnected host announces nothing, so its mirror keeps the last text actually announced. */
+  private announce(text: string): void {
+    if (!this.isConnected) return;
+    this.announcementController.announcePolite(text);
+    this.liveText = text;
+  }
+
   private announceTransitions(previous: FlowRunDecorations | undefined): void {
     if (!previous) return; // first assignment -- nothing to compare against, no spam on mount
-    const changed = Object.entries(this.decorations).filter(
-      ([id, decoration]) => previous[id]?.status !== decoration.status,
-    );
+    const decorations = this.decorations;
+    // Stops one past the listing ceiling: a larger batch is summarized, never enumerated.
+    const changed: [string, LyraToolStatus][] = [];
+    for (const id of Object.keys(decorations)) {
+      const status = decorations[id]!.status;
+      if (Object.hasOwn(previous, id) && previous[id]!.status === status) continue;
+      changed.push([id, status]);
+      if (changed.length > MAX_LISTED_TRANSITIONS) break;
+    }
     if (changed.length === 0) return;
     if (changed.length > MAX_LISTED_TRANSITIONS) {
       const { done, total } = this.summary();
       const number = getNumberFormat(this.effectiveLocale);
-      this.announcer.announce(
+      this.announce(
         this.localize('flowRunSummary', undefined, { done: number.format(done), total: number.format(total), pluralCount: total }),
-        { force: true },
       );
       return;
     }
-    const nodes = new Map(this.canvasEl?.nodes.map((node) => [node.id, node]));
-    const messages = changed.map(([id, decoration]) => {
-      const node = nodes.get(id);
-      const label =
-        node?.accessibleLabel || (typeof node?.data?.['label'] === 'string' ? node.data['label'] : id);
-      return this.localize('flowRunStepStatus', undefined, { label, status: this.statusLabel(decoration.status) });
-    });
-    this.announcer.announce(
-      getListFormat(this.effectiveLocale, { type: 'conjunction', style: 'long' }).format(messages),
-      { force: true },
+    const labels = this.stepLabels(changed.map(([id]) => id));
+    const messages = changed.map(([id, status]) =>
+      this.localize('flowRunStepStatus', undefined, { label: labels.get(id) ?? id, status: this.statusLabel(status) }),
     );
+    this.announce(getListFormat(this.effectiveLocale, { type: 'conjunction', style: 'long' }).format(messages));
+  }
+
+  /** Names each changed step like the canvas does (non-blank accessible label, then non-blank
+   *  `data.label`, then the id), scanning the canvas nodes once and stopping when all are found. */
+  private stepLabels(ids: readonly string[]): Map<string, string> {
+    const labels = new Map<string, string>();
+    const wanted = new Set(ids);
+    for (const node of this.canvasEl?.nodes ?? []) {
+      if (wanted.size === 0) break;
+      if (!wanted.delete(node.id)) continue;
+      const label = normalizeLabel(node.accessibleLabel) ?? normalizeLabel(node.data?.['label']);
+      if (label !== undefined) labels.set(node.id, label);
+    }
+    return labels;
   }
 
   // The tally runs directly over `this.decorations` (this element's own pushed-in state, matching
@@ -272,28 +288,33 @@ export class LyraFlowRunStatus extends LyraElement {
   override render(): TemplateResult {
     const label = normalizeLabel(this.label) ?? this.localize('flowRunStatusLabel');
     const ariaLabel = hostAriaLabel(this) === '' ? '' : resolveAccessibleName(this, label) ?? label;
-    const { done, total, counts } = this.summary();
-    const number = getNumberFormat(this.effectiveLocale);
-    return html`<div part="base" role="group" aria-label=${ariaLabel}>
-      ${this.withoutSummary
-        ? ''
-        : html`
-            <div part="summary">${this.localize('flowRunSummary', undefined, {
-              done: number.format(done),
-              total: number.format(total),
-              pluralCount: total,
-            })}</div>
-            ${ALL_STATUSES.filter((s) => counts[s] > 0).map(
-              (s) => html`<span part="count" data-status=${s}><span class="tone-dot"></span>${this.localize(
-                'flowRunStatusCount',
-                undefined,
-                { status: this.statusLabel(s), count: number.format(counts[s]) },
-              )}</span>`,
-            )}
-          `}
+    // With no visible strip and no slotted chrome there is nothing to frame: the base collapses
+    // instead of painting an empty bordered pill. The host stays rendered for announcements.
+    const bare = this.withoutSummary && !this.slots.has();
+    return html`<div part="base" class=${bare ? 'bare' : ''} role="group" aria-label=${ariaLabel}>
+      ${this.withoutSummary ? '' : this.renderSummary()}
       <div part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</div>
       <slot></slot>
     </div>`;
+  }
+
+  private renderSummary(): TemplateResult {
+    const { done, total, counts } = this.summary();
+    const number = getNumberFormat(this.effectiveLocale);
+    return html`
+      <div part="summary">${this.localize('flowRunSummary', undefined, {
+        done: number.format(done),
+        total: number.format(total),
+        pluralCount: total,
+      })}</div>
+      ${ALL_STATUSES.filter((s) => counts[s] > 0).map(
+        (s) => html`<span part="count" data-status=${s}><span class="tone-dot"></span>${this.localize(
+          'flowRunStatusCount',
+          undefined,
+          { status: this.statusLabel(s), count: number.format(counts[s]) },
+        )}</span>`,
+      )}
+    `;
   }
 }
 

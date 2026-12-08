@@ -81,3 +81,16 @@ describe('chord layout', () => {
     }
   });
 });
+
+describe('chord layout precision', () => {
+  it('never draws an arc whose every relationship was too small to represent', () => {
+    const extreme = layoutChord(entities, [[0, 0, 1e-17], [0, 1, 0], [1e-17, 0, 0]]);
+    expect([extreme.truncated, extreme.arcs.map(arc => arc.id)]).to.deep.equal([true, ['b']]);
+    const weight = fc.oneof(fc.constant(0), fc.double({ min: 1e-20, max: 1, noNaN: true }));
+    fc.assert(fc.property(fc.tuple(weight, weight, weight, weight, weight, weight), ([a, b, c, d, e, f]) => {
+      const result = layoutChord(entities, [[a, b, c], [b, d, e], [c, e, f]]);
+      const incident = new Set(result.ribbons.flatMap(ribbon => [ribbon.source, ribbon.target]));
+      expect(result.arcs.filter(arc => !incident.has(arc.id)).map(arc => arc.id)).to.deep.equal([]);
+    }), propertyRuns());
+  });
+});

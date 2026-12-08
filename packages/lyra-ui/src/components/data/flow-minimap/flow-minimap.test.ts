@@ -1229,6 +1229,26 @@ describe('viewport-rect minimum pointer target', () => {
     );
     expect(getComputedStyle(hitRectOf(defaultFloor)).fill).to.equal('rgba(0, 0, 0, 0)');
   });
+
+  it('floors the hit rect exactly to the token under frame="plain", which has no wrapper border', async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas style="width:400px;height:300px;--lr-flow-minimap-viewport-min-size:60px">
+        <lr-flow-minimap slot="bottom-end" frame="plain"></lr-flow-minimap>
+      </lr-flow-canvas>
+    `);
+    canvas.nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 20000, y: 20000 } }];
+    await canvas.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const minimap = canvas.querySelector<LyraFlowMinimap>('lr-flow-minimap')!;
+    await minimap.updateComplete;
+    const box = hitRectOf(minimap).getBoundingClientRect();
+    expect([box.width, box.height].map((size) => Math.abs(size - 60) < 0.25)).to.deep.equal([true, true]);
+  });
+});
+
+it('shrinks into a container narrower than its preferred inline size', async () => {
+  const container = await fixture<HTMLElement>(html`<div style="inline-size:100px"><lr-flow-minimap></lr-flow-minimap></div>`);
+  expect(container.querySelector('lr-flow-minimap')!.getBoundingClientRect().width).to.be.at.most(100);
 });
 
 describe('explicitly empty host aria-label', () => {

@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraChoropleth } from './choropleth.class.js';
 import '../../lr-choropleth.js';
 
@@ -532,4 +533,44 @@ it('reuses the chart projection for table disclosure and refreshes on explicit r
   await el.updateComplete;
   expect(calls).to.be.greaterThan(0);
   expect(el.shadowRoot!.querySelector('tbody')?.textContent).to.include('points');
+});
+
+const square = (west: number, south: number, size: number) =>
+  [[west, south], [west + size, south], [west + size, south + size], [west, south + size], [west, south]];
+
+it('sizes region label boxes to the rendered line under an enlarged root font size', async () => {
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  root.style.fontSize = '32px';
+  try {
+    const el = await fixture<LyraChoropleth>(html`<lr-choropleth style="inline-size: 960px" .geography=${GEOGRAPHY}></lr-choropleth>`);
+    const clipped = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="region-label"]')]
+      .filter(label => label.offsetHeight > (label.parentNode as SVGForeignObjectElement).height.baseVal.value + 0.5).length;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="region-label"]') !== null && clipped() === 0,
+      'region labels stay clipped by their boxes');
+  } finally {
+    root.style.fontSize = previous;
+  }
+});
+
+it('omits a label whose interior span is too narrow to show any text', async () => {
+  const geography = { type: 'FeatureCollection', features: [
+    { type: 'Feature', id: 'big', properties: { name: 'Big', value: 1 }, geometry: { type: 'Polygon', coordinates: [square(0, 0, 20)] } },
+    { type: 'Feature', id: 'tiny', properties: { name: 'Tiny', value: 2 }, geometry: { type: 'Polygon', coordinates: [square(40, 0, 0.3)] } },
+  ] };
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth style="inline-size: 640px" .geography=${geography}></lr-choropleth>`);
+  await settledPlot(el);
+  expect([...el.shadowRoot!.querySelectorAll('[part="region-label"]')].map(label => label.textContent)).to.deep.equal(['Big']);
+});
+
+it('drops the label halo under forced colors', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraChoropleth>(html`<lr-choropleth style="inline-size: 960px" .geography=${GEOGRAPHY}></lr-choropleth>`);
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="region-label"]')!;
+    expect(getComputedStyle(label).getPropertyValue('-webkit-text-stroke-width')).to.equal('0px');
+  } finally {
+    await setForcedColors('none');
+  }
 });

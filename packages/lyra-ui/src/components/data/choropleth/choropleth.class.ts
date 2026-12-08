@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { ChartLabelHeight } from '../../../internal/chart-label-height.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { projectChoroplethNoData } from '../../../internal/choropleth-no-data.js';
@@ -11,9 +12,11 @@ import { SvgChartInteraction, svgChartColor, type SvgChartOptions } from '../../
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import { decodeChoroplethGeometry, type ChoroplethRegion } from './choropleth-geometry.js';
 import {
-  layoutChoropleth,
+  fitChoropleth,
+  projectChoropleth,
   type ChoroplethLayoutResult,
   type ChoroplethMark,
+  type ChoroplethProjection,
   type LyraChoroplethPalette,
   type LyraChoroplethProjection,
 } from './choropleth-layout.js';
@@ -47,7 +50,10 @@ export interface LyraChoroplethEventMap {
 
 /** Plot size in CSS pixels until the rendered plot is measured. */
 const FALLBACK_SIZE = { width: 320, height: 200 } as const;
+/** Label box height at the default type scale; a taller rendered label line replaces it. */
 const LABEL_HEIGHT = 18;
+/** Narrower interior spans would show only padding or an ellipsis, while still blocking labels nearby. */
+const MIN_LABEL_WIDTH = 28;
 const MISSING_COLOR = 'var(--lr-color-no-data)';
 
 function regionColor(position: number, palette: LyraChoroplethPalette): string {
@@ -69,7 +75,9 @@ function regionColor(position: number, palette: LyraChoroplethPalette): string {
  * feature limit. Longer labels are truncated. A later change into an error state is announced.
  *
  * The plot fills the host's inline size, and its coordinate system follows the rendered size, so
- * region labels keep their token font size at any width.
+ * region labels keep their token font size at any width. Label boxes grow with the rendered label
+ * line, such as under an enlarged root font size, and a region whose interior is too narrow for any
+ * text has no label.
  *
  * @customElement lr-choropleth
  * @renderController SvgChartInteraction
@@ -164,6 +172,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     measure: FALLBACK_SIZE,
     announcer: new AnnouncementSinkController(this, { eager: ['assertive'] }),
   });
+  private readonly labelHeight = new ChartLabelHeight(this, '[part="region-label"]', LABEL_HEIGHT);
   private decoded?: {
     input: unknown;
     field: string;
@@ -173,9 +182,13 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
   };
   private projected?: {
     regions: readonly ChoroplethRegion[];
+    projection: LyraChoroplethProjection;
+    value: ChoroplethProjection;
+  };
+  private fitted?: {
+    projected: ChoroplethProjection;
     width: number;
     height: number;
-    projection: LyraChoroplethProjection;
     palette: LyraChoroplethPalette;
     value: ChoroplethLayoutResult;
   };
@@ -191,14 +204,19 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     return value;
   }
 
+  /** Projects once per geography and projection; a resize or palette change only refits. */
   private project(regions: readonly ChoroplethRegion[], palette: LyraChoroplethPalette): ChoroplethLayoutResult {
     const projection = this.projection === 'mercator' ? 'mercator' : 'equirectangular';
+    if (this.projected?.regions !== regions || this.projected.projection !== projection) {
+      this.projected = { regions, projection, value: projectChoropleth(regions, projection) };
+    }
+    const projected = this.projected.value;
     const { width, height } = this.chart.plotSize;
-    const memo = this.projected;
-    if (memo && memo.regions === regions && memo.width === width && memo.height === height &&
-      memo.projection === projection && memo.palette === palette) return memo.value;
-    const value = layoutChoropleth(regions, width, height, projection, palette);
-    this.projected = { regions, width, height, projection, palette, value };
+    const memo = this.fitted;
+    if (memo && memo.projected === projected && memo.width === width && memo.height === height &&
+      memo.palette === palette) return memo.value;
+    const value = fitChoropleth(projected, width, height, palette);
+    this.fitted = { projected, width, height, palette, value };
     return value;
   }
 
@@ -218,10 +236,11 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
   ): TemplateResult {
     const { path, label, labelX, labelY, labelWidth } = region;
     const plot = this.chart.plotSize;
+    const height = this.labelHeight.value;
     const x = labelX === null ? null : Math.max(0, Math.min(plot.width - labelWidth, labelX - labelWidth / 2));
-    const y = labelY === null ? null : Math.max(0, Math.min(plot.height - LABEL_HEIGHT, labelY - LABEL_HEIGHT / 2));
-    const fits = label && x !== null && y !== null && !labels.some(([left, top, width]) =>
-      left < x + labelWidth && x < left + width && Math.abs(top - y) < LABEL_HEIGHT
+    const y = labelY === null ? null : Math.max(0, Math.min(plot.height - height, labelY - height / 2));
+    const fits = label && labelWidth >= MIN_LABEL_WIDTH && x !== null && y !== null && !labels.some(([left, top, width]) =>
+      left < x + labelWidth && x < left + width && Math.abs(top - y) < height
     );
     if (fits) labels.push([x, y, labelWidth]);
     return svg`<path class="region-shape" d=${path} fill-rule="evenodd" aria-hidden="true"
@@ -232,15 +251,15 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
       })}
     ></path>${fits
       ? svg`<foreignObject class="region-label-box" x=${x} y=${y} width=${labelWidth}
-          height=${LABEL_HEIGHT} aria-hidden="true"><div part="region-label">${label}</div></foreignObject>`
+          height=${height} aria-hidden="true"><div part="region-label">${label}</div></foreignObject>`
       : nothing}`;
   }
 
   private chartStatus(
-    decoded: ReturnType<typeof decodeChoroplethGeometry>,
+    decoded: ReturnType<typeof decodeChoroplethGeometry> | undefined,
     layout: ChoroplethLayoutResult | undefined,
   ): SvgChartOptions['status'] {
-    if (this.loading) return { part: 'loading', text: this.localize('loading') };
+    if (this.loading || !decoded) return { part: 'loading', text: this.localize('loading') };
     if (decoded.status === 'invalid' || layout?.invalid) return { part: 'error', text: this.localize('choroplethInvalidGeometry') };
     if (decoded.status === 'limit') return { part: 'error', text: this.localize('chartInputLimit') };
     if (!layout?.regions.length) return { part: 'empty', text: this.localize('noData') };
@@ -257,9 +276,10 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
   }
 
   private projectChart(): SvgChartOptions {
-    const decoded = this.decode();
+    // A loading map shows only its status, so its geography is decoded once loading ends.
+    const decoded = this.loading ? undefined : this.decode();
     const palette = this.palette === 'diverging' ? 'diverging' : 'sequential';
-    const layout = !this.loading && decoded.status === 'ready' ? this.project(decoded.regions, palette) : undefined;
+    const layout = decoded?.status === 'ready' ? this.project(decoded.regions, palette) : undefined;
     const regions = layout?.regions ?? [];
     const missing = this.missingStyle();
     const missingText = missing?.label ?? this.localize('noData');
@@ -287,7 +307,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     const omitted = new Set(layout?.omitted);
     const rows: string[][] = [];
     let next = 0;
-    for (const region of layout ? decoded.regions : []) {
+    for (const region of layout && decoded ? decoded.regions : []) {
       if (!omitted.has(region)) rows.push(plotted[next++]!.row);
       else {
         const value = region.value !== null && Number.isFinite(region.value) ? format(region.value) : missingText;

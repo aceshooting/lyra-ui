@@ -105,3 +105,41 @@ it('ignores a map click without a screen transform and accepts the next valid cl
   click();
   expect(canvas.viewport.x).to.not.equal(start.x);
 });
+
+it('ignores map clicks and viewport drags while the map transform cannot be inverted', async () => {
+  const { canvas, minimap, hit } = await mounted();
+  const map = minimap.shadowRoot!.querySelector<SVGSVGElement>('[part="map"]')!;
+  const layer = hit.ownerSVGElement!;
+  const originals = [map.getScreenCTM, layer.getScreenCTM] as const;
+  const singular = () => new DOMMatrix([0, 0, 0, 0, 0, 0]);
+  const throwing = () => ({ inverse() { throw new DOMException('Singular', 'InvalidStateError'); } }) as unknown as DOMMatrix;
+  let calls = 0;
+  const setViewport = canvas.setViewport;
+  canvas.setViewport = function (this: LyraFlowCanvas, ...args: Parameters<LyraFlowCanvas['setViewport']>) {
+    calls++;
+    return setViewport.apply(this, args);
+  };
+  const drag = (pointerId: number, unavailable?: () => DOMMatrix) => {
+    hit.dispatchEvent(new PointerEvent('pointerdown', { pointerId, clientX: 20, clientY: 20, bubbles: true }));
+    if (unavailable) {
+      layer.getScreenCTM = unavailable;
+      window.dispatchEvent(new Event('resize'));
+    }
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId, clientX: 40, clientY: 20 }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId }));
+  };
+  try {
+    for (const unavailable of [singular, throwing]) {
+      map.getScreenCTM = layer.getScreenCTM = unavailable;
+      map.dispatchEvent(new MouseEvent('click', { clientX: 20, clientY: 20 }));
+      drag(41);
+      [map.getScreenCTM, layer.getScreenCTM] = originals;
+      drag(42, unavailable);
+      [map.getScreenCTM, layer.getScreenCTM] = originals;
+    }
+    expect(calls).to.equal(0);
+  } finally {
+    [map.getScreenCTM, layer.getScreenCTM] = originals;
+    canvas.setViewport = setViewport;
+  }
+});

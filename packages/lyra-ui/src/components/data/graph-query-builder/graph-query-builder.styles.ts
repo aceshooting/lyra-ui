@@ -1,18 +1,18 @@
 import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { formControlLabelTypography } from '../../../internal/form-control.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
 
   [part='base'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-l);
-    color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
   }
   [part~='label'] {
@@ -22,6 +22,15 @@ export const styles = css`
   [part='error'] {
     margin-block-start: calc(var(--lr-space-m) * -1);
     font-size: var(--lr-font-size-sm);
+  }
+  /* Caller and localized text can be one unbreakable run; it wraps inside a narrow allocation. */
+  [part~='label'],
+  [part='hint'],
+  [part='error'],
+  [part='saved-queries-label'],
+  [part='saved-empty'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   [part='hint'] {
     color: var(--lr-color-text-quiet);
@@ -80,7 +89,7 @@ export const styles = css`
   ${outlinedActionStyles("[part='save-button']", {
     padding: 'var(--lr-space-xs) var(--lr-space-m)',
     hoverBackground: 'var(--lr-graph-query-builder-save-hover-bg, var(--lr-color-brand-quiet))',
-    activeBackground: `var(--lr-graph-query-builder-save-active-bg, ${activeFill('var(--lr-color-brand-quiet)').cssText})`,
+    activeBackground: `var(--lr-graph-query-builder-save-active-bg, ${activeFill('var(--lr-graph-query-builder-save-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
   })}
   [part='run-button'] {
     background: var(--lr-graph-query-builder-run-bg, var(--lr-color-brand));
@@ -187,8 +196,6 @@ export const styles = css`
   [part='saved-delete-button'] {
     flex: none;
     --_lr-icon-button-radius-default: var(--lr-radius-xs);
-    inline-size: var(--lr-space-2xl);
-    block-size: var(--lr-space-2xl);
   }
   [part='saved-delete-button'] svg {
     inline-size: var(--lr-size-1em);

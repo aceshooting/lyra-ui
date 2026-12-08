@@ -1517,10 +1517,11 @@ it("accounts for expanded detail rows in aria-rowindex and aria-rowcount", async
   `);
   const indexes = [
     ...element.shadowRoot!.querySelectorAll<HTMLElement>(
-      '[role="row"][aria-rowindex]'
+      '[part="body"] [role="row"][aria-rowindex]'
     ),
   ].map((row) => Number(row.getAttribute("aria-rowindex")));
   expect(indexes).to.deep.equal([2, 3, 4, 5]);
+  expect(element.shadowRoot!.querySelector('[part="header"]')!.getAttribute("aria-rowindex")).to.equal("1");
   expect(
     element.shadowRoot!.querySelector('[part="table"]')!.getAttribute(
       "aria-rowcount"

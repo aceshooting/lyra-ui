@@ -10,11 +10,12 @@ import {
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
-import { getListFormat, getNumberFormat, getSegmenter } from '../../../internal/intl-cache.js';
+import { getListFormat, getSegmenter } from '../../../internal/intl-cache.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
-import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import type { LyraProgressVariant } from '../../overlays/progress/progress-base.js';
 import { styles } from './gauge.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -70,8 +71,14 @@ const RADIAL_VALUE_CHARACTERS = 9;
 const RADIAL_LABEL_CHARACTERS = 12;
 const LINEAR_VALUE_CHARACTERS = 10;
 const LINEAR_LABEL_CHARACTERS = 10;
+// Threshold entries read per update (the library-wide collection admission bound), and the most
+// distinct in-range ticks drawn and announced. Past the tick ceiling the marks would be
+// indistinguishable on the track and unbounded in the announcement, so they are dropped entirely
+// rather than half-drawn; the fill color still follows every inspected entry.
+const MAX_THRESHOLD_ENTRIES = 10_000;
+const MAX_THRESHOLD_TICKS = 100;
 type GaugeAriaText = 'aria-valuetext' | 'aria-description';
-type CaptionFit = { source: string; display: string; compact: boolean };
+type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean };
 
 function abbreviateSvgText(value: string, maxCharacters: number): string {
   const characters = Array.from(value);
@@ -209,7 +216,8 @@ export class LyraGauge extends LyraElement {
    *  below every entry's `at`, renders with `variant` instead. See {@linkcode LyraGaugeThreshold}
    *  for the higher-is-worse/higher-is-better example pair this single rule supports. */
   @property({ attribute: false }) thresholds: readonly LyraGaugeThreshold[] = [];
-  /** Shows a tick at each distinct in-range threshold on the linear track. */
+  /** Shows a tick at each distinct in-range threshold on the linear track. Past 100 distinct
+   *  in-range thresholds the ticks and their announcement are omitted rather than half-drawn. */
   @property({ type: Boolean, attribute: 'show-thresholds' }) showThresholds = false;
   /** Optional target mark on the linear track. A finite value within the track's range is
    * required. Blank attributes and out-of-range values omit the mark. */
@@ -239,7 +247,8 @@ export class LyraGauge extends LyraElement {
   private uncertaintyText = '';
   @state() private labelFit?: CaptionFit;
   @state() private valueFit?: CaptionFit;
-  private captionObserver?: ResizeObserver;
+  /** Owner-realm observer, so an adopted gauge re-arms in its new document's realm. */
+  private readonly captionObserver = new OwnedResizeObserver(this, () => this.fitCaptions());
   private observedCaptions: SVGTextElement[] = [];
 
   override connectedCallback(): void {
@@ -249,7 +258,7 @@ export class LyraGauge extends LyraElement {
   }
 
   override disconnectedCallback(): void {
-    this.captionObserver?.disconnect();
+    this.captionObserver.clear();
     this.observedCaptions = [];
     super.disconnectedCallback();
   }
@@ -260,14 +269,18 @@ export class LyraGauge extends LyraElement {
     const captions = Array.from(this.renderRoot.querySelectorAll<SVGTextElement>('text[part]'));
     if (captions.length !== this.observedCaptions.length || captions.some((text, i) => text !== this.observedCaptions[i])) {
       this.observedCaptions = captions;
-      this.captionObserver?.disconnect();
-      const Observer = this.ownerDocument.defaultView?.ResizeObserver;
-      if (captions.length && Observer) {
-        this.captionObserver ??= new Observer(() => this.fitCaptions());
+      this.captionObserver.clear();
+      if (captions.length) {
         this.captionObserver.observe(this);
         for (const text of captions) this.captionObserver.observe(text);
       }
     }
+    if (!captions.length) return;
+    // A radial or ring caption is fitted on its own, so the update that only applied a fit result
+    // has nothing left to refit; linear captions share the track and refit against each other.
+    const onlyFitChanged = changed.size > 0 &&
+      [...changed.keys()].every((key) => key === 'valueFit' || key === 'labelFit');
+    if (onlyFitChanged && this.shape !== 'linear') return;
     queueMicrotask(() => this.fitCaptions());
   }
 
@@ -307,12 +320,15 @@ export class LyraGauge extends LyraElement {
           fullFits = fits(source);
         }
         if (!fullFits) {
+          display = fits('…') ? '…' : '';
+        }
+        if (!fullFits && display) {
           const segments = typeof Intl.Segmenter === 'function'
             ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(source), entry => entry.segment)
             : Array.from(source);
-          let low = 0;
+          // Zero kept segments is the bare ellipsis already measured above.
+          let low = 1;
           let high = segments.length;
-          display = fits('…') ? '…' : '';
           while (low < high) {
             const mid = Math.floor((low + high) / 2);
             const candidate = segments.slice(0, mid).join('') + '…';
@@ -324,9 +340,13 @@ export class LyraGauge extends LyraElement {
         probe.remove();
       }
       const previous = isValue ? this.valueFit : this.labelFit;
-      if (previous?.source === source && previous.display === display && previous.compact === compact) continue;
-      if (isValue) this.valueFit = { source, display, compact };
-      else this.labelFit = { source, display, compact };
+      const shape = this.shape;
+      if (
+        previous?.source === source && previous.shape === shape &&
+        previous.display === display && previous.compact === compact
+      ) continue;
+      if (isValue) this.valueFit = { source, shape, display, compact };
+      else this.labelFit = { source, shape, display, compact };
     }
   }
 
@@ -373,11 +393,26 @@ export class LyraGauge extends LyraElement {
       : undefined;
     let matchedAt = Number.NEGATIVE_INFINITY;
     let matched = this.variant;
-    if (Array.isArray(thresholds) && (hasValue || boundaries)) {
-      for (const threshold of thresholds) {
-        if (!isSafeNonArrayObject(threshold)) continue;
-        const rawAt = threshold['at'];
-        const variant = threshold['variant'];
+    if (isRuntimeArray(thresholds) && (hasValue || boundaries)) {
+      let length = 0;
+      try {
+        length = Math.min(thresholds.length, MAX_THRESHOLD_ENTRIES);
+      } catch {
+        // A hostile collection whose length cannot be read contributes no entries.
+      }
+      // Indexed reads, each guarded: one throwing entry (a getter, a proxy trap) is skipped
+      // while its neighbors still apply. Live caller edits are read on every update.
+      for (let index = 0; index < length; index++) {
+        let rawAt: unknown;
+        let variant: unknown;
+        try {
+          const threshold: unknown = thresholds[index];
+          if (!isSafeNonArrayObject(threshold)) continue;
+          rawAt = threshold['at'];
+          variant = threshold['variant'];
+        } catch {
+          continue;
+        }
         if (typeof rawAt !== 'number' || !Number.isFinite(rawAt) || typeof variant !== 'string' || !GAUGE_VARIANTS.has(variant)) continue;
         if (boundaries && rawAt >= lo && rawAt <= hi) boundaries.add(rawAt);
         // Equal boundaries keep the last authored variant without reordering the input.
@@ -387,14 +422,14 @@ export class LyraGauge extends LyraElement {
         }
       }
     }
-    this.visibleThresholds = boundaries ? [...boundaries].sort((a, b) => a - b) : NO_THRESHOLDS;
+    this.visibleThresholds = boundaries && boundaries.size <= MAX_THRESHOLD_TICKS
+      ? [...boundaries].sort((a, b) => a - b)
+      : NO_THRESHOLDS;
     return matched;
   }
 
   private formatNumber(value: number): string {
-    return getNumberFormat(this.effectiveLocale, {
-      maximumFractionDigits: chartValueFractionDigits(value),
-    }).format(value);
+    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private joinText(parts: string[]): string {
@@ -561,8 +596,9 @@ export class LyraGauge extends LyraElement {
     // a redundant second name, it would publish an unnamed meter -- strictly worse for a screen
     // reader than a generic one, and with no other element left to carry the name. Suppressing the
     // gauge entirely is `aria-hidden="true"` on the host, which this method never touches.
+    // A whitespace-only label is no name either, so it falls back like an empty one.
     const nextAriaLabel =
-      this.explicitAriaLabel ||
+      normalizeLabel(this.explicitAriaLabel) ??
       (finiteTrio ? defaultName : fallbackValueLabel);
     this.setAttribute('aria-label', nextAriaLabel);
     this.appliedAriaLabel = nextAriaLabel;
@@ -583,19 +619,27 @@ export class LyraGauge extends LyraElement {
 
   private fittedLabel(limit: number): string {
     const source = normalizeLabel(this.label) ?? '';
-    return this.labelFit?.source === source
+    return this.labelFit?.source === source && this.labelFit.shape === this.shape
       ? this.labelFit.display : abbreviateSvgText(source, limit);
   }
 
-  private renderRadial(): TemplateResult {
+  private fittedValue(fullText: string, limit: number): string {
+    return this.valueFit?.source === fullText && this.valueFit.shape === this.shape
+      ? this.valueFit.display : abbreviateSvgText(fullText, limit);
+  }
+
+  /** Tooltip, hatch pattern and centered captions shared by the radial and ring shapes, which
+   *  differ only in their track/fill geometry. */
+  private renderRoundGauge(
+    track: TemplateResult,
+    fill: (dashLength: number) => TemplateResult,
+    dashLength: number,
+  ): TemplateResult {
     const fullText = this.displayText;
-    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
+    const text = this.fittedValue(fullText, RADIAL_VALUE_CHARACTERS);
     const label = this.fittedLabel(RADIAL_LABEL_CHARACTERS);
     const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
-    // Dashoffset counts down from the full arc length (nothing revealed) to 0
-    // (whole sweep revealed) as ratio goes 0 -> 1 — the classic "draw an SVG
-    // path" technique, which transitions smoothly via plain CSS.
-    const dashoffset = RADIAL_ARC_LENGTH * (1 - this.ratio);
+    const compact = this.valueFit?.source === fullText && this.valueFit.shape === this.shape && this.valueFit.compact;
     return html`<svg
       part="base"
       viewBox="0 0 100 100"
@@ -603,18 +647,12 @@ export class LyraGauge extends LyraElement {
     >
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
       ${this.renderUncertainPattern()}
-      <path part="track" stroke-width=${STROKE} d=${RADIAL_ARC_D}></path>
-      <path
-        part="fill"
-        stroke-width=${STROKE}
-        d=${RADIAL_ARC_D}
-        stroke-dasharray=${RADIAL_ARC_LENGTH}
-        stroke-dashoffset=${dashoffset}
-      ></path>
+      ${track}
+      ${fill(dashLength * (1 - this.ratio))}
       ${!this.withoutValue
         ? svg`<text
             part="value"
-            ?data-compact=${this.valueFit?.source === fullText && this.valueFit.compact}
+            ?data-compact=${compact}
             x="50"
             y="52"
             aria-hidden="true"
@@ -631,9 +669,26 @@ export class LyraGauge extends LyraElement {
     </svg>`;
   }
 
+  private renderRadial(): TemplateResult {
+    // Dashoffset counts down from the full arc length (nothing revealed) to 0
+    // (whole sweep revealed) as ratio goes 0 -> 1 — the classic "draw an SVG
+    // path" technique, which transitions smoothly via plain CSS.
+    return this.renderRoundGauge(
+      svg`<path part="track" stroke-width=${STROKE} d=${RADIAL_ARC_D}></path>`,
+      (dashoffset) => svg`<path
+        part="fill"
+        stroke-width=${STROKE}
+        d=${RADIAL_ARC_D}
+        stroke-dasharray=${RADIAL_ARC_LENGTH}
+        stroke-dashoffset=${dashoffset}
+      ></path>`,
+      RADIAL_ARC_LENGTH,
+    );
+  }
+
   private renderLinear(): TemplateResult {
     const fullText = this.displayText;
-    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, LINEAR_VALUE_CHARACTERS);
+    const text = this.fittedValue(fullText, LINEAR_VALUE_CHARACTERS);
     const label = this.fittedLabel(LINEAR_LABEL_CHARACTERS);
     const tooltip = this.captionTooltip(
       fullText, text, label, this.joinText([this.marksText, this.uncertaintyText]),
@@ -708,20 +763,9 @@ export class LyraGauge extends LyraElement {
   }
 
   private renderRing(): TemplateResult {
-    const fullText = this.displayText;
-    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
-    const label = this.fittedLabel(RADIAL_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
-    const dashoffset = RING_CIRCUMFERENCE * (1 - this.ratio);
-    return html`<svg
-      part="base"
-      viewBox="0 0 100 100"
-      aria-hidden="true"
-    >
-      ${tooltip ? nativeSvgTitle(tooltip) : nothing}
-      ${this.renderUncertainPattern()}
-      <circle part="track" cx=${CENTER} cy=${CENTER} r=${RADIUS} stroke-width=${STROKE}></circle>
-      <circle
+    return this.renderRoundGauge(
+      svg`<circle part="track" cx=${CENTER} cy=${CENTER} r=${RADIUS} stroke-width=${STROKE}></circle>`,
+      (dashoffset) => svg`<circle
         part="fill"
         cx=${CENTER}
         cy=${CENTER}
@@ -730,25 +774,9 @@ export class LyraGauge extends LyraElement {
         stroke-dasharray=${RING_CIRCUMFERENCE}
         stroke-dashoffset=${dashoffset}
         transform="rotate(-90 50 50)"
-      ></circle>
-      ${!this.withoutValue
-        ? svg`<text
-            part="value"
-            ?data-compact=${this.valueFit?.source === fullText && this.valueFit.compact}
-            x="50"
-            y="52"
-            aria-hidden="true"
-          >${text}</text>`
-        : nothing}
-      ${normalizeLabel(this.label)
-        ? svg`<text
-            part="label"
-            x="50"
-            y="68"
-            aria-hidden="true"
-          >${label}</text>`
-        : nothing}
-    </svg>`;
+      ></circle>`,
+      RING_CIRCUMFERENCE,
+    );
   }
 
   override render(): TemplateResult {

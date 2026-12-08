@@ -30,3 +30,37 @@ it('keeps data paint visible in forced colors', async () => {
     await setForcedColors('none');
   }
 });
+
+it('paints colored and overflowing stages with system colors in forced colors', async () => {
+  const stages = [{ label: 'Start', value: 10, color: 'rgb(255, 0, 0)' }, { label: 'Re-entry', value: 20 }];
+  const normal = await fixture<LyraFunnel>(html`<lr-funnel .stages=${stages}></lr-funnel>`);
+  expect(getComputedStyle(normal.shadowRoot!.querySelector('[part~="bar"]')!).backgroundColor).to.equal('rgb(255, 0, 0)');
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraFunnel>(html`<lr-funnel .stages=${stages}></lr-funnel>`);
+    const [colored, overflow] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="bar"]')].map((bar) => getComputedStyle(bar));
+    const track = getComputedStyle(el.shadowRoot!.querySelector('[part="track"]')!);
+    expect([colored!.backgroundColor, overflow!.borderInlineEndColor]).to.deep.equal([overflow!.backgroundColor, track.borderTopColor]);
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('aligns the comparison line with the host direction, isolates its label and wraps long text', async () => {
+  const stages = [{ label: 'A', value: 10 }, { label: 'B', value: 5 }];
+  const long = 'x'.repeat(160);
+  const el = await fixture<LyraFunnel>(html`<lr-funnel dir="rtl" style="inline-size: 320px" comparison-label="Acme Corp"
+    .valueFormatter=${() => long} .stages=${stages} .comparison=${stages}></lr-funnel>`);
+  const comparison = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="comparison-value"]')[1]!;
+  expect(getComputedStyle(comparison).unicodeBidi).to.not.equal('plaintext');
+  expect(comparison.querySelector('bdi')?.textContent).to.equal('Acme Corp');
+  expect(comparison.textContent).to.equal('Acme Corp: 50%');
+  el.comparisonLabel = long;
+  await el.updateComplete;
+  for (const name of ['comparison-value', 'stage-value', 'dropoff']) {
+    const node = el.shadowRoot!.querySelectorAll<HTMLElement>(`[part="${name}"]`)[0]!;
+    expect(node.scrollWidth, name).to.be.at.most(Math.ceil(node.getBoundingClientRect().width) + 1);
+    expect(node.getBoundingClientRect().width, name).to.be.at.most(320.5);
+  }
+});

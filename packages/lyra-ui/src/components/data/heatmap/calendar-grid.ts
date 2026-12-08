@@ -148,10 +148,12 @@ function calendarMonthLabels(
   const monthLabels: { week: number; label: string }[] = [];
   const seenMonths = new Set<string>();
   for (const cell of cells.slice().sort((a, b) => a.week - b.week || a.weekday - b.weekday)) {
-    const cellDate = parseIsoDate(cell.date);
-    const key = `${cellDate.getUTCFullYear()}-${cellDate.getUTCMonth()}`;
+    // Admitted dates are strict yyyy-mm-dd, so the text before the day is the (year, month) key;
+    // only the first cell of each month is parsed into a Date.
+    const key = cell.date.slice(0, -3);
     if (seenMonths.has(key)) continue;
     seenMonths.add(key);
+    const cellDate = parseIsoDate(cell.date);
     monthLabels.push({
       week: cell.week,
       label:

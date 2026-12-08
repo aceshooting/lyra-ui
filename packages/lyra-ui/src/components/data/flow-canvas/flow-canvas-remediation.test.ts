@@ -6,6 +6,8 @@ import '../../lr-flow-run-status.js';
 import '../../lr-flow-minimap.js';
 import '../../lr-flow-controls.js';
 import type { LyraFlowCanvas } from '../../lr-flow-canvas.js';
+import type { LyraGraphSource } from '../../../data-sources.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type {
   FlowEdge,
   FlowHandle,
@@ -302,4 +304,101 @@ it('paints one selection ring, the canvas one, around a selected card', async ()
   const rings = cards.map((card) => getComputedStyle(card.shadowRoot!.querySelector('.card')!).outlineColor);
   const wrapper = getComputedStyle(el.shadowRoot!.querySelector('[data-node-id="a"]')!).outlineColor;
   expect([...rings, wrapper]).to.deep.equal(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgb(255, 0, 0)']);
+});
+
+function twoNodeSource(): LyraGraphSource<FlowNode, FlowEdge> {
+  const row = (index: number) => ({ key: `node:${index}`, order: index,
+    value: { kind: 'node' as const, value: { id: String(index), accessibleLabel: `Node ${index}` } } });
+  return {
+    revision: 1,
+    records: { revision: 1,
+      query: async () => ({ rows: [row(0), row(1)], total: 2, summary: { nodes: 2, edges: 0 } }),
+      lookup: async keys => keys.map(key => row(Number(key.slice(5)))),
+      locate: async key => Number(key.slice(5)),
+    },
+    scene: async () => ({ nodes: [0, 1].map(index => ({ key: `node:${index}`, value: row(index).value.value,
+      position: { x: index * 240, y: 0 } })), edges: [], coverage: 'complete', total: { nodes: 2, edges: 0 },
+      worldBounds: { x: 0, y: 0, width: 400, height: 100 } }),
+  };
+}
+
+it('keeps the empty state readable while horizontal RTL mirrors the viewport', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas dir="rtl" orientation="horizontal" style="width:400px;height:200px"></lr-flow-canvas>`);
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  await waitUntil(() => new DOMMatrixReadOnly(getComputedStyle(viewport).transform).a < 0);
+  expect(screenMatrix(el.shadowRoot!.querySelector('[part="empty"]')!).a).to.be.greaterThan(0);
+});
+
+it('keeps source-mode corner companions over the viewport and pushes card state to authored cards', async () => {
+  // The authored card is unmatched until the first scene arrives.
+  expectDevWarning('lyra-flow-canvas-unmatched-authored-card');
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .graphSource=${twoNodeSource()}
+    .decorations=${{ '0': { status: 'running' } }} style="width:600px;height:400px">
+    <lr-flow-node node-id="0" heading="Authored"></lr-flow-node>
+    <div slot="bottom-start" style="block-size:24px">Companion</div>
+  </lr-flow-canvas>`);
+  const card = el.querySelector<LyraFlowNode>('lr-flow-node')!;
+  await waitUntil(() => el.shadowRoot!.querySelector('[data-node-id="0"]') !== null && card.status === 'running',
+    'the authored card received the scene decoration');
+  const companion = el.querySelector<HTMLElement>('[slot="bottom-start"]')!.getBoundingClientRect();
+  const navigator = el.shadowRoot!.querySelector<HTMLElement>('[part="source-navigator"]')!.getBoundingClientRect();
+  expect(companion.bottom).to.be.at.most(navigator.top + 0.5);
+});
+
+it('rebinds rendered nodes to the adopting document', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:200px"
+    .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 240, y: 0 } }]}></lr-flow-canvas>`);
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  iframe.contentDocument!.body.append(el);
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-node-id="a"] [part="node-control"]')!.click();
+  await el.updateComplete;
+  expect([...el.selectedNodeIds]).to.deep.equal(['a']);
+  expect(el.shadowRoot!.querySelector('[data-node-id="a"] .portable-node-card') !== null, 'owner-realm fallback card').to.equal(true);
+});
+
+it('drops a pending node focus when the canvas moves to another document first', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:200px"
+    .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 240, y: 0 } }]}></lr-flow-canvas>`);
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  el.focusNode('b');
+  iframe.contentDocument!.body.append(el);
+  await el.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(iframe.contentDocument!.activeElement === el).to.equal(false);
+});
+
+it('isolates wheel gestures from a top-layer surface created in the adopting realm', async () => {
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="width:500px;height:400px"></iframe>`);
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:300px"
+    .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }]}></lr-flow-canvas>`);
+  const frameDocument = iframe.contentDocument!;
+  const card = frameDocument.createElement('div');
+  card.setAttribute('node-id', 'a');
+  card.textContent = 'Card';
+  const surface = frameDocument.createElement('div');
+  surface.setAttribute('data-lr-top-layer', '');
+  card.append(surface);
+  el.append(card);
+  frameDocument.body.append(el);
+  await waitUntil(() => card.assignedSlot !== null);
+  const FrameWheel = (iframe.contentWindow as unknown as typeof window).WheelEvent;
+  const before = el.viewport.zoom;
+  const isolated = new FrameWheel('wheel', { deltaY: -100, bubbles: true, composed: true, cancelable: true });
+  surface.dispatchEvent(isolated);
+  expect([el.viewport.zoom, isolated.defaultPrevented]).to.deep.equal([before, false]);
+  card.dispatchEvent(new FrameWheel('wheel', { deltaY: -100, bubbles: true, composed: true, cancelable: true }));
+  expect(el.viewport.zoom, 'a wheel on the card itself still zooms').to.be.greaterThan(before);
+});
+
+it('does not nudge a disabled node from a keyboard move', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas nodes-draggable style="width:400px;height:200px"
+    .nodes=${[{ id: 'a', position: { x: 0, y: 0 }, disabled: true }, { id: 'b', position: { x: 240, y: 0 } }]}></lr-flow-canvas>`);
+  let moves = 0;
+  el.addEventListener('lr-node-move', () => { moves++; });
+  for (const id of ['a', 'b']) {
+    el.shadowRoot!.querySelector(`[data-node-id="${id}"] [part="node-control"]`)!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+  }
+  expect(moves).to.equal(1);
 });

@@ -1,4 +1,4 @@
-import { activeFill, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -72,6 +72,12 @@ export const styles = css`
   [part='selection-retry']:focus-visible {
     ${focusRing}
   }
+  /* After the hover rule it ties with: CSS :hover still matches a disabled button, so the
+     underline that promises activation is withdrawn here rather than by a :not() gate. */
+  [part='clear-selection']:disabled {
+    ${disabledControl}
+    text-decoration: none;
+  }
   [part='selection-status'] { margin: 0; color: var(--lr-color-text-quiet); }
   [part='limit'] {
     margin: 0;
@@ -85,7 +91,12 @@ export const styles = css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
   }
+  /* Each status message is its own element, so two never run together without a separator. */
   [part='cursor-status'] {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-2xs) var(--lr-space-s);
+    min-inline-size: 0;
     color: var(--lr-color-text-quiet);
     overflow-wrap: anywhere;
   }
@@ -117,6 +128,14 @@ export const styles = css`
     opacity: var(--lr-opacity-disabled);
     cursor: default;
   }
+  /* These stay focusable (aria-disabled, not disabled), so forced colours do not grey them on
+     their own; the system disabled colour marks them the way it marks a native disabled button. */
+  @media (forced-colors: active) {
+    :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='true']) {
+      color: GrayText;
+      border-color: GrayText;
+    }
+  }
   [part='table'] {
     min-inline-size: 0;
   }
@@ -141,5 +160,9 @@ export const styles = css`
   }
   [part='table']::part(document-name):focus-visible {
     ${focusRing}
+  }
+  [part='table']::part(document-name):disabled {
+    ${disabledControl}
+    text-decoration: none;
   }
 `;

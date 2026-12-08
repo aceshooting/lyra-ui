@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-description-list.js';
 import type { LyraDescriptionList } from '../../lr-description-list.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 it('renders native description pairs and aligns localized numeric values', async () => {
   const list = await fixture<LyraDescriptionList>(html`
@@ -91,4 +92,40 @@ it('renders a decorative leading icon or swatch before a generated label', async
   expect(terms[2]!.hasAttribute('data-lead')).to.equal(false);
   expect(terms[3]!.hasAttribute('data-lead')).to.equal(false);
   await expect(list).to.be.accessible();
+});
+
+it('renders only safe items: no fetching swatch, no accessor reads, no blank icon', async () => {
+  let reads = 0;
+  const hostile = { value: 1, get label(): string { reads += 1; throw new Error('getter'); } };
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list .items=${[
+      { label: 'Leak', value: 1, swatch: 'var(--missing, url(https://example.invalid/leak))' },
+      { label: 'Set', value: 2, swatch: 'var(--missing, image-set("https://example.invalid/a.png" 1x))' },
+      hostile,
+      { label: 'Blank', value: 3, icon: '   ' },
+    ]}></lr-description-list>
+  `);
+  const terms = [...list.shadowRoot!.querySelectorAll('dt[part="label"]')];
+  expect(terms.map((term) => term.textContent!.trim())).to.deep.equal(['Leak', 'Set', 'Blank']);
+  expect(list.shadowRoot!.querySelectorAll('[part~="lead"]').length).to.equal(0);
+  expect(reads).to.equal(0);
+});
+
+it('keeps a swatch colour and edge under forced colours', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const list = await fixture<LyraDescriptionList>(html`
+      <lr-description-list .items=${[{ label: 'Grid', value: 4, swatch: 'rgb(255, 0, 0)' }]}></lr-description-list>
+    `);
+    const chip = getComputedStyle(list.shadowRoot!.querySelector('[part~="swatch"]')!);
+    expect(chip.backgroundColor).to.equal('rgb(255, 0, 0)');
+    expect(chip.borderTopStyle).to.equal('solid');
+  } finally {
+    await setForcedColors('none');
+  }
 });

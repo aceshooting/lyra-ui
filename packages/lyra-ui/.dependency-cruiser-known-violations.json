@@ -1,20 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "src/internal/flow-scene-envelope.ts",
-    "to": "src/components/data/flow-canvas/flow-model.ts",
-    "unresolvedTo": "../components/data/flow-canvas/flow-model.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "internal-not-to-components"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/agent-tools/agent-question/agent-question.class.ts",
     "to": "src/components/agent-tools/tool-param-form/tool-param-snapshot.ts",
     "unresolvedTo": "../tool-param-form/tool-param-snapshot.js",
@@ -157,20 +143,6 @@
   {
     "type": "dependency",
     "from": "src/components/data/flow-controls/flow-controls.class.ts",
-    "to": "src/components/data/flow-canvas/flow-companion-controller.ts",
-    "unresolvedTo": "../flow-canvas/flow-companion-controller.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-controls/flow-controls.class.ts",
     "to": "src/components/data/flow-canvas/flow-types.ts",
     "unresolvedTo": "../flow-canvas/flow-types.js",
     "dependencyTypes": [
@@ -186,53 +158,11 @@
   {
     "type": "dependency",
     "from": "src/components/data/flow-minimap/flow-minimap.class.ts",
-    "to": "src/components/data/flow-canvas/flow-companion-controller.ts",
-    "unresolvedTo": "../flow-canvas/flow-companion-controller.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-minimap/flow-minimap.class.ts",
     "to": "src/components/data/flow-canvas/flow-types.ts",
     "unresolvedTo": "../flow-canvas/flow-types.js",
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-minimap/flow-minimap.styles.ts",
-    "to": "src/components/data/flow-canvas/flow-status.styles.ts",
-    "unresolvedTo": "../flow-canvas/flow-status.styles.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-node/flow-node.class.ts",
-    "to": "src/components/data/flow-canvas/flow-model.ts",
-    "unresolvedTo": "../flow-canvas/flow-model.js",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -257,68 +187,12 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/data/flow-node/flow-node.styles.ts",
-    "to": "src/components/data/flow-canvas/flow-status.styles.ts",
-    "unresolvedTo": "../flow-canvas/flow-status.styles.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-run-status/flow-run-status.class.ts",
-    "to": "src/components/data/flow-canvas/flow-companion-controller.ts",
-    "unresolvedTo": "../flow-canvas/flow-companion-controller.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-run-status/flow-run-status.class.ts",
-    "to": "src/components/data/flow-canvas/flow-model.ts",
-    "unresolvedTo": "../flow-canvas/flow-model.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/data/flow-run-status/flow-run-status.class.ts",
     "to": "src/components/data/flow-canvas/flow-types.ts",
     "unresolvedTo": "../flow-canvas/flow-types.js",
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/data/flow-run-status/flow-run-status.styles.ts",
-    "to": "src/components/data/flow-canvas/flow-status.styles.ts",
-    "unresolvedTo": "../flow-canvas/flow-status.styles.js",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {

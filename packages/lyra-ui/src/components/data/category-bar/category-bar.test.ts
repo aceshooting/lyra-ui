@@ -320,3 +320,35 @@ it('ignores malformed comparison markers and restores a blank or invalid scale o
     expect(text(part(el, 'description'))).to.equal('Marker: 5, range 0 to 10');
   }
 });
+
+it('shrinks inside a narrow flex row instead of overflowing it', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="display: flex; inline-size: 120px">
+    <lr-category-bar .values=${[1, 2]}></lr-category-bar></div>`);
+  const el = wrapper.querySelector<LyraCategoryBar>('lr-category-bar')!;
+  await el.updateComplete;
+  expect(el.getBoundingClientRect().width).to.be.at.most(120.5);
+});
+
+it('keeps the scale-end value clear of a narrow trailing range label', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await fixture<LyraCategoryBar>(html`<lr-category-bar dir=${dir} with-labels style="inline-size: 520px"
+      .values=${[95, 5]}></lr-category-bar>`);
+    const labels = parts(el, 'range-label');
+    const trailing = labels[labels.length - 2]!.getBoundingClientRect();
+    const endLabel = labels[labels.length - 1]!;
+    const end = endLabel.getBoundingClientRect();
+    const row = part(el, 'labels')!.getBoundingClientRect();
+    const overlap = dir === 'ltr' ? trailing.right - end.left : end.right - trailing.left;
+    expect(overlap, dir).to.be.at.most(0.5);
+    expect(dir === 'ltr' ? end.right <= row.right + 0.5 : end.left >= row.left - 0.5, dir).to.equal(true);
+    expect(endLabel.scrollWidth, dir).to.be.at.most(endLabel.clientWidth + 1);
+  }
+});
+
+it('keeps the labelled group around the empty state', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar label="Score"></lr-category-bar>`);
+  const base = part(el, 'base')!;
+  expect([base.getAttribute('role'), base.getAttribute('aria-label'), text(part(el, 'empty'))])
+    .to.deep.equal(['group', 'Score', 'No data']);
+  await expect(el).to.be.accessible();
+});

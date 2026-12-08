@@ -162,3 +162,22 @@ it('reports no selection change when the sole selected node is activated again',
   expect(events).to.deep.equal(['lr-node-activate', 'lr-selection-change', 'lr-node-activate']);
   expect([...element.selectedNodeIds]).to.deep.equal(['a']);
 });
+
+it('reads selection collections without throwing traps or evaluating element getters', async () => {
+  const element = await canvas();
+  const revoked = Proxy.revocable(['a'], {});
+  revoked.revoke();
+  element.selectedNodeIds = revoked.proxy as readonly string[];
+  element.selectedEdgeIds = new Proxy(['a-b'], { get(target, key, receiver) {
+    if (key === 'length' || key === 'slice' || key === '0') throw new Error('trap');
+    return Reflect.get(target, key, receiver) as unknown;
+  } }) as readonly string[];
+  await element.updateComplete;
+  expect([element.selectedNodeIds.length, ...element.selectedEdgeIds]).to.deep.equal([0, 'a-b']);
+  let reads = 0;
+  const accessor = ['a', 'b'];
+  Object.defineProperty(accessor, '0', { get: () => { reads++; return 'a'; } });
+  element.selectedNodeIds = accessor;
+  await element.updateComplete;
+  expect([reads, element.selectedNodeIds.length]).to.deep.equal([0, 0]);
+});

@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { forcedColorsDataFill } from '../../../internal/forced-colors.styles.js';
 
 export const styles = css`
   :host {
@@ -49,6 +50,9 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     background: var(--_lr-description-list-swatch);
     box-shadow: inset 0 0 0 var(--lr-border-width-thin) color-mix(in srgb, currentColor 25%, transparent);
+    /* Forced colours would replace the chip's only paint with the page background; the shared data
+       fill rule below keeps this colour there and draws a system-colour edge around it. */
+    --_lr-forced-data-fill: var(--_lr-description-list-swatch);
   }
   [part='value'],
   ::slotted(dd) {
@@ -71,4 +75,5 @@ export const styles = css`
       --_lr-description-list-value-column: 1;
     }
   }
+  ${forcedColorsDataFill}
 `;

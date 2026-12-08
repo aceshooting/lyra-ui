@@ -1,5 +1,10 @@
 import { css } from 'lit';
-import { focusRingShorthand, focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
+import {
+  activeFill,
+  focusRingShorthand,
+  focusRingShorthandInset,
+  hoverFill,
+} from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   [part='limit'] {
@@ -175,10 +180,13 @@ export const styles = css`
   /* An arc has no box to outline per segment -- every arc shares the ring's bounding box -- so the
      ring reports which arc is involved by dimming it, and keeps the shared outline for the "focus
      is in here" half of the signal. */
-  :host([shape='ring']) [part~='segment']:where(:not([aria-disabled='true'])):where(:hover) {
+  :host([shape='ring'][interactive]) [part~='segment']:where(:not([aria-disabled='true'])) {
+    cursor: pointer;
+  }
+  :host([shape='ring'][interactive]) [part~='segment']:where(:not([aria-disabled='true'])):where(:hover) {
     opacity: 0.8;
   }
-  :host([shape='ring']) [part~='segment']:where(:not([aria-disabled='true'])):where(:active) {
+  :host([shape='ring'][interactive]) [part~='segment']:where(:not([aria-disabled='true'])):where(:active) {
     opacity: 0.6;
   }
   :host([shape='ring']) [part~='segment']:where(:focus-visible) {
@@ -220,6 +228,24 @@ export const styles = css`
       var(--lr-context-meter-legend-item-selected-bg),
       var(--lr-context-meter-legend-item-selected-bg)
     );
+  }
+  /* A selected row mixes its pointer feedback from its own selected fill, so the resting layer
+     never hides the hover or press change and the row keeps its identity under the pointer. Unset,
+     the gradient computes to none and the shared hover and press fills show exactly as before. The
+     selected text colour, when set, holds through both, so it keeps its contrast with that fill. */
+  button[part~='legend-item-selected']:where(:not(:disabled)):where(:hover) {
+    background-image: linear-gradient(
+      ${hoverFill('var(--lr-context-meter-legend-item-selected-bg)')},
+      ${hoverFill('var(--lr-context-meter-legend-item-selected-bg)')}
+    );
+    color: var(--lr-context-meter-legend-item-selected-color, var(--lr-color-brand-on-quiet));
+  }
+  button[part~='legend-item-selected']:where(:not(:disabled)):where(:active) {
+    background-image: linear-gradient(
+      ${activeFill('var(--lr-context-meter-legend-item-selected-bg)')},
+      ${activeFill('var(--lr-context-meter-legend-item-selected-bg)')}
+    );
+    color: var(--lr-context-meter-legend-item-selected-color, var(--lr-color-neutral-on-normal));
   }
   /* Selected bands and rows. The state lives in the part NAME because nothing but a pseudo-class
      may follow ::part(), so a consumer cannot select on an attribute here.
@@ -370,14 +396,11 @@ export const styles = css`
       fill: none;
       stroke: CanvasText;
     }
-    :host([shape='ring']) [part~='segment'][data-tone='success'] {
-      stroke-dasharray: 8 3;
-    }
-    :host([shape='ring']) [part~='segment'][data-tone='warning'] {
-      stroke-dasharray: 2 3;
-    }
-    :host([shape='ring']) [part~='segment'][data-tone='danger'] {
-      stroke-dasharray: 8 2 2 2;
+    /* An arc's length IS its dash array, so a bare pattern here would wrap the dashes around the
+       whole ring. The component writes each status-toned arc a pattern already cut to its own
+       length, followed by one gap for the rest of the circle. */
+    :host([shape='ring']) [part~='segment']:is([data-tone='success'], [data-tone='warning'], [data-tone='danger']) {
+      stroke-dasharray: var(--_lr-context-meter-forced-dash);
     }
     /* Selection has to survive forced colours too. The bands keep the inset ring because the rule
        at the top of this block opts them out of forced-colour adjustment; a legend row does not,

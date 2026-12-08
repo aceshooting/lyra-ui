@@ -1,13 +1,15 @@
 import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { flowStatusPaint } from '../flow-canvas/flow-status.styles.js';
+import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 
 export const styles = css`
   ${flowStatusPaint}
   :host {
     display: block;
     inline-size: var(--lr-flow-minimap-inline-size, var(--lr-size-12rem));
+    min-inline-size: 0;
+    max-inline-size: 100%;
     block-size: var(--lr-flow-minimap-block-size, var(--lr-size-8rem));
   }
   [part='base'] {

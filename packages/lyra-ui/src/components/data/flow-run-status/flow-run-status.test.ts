@@ -749,3 +749,66 @@ describe('.strings overrides (every localize() key)', () => {
     expect(sinkTexts().some((text) => text.includes('SUMMARY[6/6]'))).to.equal(true);
   });
 });
+
+describe('target, label and chrome edge cases', () => {
+  it('resolves a for target written before the first update, including a later-added canvas', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-flow-canvas id="early"></lr-flow-canvas></div>`);
+    const early = host.querySelector('lr-flow-canvas') as LyraFlowCanvas;
+    const overlay = document.createElement('lr-flow-run-status') as LyraFlowRunStatus;
+    overlay.decorations = { fetch: { status: 'running' } };
+    host.append(overlay);
+    overlay.for = 'early';
+    await overlay.updateComplete;
+    expect(early.decorations).to.deep.equal({ fetch: { status: 'running' } });
+
+    const lateOverlay = document.createElement('lr-flow-run-status') as LyraFlowRunStatus;
+    lateOverlay.decorations = { summarize: { status: 'success' } };
+    host.append(lateOverlay);
+    lateOverlay.for = 'late';
+    await lateOverlay.updateComplete;
+    const late = document.createElement('lr-flow-canvas') as LyraFlowCanvas;
+    late.id = 'late';
+    host.append(late);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(late.decorations).to.deep.equal({ summarize: { status: 'success' } });
+  });
+
+  it('falls back to the node id when a node label is blank or whitespace', async () => {
+    const canvas = (await fixture(html`<lr-flow-canvas></lr-flow-canvas>`)) as LyraFlowCanvas;
+    canvas.nodes = [{ id: 'fetch', accessibleLabel: '   ', data: { label: ' ' } }];
+    const overlay = document.createElement('lr-flow-run-status') as LyraFlowRunStatus;
+    overlay.slot = 'top-end';
+    canvas.append(overlay);
+    overlay.decorations = { fetch: { status: 'pending' } };
+    await overlay.updateComplete;
+    overlay.decorations = { fetch: { status: 'running' } };
+    await overlay.updateComplete;
+    expect(sinkTexts('polite')).to.deep.equal(['fetch: Running']);
+  });
+
+  it('keeps the mirror on the last announced text while disconnected', async () => {
+    const overlay = await fixture<LyraFlowRunStatus>(
+      html`<lr-flow-run-status .decorations=${{ a: { status: 'running' } } as FlowRunDecorations}></lr-flow-run-status>`,
+    );
+    overlay.decorations = { a: { status: 'success' } };
+    await overlay.updateComplete;
+    const mirror = () => overlay.shadowRoot!.querySelector('[part="live-region"]')!.textContent;
+    expect(mirror()).to.equal('a: Success');
+    overlay.remove();
+    overlay.decorations = { a: { status: 'error' } };
+    await overlay.updateComplete;
+    expect(mirror()).to.equal('a: Success');
+  });
+
+  it('collapses the empty card chrome when the summary is omitted and nothing is slotted', async () => {
+    const bare = await fixture<LyraFlowRunStatus>(html`<lr-flow-run-status without-summary></lr-flow-run-status>`);
+    const filled = await fixture<LyraFlowRunStatus>(
+      html`<lr-flow-run-status without-summary><button type="button">Cancel</button></lr-flow-run-status>`,
+    );
+    await filled.updateComplete;
+    const bareChrome = overlayBaseChrome(bare);
+    expect([bareChrome.borderTopWidth, bareChrome.paddingTop, bareChrome.boxShadow]).to.deep.equal(['0px', '0px', 'none']);
+    expect((bare.shadowRoot!.querySelector('[part="base"]') as HTMLElement).getBoundingClientRect().height).to.equal(0);
+    expect(overlayBaseChrome(filled).borderTopWidth).to.equal('1px');
+  });
+});

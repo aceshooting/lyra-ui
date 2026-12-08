@@ -2,6 +2,7 @@ import { fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-flow-canvas.js';
 import '../../lr-flow-controls.js';
 import type { LyraFlowControls } from '../../lr-flow-controls.js';
@@ -200,6 +201,55 @@ describe('--lr-flow-controls-lock-active-color', () => {
     expect(explicitDefaultLock.getAttribute('aria-pressed')).to.equal('true');
     expect(getComputedStyle(explicitDefaultLock).color).to.equal(unsetColor);
   });
+
+  it('keeps the pressed lock on its own token under an inherited resting button color', async () => {
+    const controls = await lockedControls('--lr-icon-button-color: rgb(1, 2, 3); --lr-flow-controls-lock-active-color: rgb(10, 20, 30)');
+    const color = (part: string) => getComputedStyle(controls.shadowRoot!.querySelector(`[part="${part}"]`)!).color;
+    // The pressed state eases in through the shared color transition.
+    await waitUntil(() => color('lock') === 'rgb(10, 20, 30)' && color('zoom-in') === 'rgb(1, 2, 3)',
+      'the pressed lock keeps its own color while the resting token recolors the other buttons');
+  });
+});
+
+it('reflects a lock change a readonly-change listener reverts', async () => {
+  const canvas = await fixture<LyraFlowCanvas>(html`
+    <lr-flow-canvas .nodes=${nodes}><lr-flow-controls slot="bottom-start"></lr-flow-controls></lr-flow-canvas>
+  `);
+  const controls = canvas.querySelector<LyraFlowControls>('lr-flow-controls')!;
+  await controls.updateComplete;
+  canvas.addEventListener('lr-readonly-change', () => { canvas.readonly = false; });
+  const lock = controls.shadowRoot!.querySelector<HTMLButtonElement>('[part="lock"]')!;
+  lock.click();
+  await controls.updateComplete;
+  expect([canvas.readonly, lock.getAttribute('aria-pressed')]).to.deep.equal([false, 'false']);
+});
+
+it('eases every repainted channel of the built-in buttons and paints a hovered slotted button like them in forced colors', async function () {
+  const canvas = await fixture<LyraFlowCanvas>(html`
+    <lr-flow-canvas .nodes=${nodes}><lr-flow-controls slot="bottom-start"><button>Custom</button></lr-flow-controls></lr-flow-canvas>
+  `);
+  const controls = canvas.querySelector<LyraFlowControls>('lr-flow-controls')!;
+  await controls.updateComplete;
+  const fit = controls.shadowRoot!.querySelector<HTMLButtonElement>('[part="fit"]')!;
+  expect(getComputedStyle(fit).transitionProperty.split(', ')).to.include.members(['background-color', 'color', 'border-color']);
+  if (window.matchMedia('(hover: none), (pointer: coarse)').matches) this.skip();
+  try {
+    await setForcedColors('active');
+    if (!window.matchMedia('(forced-colors: active)').matches) this.skip();
+    await waitUntil(() => !fit.disabled);
+    const probe = document.createElement('div');
+    probe.style.background = 'Highlight';
+    document.body.append(probe);
+    const highlight = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    for (const button of [fit, controls.querySelector('button')!]) {
+      await hoverUntilMatched(button, 'the toolbar button never entered :hover');
+      await waitUntil(() => getComputedStyle(button).backgroundColor === highlight, `${button.textContent || button.part} hover paints Highlight`);
+    }
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });
 
 it('without-lock omits the lock button entirely', async () => {

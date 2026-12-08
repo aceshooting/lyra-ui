@@ -66,6 +66,12 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
 
+  [part='limit'] {
+    margin: 0;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+  }
+
   /* Container-query lengths cannot reference custom properties, so the documented 320px
      narrow-allocation baseline is expressed in root-relative units and still follows the page's
      type scale. */

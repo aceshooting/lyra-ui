@@ -366,6 +366,7 @@ describe('lr-file-tree', () => {
     expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal(
       'Only the first 10,000 items are shown.',
     );
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="limit"]')!).overflowWrap).to.equal('break-word');
     el.strings = { treeLimit: 'Showing {count} items only.' };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal(

@@ -1,10 +1,10 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-graph-query-builder.js';
-import type { GraphQuery, LyraGraphQueryBuilder } from '../../lr-graph-query-builder.js';
+import type { GraphQuery, GraphQuerySavedItem, LyraGraphQueryBuilder } from '../../lr-graph-query-builder.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 function query(): GraphQuery {
   return { startId: 'start', endId: '', relationshipTypes: ['knows'], nodeTypes: ['person'], direction: 'both', minHops: 1, maxHops: 1 };
@@ -233,4 +233,117 @@ it('describes the form error before the hint in the rendered order', async () =>
   const roles = (base.getAttribute('aria-describedby') ?? '').split(' ').map(id => el.shadowRoot!.getElementById(id)?.getAttribute('part'));
   expect(roles).to.deep.equal(['error', 'hint']);
   expect([...base.querySelectorAll('[part="hint"], [part="error"]')].map(node => node.getAttribute('part'))).to.deep.equal(roles);
+});
+
+describe('validation, localization and saved-query edge cases', () => {
+  const blurStart = (el: LyraGraphQueryBuilder): void => {
+    el.shadowRoot!.querySelector('[part="start-input"]')!.dispatchEvent(new FocusEvent('blur'));
+  };
+  const part = (el: LyraGraphQueryBuilder, name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
+
+  it('drops the user-validity states on every form reset, not only the first', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-graph-query-builder></lr-graph-query-builder></form>`);
+    const el = form.querySelector('lr-graph-query-builder')!;
+    const states: boolean[] = [];
+    for (let round = 0; round < 2; round++) {
+      blurStart(el);
+      await el.updateComplete;
+      states.push(el.matches(':state(user-invalid)'));
+      form.reset();
+      await el.updateComplete;
+      states.push(el.matches(':state(user-invalid)'));
+    }
+    expect(states).to.deep.equal([true, false, true, false]);
+  });
+
+  it('localizes validation messages from strings set after construction', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${{ ...query(), startId: '', minHops: 3, maxHops: 2 }}></lr-graph-query-builder>`);
+    el.strings = { fieldRequired: 'REQUIRED-MARKER', graphQueryHopRangeInvalid: 'RANGE-MARKER' };
+    await el.updateComplete;
+    expect([el.errors['start-input'], el.errors['max-hops'], el.validationMessage]).to.deep.equal(['REQUIRED-MARKER', 'RANGE-MARKER', 'REQUIRED-MARKER']);
+  });
+
+  it('reports a disabled builder as not invalid and clears its field error text', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder></lr-graph-query-builder>`);
+    blurStart(el);
+    el.setCustomValidity('Server rejected');
+    await el.updateComplete;
+    expect([part(el, 'base').getAttribute('aria-invalid'), part(el, 'start-input').getAttribute('error-text') !== '']).to.deep.equal(['true', true]);
+    el.disabled = true;
+    await el.updateComplete;
+    expect([part(el, 'base').getAttribute('aria-invalid'), part(el, 'start-input').getAttribute('error-text')]).to.deep.equal(['false', '']);
+  });
+
+  it('reveals the hop-range error once an invalid range is committed', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${{ ...query(), minHops: 1, maxHops: 2 }}></lr-graph-query-builder>`);
+    const min = part(el, 'min-hops') as LyraSelect;
+    min.value = '5';
+    min.dispatchEvent(new Event('change', { bubbles: true }));
+    await el.updateComplete;
+    expect(part(el, 'max-hops').getAttribute('error-text')).to.equal(el.errors['max-hops']);
+    expect(el.errors['max-hops']).to.be.a('string').and.not.equal('');
+  });
+
+  it('forwards host strings to the filter chips', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${query()}
+      .strings=${{ removeWithContext: 'DROP {label}' }}></lr-graph-query-builder>`);
+    const chip = el.shadowRoot!.querySelector('[part="node-type-chips"] lr-chip') as HTMLElement & { updateComplete: Promise<unknown> };
+    await chip.updateComplete;
+    expect(chip.shadowRoot!.querySelector('[part="remove-button"]')!.getAttribute('aria-label')).to.equal('DROP person');
+  });
+
+  it('moves focus to the adjacent Load action when the focused saved query is removed', async () => {
+    const saved: GraphQuerySavedItem[] = [
+      { id: 's1', name: 'First', query: query() },
+      { id: 's2', name: 'Second', query: query() },
+    ];
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .savedQueries=${saved}></lr-graph-query-builder>`);
+    await focusByKeyboard(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="saved-load-button"]')[1]!);
+    el.savedQueries = saved.slice(0, 1);
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement !== null, 'focus restored');
+    const active = el.shadowRoot!.activeElement as HTMLElement;
+    expect([active.getAttribute('part'), active.closest('[data-query-id]')?.getAttribute('data-query-id')]).to.deep.equal(['saved-load-button', 's1']);
+  });
+
+  it('names a saved query with a blank name by its id', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder
+      .savedQueries=${[{ id: 'nightly', name: '   ', query: query() }]}></lr-graph-query-builder>`);
+    const load = part(el, 'saved-load-button');
+    expect([load.textContent!.trim(), load.getAttribute('aria-label')!.includes('nightly'), part(el, 'saved-delete-button').getAttribute('aria-label')!.includes('nightly')])
+      .to.deep.equal(['nightly', true, true]);
+  });
+
+  it('mixes the pressed Save fill from a custom hover fill', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder data-lr-theme-scope
+      style="--lr-transition-fast: 0s; --lr-graph-query-builder-save-hover-bg: rgb(0, 128, 0); --lr-color-mix-active: 0%"
+    ></lr-graph-query-builder>`);
+    part(el, 'save-name-input').dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Saved' } }));
+    await el.updateComplete;
+    const save = part(el, 'save-button');
+    const probe = document.createElement('i');
+    probe.style.background = 'color-mix(in oklab, rgb(0, 128, 0), black 0%)';
+    el.after(probe);
+    try {
+      await hoverUntilMatched(save, 'save hovered');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => save.matches(':active'), 'save pressed');
+      expect(getComputedStyle(save).backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
+    } finally {
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+      probe.remove();
+    }
+  });
+
+  it('wraps long label, hint, error and saved-query text inside a narrow allocation', async () => {
+    const long = 'x'.repeat(200);
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder style="inline-size: 240px"
+      label=${long} hint=${long} error-text=${long} .strings=${{ graphQuerySavedQueriesLabel: long, noData: long }}></lr-graph-query-builder>`);
+    for (const name of ['label', 'hint', 'error', 'saved-queries-label', 'saved-empty']) {
+      const node = part(el, name);
+      expect(node.getBoundingClientRect().width, name).to.be.at.most(240.5);
+      expect(node.scrollWidth, name).to.be.at.most(Math.ceil(node.getBoundingClientRect().width) + 1);
+    }
+  });
 });

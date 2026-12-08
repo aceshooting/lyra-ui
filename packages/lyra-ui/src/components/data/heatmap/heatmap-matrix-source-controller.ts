@@ -16,7 +16,15 @@ export class HeatmapMatrixSourceController {
   domain: LyraNumericDomain | null = null;
   viewport: LyraHeatmapMatrixViewport | null = null;
   tiles: readonly LyraHeatmapTile[] = [];
-  cells: readonly MatrixExactRecord[] = [];
+  private _cells: readonly MatrixExactRecord[] = [];
+  /** `row:col` lookup over the published window, so a cache probe is O(1) instead of a scan. */
+  private cellIndex = new Map<string, MatrixExactRecord>();
+  /** The published exact window, row-major sorted. */
+  get cells(): readonly MatrixExactRecord[] { return this._cells; }
+  private set cells(cells: readonly MatrixExactRecord[]) {
+    this._cells = cells;
+    this.cellIndex = new Map(cells.map(cell => [`${cell.row}:${cell.col}`, cell]));
+  }
   cursor: MatrixExactRecord | null = null;
   selected: MatrixExactRecord | null = null;
   loading = false;
@@ -26,7 +34,7 @@ export class HeatmapMatrixSourceController {
   private exactBusy = 0;
   private readonly pendingCoordinates = new Set<string>();
   private focusIntent?: ExactIntent;
-  private window?: { lease: SourceRequestLease; rectangle: LyraHeatmapMatrixViewport; next: number; results: MatrixExactRecord[]; pending: number; done: Promise<boolean>; finish(value: boolean): void };
+  private window?: { lease: SourceRequestLease; rectangle: LyraHeatmapMatrixViewport; next: number; results: MatrixExactRecord[]; index: Map<string, MatrixExactRecord>; pending: number; done: Promise<boolean>; finish(value: boolean): void };
   private acceptedInput: LyraHeatmapMatrixViewport | null = null;
   private previousViewport: LyraHeatmapMatrixViewport | null = null;
   private key = '';
@@ -136,7 +144,8 @@ export class HeatmapMatrixSourceController {
   }
   cached(row: number, col: number): MatrixExactRecord | undefined {
     if (this.cursor?.row === row && this.cursor.col === col) return this.cursor;
-    return this.cells.find(cell => cell.row === row && cell.col === col) ?? this.window?.results.find(cell => cell.row === row && cell.col === col) ?? (this.selected?.row === row && this.selected.col === col ? this.selected : undefined);
+    const key = `${row}:${col}`;
+    return this.cellIndex.get(key) ?? this.window?.index.get(key) ?? (this.selected?.row === row && this.selected.col === col ? this.selected : undefined);
   }
   exact(row: number, col: number): Promise<MatrixExactRecord | null> {
     const version = ++this.exactVersion, epoch = this.requests.epoch;
@@ -168,7 +177,7 @@ export class HeatmapMatrixSourceController {
     const previous = this.window;
     this.window = undefined;
     if (previous) { previous.results.length = 0; previous.finish(false); }
-    if (this.cells.some(cell => cell.row === row && cell.col === col)) {
+    if (this.cellIndex.has(`${row}:${col}`)) {
       this.requests.invalidate('cells');
       return Promise.resolve(version === this.windowVersion);
     }
@@ -176,7 +185,7 @@ export class HeatmapMatrixSourceController {
     if (!lease || version !== this.windowVersion) return Promise.resolve(false);
     let finish!: (value: boolean) => void;
     const done = new Promise<boolean>(resolve => { finish = resolve; });
-    this.window = { lease, rectangle, next: 0, results: [], pending: 0, done, finish };
+    this.window = { lease, rectangle, next: 0, results: [], index: new Map(), pending: 0, done, finish };
     this.pumpExact();
     return done;
   }
@@ -202,13 +211,18 @@ export class HeatmapMatrixSourceController {
       }
       const index = window.next++;
       const row = window.rectangle.rowStart + Math.floor(index / width), col = window.rectangle.columnStart + index % width;
+      const record = (cell: MatrixExactRecord): void => {
+        window.results.push(cell);
+        const key = `${cell.row}:${cell.col}`;
+        if (!window.index.has(key)) window.index.set(key, cell);
+      };
       const cached = this.cached(row, col);
-      if (cached) { window.results.push(cached); continue; }
+      if (cached) { record(cached); continue; }
       window.pending++;
       this.read(row, col, window.lease, value => {
         window.pending--;
         if (window !== this.window || !window.lease.isCurrent()) return;
-        if (value) window.results.push(value);
+        if (value) record(value);
         else { window.results.length = 0; window.finish(false); this.window = undefined; this.error = true; this.repaint(); }
       });
     }

@@ -697,6 +697,8 @@ it('retains at most 32 visited cursors and requires Start over to cross the evic
   await ready(element, 'row-40');
   expect(element.cursorNavigation.historyTruncated).to.equal(true);
   expect(element.shadowRoot!.querySelector('[part~="cursor-status"]')?.textContent?.trim().length ?? 0).to.be.greaterThan(0);
+  expect(element.cursorNavigation.atEnd, 'the last batch also reports the end').to.equal(true);
+  expect(element.shadowRoot!.querySelector('[part~="cursor-status"]')!.children.length, 'each status message is its own element').to.equal(2);
   for (let index = 39; index >= 9; index--) expect(await element.previousCursorPage(), `retained batch ${index}`).to.equal(true);
   await ready(element, 'row-9');
   const before = provider.requests.length;

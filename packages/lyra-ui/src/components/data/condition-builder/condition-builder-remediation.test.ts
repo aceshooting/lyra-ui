@@ -1,9 +1,10 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-condition-builder.js';
 import type { LyraConditionBuilder, ConditionBuilderValue } from '../../lr-condition-builder.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 const CHILD_EVENTS = ['input', 'change', 'lr-input', 'lr-change', 'lr-activate', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-clear', 'lr-filter', 'lr-invalid'];
 
@@ -135,4 +136,84 @@ it('contains the owned pickers\' request and overflow events', async () => {
   const inner = valueControl(el, 'enum');
   for (const name of names) inner.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, cancelable: true }));
   expect(leaked).to.deep.equal([]);
+});
+
+const NAME_FIELD = [{ name: 'name', label: 'Name', type: 'string' as const }];
+const rows = (...conditions: ConditionBuilderValue['conditions']): ConditionBuilderValue => ({ combinator: 'and', conditions });
+
+for (const operator of ['', 'isEmpty'] as const) {
+  it(`shows an arity issue for operator "${operator}" with a stale value on the operator control`, async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .strings=${{ queryBuilderConditionInvalid: 'INVALID {index}' }}
+      .fields=${NAME_FIELD} .value=${rows({ id: 'row', field: 'name', operator, value: 'stale' })}></lr-condition-builder>`);
+    expect(el.validationIssues.map(issue => issue.code)).to.deep.equal(['operator-arity']);
+    expect(el.shadowRoot!.querySelector('[part="operator-select"]')!.getAttribute('error-text')).to.equal('INVALID 1');
+  });
+}
+
+it('leaves the number control blank for a non-finite controlled number', async () => {
+  const shown: string[] = [];
+  for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${[{ name: 'age', type: 'number' }]}
+      .value=${rows({ id: 'n', field: 'age', operator: 'eq', value })}></lr-condition-builder>`);
+    const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="value"]')!;
+    await control.updateComplete;
+    shown.push(control.shadowRoot!.querySelector('input')!.value);
+    expect(el.validationIssues.map(issue => issue.code)).to.deep.equal(['value-type']);
+  }
+  expect(shown).to.deep.equal(['', '', '']);
+});
+
+it('returns one stable updateComplete promise while idle', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: 'eq', value: 'x' })}></lr-condition-builder>`);
+  await el.updateComplete;
+  expect(el.updateComplete === el.updateComplete).to.equal(true);
+});
+
+it('moves keyboard focus into the appended row when Add reaches the condition limit', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder max-conditions="2" .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: '' })}></lr-condition-builder>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="add-button"]')!);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => el.value.conditions.length === 2);
+  const added = el.value.conditions[1]!.id;
+  await waitUntil(() => {
+    const active = el.shadowRoot!.activeElement;
+    return active?.getAttribute('part') === 'field-select' && active.closest('[part="condition"]')?.getAttribute('data-id') === added;
+  }, 'focus did not move into the appended row');
+});
+
+it('keeps focus in the builder when the focused combinator unmounts', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: '' }, { id: 'b', field: 'name', operator: '' })}></lr-condition-builder>`);
+  const combinator = el.shadowRoot!.querySelector<LyraSelect>('[part="combinator"]')!;
+  await focusByKeyboard(combinator.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!);
+  el.value = rows({ id: 'a', field: 'name', operator: '' });
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'field-select', 'focus left the builder');
+});
+
+it('renders the condition-limit notice as a quiet note part and announces reaching the limit once', async () => {
+  const mounted = await fixture<LyraConditionBuilder>(html`<lr-condition-builder max-conditions="1"
+    .strings=${{ contextMeterUsedOfTotal: 'MOUNTED {used}/{total}' }} .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: '' })}></lr-condition-builder>`);
+  const note = mounted.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+  expect([note.getAttribute('role'), note.textContent]).to.deep.equal(['note', 'MOUNTED 1/1']);
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--lr-color-text-quiet)';
+  mounted.shadowRoot!.append(probe);
+  const quiet = getComputedStyle(probe).color;
+  probe.remove();
+  expect([getComputedStyle(note).marginBlockStart, getComputedStyle(note).color]).to.deep.equal(['0px', quiet]);
+
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder max-conditions="2"
+    .strings=${{ contextMeterUsedOfTotal: 'QUOTA {used}/{total}' }} .fields=${NAME_FIELD}
+    .value=${rows({ id: 'a', field: 'name', operator: '' })}></lr-condition-builder>`);
+  el.addCondition();
+  await el.updateComplete;
+  await waitUntil(() => sinkTexts().includes('QUOTA 2/2'), 'the limit was never announced');
+  el.disabled = true;
+  await el.updateComplete;
+  expect([sinkTexts().filter(text => text === 'QUOTA 2/2').length, sinkTexts().some(text => text.startsWith('MOUNTED'))])
+    .to.deep.equal([1, false]);
 });

@@ -16,6 +16,12 @@ export const styles = css`
     color: var(--lr-color-text); background: var(--lr-color-surface);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
+  /* A selected exact-window cell carries the same selected-ring color the canvas paints, doubled
+     inward so it reads beside the resting border. */
+  [part="source-exact-window"] [role="gridcell"][aria-selected="true"] [part="cell"] {
+    border-color: var(--lr-heatmap-selected-color, var(--_lr-heatmap-selected-color));
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--lr-heatmap-selected-color, var(--_lr-heatmap-selected-color));
+  }
 
   :host {
     ${blockHost}
@@ -259,12 +265,16 @@ export const styles = css`
     pointer-events: auto;
     ${iconHitTarget}
   }
-  [part="cell"]:hover {
+  /* A non-interactive cell (disabled in the matrix-source exact window) is not a pointer target. */
+  [part="cell"]:disabled {
+    cursor: default;
+  }
+  [part="cell"]:where(:not(:disabled)):hover {
     outline: var(--lr-border-width-thin) solid
       var(--lr-heatmap-hover-ring-color, var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color)));
     ${focusRingOffset}
   }
-  [part="cell"]:active {
+  [part="cell"]:where(:not(:disabled)):active {
     ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
     ${focusRingOffset}
   }
@@ -427,6 +437,14 @@ export const styles = css`
     }
     [part~="row-label-pressed"],
     [part~="col-label-pressed"] {
+      border: var(--lr-border-width-thick) solid Highlight;
+    }
+    /* The tooltip's edge is otherwise only a shadow, which forced colors remove. */
+    [part="tooltip"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    /* Forced colors drop the inset shadow, so a thicker system-colour border carries selection. */
+    [part="source-exact-window"] [role="gridcell"][aria-selected="true"] [part="cell"] {
       border: var(--lr-border-width-thick) solid Highlight;
     }
   }

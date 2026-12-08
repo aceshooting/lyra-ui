@@ -81,7 +81,7 @@ export function decodeChoroplethGeometry(
   if (input == null) return { status: 'empty', regions: [] };
   try {
     if (typeof field !== 'string' || typeof labelField !== 'string' || typeof object !== 'string') throw INVALID;
-    within(Math.max(field.length, labelField.length), MAX_TEXT);
+    within(Math.max(field.length, labelField.length, object.length), MAX_TEXT);
     let nodes = 0, positions = 0, expanded = 0, references = 0, features = 0;
     const pending: Pending[] = [];
     const ids = new Set<string>();

@@ -64,6 +64,8 @@ export const styles = css`
     [part='region-label'] {
       color: CanvasText;
       background: Canvas;
+      /* The Canvas backdrop supplies the contrast the halo gives over a filled region. */
+      -webkit-text-stroke: 0;
     }
   }
 `;

@@ -3,7 +3,7 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { BUILDER_CHILD_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { PropertyValues } from 'lit';
@@ -20,21 +20,12 @@ import type { LyraDateInput } from '../../forms/date-picker/date-input.class.js'
 import { styles } from './condition-builder.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextMeterUsedOfTotal, LYRA_DEFAULT_queryBuilderAddCondition, LYRA_DEFAULT_queryBuilderBooleanFalse, LYRA_DEFAULT_queryBuilderBooleanTrue, LYRA_DEFAULT_queryBuilderCombinatorAnd, LYRA_DEFAULT_queryBuilderCombinatorLabel, LYRA_DEFAULT_queryBuilderCombinatorOr, LYRA_DEFAULT_queryBuilderConditionAdded, LYRA_DEFAULT_queryBuilderConditionInvalid, LYRA_DEFAULT_queryBuilderConditionRemoved, LYRA_DEFAULT_queryBuilderEmpty, LYRA_DEFAULT_queryBuilderFieldLabel, LYRA_DEFAULT_queryBuilderFieldPlaceholder, LYRA_DEFAULT_queryBuilderLabel, LYRA_DEFAULT_queryBuilderNoFields, LYRA_DEFAULT_queryBuilderOperatorAfter, LYRA_DEFAULT_queryBuilderOperatorBefore, LYRA_DEFAULT_queryBuilderOperatorContains, LYRA_DEFAULT_queryBuilderOperatorEndsWith, LYRA_DEFAULT_queryBuilderOperatorEquals, LYRA_DEFAULT_queryBuilderOperatorGreaterThan, LYRA_DEFAULT_queryBuilderOperatorGreaterThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorIn, LYRA_DEFAULT_queryBuilderOperatorIsEmpty, LYRA_DEFAULT_queryBuilderOperatorIsNotEmpty, LYRA_DEFAULT_queryBuilderOperatorLabel, LYRA_DEFAULT_queryBuilderOperatorLessThan, LYRA_DEFAULT_queryBuilderOperatorLessThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorNotEquals, LYRA_DEFAULT_queryBuilderOperatorNotIn, LYRA_DEFAULT_queryBuilderOperatorOnOrAfter, LYRA_DEFAULT_queryBuilderOperatorOnOrBefore, LYRA_DEFAULT_queryBuilderOperatorPlaceholder, LYRA_DEFAULT_queryBuilderOperatorStartsWith, LYRA_DEFAULT_queryBuilderRemoveCondition, LYRA_DEFAULT_queryBuilderRowControlName, LYRA_DEFAULT_queryBuilderValueLabel, LYRA_DEFAULT_queryBuilderValuePlaceholder } from '../../../internal/default-strings/data.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-/** Events the owned pickers raise beyond the shared list; none is part of this component's contract. */
-const OWNED_CONTROL_EVENTS = Object.freeze([
-  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-chip-change', 'lr-overflow-toggle',
-]);
-
-
-/** The kind of value a `ConditionBuilderField` holds — drives which existing sibling control
- *  (`lr-input`/`lr-select`/`lr-date-input`/`lr-combobox`) renders for a condition row's value
- *  cell, and which `ConditionBuilderOperator`s are offered by default. */
 /** `<lr-select>`'s `value` widened to `string | string[]` when it gained `multiple`. Every select
  *  this component renders is single-select, so narrow at the boundary rather than threading a
  *  union through the condition model. */
@@ -42,6 +33,9 @@ function selectValue(el: LyraSelect): string {
   return Array.isArray(el.value) ? (el.value[0] ?? '') : el.value;
 }
 
+/** The kind of value a `ConditionBuilderField` holds — drives which existing sibling control
+ *  (`lr-input`/`lr-number-input`/`lr-select`/`lr-date-input`/`lr-combobox`) renders for a
+ *  condition row's value cell, and which `ConditionBuilderOperator`s are offered by default. */
 export type ConditionBuilderFieldType = 'string' | 'number' | 'boolean' | 'date' | 'enum';
 
 /** A comparison a condition row can apply. `gt`/`gte`/`lt`/`lte` are shared by `number` and
@@ -92,7 +86,7 @@ export interface ConditionBuilderField {
   readonly min?: number | string;
   /** Inclusive upper constraint, with the same number/date type-dependent forwarding as `min`. */
   readonly max?: number | string;
-  /** Positive finite step forwarded to the numeric `lr-input`; ignored by every other field type. */
+  /** Positive finite step forwarded to the numeric `lr-number-input`; ignored by every other field type. */
   readonly step?: number;
 }
 
@@ -354,14 +348,16 @@ function normalizeConditionBuilderValue(value: unknown, limit: number, fixed: Co
  * @csspart condition - One field/operator/value row.
  * @csspart field-select - A row's field `lr-select`.
  * @csspart operator-select - A row's operator `lr-select`.
- * @csspart value - A row's value control (whichever of `lr-input`/`lr-select`/`lr-date-input`/
- *   `lr-combobox` applies, or an empty placeholder for a unary operator or an incomplete row).
+ * @csspart value - A row's value control (whichever of `lr-input`/`lr-number-input`/`lr-select`/
+ *   `lr-date-input`/`lr-combobox` applies, or an empty placeholder for a unary operator or an
+ *   incomplete row).
  * @csspart remove-button - A row's remove `lr-icon-button`. Its hit-area floor comes from the
  *   shared `--lr-icon-button-*` tokens; to resize it, set `--lr-icon-button-size-scope` (or the
  *   application-wide `--lr-theme-icon-button-size`) on this element or an ancestor -- NOT
  *   `--lr-icon-button-size` itself, which every `LyraElement` re-declares on its own `:host` and
  *   so never reaches this composed child.
  * @csspart add-button - The "Add condition" `lr-button`.
+ * @csspart limit - The localized row-count note shown while `maxConditions` is reached.
  * @csspart empty - The message shown when there are no fields, or no conditions yet.
  * @status stable
  * @since 9.0.0
@@ -432,7 +428,6 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     normalizeConditionBuilderValue(input, this.conditionLimit, this.fixedCombinator));
   private _fixedCombinator?: ConditionBuilderCombinator;
   private _maxConditions?: number;
-  private previouslyAtLimit?: boolean;
 
   /** Fixes the query combinator to `and` or `or` and hides the combinator control. */
   get fixedCombinator(): ConditionBuilderCombinator | undefined { return this._fixedCombinator; }
@@ -466,7 +461,8 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   }
   private _disabled = false;
   private pendingFocusAdd?: () => boolean;
-  private editorRegistration?: Promise<unknown>;
+  /** A focused add button or combinator that the current update may disable or remove. */
+  private focusHandoff?: { readonly part: string; readonly control: Element; readonly retains: () => boolean };
 
   private get _fields(): readonly ConditionBuilderField[] {
     return this.fieldsSnapshot.read();
@@ -648,7 +644,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   private defaultValueFor(fieldName: string, operator: ConditionBuilderOperator | ''): ConditionBuilderCondition['value'] {
     if (operator === '' || isUnaryOperator(operator)) return undefined;
     if (isMultiOperator(operator)) return [];
-    const field = this._fields.find((f) => f.name === fieldName);
+    const field = this.fieldByName(fieldName);
     if (field?.type === 'number' || field?.type === 'boolean') return undefined;
     return '';
   }
@@ -658,8 +654,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this.emit('lr-input', Object.freeze({ value: this._value }));
   }
 
-  /** Appends a new condition seeded with the first available field, or does nothing when no field
-   *  exists. The operator remains empty until the user chooses the intended comparison. */
+  /** Appends a new condition seeded with the first available field. The operator remains empty
+   *  until the user chooses the intended comparison. Does nothing while disabled, when no field
+   *  exists, or once `maxConditions` (at most 200) rows exist. */
   addCondition(): void {
     const firstField = this._fields[0];
     if (this.disabled || !firstField || this._value.conditions.length >= this.conditionLimit) return;
@@ -743,27 +740,49 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    for (const type of [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]) root.addEventListener(type, containShadowChildEvent);
+    containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]);
     return root;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const active = shadowFocusTarget(this);
+    const part = active?.getAttribute('part');
+    this.focusHandoff = active && (part === 'add-button' || part === 'combinator')
+      ? { part, control: active, retains: captureFocusContinuity(this) }
+      : undefined;
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const atLimit = this.maxConditions !== undefined && this._value.conditions.length >= this.conditionLimit;
-    if (atLimit && this.previouslyAtLimit === false) this.announcements.announcePolite(this.limitText());
-    this.previouslyAtLimit = atLimit;
-    this.editorRegistration = loadLazyChildren('condition-builder', this.renderRoot) ?? this.editorRegistration;
+    this.announcements.transition('condition-limit', atLimit ? 'limited' : 'ready', atLimit ? this.limitText() : '', 'polite', true);
+    ensureLazyChildren(this, 'condition-builder');
     const retainsFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
     if (retainsFocus?.()) {
       (this.renderRoot.querySelector('[part="add-button"]') as (HTMLElement & { focus(): void }) | null)?.focus();
     }
+    this.handOffUnavailableFocus();
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.editorRegistration;
-    return complete;
+  /** Keeps keyboard focus in the builder when the focused add button is disabled by reaching the
+   *  row limit (focus moves into the appended row) or the focused combinator unmounts (focus moves
+   *  to the first row). */
+  private handOffUnavailableFocus(): void {
+    const handoff = this.focusHandoff;
+    this.focusHandoff = undefined;
+    if (!handoff || this.disabled || !handoff.retains()) return;
+    const { control } = handoff;
+    if (control.isConnected && !(control as Element & { disabled?: boolean }).disabled) return;
+    const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field-select"]');
+    const target = (handoff.part === 'combinator' ? fields[0] : fields[fields.length - 1]) ??
+      this.renderRoot.querySelector<HTMLElement & { disabled?: boolean }>('[part="add-button"]:not([disabled])');
+    target?.focus();
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   private renderCombinator(combinator: ConditionBuilderCombinator): TemplateResult {
@@ -777,7 +796,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         ?disabled=${this.disabled}
         @change=${(event: Event) =>
           this.consumeChildEvent(event, () =>
-            this.setCombinator((event.target as LyraSelect).value as ConditionBuilderCombinator),
+            this.setCombinator(selectValue(event.target as LyraSelect) as ConditionBuilderCombinator),
           )}
       >
         <lr-option value="and">${this.localize('queryBuilderCombinatorAnd')}</lr-option>
@@ -843,7 +862,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
-              this.setConditionValue(condition.id, (event.target as LyraSelect).value === 'true'),
+              this.setConditionValue(condition.id, selectValue(event.target as LyraSelect) === 'true'),
             )}
         >
           <lr-option value="true">${this.localize('queryBuilderBooleanTrue')}</lr-option>
@@ -885,7 +904,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
-              this.setConditionValue(condition.id, (event.target as LyraSelect).value),
+              this.setConditionValue(condition.id, selectValue(event.target as LyraSelect)),
             )}
         >
           ${(field.options ?? []).map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}
@@ -893,7 +912,8 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       `;
     }
     if (field.type === 'number') {
-      const current = typeof condition.value === 'number' ? String(condition.value) : '';
+      // A retained non-finite number is reported as a value-type issue, never shown as 'NaN' text.
+      const current = typeof condition.value === 'number' && Number.isFinite(condition.value) ? String(condition.value) : '';
       return html`
         <lr-number-input localized without-steppers inputmode="decimal"
           .strings=${this.strings}
@@ -981,13 +1001,15 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           part="operator-select"
           size="s"
           aria-label=${this.rowControlName(this.localize('queryBuilderOperatorLabel'), index)}
-          error-text=${validationCode === 'operator-not-allowed' ? this.issueText(index) : nothing}
+          error-text=${validationCode === 'operator-not-allowed' ||
+            (validationCode === 'operator-arity' && (condition.operator === '' || isUnaryOperator(condition.operator)))
+            ? this.issueText(index) : nothing}
           placeholder=${this.localize('queryBuilderOperatorPlaceholder')}
           .value=${condition.operator}
           ?disabled=${this.disabled || !field}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
-              this.setConditionOperator(condition.id, (event.target as LyraSelect).value as ConditionBuilderOperator),
+              this.setConditionOperator(condition.id, selectValue(event.target as LyraSelect) as ConditionBuilderOperator),
             )}
         >
           ${operators.map((op) => html`<lr-option value=${op}>${this.operatorLabel(op, field?.type)}</lr-option>`)}
@@ -1047,7 +1069,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                 ${this.localize('queryBuilderAddCondition')}
               </lr-button>
               ${this.maxConditions !== undefined && value.conditions.length >= this.conditionLimit
-                ? html`<p>${this.limitText()}</p>` : nothing}
+                ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing}
             `}
       </div>
     `;

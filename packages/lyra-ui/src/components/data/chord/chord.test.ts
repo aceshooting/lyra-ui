@@ -479,3 +479,22 @@ it('reuses the chart projection for table disclosure and refreshes on explicit r
   expect(calls).to.be.greaterThan(0);
   expect(el.shadowRoot!.querySelector('tbody')?.textContent).to.include('points');
 });
+
+it('sizes entity label boxes to the rendered line under an enlarged root font size', async () => {
+  const boxHeights = (el: LyraChord) => [...el.shadowRoot!.querySelectorAll('foreignObject')]
+    .map(box => (box as SVGForeignObjectElement).height.baseVal.value);
+  const standard = await fixture<LyraChord>(html`<lr-chord style="inline-size: 640px" .entities=${ENTITIES} .matrix=${MATRIX}></lr-chord>`);
+  expect(new Set(boxHeights(standard))).to.deep.equal(new Set([18]));
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  root.style.fontSize = '32px';
+  try {
+    const el = await fixture<LyraChord>(html`<lr-chord style="inline-size: 640px" .entities=${ENTITIES} .matrix=${MATRIX}></lr-chord>`);
+    const clipped = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entity-label"]')]
+      .filter(label => label.offsetHeight > (label.parentNode as SVGForeignObjectElement).height.baseVal.value + 0.5).length;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part~="entity-label"]') !== null && clipped() === 0,
+      'entity labels stay clipped by their boxes');
+  } finally {
+    root.style.fontSize = previous;
+  }
+});

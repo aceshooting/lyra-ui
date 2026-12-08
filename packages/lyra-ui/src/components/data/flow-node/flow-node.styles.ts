@@ -1,10 +1,11 @@
 import { css } from 'lit';
-import { flowStatusPaint } from '../flow-canvas/flow-status.styles.js';
+import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 
 export const styles = css`
   ${flowStatusPaint}
   :host {
     display: inline-block;
+    min-inline-size: 0;
     max-inline-size: 100%;
   }
   [part='base'] {
@@ -12,6 +13,7 @@ export const styles = css`
     flex-direction: row;
     align-items: stretch;
     gap: var(--lr-space-xs);
+    min-inline-size: 0;
   }
   [hidden] {
     display: none !important;
@@ -99,8 +101,10 @@ export const styles = css`
   }
   [part='status'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-2xs);
+    overflow-wrap: anywhere;
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
@@ -122,8 +126,13 @@ export const styles = css`
     block-size: 100%;
     background: var(--lr-flow-node-progress-fill-color, var(--lr-color-brand));
   }
+  [part='body'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   [part='toolbar'] {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--lr-space-2xs);
     justify-content: flex-end;
     opacity: 0;
@@ -166,8 +175,14 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    .status-dot {
+    .status-dot,
+    .handle {
       background: CanvasText;
+    }
+    /* The track's fill is forced to the canvas colour; an outline keeps its extent without
+       taking any height from the thin bar. */
+    [part='progress'] {
+      outline: var(--lr-border-width-thin) solid CanvasText;
     }
     .progress-fill {
       background: Highlight;

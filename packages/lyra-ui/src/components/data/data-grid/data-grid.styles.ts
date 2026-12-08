@@ -471,15 +471,18 @@ export const styles = css`
   }
 
   [part~="cell"][data-align="center"],
-  [part~="header-cell"][data-align="center"] {
+  [part~="header-cell"][data-align="center"],
+  [part~="footer-cell"][data-align="center"] {
     justify-content: center;
     text-align: center;
   }
 
   [part~="cell"][data-align="right"],
   [part~="header-cell"][data-align="right"],
+  [part~="footer-cell"][data-align="right"],
   [part~="cell"][data-align="end"],
-  [part~="header-cell"][data-align="end"] {
+  [part~="header-cell"][data-align="end"],
+  [part~="footer-cell"][data-align="end"] {
     justify-content: flex-end;
     text-align: end;
   }
@@ -759,10 +762,11 @@ export const styles = css`
       flex-direction: column;
     }
 
-    [part="search"] {
-      inline-size: 100%;
-      min-inline-size: 0;
+    /* The stacked toolbar is a column, so the wrapper's row-direction flex basis would become its
+       height; the input keeps filling the wrapper's inline axis beside its clear button. */
+    [part="search-wrapper"] {
       flex: 0 1 auto;
+      min-inline-size: 0;
     }
 
     [part="pager"] {

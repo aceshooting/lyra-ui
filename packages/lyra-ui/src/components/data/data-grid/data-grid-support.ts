@@ -6,6 +6,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { DataGridColumn, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
 
 export * from './data-grid-types.js';
@@ -317,6 +318,43 @@ const MAX_DATA_GRID_COLUMN_ENTRIES = 10_000;
 export const DATA_GRID_DRAG_TYPE = 'application/x-lyra-data-grid-column';
 /** Sentinel for `isRebind()` when a property has no stored snapshot to compare against. */
 export const REBIND_NO_SNAPSHOT = Symbol('no snapshot');
+
+const NO_ENTRIES: readonly never[] = Object.freeze([]);
+
+/**
+ * The admitted leading entries of a caller-supplied array, for the small view-state collections
+ * (`columnOrder`, `filters`, `groupBy`, `pageSizeOptions`, `sort`, restored state). At most
+ * {@link MAX_DATA_GRID_COLUMN_ENTRIES} positions are inspected, so a huge or sparse array cannot
+ * stall the setter, and a hostile array or iterator that throws keeps the entries admitted before
+ * it instead of escaping. Iteration stays observable, so a newer assignment made while an older
+ * collection is read still wins through each setter's assignment counter.
+ */
+export function boundedEntries<T>(
+  value: unknown,
+  project: (entry: unknown) => T | undefined,
+  identity?: (entry: T) => string
+): readonly T[] {
+  if (!isRuntimeArray(value)) return NO_ENTRIES;
+  const entries: T[] = [];
+  const seen = new Set<string>();
+  try {
+    let inspected = 0;
+    for (const entry of value) {
+      if (++inspected > MAX_DATA_GRID_COLUMN_ENTRIES) break;
+      const projected = project(entry);
+      if (projected === undefined) continue;
+      if (identity) {
+        const id = identity(projected);
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      entries.push(projected);
+    }
+  } catch {
+    // Keep the admitted prefix when a hostile array or its iterator fails.
+  }
+  return Object.freeze(entries);
+}
 
 export function freezeSnapshot<Value>(values: Iterable<Value>): readonly Value[] {
   return Object.freeze([...values]);

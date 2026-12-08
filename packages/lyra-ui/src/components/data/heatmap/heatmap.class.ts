@@ -18,7 +18,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange, minMax } from '../../../internal/numbers.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
-import { readIntersecting, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import { OwnedIntersectionObserver, OwnedResizeObserver, readIntersecting, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
@@ -27,7 +27,7 @@ import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   linearAlpha,
   linearBucket,
@@ -86,6 +86,9 @@ import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/def
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
+/** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
+ *  rebuilds the host summary semantics. Axis-label focus only moves the axis buttons' tab stop. */
+const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCell', 'liveText', 'axisFocus']);
 
 /**
  * `<lr-heatmap>` — a Canvas heatmap with a DPR-aware, resize-aware redraw
@@ -388,14 +391,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Reducer used only for aggregate tile colors; exact events never contain tile means. */
   @property({ attribute: 'matrix-reducer' }) matrixReducer: LyraHeatmapMatrixReducer = 'mean';
   private sourceNeedsConfigure = true;
-  /** @internal Shared with the lazily loaded matrix-source view. */
+  /** @internal Shared with the matrix-source view. */
   sourceViewportExplicit = false;
   /** @internal */ sourceRevealIntent = 0;
-  /** @internal Shared with the lazily loaded matrix-source view. */
+  /** @internal Shared with the matrix-source view. */
   sourceNavigationIntent = 0;
-  /** @internal Shared with the lazily loaded matrix-source view. */
+  /** @internal Shared with the matrix-source view. */
   @state() sourceResult = 0;
-  /** @internal Shared with the lazily loaded matrix-source view. */
+  /** @internal Shared with the matrix-source view. */
   @state() sourceTooltip: { tile: LyraHeatmapTile; x: number; y: number } | null = null;
   /** @internal Shared with the matrix-source functions. */
   matrixController?: HeatmapMatrixSourceController;
@@ -705,23 +708,50 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private exportCsv(options: LyraCsvTextOptions): string {
     if (this.matrixSource) return this.matrixController ? sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
     const data = this.data;
-    if (data.kind === 'calendar') {
+    // Unbounded by the render cap, but read through the same guarded own-data descriptors as the
+    // render path, so a malformed record (a null day, a non-array row) is skipped instead of throwing.
+    const own = (value: unknown, key: PropertyKey): unknown => {
+      if (!value || typeof value !== 'object') return undefined;
+      const descriptor = getOwnDataDescriptor(value, key);
+      return typeof descriptor === 'object' ? descriptor.value : undefined;
+    };
+    const length = (value: unknown): number => {
+      const count = own(value, 'length');
+      return finiteCount(typeof count === 'number' ? count : 0, 0);
+    };
+    const text = (value: unknown): string =>
+      value != null && typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
+    if (own(data, 'kind') === 'calendar') {
       const header = csvRow(['date', 'value'], options);
-      const rows = data.days
-        .filter((day) => !this.isNoData(day.value))
-        .map((day) => csvRow([day.date, day.value], options));
+      const days = own(data, 'days');
+      const rows: string[] = [];
+      // First numeric record per date owns it, as in the painted calendar; a later duplicate is
+      // not exported a second time.
+      const seen = new Set<string>();
+      for (let index = 0, count = length(days); index < count; index++) {
+        const day = own(days, String(index));
+        const date = own(day, 'date');
+        const value = own(day, 'value');
+        if (typeof date !== 'string' || typeof value !== 'number' || seen.has(date)) continue;
+        seen.add(date);
+        if (!this.isNoData(value)) rows.push(csvRow([date, value], options));
+      }
       return csvLines([header, ...rows], options);
     }
     const header = csvRow(['row', 'column', 'value'], options);
     const rows: string[] = [];
-    data.values.forEach((rowValues, rowIndex) => {
-      const rowLabel = data.rowLabels[rowIndex] ?? '';
-      rowValues.forEach((value, colIndex) => {
-        if (this.isNoData(value)) return;
-        const colLabel = data.colLabels[colIndex] ?? '';
-        rows.push(csvRow([rowLabel, colLabel, value], options));
-      });
-    });
+    const rowLabels = own(data, 'rowLabels');
+    const colLabels = own(data, 'colLabels');
+    const values = own(data, 'values');
+    for (let rowIndex = 0, rowCount = length(values); rowIndex < rowCount; rowIndex++) {
+      const rowValues = own(values, String(rowIndex));
+      const rowLabel = text(own(rowLabels, String(rowIndex)));
+      for (let colIndex = 0, colCount = length(rowValues); colIndex < colCount; colIndex++) {
+        const value = own(rowValues, String(colIndex));
+        if (typeof value !== 'number' || this.isNoData(value)) continue;
+        rows.push(csvRow([rowLabel, text(own(colLabels, String(colIndex))), value], options));
+      }
+    }
     return csvLines([header, ...rows], options);
   }
 
@@ -747,7 +777,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     let widest = 0;
     const interval = finiteInteger(this.colLabelInterval, 1, 1);
     for (let index = 0; index < labels.length; index += interval) {
-      widest = Math.max(widest, this.labelWidth(ctx, labels[index]!));
+      widest = Math.max(widest, this.labelWidth(ctx, labels[index] ?? ''));
     }
     // Horizontal labels need only their line box, so the built-in band already covers them; a
     // rotated label's vertical extent is its width projected through the rotation.
@@ -770,7 +800,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (!ctx) return PAD_LEFT;
     ctx.font = this.readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     let widest = 0;
-    for (const label of labels) widest = Math.max(widest, this.labelWidth(ctx, label));
+    for (const label of labels) widest = Math.max(widest, this.labelWidth(ctx, label ?? ''));
     const hostWidth = this.clientWidth || 0;
     const cap = hostWidth > 0 ? hostWidth * MAX_ROW_LABEL_FRACTION : Number.POSITIVE_INFINITY;
     return Math.min(Math.max(PAD_LEFT, Math.ceil(widest) + ROW_LABEL_INSET * 2), cap);
@@ -1424,8 +1454,15 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   // frozen `stickyLabels` band is a canvas too, and a bare `canvas` selector would silently start
   // resolving to a band if the template order ever changed.
   @query('[part="canvas"]') private canvas?: HTMLCanvasElement;
-  private resizeObserver?: ResizeObserver;
-  private intersectionObserver?: IntersectionObserver;
+  // Owner-realm observers: constructed from the host's current window on every connect and
+  // guarded against deliveries from a retired connection or document.
+  private readonly resizeObserver = new OwnedResizeObserver(this, () => this.scheduleDraw());
+  private readonly intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
+    const visible = readIntersecting(entries, this);
+    if (visible === undefined || visible === this.canvasVisible) return;
+    this.canvasVisible = visible;
+    if (this.canvasVisible && this.drawDirty) this.scheduleDraw();
+  });
   private drawFrameRequest?: OwnedAnimationFrame;
   private stopWatchingDpr?: () => void;
 
@@ -1593,6 +1630,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private pendingAccessibleFocusOrigin: Element | undefined;
   private restoringAccessibleFocus = false;
   private accessibleFocusGeneration = 0;
+  /** The name copied onto the internal grid/application role owner: an authored host label, or the
+   *  generated summary when none was authored or the authored one is only whitespace. An explicit
+   *  empty `aria-label=""` stays the author's deliberate opt-out. */
+  private get internalAriaLabel(): string {
+    const authored = this.authorAriaLabel;
+    if (authored === '') return '';
+    return normalizeLabel(authored) ?? this.generatedAriaLabel;
+  }
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private authorRole: string | null = null;
   private authorAriaLabel: string | null = null;
@@ -1625,49 +1670,15 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (this.matrixSource && !this.matrixController) this.requestUpdate('matrixSource');
     this.sourceNeedsConfigure = true;
     this.refreshAccessibleTargetSize();
-    const owner = this.ownerDocument.defaultView;
-    const ResizeObserverCtor = owner?.ResizeObserver;
-    if (owner && ResizeObserverCtor) {
-      let observer: ResizeObserver;
-      observer = new ResizeObserverCtor(() => {
-        if (
-          !this.isConnected ||
-          this.ownerDocument.defaultView !== owner ||
-          this.resizeObserver !== observer
-        ) {
-          return;
-        }
-        this.scheduleDraw();
-      });
-      this.resizeObserver = observer;
-      observer.observe(this);
-    }
-    const IntersectionObserverCtor = owner?.IntersectionObserver;
+    this.resizeObserver.observe(this);
     this.canvasVisible = true;
-    if (owner && IntersectionObserverCtor) {
-      let observer: IntersectionObserver;
-      observer = new IntersectionObserverCtor((entries) => {
-        if (
-          !this.isConnected ||
-          this.ownerDocument.defaultView !== owner ||
-          this.intersectionObserver !== observer
-        ) {
-          return;
-        }
-        const visible = readIntersecting(entries, this);
-        if (visible === undefined || visible === this.canvasVisible) return;
-        this.canvasVisible = visible;
-        if (this.canvasVisible && this.drawDirty) this.scheduleDraw();
-      });
-      this.intersectionObserver = observer;
-      observer.observe(this);
-    }
+    this.intersectionObserver.observe(this);
     this.cachedRamp = null;
     this.resolvedStepsMemo = undefined;
     this.paintedTheme = undefined;
     this.canvasColorCache.clear();
     this.watchDpr();
-    if (this.drawDirty && !ResizeObserverCtor) this.scheduleDraw();
+    if (this.drawDirty && !this.resizeObserver.active) this.scheduleDraw();
     // Theme watching is owned by the ThemeWatcher controller (connect/disconnect lifecycle too).
   }
 
@@ -1691,10 +1702,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.liveText = '';
     this.canvasHasContent = false;
     this.drawDirty = true;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.intersectionObserver?.disconnect();
-    this.intersectionObserver = undefined;
+    this.resizeObserver.clear();
+    this.intersectionObserver.clear();
     this.canvasVisible = true;
     this.stopWatchingDpr?.();
     this.stopWatchingDpr = undefined;
@@ -1721,7 +1730,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       if (this.matrixController) sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
       return;
     }
-    if (changed.size === 0 || [...changed.keys()].some(key => !['hoverCell', 'focusedCell', 'liveText'].includes(String(key)))) this.overlayRevision++;
+    if (changed.size === 0 || [...changed.keys()].some(key => !OVERLAY_STATE_KEYS.has(String(key)))) this.overlayRevision++;
     if (changed.has('data') || changed.has('maxCells') || changed.has('domain') || changed.has('midpoint') || !this.hasUpdated)
       this.rebuildCanonicalMatrixData();
     if (
@@ -1747,6 +1756,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         this.cellBudget,
         this.calendarWindowEnabled,
       );
+    }
+    // `domain`/`midpoint` switch the signed-data contract, which decides whether a negative day is
+    // data or no-data, so the quartile population is rebuilt for them too.
+    if (calendarDataChanged || changed.has('domain') || changed.has('midpoint')) {
       this.cachedCalendarSortedValues = this.fullCalendarGrid.cells
         .map((cell) => cell.value)
         .filter((value) => !this.isNoData(value))
@@ -1948,7 +1961,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         this.accessibleFocusGeneration++;
       }
     }
-    if (!this.hasUpdated || changed.size === 0 || [...changed.keys()].some(key => !['hoverCell', 'focusedCell', 'liveText'].includes(String(key)))) {
+    if (!this.hasUpdated || changed.size === 0 || [...changed.keys()].some(key => !OVERLAY_STATE_KEYS.has(String(key)))) {
     const bounds = this.cachedValueRange;
     const range = bounds
       ? `${this.formatNumericValue(bounds[0])}–${this.formatNumericValue(
@@ -2129,6 +2142,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const colCount = Math.min(count(cols), this.cellBudget);
     const rowLimit = colCount === 0 ? this.cellBudget : Math.floor(this.cellBudget / colCount);
     const rowCount = Math.min(count(rows), rowLimit);
+    // A missing label (a hole, an accessor, or a nullish value) stays a hole so readers fall back
+    // to the localized default row/column name; it is never stringified to 'null'/'undefined'.
+    // Object labels read as blank text.
     const labels = (source: unknown, length: number): string[] => {
       const result = new Array<string>(length);
       if (!source || typeof source !== 'object') return result;
@@ -2136,7 +2152,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         const descriptor = getOwnDataDescriptor(source, String(index));
         if (typeof descriptor !== 'object') continue;
         const value = descriptor.value;
-        result[index] = value === null || typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
+        if (value == null) continue;
+        result[index] = typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
       }
       return result;
     };
@@ -2442,10 +2459,11 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     size: number,
     state: 'annotation' | 'selected' | 'focus',
     color: string,
-    paintedShape?: ReturnType<LyraHeatmap['matrixCellShape']>
+    paintedShape?: ReturnType<LyraHeatmap['matrixCellShape']> | null
   ): void {
-    // Matrix callers always hand over the shape they painted; only calendar cells derive it here.
-    const shape = paintedShape ?? this.calendarCellShape(size);
+    // Matrix callers and full calendar passes hand over the shape they painted (null: square);
+    // single-cell calendar repaints derive it here.
+    const shape = paintedShape === undefined ? this.calendarCellShape(size) : paintedShape;
     const width = shape?.custom ? shape.w : size;
     const height = shape?.custom ? shape.h : size;
     if (shape?.custom) {
@@ -2991,24 +3009,24 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       }
     }
 
+    // One ring clip shape for the whole pass (null: the square default), resolved from the spacing
+    // already measured above rather than re-measured for every ringed cell.
+    const ringShape = spacing.radius > 0
+      ? { w: cellSize, h: cellSize, radius: Math.min(spacing.radius, cellSize / 2), custom: true }
+      : null;
+
     // Annotation ring overlay, stroked after the fill pass so it reads
     // clearly over the data-driven cell color — see drawMatrix()'s twin of
     // this block for the matrix-mode equivalent.
     if (this.cachedAnnotations.length) {
+      const annotationColor = this.readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR);
       for (const ann of this.cachedAnnotations) {
         if (ann.date == null) continue;
         const match = this.cachedCalendarCellsByDate.get(ann.date);
         if (!match) continue;
         const x = this.columnXFor(match.week);
         const y = this.rowYFor(match.weekday);
-        this.strokeCellState(
-          ctx,
-          x,
-          y,
-          cellSize,
-          'annotation',
-          this.readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR)
-        );
+        this.strokeCellState(ctx, x, y, cellSize, 'annotation', annotationColor, ringShape);
       }
     }
 
@@ -3016,18 +3034,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // ring so focus visually layers on top of a selection when both target the same cell.
     // Independent of focusedCell -- unlike the transient focus cursor, this persists across focus
     // moves and hover, driven entirely by the controlled `selectedCell` property.
+    let selectedColor: string | undefined;
     for (const match of this.selectedPaintPositions()) {
       if ('week' in match) {
         const x = this.columnXFor(match.week);
         const y = this.rowYFor(match.weekday);
-        this.strokeCellState(
-          ctx,
-          x,
-          y,
-          cellSize,
-          'selected',
-          this.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR)
-        );
+        selectedColor ??= this.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
+        this.strokeCellState(ctx, x, y, cellSize, 'selected', selectedColor, ringShape);
       }
     }
 
@@ -3045,7 +3058,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
           y,
           cellSize,
           'focus',
-          this.readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR)
+          this.readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR),
+          ringShape
         );
       }
     }
@@ -3597,42 +3611,29 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // rather than any of the sequential ramp colors, since it needs to stay
     // visible regardless of which point on that ramp it's drawn over.
     if (this.cachedAnnotations.length) {
+      const annotationColor = this.readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR);
       for (const ann of this.cachedAnnotations) {
         if (ann.row == null || ann.col == null) continue;
         if (ann.row < 0 || ann.row >= rows || ann.col < 0 || ann.col >= cols)
           continue;
         const x = padLeft + ann.col * cellSize;
         const y = padTop + ann.row * rowHeight;
-        this.strokeCellState(
-          ctx,
-          x,
-          y,
-          cellSize,
-          'annotation',
-          this.readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR),
-          shape
-        );
+        this.strokeCellState(ctx, x, y, cellSize, 'annotation', annotationColor, shape);
       }
     }
 
     // Persistent "selected" ring, drawn after the annotation ring and before the keyboard focus
     // ring so focus visually layers on top of a selection when both target the same cell.
     // Independent of focusedCell -- see drawCalendar()'s twin of this block.
+    let selectedColor: string | undefined;
     for (const selected of this.selectedPaintPositions()) {
       if (!('row' in selected)) continue;
       const { row, col } = selected;
       if (row >= 0 && row < rows && col >= 0 && col < cols) {
         const x = padLeft + col * cellSize;
         const y = padTop + row * rowHeight;
-        this.strokeCellState(
-          ctx,
-          x,
-          y,
-          cellSize,
-          'selected',
-          this.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR),
-          shape
-        );
+        selectedColor ??= this.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
+        this.strokeCellState(ctx, x, y, cellSize, 'selected', selectedColor, shape);
       }
     }
 
@@ -3700,7 +3701,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     for (let r = first; r <= last; r++) {
       // Truncate rather than clip: a label cut mid-glyph by whatever is painted beside it looks
       // like a rendering fault, while an ellipsis reads as "there is more here".
-      const shown = this.ellipsize(ctx, this.matrixRowLabels[r]!, rowLabelSpace);
+      // A missing label paints nothing, like a missing column label (holes are skipped there).
+      const shown = this.ellipsize(ctx, this.matrixRowLabels[r] ?? '', rowLabelSpace);
       if (shown) ctx.fillText(shown, ROW_LABEL_INSET, padTop + r * cellSize + cellSize / 2 + 3);
     }
   }
@@ -4863,18 +4865,24 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return index === undefined ? null : positions[index]!;
   }
 
+  /** Moves focus to `pos`'s cell button once the window that contains it has rendered -- unless
+   *  the host disconnected, a later key press moved the cursor on, or focus left for another
+   *  destination in the meantime. */
   private focusAccessibleCell(pos: CellPos | null): void {
     if (!pos) return;
+    const generation = this.accessibleFocusGeneration;
+    const retainsFocus = captureFocusContinuity(this);
     void this.updateComplete.then(() => {
-      const button = [
-        ...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>(
-          '[part="cell"]'
-        ) ?? []),
-      ].find(
-        (candidate) =>
-          candidate.dataset['cellKey'] === this.accessibleCellKey(pos)
-      );
-      button?.focus();
+      if (
+        generation !== this.accessibleFocusGeneration ||
+        !this.isConnected ||
+        !this.samePos(this.focusedCell, pos) ||
+        !retainsFocus()
+      )
+        return;
+      this.shadowRoot
+        ?.querySelector<HTMLButtonElement>(`[part="cell"][data-cell-key="${this.accessibleCellKey(pos)}"]`)
+        ?.focus();
     });
   }
 
@@ -4956,7 +4964,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       <div
         part="cells"
         role="grid"
-        aria-label=${this.authorAriaLabel ?? this.generatedAriaLabel}
+        aria-label=${this.internalAriaLabel}
         aria-rowcount=${rowCount}
         aria-colcount=${colCount}
         aria-multiselectable=${this.multiple ? 'true' : nothing}
@@ -5074,7 +5082,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         role=${this.accessibleCells ? nothing : 'application'}
         aria-label=${this.accessibleCells
           ? nothing
-          : this.authorAriaLabel ?? this.generatedAriaLabel}
+          : this.internalAriaLabel}
         aria-describedby=${!this.accessibleCells
           ? [
               this.getAttribute('aria-describedby') ?? '',

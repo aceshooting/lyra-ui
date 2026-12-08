@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-gauge.js';
-import type { LyraGauge } from '../../lr-gauge.js';
+import type { LyraGauge, LyraGaugeThreshold } from '../../lr-gauge.js';
 
 for (const shape of ['radial', 'linear', 'ring'] as const) {
   it(`removes label safely from the ${shape} SVG and semantic owner with localized fallback`, async () => {
@@ -56,4 +56,53 @@ it('keeps generating its role and name after hydrating its own server-rendered a
 it('keeps a sub-thousandth value readable instead of rounding it to zero', async () => {
   const el = await fixture<LyraGauge>(html`<lr-gauge .value=${0.0004}></lr-gauge>`);
   expect(el.shadowRoot!.querySelector('[part="value"]')!.textContent).to.equal('0.0004');
+});
+
+it('rebuilds its caption observer in the adopted document realm', async () => {
+  const gauge = await fixture<LyraGauge>(html`<lr-gauge value="40" label="CPU"></lr-gauge>`);
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameWindow = iframe.contentWindow! as Window & typeof globalThis;
+  const original = frameWindow.ResizeObserver;
+  let constructions = 0;
+  class FrameResizeObserver {
+    constructor(_callback: ResizeObserverCallback) { constructions++; }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  frameWindow.ResizeObserver = FrameResizeObserver as unknown as typeof ResizeObserver;
+  try {
+    iframe.contentDocument!.body.append(iframe.contentDocument!.adoptNode(gauge));
+    await gauge.updateComplete;
+    expect(constructions).to.be.greaterThan(0);
+  } finally {
+    gauge.remove();
+    frameWindow.ResizeObserver = original;
+  }
+});
+
+it('names the meter from its label when the host aria-label is only whitespace', async () => {
+  const gauge = await fixture<LyraGauge>(html`<lr-gauge aria-label="   " label="CPU" value="40"></lr-gauge>`);
+  expect(gauge.getAttribute('aria-label')).to.equal('CPU');
+  gauge.value = Number.NaN;
+  gauge.valueText = 'Offline';
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-label')!.trim()).to.not.equal('');
+});
+
+it('survives hostile threshold collections and bounds the rendered ticks', async () => {
+  const { proxy, revoke } = Proxy.revocable([] as LyraGaugeThreshold[], {});
+  revoke();
+  const throwing = [{ at: 10, variant: 'warning' }, { get at(): number { throw new Error('boom'); }, variant: 'danger' }];
+  const gauge = await fixture<LyraGauge>(html`<lr-gauge shape="linear" show-thresholds value="50"></lr-gauge>`);
+  gauge.thresholds = proxy;
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('data-effective-variant')).to.equal('brand');
+  gauge.thresholds = throwing as LyraGaugeThreshold[];
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('data-effective-variant')).to.equal('warning');
+  gauge.thresholds = Array.from({ length: 5_000 }, (_, index) => ({ at: index / 50, variant: 'success' as const }));
+  await gauge.updateComplete;
+  expect(gauge.shadowRoot!.querySelectorAll('[part="threshold"]').length).to.be.at.most(100);
+  expect((gauge.getAttribute('aria-valuetext') ?? '').length).to.be.below(2_000);
 });

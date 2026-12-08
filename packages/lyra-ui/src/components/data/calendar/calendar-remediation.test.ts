@@ -1,7 +1,131 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-calendar.js';
 import type { LyraCalendar } from '../../lr-calendar.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+
+const tabStops = (el: LyraCalendar): string[] =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-date][tabindex="0"]')].map(cell => cell.dataset['date']!);
+
+const SHADOW_NOTE = 'calendar-remediation-shadow-note';
+if (!customElements.get(SHADOW_NOTE)) {
+  customElements.define(SHADOW_NOTE, class extends HTMLElement {
+    constructor() {
+      super();
+      const text = document.createElement('span');
+      text.className = 'inner';
+      text.textContent = 'Note';
+      this.attachShadow({ mode: 'open' }).append(text);
+    }
+  });
+}
+
+it('selects the day through shadow-rooted day content and the overflow notice', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"
+    .dayContent=${(date: Date) => date.getDate() === 15 ? html`<calendar-remediation-shadow-note></calendar-remediation-shadow-note>` : undefined}
+    .events=${Array.from({ length: 5 }, (_, index) => ({ date: '2026-07-16', title: `Event ${index}` }))}></lr-calendar>`);
+  const dates: string[] = [];
+  el.addEventListener('lr-date-select', event => dates.push(event.detail.date));
+  const note = el.shadowRoot!.querySelector(`[data-date="2026-07-15"] ${SHADOW_NOTE}`)!;
+  note.shadowRoot!.querySelector<HTMLElement>('.inner')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-07-16"] [part="event-limit"]')!.click();
+  expect(dates).to.deep.equal(['2026-07-15', '2026-07-16']);
+});
+
+it('normalizes a padded value for selection and keeps one year-view tab stop', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2026-01-01" value=" 2026-05-01 "></lr-calendar>`);
+  expect(tabStops(el)).to.deep.equal(['2026-05-01']);
+  expect(el.shadowRoot!.querySelector('[data-date="2026-05-01"]')!.getAttribute('aria-selected')).to.equal('true');
+  el.view = 'month';
+  el.viewDate = '2026-05-01';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-date="2026-05-01"]')!.getAttribute('aria-selected')).to.equal('true');
+});
+
+it('falls back to the visible selected day when the focused day left the grid', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01" value="2026-07-15"></lr-calendar>`);
+  const selected = el.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-07-15"]')!;
+  await focusByKeyboard(selected);
+  selected.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, composed: true, cancelable: true }));
+  await waitUntil(() => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['date'] === '2026-08-15');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="previous-button"]')!.click();
+  await el.updateComplete;
+  expect(tabStops(el)).to.deep.equal(['2026-07-15']);
+});
+
+it('keeps month-view day cells inside their columns at 320px with week numbers', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar show-week-numbers view-date="2026-07-01" style="inline-size: 320px"></lr-calendar>`);
+  const grid = el.shadowRoot!.querySelector('[part="grid"]')!.getBoundingClientRect();
+  const cells = [...el.shadowRoot!.querySelectorAll('[part="week"]')[0]!.querySelectorAll('[part~="day"]')]
+    .map(cell => cell.getBoundingClientRect());
+  const overlaps = cells.slice(1).filter((cell, index) => cell.left < cells[index]!.right - 0.5).length;
+  expect(overlaps).to.equal(0);
+  expect(cells.at(-1)!.right).to.be.at.most(grid.right + 0.5);
+});
+
+it('moves keyboard focus to the other navigation button when one reaches the ISO range edge', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="0000-02-01"></lr-calendar>`);
+  const previous = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="previous-button"]')!;
+  await focusByKeyboard(previous);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => el.viewDate === '0000-01-01');
+  await el.updateComplete;
+  expect(previous.disabled).to.equal(true);
+  await waitUntil(() => el.shadowRoot!.activeElement?.matches('[part~="next-button"]') === true, 'focus left the calendar');
+});
+
+it('draws the token focus ring on the title that takes focus from removed navigation', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next-button"]')!);
+  el.withoutNavigation = true;
+  await el.updateComplete;
+  const title = el.shadowRoot!.querySelector<HTMLElement>('[part="title"]')!;
+  expect(el.shadowRoot!.activeElement === title).to.equal(true);
+  expect(title.matches(':focus-visible')).to.equal(true);
+  expect(getComputedStyle(title).outlineStyle).to.equal('solid');
+});
+
+it('styles the input-limit and empty notices as quiet notes without paragraph margins', async () => {
+  const { expectDevWarning } = await import('../../../../test/expected-dev-warnings.js');
+  expectDevWarning('lyra-collection-truncated:lr-calendar:events');
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view="agenda" view-date="2026-07-01"
+    .events=${Array.from({ length: 10001 }, () => ({ date: '2026-01-01', title: 'Event' }))}></lr-calendar>`);
+  const root = el.shadowRoot!;
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--lr-color-text-quiet)';
+  probe.style.marginBlockStart = 'var(--lr-space-xs)';
+  root.append(probe);
+  try {
+    const expected = getComputedStyle(probe);
+    const limit = getComputedStyle(root.querySelector('[part="limit"]')!);
+    const empty = getComputedStyle(root.querySelector('[part="empty"]')!);
+    expect([limit.color, limit.marginBlockStart, empty.color, empty.marginBlockStart])
+      .to.deep.equal([expected.color, expected.marginBlockStart, expected.color, '0px']);
+  } finally {
+    probe.remove();
+  }
+});
+
+it('outlines hovered week-number and event buttons in forced colors', async function () {
+  try {
+    await setForcedColors('active');
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraCalendar>(html`<lr-calendar show-week-numbers view-date="2026-07-01"
+      .events=${[{ date: '2026-07-15', title: 'Meeting' }]}></lr-calendar>`);
+    const styles: string[] = [];
+    for (const selector of ['[part="week-number"]', '[part="event"]']) {
+      const target = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+      await hoverUntilMatched(target, selector);
+      styles.push(getComputedStyle(target).outlineStyle);
+    }
+    expect(styles).to.deep.equal(['dashed', 'dashed']);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});
 
 for (const year of ['0001', '0099', '0100']) {
   it(`renders and navigates the authored calendar year ${year}`, async () => {

@@ -120,3 +120,75 @@ describe('lr-env-list keyed rows', () => {
     expect(active?.getAttribute('aria-label')).to.contain('MODE');
   });
 });
+
+describe('lr-env-list state boundaries', () => {
+  const revealButton = (el: LyraEnvList) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-button"]')!;
+
+  it('admits a hostile or sparse array without throwing, and counts input past the ceiling', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list></lr-env-list>`);
+    el.entries = new Proxy([], { get: () => { throw new Error('trap'); } }) as unknown as [];
+    await el.updateComplete;
+    expect(el.entries.length).to.equal(0);
+    el.entries = new Array(10_005) as [];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Showing the first 0 entries; 5 more are not shown.');
+  });
+
+  it('starts a row masked again after it stops and resumes being secret', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list .entries=${[{ name: 'TOKEN', value: 'a', secret: true }]}></lr-env-list>`);
+    revealButton(el).click();
+    await el.updateComplete;
+    el.entries = [{ name: 'TOKEN', value: 'a', secret: false }];
+    await el.updateComplete;
+    el.entries = [{ name: 'TOKEN', value: 'b', secret: true }];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!.dataset['masked']).to.equal('true');
+  });
+
+  it('stops reporting dropped reveals once a listener removes the list', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list .entries=${[{ name: 'A', value: '1' }, { name: 'B', value: '2' }]}></lr-env-list>`);
+    for (const button of el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="reveal-button"]')) button.click();
+    await el.updateComplete;
+    let reports = 0;
+    el.addEventListener('lr-reveal-change', () => { reports += 1; el.remove(); });
+    el.withoutReveal = true;
+    await el.updateComplete;
+    expect(reports).to.equal(1);
+  });
+
+  it('clears copy feedback once the copied value changes', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.resolve() } });
+    try {
+      const el = await fixture<LyraEnvList>(html`<lr-env-list .entries=${entries}></lr-env-list>`);
+      const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      button().click();
+      await waitUntil(() => button().dataset['copyState'] === 'copied', 'no visible copy confirmation');
+      el.entries = [{ ...entries[0]!, value: 'rotated' }, entries[1]!];
+      await el.updateComplete;
+      expect(button().dataset['copyState'] === undefined).to.equal(true);
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('applies the unqualified pointer tokens to a revealed button and keeps a short label at the target floor', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list .entries=${entries} .strings=${{ copy: 'C' }}
+      style="--lr-env-list-button-hover-bg: rgb(9, 18, 27); --lr-env-list-button-active-bg: rgb(27, 18, 9)"></lr-env-list>`);
+    const copy = el.shadowRoot!.querySelector<HTMLElement>('[part="copy-button"]')!;
+    expect(copy.getBoundingClientRect().width >= 24).to.equal(true);
+    revealButton(el).click();
+    await el.updateComplete;
+    const button = revealButton(el);
+    try {
+      await hoverUntilMatched(button, 'the revealed button never entered :hover');
+      await waitUntil(() => getComputedStyle(button).backgroundColor === 'rgb(9, 18, 27)', 'the hover token did not reach the revealed button');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(button).backgroundColor === 'rgb(27, 18, 9)', 'the pressed token did not reach the revealed button');
+      await sendMouse({ type: 'move', position: [0, 0] });
+    } finally {
+      await resetMouse();
+    }
+  });
+});

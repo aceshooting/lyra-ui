@@ -21,6 +21,12 @@ export const styles = css`
     display: grid;
     grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
   }
+  /* An absolutely positioned grid child uses its grid lines as its containing block (an auto line
+     is the padding edge), so the corner rails and scene status stay over the viewport row, clear
+     of the navigator, at the full canvas width. */
+  [part='base'].source-mode > :is([part='overlay-rail'], .source-scene-status) {
+    grid-row: 1 / 2;
+  }
   [part='source-navigator'] {
     overflow: auto;
     min-block-size: 0;
@@ -253,7 +259,8 @@ export const styles = css`
     transform: scaleX(-1);
   }
   :host([orientation='horizontal']:dir(rtl)) [part='node'] ::slotted(*),
-  :host([orientation='horizontal']:dir(rtl)) [part='node'] [data-flow-canvas-default-card] {
+  :host([orientation='horizontal']:dir(rtl)) [part='node'] [data-flow-canvas-default-card],
+  :host([orientation='horizontal']:dir(rtl)) [part='empty'] {
     transform: scaleX(-1);
   }
   /* MUST stay before the :hover/:active rules below: all three are (0,2,0), so whichever is

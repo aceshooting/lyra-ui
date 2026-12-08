@@ -38,6 +38,11 @@ export interface ChordLayoutResult {
 const MAX_ENTITIES = 32;
 const FULL_TURN = 2 * Math.PI;
 const ARC_GAP = 0.04;
+/** Smallest drawable relationship span, in radians. One threshold for every position on the
+ *  circle keeps both ends of a pair (and both halves of a self-pair) drawable or dropped together:
+ *  testing `cursor + span > cursor` instead depends on the cursor's floating-point magnitude, so a
+ *  tiny pair could keep its end near twelve o'clock and lose the one near a full turn. */
+const MIN_SPAN = 4 * Number.EPSILON * FULL_TURN;
 /** Largest relative difference accepted between `matrix[i][j]` and `matrix[j][i]`. */
 const SYMMETRY_TOLERANCE = 1e-9;
 
@@ -117,9 +122,13 @@ export function layoutChord(
     const startAngle = cursor;
     for (const [target, value] of row.values.entries()) {
       if (!value) continue;
-      const end = cursor + value / largest * radians;
-      if (end > cursor) row.ends.set(target, { start: cursor, end });
-      else result.truncated = true;
+      const span = value / largest * radians;
+      if (!(span >= MIN_SPAN)) {
+        result.truncated = true;
+        continue;
+      }
+      const end = cursor + span;
+      row.ends.set(target, { start: cursor, end });
       cursor = end;
     }
     if (cursor > startAngle) {

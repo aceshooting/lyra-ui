@@ -1,5 +1,5 @@
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { tag } from '../../../internal/prefix.js';
+import { OwnedMutationObserver } from './owned-observer.js';
+import { tag } from './prefix.js';
 
 type RootWithIds = Document | ShadowRoot;
 
