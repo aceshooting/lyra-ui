@@ -30,5 +30,3 @@ after hydration. **Events:** none. **Slots:** default (the panel's content). **C
 properties:** `--padding` (default `0`) — inner padding on the panel's own `base` wrapper.
 
 ---
-
----

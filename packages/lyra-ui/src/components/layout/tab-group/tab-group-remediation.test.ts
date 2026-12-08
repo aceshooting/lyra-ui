@@ -241,7 +241,7 @@ describe('lr-tab-group descriptor state and presentation', () => {
   });
 
   it('presents a keyboard-focused close action as a tokenized icon control', async () => {
-    const group = await fixture<LyraTabGroup>(html`<lr-tab-group
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group data-lr-theme-scope
       style="--lr-icon-button-size: 40px; --lr-focus-ring-color: rgb(1, 2, 3)">
       <lr-tab panel="a" closable>A</lr-tab><lr-tab-panel name="a">A panel</lr-tab-panel></lr-tab-group>`);
     const action = group.shadowRoot!.querySelector<HTMLButtonElement>('[data-close-tab]')!;

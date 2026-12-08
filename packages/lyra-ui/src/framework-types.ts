@@ -1062,6 +1062,7 @@ export interface LyraComponentTypeMap {
       | '--lr-app-rail-item-toggle-size'
       | '--lr-overlay-border'
       | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-anchored'
       | '--lr-overlay-surface'
       | '--lr-positioning-strategy';
     attributeAliases: {
@@ -6791,6 +6792,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-focus-shadow'
       | '--lr-form-control-font-size'
       | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
       | '--lr-form-control-label-collapse-inline-size'
       | '--lr-form-control-label-color'
       | '--lr-form-control-label-font-size'
@@ -10616,7 +10618,9 @@ export interface LyraComponentTypeMap {
       | '--lr-multi-split-divider-thickness'
       | '--lr-multi-split-floating-panel-inline-size'
       | '--lr-multi-split-floating-panel-inset'
-      | '--lr-multi-split-overlay-color';
+      | '--lr-multi-split-overlay-color'
+      | '--lr-overlay-shadow-modal'
+      | '--lr-overlay-surface';
     attributeAliases: {
       'collapse-breakpoint-basis'?: LyraMultiSplit['collapseBreakpointBasis'];
       'collapse-state'?: LyraMultiSplit['collapseState'];
@@ -14975,11 +14979,13 @@ export interface LyraComponentTypeMap {
     eventNames: never;
     cssNames:       | '--lr-step-pulse-color'
       | '--lr-stepper-active-bg'
+      | '--lr-stepper-active-color'
       | '--lr-stepper-connector-active-color'
       | '--lr-stepper-connector-color'
       | '--lr-stepper-connector-gap'
       | '--lr-stepper-connector-width'
       | '--lr-stepper-hover-bg'
+      | '--lr-stepper-hover-color'
       | '--lr-stepper-marker-size'
       | '--lr-stepper-step-gap'
       | '--pulse-color';
@@ -15382,6 +15388,7 @@ export interface LyraComponentTypeMap {
       | 'lr-invalid'
       | 'lr-switch-toggle-request';
     cssNames:       | '--height'
+      | '--lr-form-control-invalid-border-color'
       | '--lr-icon-button-size'
       | '--lr-switch-checked-label-color'
       | '--lr-switch-checked-label-font-weight'
@@ -17645,7 +17652,8 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-label-font-size'
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
-      | '--lr-form-control-label-inline-size';
+      | '--lr-form-control-label-inline-size'
+      | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraUnitPicker['accessibleLabel'];
       'custom-error'?: LyraUnitPicker['customError'];

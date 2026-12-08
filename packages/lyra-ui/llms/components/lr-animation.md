@@ -27,10 +27,13 @@ start/finish lifecycle, including reduced motion.
 - `name: string = 'none'` — accepts any animation registry name. The built-in names are `'none' |
 'fade-in' | 'fade-out' | 'zoom-in' | 'zoom-out' | 'slide-in-start' | 'slide-in-end' |
 'slide-out-start' | 'slide-out-end' | 'slide-in-up' | 'slide-in-down' | 'bounce' | 'pulse' |
-'spin' | 'shake'`; `LyraAnimationPreset` remains the exported convenience type for that built-in
-  subset. Other strings resolve through the registry key `animation.<name>`. The four built-in
-  `-start`/`-end` slide presets are logical: "start" is physically left under `ltr`, right under
-  `rtl`.
+'spin' | 'shake'`, plus every Web Awesome/Shoelace animation name in the exported
+  `LYRA_ANIMATION_NAMES` (`'fadeIn'`, `'bounceInDown'`, `'shakeX'`, …; `getAnimationNames()` returns
+  a fresh copy). `LyraAnimationPreset` is the exported type for all of them, and a name in both
+  lists uses the curated preset above. The frozen `animations` export holds each mirrored name's
+  keyframes and `animations.easings`. Other strings resolve through the registry key
+  `animation.<name>`. The four built-in `-start`/`-end` slide presets are logical: "start" is
+  physically left under `ltr`, right under `rtl`.
 - `keyframes?: Keyframe[]` (attribute: false) — raw WAAPI keyframes; always wins over `name`.
 - `play: boolean = false` (reflected) — playback intent.
 - `delay: number = 0`, `duration: number = 1000`, `endDelay: number = 0` (attribute `end-delay`),
@@ -38,6 +41,8 @@ start/finish lifecycle, including reduced motion.
   `iterations: number = Infinity`, `iterationStart: number = 0` (attribute `iteration-start`),
   `playbackRate: number = 1` (attribute `playback-rate`) — straight WAAPI timing. `direction` is
   the WAAPI `PlaybackDirection`, unrelated to text direction; `iterations` is always numeric.
+  `easing` also accepts a named easing from the exported `LYRA_EASINGS` (`'easeInOutCubic'`, …;
+  `getEasingNames()` lists them), resolved to its CSS timing function.
 - `timingPreset: LyraAnimationTimingPreset = 'custom'` (attribute `timing-preset`, reflected) —
   `'custom' | 'fast' | 'base' | 'ambient'`. Anything other than `'custom'` derives `duration` and
   `easing` from the matching `--lr-transition-*` token (read off computed style and decomposed into
@@ -45,14 +50,16 @@ start/finish lifecycle, including reduced motion.
 - `ignoreReducedMotion: boolean = false` (attribute `ignore-reduced-motion`, reflected) — plays
   normally even under `prefers-reduced-motion: reduce`. Unset, that preference caps playback at one
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
-  resolved end state; `lr-start`/`lr-finish` still fire in order. Reserve it for genuine
-  user-triggered feedback.
+  resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
+  for a `playbackRate` of `0`. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;
   when unset the observer disconnects after the first trigger. `root: Element | null = null` and
   `threshold: number | readonly number[] = 0` (both attribute: false) plus
-  `rootMargin: string = '0px'` (attribute `root-margin`) configure that observer. Threshold arrays
+  `rootMargin: string = '0px'` (attribute `root-margin`) configure that observer. Removing
+  `root-margin` restores `'0px'`, and a margin the browser rejects falls back to `'0px'` while
+  keeping the thresholds. Threshold arrays
   are frozen snapshots, retain only finite values from 0 through 1, and inspect at most 1,000
   candidates per assignment; invalid scalar thresholds normalize to `0`. Assigning the same array
   again is a no-op, and `keyframes` is compared by reference: bind stable arrays (hoist them or use

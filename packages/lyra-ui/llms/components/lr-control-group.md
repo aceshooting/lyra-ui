@@ -26,12 +26,14 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 
 - `label: string = ''` — accessible-name fallback for the internal `role="group"`; a host
   `aria-label`, when present, wins including an explicitly empty value.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — the group's accessible name,
+  taking precedence over `label`; an explicitly empty value leaves the group unnamed.
 - `responsive: boolean = false` (reflected) — makes the host a CSS size-query container
   (`container-type: inline-size`) so a future `@container` rule can react to this group's own
-  allocated width. Left unset, the host is `container-type: normal`, since `container-type:
-  inline-size` unconditionally would collapse the group to 0 inline size whenever it sits as an
-  ordinary (`flex-basis: auto`) child of a shrink-to-fit flex row — this component's own primary
-  use case. `[part="base"]` itself now fills the host's inline size unconditionally (not gated by
+  allocated width. Left unset, the host is `container-type: normal` and hugs its children. Size
+  containment computes the host's content-based width as if it were empty, so a responsive group
+  that sits as an ordinary (`flex-basis: auto`) child of a shrink-to-fit flex row takes a `12rem`
+  intrinsic width instead of its children's width. `[part="base"]` itself now fills the host's inline size unconditionally (not gated by
   `responsive`): a percentage inline-size against an indefinite/shrink-to-fit containing block
   resolves as `auto`, so this is a no-op unless the host is given a definite inline size, directly
   or via an ancestor.
@@ -40,7 +42,8 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 
 **Slots:** default — controls, buttons, or other action content.
 
-**CSS parts:** `base` — the internal `role="group"` wrapper.
+**CSS parts:** `base` — the internal `role="group"` wrapper. A host `aria-describedby` describes
+that wrapper.
 
 **Themeable custom properties:** `--lr-control-group-gap` (default `var(--lr-space-xs)`) — gap
 between grouped controls; shared spacing and layout tokens apply as well.
@@ -61,8 +64,8 @@ between grouped controls; shared spacing and layout tokens apply as well.
 - `[part="base"]` fills the host's inline size unconditionally, but the host itself never gets a
   size from `responsive`/`container-type` alone — give the host a definite inline size directly
   (a percentage width, a grid track, a block-level parent) for the fill to have any visible effect.
-- Setting `responsive` while this group also sits as a shrink-to-fit flex child re-introduces the
-  0-width collapse the unset default is designed to avoid — only opt in when the group's own size
-  comes from somewhere else.
+- Setting `responsive` while this group also sits as a shrink-to-fit flex child sizes it to the
+  `12rem` intrinsic-width fallback rather than to its children — only opt in when the group's own
+  size comes from somewhere else.
 
 ---

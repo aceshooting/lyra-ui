@@ -963,7 +963,7 @@ describe('lr-animated-image remediation', () => {
     }
     try {
       if (!active) return;
-      const el = (await fixture(html`<lr-animated-image alt="Pixel" style="inline-size: 160px; block-size: 100px; --lr-transition-fast: 0s"></lr-animated-image>`)) as LyraAnimatedImage;
+      const el = (await fixture(html`<lr-animated-image data-lr-theme-scope alt="Pixel" style="inline-size: 160px; block-size: 100px; --lr-transition-fast: 0s"></lr-animated-image>`)) as LyraAnimatedImage;
       await loaded(el);
       const box = el.shadowRoot!.querySelector<HTMLElement>('[part="control-box"]')!;
       const button = el.shadowRoot!.querySelector<HTMLElement>('[part="play-button"]')!;

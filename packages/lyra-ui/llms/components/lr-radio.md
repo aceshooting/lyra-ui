@@ -122,8 +122,14 @@ an empty-label control; the visible density can still grow with the shared size 
 `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`) and `--lr-radio-label-color`
 (default `var(--lr-color-text)`) set `[part='label']`'s text size and colour. In
 `appearance="button"` an unset label size follows the `size` tier's `--lr-form-control-font-size`,
-matching `lr-radio-button`, and the `--lr-radio-button-*` paint hooks listed under `lr-radio-button`
-apply.
+matching `lr-radio-button`, and the `lr-radio-button` paint hooks apply (defaults under that
+section): `--lr-radio-button-bg`, `--lr-radio-button-border-color`, `--lr-radio-button-hover-bg`,
+`--lr-radio-button-hover-border-color`, `--lr-radio-button-active-bg` and
+`--lr-radio-button-active-border-color` paint the unchecked button at rest, hovered and pressed;
+`--lr-radio-button-checked-bg`, `--lr-radio-button-checked-border-color` and
+`--lr-radio-button-checked-color` paint it checked, and `--lr-radio-button-checked-hover-bg`,
+`--lr-radio-button-checked-hover-border-color`, `--lr-radio-button-checked-active-bg` and
+`--lr-radio-button-checked-active-border-color` paint its checked hover and press.
 
 `--lr-radio-bg` (default `var(--lr-color-surface)`) and `--lr-radio-border-color` (default
 `var(--lr-color-border)`) paint the unchecked `[part='circle']` at rest.

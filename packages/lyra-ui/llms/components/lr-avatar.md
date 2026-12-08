@@ -32,7 +32,8 @@ values restore the image or fallback name.
   image is set, or the image fails to load and no `icon` slot content is provided.
 - `image: string = ''` — image URL; takes priority over the `icon` slot and `initials` when set and
   loads successfully, falling back to them on a load
-  error. Matches `wa-avatar`'s `image`.
+  error. Matches `wa-avatar`'s `image`. A blank or whitespace-only value is no image and never fires
+  `lr-error`; removing the attribute restores `''` (as it does for `initials`).
 - `label: string | null = ''` — upstream-compatible accessible description. A host `aria-label` wins.
   The same resolved name reaches the image `alt` and every fallback tier.
 - host `aria-label` — overrides `label` as the image/fallback accessible name without changing the
@@ -45,7 +46,7 @@ values restore the image or fallback name.
 'small' | 'medium' | 'large'`. Every tier renders a distinct diameter: 1.5rem (`2xs`), 2rem
   (`xs`), 2.5rem (`s`/`small`), 3rem (`m`/`medium`, the mirrored default), 4rem (`l`/`large`),
   and 5rem (`xl`). Invalid and removed `sm`/`md`/`lg` writes
-  normalize to `medium`.
+  normalize to `m`.
 - `shape: 'circle' | 'rounded' | 'square' = 'circle'` (reflected) — three distinct corner radii:
   `circle` (the pill radius), `rounded` (the shared `--lr-radius`), `square` (no radius at all).
 - `variant: 'neutral' | 'brand' | 'success' | 'warning' | 'danger' = 'neutral'` (reflected) —

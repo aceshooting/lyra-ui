@@ -115,9 +115,9 @@ raises the built-in floor, the larger of the control height and `1.5rem`), `--lr
 `--lr-toggle-color` (default `var(--lr-color-text)`), `--lr-toggle-bg` (default
 `transparent`), `--lr-toggle-border-color` (built-in default transparent for `plain`,
 `var(--lr-color-border)` for `outlined`), `--lr-toggle-hover-bg` (default
-`color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))`,
+`color-mix(in oklab, var(--lr-toggle-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-hover))`,
 the unpressed pointer fill only), `--lr-toggle-pressed-hover-bg` (default a hover mix of
-`--lr-toggle-pressed-bg`, the pressed pointer fill),
+`--lr-toggle-pressed-bg`, falling back to `var(--lr-color-fill-quiet)`, the pressed pointer fill),
 `--lr-toggle-pressed-bg` (default `var(--lr-color-fill-quiet)`), `--lr-toggle-pressed-color`
 (default `var(--lr-color-on-quiet)`) and `--lr-toggle-pressed-border-color` (default
 `var(--lr-color-border-loud)`).

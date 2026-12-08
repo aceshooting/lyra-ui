@@ -98,7 +98,7 @@ it('leaves a slider key an earlier listener already handled', async () => {
 });
 
 it('outlines hovered transport and play buttons under forced colors', async () => {
-  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="4" with-transport style="--lr-transition-fast: 0s"></lr-sequence-playback>`);
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback data-lr-theme-scope item-count="4" with-transport style="--lr-transition-fast: 0s"></lr-sequence-playback>`);
   const play = el.shadowRoot!.querySelector<HTMLElement>('[part="play-button"]')!;
   const next = el.shadowRoot!.querySelector<HTMLElement>('[part~="next-button"]')!;
   await resetMouse();

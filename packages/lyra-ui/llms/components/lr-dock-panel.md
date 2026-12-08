@@ -105,8 +105,9 @@ icons). The toggle's accessible name is constant in both states and `aria-expand
 `appRailItemToggle` (`Toggle {label}`) with the host's own accessible name, or `panelToggle`
 (`Toggle panel`) when the host has none. A slotted glyph keeps its orientation.
 
-**CSS parts:** `base` (the panel root), `content` (wraps the default slot; hidden while `collapsed`),
-`handle` (the draggable resize edge; rendered when resizing is enabled and the panel is expanded),
+**CSS parts:** `base` (the panel root), `content` (wraps the default slot; hidden while `collapsed`;
+while expanded content overflows it, it takes a tab stop with `role="region"`, named by the host's
+accessible name), `handle` (the draggable resize edge; rendered when resizing is enabled and the panel is expanded),
 `collapse-toggle` (only rendered when `collapsible`), `rail` (wraps the `rail` slot; hidden unless
 `collapsed`)
 

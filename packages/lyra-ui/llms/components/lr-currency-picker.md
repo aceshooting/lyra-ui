@@ -18,8 +18,10 @@
 
 The `start` and `end` slots forward adornments to both compact and searchable triggers.
 
-Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
-`--lr-form-control-label-color`.
+Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height` (default `inherit`),
+`--lr-form-control-label-text-align` (default `inherit`), and `--lr-form-control-label-text-transform`
+(default `inherit`).
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 

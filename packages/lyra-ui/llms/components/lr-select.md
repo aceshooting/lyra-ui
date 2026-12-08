@@ -598,7 +598,7 @@ state mixes from this same token. Scoped independently of `--lr-select-trigger-h
 
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 
-`--lr-form-control-focus-outline` (default the standard focus ring) replaces the trigger's keyboard outline, `--lr-form-control-transition` (default `none`) is the shared opt-in border and halo `transition`, `--lr-select-open-shadow` (default `--lr-form-control-focus-shadow`) is the halo while the listbox is open, and `--lr-form-control-label-line-height` (default `inherit`) sets the label line height.
+`--lr-form-control-focus-outline` (default the standard focus ring) replaces the trigger's keyboard outline, `--lr-form-control-transition` (default `none`) is the shared opt-in border and halo `transition`, `--lr-select-open-shadow` (default `--lr-form-control-focus-shadow`) is the halo while the listbox is open, and `--lr-form-control-label-line-height` (default `inherit`) sets the label line height. Pair a replaced outline with `--lr-form-control-focus-shadow` or a border colour that still marks focus; forced colours always restore the standard ring.
 
 Further custom properties:
 

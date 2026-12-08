@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `label`: `--lr-switch-label-font-size`, `--lr-switch-label-color`, `--lr-switch-checked-label-color`, `--lr-switch-checked-label-font-weight`; `track`: `--lr-switch-invalid-border-color`, `--lr-switch-track-fill`, `--lr-switch-track-border`, `--lr-switch-checked-track-border`
+- **Themeable via** 13 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `checked`: `--lr-switch-checked-track-border`; `label`: `--lr-switch-label-font-size`, `--lr-switch-label-color`, `--lr-switch-checked-label-color`, `--lr-switch-checked-label-font-weight`; `track`: `--lr-switch-invalid-border-color`, `--lr-switch-track-fill`, `--lr-switch-track-border`, `--lr-switch-checked-track-border`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -103,7 +103,7 @@ restores the current default before making the control pristine again.
 
 The internal `role="switch"` exposes explicit stateful `aria-invalid`: visible error chrome makes it
 `"true"` immediately; otherwise it becomes true only after interaction while intrinsic/custom
-validity fails.
+validity fails and the switch is not disabled.
 
 **Slots:**
 
@@ -123,7 +123,8 @@ column of switches, since `base`/`switch` below is only the track box and its in
 track rather than the row), `base` /
 `switch` / `wrapper` (the semantic interactive `role="switch"` owner; the rich label is its
 sibling), `track` / `control` (the
-pill-shaped background), `thumb` (the circular knob), `label` (wrapper around the default slot),
+pill-shaped background), `checked` (a token added to the track while the switch is on, so
+`::part(checked)` styles the checked track), `thumb` (the circular knob), `label` (wrapper around the default slot),
 `hint` / `form-control-help-text` (the hint message), and `error`.
 
 The interactive switch target has a minimum size on both axes from `--lr-icon-button-size`.
@@ -140,7 +141,8 @@ resolve to `1.125rem` × `2.025rem`.
 WA/Shoelace's `--width`, `--height`, and `--thumb-size` aliases feed those same rendered dimensions.
 `--lr-switch-gap` (default `var(--lr-space-s)`) independently controls the track-to-label gap.
 `--lr-switch-invalid-border-color` (default `var(--lr-color-danger)`) is the outline `[part='track']`
-paints while the switch matches `:state(user-invalid)`.
+paints while the switch matches `:state(user-invalid)`; unset, it falls back to the shared
+`--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
 
 `--lr-switch-track-fill` (default `--lr-color-border`) is `[part='track']`'s unchecked resting
 fill. `--lr-switch-checked-track-fill` (default `--lr-color-brand`) independently retints its
@@ -198,7 +200,7 @@ checkbox and does not emit `lr-change`.
 **Known gotchas:**
 
 - `checked` is live and dirty; `defaultChecked`/the `checked` attribute is the current reset default.
-  A later `.checked = true` never redefines what `form.reset()` restores to. Shoelace's
+  A later `.checked = true` never redefines what `form.reset()` restores to.
   Only the canonical `checked` attribute and property-only `defaultChecked` IDL define that reset
   default.
 - The rendered `aria-label` is copied from the host's own `aria-label` attribute at render time; with

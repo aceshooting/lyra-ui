@@ -70,7 +70,7 @@ it('does not take focus back from an external target after icon-only hides the d
 });
 
 it('paints the pressed foreground on a hovered highlight="row" item', async () => {
-  const el = await fixture<LyraAppRailItem>(html`<lr-app-rail-item highlight="row" style="
+  const el = await fixture<LyraAppRailItem>(html`<lr-app-rail-item data-lr-theme-scope highlight="row" style="
     --lr-app-rail-item-hover-color: rgb(4, 5, 6);
     --lr-app-rail-item-active-color: rgb(10, 11, 12);
     --lr-transition-fast: 0s;

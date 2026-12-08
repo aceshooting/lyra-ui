@@ -36,7 +36,8 @@ defaults are restored without overwriting later author writes across removal, re
 disconnect and reconnect.
 
 - `label: string = ''` — the group's `role="group"` accessible name. A host-level `aria-label` wins
-  if both are set; with neither, no `aria-label` is rendered.
+  if both are set; with neither, no `aria-label` is rendered. A blank or whitespace-only value counts
+  as unset, and removing the attribute restores `''`.
 
 **Events:** `lr-overflow-activate` (frozen
 `detail: { readonly hiddenCount: number; readonly hiddenAvatars: readonly LyraAvatar[] }`) —

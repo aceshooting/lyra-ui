@@ -6752,8 +6752,7 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 0
+            "hasDefault": false
           },
           {
             "name": "timingPreset",
@@ -6865,7 +6864,7 @@
             "module": "src/components/media/animation/animation.class.ts",
             "name": "animations",
             "kind": "variable",
-            "type": "unknown",
+            "type": "LyraAnimationCatalog",
             "readonly": false,
             "deprecated": null
           },
@@ -8987,6 +8986,12 @@
             "name": "--lr-overlay-radius",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-overlay-shadow-anchored",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-shadow-m)"
           },
           {
             "name": "--lr-overlay-surface",
@@ -16444,7 +16449,8 @@
           {
             "name": "--lr-breadcrumb-gap",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           }
         ],
         "cssStates": [],
@@ -34789,6 +34795,15 @@
                     "hasDefault": false
                   }
                 ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formResetCallback",
+            "overloads": [
+              {
+                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -64035,7 +64050,7 @@
             "name": "--lr-menu-item-danger-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-danger-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-menu-item-danger-hover-bg, var(--lr-color-danger-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-menu-item-danger-color",
@@ -65193,6 +65208,15 @@
                     "hasDefault": false
                   }
                 ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formResetCallback",
+            "overloads": [
+              {
+                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -72391,6 +72415,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
             "name": "--lr-form-control-label-collapse-inline-size",
             "deprecated": null,
             "hasDefault": true,
@@ -73676,7 +73706,8 @@
           {
             "name": "--lr-flag-radius",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "calc(var(--lr-radius) * 0.33)"
           }
         ],
         "cssStates": [],
@@ -87692,7 +87723,6 @@
       },
       "dependencies": {
         "direct": [
-          "lr-live-region",
           "lr-pan-zoom"
         ],
         "transitive": [],
@@ -108213,7 +108243,7 @@
             "name": "--lr-menu-item-danger-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-danger-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-menu-item-danger-hover-bg, var(--lr-color-danger-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-menu-item-danger-color",
@@ -108491,7 +108521,8 @@
           {
             "name": "--lr-menu-label-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
           },
           {
             "name": "--lr-menu-label-font-family",
@@ -108526,7 +108557,8 @@
           {
             "name": "--lr-menu-label-padding",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-space-xs) var(--lr-space-s)"
           },
           {
             "name": "--lr-menu-label-text-transform",
@@ -108746,32 +108778,38 @@
           {
             "name": "--lr-menubar-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
           },
           {
             "name": "--lr-menubar-border",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin) solid var(--lr-color-border-subtle)"
           },
           {
             "name": "--lr-menubar-gap",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-menubar-padding",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-form-control-padding-block)"
           },
           {
             "name": "--lr-menubar-radius",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
           },
           {
             "name": "--lr-menubar-shadow",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-shadow-xs)"
           }
         ],
         "cssStates": [],
@@ -108924,7 +108962,8 @@
           {
             "name": "--lr-menubar-item-active-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
           },
           {
             "name": "--lr-menubar-item-hover-bg",
@@ -108935,7 +108974,8 @@
           {
             "name": "--lr-menubar-item-hover-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
           }
         ],
         "cssStates": [],
@@ -113449,6 +113489,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-overlay)"
+          },
+          {
+            "name": "--lr-overlay-shadow-modal",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-shadow-l)"
+          },
+          {
+            "name": "--lr-overlay-surface",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container-highest)"
           }
         ],
         "cssStates": [],
@@ -115947,7 +115999,8 @@
           {
             "name": "--lr-navigation-menu-toggle-active-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-navigation-menu-toggle-active-color",
@@ -115958,12 +116011,14 @@
           {
             "name": "--lr-navigation-menu-toggle-hover-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
           },
           {
             "name": "--lr-navigation-menu-toggle-hover-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
           },
           {
             "name": "--lr-positioning-strategy",
@@ -162543,6 +162598,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-stepper-active-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
             "name": "--lr-stepper-connector-active-color",
             "deprecated": null,
             "hasDefault": false
@@ -162569,6 +162630,12 @@
             "name": "--lr-stepper-hover-bg",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-stepper-hover-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
           },
           {
             "name": "--lr-stepper-marker-size",
@@ -167005,6 +167072,10 @@
             "deprecated": null
           },
           {
+            "name": "checked",
+            "deprecated": null
+          },
+          {
             "name": "control",
             "deprecated": null
           },
@@ -167055,6 +167126,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-switch-track-block-size)"
+          },
+          {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-icon-button-size",
@@ -174162,12 +174238,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
-          },
-          {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
           },
           {
             "name": "--lr-form-control-label-line-height",
@@ -181859,7 +181929,7 @@
             "name": "--lr-toggle-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
+            "default": "color-mix(in oklab, var(--lr-toggle-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
           },
           {
             "name": "--lr-toggle-min-inline-size",
@@ -181894,7 +181964,7 @@
             "name": "--lr-toggle-pressed-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-toggle-pressed-bg), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
+            "default": "color-mix(in oklab, var(--lr-toggle-pressed-bg, var(--lr-color-fill-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
           },
           {
             "name": "--lr-toggle-radius",
@@ -183464,7 +183534,7 @@
             "name": "--lr-token-input-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           },
           {
             "name": "--lr-token-input-remove-active-bg",
@@ -192514,6 +192584,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
+          },
+          {
+            "name": "--lr-positioning-strategy",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [

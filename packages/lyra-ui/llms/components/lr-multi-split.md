@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 3 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 3 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-multi-split-overlay-color`; `base`: `--lr-multi-split-floating-panel-inset`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -44,14 +44,14 @@ The Lyra-original v9 identity migration is mechanical: `lr-split` → `lr-multi-
 `LyraSplit` → `LyraMultiSplit`, generic container authoring types → the corresponding
 `LyraMultiSplit*` names, identity-specific `lr-split-*` events → `lr-multi-split-*`, and
 `--lr-split-*` hooks/storage keys → `--lr-multi-split-*`/`lr-multi-split:*`. The separate mirrored
-`lr-split-panel`, its `LyraSplitPanel` class, `SnapFunction`, and `SNAP_NONE` are unchanged.
+`lr-split-panel`, its `LyraSplitPanel` class, `LyraSplitPanelSnapFunction`, and `SNAP_NONE` are unchanged.
 
 With a definite block size, each direct panel owns a native `overflow: auto` scroll surface.
 Unconstrained panels have a zero block minimum, so long content stays inside the split rather than
 escaping into following content. Set `overflow` directly on an individual panel when its content
 needs a different scrolling surface.
 
-A focused enabled divider consumes a resize key when it proposes a change, including when a listener vetoes the proposal. A fully clamped step leaves the browser default, sizes and persistence untouched.
+A focused enabled divider consumes every handled resize key, including when a listener vetoes the proposal and when the step is fully clamped at a bound; a fully clamped step still prevents the browser default (so the page does not scroll) but leaves sizes and persistence untouched.
 Alt, Ctrl, and Meta chords, IME composition, and previously handled key events pass through.
 
 **Properties:**
@@ -171,7 +171,8 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   (stopping automatic breakpoint tracking) — useful for a consumer-driven toggle (e.g. a button that
   forces `'floating'` regardless of width). Assigning the write-only `'auto'` sentinel releases the
   pin and immediately re-derives the state from the current measured width; the getter never returns
-  `'auto'`. This is an **effective** state: while `collapse='none'` or fewer than two panels exist,
+  `'auto'`. Removing the `collapse-state` attribute, or assigning any other unknown value, behaves
+  like `'auto'`. This is an **effective** state: while `collapse='none'` or fewer than two panels exist,
   the getter/reflected attribute stays `'wide'` and forced rail/floating intent produces no event,
   marker, backdrop, focus trap, or scroll lock. Enabling an eligible pane can make retained forced
   intent effective; disabling/removing it transitions back to `'wide'`, closes `open`, releases
@@ -357,6 +358,11 @@ as before.
 `--lr-multi-split-collapsed-panel-size` (default `var(--lr-size-2-5rem)`) sets the rail a
 `collapsedPanels` panel clamps to: its inline size in a horizontal split, its block size in a
 vertical one. Set it on the split or an ancestor.
+The open `'floating'` drawer paints the shared modal surface family like the `lr-page` and
+`lr-app-rail` drawers: `--lr-overlay-surface` (default
+`var(--lr-color-surface-container-highest)`) for its fill and `--lr-overlay-shadow-modal` (default
+`var(--lr-shadow-l)`) for its elevation, so one ancestor declaration retints every modal panel.
+Under forced colors it keeps a system-colour outline as its edge.
 Otherwise shared tokens only.
 
 **Optional peer deps:** none.
@@ -400,7 +406,8 @@ minimum and maximum, including per-panel px/percent constraints.
   to the `JSON.parse` result already being caught), so a blocked or quota-exceeded store fails
   silently instead of throwing from inside a `pointerup`/`keydown` handler. A malformed/duplicate
   identity record or layout whose sizes are already below the current `min` floor is rejected rather
-  than restored.
+  than restored, except where a panel's own `panelConstraints` minimum is lower: a layout resting at
+  that minimum (which dragging can reach) is restored and accepted as a `sizes` binding.
 - Pointer-drag lifecycle (pointer capture, window-listener cleanup on both drag-end and
   `disconnectedCallback`) is solid and safe to rely on.
 - `orientationBreakpoint` shares its `[part='base']` `ResizeObserver` with `collapse` (one observer,

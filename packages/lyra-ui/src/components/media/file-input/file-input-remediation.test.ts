@@ -378,7 +378,7 @@ it('sizes the held-file overflow count from the public detail font-size token', 
 });
 
 it('keeps the drag verdict border while the pointer rests over the dropzone', async () => {
-  const el = await fixture<FileInputElement>(html`<lr-file-input accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-file-input-accept-border-color: rgb(0, 128, 0); --lr-file-input-dropzone-hover-border-color: rgb(0, 0, 255)"></lr-file-input>`);
+  const el = await fixture<FileInputElement>(html`<lr-file-input data-lr-theme-scope accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-file-input-accept-border-color: rgb(0, 128, 0); --lr-file-input-dropzone-hover-border-color: rgb(0, 0, 255)"></lr-file-input>`);
   const zone = control(el);
   try {
     await hoverUntilMatched(zone, 'dropzone hover');
@@ -398,7 +398,7 @@ it('keeps the drag verdict border while the pointer rests over the dropzone', as
 });
 
 it('paints the shared invalid border once the user has interacted with an invalid control', async () => {
-  const el = await fixture<FileInputElement>(html`<lr-file-input required accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-form-control-invalid-border-color: rgb(200, 0, 0)"></lr-file-input>`);
+  const el = await fixture<FileInputElement>(html`<lr-file-input data-lr-theme-scope required accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-form-control-invalid-border-color: rgb(200, 0, 0)"></lr-file-input>`);
   expect(getComputedStyle(control(el)).borderTopColor).not.to.equal('rgb(200, 0, 0)');
   dropFiles(control(el), [textFile('notes.txt')]);
   await el.updateComplete;

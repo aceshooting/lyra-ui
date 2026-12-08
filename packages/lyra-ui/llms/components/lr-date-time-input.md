@@ -61,7 +61,7 @@ bubble anchors to the date editor. The editors' own popup, clear and validity ev
 (`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field.
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
-hint and error (see [External descriptions](#external-descriptions)). While the field matches
+hint and error (see External descriptions in the forms guide). While the field matches
 `:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.

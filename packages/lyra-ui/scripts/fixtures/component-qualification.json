@@ -246,7 +246,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 525,
+              "line": 530,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -464,7 +464,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 525,
+              "line": 530,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -2091,8 +2091,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/animation/animation.test.ts",
-              "test": "rebuilds a registry animation when inherited text direction changes",
+              "file": "src/components/media/animation/animation-remediation.test.ts",
+              "test": "rebuilds a slide preset for a late-slotted target on the first inherited direction flip",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -2384,8 +2384,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
-              "test": "places the disclosure before the link at start, mirrored under RTL, and sizes it by token",
+              "file": "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
+              "test": "re-places an open flyout on the trailing side when an ancestor direction flips",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -2516,6 +2516,7 @@
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-initial-focus.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
+          "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
@@ -2586,6 +2587,12 @@
             {
               "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
               "test": "is accessible populated, and collapsed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
+              "test": "keeps a heading landmark for a collapsible group whose heading slot holds a heading element",
               "target": "el",
               "state": "populated"
             }
@@ -2866,8 +2873,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
-              "test": "places the disclosure before the link at start, mirrored under RTL, and sizes it by token",
+              "file": "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
+              "test": "re-places an open flyout on the trailing side when an ancestor direction flips",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -2987,6 +2994,7 @@
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-initial-focus.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
+          "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
@@ -3757,7 +3765,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -3832,10 +3839,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -3906,7 +3913,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 442,
+              "line": 511,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -3930,7 +3937,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -4139,7 +4146,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -4229,10 +4235,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -4303,7 +4309,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 561,
+              "line": 563,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4327,7 +4333,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -8760,29 +8766,24 @@
           "evidence": [
             {
               "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "line": 70,
+              "line": 71,
               "kind": "rendered RTL test signal"
             }
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/carousel/carousel.test.ts",
-              "test": "disables autoplay under prefers-reduced-motion",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel.test.ts",
-              "test": "moves by pages, exposes the correct final page, and keeps every visible slide operable",
+              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
+              "test": "drags at the layout scale of a transformed ancestor",
               "kind": "320px allocation test signal"
             }
           ]
@@ -8863,6 +8864,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -8946,29 +8948,24 @@
           "evidence": [
             {
               "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "line": 70,
+              "line": 71,
               "kind": "rendered RTL test signal"
             }
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/carousel/carousel.test.ts",
-              "test": "disables autoplay under prefers-reduced-motion",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel.test.ts",
-              "test": "moves by pages, exposes the correct final page, and keeps every visible slide operable",
+              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
+              "test": "drags at the layout scale of a transformed ancestor",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9049,6 +9046,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -17308,7 +17306,6 @@
           "scale",
           "visual",
           "peerFailure",
-          "security",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -17364,7 +17361,7 @@
           "evidence": [
             {
               "file": "src/components/layout/dashboard-grid/dashboard-grid-remediation.test.ts",
-              "line": 10,
+              "line": 12,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -17440,8 +17437,14 @@
         },
         "security": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
+              "line": 743,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
           "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
@@ -19033,7 +19036,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 525,
+              "line": 530,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21466,8 +21469,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/drilldown-panel/drilldown-panel.test.ts",
-              "test": "keeps focus on the enabled pager button and announces each range when paging reaches the last page",
+              "file": "src/components/layout/drilldown-panel/drilldown-panel-fixes.test.ts",
+              "test": "hands pager focus to the partner button on a two-page category",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -21553,10 +21556,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/drilldown-panel/drilldown-panel.class.ts",
+              "line": 720,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -21581,7 +21590,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -21681,8 +21690,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/drop-zone/drop-zone.test.ts",
-              "test": "keeps a long rejected file name inside a 320px RTL allocation with its list mirrored",
+              "file": "src/components/media/drop-zone/drop-zone-remediation.test.ts",
+              "test": "keeps unbroken rejected names and overlay text inside a 320px allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -22271,6 +22280,7 @@
           "src/components/layout/menu/menu-density-tokens.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
+          "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
           "src/components/layout/menu/menu-item.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
@@ -25314,7 +25324,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -25395,10 +25404,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -25487,7 +25496,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -25786,8 +25795,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/filter-bar/filter-bar.test.ts",
-              "test": "adapts a two-handle lr-time-range and clears it through its active chip",
+              "file": "src/components/layout/filter-bar/filter-bar-remediation.test.ts",
+              "test": "keeps a required checkbox menu untouched while focus moves into its own items",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -25878,7 +25887,7 @@
           "evidence": [
             {
               "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 1483,
+              "line": 1523,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26059,7 +26068,7 @@
           "evidence": [
             {
               "file": "src/components/media/flag/flag.class.ts",
-              "line": 278,
+              "line": 276,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31664,8 +31673,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/image-comparer/image-comparer.test.ts",
-              "test": "normalizes every keyboard direction and commit in LTR and RTL",
+              "file": "src/components/media/image-comparer/image-comparer-remediation.test.ts",
+              "test": "commits a keyboard move once when a native change lands before keyup",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -31804,6 +31813,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -31859,10 +31869,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -31963,7 +31973,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-owned motion declaration or programmatic animation was detected.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -31984,6 +31994,7 @@
           "src/components/media/image-editor/image-editor-markup.property.test.ts",
           "src/components/media/image-editor/image-editor-markup.test.ts",
           "src/components/media/image-editor/image-editor-pixels.property.test.ts",
+          "src/components/media/image-editor/image-editor-remediation.test.ts",
           "src/components/media/image-editor/image-editor-state.property.test.ts",
           "src/components/media/image-editor/image-editor-state.test.ts",
           "src/components/media/image-editor/image-editor-workflow.test.ts",
@@ -32153,7 +32164,7 @@
           "evidence": [
             {
               "file": "src/components/media/image-viewer/image-viewer.class.ts",
-              "line": 517,
+              "line": 542,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34516,7 +34527,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 864,
+              "line": 914,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34717,7 +34728,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 864,
+              "line": 914,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38500,6 +38511,7 @@
           "src/components/layout/menu/menu-density-tokens.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
+          "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
           "src/components/layout/menu/menu-item.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
@@ -38762,6 +38774,7 @@
           "src/components/layout/menu/menu-density-tokens.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
+          "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
           "src/components/layout/menu/menu-item.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
@@ -38968,6 +38981,7 @@
           "src/components/layout/menu/menu-density-tokens.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
+          "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
           "src/components/layout/menu/menu-item.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
@@ -39066,15 +39080,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/menubar/menubar.test.ts",
-              "test": "reduces item and popup motion under the real preference",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -39159,7 +39168,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 101,
+              "line": 115,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39191,6 +39200,7 @@
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -39288,15 +39298,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/menubar/menubar.test.ts",
-              "test": "reduces item and popup motion under the real preference",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -39379,7 +39384,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 101,
+              "line": 115,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39411,6 +39416,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -41679,7 +41685,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1051,
+              "line": 1039,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44456,8 +44462,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/pan-zoom/pan-zoom.test.ts",
-              "test": "lets a control-free viewport fill its allocation while keeping keyboard zoom and scrolling",
+              "file": "src/components/media/pan-zoom/pan-zoom-remediation.test.ts",
+              "test": "keeps the load-failure message at text size and wrapped inside a narrow zoomed viewport",
               "kind": "320px allocation test signal"
             }
           ]
@@ -48871,7 +48877,7 @@
           "evidence": [
             {
               "file": "src/components/media/qr-code/qr-code.class.ts",
-              "line": 437,
+              "line": 441,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51536,7 +51542,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 565,
+              "line": 355,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51756,7 +51762,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 565,
+              "line": 355,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54582,7 +54588,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -54729,10 +54734,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -54821,7 +54826,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -55317,7 +55322,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -55404,10 +55408,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -55478,7 +55482,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 364,
+              "line": 385,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55502,7 +55506,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -56304,7 +56308,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 892,
+              "line": 906,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58382,8 +58386,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-consumer-regression.test.ts",
-              "test": "keeps the vertical first-step outline visible without a clipping track in ${direction}",
+              "file": "src/components/layout/stepper/step-remediation.test.ts",
+              "test": "wraps a long unbroken label inside its own step",
               "kind": "320px allocation test signal"
             }
           ]
@@ -58477,12 +58481,15 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/stepper/step-focus-and-neutral.test.ts",
+          "src/components/layout/stepper/step-remediation.test.ts",
           "src/components/layout/stepper/step-standalone.test.ts",
           "src/components/layout/stepper/stepper-child-boundaries.test.ts",
           "src/components/layout/stepper/stepper-child-mode.test.ts",
           "src/components/layout/stepper/stepper-consumer-regression.test.ts",
           "src/components/layout/stepper/stepper-coverage.test.ts",
           "src/components/layout/stepper/stepper-input-and-reconnect.test.ts",
+          "src/components/layout/stepper/stepper-late-step-definition.test.ts",
+          "src/components/layout/stepper/stepper-remediation.test.ts",
           "src/components/layout/stepper/stepper-state-text.test.ts",
           "src/components/layout/stepper/stepper-w13b-index-border.test.ts",
           "src/components/layout/stepper/stepper.test.ts"
@@ -58611,8 +58618,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-consumer-regression.test.ts",
-              "test": "keeps the vertical first-step outline visible without a clipping track in ${direction}",
+              "file": "src/components/layout/stepper/step-remediation.test.ts",
+              "test": "wraps a long unbroken label inside its own step",
               "kind": "320px allocation test signal"
             }
           ]
@@ -58706,12 +58713,15 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/stepper/step-focus-and-neutral.test.ts",
+          "src/components/layout/stepper/step-remediation.test.ts",
           "src/components/layout/stepper/step-standalone.test.ts",
           "src/components/layout/stepper/stepper-child-boundaries.test.ts",
           "src/components/layout/stepper/stepper-child-mode.test.ts",
           "src/components/layout/stepper/stepper-consumer-regression.test.ts",
           "src/components/layout/stepper/stepper-coverage.test.ts",
           "src/components/layout/stepper/stepper-input-and-reconnect.test.ts",
+          "src/components/layout/stepper/stepper-late-step-definition.test.ts",
+          "src/components/layout/stepper/stepper-remediation.test.ts",
           "src/components/layout/stepper/stepper-state-text.test.ts",
           "src/components/layout/stepper/stepper-w13b-index-border.test.ts",
           "src/components/layout/stepper/stepper.test.ts"
@@ -60679,7 +60689,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 626,
+              "line": 638,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60733,7 +60743,9 @@
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
-          "src/components/layout/tab-group/tab-link.test.ts"
+          "src/components/layout/tab-group/tab-link.test.ts",
+          "src/components/layout/tab-group/tab-panel-remediation.test.ts",
+          "src/components/layout/tab-group/tab.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -60974,7 +60986,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 626,
+              "line": 638,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61028,7 +61040,9 @@
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
-          "src/components/layout/tab-group/tab-link.test.ts"
+          "src/components/layout/tab-group/tab-link.test.ts",
+          "src/components/layout/tab-group/tab-panel-remediation.test.ts",
+          "src/components/layout/tab-group/tab.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -61264,7 +61278,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 626,
+              "line": 638,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61318,7 +61332,9 @@
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
-          "src/components/layout/tab-group/tab-link.test.ts"
+          "src/components/layout/tab-group/tab-link.test.ts",
+          "src/components/layout/tab-group/tab-panel-remediation.test.ts",
+          "src/components/layout/tab-group/tab.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -62560,7 +62576,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -62623,10 +62638,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -62712,7 +62727,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 743,
+              "line": 748,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62737,7 +62752,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -64198,6 +64213,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/time-zone-picker/time-zone-picker-register.test.ts",
           "src/components/forms/time-zone-picker/time-zone-picker-scale.test.ts",
           "src/components/forms/time-zone-picker/time-zone-picker.test.ts"
         ],
@@ -65572,7 +65588,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 628,
+              "line": 638,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65686,7 +65702,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input-remediation.test.ts",
-              "line": 173,
+              "line": 177,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -69850,7 +69866,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "peerFailure",
           "forcedColors",
           "assistiveTechnology"
@@ -69908,10 +69923,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -69993,7 +70008,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 422,
+              "line": 424,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70017,7 +70032,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -70760,8 +70775,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "keeps a labeled slotted switch fully usable in narrow headers in LTR and RTL",
+              "file": "src/components/layout/widget/widget-remediation.test.ts",
+              "test": "returns focus to the fullscreen button after a request listener committed the change itself",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -71666,7 +71681,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 495,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

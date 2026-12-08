@@ -79,8 +79,8 @@ with a development warning while it is open, and `focusContent()` returns `false
   changed `open`, `lngLat` or the anchor's map. The map's `closeAnchor()`, by contrast, acts only on a
   placed slot anchor.
 - `focusContent(): boolean` — synchronously focuses the first eligible content control, else the
-  close button. Returns `false` while the panel is hidden or not yet placed, when it is inert, or when
-  nothing in it can take focus. It never queues focus.
+  close button, else `body` while its content overflows. Returns `false` while the panel is hidden or
+  not yet placed, when it is inert, or when nothing in it can take focus. It never queues focus.
 
 **Events:**
 
@@ -99,7 +99,8 @@ The dismissal events bubble across shadow boundaries with frozen `LyraMapAnchorC
 close glyph.
 
 **CSS parts:** `base` (the positioned panel surface; a `z-index` set here replaces the automatic
-ordering), `body` (the scrolling content wrapper), `arrow` (the decorative pointer),
+ordering), `body` (the scrolling content wrapper; it takes a keyboard tab stop only while its
+content overflows, so read-only details scroll without a pointer), `arrow` (the decorative pointer),
 `close-button` (the localized icon close button), `close-icon` (the wrapper of the close glyph).
 
 **CSS custom states:** `placed`, while the panel is placed and shown.

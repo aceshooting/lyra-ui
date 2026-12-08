@@ -33,6 +33,9 @@ well as full-width layouts.
   logical edge cues without changing native scrolling or the optional controls
 - `scrollStep: number = 0` (attribute `scroll-step`) — custom step; zero uses 80% of the viewport
 - `label: string = ''` — accessible region name; a host `aria-label` is used when set
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name of the
+  viewport region; wins over `label` and the localized default, and an explicit empty value leaves
+  the region unnamed
 
 **Events:** `lr-scroll` has detail `{ scrollStart, scrollEnd, scrollLeft, scrollTop }`.
 Scroll-driven emissions are coalesced through one `requestAnimationFrame` tick, so a fling that
@@ -55,7 +58,8 @@ dropping it to `<body>`.
 Set `accessibleLabel` or the host `aria-label` to name the viewport. The viewport and its
 buttons keep unmodified navigation keys within the scroller. The scroller leaves key events from
 slotted controls available to the application. Set `--lr-scroller-gap` for the space between
-content items and `--lr-scroller-controls-gap` for the space around the viewport.
+content items and `--lr-scroller-controls-gap` for the space between the viewport and its controls;
+without `controls`, the viewport takes the whole track and no gap is reserved.
 
 **Themeable custom properties:** `--lr-scroller-control-size` (default `var(--lr-size-2rem)`) — the
 previous/next control's box size; the interactive target never shrinks below `--lr-icon-button-size`
@@ -68,10 +72,12 @@ base color and logical extent; `--lr-scroller-shadow-color` and `--lr-scroller-s
 Lyra-prefixed aliases for the same two (mirroring `lr-split-panel`'s alias pattern for its own
 upstream-named props), and win when both spellings are set. The viewport's mouse-hover preview has
 its own four-longhand outline shape, matching `lr-virtual-list`'s: `--lr-scroller-hover-outline-width`
-(default `var(--lr-border-width-thin)`), `--lr-scroller-hover-outline-style` (default `solid`),
-`--lr-scroller-hover-outline-color` (default `var(--lr-color-border)`, set to `transparent` to opt
-out entirely), and `--lr-scroller-hover-outline-offset` (default `var(--lr-focus-ring-offset)`).
-Unset, all four resolve to the rule's previous literal paint. The `viewport` part also honors the
+(default `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
+`--lr-scroller-hover-outline-style` (default `solid`), `--lr-scroller-hover-outline-color` (default
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent` to
+opt out entirely), and `--lr-scroller-hover-outline-offset` (default `var(--lr-focus-ring-offset)`).
+The two `--lr-theme-scroll-region-hover-outline-*` inputs retheme every scroll region's hover
+preview at once; unset, all four resolve to the rule's previous literal paint. The `viewport` part also honors the
 opt-in theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
 hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set
 any of them on `:root` or any ancestor for one declaration to retheme every internal scroll container in the library,

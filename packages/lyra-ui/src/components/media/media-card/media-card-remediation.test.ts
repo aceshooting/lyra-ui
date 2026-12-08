@@ -199,7 +199,7 @@ it('does not move focus onto a disabled file link', async () => {
 
 it('gives the video open button a forced-colors edge and hover paint', async () => {
   const src = new URL('./fixtures/sample.mp4', import.meta.url).href;
-  const el = await fixture<LyraMediaCard>(html`<lr-media-card kind="video" style="--lr-transition-fast: 0s" src=${src}></lr-media-card>`);
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card data-lr-theme-scope kind="video" style="--lr-transition-fast: 0s" src=${src}></lr-media-card>`);
   const button = el.shadowRoot!.querySelector<HTMLElement>('[part="open-button"]')!;
   await resetMouse();
   await setForcedColors('active');

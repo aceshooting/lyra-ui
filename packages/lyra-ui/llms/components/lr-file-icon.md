@@ -26,7 +26,7 @@ MIME type. Unknown values return a generic file result.
 
 **Properties:** `mimeType` (attribute `mime-type`), `name`, `bytes` (file size **in bytes**, shown
 next to the label in `mode="label"`; `0`, the default, renders no size), `label`, `decorative`,
-`mode: LyraFileIconMode = 'icon' | 'label'` (invalid values normalize to `icon`), and
+`mode: LyraFileIconMode = 'icon'` (`'icon' | 'label'`; invalid values normalize to `icon`), and
 `registry: LyraFileTypeMetadataRegistry` (property-only, defaulting to the immutable built-in
 registry). A host `aria-label` wins over the computed localized file-type/size name. `decorative`
 changes the semantic owner to presentation and renders `aria-hidden="true"` explicitly.
@@ -55,7 +55,10 @@ category renders the same fill today, so either can be set without hijacking the
 `createFileTypeMetadataRegistry(entries)`, `defaultFileTypeMetadataRegistry`, and the compatibility
 lookup `getFileTypeMetadata()`. `LyraFileTypeMetadata` also accepts an optional `abbreviation` for a
 custom, unlocalized badge token. It is trimmed, blank values are absent, and a non-string or value
-longer than eight code points drops the record. Registries validate and deeply snapshot records, use
+longer than eight code points drops the record; a blank or whitespace-only `label` drops it too.
+An over-long `abbreviation` returned by a directly implemented registry is ignored in favor of the
+extension token. Replacing one MIME of a multi-MIME record keeps the record's extension fallback
+for the MIME types that still use it. Registries validate and deeply snapshot records, use
 deterministic longest registered-suffix matching (including multi-dot/punctuation suffixes), and
 isolate custom mappings per instance instead of mutating module-global state. Consumer
 labels/descriptions remain verbatim in the accessible name and `mode="label"`; built-in labels route

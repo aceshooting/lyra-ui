@@ -43,8 +43,8 @@ pen gestures remain supported, including concurrent pointers.
 
 Removing `label`, `hint`, `help-text` or `error-text` safely removes the corresponding copy; native
 attribute-removal property readback remains unchanged, including `null`. Supplying an empty string
-or later replacement remains supported. In single mode, host `aria-describedby` references resolve
-in the host's root and precede local error/hint descriptions on the slider handle. Target
+or later replacement remains supported. Host `aria-describedby` references resolve in the host's
+root and precede local error/hint descriptions on every slider handle, both range handles included. Target
 replacement, removal, reinsertion, host reconnection and document adoption update the relationship
 without losing local guidance.
 
@@ -102,7 +102,8 @@ single numeric string entry.
 - `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string | undefined }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
-  are skipped. The control reserves room for labels below the track, or beside it when vertical.
+  are skipped. Only the first 10 000 entries are read, as own data properties, so an
+  accessor-backed `value` or `label` is ignored. The control reserves room for labels below the track, or beside it when vertical.
   Horizontal labels shift inward as needed to fit the allocated track row, and labels wider than
   the row use an ellipsis. Thinning uses the fitted label boxes and keeps both domain endpoint
   labels if they fit together, or the lower endpoint if they don't. Vertical thinning starts at
@@ -127,7 +128,8 @@ single numeric string entry.
   When error and hint content are both present, every handle's `aria-describedby` references the
   error first and the hint second. Rich slotted error content replaces the plain `errorText` copy.
   Every handle exposes `aria-invalid="true"` while error content is visible, and otherwise only after
-  the user has interacted while a custom error is set.
+  the user has interacted while a custom error is set and the slider is neither disabled nor
+  readonly.
 - `helpText: string = ''` (`help-text`) and the `help-text` slot are Shoelace aliases for `hint`.
 - `withLabel: boolean = false` / `withHint: boolean = false` (`with-label`/`with-hint`) are SSR
   presence hints; hydrated instances also discover populated slots automatically.
@@ -193,7 +195,8 @@ methods.
 **Slots:** `label`, `hint`, Shoelace alias `help-text`, `error`, and `reference`. Empty chrome stays
 hidden and contributes no accessible relationship.
 
-The standalone slider has a zero intrinsic flex minimum and a 100% allocation ceiling. Its label,
+As a flex item the standalone slider shrinks no further than its longest label word, capped at its
+allocation, and never grows past 100% of that allocation. Its label,
 reference, error, and hint regions wrap even unbroken content in LTR and RTL; the fixed numeric
 readout and track remain contained. An exact-320px story covers this composition.
 
@@ -239,13 +242,13 @@ them all without a per-tier rule, and the values in brackets are what they resol
 `--lr-slider-gap` (default `var(--lr-space-s)`) controls the row/column gap between the track,
 value readout, label, references, error, and hint as those flex items wrap.
 
-- `--lr-slider-thumb-size` (default `calc(var(--lr-form-control-height) * 0.4)`; `1rem`) — the
+- `--lr-slider-thumb-size` (default `calc(var(--lr-form-control-height) * 0.4)`; `0.9rem`) — the
   diameter of each draggable handle. The transparent drag area around it never drops below
   1.75rem/28px whatever this is set to, so shrinking the visible dot cannot cost you the pointer
   target.
-- `--lr-slider-track-thickness` (default `calc(var(--lr-slider-thumb-size) * 0.25)`; `0.25rem`) —
+- `--lr-slider-track-thickness` (default `calc(var(--lr-slider-thumb-size) * 0.25)`; `0.225rem`) —
   the thickness of the track, the filled `indicator`, and (scaled from it) the `with-markers` ticks.
-- `--lr-slider-row-size` (default `calc(var(--lr-form-control-height) * 0.6)`; `1.5rem`) — the
+- `--lr-slider-row-size` (default `calc(var(--lr-form-control-height) * 0.6)`; `1.35rem`) — the
   cross-axis extent of `[part="base"]`: its block size when horizontal, its inline size when
   vertical.
 
@@ -265,7 +268,7 @@ hover ring), plus `--lr-slider-thumb-border-width` (default `var(--lr-border-wid
 it, so flatten it with `0 0 transparent`, not `none`). The `value` readout takes
 `--lr-slider-value-color` (default `var(--lr-color-text-quiet)`) and `--lr-slider-value-font-family`
 (default `inherit`). Everything else is shared tokens —
-`--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow`,
+`--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow-s`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 Mapped aliases are also live: `--thumb-size`, `--thumb-width`, `--thumb-height`, `--track-height`,

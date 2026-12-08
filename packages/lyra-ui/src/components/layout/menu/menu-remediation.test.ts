@@ -443,7 +443,7 @@ describe('menu focus, keys and submenu reach', () => {
   });
 
   it('keeps an outer submenu open while Tab moves inside a nested one', async () => {
-    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions" style="--lr-transition-fast: 0ms">
+    const menu = await fixture<LyraMenu>(html`<lr-menu data-lr-theme-scope label="Actions" style="--lr-transition-fast: 0ms">
       <lr-menu-item id="outer">Outer<lr-menu slot="submenu" id="level-1">
         <lr-menu-item id="inner">Inner<lr-menu slot="submenu" id="level-2">
           <lr-menu-item id="leaf">Leaf</lr-menu-item>
@@ -477,7 +477,7 @@ describe('menu focus, keys and submenu reach', () => {
   });
 
   it('applies a live top-layer change to a submenu generated from direct items', async () => {
-    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions" style="--lr-transition-fast: 0ms">
+    const menu = await fixture<LyraMenu>(html`<lr-menu data-lr-theme-scope label="Actions" style="--lr-transition-fast: 0ms">
       <lr-menu-item id="share">Share<lr-menu-item slot="submenu">Email</lr-menu-item></lr-menu-item>
     </lr-menu>`);
     const share = row(menu, 'share');

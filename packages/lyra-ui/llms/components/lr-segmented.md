@@ -71,9 +71,15 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   its existing `aria-label` value on the internal `role="radiogroup"`.
 - `labelDisplay: LyraLabelDisplay = 'hidden'` (reflected, attribute `label-display`) — shared
   `'visible' | 'hidden'` vocabulary. Only `label-display="visible"` opts into a caption above the
-  track, with the same label typography as `lr-select` and `lr-input`. Unset or other attribute
-  values leave the caption visually hidden and preserve the track-only footprint. Hidden labels
-  remain available for accessible naming; supporting hints are unaffected.
+  track, with the same label typography as `lr-select` and `lr-input`. Unset, the caption stays
+  visually hidden and the track-only footprint is preserved; unsupported values normalize to
+  `'hidden'`. Hidden labels remain available for accessible naming; supporting hints are
+  unaffected.
+- `labelPlacement: LyraLabelPlacement = 'top'` (reflected, attribute `label-placement`) — with a
+  visible caption, `'start'` places it at the logical start of the track and `'top'` stacks it
+  above; see the start-layout tokens at the top of this section.
+- `omittedItems: number` (readonly) — input positions beyond the 256-position `items` limit on the
+  latest assignment.
 - `hint: string = ''` — supporting text below the track; the actual radiogroup references its
   same-shadow hint id while content is present.
 - `disabled: boolean = false` (reflected) — disables the whole control: the `radiogroup` and every
@@ -120,6 +126,9 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 
 **Methods:**
 
+- `focus(options?: FocusOptions): void` — focuses the enabled segment that owns the roving tab stop.
+- `blur(): void` — removes focus from the focused segment.
+- `click(): void` — activates the enabled segment that owns the roving tab stop.
 - `scrollToValue(value: string): void` — scroll the segment with the given `value` into view within
   the (possibly overflowing) track, without changing the selection. Scrolls only the track, never
   the page or another scroll ancestor. Honors `prefers-reduced-motion` (falls back to
@@ -197,9 +206,6 @@ Otherwise shared tokens — `--lr-color-border`/`-surface`/`-text`/
 `--lr-opacity-disabled`, `--lr-focus-ring-*`, and the `--lr-form-control-*` knobs the `size` tier
 resolves.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer deps:** none.
 
 ```html
@@ -237,7 +243,12 @@ height of the field label.
 
 **Additional API surface:**
 
-- `--lr-segmented-segment-min-size` — Minimum inline and block size of each segment's hit area. Default: `var(--lr-size-24px)`.
+- `--lr-segmented-segment-min-size` — Minimum inline and block size of each segment's hit area;
+  raise it for a touch target, a smaller value never goes below the 24px floor. Default:
+  `var(--lr-size-24px)`.
+- `--lr-segmented-color` — Resting text color of unselected segments. Default: `var(--lr-color-text-quiet)`.
+- `--lr-segmented-columns` — Column count of `layout="grid"`; the columns share the track width
+  equally. Default: `3`.
 - `--lr-segmented-track-gap` — Gap between segments. Default: `var(--lr-size-0-125rem)`.
 - `--lr-segmented-track-radius` — Track corner radius. Default: `var(--lr-radius)`.
 - `--lr-segmented-segment-radius` — Each segment's own corner radius, independent of the track's.

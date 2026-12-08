@@ -48,8 +48,10 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
   when both are present, the standard ARIA convention for a consumer that wants full control over
   the announced name (matching `lr-dialog`'s `accessibleLabel` pattern). When both the host
   `aria-label` and `label` are empty, this falls back to the `header` slot's content: a heading
-  element (`h1`–`h6` or `[role="heading"]`) among the slotted header content wins if present,
-  otherwise the header slot's combined text content is used (mirrors `lr-dialog`'s
+  element (`h1`–`h6` or `[role="heading"]`) among the slotted header content wins if present —
+  a slotted header element itself, else the first heading inside one, so a wrapper holding a
+  heading and a close button is named by the heading alone — otherwise the header slot's combined
+  text content is used (mirrors `lr-dialog`'s
   `detectHeading()` fallback, via `aria-label` rather than `aria-labelledby` since the header
   content is light DOM while `[part="panel"]` is in shadow DOM). A panel opened with none of a host
   `aria-label`, `label`, or header content uses the localized `responsivePanel` fallback (`"Panel"`
@@ -58,6 +60,9 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
 - `overlayBreakpoint: string = '768px'` (attribute `overlay-breakpoint`) — CSS length compared with
   the component's allocated inline size in `mode="auto"`; at or below it, the effective presentation
   is `'overlay'`.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — host-level name for the overlay
+  dialog; wins over `label` and the header fallback, and an explicit empty value leaves the dialog
+  unnamed.
 
 **Methods:** `show(): void` opens the panel; `hide(): void` is an alias for `close()`.
 `close(reason: LyraResponsivePanelCloseReason = 'api'): void` requests a close by
@@ -100,7 +105,10 @@ on the inline presentation),
 `--lr-responsive-panel-overlay-panel-shadow` (default `var(--lr-overlay-shadow-modal, var(--lr-shadow-l))`). The latter two are
 inherited inline fallbacks for `[part="panel"]` only while the effective presentation is overlay;
 they do not affect inline panels. Plus shared tokens (`--lr-color-border-subtle`, `--lr-color-surface`,
-`--lr-space-*`, `--lr-radius`, `--lr-shadow`).
+`--lr-space-*`, `--lr-radius`, `--lr-shadow-l`). Overlay panels pad the safe-area insets of the
+viewport edges they touch (all four for `fullscreen`; not the top of a `bottom-sheet` or the free
+inline edge of `start`/`end`), and under forced colors a partial sheet draws its free edge in
+`CanvasText`.
 
 **Optional peer deps:** none.
 
@@ -141,7 +149,8 @@ The granular route exports the pure
 `resolveResponsivePanelEffectiveMode(mode: LyraResponsivePanelMode,
 belowBreakpoint: boolean): LyraResponsivePanelEffectiveMode` resolver alongside the
 `LyraResponsivePanelMode`/`LyraResponsivePanelEffectiveMode`/`LyraResponsivePanelShape`/
-`LyraResponsivePanelCloseReason`/`LyraResponsivePanelModeChangeDetail` types. It's the same logic
+`LyraResponsivePanelCloseReason`/`LyraResponsivePanelCloseDetail`/`LyraResponsivePanelModeChangeDetail`
+types. It's the same logic
 the element's allocation observer calls: `'inline'`/`'overlay'` pass straight through
 unchanged; `'auto'` resolves to `'overlay'` when `belowBreakpoint` is true, `'inline'` otherwise —
 exposed standalone so a consumer can compute or unit-test the same resolution without a real browser

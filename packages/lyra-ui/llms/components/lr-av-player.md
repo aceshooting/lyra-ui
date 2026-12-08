@@ -189,8 +189,11 @@ outer arrays. Cue IDs are trimmed and must be nonempty; the first cue for a `cue
 blank or later duplicate records are ignored.
 
 Only exact `kind="audio"` and `kind="video"` values override MIME auto-detection. An unrecognized
-runtime or attribute value falls back to `mimeType` (`audio/*` renders audio; every other value
-renders video) and never appears in `lr-load`'s `detail.kind`.
+runtime or attribute value falls back to `mimeType` (`audio/*`, matched case-insensitively, renders
+audio; every other value renders video) and never appears in `lr-load`'s `detail.kind`.
+
+A blank or whitespace-only `src` is no source, not an unsafe one: it renders the player without
+media rather than the error state. Removing the `src`, `name` or `poster` attribute restores `''`.
 
 `poster` is ignored for audio and is validated with the same safe media-source allowlist as `src`
 before reaching the native video element; an unsafe poster URL is omitted.
@@ -280,7 +283,8 @@ affordance. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seek
 unsupported or unresolved targets report `false` through the return value and `lr-anchor-result`.
 
 **Events:** `lr-play`, `lr-pause`, `lr-load` (`detail: { duration, kind }`), `lr-time-change`
-(`detail: { currentTime }`, throttled to at most 4/s while playing plus one extra per `seek()`),
+(`detail: { currentTime }`, throttled to at most 4/s while playing plus one extra per `seek()`; the
+native `ended` flushes the final position, unless that exact time was already reported),
 `lr-rate-change` (`detail: { rate }`), `lr-cue-change`
 (`detail: { readonly cueId, readonly index }`; `cueId` is `null` and `index` is `-1` when no cue is active),
 `lr-highlight-activate` (`detail: { highlightId }`), `lr-anchor-result` (`detail: {

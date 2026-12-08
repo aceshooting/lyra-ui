@@ -233,7 +233,7 @@ describe('keyboard, lifecycle and layout hardening', () => {
 
   it('paints a themed retry button and keeps every row reachable in a short dialog', async () => {
     const commands = Array.from({ length: 30 }, (_, index) => ({ commandId: `c${index}`, label: `Command ${index}` }));
-    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette data-lr-theme-scope
       style="--lr-command-palette-max-block-size: 160px; --lr-safe-area-top: 300px; --lr-color-brand: rgb(20, 75, 120)"
       .commands=${commands}></lr-command-palette>`);
     el.openPalette();

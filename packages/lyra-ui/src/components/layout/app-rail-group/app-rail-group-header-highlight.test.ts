@@ -70,7 +70,7 @@ describe('lr-app-rail-group header highlight and action reveal', () => {
 });
 
 it('paints the pressed foreground on a hovered highlight="header" toggle', async () => {
-  const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group collapsible highlight="header" heading="Projects"
+  const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group data-lr-theme-scope collapsible highlight="header" heading="Projects"
     style="inline-size: 240px; --lr-app-rail-group-hover-color: rgb(4, 5, 6); --lr-app-rail-group-active-color: rgb(10, 11, 12); --lr-transition-fast: 0s"></lr-app-rail-group>`);
   const toggle = part(el, 'toggle');
   try {

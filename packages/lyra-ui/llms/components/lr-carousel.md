@@ -69,12 +69,13 @@ slide itself; they do not change the active slide or move focus away from it.
   click-and-drag scrolling without replacing native touch and trackpad scrolling. Pointer
   cancellation releases capture, removes drag state, and returns to the active snap position.
   Gestures begin only for a primary left-mouse pointer on noninteractive slide content; native,
-  custom, shadow-wrapped, labelled, disabled, and editable controls retain their own pointer input.
+  custom, shadow-wrapped, labelled, disabled, and editable controls, disclosure summaries, and media
+  controls retain their own pointer input. Dragging follows the pointer under a scaled ancestor.
 - `slides: number` (read-only) — live count of assigned slides without `hidden`, updated after child and visibility changes.
 - `aria-label` (host attribute) — names the carousel landmark, taking precedence by presence,
-  including an explicitly empty value; when absent, the component uses the localized
-  `carouselLabel` default. The focusable scroll container always keeps a name: an empty host value
-  falls back to that default there.
+  including an explicitly empty value; when absent or whitespace-only, the component uses the
+  localized `carouselLabel` default. The focusable scroll container always keeps its own localized
+  `carouselViewport` name, whatever the host value.
 
 **9.0 cleanup:** the redundant Lyra-only `index`, `showIndicators`, and `goTo()` aliases were
 removed. Use mapped `currentSlide`, `pagination`, and `goToSlide()`. The writable/reflected
@@ -92,7 +93,10 @@ retain their mapped opt-in defaults, and the autoplay interval remains 3000ms.
 
 **Events:** `lr-slide-change` (`detail: { index, slide }`) — emitted after the active slide changes
 from a method, button, key, pagination item, autoplay tick, or settled user scroll. Also emitted
-when a `slidesPerPage` change or a slide's removal forces the active index onto a different slide.
+when a `slidesPerPage` change, or slides being added, removed, hidden or shown, moves the active
+slide to a different index or element: the slide that was active stays active at its new index
+while a page can still start there. The event fires after slide states are applied, so a listener
+can focus the new active slide.
 Not emitted when a consumer sets `currentSlide` directly to an out-of-range value; that assignment
 is clamped silently. `slide` is the original assigned element at `index`, never a loop endcap.
 
@@ -110,8 +114,8 @@ and reduced-motion alignment are instant. Loop mode adds inert, accessibility-hi
 for side-effect-free plain HTML, so forward/backward wrapping can continue in the requested
 direction before silently resetting to the matching original slide. Those snapshots refresh after
 light-DOM content or attribute changes, and their idrefs/form-identifying attributes are removed. A
-slide containing a custom element, media/resource owner, form state, script/style, or non-HTML
-descendant is never cloned; wrapping falls back to the original slide instead, avoiding duplicate
+slide containing a custom element, media/resource owner, form state, script/style, `<slot>`, or
+non-HTML descendant is never cloned; wrapping falls back to the original slide instead, avoiding duplicate
 lifecycle, network/playback, and state owners even when the physical wrap cannot use an endcap in
 the requested direction.
 

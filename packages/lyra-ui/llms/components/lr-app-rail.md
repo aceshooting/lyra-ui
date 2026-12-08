@@ -48,7 +48,7 @@ content is never duplicated.
 
 In mobile mode the closed `[part="panel"]` has no shadow and parks one pixel beyond the inline-start
 edge, including at fractional widths. The open-only `--lr-app-rail-panel-shadow` defaults to
-`var(--lr-shadow-l)`. Elevation snaps with the open state while the panel slides. Only real open/close
+`var(--lr-overlay-shadow-modal, var(--lr-shadow-l))`. Elevation snaps with the open state while the panel slides. Only real open/close
 changes animate: runtime direction changes and entering mobile mode leave a closed panel parked
 without a sweep. Closed content remains inert. Keep the rail outside ancestors establishing a fixed
 containing block (`transform`, `filter`, `will-change: transform`, or layout/paint containment),
@@ -87,7 +87,7 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
 - `mode: LyraAppRailMode` (custom accessor, reflected, read-only as of 9.0.0) — always resolves to
   one of the three real modes (`'full'|'icon-only'|'mobile'`), never `'auto'`; assigning it now
   throws (`el.mode = 'icon-only'` -> TypeError).
-- `forceMode?: 'full' | 'icon-only' | 'auto'` (attribute `force-mode`, reflected) — replaces `mode`'s
+- `forceMode?: 'full' | 'icon-only' | 'auto'` (attribute `force-mode`, not reflected) — replaces `mode`'s
   former write side as of 9.0.0. Assigning `'full'`/`'icon-only'` pins that mode and stops the
   element responding to breakpoint changes; assigning `'auto'` (or leaving it unset) releases the
   pin and resumes automatic viewport tracking. `'mobile'` can never be force-pinned here — the
@@ -249,6 +249,14 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
 
 - `maxRailWidth: number | string = 440` (attribute `max-rail-width`) — maximum `railWidth` a
   drag/keyboard resize can reach, resolved the same way.
+- `placement: 'start' | 'end' = 'start'` (reflected) — the inline edge the rail belongs to,
+  mirrored under RTL; `end` docks it after the content (see the `placement="end"` notes below). An
+  unrecognized value behaves as `start`.
+- `contentOnly: boolean = false` (attribute `content-only`, reflected) — the default slot holds
+  inspector or filter controls rather than navigation (see the content-only section below).
+- `publishFootprint: boolean = false` (attribute `publish-footprint`) — publishes the docked host's
+  border-box inline size to its layout parent as `--lr-app-rail-inline-footprint` (zero in mobile
+  mode).
 - `dragging: boolean = false` (reflected, read-only as of 9.0.0) — `true` for the duration of an
   active pointer-driven resize drag (not a keyboard step); reflected so a consumer (or this
   component's own styles) can suppress `[part='base']`'s `transition: inline-size` during the drag,
@@ -297,7 +305,9 @@ builds with its own icon+label structure; clicking in this slot closes the mobil
 except on a group's or item's disclosure toggle, a group's `header-actions` and an item's `meta`/`end`
 content), `header` (logo/brand content, shown above the nav items in every mode), `footer` (a trailing
 user/settings trigger, shown below the nav items), `collapse-icon` (decorative glyph for the
-desktop collapse button) and `pin-icon` (decorative glyph for the auto-hide pin button). In
+desktop collapse button), `pin-icon` (decorative glyph for the auto-hide pin button) and
+`toggle-icon` (decorative glyph for the closed mobile toggle; defaults to a menu glyph, while the open
+panel's toggle keeps the built-in close glyph). In
 icon-only mode, the brand stacks above the desktop collapse control. The default collapse
 chevron follows the rail state and reading direction. Custom glyphs keep their orientation.
 
@@ -321,7 +331,8 @@ default 24px, at least `--lr-icon-button-size` for coarse or hover-less pointers
 `collapsible` is set and `mode` is not `'mobile'`; it renders `aria-expanded` in both states, points
 `aria-controls` at `[part="nav"]` — the item list whose presentation actually changes, never the
 containing `[part="base"]`/`[part="panel"]` — and takes a localized name from the
-constant `toggleNavigation` key in both states) and `collapse-icon` (the decorative glyph wrapper),
+constant `toggleNavigation` key in both states; with `content-only`, it and `toggle` are named by
+`collapse`/`expand` for the state they act on) and `collapse-icon` (the decorative glyph wrapper),
 `pin-button` (the `auto-hide` pin control, rendered inside `[part="header"]` while the rail is peeking or pinned, never in the resting strip; `aria-pressed` renders `"true"`
 while pinned and `"false"` otherwise, the constant name comes from `appRailPin` in both states, and it
 takes the `--lr-icon-button-size` hit area) and `pin-icon` (its glyph wrapper). Collapsing to `'icon-only'` keeps each item's own accessible name and
@@ -657,10 +668,14 @@ Set `--lr-app-rail-item-font-weight` on a rail or item to change the resting lab
 
 The flyout panel paints from the shared overlay-surface family: `--lr-overlay-surface` (fill), `--lr-overlay-border` (edge) and `--lr-overlay-radius` (corner radius).
 
-The mobile toggle takes the constant `toggleNavigation` name and an item disclosure takes
+The mobile toggle takes the constant `toggleNavigation` name (a `content-only` rail uses
+`expand`/`collapse` instead) and an item disclosure takes
 `appRailItemToggle` (`Toggle {label}`) in both states; `aria-expanded` carries the state.
 
-Icon-only tooltips use the shared overlay surface, border, radius, anchored shadow, and viewport clamp.
+Icon-only tooltips use the shared overlay surface, border, radius, anchored shadow
+(`--lr-overlay-shadow-anchored`, default `var(--lr-shadow-m)`), and viewport clamp. An open
+tooltip follows an inherited direction change to the new trailing side, and closes when the item
+becomes `disabled` or an `href` change replaces its link or button.
 
 An explicit navigation item for `<lr-app-rail>`. It renders an accessible link when `href` is
 set and enabled, otherwise a button; the rail can add its `icon-only` presentation state without
@@ -748,8 +763,10 @@ default commit even when it assigns the value the property already held. Not emi
 `expanded` write. `lr-toggle` — non-cancelable, emitted after `expanded` is written, never for a
 vetoed or listener-resolved request (`detail: { expanded }`).
 
-**Methods:** `click(): void` activates the internal native link or button; it is a no-op while
-`disabled`.
+**Methods:** `focus(options?: FocusOptions): void` moves focus to the internal native link or
+button; a call before the first render is applied once it renders. `blur(): void` removes focus
+from it. `click(): void` activates the internal native link or button; it is a no-op while
+`disabled` and before the item is connected.
 
 If an `href`/`disabled` update replaces a focused link or button, focus follows an available native
 replacement. When that replacement is disabled or inert, focus returns to the available element
@@ -917,9 +934,12 @@ never disagree with what is rendered inside it.
 - `heading: string = ''` — the section title. The `heading` slot replaces it when populated.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`) — `'1'`–`'6'` set the heading
   landmark's level; `'none'` keeps the title visible without heading semantics. Invalid values
-  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls. A heading
-  element (`h1`–`h6` or `role="heading"`) slotted into `heading` keeps its own level: the `heading`
-  part then drops its role and `aria-level`, re-checked whenever the slot's content changes.
+  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls. Without
+  `collapsible`, a heading element (`h1`–`h6` or `role="heading"`) slotted into `heading` keeps its
+  own level: the `heading` part then drops its role and `aria-level`, re-checked whenever the slot's
+  content changes. With `collapsible` the slotted content is the collapse button's text, which a
+  button presents as plain text, so the `heading` part keeps its role and `heading-level` sets the
+  level; slot phrasing content (a `span`, an icon) there rather than a heading element.
 - `collapsible: boolean = false` (reflected) — opts in the built-in collapse control. The heading's
   own text becomes the button carrying `aria-expanded` and `aria-controls`, which is the accordion
   pattern. An unnamed group uses the localized `appRailGroupToggle` name in both states.

@@ -24,8 +24,9 @@ automatically under `prefers-reduced-motion: reduce`.
 
 - `src: string = ''` — re-validated through `safeMediaSrc()` (same allowlist as `lr-media-card`)
   before reaching the real `<img src>`.
-- `alt?: string` — forwarded to the live image and frozen canvas. An absent or explicitly empty
-  value keeps both visual owners decorative; a nonempty value names whichever one is exposed. The
+- `alt?: string` — forwarded to the live image and frozen canvas. An absent, explicitly empty or
+  whitespace-only value keeps the frozen canvas decorative; a nonempty value names whichever one is
+  exposed. The
   independent play/pause action still uses localized context when no nonempty `alt` is available.
 - `play: boolean = false` — the caller's _intent_ (reflected).
 - `playing: boolean` (readonly getter, reflected as a `playing` host attribute) — the _effective_
@@ -38,7 +39,7 @@ automatically under `prefers-reduced-motion: reduce`.
   `prefers-reduced-motion: reduce`. Unset, that preference keeps playback frozen regardless of
   `play`, until the user presses `[part="play-button"]` (an explicit press always plays).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — when the host attribute is present
-  and nonempty, it overrides `[part="play-button"]`'s computed Play/Pause label
+  and not blank, it overrides `[part="play-button"]`'s computed Play/Pause label
   verbatim in _both_ states (it does not itself vary by state). Never
   touches the image's `alt`/the canvas's `aria-label`. For state-sensitive custom wording, override
   the `playWithContext`/`pauseWithContext`/`animatedImageDefaultAlt` strings instead.
@@ -78,7 +79,8 @@ button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-p
 
 - the freeze frame is captured once per successful `src` load, in the `<img>`'s own `load` handler
   (at the image's natural size, not scaled by the device pixel ratio), not re-captured on each pause — pausing always reverts to that first
-  frame, never to the frame that was on screen.
+  frame, never to the frame that was on screen. An image with no natural size (an SVG without one)
+  has no frame to capture, so the live image stays exposed while paused.
 - both `image` and `canvas` stay mounted at all times (never `display: none`/removed) so the
   browser's native decode loop keeps running while visually covered; only opacity and `aria-hidden`
   swap.

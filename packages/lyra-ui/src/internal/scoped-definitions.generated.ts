@@ -154,7 +154,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-icon-button': ['lr-icon', 'lr-icon-button'],
   'lr-image-comparer': ['lr-image-comparer'],
   'lr-image-editor': ['lr-image-editor', 'lr-number-input'],
-  'lr-image-viewer': ['lr-image-viewer', 'lr-live-region', 'lr-pan-zoom'],
+  'lr-image-viewer': ['lr-image-viewer', 'lr-pan-zoom'],
   'lr-include': ['lr-include'],
   'lr-ingestion-queue': ['lr-badge', 'lr-empty', 'lr-ingestion-queue', 'lr-number-input', 'lr-pagination', 'lr-progress-bar', 'lr-virtual-list'],
   'lr-input': ['lr-input'],

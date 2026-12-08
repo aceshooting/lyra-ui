@@ -46,16 +46,20 @@ Both events describe one proposal. Canceling either preserves both prior values.
   panes. `vertical: boolean = false` (reflected) is the synchronized Shoelace spelling: setting
   either API updates the other. If both attributes occur in initial markup, the canonical
   `orientation` attribute wins.
+- `storageKey?: string` (attribute `storage-key`) — persists committed user resizes under this key
+  and restores them on the next mount; explicit position bindings win over saved state.
+- `defaultPosition?: number` (attribute `default-position`) — initial percentage when neither an
+  explicit nor a saved position exists; a finite value also enables the double-click/Enter reset.
 - `disabled: boolean = false` (reflected) — makes the divider pointer/keyboard-inert and removes it
   from the tab order. Host resizing can still update synchronized position values.
 - `primary?: 'start'|'end'` — when unset, the panes resize proportionally and `position` stays fixed
   as the host changes size. When set, that pane keeps its pixel size and the other pane absorbs the
   resize. Position values are always measured from the selected primary edge.
-- `snap: string | SnapFunction = ''` — pointer-drag snap behavior. A string accepts space-separated
+- `snap: string | LyraSplitPanelSnapFunction = ''` — pointer-drag snap behavior. A string accepts space-separated
   pixels, percentages, and repeat expressions (`'160px 50% repeat(100px)'`) and reflects to the
   `snap` attribute. It parses and caches the numeric value/unit projection from at most the first
   16,384 UTF-16 code units and 256 finite valid tokens; later source text cannot affect snapping. A property-bound
-  `SnapFunction` receives `{ pos, size, snapThreshold }` in pixels and returns the desired pixel
+  `LyraSplitPanelSnapFunction` receives `{ pos, size, snapThreshold }` in pixels and returns the desired pixel
   position; callback code decides how to use the supplied threshold. The setter also accepts
   `undefined` for mapped source compatibility, clearing the configuration to the canonical `''`
   read value. Function and empty values remove the serializable attribute.
@@ -95,7 +99,7 @@ render; read `stacked` for the initial layout:
 ```
 
 **Events:** `lr-resize-request` and the mirrored `lr-reposition-request` (both cancelable and
-fired before each pointer or keyboard resize step; `detail: SplitPanelRepositionDetail`, where
+fired before each pointer or keyboard resize step; `detail: LyraSplitPanelRepositionDetail`, where
 `{ position, positionInPixels }` is the final snapped and constrained proposed position measured
 from the selected `primary` pane's edge. Call `preventDefault()` to leave both position properties
 unchanged. It is not emitted when a consumer assigns `position` or `positionInPixels` directly),

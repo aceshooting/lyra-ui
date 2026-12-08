@@ -54,14 +54,18 @@ step. A non-empty `steps` array always wins.
   `completed`; later steps render locked (`next()`, `goTo()`, invokers and clicks all respect it).
 - `clickable: boolean = false` (reflected) — steps become buttons (one roving tab stop; Left/Right swap
   under RTL, Up/Down while stacked, Home/End) and a click or Enter/Space jumps to the step. The wrapper is
-  then a `<nav>` landmark; otherwise a labelled `role="group"`.
+  then a `<nav>` landmark; otherwise a labelled `role="group"`. The tab stop and arrow keys skip a
+  `disabled`, locked or `inert` step, and focus moves to the tab stop when the focused step is
+  removed, hidden, disabled, locked or made inert.
 - `orientation: 'horizontal' | 'vertical' | 'auto' = 'horizontal'` — `'auto'` rows the steps and stacks
   them when the stepper's measured inline size cannot give each step about 6em; it also works with
   `steps`. The live axis is `effectiveOrientation` / `data-effective-orientation`.
 - `label` names the group (localized "Steps" when unset); the host `aria-label` wins.
 - Methods `goTo(name)`, `next()`, `previous()` ask first and no-op for an unknown, `disabled` or (while
   `linear`) unreachable step. `data-stepper="next <id>"`, `"previous <id>"` and `"goto <id> <step name>"` on
-  any element click-drive the stepper with that `id`; inside a stepper the `<id>` may be omitted.
+  any element click-drive the stepper with that `id`; inside a stepper the `<id>` may be omitted. An
+  invoker that is `disabled`, `aria-disabled="true"` or inert, a click a listener already prevented,
+  and a `next`/`previous` whose `<id>` names no stepper do nothing.
 - Events: `lr-before-step-change` (cancelable) and `lr-step-change`, both
   `detail: { name, previousName, step, previousStep }`. A request listener can change
   `active` or invalidate the destination before it commits. If multiple requests occur
@@ -101,10 +105,12 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
   progress is never conveyed by colour or an `aria-hidden` glyph alone; the current step stays
   announced through `aria-current="step"`. The keys are `stepperStateCompleted`, `stepperStateError`,
   `stepperStatePending` and `stepperStateLocked`. A held Enter/Space activates once.
-- `orientation: 'horizontal' | 'vertical' = 'horizontal'` (reflected) — `'horizontal'` (the default)
-  lays steps out in a row (Left/Right, RTL-aware, navigate); `'vertical'` stacks them (Up/Down
-  navigate instead, no RTL swap needed). The axis used at/above `orientationBreakpoint` (or always,
-  when that's unset).
+- `orientation: 'horizontal' | 'vertical' | 'auto' = 'horizontal'` (reflected) — `'horizontal'` (the
+  default) lays steps out in a row (Left/Right, RTL-aware, navigate); `'vertical'` stacks them
+  (Up/Down navigate instead, no RTL swap needed); `'auto'` rows them and stacks them whenever the
+  measured width cannot give each step about 6em. The axis used at/above `orientationBreakpoint` (or
+  always, when that's unset). An unsupported attribute value falls back to `'horizontal'`, as an
+  unsupported `narrow-orientation` or `orientation-breakpoint-basis` falls back to its default.
 - `orientationBreakpoint?: number | string` (attribute `orientation-breakpoint`) — opt-in inline-size
   breakpoint measured on `[part='base']`; unset (the default) means no behavior change at all, and
   no `ResizeObserver` is armed. Below it, `narrowOrientation` becomes the effective axis instead of
@@ -154,7 +160,8 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
 - `effectiveOrientation: 'horizontal' | 'vertical'` (readonly getter) — the live layout/navigation
   axis actually in effect; identical to `orientation` whenever `orientationBreakpoint` is unset or
   doesn't resolve to a length. Also reflected as `data-effective-orientation` (only present while
-  `orientationBreakpoint` resolves to a usable length).
+  `orientationBreakpoint` resolves to a usable length or `orientation` is `'auto'`). A hidden
+  stepper (`display: none` on it or an ancestor) keeps its current axis until it renders again.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
   `role="list"` step strip; attribute-reflects from a host-level `aria-label`. Unset, the list
   renders without an `aria-label` (there is no localized default name); an explicitly empty
@@ -163,8 +170,8 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
 **Events:** `lr-step-select` (`detail: { stepId, index }`) — fired on click, or Enter/Space while
 focused, on a non-`disabled` step. Never fired while `readonly`. It is non-cancelable because the
 component takes no default action to veto: it never mutates `steps`. `lr-stepper-orientation-change`
-(`detail: { orientation }`) — fired only when an enabled `orientationBreakpoint` actually changes
-`effectiveOrientation`. In child mode, cancelable `lr-before-step-change`
+(`detail: { orientation }`) — fired only when an enabled `orientationBreakpoint`, or
+`orientation="auto"`, actually changes `effectiveOrientation`; never for the initial axis. In child mode, cancelable `lr-before-step-change`
 (`detail: { name, previousName, step, previousStep }`) fires before `active` changes —
 `preventDefault()` keeps the current step — and `lr-step-change` (same detail) fires after `active`
 changed and the steps re-rendered.
@@ -278,9 +285,9 @@ disabled under forced-colors while the native scroll owner remains available. Ot
   ```
   A consumer-side `matchMedia()` controller driving the `orientation` attribute directly is still
   supported and still correct — it is simply no longer required for this case.
-- there's no built-in "step forward/back" method — advancing the wizard is entirely the host's job:
-  react to `lr-step-select` (or its own Next/Back buttons) and reassign `steps` with updated
-  `state` values.
+- in data-driven mode there's no built-in "step forward/back" method — advancing the wizard is
+  entirely the host's job: react to `lr-step-select` (or its own Next/Back buttons) and reassign
+  `steps` with updated `state` values. Child mode has `next()`, `previous()` and `goTo()`.
 - The stepper exposes ordered progress/navigation semantics (`list`/`listitem` plus native step
   buttons), not tabs: it owns no tab panels. Roving tabindex and orientation-aware arrow-key
   navigation remain available independently of those semantics.

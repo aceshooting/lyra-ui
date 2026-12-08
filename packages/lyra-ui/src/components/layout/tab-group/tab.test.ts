@@ -67,7 +67,7 @@ describe('lr-tab close affordance', () => {
     }
     try {
       if (!active) return;
-      const group = await fixture<LyraTabGroup>(html`<lr-tab-group style="--lr-transition-fast: 0ms">
+      const group = await fixture<LyraTabGroup>(html`<lr-tab-group data-lr-theme-scope style="--lr-transition-fast: 0ms">
         <lr-tab panel="a" closable>A</lr-tab>
         <lr-tab-panel name="a">One</lr-tab-panel>
       </lr-tab-group>`);

@@ -51,7 +51,8 @@ coalesce into one update.
   the `File`'s own image thumbnail would otherwise use (unsafe schemes are ignored and fall back)
 - `previewSrc: string = ''` (attribute `preview-src`) — source URL used for preview and download.
   While `file` is set and this is empty, the `File` is previewed through a temporary blob URL; a
-  non-empty value wins over it
+  non-empty, safe value wins over it. It passes the same media-source allowlist as `thumbnailSrc`:
+  an unsafe or blank value is ignored and never reaches `lr-preview-request`
 - `withoutPreview: boolean = false` (reflected, attribute `without-preview`) — hides the preview
   action, which otherwise renders whenever a `file` or `preview-src` is available.
 - `status: LyraAttachmentUploadStatus = 'pending'` (reflected) — `'pending' | 'uploading' |
@@ -69,7 +70,8 @@ coalesce into one update.
 - `thumbnailOnly: boolean = false` (reflected, attribute `thumbnail-only`) — at the compact density,
   hides `[part='meta']` (the filename/size text) entirely for an image-mime attachment, leaving only
   the thumbnail. Has no effect for a non-image chip, or at the default density. `false` (the
-  default) reproduces the chip's exact existing output. While it actually hides
+  default) reproduces the chip's exact existing output. The upload status text stays available to
+  assistive technology while the row is hidden. While it actually hides
   `[part='meta']`, `[part='base']` also switches to a reduced, symmetric padding sized for a lone
   thumbnail instead of the compact text row's padding — see
   `--lr-attachment-chip-compact-thumbnail-only-padding` below.
@@ -91,9 +93,11 @@ coalesce into one update.
   neither `file` nor `name` supplies a name. Omitting it reads back `undefined` and uses the
   localized default (`'Untitled file'` in English); a blank or whitespace-only value does the same
 
-Attachment actions carry a stable id for the lifetime of each chip, including separate chips for
-the same file. Set `attachment-id` to preserve an application id across component replacement.
-To retain metadata-based ids, explicitly set `attachment-id` from the file name, size and last-modified time.
+Attachment actions carry `attachment-id` when it is non-blank; set it to preserve an application
+id across component replacement. Otherwise a chip with a `file` derives its id from the file's
+name, size and last-modified time, so separate chips showing the same `File` share it — set
+`attachment-id` to tell them apart. With neither, each chip reports its own generated id for its
+lifetime.
 
 A chip requests attachment preview with `lr-preview-request`. Its `name` and `src` correspond to
 `filename` and `src` on a media card’s `lr-media-open` event. The email viewer’s `lr-attachment-open`
@@ -224,10 +228,11 @@ previous entry, reassigning `file` several times before the next paint leaks not
   (`uploading` with no known progress).
 - `thumbnailSrc` is used whenever present regardless of `mimeType` — pass a URL that's already known
   to be an image; there's no non-image fallback check for it the way there is for `file`.
-- `previewSrc` is used only when `file` is unset. A preview action is omitted when neither a real
-  `File` nor `preview-src` supplies a source. The viewer's footer omits its download link for unsafe
-  source schemes.
+- A non-empty, safe `previewSrc` wins over the `File`'s own blob URL; an unsafe or blank value is
+  ignored. A preview action is omitted when neither a real `File` nor a safe `preview-src` supplies
+  a source.
+- `mimeType` is matched case-insensitively, so `IMAGE/PNG` counts as an image for `thumbnailOnly`.
 
-Use `--lr-attachment-chip-action-hover-bg` and `--lr-attachment-chip-action-active-bg` for preview, retry, and remove buttons. `--lr-attachment-chip-thumbnail-size` sets the default-density preview size and `--lr-attachment-chip-thumbnail-radius` rounds its corners; `--lr-attachment-chip-thumbnail-bg` (default `var(--lr-color-surface)`) paints its background. Under forced colors the upload progress keeps a CanvasText track edge and a Highlight fill.
+Use `--lr-attachment-chip-action-hover-bg` and `--lr-attachment-chip-action-active-bg` for preview, retry, and remove buttons. `--lr-attachment-chip-thumbnail-size` sets the default-density preview size and `--lr-attachment-chip-thumbnail-radius` rounds its corners; `--lr-attachment-chip-thumbnail-bg` (default `var(--lr-color-surface)`) paints its background. Under forced colors the upload progress keeps a CanvasText track edge and a Highlight fill, the spinner keeps a Highlight arc on a CanvasText track, and the compact density regains a thin CanvasText edge.
 
 ---
