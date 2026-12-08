@@ -26,9 +26,14 @@ use `lr-toggle-group`.
 **Properties:**
 
 - `orientation: LyraOrientation = 'horizontal'` (reflected; the shared
-  `'horizontal' | 'vertical'` layout axis, with no component-local alias)
+  `'horizontal' | 'vertical'` layout axis, with no component-local alias; an unsupported attribute
+  value resolves to `'horizontal'`)
 - `label: string = ''` — accessible group-name fallback; a host `aria-label`, when present, wins
   including an explicitly empty value
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible group name ahead of
+  `label`; an empty property leaves the group unnamed only while no non-empty host attribute is set
+
+A host `aria-describedby` is projected onto the same `role="group"` wrapper.
 
 **Slots:** default action controls.
 

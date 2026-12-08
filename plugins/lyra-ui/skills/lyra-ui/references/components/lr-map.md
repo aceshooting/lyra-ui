@@ -755,7 +755,7 @@ leading token without `=`, named fields after it are kept, and a fragment of nam
 the camera prepended. A string `hash` under `'unnamed'` is invalid and shows the localized hash
 message. An enabled `hash` delays map construction until URL ownership has loaded, so a valid
 initial hash still sets the first camera, and it takes precedence over a queued initial
-`fitBounds()`/`fitToData()`. Only a valid camera in the owned field or token suppresses that fit: an
+`fitBounds()`/`fitToData()` or a camera command (`jumpTo()`/`easeTo()`/`flyTo()`) queued before construction. Only a valid camera in the owned field or token suppresses that fit: an
 absent, unrelated (`#section`) or malformed fragment leaves the fit to run, and a malformed owned
 value is left untouched (no camera is written over it) until navigation replaces it.
 `controls` also supports `geolocate` and `attribution` options; geolocation errors are sanitized in

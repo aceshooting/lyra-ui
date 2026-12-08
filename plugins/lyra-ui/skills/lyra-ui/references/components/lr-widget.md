@@ -61,7 +61,7 @@ panel's width and height, then return to their previous size on restore.
   `fullscreenInset`
 - `views: readonly LyraWidgetView[] = []` (attribute: false) — named alternate views for the panel body, e.g. a
   chart/table toggle inside the same card chrome; `LyraWidgetView { viewId: string; label?: string; icon?:
-TemplateResult; ariaLabel?: string }`. Each entry gets a header toggle button
+unknown; ariaLabel?: string }` (`icon` takes any decorative Lit content). Each entry gets a header toggle button
   (`[part='view-toggle']`) and a `<slot name="view-${viewId}">`. An icon-only view should set
   `ariaLabel`; if both labels are omitted, the button uses `viewId` as a last-resort accessible name.
   Empty (the default) renders the single unnamed default slot as the sole view.
@@ -74,7 +74,8 @@ TemplateResult; ariaLabel?: string }`. Each entry gets a header toggle button
   eligible for removal from 13.0.0) — use `activeViewId`.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the label-derived
   fullscreen dialog name. An explicitly empty value is retained; property, slotted-label, and
-  localized fallbacks apply only when it is absent.
+  localized fallbacks apply only when it is absent or whitespace-only, and a whitespace-only `label`
+  falls through to the slotted label the same way.
 - `storageKey?: string` (attribute `storage-key`) — when set, persists `collapsed` to `localStorage`
   under `lr-widget:${storageKey}` and restores it on the next mount, without overwriting a
   `collapsed`/`.collapsed=${…}` binding already assigned on that same mount — including one that

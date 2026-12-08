@@ -59,12 +59,15 @@ positions): `keys` reads back that admitted schema, values for discarded fields 
 undeclared field, and a localized `limit` notice follows the fields. `value: RubricValue = {}` is a defensive readonly snapshot and
 `defaultValue: RubricValue = {}` is its explicit form-reset baseline (both attribute: false).
 `itemId: string = ''`
-(attribute `item-id`, reflected), `hasNext: boolean = false` (attribute `has-next`), `skippable:
+(attribute `item-id`, reflected; an empty id and an empty `name` leave no attribute),
+`hasNext: boolean = false` (attribute `has-next`, reflected), `skippable:
 boolean = false`, aggregate `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute
 `error-text`), SSR presence hints `withLabel: boolean = false` / `withHint: boolean = false`
 (attributes `with-label` / `with-hint`), and the shared form properties `name` and `disabled`.
 `errors: Readonly<Record<string, string>>` is a frozen effective validation-message snapshot:
 intrinsic messages use their rubric key and a consumer-owned whole-form rejection uses `base`.
+Intrinsic messages, `validationMessage` and the rendered field errors follow `locale`/`lang`,
+registered catalog and `strings` changes.
 `customError: string | null` reflects through `custom-error` for that rejection.
 
 Every value path — direct writes, child edits, schema changes, state restoration, reset, events,
@@ -93,9 +96,11 @@ errors and own/fieldset validation barring), `lr-submit` (`detail: { value, item
 (`detail: { itemId }`, `skippable` only). `lr-invalid` (no detail) is the one bubbling/composed,
 cancelable alias emitted when the complete rubric fails a native validity check; preventing it also
 suppresses the native event's default validation UI.
-Native and prefixed input/change events from the composed child controls are contained, as is a
-multiple-category checkbox group's `lr-checkbox-group-toggle-request` proposal; consumers above the
-rubric receive only the rubric-owned aggregate event shape.
+Native and prefixed input/change events from the composed child controls are contained, as are their
+`lr-change-request` and `lr-checkbox-group-toggle-request` proposals, the category select's popup
+`lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide` lifecycle and child `lr-invalid` events; consumers
+above the rubric receive only the rubric-owned aggregate event shape. Ctrl/Cmd+Enter submits only
+while the rubric is enabled and has fields, and is otherwise left to other listeners.
 
 **Methods:** `getForm()` returns the owning form. `setCustomValidity(message)` sets or clears a
 form-level error no per-key rule can
@@ -106,8 +111,11 @@ state exposed as `errors.base`, rather than being attributed to one rubric key. 
 `value`/`keys` write and a form reset. When
 `errorText` is empty, the current custom-validity message is rendered in the aggregate error region;
 clearing it hides that region unless the `error` slot supplies other content.
-`click()` forwards to the active field (the same one a submit-and-next transition auto-focuses),
-so the host behaves like a single control under both a `<label>`-driven and a programmatic click.
+`click()` forwards to the active field (the same one a submit-and-next transition auto-focuses):
+the first field that renders something focusable, skipping unsupported fields and an option-less
+multiple category, and waiting for a newly rendered or still-registering control before focusing it
+unless focus moved elsewhere meanwhile. The host therefore behaves like a single control under both
+a `<label>`-driven and a programmatic click.
 `focus(options?)` moves focus to that same active field, matching `click()`'s target; this is also
 what lets the native `autofocus` attribute reach the rubric. Call `blur()` to release focus from
 the currently focused editor.

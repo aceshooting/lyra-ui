@@ -54,7 +54,8 @@ and `tab` are aliases on the same projected-content slot; `close-button` and
 `close-button__base` are aliases on the same non-focusable visual close affordance. Style the
 group's `tab` part for the real interactive tab button.
 
-**Themeable custom properties:** none of its own, and the group's are not settable here. The button
+**Themeable custom properties:** `--lr-tab-close-hover-bg` and `--lr-tab-close-active-bg` for the
+close affordance; the group's tab tokens are not settable here. The button
 this tab is projected into lives in `<lr-tab-group>`'s shadow root, so it inherits
 `--lr-tab-group-selected-color`, `--lr-tab-group-indicator-color` and `--lr-tab-group-hover-color`
 from the group host or an ancestor of it. Declaring one on the `<lr-tab>` itself does nothing: this

@@ -63,10 +63,11 @@ carries `LyraChordDatum` detail. Entity detail is
 `{ kind: 'ribbon', source, target, value }`, where `source` and `target` are entity IDs.
 
 Arc labels appear where space permits and are omitted when the circle would become too small;
+their boxes grow with the rendered label line, such as under an enlarged root font size;
 the full names are available through the tooltip, legend, and accessible names. The diagram
 mirrors in right-to-left layouts.
 The diagram and legend use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
-**CSS custom properties:** `--lr-chord-height`.
+**CSS custom properties:** `--lr-chord-height`, `--lr-chord-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `entity`, `entity-label`, `ribbon`, `tooltip`,
 `legend`, `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`,
 `empty`, `loading`, `error`, and `limit`.

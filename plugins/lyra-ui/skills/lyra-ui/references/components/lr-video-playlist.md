@@ -45,9 +45,11 @@ keeps live-child ownership; it does not reactivate the original seed rows.
 (a video appended in the same task is reachable); invalid, fractional, and
 inert-child indexes are no-ops. Calling it for the current index still emits `lr-video-change`, matching
 the mirrored contract. `next()` and `previous()` select the next or previous enabled child when one
-exists. `focus(options?)`, `blur()`, and `click()` forward to the playlist row that currently owns
-the optional-arrow navigation cursor (falling back to the first enabled row). This forwarding is a
-convenience; every enabled row is independently reachable through ordinary sequential Tab order.
+exists. `focus(options?)` and `click()` forward to the playlist row that owns the navigation cursor
+(the row last focused by Tab, pointer or an arrow shortcut, else the current row, else the first
+enabled row); `blur()` blurs the focused row. This forwarding is a convenience; every enabled row is
+independently reachable through ordinary sequential Tab order. A held Enter or Space activates a row
+once.
 
 **Events:** internal `focus`/`blur` from a playlist row are relayed exactly once as owner-realm
 native `FocusEvent`s (bubbling and composed, preserving `relatedTarget`).

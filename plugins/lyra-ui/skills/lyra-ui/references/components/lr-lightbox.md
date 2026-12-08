@@ -250,12 +250,14 @@ when set. With items the host stays inline and the viewer opens over the page.
 **`lr-lightbox-item`** — `type: 'image' | 'video' = 'image'` (reflected; video shows a play button),
 `src` (the link target, which the browser follows on a modified click), `srcset`/`sizes` (the lightbox loads the smallest candidate covering
 the viewport or a single `px`/`vw` `sizes` length, else the largest), `alt` (defaults to the slotted
-`img` alt), `caption`, `thumbnail` (strip image and the item's own image when nothing is slotted),
+`img` alt), `caption`, `thumbnail` (strip image and the item's own image when nothing visible is
+slotted; a custom-slide `<template>` or whitespace does not count),
 `width`/`height` (reserve space). Slots: default thumbnail, `caption` (text shown in the viewer),
-`play-icon`. Parts: `trigger`, `thumbnail-image`, `play-button`. The `data-active` attribute marks the
+`play-icon`. Parts: `trigger`, `thumbnail-image`, `play-button`, `play-glyph`. The `data-active` attribute marks the
 current item while open. URLs are validated: `src` for the link with `safeLinkHref()` and all media
 with `safeMediaSrc()`; a rejected `src` leaves a button-style trigger and the item out of the viewer.
-An item with no `src` is activated with Enter/Space. A nonblank host `aria-label` names the trigger.
+An item with no `src` is activated with Enter/Space. Calling `click()` on the item activates its
+trigger, as a click on it would. A nonblank host `aria-label` names the trigger.
 Otherwise it uses the visible thumbnail content or the item's alternative text, with the localized
 `open` label as a fallback. Use a descriptive `aria-label` on URL-only thumbnails to distinguish them.
 

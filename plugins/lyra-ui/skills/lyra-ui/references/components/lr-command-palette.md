@@ -59,7 +59,7 @@ while open; changes made while closed remain quiet, and the notice appears on th
   in their original order regardless of the query. Listen for `lr-query-change` and assign
   `commands` when ranked results arrive. An empty array shows the empty state.
 - `commands: readonly LyraCommand[] = []` (attribute: false) — `{ commandId, label, description?, group?,
-shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The sequence is copied,
+href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The sequence is copied,
   bounded, and frozen while each command object's identity is retained for `onSelect`; create and
   reassign a new command array after sequence or row changes. `commandId` is a stable business identity and
   must be nonempty and unique; invalid rows are omitted and the first duplicate wins. Replacing or
@@ -81,12 +81,16 @@ shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The seq
   while the palette is in a hidden or inert subtree. If several connected palettes use the same
   chord, the last connected palette owns it; activation is idempotently open rather than a toggle.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the localized dialog name.
-  Omitting it reads back `undefined` and uses the localized `commandPaletteLabel` default; an
+  Omitting it reads back `null` and uses the localized `commandPaletteLabel` default; an
   explicitly empty value is used as-is. Whitespace alone uses the localized default. The search
   combobox also has its own name and announces its active listbox option.
+- `loading: boolean = false` — with `manual-filter`, replaces the results with a localized busy
+  status (`aria-busy` on the list) while the host fetches them. Takes priority over `error`.
+- `error: boolean = false` — with `manual-filter`, replaces the results with a localized failure
+  status and a `retry-button` that emits `lr-retry-request`.
 
-**Methods:** `openPalette()` (after an accepted open, clears the query and resets the active row;
-no-op if already open),
+**Methods:** `openPalette()` (after an accepted open, keeps any prefilled `query` and resets the
+active row; no-op if already open),
 `close()`, `show()`/`hide()` (aliases of `openPalette()`/`close('api')`, the surface every Lyra
 overlay exposes), `registerCommand(command)` — queues an addition to `commands` and returns an
 unregister function. Calls in the same turn are admitted together in a microtask; await
@@ -96,8 +100,9 @@ batch flush supersedes that older batch.
 
 **Keyboard:** ArrowUp/ArrowDown move between enabled options and stop at the ends. Home/End move
 the search caret to the start/end of the query. When the caret is already at that boundary, the
-key jumps to the first/last enabled option. PageUp/PageDown move by one visible page and scroll
-the active option into view. Enter selects the keyboard-active command once per press. These keys
+key jumps to the first/last enabled option. PageUp/PageDown move by one visible page, stopping on
+the farthest enabled option when the rest of the way is disabled, and scroll the active option
+into view. Enter selects the keyboard-active command once per press. These keys
 act only while the search field (or the dialog surface) has focus: Enter or Space on the focused
 clear button clears the query instead of running a command.
 Shift, Alt, Ctrl, and Meta chords, IME composition, and previously handled keys pass through.
@@ -131,7 +136,8 @@ target-filtering guard.
 input row), `input` (the `type="search"` field), `clear-button` (clears the search field,
 replacing the native search-cancel glyph the component resets; rendered only while it has a
 value), `list` (the `role="listbox"`), `group` (a group
-heading), `command-group` (a labeled ARIA group of commands), `command` (a `role="option"` button),
+heading), `command-group` (a labeled ARIA group of commands), `command` (a `role="option"` button, or a
+native link when the command has a safe `href`),
 `icon` (a command's leading icon glyph; only rendered when the command has one), `label`,
 `description`, `shortcut`, `list-spacer` (the virtual result extent), `empty`, `limit` (original
 command input-loss notice).
@@ -142,7 +148,8 @@ The palette dialog paints with the shared overlay-surface family, like `lr-dialo
 
 **Themeable custom properties:** `--lr-command-palette-z-index` (default
 `var(--lr-overlay-stack-index, var(--lr-layer-modal))`), `--lr-command-palette-offset-block-start`
-(default `12vh` — how far down the viewport the dialog sits), `--lr-command-palette-max-inline-size`
+(default `12vh` — how far down the viewport the dialog sits; a larger top safe-area inset wins, and
+the backdrop is padded by the other safe-area insets), `--lr-command-palette-max-inline-size`
 (default `var(--lr-size-48rem)`), `--lr-command-palette-max-block-size` (default `70vh`),
 `--lr-command-palette-list-max-block-size` (default `50vh` — the scrolling result list), and
 `--lr-command-palette-active-bg` (default `var(--lr-color-brand-quiet)` — the background of the

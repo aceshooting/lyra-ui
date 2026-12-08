@@ -65,7 +65,7 @@ On filter-load failure, `search-error` and `search-retry` expose the localized n
 action. `--lr-form-control-invalid-border-color` themes the resting invalid border.
 The popup emits `lr-show`, `lr-hide`, `lr-after-show`, `lr-after-hide`, `lr-activate`, and `lr-clear`
 in both modes, following the country picker's event contract.
-**Slots:** `label`, `hint`, `error`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`.
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `select-trigger`,
 `select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`.

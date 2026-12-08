@@ -17,7 +17,11 @@
 
 ## `lr-menubar` / `lr-menubar-item`
 
-The `lr-menubar` styling hooks include `--lr-menubar-gap`, `--lr-menubar-padding`, `--lr-menubar-bg`, `--lr-menubar-border`, `--lr-menubar-radius`, `--lr-menubar-shadow`.
+The `lr-menubar` styling hooks include `--lr-menubar-gap` (default `var(--lr-space-xs)`),
+`--lr-menubar-padding` (default `var(--lr-form-control-padding-block)`), `--lr-menubar-bg` (default
+`var(--lr-color-surface)`), `--lr-menubar-border` (default
+`var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`), `--lr-menubar-radius` (default
+`var(--lr-radius)`) and `--lr-menubar-shadow` (default `var(--lr-shadow-xs)`).
 
 The host `aria-label`, the `accessibleLabel` property, and the `label` fallback name the inner role in that order.
 
@@ -56,6 +60,9 @@ The chip's decorative `details` subtree is hidden from assistive technology.
 
 - `label?: string` — accessible name of the menubar. The host `aria-label` wins, including `""`;
   a blank or whitespace-only `label` is treated as unset. When both are absent, the localized `menuLabel` ("Menu") names it.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name taking
+  precedence over `label`. A host `aria-label` attribute outranks the property, so an empty
+  property value empties the name only while no host attribute is set.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — shows every menu the bar opens,
   nested submenus included, in the browser top layer wherever the Popover API exists, so it paints
   above a sibling surface stacked higher than a `z-index`ed fixed or sticky header it sits in. Placed
@@ -76,24 +83,29 @@ menubar or an ancestor and apply to every slotted menu.
 
 ### `lr-menubar-item`
 
-The `lr-menubar-item` styling hooks include `--lr-menubar-item-hover-color`, `--lr-menubar-item-active-color`.
+The `lr-menubar-item` styling hooks include `--lr-menubar-item-hover-color` and
+`--lr-menubar-item-active-color` (both default `var(--lr-color-text)`).
 
 **Events:** `lr-show` and `lr-hide` fire after the item’s assigned menu changes state. Read `menuOpen` for the current state.
 
 **Properties:** `disabled: boolean = false` — removes the title from traversal, closes its menu,
 and suppresses mouse, touch, keyboard and programmatic activation. Disabled `mousedown` does not
 move focus. Consumer capture listeners on a further ancestor can still observe a dispatched
-click, but listeners on the item and bubbling ancestor listeners do not receive it.
+click, but listeners on the item and bubbling ancestor listeners do not receive it. Disabling the
+focused title moves focus to the next enabled title, or releases it when no title can take it.
+`menuOpen: boolean` (read-only) — whether the assigned menu is open.
 
 **Slots:** default, the visual label; `menu`, exactly one `lr-menu` (the first assigned menu wins;
-other elements are ignored). **CSS parts:** `base`, `label`. No own custom events. Native `click`
+other elements are hidden and ignored, and get their own `hidden` value, `until-found` included,
+back once released). **CSS parts:** `base`, `label`. Beyond `lr-show`/`lr-hide`, native `click`
 is the action contract for a title without a menu. **Methods:** `click(): void` does nothing while
 disabled, otherwise dispatches a native host click.
 
 The host owns `role="menuitem"`, literal `aria-disabled`, and, only with a menu,
 `aria-haspopup="menu"` plus literal `aria-expanded`. Its accessible name comes from the default
 slot, so open menu contents never leak into it; author `aria-label` or `aria-labelledby` wins.
-Menus inherit the title's name unless given their own `aria-label` or `label`. An empty title
+Menus inherit the title's name unless given their own `aria-label`, `aria-labelledby` or `label`, and
+follow an authored rename. An empty title
 leaves the menu's localized `menuLabel` fallback intact.
 
 **Themeable custom properties:**
@@ -103,8 +115,11 @@ leaves the menu's localized `menuLabel` fallback intact.
 - `--lr-menubar-item-active-bg` (default
   `color-mix(in oklab, var(--lr-menubar-item-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
   paints the pressed title, including when already open.
+- `--lr-menubar-item-hover-color` and `--lr-menubar-item-active-color` (both default
+  `var(--lr-color-text)`) are the matching text colors.
 
-Both hooks inherit from the item, menubar or any ancestor. Open titles receive an outline in
+All four hooks inherit from the item, menubar or any ancestor. A disabled title is dimmed with the
+shared `not-allowed` cursor and takes no hover, focus or pressed fill. Open titles receive an outline in
 forced colors. Reduced motion removes menu transitions and minimizes title transitions.
 
 ### Keyboard and pointer behavior
@@ -115,12 +130,12 @@ forced colors. Reduced motion removes menu transitions and minimizes title trans
 | Title | Home/End | First/last enabled title |
 | Title | Down, Enter, Space | Open and focus first menu item; Enter/Space click a plain action |
 | Title | Up | Open and focus last menu item; unhandled on plain actions |
-| Title | Printable character | Case-insensitive typeahead with a 500ms buffer |
+| Title | Printable character | Case- and accent-insensitive typeahead with a 500ms buffer |
 | Expanded title | Traversal or matching typeahead | Carry the open menu along; focus stays on the title |
 | Menu leaf | Inline forward/back arrow | Carry to next/previous title; nested back closes only that submenu |
 | Menu | Up/Down, Home/End, Enter/Space | Existing menu navigation and activation |
 | Open menu/title | Escape | Close the innermost menu; menu focus returns to its title |
-| Open menu/title | Tab | Close and continue native traversal; Shift+Tab from the menu returns to its title |
+| Open menu/title | Tab | Close and continue native traversal; Shift+Tab from the menu returns to its title. Tab between the menu's header, list and footer keeps it open |
 
 Handled keys prevent page scrolling. Escape/Tab while collapsed and unmatched typeahead remain
 unhandled. Header/footer inputs retain their own arrow behavior. Disabled, hidden, aria-hidden and
@@ -140,7 +155,7 @@ Titles wrap, with no horizontal scrollbar or automatic overflow menu. The keyboa
 linear. Long titles ellipsize while retaining their full accessible name. A single row measures
 `max(H, 24px + 2P + 2B)`, where H is `--lr-form-control-height`, P is
 `--lr-form-control-padding-block`, and B is `--lr-border-width-thin`. With default tokens this is
-26px at `xs`, 30px at `s`, 40px at `m`, and 48px at `l`; each title is at least 24px in both axes.
+26px at `xs`, 32px at `s`, 36px at `m`, and 42px at `l`; each title is at least 24px in both axes.
 Font, inline padding and radius follow the shared size ladder. Coarse-pointer size floors still
 apply. The shadcn theme gives 32px at `s` and 36px at `m`. Additional wrapped rows add their title
 height plus the shared gap. No container containment is imposed, so intrinsic sizing in a centered

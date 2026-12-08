@@ -249,7 +249,7 @@ a cell whose activated item sets `disabled`), `--lr-sequence-strip-selected-colo
 `selectedIndex`), and `--lr-sequence-strip-selected-focus-color` (default
 `var(--lr-focus-ring-color)` — colour of that same ring while the cell also has keyboard focus); the
 tooltip also consumes shared tokens
-`--lr-color-surface`, `--lr-color-text`, `--lr-font-size-xs`, `--lr-radius`, and `--lr-shadow`, and
+`--lr-color-surface`, `--lr-color-text`, `--lr-font-size-xs`, `--lr-radius`, and `--lr-shadow-m`, and
 the legend consumes `--lr-space-2xs`, `--lr-space-xs`, `--lr-space-s`, `--lr-font-size-xs`,
 `--lr-color-text-quiet`, and `--lr-radius-xs`.
 

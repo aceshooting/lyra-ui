@@ -20,7 +20,7 @@ Use `src` for the photo and `alt` for its accessible description. Remote image s
 
 The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
 
-Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation.
+Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation. At most 32 entries are offered; an entry without a nonempty `name` or an `adjustments` object, or with a name already used, is ignored, as is any adjustment that is not a finite number.
 
 - `LyraImageEditorPreset { name: string; adjustments: Partial<Record<'exposure' | 'contrast' | 'highlights' | 'shadows' | 'saturation' | 'vibrance' | 'warmth' | 'tint' | 'vignette', number>> }`
 
@@ -56,7 +56,7 @@ Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.too
 
 **Events:**
 
-- `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
+- `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. A failure is also announced assertively, except for a source that is already blocked or failed when the editor first renders, which shows the error without interrupting. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
 - `lr-load` has null detail and fires once per source and preview canvas after the first successful draw. Edits, stage resizes and repeated paints of the same target do not re-emit it.
 - `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.

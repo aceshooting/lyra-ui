@@ -101,7 +101,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   bin categories/counts instead. `type` always reads back `'bar'` regardless of any assignment. This
   specialist owns its controller because a non-bar type would contradict the derived distribution.
 - Other `LyraChart` properties are inherited. The Chart.js backend uses the full surface: `description`, `grid`, `axes`, `size`, `indexAxis`
-  (`index-axis`), `hiddenDatasets`, `hiddenDatums`, `legendPosition` (`legend-position`),
+  (`index-axis`), `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `hiddenDatums`, `legendPosition` (`legend-position`),
   `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`), `max`, `min`, `plugins`,
   `withoutAnimation` (`without-animation`), `withoutLegend` (`without-legend`), `withoutTooltip`
   (`without-tooltip`), `valueFormatter`, `formatter`, `tooltipTitleFormatter`,
@@ -112,7 +112,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
   `1000`, range 2–1,000), `chartArea` (readonly).
 
-**Methods:** `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
+**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
 maxSamples?)` appends finite raw samples and keeps a rolling window of the newest `maxSamples`
 (at most 10,000, also the default; an assigned `values` array longer than that keeps its newest
 10,000 samples, with a localized `limit` notice). The bounded immutable window reuses existing

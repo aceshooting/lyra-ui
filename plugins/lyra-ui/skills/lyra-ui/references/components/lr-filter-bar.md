@@ -430,7 +430,9 @@ commits are discrete choices with nothing to debounce.
 ### Custom controls
 
 Use `type: 'custom'` when an existing Lyra control does not fit the built-in filter types. Provide a
-`custom` object with a `render(context)` function and an `adapter`. The renderer owns the control's
+`custom` object with a `render(context)` function and an `adapter` whose `valueFromEvent` is a
+function; a definition without both is omitted, and a non-function `isEmpty` or `formatValue` is
+ignored. The renderer owns the control's
 markup and should bind the context's `value`, `disabled`, `required`, and `errorText` as appropriate;
 `context.onValueChange` (or its `onInput`/`onChange` aliases) reads the event through
 `adapter.valueFromEvent` and commits it to the filter bar. `context.setValue(value)` is available for
@@ -444,9 +446,10 @@ A `'custom'` definition also accepts the same optional `debounce?: number` (ms) 
 `onChange` reads through `adapter.valueFromEvent`, coalescing a burst of rapid commits into one.
 Omitted, `0`, or a non-finite value means no debounce. While
 one is pending, `context.value` carries that pending value rather than the last-committed one, so a
-renderer binding it as a fully controlled value never reverts mid-delay; a pending commit is
-**flushed** by `context.onFocusout` and **cancelled outright** by `reset()`, removing that filter's
-chip, and disconnect — identical to `'text'`/`'combobox'`. This is what closes the gap those two
+renderer binding it as a fully controlled value never reverts mid-delay (including a pending
+`undefined` clear value); a pending commit is **flushed** by `context.onFocusout` and **cancelled
+outright** by `reset()`, removing that filter's chip, disconnect, and a direct `context.setValue()`,
+whose value supersedes it — identical to `'text'`/`'combobox'`. This is what closes the gap those two
 types' own debounce left: a custom free-text filter no longer hand-rolls the
 same timer, flush, and cancellation lifecycle itself just to match `'text'`.
 

@@ -83,12 +83,12 @@ root); wins over `label` and the localized default.
 
 **Methods:** `scrollToBottom(options?)` — scrolls to the end and re-engages `follow`; default
 `smooth`, forced to `instant` under `prefers-reduced-motion`. `scrollToUnread(options?)` — scrolls the
-unread divider to the top of the view, resolving `false` when `unreadStartIndex` is `null`/out of
+unread divider to the top of the view, returning `false` when `unreadStartIndex` is `null`/out of
 range; does not re-engage `follow`.
 
-**Events.** `lr-follow-change` carries `detail: { following }` when the reader changes follow:
-scrolling releases or resumes it, or the user activates the jump button. Direct `follow` assignments
-and `scrollToBottom()` are controlled input and do not echo an event, the same contract as
+**Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
+change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
+`follow` assignments and `scrollToBottom()` are controlled input and stay silent, the same contract as
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
 the initial mount state.
 
@@ -113,10 +113,6 @@ slotted-content wrapper the growth observers watch), `jump-pill` (the built-in j
 absent while `follow` is engaged; it stacks above positioned message content, such as a box at
 `--lr-layer-content`, and below a page's sticky bars and overlays), `unread-divider` (the "New messages" separator, slotted mode
 only).
-
-**Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
-change after mount, from scrolling or the jump-to-latest button; `scrollToBottom()` and a direct
-`follow` write stay silent.
 
 **Themeable custom properties:** `--lr-chat-viewport-padding` (default `var(--lr-space-m)`) —
 padding of `[part="scroll"]` around the transcript, slotted mode only (in virtual mode the slotted

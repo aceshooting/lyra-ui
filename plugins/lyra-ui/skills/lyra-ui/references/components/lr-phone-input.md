@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -33,12 +33,14 @@ A form-associated, country-aware telephone field. The submitted `value` is eithe
 Numbering-plan metadata and national formatting stay outside Lyra's base bundle: supply a
 synchronous `LyraPhoneNumberAdapter`, or lazily create one from a `libphonenumber-js`-compatible module
 with `loadLibphonenumberAdapter()`. Without an adapter, already-international E.164 input still
-normalizes and validates; national input remains editable with `incomplete` validity. The loader
+normalizes and validates; national input remains editable with `incomplete` validity. Text that
+no further digits can complete (more than 15 digits, a plus anywhere but in front, or a `+0`
+country code) is `invalid` rather than `incomplete`. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
 For `default-country`, removing the attribute safely uses the existing country fallback while
-leaving property   readback at native `null`; an existing selected country remains selected.
-Explicit empty   strings remain empty, and later valid default-country values work normally.
+leaving property readback at native `null`; an existing selected country remains selected.
+Explicit empty strings remain empty, and later valid default-country values work normally.
 
 Host `aria-describedby` references resolve onto the telephone input before its local hint/error
 guidance. References track missing IDs, target replacement, removal/reinsertion, reconnect, and
@@ -255,9 +257,6 @@ The native country selector's hover and press backgrounds are supplemented in fo
 with dashed/solid `Highlight` outlines, so those states do not collapse when the UA flattens the
 background tint to `Canvas`.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer deps:** `libphonenumber-js` is declared optional but never imported by Lyra itself.
 For full national parsing/formatting, install it in the consuming app and pass it through the
 consumer-supplied lazy loader below. Because the import expression lives in consumer code, no
@@ -322,7 +321,7 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - `--lr-phone-input-flag-size` — Selected flag size, scaled by `size`.
 - `--lr-phone-input-glyph-size` — Country selector glyph size, scaled by `size`.
 - `--lr-phone-input-gap` — Country-trigger child gap. Default: `var(--lr-space-xs)`.
-- `--lr-phone-input-radius` — Input-wrapper corner radius. Default: `var(--lr-radius)`.
+- `--lr-phone-input-radius` — Input-wrapper corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-phone-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
 - `--lr-phone-input-fill` — Resting input-row background, public since 16.0.0. Default:
   `var(--lr-color-surface)`.
@@ -335,10 +334,6 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - `--lr-phone-input-invalid-border-color` overrides the shared invalid border color for the telephone row.
 - `--lr-phone-input-country-hover-bg` — Country trigger hover background. Default: `var(--lr-color-brand-quiet)`.
 
----
-
-<a id="time-range-controls"></a>
-
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 
 Further custom properties:
@@ -347,3 +342,7 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-form-control-label-gap` also spaces a label above the field.
+
+---
+
+<a id="time-range-controls"></a>

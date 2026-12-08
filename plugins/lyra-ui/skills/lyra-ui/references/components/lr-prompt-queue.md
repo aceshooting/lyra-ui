@@ -71,7 +71,10 @@ these events propose complete next values without mutating `items`.
 `Attachments for prompt {index}` (`promptQueueItemAttachments`) while several are queued. Initial input-limit notes are quiet; later changed omissions and user page changes
 are politely announced.
 
-**Slots:** none. **Optional peer deps:** none.
+**Slots:** none. **Themeable custom properties:** `--lr-prompt-queue-bg`,
+`--lr-prompt-queue-border-color`, `--lr-prompt-queue-radius`, and `--lr-prompt-queue-padding` style
+each queued item (inheriting surface, subtle border, radius, and small/medium spacing fallbacks when
+unset). **Optional peer deps:** none.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-prompt-queue.js";

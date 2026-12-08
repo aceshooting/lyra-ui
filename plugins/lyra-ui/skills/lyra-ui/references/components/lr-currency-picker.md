@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -18,8 +18,10 @@
 
 The `start` and `end` slots forward adornments to both compact and searchable triggers.
 
-Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
-`--lr-form-control-label-color`.
+Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height` (default `inherit`),
+`--lr-form-control-label-text-align` (default `inherit`), and `--lr-form-control-label-text-transform`
+(default `inherit`).
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
@@ -126,8 +128,9 @@ be vetoed during an ordinary close. `lr-after-show` and `lr-after-hide` report c
 that the clear action emptied the selection. `lr-load-error` reports a failure to load the optional
 searchable picker. The compact control remains available.
 
-**Slots:** `label`, `hint`, `error` — custom field copy. There is no option/default content slot;
-bind `currencies` to supply rows.
+**Slots:** `label`, `hint`, `error` — custom field copy, each replacing the matching property;
+`start` and `end` — trigger adornments. There is no option/default content slot; bind `currencies`
+to supply rows.
 
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit` (original catalog
 input-loss notice);

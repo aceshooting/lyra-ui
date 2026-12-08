@@ -95,7 +95,8 @@ as the full class; the core route exports its own `Marked` alias.
 
 **Events:** `lr-link-activate`, `lr-render-error`, `lr-highlight-activate`, `lr-text-select`,
 `lr-anchor-result`, `lr-content-settled`, `lr-copy`, `lr-copy-error` — identical detail shapes to
-`<lr-markdown>`'s own. The generic `lr-error` is not forwarded; use `lr-copy-error`.
+`<lr-markdown>`'s own. A failed clipboard write emits generic `lr-error` (with `null` detail) before
+`lr-copy-error`, matching `<lr-markdown>`.
 
 **Slots:** none — content comes from the `content` property, not light-DOM children.
 

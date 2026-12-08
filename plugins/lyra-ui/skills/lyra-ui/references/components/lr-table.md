@@ -129,7 +129,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `--lr-table-row-selected-bg`/`--lr-table-row-stripe-bg` below; `footer` renders a
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
-  `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer`;
+  `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer` (a
+  `sticky` column's footer and subtotal cells stay pinned with its header);
   `barValue(row) => number | null | undefined` adds a decorative `aria-hidden` inline data bar after the
   cell content, sized by the value's share of that column's own maximum across the matching rows (zero or
   negative draws an empty track; `null`/`undefined` draws no bar). The formatted text stays the cell's
@@ -175,7 +176,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
   `maxWidth`, and Enter (or double-click) to fit the column to its content; explicit pixel `minWidth`/`maxWidth` values bound both input paths. The separator
   exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes. Only the
-  _commit_ is vetoable — see `lr-column-resize-request` under Events.
+  _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
+  restores the separator's value with the width. Stacked tables hide the handle, since column
+  widths do not apply to stacked cards.
 - **`cellStyle` beats `heatValue`, always.** `styleMap` writes an inline `style=` attribute, and an
   inline style outranks any stylesheet rule in the cascade regardless of specificity, while the heat
   tint is painted by a shadow-stylesheet rule. So a `cellStyle` returning
@@ -186,7 +189,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
 - `columns[].editTrigger: 'double-click' | 'always'` — `'double-click'` opens one transient editor:
   Enter commits/closes, Escape cancels/closes, and native `change` commits (including blur after
-  a text edit). `'always'` renders
+  a text edit). Closing returns focus to the cell only while the editor still held it, so a
+  blur commit or an `lr-cell-edit` listener's own focus move keeps its destination. `'always'` renders
   persistent editors in every body cell of that column.
   - **Keyboard entry (`'double-click'`).** Resting editable cells carry `tabindex="-1"` and
     `[data-editable]`. From the focused row, ArrowRight enters the first editable cell and advances;
@@ -328,8 +332,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   DOM-reconciliation and the delegated row click/keydown lookup; falls back to the row's array index
   when omitted, which is only safe while `rows` never reorders — set it whenever `rows` can be
   sorted/filtered/re-ordered across renders, or selection/click can silently attach to the wrong
-  row. Empty string identities and later duplicates are omitted; the first valid occurrence wins.
-  The element's second type parameter (`K`, default `string | number`) is this callback's return
+  row. Empty string identities, non-finite numbers (`NaN`, `Infinity`) and later duplicates are
+  omitted; the first valid occurrence wins. The element's second type parameter (`K`, default `string | number`) is this callback's return
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
   opt-in self-managed row selection; the default remains presentational
@@ -734,7 +738,8 @@ narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
 (default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group headers, and
-`--lr-table-group-footer-bg` fills subtotal cells (default transparent).
+`--lr-table-group-footer-bg` fills subtotal cells (default transparent; a `sticky` column's
+subtotal cell falls back to `--lr-table-surface` so cells scrolled under it stay hidden).
 `--lr-table-group-footer-padding` overrides their padding shorthand in both tabular and stacked
 layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
 
@@ -774,7 +779,7 @@ including each row's own `sticky` column cell. The
 component marks the alternating rows itself; this does not affect group, expanded, hover, or selected rows. A
 row's hover and pressed fills reach its `sticky` column cell the same way, through an internal
 custom property rather than a themeable token, since neither state has a public hook today.
-`--lr-table-header-sorted-bg` (default `var(--lr-color-surface)`) and `--lr-table-header-sorted-color` (default
+`--lr-table-header-sorted-bg` (default `var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))`) and `--lr-table-header-sorted-color` (default
 `var(--lr-table-header-color, inherit)`) restyle the **currently-sorted** column's header cell (`[aria-sort]` other than `none`),
 including a `sticky` column's own header cell. The opaque surface default prevents body rows from
 showing through the sticky header while it scrolls.
@@ -905,6 +910,6 @@ declaration to retheme every internal scroll container in the library, including
   or use transient `editTrigger: 'double-click'`. Otherwise text/number editors retain dirty
   drafts, while persistent selects re-apply refreshed selections (see `editTrigger`).
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---

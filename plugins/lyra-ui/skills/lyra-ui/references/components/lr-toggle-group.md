@@ -88,15 +88,19 @@ changes are silent.
 host ever gets a `tabindex`. ArrowRight/ArrowLeft (mirrored under RTL) or ArrowDown/ArrowUp when
 vertical move to the next/previous available toggle with wrap-around, Home/End to the first/last.
 Arrows only move focus — Enter and Space toggle the focused toggle. Disabled, `hidden`, `inert`
-(or inside an inert wrapper), `aria-hidden`, `aria-disabled` and CSS-hidden toggles are skipped. When
+(or inside an inert wrapper), `aria-hidden`, `aria-disabled` and CSS-hidden toggles are skipped, never
+become the tab stop, and ignore activation, a pointer click included. When
 the tab-stop toggle is removed or hidden the stop clamps to the next available toggle, else the
 previous one, and focus lost with a removed or hidden toggle moves to the new stop unless the user had
 already moved it elsewhere.
 
 **Methods:** `focus(options?)` focuses the current tab stop; `blur()` releases whichever owned toggle
 holds focus; `click()` toggles the current tab stop through its full activation path, so the request
-and `lr-change` fire and a veto still applies. All three are no-ops while disabled or when no toggle
-is available.
+and `lr-change` fire and a veto still applies. `focus()` and `click()` are no-ops while disabled or
+when no toggle is available; `blur()` always releases focus.
+
+**Naming.** A host `aria-label` or `label` names the internal `role="group"` element; a host
+`aria-labelledby` and `aria-describedby` are forwarded onto it as element references.
 
 **Joined runs.** Horizontally adjacent toggles join into one bordered run (inner corners squared,
 borders collapsed), measured from their rendered geometry after layout. A real

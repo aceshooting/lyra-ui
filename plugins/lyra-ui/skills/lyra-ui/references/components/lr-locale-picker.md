@@ -279,7 +279,7 @@ floor-only escape hatch — set a length to both floor and cap the trigger),
 quiet-brand, and semibold semantic tokens.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`), none of
 them declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints
 this listbox together with every other floating surface. `--lr-overlay-radius` reaches the listbox
@@ -353,7 +353,7 @@ only once it has registered the requested messages; it must not change the activ
 **Additional API surface:**
 
 - `--lr-locale-picker-gap` — Trigger and option child gap. Default: `var(--lr-space-xs)`.
-- `--lr-locale-picker-radius` — Trigger/listbox/option corner radius. Default: `var(--lr-radius)`.
+- `--lr-locale-picker-radius` — Trigger/listbox/option corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-locale-picker-trigger-hover-bg` — Trigger hover background. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-locale-picker-open-border-color` — Open trigger border color. Default: `var(--lr-color-brand)`.
 - `--lr-locale-picker-trigger-fill` — Resting trigger background. Default: `var(--lr-color-surface)`.

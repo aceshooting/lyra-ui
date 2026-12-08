@@ -42,6 +42,7 @@ whose main grows.
 **Properties:**
 
 - `view: 'mobile' | 'desktop' = 'desktop'` (reflected) — current allocation-derived presentation.
+  Unsupported values normalize to `desktop`.
 - `navOpen: boolean = false` (attribute `nav-open`, reflected) — mobile drawer state. Navigation is
   visible on desktop independently. The state is retained through a desktop crossing, so returning
   to mobile restores the same open drawer rather than replacing its content.
@@ -61,7 +62,9 @@ whose main grows.
   nothing, because the Page injects no `<style>` or `<script>` element (its styles are constructable
   stylesheets, which a `style-src` nonce does not govern).
 - `navigationPlacement: 'start' | 'end' = 'start'` (attribute `navigation-placement`, reflected) —
-  a logical placement: `start` is left in LTR and right in RTL; `end` is the reverse.
+  a logical placement: `start` is left in LTR and right in RTL; `end` is the reverse. Unsupported
+  values normalize to `start`, and the drawer also uses the start edge while the attribute is
+  absent.
 - The native `tabIndex` property reflects the host's `tabindex` attribute. The Page sets it to `-1` by default
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
@@ -82,8 +85,8 @@ code migrating from `wa-page` should treat Lyra's always-finite `number` result 
 
 **Events:** `lr-nav-toggle-request` (cancelable; `detail: { open }` is the `navOpen` state proposed
 by `showNavigation()`/`hideNavigation()`/`toggleNavigation()` or a built-in dismissal — backdrop
-click, Escape, or the default/custom navigation-toggle control, all of which route through those
-same methods. Call `preventDefault()` to leave `navOpen` unchanged.), then `lr-nav-open-change`
+click, Escape, or an available default/custom navigation-toggle or `data-toggle-nav` control, all of
+which route through those same methods. Call `preventDefault()` to leave `navOpen` unchanged.), then `lr-nav-open-change`
 (non-cancelable; `detail: { open }`) once an accepted request has changed `navOpen`; setting
 `navOpen` directly fires neither.
 
@@ -97,7 +100,8 @@ drawer root, so header/main/footer siblings inside the Page become inert without
 drawer itself. Every custom `navigation-toggle` and the composed descendant that actually receives
 focus are wired to the same state with `aria-haspopup="dialog"`, synchronized `aria-expanded`, and
 the localized `toggleNavigation` label when unnamed. Any available assigned control opens the same Page-owned drawer,
-while disabled, `aria-disabled`, hidden, and inert controls remain non-actions. The component
+while disabled, `aria-disabled`, hidden, and inert controls remain non-actions. The same holds for
+`data-toggle-nav` controls, and one inside a nested Page toggles only that nested Page. The component
 supplies the real drawer to the shared controls owner; current browsers normalize that inward
 private relationship to the public Page host. Generated whole-value state remains authoritative
 while assigned, authored relationship tokens compose, and exact initial or late-authored baselines
@@ -192,7 +196,9 @@ below the Page's bars.
 sticky offsets use the three configured height properties. Enable `auto-sticky-offsets` for rows
 whose height can change, such as a banner that wraps in a narrow pane. Measured offsets omit
 hidden rows and regions named in `disable-sticky`. The sticky menu and aside use the remaining
-viewport block size. Motion uses Lyra transition tokens and stops under `prefers-reduced-motion`.
+viewport block size, including when `auto-sticky-offsets` is combined with disabled top regions.
+Motion uses Lyra transition tokens and stops under `prefers-reduced-motion`. Under
+`forced-colors: active` the open drawer draws a `CanvasText` inline edge in place of its shadow.
 Every region has a zero-minimum inline size and `overflow-wrap: break-word` (which, unlike
 `anywhere`, leaves consumer content's min-content size intact); the drawer clamps inside a 320px
 allocation, and long localized or consumer-provided text cannot widen the Page.

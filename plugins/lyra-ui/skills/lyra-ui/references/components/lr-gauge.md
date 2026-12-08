@@ -67,7 +67,9 @@ character clusters, and the tooltip and accessible meter retain the complete lab
   only the authored pairs differ.
 - `showThresholds: boolean = false` (attribute `show-thresholds`) draws one tick at each distinct
   in-range threshold on a linear gauge. Both endpoints are eligible. The fill color continues
-  to follow `thresholds` and the current `value`.
+  to follow `thresholds` and the current `value`. Past 100 distinct in-range thresholds the ticks
+  and their announcement are omitted rather than half-drawn. At most the first 10,000 `thresholds`
+  entries are read; an entry that throws on read is skipped while its neighbors still apply.
 - `target?: number` places a longer mark on a linear track at an optional reference value.
   A blank, non-finite, or out-of-range target is omitted. The target and thresholds use the range
   after normalizing reversed bounds. Both kinds of marks require a non-degenerate range.
@@ -87,8 +89,7 @@ set), `label` (rendered only while `label` is non-empty), `threshold` (each thre
 entirely and falls back to the effective variant's shared semantic token —
 `--lr-color-brand` by default). Each variant also has its own scoped fill, read as the innermost
 fallback before the shared token so a consumer can retint one variant without `--lr-gauge-fill`'s
-uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-text-quiet)`, the quiet text grey, because
-the neutral loud tier follows the brand in the default look),
+uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-neutral)`),
 `--lr-gauge-brand-fill` (default `var(--lr-color-brand)`), `--lr-gauge-success-fill` (default
 `var(--lr-color-success)`), `--lr-gauge-warning-fill` (default `var(--lr-color-warning)`), and
 `--lr-gauge-danger-fill` (default `var(--lr-color-danger)`). `--lr-gauge-track-color` (default

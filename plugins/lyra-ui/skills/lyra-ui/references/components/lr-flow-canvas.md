@@ -274,7 +274,9 @@ previously unpositioned nodes). Every detail and nested coordinate/array is read
 `node-{id}` slots), `top-start`, `top-end`, `bottom-start`, `bottom-end`. Each rendered node has a
 declarative shadow-DOM fallback card, so SSR and hydration do not depend on imperative light-DOM
 card creation. An authored card replaces only its matching fallback; unmatched cards are unslotted
-with a warning. Opposite-side companion slots share wrapping rails in narrow allocations.
+with a warning. Opposite-side companion slots share wrapping rails in narrow allocations. With
+`graphSource` set, the rails sit over the viewport and never cover the source navigator, and
+authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
 `arrowhead`, `stub`

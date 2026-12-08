@@ -107,7 +107,9 @@ decorative; `label` is the entire accessible content, nothing narrates individua
 - under `prefers-reduced-motion: reduce`, every variant collapses to its plain, fully-visible resting
   state (`opacity: 1`, no transform, `animation: none !important`) rather than freezing on whatever
   frame the animation happened to be on — notably relevant for `cursor`, which would otherwise risk
-  freezing on its invisible ("off") blink half.
+  freezing on its invisible ("off") blink half. An application motion preference
+  (`data-lr-motion="reduce"` from `preferences.css`) leaves the same fully-visible resting state,
+  and under `forced-colors: active` every shape paints in the system `CanvasText` colour.
 - `--lr-typing-indicator-duration` (like the `--lr-transition-ambient` token it aliases by default) is a
   compound `duration timing-function` value and cannot be divided with `calc()`. When retiming it,
   override both stagger properties alongside it to preserve the default one-third/two-thirds dot

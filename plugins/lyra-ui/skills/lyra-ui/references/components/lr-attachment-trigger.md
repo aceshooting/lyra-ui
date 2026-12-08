@@ -54,17 +54,22 @@ trigger offers more than one capability; `updateComplete` waits for that registr
   both the single-capability and multi-capability trigger buttons
 - `appearance: LyraAppearance = 'plain'` (reflected) — how the trigger fills itself, from the
   library's shared `accent`/`filled`/`outlined`/`filled-outlined`/`plain` vocabulary. `'plain'` is
-  exactly the treatment this component shipped before it had the property
+  exactly the treatment this component shipped before it had the property. Removing the attribute
+  restores `'plain'`
 - `size: LyraSize = 'm'` (reflected) — size on the shared six-step ladder, accepting the
   `small`/`medium`/`large` spellings too. The tier scales the **glyph**, never the tappable box:
   `--lr-icon-button-size` is an accessibility floor and the ladder's tightest steps resolve below
-  WCAG 2.5.8's minimum. Override `--lr-icon-button-size` to make that trade-off explicitly
+  WCAG 2.5.8's minimum. To make that trade-off explicitly, set `--lr-icon-button-size-scope` on
+  this element or an ancestor (or `--lr-theme-icon-button-size` application-wide); the composed
+  button re-declares `--lr-icon-button-size` itself, so that name set on this host never reaches
+  it. Removing the attribute restores `'m'`
 
 `maxFileSize` (`max-file-size`) and `maxTotalSize` (`max-total-size`) limit bytes per file and
 per selection. `maxFiles` (`max-files`) limits the number of accepted files.
 `heldFileCount` (`held-file-count`) and `heldTotalSize` (`held-total-size`) supply the externally
 held baseline for the two aggregate limits. `allowedMimeTypes` and `forbiddenMimeTypes` accept
-arrays of exact MIME types. The denylist takes precedence. All numeric limits default to `0` for unlimited intake. Rejections use `size`, `maxTotalSize`, or `maxFiles`.
+arrays of exact MIME types, snapshotted on assignment (assign a new array to change them). The
+denylist takes precedence. All numeric limits default to `0` for unlimited intake. Rejections use `size`, `maxTotalSize`, or `maxFiles`.
 
 **Events:** `lr-files` (`detail: { capability: LyraAttachmentFilesCapability; files, rejected,
 remainingFiles, remainingTotalSize }`, the same shape as `lr-file-input`'s;
@@ -110,7 +115,8 @@ trigger ahead of whatever this component relays, so setting it on this element o
 overrides the outlined edge exactly as it overrides the `plain`/`filled`/`accent` appearances'
 zero default. The private relay is only this component's own default opinion, never a gate the
 public token must pass through. Size remains the one exception that does not cross this way: use
-`--lr-theme-icon-button-size`, never `--lr-icon-button-size`, as noted above.
+`--lr-icon-button-size-scope` (or `--lr-theme-icon-button-size`), never `--lr-icon-button-size`,
+as noted under `size` above.
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
 `-text-quiet`, `--lr-icon-button-size`, `--lr-focus-ring-*`, `--lr-opacity-disabled`,
@@ -153,5 +159,8 @@ public token must pass through. Size remains the one exception that does not cro
 **Additional API surface:**
 
 - `click()` — Activates the internal attachment trigger.
+- `focus(options?)` — Focuses the rendered trigger (single-capability or menu); a call made by a
+  connected element before its first render is replayed once it renders.
+- `blur()` — Removes focus from the rendered trigger.
 
 ---

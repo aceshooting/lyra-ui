@@ -78,7 +78,9 @@ removed, moved to another group, disconnected/reconnected, or adopted into anoth
 group restores that element's latest author-owned `slot` value. An author write made while the group
 owns the projection is remembered and then reprojected until release.
 
-**Slots:** Use `nav-start` for a brand or heading and `nav-end` for actions. These slots sit
+**Slots:** default — canonical `<lr-tab>`/`<lr-tab-panel>` pairs. `nav` is the upstream-compatible
+projection slot a standalone `<lr-tab>` uses before a hydrated group assigns its private slot.
+Use `nav-start` for a brand or heading and `nav-end` for actions. Both sit
 inside `nav`, before and after the tablist and its scroll buttons. They follow logical inline
 direction on top and bottom strips and sit above and below the tablist on side strips. Their size
 reduces the space available to the tabs, including when the overflow menu decides which tabs fit.
@@ -114,6 +116,9 @@ selection.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
   `role="tablist"` strip; attribute-reflects from a host-level `aria-label`. `null` omits the
   attribute; an explicitly empty value is preserved (there is no localized default name).
+- `label?: string` — fallback accessible name for the strip when no `aria-label` is supplied. The
+  drawer trigger and drawer use the same resolved name, or the localized navigation label when
+  neither is set.
 - `placement: 'top' | 'bottom' | 'start' | 'end' = 'top'` (attribute `placement`, reflected) — which
   edge the strip sits on. `start`/`end` are _logical_, so they mirror under RTL with no `:dir()`
   rule of your own; either turns the tablist vertical, which sets `aria-orientation="vertical"` and
@@ -251,9 +256,6 @@ focus off the tab the user was on.
   tab, `lr-tab-hide` and `lr-tab-show` are emitted first. The programmatic `show()` method is not a
   user activation and never fires it.
 
-**Slots:** default — canonical `<lr-tab>`/`<lr-tab-panel>` pairs. `nav` is the upstream-compatible
-projection slot a standalone `<lr-tab>` uses before a hydrated group assigns its private slot.
-
 ```html
 <!-- element model: renames straight across from wa-/sl- -->
 <lr-tab-group placement="start" activation="manual">
@@ -341,8 +343,10 @@ block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` 
 The active panel's mouse-hover preview — a subtler cue than `:focus-visible` for a panel that is
 also keyboard-focusable, matching `lr-scroller`'s viewport and `lr-carousel`'s scroll container —
 has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-width` (default
-`var(--lr-border-width-thin)`), `--lr-tab-group-panel-hover-outline-style` (default `solid`),
-`--lr-tab-group-panel-hover-outline-color` (default `var(--lr-color-border)`, set to `transparent`
+`var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
+`--lr-tab-group-panel-hover-outline-style` (default `solid`),
+`--lr-tab-group-panel-hover-outline-color` (default
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent`
 to opt out entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`). Unset, all four resolve to the rule's previous literal paint.
 

@@ -79,8 +79,8 @@ visibility is driven purely by whether anything is slotted into it, not by `phas
 **CSS parts:** `base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
 `actions`, `resume` (built-in interrupted resume button)
 
-**Themeable custom properties:** shared tokens only — `--lr-color-text-quiet` (idle dot color),
-`--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled dot color,
+**Themeable custom properties:** `--lr-color-text-quiet` (idle dot color),
+`--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled/interrupted dot color,
 message text color, stalled border), `--lr-color-warning-quiet` (stalled background tint),
 `--lr-space-s` / `--lr-space-xs` (base gap, stalled padding, actions gap), `--lr-radius`
 (base corner radius), `--lr-transition-base` (background/border-color transitions and the
@@ -123,7 +123,7 @@ into and out of a stall it uses dedicated announcements. Entering `'stalled'` an
 give up and navigate away). Leaving `'stalled'` always announces with `mode="polite"` (good news
 doesn't need to interrupt), but the _wording_ depends on the destination phase: "Connection
 restored." only when leaving `'stalled'` for `'streaming'` (a genuine recovery, typically via
-`recordActivity()`); a neutral "No longer stalled." when the destination is `'idle'`/`'connecting'`
+`recordActivity()`); a neutral "No longer stalled." when the destination is `'idle'`/`'connecting'`/`'interrupted'`
 instead (the host gave up on the stream, which is not the same thing as it recovering — a
 screen-reader user must not be told the opposite of what a sighted user sees). Calling
 `recordActivity()` itself never announces anything, no

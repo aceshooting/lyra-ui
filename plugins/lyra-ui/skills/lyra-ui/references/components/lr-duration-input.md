@@ -9,14 +9,15 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 34 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 35 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-duration-input`
 
-`LyraDurationInputEventMap {
+```ts
+interface LyraDurationInputEventMap {
   input: InputEvent;
   change: Event;
   focus: FocusEvent;
@@ -24,7 +25,8 @@
   'lr-input': CustomEvent<{ value: number | null }>;
   'lr-change': CustomEvent<{ value: number | null }>;
   'lr-invalid': CustomEvent<null>;
-}`
+}
+```
 
 
 Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can exceed 24. A bare integer means hours. The editor accepts ASCII or localized digits and either a colon or the locale’s time separator. A nonzero seconds remainder is preserved even in the shorter format.
@@ -34,12 +36,24 @@ Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can excee
   min="0" max="2880" step="5" unit="minutes" required></lr-duration-input>
 ```
 
-The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero.
+The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero.
 
 Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText` properties
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
 name the native editor. Set `labelPlacement` to `start` (attribute `label-placement="start"`)
-for an inline caption. The field supports `readonly`, `disabled`, `size` and `placeholder`.
+for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
+localized `Duration` name. The field supports `readonly`, `disabled`, `size` and `placeholder`.
+Once the user has interacted, an invalid field shows its localized validation message in the
+`error` part, unless `errorText` or slotted `error` content replaces it.
+
+The duration text renders left to right in every layout, so hours, separators and minutes keep their
+order under `dir="rtl"`; `--lr-input-number-direction` (default `ltr`) changes that inline
+direction, as on `lr-input`. A locale whose time separator is a word (`fr-CA` writes `1 h 30`) uses
+a colon between three fields. A typed draft that parsed is re-formatted when the effective locale
+changes, including an inherited `lang`.
+
+**Custom states:** the shared `:state(required)`, `:state(optional)`, `:state(valid)`,
+`:state(invalid)`, `:state(user-valid)` and `:state(user-invalid)`, with their `lr-input` meanings.
 
 The native `input` is available after rendering. Host `focus()`, `blur()` and `click()`
 forward to it. Native editing preferences include `inputMode` (`inputmode`), `enterKeyHint`

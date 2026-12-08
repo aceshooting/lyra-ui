@@ -113,9 +113,11 @@ The scoped aliases `--lr-sparkline-line-color`, `--lr-sparkline-fill-color` and
 **Known gotchas:**
 
 - The semantic `role="img"` and accessible name live on the SVG that owns the graphic. `label` is
-  applied exactly. The additive `values` path retains its localized, effective-locale summary when
-  neither naming property is present; a `data` chart without a label is left presentational rather
-  than inventing spoken application data.
+  applied exactly. When neither naming property is present, the `data` and `values` paths both
+  synthesize the same localized, effective-locale summary ("Trend of N values, last X"); a blank
+  host `aria-label` is ignored, and only an authored empty `aria-label=""` leaves the SVG
+  presentational. Invalid `preparedData` renders `[part="status"]` and sets the `unavailable`
+  custom state, under which the host sizes to that message instead of the inline chart box.
 - flat data (every value equal, so the auto-computed range spans zero) now renders a centered
   midline/mid-height bars instead of collapsing every point to the bottom edge, and a single-value
   additive `values` series renders a visible flat line. Mirrored `data` deliberately requires two

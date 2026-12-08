@@ -68,10 +68,9 @@ after the write fulfills.
   immediately after `[part="bubble"]` instead of nested inside `[part="footer"]`'s own
   padding/background box, for an action row that must sit visually outside the bubble's chrome.
   `ChatMessageActionsPosition` remains exported as the same union.
-- `messageId: string = ''` (attribute `message-id`, reflected) — optional stable application id;
-  included in `lr-message-retry` detail and in the accessible name of the built-in retry control.
-  Override the `conversationActionWithTitle` string to localize how the retry label and message ID
-  are combined
+- `messageId: string = ''` (attribute `message-id`, reflected) — optional stable application id,
+  included in `lr-message-retry` detail. The built-in retry control is named from the localized
+  author role via `conversationActionWithTitle` (never `messageId`).
 - `avatarPlacement: ChatMessageAvatarPlacement = 'top'` (`'top' | 'start' | 'end'`, attribute
   `avatar-placement`, reflected) — `'top'` keeps `[part="avatar"]` in the header row above the body;
   `'start'`/`'end'` move it into its own column of `[part="bubble"]` beside the body at the inline
@@ -126,7 +125,7 @@ a compact end-aligned bubble), four role-scoped bubble color properties:
 Prefer these over re-pointing the shared token a default happens to reference.
 `[part='collapse-button']` reads the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states) first. Overriding
-`--lr-color-brand-quiet` on the host also retints `[part='collapse-button']:hover` within this same
+`--lr-color-surface-raised` on the host also retints `[part='collapse-button']:hover` within this same
 component, and which shared token backs each role's fill is not a stable contract — it changed
 between 4.x and 5.0.0, which silently turned one consumer's inner-surface scrim into the whole
 bubble (near-black text on `rgba(0,0,0,0.22)`, visible only by eye). These four are that stable
@@ -225,12 +224,9 @@ undefined`, i.e. not the very first update) triggers the live-region announcemen
 - `lr-message-retry` carries `{ messageId?: string }`; the field is the component's `messageId` when set,
   and is omitted otherwise.
 - the header/footer/avatar/badges/attachments/actions wrappers are shown/hidden via the `hidden`
-  attribute, not conditional templating. Whether each slot currently has content is checked once via
-  a light-DOM children scan on the very first update (`willUpdate`, gated on `!this.hasUpdated`) and
-  thereafter only via each slot's own `slotchange` listener — content added directly with
-  `appendChild` after first paint still triggers native `slotchange`, so this works transparently,
-  but any code that manually re-parents already-slotted nodes without a real slot-assignment change
-  won't refresh the corresponding wrapper's visibility.
+  attribute, not conditional templating. Slot presence is tracked by `SlotPresenceController`
+  (seeded from light-DOM children on first browser update and refreshed on `slotchange` and light-DOM
+  mutations), while `failure` suppresses the built-in failed UI only once slot presence is resolved.
 - `messageRole` reflects as `message-role`, which is also the host selector used by component
   styling. Never use `[role="user"]` as author state.
 

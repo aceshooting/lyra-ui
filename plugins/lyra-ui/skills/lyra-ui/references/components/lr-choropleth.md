@@ -62,7 +62,8 @@ exceeded limit shows an error for the input, and a later change into an error is
 assertively. If `valueFormatter` throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so region
-labels keep their token font size at any width. Labels use the interior span of the labelled polygon. Set
+labels keep their token font size at any width. Labels use the interior span of the labelled polygon;
+a span too narrow for any text gets no label, and label boxes grow with the rendered label line. Set
 `--lr-choropleth-label-max-size` to cap their inline size. Set `--lr-choropleth-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
@@ -82,7 +83,7 @@ available to assistive technology while visually collapsed.
 **Events:** `lr-datum-activate` fires on click, Enter, or Space. It bubbles, is composed, and
 carries `LyraChoroplethDatum` detail `{ id, label, value }`. An absent value is `null`.
 
-**CSS custom properties:** `--lr-choropleth-height`.
+**CSS custom properties:** `--lr-choropleth-height`, `--lr-choropleth-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `region`, `region-label`, `tooltip`, `legend`,
 `legend-item`, `legend-swatch`, `legend-label`, `data-table`, `data-table-toggle`, `empty`,
 `loading`, `error`, and `limit`.

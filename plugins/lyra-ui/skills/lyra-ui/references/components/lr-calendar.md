@@ -149,7 +149,8 @@ page's `rows`. Set `totalItems` to the full event count for the selected month o
 from the paged table; the calendar remains a bounded month/day preview.
 
 **Keyboard:** the month grid has six rows of seven dates (including adjacent-month days)
-with one roving day tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
+with one roving day tab stop — the first of `focusedDate`, `value` and today inside the rendered
+grid, else the first day of the displayed month.
 Arrows move by 1 day (Left/Right swapped under RTL) or 7, PageUp/PageDown by one month (clamping
 the day), Home/End to the month's first/last day; stepping past the rendered grid rolls
 `viewDate` to the target's month and emits `lr-month-change`. Enter/Space select.

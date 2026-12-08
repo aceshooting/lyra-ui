@@ -52,7 +52,9 @@ reimplemented.
   `finiteCount` rather than corrupting every later comparison.
 - `allowedMimeTypes` / `forbiddenMimeTypes: readonly string[] = []` (property only) — exact MIME
   allow/deny lists, identical to `lr-file-input`'s (denylist first); a mismatch rejects with `'type'`.
-- `acceptedMessage` / `rejectedMessage: string` (attributes `accepted-message` / `rejected-message`) —
+  Assignment takes a bounded immutable snapshot, so a later in-place change to the assigned array
+  has no effect; assign a new array instead.
+- `acceptedMessage?: string` / `rejectedMessage?: string` (attributes `accepted-message` / `rejected-message`) —
   caller-owned outcome copy with `{count}`; unset uses the localized default.
 - `for: string = ''` — id of an existing element, resolved in the zone's own root (like a label's
   `for`), to attach to instead of the default slot. The zone then handles drags over that element,
@@ -61,7 +63,9 @@ reimplemented.
   inside a transformed ancestor, re-measured on scroll and resize during the drag), adds no box of its own
   (`display: contents`) and still emits `lr-files` from itself. An id matching nothing binds nothing
   and is re-resolved when elements or ids in the root change, so a region rendered later is picked
-  up. The default slot is not a drop target while a target is bound.
+  up. The default slot is not a drop target while a target is bound. The zone itself and an
+  element of another document never bind; a bound element removed from its root, including
+  another shadow root, unbinds.
 - `withoutRejectionList: boolean = false` (reflected, attribute `without-rejection-list`) — omits
   the visible `[part="rejection"]` list, for an application that renders its own banner from the
   `lr-files` detail. The assertive announcement and the `rejected` detail are unchanged.

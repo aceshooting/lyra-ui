@@ -79,15 +79,16 @@ same scale as `lr-input`'s `size`, scaling the input-wrapper's row height and te
 tiers, and both `2xs`/`xs`/`s`/`m`/`l`/`xl` and `small`/`medium`/`large` are accepted; the remove
 button retains the shared `--lr-icon-button-size` minimum hit area across all sizes), `pill`
 (reflected, default `false` —
-rounds the token row's corners by changing the private radius default to `--lr-radius-pill`; the
-chips share the public `--lr-token-input-radius` hook with the row, and an inherited or direct
-value remains authoritative),
+rounds the token row's and chips' corners by changing their private radius defaults to
+`--lr-radius-pill`; an inherited or direct `--lr-token-input-radius` (row) or
+`--lr-token-input-token-radius` (chips) value remains authoritative),
 `allowDuplicates`
 (`allow-duplicates`, not reflected, default `false`), `editable` (reflected, default `false` — see below), and
 `delimiter: string | null` (default `','` — see below).
 `maxTokensVisible: number = 200` (attribute `max-tokens-visible`) limits the number of mounted
-tokens. Omitting or removing the attribute, or supplying a non-finite limit, uses the 200-token
-window; set `max-tokens-visible="0"` to keep mounting every token.
+tokens. Omitting or removing the attribute, or supplying a negative or non-finite limit, uses the
+200-token window, and a fractional limit truncates; set `max-tokens-visible="0"` to keep mounting
+every token.
 The `previous-page` and `next-page` buttons page through the tokens, including in a read-only
 field. The `token-overflow` part shows how many tokens are outside the current window. The value
 array and form submission always include every token.
@@ -107,7 +108,7 @@ every token while there is at least one and the control is neither disabled nor 
 
 **Slots:** `label`, `hint`, `error`, `start` (adornment before the tokens), `end` (adornment after
 the draft input) — both wrapped in a `hidden`-toggling span, mirroring `lr-combobox`'s identical
-`start`/`end`.
+`start`/`end` — and `clear-icon` (replaces the clear button's glyph).
 **Events:** native `InputEvent` `input`, `lr-input`, native `Event` `change`, then `lr-change` for
 each list mutation; native events have no detail and both aliases carry a frozen
 `{ value: readonly string[], previousValue: readonly string[] }` snapshot.
@@ -138,8 +139,8 @@ token's text, doubling as the roving-focus edit trigger — rendered only while 
 rendered only while `editable` and only for the token being edited), `remove` (the
 per-token remove button, floored at the shared `--lr-icon-button-size` tap size around a compact
 glyph), `token-overflow` (the localized count of unmounted tokens), `input`, `start`, `end`, `hint`,
-`error`, `previous-page`, and `next-page`. `focus()`, `blur()`, `click()`, and `select()` forward
-to the internal draft text input. `selectionStart`, `selectionEnd`, and `selectionDirection` are readable/
+`error`, `clear-button`, `previous-page`, and `next-page`. `focus()`, `click()`, and `select()`
+forward to the internal draft text input; `blur()` releases whichever internal surface holds focus. `selectionStart`, `selectionEnd`, and `selectionDirection` are readable/
 writable native-selection passthroughs; `setSelectionRange(start, end, direction?)` and
 `setRangeText(replacement, start?, end?, selectMode?)` expose the matching native methods.
 `setRangeText()` synchronizes the pending draft without emitting `input`/`change`, so the next
@@ -187,7 +188,8 @@ input and the inline token editor, and blocks every other value-committing affor
 programmatic `input`/`change` dispatch) into the draft, Enter/delimiter/Tab draft commits,
 Backspace-removes-last-token, clicking a remove button, and opening or committing the inline
 editor (`editable`). The remove buttons stay focusable but render `aria-disabled="true"` and the
-disabled paint. Unlike `disabled`, it never removes the draft input, a token label, or a
+disabled paint; editable token labels stay focusable, render `aria-disabled="true"`, and drop
+their edit pointer and hover paint. Unlike `disabled`, it never removes the draft input, a token label, or a
 remove button from the tab order, never blocks `focus()`, and never excludes the current value from
 `FormData` on submit — only `disabled` does that. Turning it on while a draft is half-typed or an
 inline editor is open discards that uncommitted state without moving focus.
@@ -251,15 +253,13 @@ inline to `--lr-size-8rem`), `--lr-token-input-min-input-inline-size` (default `
 floor that input keeps once tokens have consumed the row), and `--lr-token-input-editor-inline-size`
 (default `--lr-size-6rem`, the inline size of the inline token editor opened by `editable`).
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Additional API surface:**
 
 - `--lr-token-input-token-padding` — Per-token chip padding, scaled by `size`.
 - `--lr-token-input-gap` — Gap between form/row children. Default: `var(--lr-space-xs)`.
 - `--lr-token-input-token-gap` — Gap inside token chips. Default: `var(--lr-space-2xs)`.
-- `--lr-token-input-radius` — Row/token corner radius. Default: `var(--lr-radius)`.
+- `--lr-token-input-radius` — Corner radius of the token row, its clear button and the editable
+  token labels; chips use `--lr-token-input-token-radius`. Default: `var(--lr-form-control-radius)`.
 - `--lr-token-input-token-bg` — Token chip background. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-token-input-token-color` — Token chip text color. Default: `var(--lr-color-text)`.
 - `--lr-token-input-token-radius` — Token chip corner radius. Default: `var(--lr-radius)` (`pill` rounds it fully), the same as the `lr-select` and `lr-combobox` chips.

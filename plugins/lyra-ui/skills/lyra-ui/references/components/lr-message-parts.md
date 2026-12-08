@@ -67,7 +67,8 @@ renderer would otherwise wire up for it (the `error` part's retry button's `lr-p
 `citation` part's activation `lr-citation-select`, and the composed `<lr-tool-call-chip>`/
 `<lr-tool-result-view>`/`<lr-attachment-chip>`/`<lr-widget-renderer>` children's own events) — a
 host overriding an interactive part type must reimplement whatever of that interaction it still
-wants; `accessibleLabel: string | null = null` (attribute `aria-label`);
+wants; `label?: string` (sets the group's accessible name, overridden by a host `aria-label` and
+suppressed by an explicit empty string);
 `toolDisplay: MessagePartsToolDisplay = 'chip'` (attribute `tool-display`, reflected, including the
 default — every instance carries `tool-display="chip"` until set, like `content-mode="markdown"`).
 `renderPart` is called exactly once per rendered part, in order, in both tool displays, and its
@@ -207,7 +208,7 @@ import "@aceshooting/lyra-ui/components/lr-message-parts.js";
 - `lr-remove` event — Passthrough from a rendered attachment.
 - `lr-render-error` event — Passthrough from rendered Markdown, tool-result, or widget content, or
   tool-call block (`callId` included).
-- `lr-retry-request` event — Passthrough from a rendered attachment.
+- `lr-retry` event — Passthrough from a rendered attachment.
 - `lr-search-change` event — Passthrough from rendered JSON content.
 - `lr-text-select` event — Passthrough from rendered Markdown.
 - `lr-toggle-request` event — Cancelable passthrough from a rendered reasoning panel or tool-call

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -30,7 +30,8 @@ host, and its calendar and time editor render when the browser upgrades the elem
 **Properties:**
 
 - `value: string = ''` — live ISO value. Without a zone it carries a local date and time
-  (`YYYY-MM-DDTHH:mm[:ss]`). With a zone it carries an ISO instant in UTC with a `Z` suffix.
+  (`YYYY-MM-DDTHH:mm[:ss[.sss]]`; fractional seconds a fine `step` allows are kept). With a zone
+  it carries an ISO instant in UTC with a `Z` suffix.
 - `defaultValue: string = ''` — reset value, supplied by the markup's `value` attribute.
 - `timeZone: string = ''` (attribute `time-zone`) — IANA zone for displaying and editing an
   instant. Local times in a daylight-saving gap are invalid. New entries that fall in a
@@ -55,7 +56,13 @@ host, and its calendar and time editor render when the browser upgrades the elem
 **Events:** native `input` and `change` notifications and their typed aliases `lr-input`
 and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
 submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
-`reportValidity()`, and `setCustomValidity()`) for constraint feedback.
+`reportValidity()`, and `setCustomValidity()`) for constraint feedback. The browser's validation
+bubble anchors to the date editor. The editors' own popup, clear and validity events
+(`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field.
+
+A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
+hint and error (see External descriptions in the forms guide). While the field matches
+`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 

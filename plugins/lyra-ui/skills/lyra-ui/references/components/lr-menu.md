@@ -89,7 +89,7 @@ style those on `<lr-dropdown>` when using the overlay composition.
 
 **Themeable custom properties:** the standalone menu surface and a submenu's own surface paint from
 the **shared overlay-surface family** (16.0.0) — `--lr-overlay-surface` (default
-`var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default `var(--lr-color-border-subtle)`),
+`var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default `var(--lr-color-border-subtle)`),
 `--lr-overlay-radius` (default `var(--lr-radius-container)`) and, on the submenu only,
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is declared on `:host`, so one
 declaration on `:root` (or on any ancestor, to scope it) retints this menu together with every other
@@ -175,8 +175,10 @@ A focusable action row owned by `<lr-menu>`. The host itself carries `role="menu
   the owning menu's Enter/Space handling, which forwards through `click()` for a link item so the
   anchor's own native default action runs) navigates there in addition to firing the usual
   `select()`/`lr-select` contract. The anchor carries the row's accessible name as its own
-  `aria-label` (a non-empty host `aria-label` wins, otherwise the visible label) and keeps it live
-  when either changes, because its visible label sits behind the decorative label wrapper. An
+  `aria-label` (the text a host `aria-labelledby` references, else a non-empty host `aria-label`,
+  otherwise the visible label) and keeps it live when either changes, because its visible label
+  sits behind the decorative label wrapper. A disabled or loading row, and a submenu parent, keep
+  the anchor without its `href`, so no plain, modified or middle click navigates. An
   unsafe/unparseable value falls back to the plain `<span>`, matching `lr-button`'s identical
   fallback
 - `target?: string` — native anchor `target`, used only while `href` resolves to a link. Setting it
@@ -249,9 +251,13 @@ expanding the popup.
 rows override), `--lr-menu-item-checked-color` (default `inherit`, which follows `--lr-menu-item-color`),
 `--lr-menu-item-checked-font-weight` (default
 `inherit`), and `--submenu-offset`, plus shared size/focus/color/spacing tokens. The checked hooks
-apply to a `type="checkbox" checked` or `type="radio" checked` row's `[part="base"]`, matching the
+apply to a `type="checkbox" checked` or `type="radio" checked` row's `[part="base"]` (never a
+`type="normal"` row or a submenu parent, which ignore `checked`), matching the
 checked/selected-state hooks `<lr-option>`, `<lr-select>`, `<lr-combobox>`, and `<lr-tree-item>`
-already expose; unset, a checked row paints identically to an unchecked one.
+already expose; unset, a checked row paints identically to an unchecked one. A disabled or loading
+row takes no hover or pressed fill, so its resting paint, a checked fill included, stays put under
+the pointer. Left unset, `--lr-menu-item-danger-active-bg` mixes its pressed step from
+`--lr-menu-item-danger-hover-bg`, the way the ordinary pressed fill follows `--lr-menu-item-hover-bg`.
 
 Four more row-chrome hooks land in 16.0.0, each an inline fallback so unset rendering is
 byte-identical: `--lr-menu-item-hover-bg` (default `var(--lr-color-brand-quiet)`) is the enabled
@@ -315,8 +321,12 @@ Both supported authoring shapes use the `submenu` slot:
 
 The submenu presentation is private to the parent row, not a second root-menu API. A submenu parent
 has `aria-haspopup="menu"`, explicit `aria-expanded="true|false"`, the transient
-`submenu-open` state, and a logical-direction chevron. Its submenu is named from the parent's
-accessible label unless the submenu supplies its own `aria-label` or non-default `label`.
+`submenu-open` state, and a logical-direction chevron. Its submenu is named from the parent row's
+name — the text its `aria-labelledby` references, else a non-empty `aria-label`, else its visible
+label — unless the submenu supplies its own `aria-label`, `aria-labelledby` or `label`. Disabling,
+loading, hiding or inerting a parent row closes its open submenu. Activation keys act on the focused
+row only: Enter, Space or the into-branch arrow pressed on a disabled row that script focused does
+nothing. Touch input never arms the hover intent delay.
 
 Submenus prefer the inline end of their parent and flip to the other side when necessary. When
 neither side has enough space, they can open above or below the parent, keeping their labels
@@ -365,7 +375,11 @@ mixed-case spelling to `submenuopen`, so that lowercase token is a permanent com
 Adding either spelling opens the submenu and synchronizes the other; removing either closes it and
 removes both. Internal close paths — `closeSubmenu()`, Escape, outside dismissal, selection,
 replacement, and disconnect — clear both spellings, preventing a persistent alias from reopening a
-dismissed branch. An authored initial open request remains pending until submenu content connects.
+dismissed branch. An open request made before submenu content connects — assigning `submenuOpen` or
+adding either spelling — remains pending until it does. A request made while the item is `disabled`
+or `loading` is dropped and both spellings are cleared, so enabling the item later does not open it.
+`:state(checked)` is set only for a `checkbox` or `radio` row without a submenu, matching
+`aria-checked`.
 
 ### 9.0 migration
 

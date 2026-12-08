@@ -260,7 +260,10 @@ returned content is placed inside the library-owned `row-wrapper` part; that wra
 complete built-in row, including built-in `rowActions` and appended `renderActions` content inside
 the conversation item's `actions` slot. Use `row-wrapper` for whole-row layout, `row-actions` for
 the callback-output region, and the `row-item-*` parts for the conversation item's own internals.
-With `wrapRow` unset, no wrapper element or `row-wrapper` part is rendered.
+With `wrapRow` unset, no wrapper element or `row-wrapper` part is rendered. A row render hook
+(`renderStart`, `renderExcerpt`, `renderMeta`, `renderRowContent`, `renderActions`) that throws
+omits only its own output for that row, and a throwing `wrapRow` leaves that row unwrapped inside
+its `row-wrapper`.
 
 **Methods:**
 
@@ -324,10 +327,10 @@ defaulting to `auto`, so one ancestor declaration retunes it with every other in
 button), `pin-icon` (the small pin indicator on a pinned row), `group-header`, `group-toggle` (named
 by its visible group label while `aria-expanded` reports the state),
 `group-label`, `group-adornment`, `group-icon`, `group-icon-collapsed`, `group-sticky` (`sticky-groups` only: the pinned copy of the current
-group's header, exported from the internal `lr-virtual-list`'s sticky layer — it wraps a full copy of
-the `group-header`/`group-toggle`/`group-label`/`group-adornment`/`group-icon` markup, so those parts style the real
-header row and the pinned copy alike, and the band itself is where a shadow or bottom border
-belongs), `row` (all exported across the internal `lr-virtual-list` shadow
+group's header, exported from the internal `lr-virtual-list`'s sticky layer — it wraps a visual
+copy of the `group-header`/`group-label`/`group-icon` markup, so those parts style the real header
+row and the pinned copy alike; the copy has no `group-toggle` or `group-adornment`, and the band
+itself is where a shadow or bottom border belongs), `row` (all exported across the internal `lr-virtual-list` shadow
 boundary), `row-wrapper` (the wrapper around `wrapRow` output, only present when `wrapRow` is set;
 row-only — group headers are never passed through `wrapRow`, so they never carry it), and
 `row-start`/`row-excerpt`/`row-content`/`row-meta`/`row-actions` (the library-owned wrappers around
@@ -396,8 +399,9 @@ var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))), var(--lr-color-
 var(--lr-color-mix-active)))`), and `--lr-thread-list-row-action-active-color` (default
 `var(--lr-icon-button-active-color, var(--lr-thread-list-row-action-hover-color,
 var(--lr-icon-button-hover-color, var(--lr-color-text))))`) do the same for row actions. Row actions
-and the search clear button otherwise read the shared `--lr-icon-button-*` tokens (`bg`, `color`,
-`radius` and their `-hover`/`-active` states), so an icon-button theme reaches them too.
+and the search clear button otherwise read the shared `--lr-icon-button-*` tokens (`bg`, `border`,
+`color`, `radius` and their `-hover`/`-active` states), so an icon-button theme reaches them too.
+Under forced colors a hovered or pressed row action paints `Highlight`/`HighlightText`.
 
 **Themeable search geometry:** `--lr-thread-list-search-padding` (default `var(--lr-space-s)`) is
 the gutter around the search row and `--lr-thread-list-search-gap` (default `var(--lr-space-xs)`)

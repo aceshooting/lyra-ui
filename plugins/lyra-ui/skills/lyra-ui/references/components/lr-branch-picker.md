@@ -24,14 +24,15 @@ For the previous and next buttons, set `--lr-icon-button-radius` for the corners
 
 Set `disabled` to disable both chevrons and their toolbar actions while preserving the current position.
 
-The "‹ 2 / 5 ›" navigator across regenerated/edited variants of one message. Pure controlled: it
+The "‹ Version 2 of 5 ›" navigator across regenerated/edited variants of one message. Pure controlled: it
 never mutates its own `index` — the same contract `<lr-pagination>` already establishes for
 `page`. The host listens for `lr-branch-change`, swaps the displayed branch content, and applies
 the new `index` back. Renders nothing at all while `count < 2`, so a host can bind it unconditionally
 on every message regardless of whether that message actually has multiple branches yet.
 
 **Properties:** `index: number = 0` (reflected) and `count: number = 1` (reflected) — the current
-0-based branch and the total branch count. `label?: string` — accessible name for the group.
+0-based branch and the total branch count. `disabled: boolean = false` (reflected) — disables both
+chevrons and toolbar actions while preserving position. `label?: string` — accessible name for the group.
 Omitting it localizes the default `branchPickerLabel` message; an explicit empty string suppresses
 that default and renders no label.
 
@@ -47,4 +48,4 @@ provider's logical toolbar actions change availability or order.
 
 **CSS parts:** `base` (the group wrapper, `role="group"`), `previous-button`, `next-button`,
 `previous-glyph` and `next-glyph` (the chevron inside each button — target these to swap the
-arrow without restyling the button), and `position` (the visible "2 / 5" text).
+arrow without restyling the button), and `position` (the visible "Version 2 of 5" text).

@@ -109,7 +109,7 @@ The granular date-input entry loads its calendar when opened. Await `show()` or 
 Inline month-grid calendar, not form-associated (used standalone or embedded inside
 `lr-date-input`'s popover).
 
-**Properties (30):**
+**Properties:**
 
 - `captionLayout: LyraDatePickerCaptionLayout = 'label'` (`'label'|'dropdown'|'dropdown-months'|
   'dropdown-years'`; attribute `caption-layout`, not reflected; unknown values become `label`) — a
@@ -179,7 +179,7 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   of numbers; unlike the time range, a bound may be left open. `appliedPreset` is the caller's own
   entry object on both. Assign a new array to update; mutating an array and assigning it again does not.
 - A preset may supply `resolve(now: Date)`, which is called on each activation with the current
-  instant. Return `LyraDateRangePresetBounds` with local ISO `start` / `end` dates and optional
+  instant, moved to the `today` date when `today` is set. Return `LyraDateRangePresetBounds` with local ISO `start` / `end` dates and optional
   `startTime` / `endTime`, or return `null` to leave the selection alone. The returned dates
   follow the same bounds and range constraints as static presets. Relative presets indicate
   selection by the identity of `appliedPreset`. They do not resolve during render.
@@ -232,7 +232,10 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `aria-readonly="true"`.
 - `size: LyraSize = 'm'` (reflected; the shared `2xs`–`xl` ladder plus
   `small`/`medium`/`large` aliases)
-- `today: string = ''` (reflected ISO override for deterministic today styling/constraints)
+- `timeZone: string = ''` (attribute `time-zone`, not reflected) — IANA reporting zone for the
+  instant accessors, today and relative-preset anchors; empty uses the browser zone
+- `today: string = ''` (reflected ISO override for deterministic today styling, constraints and
+  relative-preset anchors)
 - `value: string = ''` (reflected)
 - `valueAsDate: Date | null` and `valueAsRange: { from: Date|null; to: Date|null }` (JS-only
   accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
@@ -316,9 +319,6 @@ day-cell/grid-column size; its private default follows the `size` tier — `2xs`
 (default `var(--lr-color-border)`) style the `[part="base"]` calendar surface; `frame="plain"`
 paints neither the background nor the border.
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Optional peer deps:** none.
 
 ### `lr-date-input`
@@ -335,7 +335,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (45):**
+**Properties (52):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -376,6 +376,9 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `distance: number = 0` (reflected; finite offset from the anchor)
 - `firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto'` (reflected)
 - `form: HTMLFormElement | null` (JS-only FACE owner)
+- `granularity: LyraDatePickerGranularity = 'day'` — select one day, a whole week, a month
+  (`YYYY-MM`) or a year (`YYYY`). Week granularity submits a day range; month and year select one
+  period in either `mode`
 - `hint: string = ''`
 - `isDateDisabled?: (date: Date) => boolean` (JS only)
 - `label: string = ''`
@@ -396,8 +399,13 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   picker lives in this component's shadow root, so a consumer has no route to it. The row's parts
   are re-exported as `presets`/`preset-button`, and `appliedPreset` above reports which entry
   produced the current value
+- `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
+  places the nested range calendar's preset list above the calendar (`top`) or at its inline
+  start (`start`), which widens the popup to fit both
 - `readonly: boolean = false` and `required: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected; `2xs`–`xl` and aliases)
+- `timeZone: string = ''` (attribute `time-zone`) — IANA reporting zone for the instant
+  accessors, today and preset anchors; empty uses the browser zone
 - `today: string = ''` (reflected ISO override)
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open calendar popover in the
   browser top layer where the native Popover API exists, so it paints above a sibling stacked over
@@ -539,9 +547,9 @@ With no label text the part is hidden and no glyph is painted.
 `small`/`medium`/`large` aliases and inherited `--lr-theme-form-control-height-*` overrides.
 Inherited or direct public values win. `pill` changes the private radius default to
 `--lr-radius-pill`; a public `--lr-date-input-radius` still wins. `--lr-date-input-color`
-(default `inherit`) recolors the row's own text; `appearance="accent"` defaults it instead to
-`var(--lr-color-on-brand)`, keeping the placeholder and clear/calendar actions readable on the loud
-brand fill.
+(default `inherit`) recolors the row's own text. Every appearance keeps that inherited default:
+`appearance="accent"` paints the quiet `--lr-color-brand-quiet` tint, on which the typed date
+keeps its normal contrast.
 
 Calendar and clear actions fit inside the selected row height while retaining at least 24×24
 CSS-pixel targets. At the default root size, rows measure 30/40/48/56px for s/m/l/xl; 2xs and xs

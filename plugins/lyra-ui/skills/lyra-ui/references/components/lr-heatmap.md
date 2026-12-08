@@ -283,7 +283,7 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   rather than clipped mid-glyph — clipping read as a rendering fault, truncation reads as "there is
   more here". `cellText` still carries the full label to the tooltip and the keyboard announcement.
   A malformed value is ignored rather than collapsing the gutter. Calendar mode is unaffected; it
-  has its own fixed weekday gutter
+  sizes its weekday gutter through `data.weekdayLabelWidth`
 - `colLabelHeight?: number | 'auto'` (attribute `col-label-height`, not reflected, `'auto'` new in
   11.0.0) — height, in CSS px, of the matrix column-label band, or `'auto'` to measure the labels
   and size the band to fit them. Under a non-zero `colLabelRotation` the measurement projects each
@@ -324,8 +324,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   scroll with the canvas they cover. The grid keeps this component's physical LTR geometry under
   `dir="rtl"`, so the frozen gutter stays on the same physical side as the labels the canvas paints.
   Matrix mode only, like `matrixGeometry`: the property is read in calendar mode but has no effect
-  there, since a calendar's axes are a different geometry (fixed weekday gutter, month band, and the
-  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
+  there, since a calendar's axes are a different geometry (the `data.weekdayLabelWidth` weekday
+  gutter, month band, and the optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
   scrolling bitmap, and an unsupported value normalizes to it.
   The union is re-exported from the package root as `LyraHeatmapStickyLabels`, so a typed consumer
   can annotate a variable or a framework prop with it. Everything positioned in canvas coordinates
@@ -502,7 +502,7 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   calendar mode) and its value. `CalendarCellPos.date` is a **required** ISO `yyyy-mm-dd` string,
   present for every grid position — including a sparse gap position with no matching entry in `days`
   at all, which still sits on a real calendar day (that case simply reports the `-1` "no data" value
-  alongside it). It lets a callback key off the date without re-deriving the grid's own
+  alongside it, or `NaN` once `domain` or `midpoint` opts into signed data). It lets a callback key off the date without re-deriving the grid's own
   anchor-week arithmetic; `MatrixCellPos` is unchanged, and so is `lr-cell-activate`'s detail.
   Unset (the default) falls back to localized matrix row/column/value or calendar date/value
   templates. The default English catalog renders "Row X, Col Y: value" (matrix) / "Jan 15: value"
@@ -596,7 +596,9 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
 **Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
 underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
-`row,column,value` row per real matrix cell, or `date,value` per real calendar day. Finite numeric
+`row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
+numeric record for a date owns it and a later duplicate is not exported again. Malformed records
+(a `null` day, a non-array row) are skipped rather than failing the export. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain
 guarded against spreadsheet formulas. The PNG form
 includes the painted axes, cells, focus/selection/annotation overlays, and frozen
@@ -698,6 +700,10 @@ also reused by `[part="canvas"]`'s own `:focus-visible` outline so the two stay 
 the pointer-hover outline on the canvas and accessible cells. Set it to `transparent` to omit
 that outline while retaining keyboard-focus and pressed feedback. Leaving it unset preserves
 existing hover styling; native forced-color adjustment remains enabled.
+`--lr-heatmap-axis-hover-bg` (default
+`color-mix(in srgb, var(--lr-color-brand) 12%, transparent)`) fills a hovered `axisSelection` row
+or column label, and `--lr-heatmap-axis-pressed-color` (default `var(--lr-color-brand)`) draws the
+edge marking a fully selected one.
 
 `--lr-heatmap-color-steps-gradient` (default
 `linear-gradient(to right, var(--lr-heatmap-scale-lo), var(--lr-heatmap-scale-hi))` — the gradient
@@ -733,7 +739,7 @@ legend on whichever edge `legend-placement` puts it); the continuous ramp reads 
 `var(--lr-size-6rem)`), `--lr-heatmap-legend-ramp-block-size` (default `var(--lr-size-0-5rem)`)
 and `--lr-heatmap-legend-ramp-radius` (default `var(--lr-size-2px)`). The suffixes match the chart
 and map legend tokens. Also consumes `--lr-color-text-quiet` (axis label
-color), `--lr-space-xs`, `--lr-radius`/`--lr-shadow` (tooltip box), and `--lr-focus-ring-width`/
+color), `--lr-space-xs`, `--lr-radius`/`--lr-shadow-m` (tooltip box), and `--lr-focus-ring-width`/
 `--lr-focus-ring-offset` (the real `[part="canvas"]:focus-visible` DOM outline, stroked in the
 same color as `--lr-heatmap-focus-ring-color`).
 

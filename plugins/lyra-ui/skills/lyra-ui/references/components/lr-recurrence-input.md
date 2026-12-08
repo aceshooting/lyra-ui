@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -28,11 +28,11 @@
 </form>
 ```
 
-This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule.
+This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule; as in crontab, a day field is restricted when it does not start with `*`, so `*/2` in day of month still requires the weekday too.
 
 The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones report a localized validation error. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
 
-`part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
+`part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC, and removing the attribute restores UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
 
 The JavaScript properties are `timeZone`, `previewCount`, and `withPresets`. The preset selector is
 hidden by default. Expressions are limited to 512 characters. The control inherits `defaultValue`, `getForm()`, `customError`,
@@ -42,7 +42,9 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 - The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 - Native `input` and `lr-input` fire during user edits. The alias carries `{ value }`.
 - Native `change` and `lr-change` report committed text and preset edits. The alias carries
-  `{ value, valid }`, where `valid` is the current form validity when the edit is committed.
+  `{ value, valid }`, where `valid` is the current form validity when the edit is committed. A
+  preset pick passes through the same cancelable `lr-change-request` as a typed commit; a veto
+  restores the previous expression and the selector follows it.
 - `lr-clear` reports use of the built-in clear button after the edit and commit events.
 - `lr-input-settled` reports a debounced text edit with `{ value }` when `debounce` is enabled.
 - `focus` and `blur` relay the native text input's focus changes.
@@ -52,7 +54,7 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
 `enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `keypad`, `label-display`,
-`label-placement`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
+`label-placement`, `match`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
 `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
 base input and its type-specific applicability. Cron validation uses the schedule's five fields.
@@ -61,14 +63,15 @@ base input and its type-specific applicability. Cron validation uses the schedul
 `end`, `prefix`, `suffix`, `clear-icon`, `show-password-icon`, and `hide-password-icon` slots.
 
 **CSS parts:** `description`, `preview`, and `presets` expose the localized schedule, upcoming
-times, and optional preset selector. The inherited parts are `base`, `form-control`,
-`form-control-label`, `form-control-input`, `form-control-help-text`, `input-wrapper`,
-`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
+times, and optional preset selector; the selector is dimmed while the field is disabled or
+read-only. The inherited parts are `base`, `form-control`, `form-control-label`, `label`,
+`form-control-input`, `form-control-help-text`, `input-wrapper`, `input`, `hint`, `error`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
 `password-toggle-button`, and, with `keypad`, `keypad` and `keypad-key`.
 
 **Inherited CSS properties:** The control uses the `lr-input` and shared form-control tokens:
 
 - `--lr-form-control-focus-shadow`, `--lr-form-control-font-size`, `--lr-form-control-invalid-border-color`,
+  `--lr-form-control-transition`,
   `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-label-color`,
   `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-gap`,
   `--lr-form-control-label-inline-size`, `--lr-form-control-label-line-height`,

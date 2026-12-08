@@ -41,7 +41,9 @@ snap pitch), `gap: number | string = 8` (both axes), `collision: 'reject' | 'pus
 Ctrl/Cmd+Arrow), `cellsResizable: boolean = false` (attribute `cells-resizable` — the resize handle
 plus Ctrl/Cmd+Shift+Arrow; both use the visual arrow direction, so under `dir="rtl"` ArrowLeft widens a cell and ArrowRight narrows it), `readonly: boolean = false` (reflected — disables every gesture
 grid-wide), `accessibleLabel: string | null = null` (attribute `aria-label`, falls back to a
-localized grid name). `rowHeight` and `gap` take a number of pixels or a CSS length (`px`, `rem`,
+localized grid name, including for whitespace alone; an explicitly empty value leaves the region
+unnamed), `omittedCells: number` (read-only — input positions beyond the 1,000-position `layout`
+limit on the latest assignment). `rowHeight` and `gap` take a number of pixels or a CSS length (`px`, `rem`,
 `em`, `vw`, `vh`), resolved to pixels when the grid renders — `rem` against the document root, `em`
 against the grid; a numeric attribute value parses to a number, and an unresolvable value falls back
 to the default.
@@ -76,8 +78,9 @@ attribute for a library-owned node.
 The default content assigns a version-two document created from `cell.widget` to
 `<lr-widget-renderer>.document`; it never uses the legacy `tree` input. Pointer gestures admit only
 the primary button/pointer and ignore controls, links, labels, editable content, and interactive
-roles in the composed path; the press still propagates, so an open dropdown or popover light-dismisses. Keyboard resizing uses physical directions in both LTR and RTL:
-Right/Down grow and Left/Up shrink, while pointer resizing retains the logical inline-end handle.
+roles in the composed path; the press still propagates, so an open dropdown or popover light-dismisses.
+Only one drag or resize gesture runs at a time. Keyboard resizing follows the visual arrow direction
+(under RTL, ArrowLeft widens), while pointer resizing uses the logical inline-end handle.
 
 In the narrow stacked layout, a cell that currently owns a resize handle keeps at least the shared
 interactive-action block-size (`--lr-icon-button-size`). The handle is absolutely positioned and

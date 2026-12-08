@@ -36,13 +36,17 @@ slotted content pass through. Programmatic query assignments remain silent.
 The normalized `value` present at the first update is the form reset default. Later property writes
 and user edits change only the live query; `form.reset()` restores that initial model, clears
 interaction/touched state and the save-name draft, and retains a caller-set custom validity message
-like a native control.
+like a native control. Validation messages follow later `locale`, `.strings` and catalog changes.
+While disabled (directly or through a fieldset) the builder reports `aria-invalid="false"` and its
+fields show no inline error. Committing either hop select reveals an invalid hop range on
+`max-hops`.
 
 Removing a focused relationship/node filter chip moves focus to the adjacent chip, or to that
-filter's add picker when no chips remain. `savedQueries` is controlled: when the host applies a
-focused accepted `lr-query-delete` notification, focus follows the adjacent saved-query delete
-action, or the stable save-name input when the list becomes empty. Updates that did not remove the
-focused control never move external focus.
+filter's add picker when no chips remain. `savedQueries` is controlled: when the host removes the
+saved query whose Load or delete action holds focus (for example after an accepted
+`lr-query-delete`), focus follows the same action of the adjacent saved query, or the stable
+save-name input when the list becomes empty. Updates that did not remove the focused control never
+move external focus. A saved query with a blank `name` is labelled by its `id`.
 
 **Properties and getters:** clone-owned frozen `value: GraphQuery`; `customError` (`custom-error`),
 `label`, `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
@@ -121,10 +125,8 @@ shared `--lr-icon-button-bg` (default `transparent`), `--lr-icon-button-border` 
 `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-hover-color` and `--lr-icon-button-active-color`. Unset hooks preserve the current shared
 surface/text/brand/danger colors and hover/active mixes. They are inline `var()` fallbacks at the
 longhand that consumes them, so an override on a parent themes every descendant builder without
-being shadowed by a declaration on the component host.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
+being shadowed by a declaration on the component host. An unset
+`--lr-graph-query-builder-save-active-bg` mixes the pressed Save fill from the Save hover fill.
 
 **Additional API surface:**
 

@@ -62,8 +62,9 @@ surface without hydration. See [component looks without hydration](../shared/nat
   cascade into it — disable each card explicitly.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — the accessible name of the
   native whole-card owner: the activation button without `href`, or the stretched link with it.
-  An explicitly empty value is retained; only an absent value falls back to card or linked content,
-  so set it explicitly for a card whose content is an image or a chart.
+  An explicitly empty value is retained; only an absent (or whitespace-only) value falls back to
+  card or linked content, so set it explicitly for a card whose content is an image or a chart.
+  That content-derived name reads every slot, header and footer included, and follows their edits.
 - `href?: string` — when set, a real stretched `<a href=...>` renders behind the consumer slots for
   a whole-card link (e.g. a wide CTA tile). A click on noninteractive card content follows that
   link. Modifier-clicks and middle-clicks use the browser’s native link behavior on noninteractive
@@ -104,19 +105,23 @@ content), `header-actions` and `footer-actions` (controls aligned with those ver
 `actions` (horizontal-card actions; retained as the legacy header-actions spelling vertically), and
 `label-end` (inline content such as an `lr-help` or a badge right after the header content, before the
 header actions; opens the header by itself; part `label-end`, token `--lr-card-label-end-gap`; hidden
-in the horizontal orientation).
+in the horizontal orientation). A label-end that opens the header or wraps onto its own line starts
+at the header's padding edge. A horizontal card shows only `actions` beside the body, so
+`header-actions` content alone opens no empty actions box there.
 
 **CSS parts:** `base` (the outer container — a `<div>`, or a stretched `<a>` behind consumer slots
 when `href` is set), `label-end` (wrapper around the `label-end` slot, hidden entirely when empty),
 `activation-button` (the native whole-card action, rendered only while `actionable` without `href`;
 it is absolutely positioned across the card, `pointer-events: none` so it never intercepts a click
 meant for slotted content, and it owns the card's `:focus-visible` ring), `media` and `image`
-(aliases on the wrapper around both media slots, hidden entirely when empty), `header` (wrapper around the `header` slot and
-`actions`, hidden entirely when both are empty), `actions` (wrapper around the `actions` slot,
-hidden entirely when empty), `body` (wrapper around the default slot), `footer` (wrapper around the
+(aliases on the wrapper around both media slots, hidden entirely when empty), `header` (wrapper around the `header` and
+`label-end` slots and `actions`, hidden entirely when all are empty), `actions` (wrapper around the
+`actions` and `header-actions` slots, hidden entirely when empty), `body` (wrapper around the default slot), `footer` (wrapper around the
 `footer` and `footer-actions` slots, hidden entirely when both are empty).
 
-The actionable button and linked anchor receive the host's `aria-describedby` references.
+The card's semantic owner (the activation button, the linked anchor, or the passive base) receives
+the host's `aria-describedby` references, including targets inserted later, and hands them over
+when the owner changes.
 Canceling the native click suppresses card activation. Keyboard focus rings sit inside the card,
 and an actionable accent stripe keeps its configured color on hover.
 
@@ -130,7 +135,7 @@ tokens — `--lr-color-border`/`-border-subtle`/`-surface`/`-brand`/`-brand-quie
 `--lr-space-s`/`-m`, `--lr-transition-fast`, `--lr-focus-ring-*`.
 Appearance and interaction paint can be rethemed independently through `--lr-card-outlined-bg`
 (the DEFAULT `outlined` appearance's background, and `accent`'s, which adds a stripe without
-restating a surface — defaults to `var(--lr-color-surface)`, mirroring `<lr-details>`'s
+restating a surface — defaults to `var(--lr-color-surface-container-low)`, mirroring `<lr-details>`'s
 `--lr-details-outlined-bg`), `--lr-card-filled-bg`,
 `--lr-card-filled-outlined-bg`, `--lr-card-accent-border-color`,
 `--lr-card-interactive-hover-border-color`, `--lr-card-interactive-active-border-color`, and

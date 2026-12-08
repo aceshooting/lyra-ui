@@ -156,9 +156,10 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   zero, fractions are truncated, and the final positive ARIA integer saturates safely. No effect in
   `'listitem'` mode.
 - `overscan: number = 6` — extra rows rendered beyond the visible viewport on each side; finite
-  values are floored and clamped to 0–100, while non-finite values use the default 6, so an invalid
-  runtime value cannot disable windowing and render the entire collection. The row holding focus stays
-  mounted outside this window until focus leaves it, so keyboard scrolling never drops focus to `<body>`.
+  values are floored and clamped to 0–100, while non-finite values and a blank attribute use the
+  default 6, so an invalid runtime value cannot disable windowing and render the entire collection.
+  The row holding focus stays mounted, and focused, outside this window until focus leaves it, so
+  keyboard scrolling or a long programmatic jump never drops focus to `<body>`.
 - `activeItemId: string | number | '' = ''` (attribute `active-item-id`) — when set and it matches a row's `keyFunction`
   result (compared with `Object.is` against the typed value — attribute values arrive as strings, so
   assign the property directly for a numeric key), that row is smoothly scrolled into view whenever
@@ -410,9 +411,10 @@ default estimate with sparse `ResizeObserver` measurements for rows that have ac
   keyboard-interaction contract a real `listbox` requires. `active-item-id` only scrolls a row into view and
   marks it `aria-current`; it is not a selection widget. Compose your own selection behavior on top if
   needed.
-- `[part="base"]` carries `tabindex="0"` unconditionally, since `renderItem`'s caller-supplied content
-  isn't guaranteed to contain a focusable element and an otherwise-unreachable-by-keyboard scroll
-  region would result.
+- `[part="base"]` carries `tabindex="0"` whenever it owns the scrollport, since `renderItem`'s
+  caller-supplied content isn't guaranteed to contain a focusable element and an
+  otherwise-unreachable-by-keyboard scroll region would result. Under an external `scrollElement` it
+  drops the tab stop, because that element does the scrolling.
 - Ordinary row content wraps by default, including long unbroken values. Set `white-space: nowrap`
   only for content that intentionally needs an unbroken horizontal scrollport; it overrides that
   default without clipping the row.

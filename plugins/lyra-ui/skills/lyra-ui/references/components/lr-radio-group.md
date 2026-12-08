@@ -18,7 +18,7 @@
 
 ## `lr-radio-group`
 
-`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options.
+`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options on its own row, aligned under them.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The default label size follows `--lr-form-control-font-size`.
@@ -75,7 +75,9 @@ error is projected only after interaction (a selection, or focus leaving the gro
 validity check (`reportValidity()`, or form-level validation), while explicit error chrome is
 immediate. While the group matches `:state(user-invalid)` the option collection is outlined with
 `--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`), and a disabled group dims its
-label, hint and error to `--lr-opacity-disabled` like `lr-checkbox-group`.
+label, hint and error to `--lr-opacity-disabled` like `lr-checkbox-group`. A disabled group (own or
+fieldset) is barred from validation, so it exposes `aria-invalid="false"` unless `errorText` or the
+`error` slot supplies explicit error chrome.
 
 **Events:** per owned selection — including keyboard activation — the group emits, in order,
 a bubbling/composed `Event` named `input`, `lr-input`, a bubbling/composed `Event` named
@@ -106,7 +108,8 @@ mutation-observer turn. `lr-invalid` (no detail) is group-owned and fires when t
 check fails; a consumer listening above the group does not receive a second prefixed alias from the
 child validity owner.
 
-**Slots:** default radios, `label`, `hint`, `help-text` (Shoelace hint alias), `error`.
+**Slots:** default radios, `label`, `toolbar` (supplementary controls, independent of selection),
+`hint`, `help-text` (Shoelace hint alias), `error`.
 
 **CSS parts:** `base`, `form-control`, `label` / `form-control-label`, `toolbar`, `radios` /
 `form-control-input` / `button-group` / `button-group__base`, `hint` /
@@ -125,8 +128,9 @@ hidden and no glyph is painted.
 options and its messages, scaled by `size` through the shared control ladder —
 `--lr-radio-group-option-gap` (default `calc(var(--lr-form-control-height) * 0.2)`), the gap
 between adjacent options (the same split as `lr-checkbox-group`), and
-`--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`), the border around the options
-while the group is `:state(user-invalid)`.
+`--lr-radio-group-invalid-border-color` (default `var(--lr-color-danger)`, through the shared
+`--lr-form-control-invalid-border-color` when that is set), the border around the options while the
+group is `:state(user-invalid)`.
 
 **Methods:** `setCustomValidity(message = '')` sets or clears a group-level consumer error. A
 non-empty message raises `customError` and blocks submission; `setCustomValidity('')` and

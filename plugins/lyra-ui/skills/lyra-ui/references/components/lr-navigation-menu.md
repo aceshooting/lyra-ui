@@ -159,8 +159,12 @@ a localized accessible name on its interactive element and supply its tooltip.
 **Custom properties:** `--lr-navigation-menu-gap` (default `var(--lr-space-xs)`, both layouts),
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),
 `--lr-navigation-menu-indicator-color` (default
-`var(--lr-overlay-border, var(--lr-color-border-subtle))`, matching the panel edge), and
-`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`),
+`var(--lr-overlay-border, var(--lr-color-border-subtle))`, matching the panel edge), the
+collapsed-layout toggle's `--lr-navigation-menu-toggle-hover-bg` (default
+`var(--lr-color-brand-quiet)`), `--lr-navigation-menu-toggle-hover-color` (default
+`var(--lr-color-brand)`), `--lr-navigation-menu-toggle-active-bg` (default a `color-mix()` of
+`--lr-color-brand-quiet` toward `--lr-color-mix-partner`) and
+`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed),
 `--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
 `mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
 size before it expands again; negative values behave like `0`), and
@@ -283,7 +287,9 @@ never below `--lr-icon-button-size`), `--lr-navigation-menu-item-font-size` (def
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-item-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-item-active-bg` (default a `color-mix()` of
 `--lr-color-brand-quiet` toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
-(default `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-item-active-color` (default
+(default `var(--lr-color-brand-quiet)`; unless the hover or active background is set, hovering or
+pressing an open trigger mixes from this fill, and under forced colors an open trigger keeps a
+system-colour outline), `--lr-navigation-menu-item-active-color` (default
 `var(--lr-color-text)`), `--lr-navigation-menu-item-current-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-item-current-font-weight` (default
 `var(--lr-font-weight-semibold)`), `--lr-navigation-menu-panel-padding` (default `var(--lr-space-s)`),
@@ -310,7 +316,3 @@ The item does not take the `size` ladder.
 </lr-navigation-menu-item>
 <lr-navigation-menu-item href="https://example.com/" target="_blank" rel="external">Example</lr-navigation-menu-item>
 ```
-
-- **`components-layout-menubar-contracts`** — Typed pass-through menu selection.
-  Import: `@aceshooting/lyra-ui/components/layout/menubar/menubar.class.js`.
-  `LyraMenubarEventMap { 'lr-select': CustomEvent<MenuItemSelectDetail>; }`

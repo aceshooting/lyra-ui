@@ -141,8 +141,8 @@ keyboard-focusable scroll region), `empty`, `category`, `category-heading`,
 form-control chain as `<lr-tool-param-form>`'s fields; point the height at another
 `--lr-form-control-height-*` tier to pick a different density. The trailing
 inline gutter is reserved for the overlaid `search-clear` button and is not a knob. When a
-component-specific geometry hook is unset, the field also honors matching `--lr-input-*` and
-`--lr-form-control-*` hooks. Its clear action honors the shared `--lr-icon-button-*` paint hooks.
+component-specific geometry hook is unset, the field honors matching `--lr-form-control-*`
+hooks. Its clear action honors the shared `--lr-icon-button-*` paint hooks.
 The search field remains a filter toolbar, with the native editing hints listed above. The scrollable
 tool list's mouse-hover preview on `[part="body"]` has its own four-longhand outline shape:
 `--lr-tool-select-dialog-body-hover-outline-width` (default `var(--lr-border-width-thin)`),
@@ -150,9 +150,11 @@ tool list's mouse-hover preview on `[part="body"]` has its own four-longhand out
 `--lr-tool-select-dialog-body-hover-outline-color` (default `var(--lr-color-border)`, set to
 `transparent` to opt out entirely), and `--lr-tool-select-dialog-body-hover-outline-offset`
 (default `calc(-1 * var(--lr-border-width-thin))`, kept inward so the ring isn't clipped by the
-body's own scrolling). Unset, all four resolve to the rule's previous literal paint. Plus shared
+body's own scrolling); when unset, width and color fall back through
+`--lr-theme-scroll-region-hover-outline-width` and `--lr-theme-scroll-region-hover-outline-color`
+before their literal defaults. Plus shared
 `--lr-space-*`, `--lr-color-surface/-border/-border-subtle/-text/-text-quiet/-warning`, `--lr-radius`,
-`--lr-shadow`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
+`--lr-shadow-xl`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 **Optional peer deps:** none — internally renders `<lr-checkbox>` and `<lr-switch>`, both bundled
 dependencies of this package imported directly, not optional peers.

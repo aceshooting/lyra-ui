@@ -21,8 +21,9 @@ A boolean form control. `role="checkbox"` with an `aria-checked` that can also b
 visual box/checkmark. Structurally the same idea as `<lr-switch>` (form-associated via
 `ElementInternals`, click and Space toggle) but with checkbox semantics.
 
-Value event details capture the user’s edit. Disabling or removing the control during
-`input` ends that interaction before `change`.
+Value event details capture the user’s edit. Disabling or removing the control from an `input`
+listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
+carrying that captured edit.
 
 Removing `error-text` safely omits the message while preserving native `null` property readback.
 Explicit empty text stays empty; later supplied text renders normally.

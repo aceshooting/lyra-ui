@@ -51,7 +51,8 @@ instead, the same route `<lr-chat-viewport>` and `<lr-terminal>` take. The entri
 _mounted_ with are treated as existing transcript rather than newly spoken captions, so the first
 render only records them. `follow: boolean = true`
 (reflected), `withTimestamps: boolean = false` (attribute `with-timestamps`), `formatTimestamp?:
-(date: Date) => string` (attribute: false), `maxRenderedEntries: number = 500` (attribute
+(date: Date) => string` (attribute: false; a formatter that throws, or returns `null`/`undefined`,
+falls back to the built-in short time), `maxRenderedEntries: number = 500` (attribute
 `max-rendered-entries`) — `0` explicitly renders every entry; a positive value keeps only the newest N,
 `sessionId: string = ''` (attribute `session-id`) — changing session identity clears finalized-ID
 announcement history and treats the new session's current entries as a silent baseline,

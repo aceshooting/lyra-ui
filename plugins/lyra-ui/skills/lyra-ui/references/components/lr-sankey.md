@@ -19,8 +19,7 @@
 Show how quantities move across stages. The SVG lays out nodes in columns and connects them
 with ribbons whose thickness is proportional to the flow. Each node represents the greater of
 its incoming and outgoing totals. The legend identifies nodes with outgoing flows and uses the
-same colors as their ribbons. Where space permits, a ribbon displays its supplied label or
-its formatted value.
+same colors as their ribbons. Where space permits, a ribbon displays its supplied label.
 
 | Property | Attribute | Purpose |
 | --- | --- | --- |
@@ -64,7 +63,7 @@ carries `LyraSankeyDatum` detail. Node detail is `{ kind: 'node', id, label, val
 An unlabelled link uses a localized description of its endpoints for the event label.
 
 Nodes and ribbons use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
-**CSS custom properties:** `--lr-sankey-height`.
+**CSS custom properties:** `--lr-sankey-height`, `--lr-sankey-label-max-size`.
 **CSS parts:** `base`, `plot`, `description`, `node`, `node-label`, `link`, `link-label`,
 `tooltip`, `legend`, `legend-item`, `legend-swatch`, `legend-label`, `data-table`,
 `data-table-toggle`, `empty`, `loading`, `error`, and `limit`.

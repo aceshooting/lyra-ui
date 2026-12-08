@@ -42,7 +42,8 @@ the tag and its member vocabulary: `<lr-details summary="..." open>` becomes
 
 - `mode: 'single' | 'single-collapsible' | 'multiple' = 'multiple'` (reflected). `multiple` allows
   any number of expanded items. `single` permits at most one and activating the expanded item is a
-  no-op. `single-collapsible` permits at most one but allows zero.
+  no-op. `single-collapsible` permits at most one but allows zero. An unsupported value falls back
+  to `multiple`, and an unsupported attribute value is rewritten to it.
 - `iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected),
   `headingLevel: string = '3'` (attribute `heading-level`, reflected; `1`–`6` select that heading,
   `none` omits it, and every other value renders the documented h3 fallback), and
@@ -62,7 +63,8 @@ authority: migrate `multiple` to `mode="multiple"`, and `multiple="false"` to th
 (reflected — blocks activation and sets `aria-disabled="true"`; its native summary uses
 `tabindex="-1"` while disabled so sequential navigation matches a disabled accordion-item
 trigger), `summary: string = ''`, `name: string = ''` (reflected — disclosures with the same
-non-empty name in one document or shadow root are mutually exclusive),
+non-empty name in one document or shadow root are mutually exclusive; when an open peer vetoes its
+`lr-hide`, the disclosure that would have joined it open closes instead),
 `appearance: 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'` (reflected),
 `iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical),
 `lazy: boolean = false` (reflected), and `size`.
@@ -302,7 +304,8 @@ sets the item's base text size. The trigger minimum height follows the form-cont
 `--lr-accordion-item-hide-duration` (both default `var(--lr-duration-base)`), and
 `--lr-accordion-item-easing` (default `var(--lr-easing-standard)`). The mapped unprefixed names
 `--spacing`, `--show-duration`, `--hide-duration`, and `--easing` remain accepted aliases and win
-when set. Panel and icon transitions stop under `prefers-reduced-motion: reduce`. The trigger
+when set. Panel and icon transitions stop under `prefers-reduced-motion: reduce` in both
+directions, custom durations included. The trigger
 button's and panel content's padding can also be tuned independently of each other and of
 `--lr-accordion-item-spacing`: `--lr-accordion-item-summary-padding-block` and
 `--lr-accordion-item-summary-padding-inline` control the trigger button alone, and

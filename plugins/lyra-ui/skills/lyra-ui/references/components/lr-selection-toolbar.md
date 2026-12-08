@@ -48,8 +48,9 @@ overridden. Observation is rebound to the current document realm when the toolba
 `lr-dismiss` (`null`, Escape); `lr-copy` (frozen `{ ok: true, text }`, only after the clipboard
 write fulfills); and, on failure, `lr-error` (`null`) plus frozen `lr-copy-error`
 (`{ ok: false, text, reason, error }`). A failed copy does not emit the action event.
-Detaching and later reinserting the same open instance re-establishes positioning and Escape
-ownership even when the detach lasts past an event-loop turn.
+Detaching and later reinserting the same open instance re-establishes positioning, the top-layer
+escape and Escape ownership, including a synchronous reparent and a detach that lasts past an
+event-loop turn.
 
 **CSS parts:** `toolbar`, `action`, `action-ask`, `action-quote`, `action-cite`, `action-copy`.
 
@@ -79,7 +80,7 @@ have no placement-gap basis. Invalid values fall back to the default and negativ
 `visualViewport` bounds and offsets when available, including after visual-viewport changes.
 
 The toolbar is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.

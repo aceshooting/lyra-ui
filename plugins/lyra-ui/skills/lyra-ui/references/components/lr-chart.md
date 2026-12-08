@@ -268,10 +268,10 @@ canvas capability becomes available.
   x-axis's own labels (line/bar's `labels` strings) — Chart.js's category scale passes the tick
   index to `ticks.callback`, not the label text
 - `formatter?: LyraChartFormatter` (attribute: false) — the family-wide context-object formatter:
-  `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis? }) => string`.
+  `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis?, percentage? }) => string`.
   `surface` identifies `visual`, `spoken`, `export`, `tick`, `tooltip`, `legend`, or `table`.
-  `statistic`, when present for a structured datum or stack total, is one of `x`, `y`, `r`,
-  `min`, `q1`, `median`, `q3`, `max`, or `total`. It takes precedence over the legacy positional
+  `statistic`, when present for a structured datum, color encoding, or stack total, is one of `x`, `y`, `r`,
+  `color`, `min`, `q1`, `median`, `q3`, `max`, or `total`. It takes precedence over the legacy positional
   `valueFormatter` where both are supplied. The legacy callback remains a visual/table compatibility
   hook; use `formatter` when a generated spoken value or CSV cell must use the same unit text.
   `axis` names the scale the number is plotted on — `'x'` wherever it carries numbers rather than
@@ -1055,12 +1055,14 @@ announced. In particular, unavailable data labels do not remove generated table 
   the observer, drawing starts when the peer and canvas are ready. An empty delivered callback
   retains the visible fallback. Peer loading and accessible DOM may settle while visibility is
   pending. Independently, `updated()` only reaches
-  Chart.js when at least one of `type`, `labels`, `datasets`, `description`, `grid`, `axes`, `size`, `indexAxis`,
-  `label`, `hiddenDatasets`, `legendPosition`, `min`, `max`, `plugins`, the internal resolved auto legend
+  Chart.js when at least one of `type`, `labels`, `datasets`, `preparedData`, `viewport`, `selectedPointId`,
+  `sampling`, `maxRecords`, `grid`, `axes`, `size`, `indexAxis`,
+  `hiddenDatasets`, `datasetKeys`, `hiddenDatasetKeys`, `legendPosition`, `min`, `max`, `plugins`,
+  `scaleType`, `annotations`, `syncGroup`, the internal resolved auto legend
   position, `valueFormatter`, `formatter`, `tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`,
   `height`, `xLabel`, `yLabel`, `y2Label`, `withoutZeroBaseline`,
   `stacked`, `stackedAxes`, any `without*` control, `dataLabels`, `stackTotals`, `config`, the parsed
-  slotted config, `zoomable`, `locale`, `strings`, or the internal loading state actually changed in
+  slotted config, `zoomable`, `zoomAxis`, `zoomLimits`, `locale`, `strings`, or the internal loading state actually changed in
   that update (so an
   unrelated property/state update draws nothing; an unnamed `requestUpdate()` also refreshes
   prepared input when set). Resize callbacks

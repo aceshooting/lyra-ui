@@ -35,7 +35,7 @@ owns none of that.
   visible `heading`. `'none'` (the default) keeps it plain text, as cards inside a canvas usually
   are; `'1'`–`'6'` expose `[part="heading"]` as `role="heading"` at that `aria-level`, for a
   standalone card in a document outline. Invalid untyped values resolve to the default `'none'`; nothing is exposed
-  while `heading` is empty
+  while `heading` is empty or whitespace-only
 - `status: 'pending' | 'running' | 'success' | 'error' | 'denied' | null = null` (reflected)
 - `progress: number | null = null` — renders a determinate `[part="progress"]` bar when set. A
   nonblank node heading is included in its localized accessible name.

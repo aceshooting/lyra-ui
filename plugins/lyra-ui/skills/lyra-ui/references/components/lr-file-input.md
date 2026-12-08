@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `dropzone-icon`: `--lr-file-input-dropzone-icon-size`; `file`: `--lr-file-input-file-bg`, `--lr-file-input-file-border-color`, `--lr-file-input-file-radius`; `file-input`: `--lr-file-input-accept-bg`, `--lr-file-input-accept-border-color`, `--lr-file-input-compact-padding`, `--lr-file-input-dropzone-padding`, `--lr-file-input-radius`, `--lr-file-input-reject-bg`, `--lr-file-input-reject-border-color`; `file-thumbnail`: `--lr-file-input-thumbnail-size`; `form-control-label`: `--lr-form-control-required-content`; `remove-button`: `--lr-file-input-remove-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -340,10 +340,7 @@ tokens — `--lr-space-xs`, `--lr-space-l`,
 `--lr-color-border`, `--lr-color-border-subtle` (the selected-file rows' edge), `--lr-radius`,
 `--lr-color-surface`, `--lr-color-text-quiet`,
 `--lr-focus-ring-width/-color/-offset` (`[part="file-input"]:focus-visible` outline),
-`--lr-opacity-disabled` (`:host([disabled])` dimming).
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
+`--lr-opacity-disabled` (`:host(:disabled)` dimming).
 
 **Optional peer deps:** none.
 
@@ -361,7 +358,7 @@ height of the field label.
 Note: `allowedMimeTypes`/`forbiddenMimeTypes` are complex properties (`attribute: false`) — set
 them via JS (`el.allowedMimeTypes = [...]`), not as a JSON string attribute.
 
-`accept.ts` exports `matchesAccept(file, accept, assumeExtensionMatch?)` (internal — not
+`internal/file-accept.ts` exports `matchesAccept(file, accept, assumeExtensionMatch?)` (internal — not
 re-exported from the package root) — parses the same three `accept` forms the browser's native
 picker accepts (extension, exact MIME, `type/*` wildcard) and reports whether a `File` matches. Used
 both for the drop path's real rejection and for the dragenter preview, where a `DataTransferItem` (no
@@ -390,7 +387,7 @@ an extension-only `accept` list.
   the check. `maxFiles` and `maxTotalSize` fail safe the identical way, falling back to
   `DEFAULT_MAX_FILES` (100) and `DEFAULT_MAX_TOTAL_SIZE_BYTES` (250 MB) respectively.
 - The drag-session mechanics (nested-depth tracking, accept/reject preview, folder traversal) live
-  in `internal/drop-session-controller.ts`, shared verbatim with `lr-drop-zone` below rather than
+  in `internal/drop-session-controller.ts`, shared verbatim with `lr-drop-zone` above rather than
   reimplemented per component.
 - `maxFileSize`/`accept` extension patterns can't be evaluated during the dragenter preview (no real
   `File.size`/`.name` available yet from a `DataTransferItem`) — the live preview state (border/
@@ -409,5 +406,6 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-form-control-height`: Field height the `label-placement="start"` label aligns its first line with.
 - `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`): Resting dropzone border while the control matches `:state(user-invalid)` and no drag is in progress; shared by every field. A drag's accept/reject border, and the resting hover and press borders, take precedence.
 
 ---

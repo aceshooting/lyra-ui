@@ -115,7 +115,9 @@ immediate host `timeupdate`, before a browser's eventual native seek notificatio
 or `<source>` set with no allowlisted URL never reaches the native element; the host still fires one
 `error` `Event` of the same shape. That rejection and a native media error both show the localized
 `[part="error"]` notice (key `avPlayerFailedToLoad`) and announce it assertively; new sources clear
-it. The internal
+it. Such a load failure also removes the poster overlay, whose play action could not recover the
+media, so the notice and the control bar stay visible (focus on the poster play action moves to
+the control-bar play toggle). The internal
 play/pause control's `focus`/`blur` are relayed exactly once as owner-realm native `FocusEvent`s
 (bubbling and composed, preserving `relatedTarget`).
 When the play/pause button, the poster play action or `togglePlay()` has its playback request
@@ -157,9 +159,9 @@ with one `panorama-hotspot` button per hotspot, and `panorama-page` (a hotspot p
 The `progress` range carries `aria-label` and a localized `{current} of {duration}`
 `aria-valuetext` (key `avPlayerPosition`, shared with `lr-av-player`) built from the same
 locale-formatted clock times as the visible labels, so assistive technology announces a time rather
-than a raw number of seconds; `aria-describedby` points to the same text. The volume range's
-`aria-valuetext` is its locale-formatted percentage. Before duration is available, the same range
-remains in the DOM as a disabled `0..0` control with its value text and description intact,
+than a raw number of seconds; the value text is the only description, so it is spoken once. The
+volume range's `aria-valuetext` is its locale-formatted percentage. Before duration is available,
+the same range remains in the DOM as a disabled `0..0` control with its value text intact,
 avoiding a disappearing/reappearing semantic target.
 
 **Themeable custom properties:** `--aspect-ratio` (default `16 / 9`, the fixed player surface

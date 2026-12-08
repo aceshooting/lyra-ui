@@ -65,7 +65,8 @@ gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; 
   item identities take precedence when a palette mixes original and equivalent fresh items.
 - `value: string | null = null` — the currently selected option's `value` (controlled); `null`
   leaves nothing selected while keeping the first swatch tabbable.
-- `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` (reflected — scales the swatch hit-area and
+- `size: LyraSize = 'm'` (reflected; `'2xs' | 'xs' | 's' | 'm' | 'l' | 'xl'`, plus the Web Awesome /
+  Shoelace spellings `'small' | 'medium' | 'large'` for `s`/`m`/`l` — scales the swatch hit-area and
   fill diameter proportionally, hit-area floored at 24px; not pixel-matched to `lr-input`'s
   row-height scale)
 - `mode: 'swatch' | 'gemstone' = 'swatch'` (reflected) — `swatch` preserves the plain-circle
@@ -148,7 +149,7 @@ and the per-tier `--lr-size-*` tokens. The automatic gemstone glyph's own checke
 is themed independently, through `--lr-gemstone-selected-color`/`-blur`/`-shine-duration` and
 `--lr-gemstone-selected-animation` — see
 `theme/gemstones.js`'s `gemstoneSelectedGlyphStyles` below, the exact stylesheet this picker
-includes in its own `static styles` for that glyph.
+loads with the glyph and adopts into its shadow root, again after a move to another document.
 
 **Optional peer deps:** none.
 

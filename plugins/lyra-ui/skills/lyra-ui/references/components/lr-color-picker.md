@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 47 parts, 49 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 48 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-color-picker-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -88,8 +88,9 @@ form properties `name`, `value`, `defaultValue` (canonical content attribute `va
 `required`,
 `readonly: boolean = false` (reflected — forwards native read-only behavior to the panel's value
 field and blocks every other value-committing affordance: the popup panel opening, the
-saturation/hue/opacity handles, palette swatches, the eyedropper, and Enter/blur-driven text
-commits; the trigger, value field and palette stay focusable, and the current value still submits
+saturation/hue/opacity handles, palette swatches, the format toggle (cycling it re-serializes
+`value`), the eyedropper, and Enter/blur-driven text commits; the trigger and value field stay
+focusable while the swatch and format buttons are natively disabled, and the current value still submits
 with the form -- only `disabled` excludes it. Toggling it on while the panel is open closes it, and
 cancels an in-flight drag without committing, mirroring `disabled`'s own mid-interaction handling),
 plus `label`, `hint`, `errorText`
@@ -316,7 +317,7 @@ colour painted on the trigger, preview, slider handles and palette swatches),
 the current colour and text direction). Read them if you need the resolved colour; don't assign them.
 
 The popup panel is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` reaches it only as the middle arm of
@@ -330,9 +331,6 @@ panel is (re)positioned. An explicit `positioning-strategy`/`hoist` on the insta
 over it; otherwise it wins over this control's own mirrored `absolute` default. One declaration on
 `:root`, a theme, or a single clipping ancestor changes every unset color picker beneath it instead
 of authoring `positioning-strategy`/`hoist` on each instance.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
 
 **Additional API surface:**
 
@@ -391,7 +389,8 @@ height of the field label.
   cancellation, not an error — nothing is surfaced and nothing changes.
 - A non-colour `value` is preserved verbatim, so `value` is not guaranteed to be parseable as a
   colour just because the element accepted it. `getFormattedValue()` always reports the picker's
-  own working colour, which in that case is whatever was last understood.
+  own working colour, which in that case is whatever was last understood. An empty `value` (a
+  cleared field, or `form.reset()` to an empty default) returns it to black.
 - A disconnect/reconnect cycle (a drag-and-drop reparent, a virtualized list reordering) closes the
   panel rather than leaving it rendered at a stale, frozen position, and an abandoned half-typed
   entry in the text field is discarded rather than reappearing on the next open.

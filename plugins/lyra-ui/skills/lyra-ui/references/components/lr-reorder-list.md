@@ -97,8 +97,9 @@ observation; otherwise the item refreshes its cached accessible name when slotte
   Arrow shortcut, without mutating any item's own `disabled` attribute.
 - `controlled: boolean = false` (reflected) — opts into the controlled mode described above:
   an accepted move waits for a matching host re-render (reconciled by `value`) instead of moving
-  the DOM itself. Every move action stays disabled and `aria-busy="true"`/`:state(busy)` apply
-  list-wide for the whole wait, the same as a `preventDefault()`-held move. A host re-render that
+  the DOM itself. Every move action stays disabled for the whole wait, every item exposes
+  `:state(busy)` and the list's `base` part carries `aria-busy="true"`, the same as a
+  `preventDefault()`-held move. A host re-render that
   never reaches the exact emitted `order` leaves the move pending indefinitely; one that drops the
   moved `value` entirely (removes or renames that row) cancels it silently, with no announcement.
   Toggling this off while a reconciliation is pending drops it rather than leaving the list stuck
@@ -112,8 +113,9 @@ observation; otherwise the item refreshes its cached accessible name when slotte
   the first mounted valid row; offsets `fromIndex`/`toIndex` and the announced position. Blank,
   negative and non-finite values read as `0`. Ignored unless `controlled`.
 - `totalCount?: number` (attribute `total-count`) — while `controlled`, the whole
-  sequence's length, used as the announced total. Unset, a list with `hasPrevious`, `hasNext` or a
-  nonzero `windowStart` announces only the position. Ignored unless `controlled`.
+  sequence's length, used as the announced total. Unset (or zero, negative or non-finite), a list
+  with `hasPrevious`, `hasNext` or a nonzero `windowStart` announces only the position, and any
+  other list totals by its mounted rows. Ignored unless `controlled`.
 
 **Events:** `lr-reorder-request`
 (`detail: LyraReorderDetail { readonly order: readonly string[], readonly fromIndex: number,
@@ -170,7 +172,9 @@ between rows.
 - Every item requires a unique, nonempty stable `value`. Missing, whitespace-only, and later
   duplicate identities remain visible but their move actions are unavailable until corrected.
 - Ctrl/Cmd+Arrow is consumed only for a valid owned move. A boundary/no-op gesture or one from a
-  nested input, select, link, button, editable region, or custom control retains its native action.
+  nested input, select, link, button, summary, editable region, ARIA widget (slider, combobox,
+  listbox, textbox and the like) or custom control retains its native action; a plain focusable
+  row wrapper (`tabindex`) still moves its row.
 - No pointer drag-and-drop; move-up/move-down buttons and the keyboard shortcut only.
 - `controlled` reconciliation is keyed by `value`, never by element reference: a host re-render
   that recreates the moved row as a brand-new element, or one that leaves every node in place and
@@ -197,7 +201,9 @@ row content for the repeated move-action names.
   owning list's move availability.
 - `atStart: boolean`, `atEnd: boolean`, `listDisabled: boolean`, `pending: boolean` (readonly) —
   effective owner state. Corresponding custom states include `:state(at-start)`, `:state(at-end)`,
-  `:state(list-disabled)`, `:state(pending)`, and `:state(busy)`.
+  `:state(list-disabled)`, `:state(pending)`, and `:state(busy)`. `:state(invalid-identity)` is
+  present while an owning list excludes the row because its `value` is missing or duplicated; a
+  standalone row never carries it.
 
 Each move control also carries its localized `moveUp` or `moveDown` action as an `aria-label`
 fallback. The reflected `ariaLabelledByElements` relationship retains the full action and row name

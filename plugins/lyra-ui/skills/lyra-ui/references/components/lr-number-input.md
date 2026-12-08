@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 26 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 26 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -25,7 +25,9 @@ arbitrary fractions. `inputmode="none"` suppresses the software keyboard on supp
 
 The first digit starts a replacement. Backspace edits the current value. Each accepted keypad edit
 updates the field and its canonical form value and emits `input` and `lr-input`. Apply validates
-the native constraints and emits `change` and `lr-change` once for a changed value. Cancel restores
+the native constraints and emits `change` and `lr-change` once when the value differs from the last
+committed one, keyboard edits made before the pad was used included. A backspace that would leave
+only a sign clears the entry. Cancel restores
 the starting value and emits input when restoration changes it. Physical text entry keeps its normal
 editing behavior.
 
@@ -62,7 +64,8 @@ is checked rather than ignored: text the locale would not write (`10.24` in `de`
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
 (`ar-EG`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
 stepping and programmatic writes re-format immediately, and a locale change re-formats the shown
-value. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
+value, including typed text that parsed; text that did not parse stays as typed and keeps reporting
+`badInput`. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
 `aria-valuetext` and `aria-valuemin`/`aria-valuemax`, and ArrowUp/ArrowDown step the value with
 the same `input`/`lr-input`/`change`/`lr-change` sequence as a stepper click. The default
 `inputmode="numeric"` is unchanged; set `inputmode="decimal"` when fractions are expected so touch
@@ -165,7 +168,7 @@ they stand in for: a keyboard user steps the value with ArrowUp/ArrowDown on the
 the native `<input type="number">` already handles, so making them tab stops would add two stops per
 field for no new capability. Each carries a localized accessible name and the shared
 `--lr-icon-button-size` hit-area floor in both axes, and both are disabled while the field is
-`disabled` or `readonly`.
+`disabled` or `readonly`; a read-only field's steppers are also dimmed with `--lr-opacity-disabled`.
 
 **Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
 `input`/`change` (native-style, composed), `lr-input`/`lr-change`
@@ -175,18 +178,25 @@ input), and `lr-clear`
 finds the input invalid. The internal native `beforeinput` is cancelable, bubbles, and composes;
 calling `preventDefault()` on the host vetoes the edit before `value` changes. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`
-entry for the flush and cancellation rules.
+entry for the flush and cancellation rules. A stepper click and a keypad key each feed it like a
+keystroke, so it settles with the value they produced.
+
+**Custom states:** `:state(blank)` while the value is empty (from the first render), and
+`:state(focused)` while focus is within the field; removing a focused field clears it. The shared
+`required`, `optional`, `valid`, `invalid`, `user-valid` and `user-invalid` states keep their
+`lr-input` meanings.
 
 **Slots:** `label`, `hint`, `error`, `start`, `end`, `decrement-icon`, and `increment-icon`.
 
-**CSS parts:** `keypad` (touch pad), `keypad-key` (individual keys), `keypad-output` (localized entry), `form-control`, `form-control-label`, `base` (compatibility name for the
+**CSS parts:** `keypad` (touch pad), `keypad-key` (individual keys), `keypad-output` (localized entry), `form-control`, `form-control-label`, `label` (the visible label content), `base` (compatibility name for the
 control row; use `number-input`), `number-input` (the numeric control row; it is the same node as
 `base` and the inherited `input-wrapper` part), `input-wrapper`, `input`, shared `stepper`, mapped
 `stepper-decrement` / `stepper-increment`, and compatibility `stepper-down` / `stepper-up` (the two
 stepper buttons, rendered only while both switches permit them; they sit side by side
 between the built-in clear/password actions and the `end` adornment, and each one rotates the shared
-chevron glyph — `[part="stepper-up"] > svg` a quarter turn one way, `[part="stepper-down"] > svg` the
-other — so a consumer replacing the button chrome keeps the same up/down orientation), `start`, `end`,
+chevron glyph inside its icon slot — a quarter turn one way in `stepper-up`, the other way in
+`stepper-down`; a replacement `increment-icon`/`decrement-icon` is not rotated — so a consumer
+replacing the button chrome keeps the same up/down orientation), `start`, `end`,
 `hint`, `error`, plus the inherited `clear-button` and `password-toggle`, neither of which this
 component ever renders.
 
@@ -252,4 +262,5 @@ Further custom properties:
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
-- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout. Set `tabular-nums` so digits share one width and a column of values lines up; `lr-number-input` shares the same field styles and honours it too.
+- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion always disables it.

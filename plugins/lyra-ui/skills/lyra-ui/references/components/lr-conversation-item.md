@@ -50,6 +50,7 @@ after composition.
   relative string — bucketed relative grouping is a list-level concern, not this row's job.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
+- `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
 - `withoutRename: boolean = false` (attribute `without-rename`, reflected) — turns off inline
   rename: the rename button never renders and the row can never enter its editing state; setting it
   while a rename is already in progress cancels that edit (discards the draft, like Escape) rather
@@ -78,7 +79,7 @@ the selectable row.
 **Events:** `lr-select` (`detail: { conversationId }`; fires from the selectable region on click or
 Enter/Space while not renaming), `lr-rename` (`detail: { conversationId, label }`; a controlled
 rename request that never mutates `label`, and is omitted for an empty or unchanged trimmed draft),
-plus bubbling/composed `blur` and `focus` with `null` detail relayed from the rename input.
+plus bubbling/composed native `blur` and `focus` `FocusEvent`s relayed from the rename input.
 
 **Slots:**
 

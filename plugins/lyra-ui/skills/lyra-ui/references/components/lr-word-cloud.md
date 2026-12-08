@@ -35,9 +35,12 @@ no live-region role of its own. Pointer input resolves the word under the pointe
 with the nearest edge) from the adequately-sized SVG surface; the potentially tiny text glyphs are
 not independent hit targets.
 
-The SVG scales to the space the parent provides, so `min-font-size` sets the floor in layout units.
-Set a CSS `min-inline-size` on the cloud when words must stay legible. Check the longest labels at
-that width and allow horizontal scrolling on the parent when the surrounding layout can be narrower.
+The SVG scales to the space the parent provides, but only down to a legibility floor: once the
+host is narrower than the natural layout, no word renders below `--lr-word-cloud-legible-font-size`
+(or its own configured size when that is smaller), and `[part="base"]` scrolls horizontally instead
+of shrinking the cloud further. The host itself stays shrinkable inside flex and grid tracks, and
+the SVG's hover and keyboard focus outlines are drawn inside its box so that scrolling never clips
+them. Set `--lr-word-cloud-legible-font-size: 0px` to restore unbounded shrink-to-fit.
 
 Pinned opposite-sign finite endpoints such as `[-1e308, 1e308]` produce bounded finite scale
 fractions and SVG geometry, including with reversed endpoints or square-root scaling. Word weights
@@ -70,12 +73,13 @@ number, color?: string, group?: string }` snapshots; malformed/hostile records a
   inverting the weight-to-size mapping
 - `domain?: [number, number]` (attribute: false) — pins the weight-to-font-size input domain so
   separate clouds can share one scale instead of each deriving it from its own lightest and
-  heaviest words. Reversed endpoints are normalized; a degenerate or non-finite pair falls back to
-  the data-derived range
-- `scale: 'linear'|'sqrt' = 'linear'` — `sqrt` compresses the weight→font-size mapping so one heavy
+  heaviest words. Reversed endpoints are normalized; a degenerate or non-finite pair, or any value
+  that is not an array (including a throwing proxy), falls back to the data-derived range
+- `scale: 'linear'|'sqrt' = 'linear'` (reflected) — `sqrt` compresses the weight→font-size mapping so one heavy
   word doesn't dwarf the rest, matching `lr-heatmap`'s `scale` property
 - `wordRotation: 'none'|'mixed' = 'none'` (attribute `word-rotation`, reflected) — `mixed` lets
-  ~25% of words render rotated 90° for denser packing
+  ~25% of words render rotated 90° for denser packing. An unsupported `scale` or `word-rotation`
+  value resolves to the default and the attribute is rewritten to it
 - `palette?: readonly string[]` (attribute: false) — clone-owned custom categorical colors (at
   most 64), cycled by word index (or by
   `group`); invalid CSS colors, declaration-breaking input, and `url()` entries are skipped, and an

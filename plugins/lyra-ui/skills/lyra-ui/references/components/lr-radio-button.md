@@ -17,9 +17,6 @@
 
 ## `lr-radio-button`
 
-Shares `lr-radio`'s label tokens: `--lr-radio-label-font-size` (default `var(--lr-font-size-md-sm)`)
-and `--lr-radio-label-color` (default `var(--lr-color-text)`).
-
 The same single-choice control as `lr-radio`, rendered as a button instead of a circle. Mirrors
 `sl-radio-button`.
 For exactly-one choices in button chrome, prefer this inside `lr-radio-group` over `lr-toggle-group`,
@@ -113,8 +110,10 @@ control checked pointer states. `--lr-radio-invalid-border-color` (default `var(
 is the button border while it matches `:state(user-invalid)`. The inherited `--lr-radio-bg`,
 `--lr-radio-border-color`, `--lr-radio-hover-border-color`,
 `--lr-radio-active-border-color`, and `--lr-radio-active-ring-color` remain visible in generated
-metadata but apply only to the base radio's circular chrome. All fallbacks preserve the existing
-brand, on-brand, quiet, and color-mix treatments.
+metadata but apply only to the base radio's circular chrome. So do `lr-radio`'s label tokens,
+`--lr-radio-label-font-size` and `--lr-radio-label-color`: this tag's label inherits the button's
+size-tier font size and text colour, so restyle it through `::part(label)`. All fallbacks preserve
+the existing brand, on-brand, quiet, and color-mix treatments.
 
 Because this is a subclass, the manifest also lists `lr-radio`'s own `circle` and `dot` parts and
 its `--lr-radio-circle-size`, `--lr-radio-dot-size`, `--lr-radio-label-indent`,

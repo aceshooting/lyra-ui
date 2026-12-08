@@ -79,9 +79,11 @@ unreachable sanitizer chunk. To use `icon`, `path` or `src` with the lean entry,
 - `disabled: boolean = false` (reflected)
 - `href?: string`, `target?: string`, `download?: string` — a safe `href` (the same
   `http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative allowlist as `<lr-button>`) renders a native anchor;
-  `target` derives `rel="noopener noreferrer"`, and download presence (including `download=""`)
+  `target` force-adds the non-removable `noopener noreferrer` guard, and download presence (including `download=""`)
   selects the stricter downloadable-URL allowlist. A disabled link keeps the anchor but removes
   `href`
+- `rel?: string` — author relationship tokens for the anchor (no default), e.g. `nofollow me`.
+  `opener` is always stripped; with `target` set the `noopener noreferrer` guard is merged in
 
 The accessible name is the host `aria-label` (forwarded by presence, so an explicitly empty value
 stays empty; whitespace-only is ignored), then `label`, then a name the slotted content already carries — visible text, an
@@ -89,7 +91,9 @@ stays empty; whitespace-only is ignored), then `label`, then a name the slotted 
 Only when none of them supplies one does it fall back to the localized `iconButtonLabel` string
 rather than being empty — override it per instance with `.strings` or app-wide with
 `registerLyraLocale()` (see `llms/shared/`); don't rely on the fallback for a button whose purpose
-isn't generic. Slotted content is re-checked on `slotchange`, not on text edits inside it.
+isn't generic. Text that never renders (an exported SVG's inline `<style>`, `<script>`, `<template>`,
+`<noscript>`, `<defs>`) does not count, while text a slotted custom element renders through its own
+`<slot>` does. Slotted content is re-checked on `slotchange`, not on text edits inside it.
 
 For icon-only toggles (mute, favorite, pin), assign the non-reflected `pressed` property (`true`,
 `false`, `'mixed'` or `null`), as on `lr-button`; it renders `aria-pressed` on the internal
@@ -130,8 +134,8 @@ it is `null` before the first render, mirroring `<lr-virtual-list>`'s `scrollCon
 `focus` and `blur` are re-dispatched from the host as bubbling, composed events.
 
 **Slots:** (default) — custom icon content. It is rendered **beside** the `icon` glyph, as a
-sibling of it, not piped through `<lr-icon>`: the internal `<lr-icon>` mounts only when `icon` is
-set, so with `icon` left empty your content is the button's only child. That is what lets a
+sibling of it, not piped through `<lr-icon>`: the internal `<lr-icon>` mounts only when `icon` (or
+`name`), `path` or `src` is set, so with all of them empty your content is the button's only child. That is what lets a
 complete element — an `<svg>`, an `<img>`, an `<lr-flag>` — render at its own natural aspect ratio
 instead of being forced into a 1:1 box. Setting both `icon` and slotted content renders both, side
 by side. The native control allows overflow. A glow painted around slotted content
@@ -139,8 +143,8 @@ therefore keeps its full silhouette instead of being cut to the glyph's box. The
 `gemstoneAccentPicker` trigger's `gemstoneSelectedGlyphStyles` halo relies on this.
 
 **Bare SVG geometry fallback:** slotted bare SVG _geometry_ (`path`, `circle`, `rect`, `line`,
-`polygon`, `polyline`, `ellipse`, `g`, `use`) with no `icon` set and no enclosing `<svg>` of its
-own has no real SVG parent as parsed, and is detected and cloned into an internal
+`polygon`, `polyline`, `ellipse`, `g`, `use`) with no enclosing `<svg>` of its own (whether or not
+`icon` is also set) has no real SVG parent as parsed, and is detected and cloned into an internal
 `[part="fallback"]` SVG-namespaced element so it still paints — the same fallback `<lr-icon>`'s own
 custom-content slot uses. The `[part="fallback"]` svg carries the same `fill="none"
 stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"` defaults

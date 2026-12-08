@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -24,7 +24,8 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 `completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable; a disabled button while the
 stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
 'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
-`neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier);
+`neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier; an
+unsupported or removed value falls back to `brand`, as an unsupported `attention` does to `none`);
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off when the application scope or system requests reduced motion);
 `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
@@ -55,8 +56,6 @@ sits on the focused element (the inner button while clickable, the host otherwis
 <lr-stepper><lr-step name="a" completed>Account</lr-step><lr-step name="b" attention="pulse">Billing</lr-step></lr-stepper>
 ```
 
----
-
 More themeable custom properties: `--lr-stepper-active-bg`: Background of a pressed, enabled
 clickable step. `--lr-stepper-connector-active-color`: Color of the line after a completed step;
 unset, it follows the completed step's variant. `--lr-stepper-connector-color` (default
@@ -64,6 +63,11 @@ unset, it follows the completed step's variant. `--lr-stepper-connector-color` (
 `--lr-stepper-connector-gap` (default `var(--lr-size-0-35em)`): Gap between the marker edge and the
 line on both sides. `--lr-stepper-connector-width` (default `var(--lr-border-width-medium)`):
 Thickness of the line. `--lr-stepper-hover-bg`: Background of a hovered, enabled clickable step.
+`--lr-stepper-hover-color` (default `var(--lr-color-text)`): Text color of a hovered, enabled
+clickable step. `--lr-stepper-active-color` (default `var(--lr-color-text)`): Text color of a
+pressed, enabled clickable step.
 `--lr-stepper-marker-size` (default `var(--lr-size-2rem)`): Diameter of the marker. Set on the
 stepper or an ancestor. `--lr-stepper-step-gap` (default `var(--lr-space-m)`): Block spacing between
 steps while the stepper is laid out vertically.
+
+---

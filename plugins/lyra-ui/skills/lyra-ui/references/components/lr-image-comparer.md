@@ -23,8 +23,9 @@ Before/after comparison surface with two named slots and a keyboard-accessible n
 - `position: number = 50` (attribute `position`, reflected) — divider position from 0 to 100
 - `orientation: 'horizontal'|'vertical' = 'horizontal'` (attribute `orientation`, reflected)
 - `accessibleLabel: string | null` (attribute `aria-label`) — accessible name for the comparison
-  and its range handle. Blank labels use the localized default.
-- `beforeLabel`/`afterLabel` — fallback text for empty named slots
+  and its range handle. Blank or non-string labels use the localized default.
+- `beforeLabel: string = ''` (attribute `before-label`) / `afterLabel: string = ''` (attribute
+  `after-label`) — fallback text for empty named slots
 
 **Events:** exactly one owner-realm, bubbling/composed native `input` (`Event`) after every live
 range update, and exactly one owner-realm native `change` (`Event`) after a gesture commits.
@@ -37,7 +38,9 @@ Arrow handling is explicit so browser engines cannot disagree: in horizontal ori
 Left/Right follows the mirrored inline axis (and Up/Down increases/decreases); in vertical
 orientation, Up/Left decreases toward the physical top and Down/Right increases toward the
 physical bottom, independent of document direction. Home/End select 0/100 and PageUp/PageDown
-move by 10. Only a primary left-button pointer may begin a drag.
+move by 10 in the same physical direction as Up/Down (in vertical orientation PageUp moves toward
+the top). Only a primary left-button pointer may begin a drag; releasing it anywhere in the window
+ends the drag, even where the range could not capture the pointer.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` forward to the internal range handle.
 

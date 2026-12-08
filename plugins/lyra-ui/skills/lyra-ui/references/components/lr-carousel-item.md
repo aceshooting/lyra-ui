@@ -29,8 +29,9 @@ visible, removed, or disconnected.
 
 **CSS parts:** `base`.
 
-**Themeable custom properties:** `--aspect-ratio` — inherited from the owning carousel unless set
-on the item itself.
+**Themeable custom properties:** `--aspect-ratio` — the slide wrapper's aspect ratio. It inherits
+when set on the item, an owning horizontal carousel, or any ancestor; the slides of a vertical
+carousel ignore it and follow the block allocation. Unset, the wrapper sizes to its content.
 
 ```html
 <lr-carousel>

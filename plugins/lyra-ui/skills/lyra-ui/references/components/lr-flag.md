@@ -42,13 +42,18 @@ Country/language flag image. Flag artwork ships in a **separate, optional peer p
   name derived from the _resolved country_ code via `Intl.DisplayNames` if omitted**, see gotchas)
 - host `aria-label` takes precedence over `label` and the derived region name; an explicit empty
   value marks the image decorative
-- `shape: LyraFlagShape = 'rect'` (reflected, `'rect' | 'circle'`)
-- `fidelity: LyraFlagFidelity = 'standard'` (reflected — picks a
+- `shape: LyraFlagShape = 'rect'` (reflected, `'rect' | 'circle'`; an invalid value, including an
+  invalid attribute write, normalizes to `'rect'` and the attribute is rewritten)
+- `fidelity: LyraFlagFidelity = 'standard'` (reflected; invalid values normalize to `'standard'` the
+  same way — picks a
   fidelity tier for the ~65 codes whose source art embeds a coat of arms/seal/emblem; every other
   code resolves to the same file regardless of `fidelity`. `'compact'` = a tiny WebP raster for
   icon-scale use (menus, language pickers, ~12–28px); `'standard'` = the icon-optimized vector for
   card/row sizes (~28–96px); `'detailed'` = the
   pristine full-fidelity vector for hero-scale display. No effect when `src` is set.)
+- `readonly loading: boolean` — `true` while the effective source is resolving or its native image
+  is loading. A server-rendered image that finished before hydration settles once hydration
+  completes.
 
 Exported authoring types are `LyraFlagShape`, `LyraFlagFidelity`, and `LyraFlagUrlResolver`.
 
@@ -207,9 +212,9 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   language tag itself). Falls back further to the bare uppercase code if `Intl.DisplayNames` throws
   for an unrecognized region or isn't available. You can still pass an explicit `label` (e.g.
   `"France"`) to override the derived name.
-- an invalid `country` (anything not matching the ISO 3166-1 alpha-2 shape, e.g. containing `../`)
-  is rejected before it ever reaches the peer's `flagUrl()` resolver — treated the same as an
-  unknown/missing flag rather than being passed through. `languageToCountry()`'s region-subtag path
+- an invalid `country` (anything that is neither an ISO 3166-1 alpha-2 shape nor an assigned
+  alpha-3 code, e.g. containing `../`) is rejected before it ever reaches the peer's `flagUrl()`
+  resolver — treated the same as an unknown/missing flag rather than being passed through. `languageToCountry()`'s region-subtag path
   is validated against that same alpha-2 shape too (not just a bare length-2 check), so a malformed
   region such as `"en-01"` correctly falls through to the `LANGUAGE_TO_COUNTRY[base]` lookup instead
   of being accepted verbatim as a country code.

@@ -106,10 +106,3 @@ shared behavior.
 ```
 
 ---
-
-The Markdown part set also includes `task-list`, `task-item`, `task-item-checked`,
-`task-checkbox`, `table-wrapper`, `code-block-frame`, `code-block-copy-success`,
-`code-block-copy-error` and `streaming-tail`. `codeBlockHeader: boolean = false`
-(attribute `code-block-header`) enables the code-block header. Successful and
-failed writes pass through as `lr-copy` and `lr-copy-error`, carrying the immutable clipboard
-outcome, bubbling and composed.

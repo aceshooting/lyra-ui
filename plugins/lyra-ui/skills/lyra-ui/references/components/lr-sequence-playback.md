@@ -74,10 +74,13 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
 
 **Methods:**
 
-- `play()` starts playback; repeated calls while playing and starts with fewer than two items do
-  nothing. For paused standalone `withoutLoop` playback at the last item, index zero is installed
+- `play()` starts playback; repeated calls while playing do nothing, and so do index-mode starts
+  with fewer than two items (time mode, a positive `durationMs`, plays with any item count). For
+  paused standalone `withoutLoop` playback at the last item, index zero is installed
   **before** `lr-play`; one `lr-sequence-step { currentIndex: 0 }` follows unless a listener supersedes
-  the start. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
+  the start. In time mode at the end of the range, position zero (and its item) is installed before
+  `lr-play` the same way, followed by the reset step when the item changed and
+  `lr-sequence-seek { timeMs: 0 }`, unless a listener moved the position first. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
   the stale reset event. The next timer tick advances from the current index.
 - `pause()` stops playback and is idempotent; `toggle()` pauses or starts with the same replay rules.
 - `next()` and `previous()` preserve playing/paused state, moving one item or doing nothing at the
@@ -145,13 +148,14 @@ hover background) paint the `rate` select's hover and press. The `with-value` re
 (default `inherit`), `--lr-sequence-playback-value-font-size` (default `var(--lr-font-size-sm)`), `--lr-sequence-playback-value-font-weight` (default `inherit`),
 `--lr-sequence-playback-value-min-width` (default `0`; reserve room so a changing number does not shift the slider) and `--lr-sequence-playback-value-text-align`
 (default `inherit`). `--lr-sequence-playback-icon-size` (default
-`calc(var(--lr-icon-button-size) * 0.35)` — the play/pause glyph's size; applied as the button's
-`font-size`, and the inline SVG renders at `1em`).
+`calc(var(--lr-icon-button-size) * 0.35)` — the play/pause and transport glyph size; applied as the
+buttons' `font-size`, and the inline SVG renders at `1em`).
 `--lr-sequence-playback-play-button-active-bg` (default
 `color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) —
 the pressed play/pause background; and `--lr-sequence-playback-play-button-active-border-color` (default
 `var(--lr-color-brand)`) — its pressed border; `--lr-sequence-playback-play-button-hover-border-color`
-(default `var(--lr-color-brand)`) — its hovered border. All are inline `var()` fallbacks, so a value set on
+(default `var(--lr-color-brand)`) — its hovered border. These three also paint the enabled
+`transport-button`s. All are inline `var()` fallbacks, so a value set on
 the element or an ancestor inherits without being shadowed by a host default. Plus shared tokens `--lr-space-s`,
 `--lr-color-border`, `--lr-color-surface`, `--lr-color-text`, `--lr-color-brand`,
 `--lr-icon-button-size` (the play button's box), `--lr-opacity-disabled` (play button/slider

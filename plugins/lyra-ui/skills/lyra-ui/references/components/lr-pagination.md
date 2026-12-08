@@ -370,6 +370,6 @@ pagination.hrefTemplate = (page) =>
   `--lr-pagination-control-border-color` like the buttons; its hover, pressed and invalid states
   keep their own tokens
 
----
-
 Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch density.
+
+---
