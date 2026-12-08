@@ -135,7 +135,7 @@ function hasFenceClose(source: string, completeEnd = source.length): boolean {
 
 const HTML_VOID_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|basefont|bgsound|frame|keygen|param)$/;
 const HTML_RAW_TEXT_TAGS = /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/;
-const HTML_TAG_OPEN_RE = /<\/?([a-z][\w:-]*)/iy;
+const HTML_TAG_OPEN_RE = /<\/?([a-z][\w:-]*)/yi;
 
 function cloneDefinitions(source: Definitions): Definitions {
   return Object.assign(Object.create(null) as Definitions, source);
